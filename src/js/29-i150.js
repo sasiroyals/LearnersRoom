@@ -32,6 +32,10 @@ const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':'one-of
   }catch(e){}
 })();
 const IV_PYO = 'https://cdn.jsdelivr.net/npm/pyodide@0.29.5/';
+/* pyodide.js runs only if it matches the npm package pyodide@0.29.5 (LR-SEC-003, tools/sri.py). A worker cannot give
+   importScripts an integrity value, so the worker fetches the file, checks its SHA-384 itself, and only then runs it.
+   Pyodide then loads its own WebAssembly and standard library from the same versioned folder; those are not checked here. */
+const IV_PYO_SRI = 'sha384-VR47TfKeAmT7vMej7bwOVg0tHTQLLGMSIpsXtFMCZG5OpKZSIXoSLtGY//qHcxc6';
 const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
 const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all
 const iv = { id:null, topic:'all', level:'all', q:'', guide:'problem', lang: store.get('lr.i150.lang')==='java' ? 'java' : 'py', res:{}, busy:false, testOpen:false };
@@ -49,7 +53,10 @@ function ivWorkerMain(){
     const m = e.data;
     if(m.type==='init'){
       try{
-        importScripts(m.base + 'pyodide.js');
+        const body = await (await fetch(m.base + 'pyodide.js', {mode:'cors', credentials:'omit'})).arrayBuffer();
+        const got = 'sha384-' + btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-384', body))));
+        if(got !== m.sri) throw new Error('the downloaded Python runner is not the expected file, so it was not run');
+        importScripts(URL.createObjectURL(new Blob([body], {type:'text/javascript'})));
         py = await loadPyodide({indexURL: m.base});
         py.FS.mkdirTree('/judge'); py.FS.writeFile('/judge/harness.py', m.harness);
         py.runPython('import sys\nsys.path.insert(0, "/judge")\nimport harness');
@@ -81,7 +88,7 @@ function ivWorker(){
       if(m.type==='ready'){ clearTimeout(t); ivJ.w = w; ivJ.version = m.version; ok(w); }
       else if(m.type==='fail'){ clearTimeout(t); w.terminate(); ivJ.ready = null; no(new Error('Python could not start: ' + m.msg)); } };
     w.onerror = e=>{ clearTimeout(t); w.terminate(); ivJ.ready = null; no(new Error('Python could not start' + (e && e.message ? ': ' + e.message : '.'))); };
-    w.postMessage({type:'init', base:IV_PYO, harness:I150_HARNESS});
+    w.postMessage({type:'init', base:IV_PYO, sri:IV_PYO_SRI, harness:I150_HARNESS});
   });
   return ivJ.ready;
 }
@@ -268,15 +275,21 @@ function ivLeft(p){
   if(inTest) el.querySelector('#ix-ladder').innerHTML = '<p class="ds-note">Hints are locked during the test.</p>';
   else ivHints(p, el.querySelector('#ix-ladder'));
 }
-/* the "I'm stuck" ladder: one more step of help at a time; the solution is the last step, in Understand Optimal */
-function ivLadder(p){
+/* the "I'm stuck" ladder: one more step of help at a time; the solution is the last step, in Understand Optimal.
+   ivRungs is the one ladder: the problem page shows it as HTML (ivLadder) and Tony reads the same rungs as text, and
+   both move the same counter (ivP(id).stuck), so "Hint 2 of 6" means the same thing in both places (LR2-FUNC-004). */
+function ivRungs(p){
   const L = p.lesson && DS_LES[p.lesson];
   return [
-    {k:'Hint 1', h: esc(p.hints[0])}, {k:'Hint 2', h: esc(p.hints[1])}, {k:'Hint 3', h: esc(p.hints[2])},
-    {k:'The pattern', h: `<b>${esc(p.pattern)}</b>${L ? `<button type="button" class="link-btn inline ds-watch" data-les="${L.id}">${DS_ICON.play}Watch it in the lesson “${esc(L.title)}”</button>` : ''}`},
-    {k:'The approach most people try first', h: esc(p.natural)},
-    {k:'The idea', h: `${esc(p.idea)}<ol class="ds-derive">${p.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol>`},
-  ];
+    {k:'Hint 1', t:p.hints[0]}, {k:'Hint 2', t:p.hints[1]}, {k:'Hint 3', t:p.hints[2]},
+    {k:'The pattern', t:p.pattern, les:L || null},
+    {k:'The approach most people try first', t:p.natural},
+    {k:'The idea', t:p.idea, steps:p.steps},
+  ].filter(r=> r.t);
+}
+function ivLadder(p){
+  return ivRungs(p).map(r=> ({k:r.k, h: r.les ? `<b>${esc(r.t)}</b><button type="button" class="link-btn inline ds-watch" data-les="${r.les.id}">${DS_ICON.play}Watch it in the lesson “${esc(r.les.title)}”</button>`
+    : r.steps ? `${esc(r.t)}<ol class="ds-derive">${r.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol>` : esc(r.t)}));
 }
 function ivHints(p, el){
   const steps = ivLadder(p), n = Math.min(ivP(p.id).stuck || 0, steps.length);
@@ -694,4 +707,4 @@ function ivFinishTest(timeUp){
 
 /* search, and the public handle used by the tests */
 { const s = PAGES.dsa.search; PAGES.dsa.search = add=>{ s(add); add('Important 150', 'DSA · interview problems', ()=> dsGo('150')); I150.forEach(p=> add(p.title, 'Important 150 · ' + IV_TOPIC[p.topic].title + ' · ' + p.level, ()=> ivOpen(p.id))); }; }
-window.LR_I150 = { problems: I150, topics: I150_TOPICS, state: iv, open: ivOpen, judge: ivJudge, solved: ivSolved };
+window.LR_I150 = { problems: I150, topics: I150_TOPICS, state: iv, open: ivOpen, judge: ivJudge, solved: ivSolved, rungs: ivRungs };

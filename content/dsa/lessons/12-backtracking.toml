@@ -16,7 +16,7 @@ natural = "Write them out by hand: singles, pairs, the whole set…"
 limit = "By hand it is easy to miss one, and it does not tell a program what to do for any list."
 idea = "Each item has exactly two options, in or out. Walk the tree of those choices: every path from the top to the bottom is one subset, and undoing the last choice lets you take the other path."
 [lesson.why]
-leaf = "When every item is decided, the picked list is complete."
+leaf = {save = "Every item is decided, so the picked list is complete.", take = "Some items are still undecided: decide the next one."}
 save = "Save a copy, because pick keeps changing."
 take = "Go down the 'with it' branch first."
 undo = "Back up and take the 'without it' branch."
@@ -65,8 +65,8 @@ natural = "Shuffle and write down new orders until you stop finding new ones."
 limit = "Random shuffling never tells you when you have them all."
 idea = "Spot 1 has n choices, spot 2 has n − 1, and so on. Walking that tree in order, with a 'used' mark that is undone on the way back, finds every order exactly once."
 [lesson.why]
-leaf = "Every spot is filled: one complete order."
-check = "An item already on this path can't be used twice."
+leaf = {save = "Every spot is filled: one complete order.", "*" = "Not every spot is filled yet: keep choosing."}
+check = {take = "This item is not on the current path yet, so it can go in this spot.", "*" = "This item is already on the current path: it cannot be used twice."}
 take = "Use it for this spot and fill the rest."
 undo = "Give it back so another item can have this spot."
 [lesson.pitfall]
@@ -114,7 +114,7 @@ natural = "List every order of 2 numbers and remove repeats."
 limit = "That makes k! copies of every group and then throws most away."
 idea = "Only ever add numbers bigger than the last one. Each group then appears in exactly one order: rising."
 [lesson.why]
-leaf = "k numbers picked: a complete group."
+leaf = {save = "k numbers picked: a complete group.", "*" = "Fewer than k numbers picked so far: keep choosing."}
 loop = "Only numbers from start up can go next, so groups stay rising."
 take = "Pick x; everything after it must be bigger."
 undo = "Drop x and try the next number in this spot."
@@ -163,8 +163,8 @@ natural = "Try every sequence of numbers until the sum reaches or passes 8."
 limit = "Sequences repeat the same way in different orders (2 + 3 + 3, 3 + 2 + 3, …) and keep going after they overshoot."
 idea = "Track what is left. Only try candidates from the current one onwards (so each way is built in one order) and only when they fit."
 [lesson.why]
-leaf = "Exactly 0 left: a way to make the target."
-check = "A candidate bigger than what is left can only overshoot."
+leaf = {save = "Exactly 0 left: a way to make the target.", "*" = "Something is still left to make: keep adding candidates."}
+check = {take = "This candidate fits in what is left, so try it.", "*" = "This candidate is bigger than what is left: it can only overshoot, so skip it."}
 take = "Use it; the same index is passed on, so it can be used again."
 undo = "Take it back off and try the next candidate."
 [lesson.pitfall]
@@ -212,9 +212,9 @@ natural = "Try every way to put 4 queens on 16 squares."
 limit = "That is 1,820 placements for 4 × 4, and over 4 billion for 8 × 8."
 idea = "One queen per row is forced anyway. Place row by row and test each spot against the queens above; a bad spot cuts off everything below it."
 [lesson.why]
-try = "A queen attacks along its column and both diagonals."
+try = {place = "No queen above attacks this column or its diagonals, so a queen can go here.", "*" = "A queen above attacks this square along its column or a diagonal."}
 place = "Safe: put it down and move to the next row."
-done = "Every row has a queen: one solution."
+done = {remove = "Every row has a queen: one solution. Count it and go back.", try = "Rows are still empty: try each column of the next row."}
 remove = "Lift the queen to try the next column in this row."
 back = "Every column of this row was tried: go back up."
 [lesson.pitfall]
@@ -262,9 +262,9 @@ natural = "Try every way to fill the empty cells, then check the grid."
 limit = "With e empty cells that is 4^e grids to check: a 9 × 9 puzzle would never finish."
 idea = "Check the rules as soon as each digit goes in. A wrong digit is spotted at once, so whole families of bad grids are never built."
 [lesson.why]
-full = "No empty cell left means every rule held."
+full = {call = "No empty cell left means every rule held: solved.", cell = "There is still an empty cell to fill."}
 cell = "Fill cells in a fixed order: the first empty one."
-try = "A digit already in the row, column or box breaks the rules."
+try = {put = "This digit is not in the row, column or box yet, so it can go here.", "*" = "This digit is already in the row, column or box, so it breaks the rules."}
 put = "It fits for now; carry on to the next cell."
 [lesson.pitfall]
 put = "Not rubbing the digit out when the rest fails, so a wrong guess stays."
@@ -311,7 +311,7 @@ natural = "List every path on the grid and look for the word."
 limit = "The number of paths explodes, and most are useless after one letter."
 idea = "Follow only cells with the right next letter, and mark the path so it can't loop back. A wrong letter ends that branch at once."
 [lesson.why]
-miss = "Off the board, already used, or the wrong letter: this branch is over."
+miss = "A path can only go on from a cell inside the board, not already on the path, holding the right letter; any other cell ends this branch."
 mark = "Right letter: mark it so the path can't reuse it."
 unmark = "Put the letter back so other paths can use this cell."
 found = "Every letter matched."
@@ -361,8 +361,8 @@ natural = "List every subset and add each one up."
 limit = "That always builds all 2ⁿ subsets, even when an early one works or a branch is clearly too big."
 idea = "Walk the tree but check at every node: if the amount left hits 0, stop; if it goes below 0, nothing underneath can help, so cut it."
 [lesson.why]
-hit = "Nothing left to make: success."
-dead = "Overshot, or no numbers left: this branch can't succeed."
+hit = {dead = "Something is still left to make, so the search goes on.", "*" = "Nothing left to make: success."}
+dead = {branch = "Numbers are left and the total has not overshot: try with and without the next number.", "*" = "Overshot, or no numbers left: this branch can't succeed."}
 branch = "Try using the number first; only if that fails, try skipping it."
 ret = "The answer, and how much of the tree was never needed."
 [lesson.pitfall]

@@ -121,7 +121,9 @@ const path = require('path');
   await page.click('#ch-run');
   await page.waitForFunction(() => window.LR_CH.state.chRes && !window.LR_CH.state.chBusy, null, { timeout: 30000 });
   const sum0 = await page.$eval('.ch-sum', e => e.textContent);
-  if (/7 of 7/.test(sum0)) bad.push('an empty canvas passed: ' + sum0);
+  const NU = await X(() => window.LR_CH_ENGINE.checks(window.LR_CH.by['url-shortener']).length);
+  if (new RegExp(`^\\s*${NU} of ${NU}`).test(sum0) || !/^\s*0 of/.test(sum0)) bad.push('an empty canvas passed some tests: ' + sum0);
+  if (await page.$('#ch-res .c-ok')) bad.push('an empty canvas shows a passing test');
   if (!(await page.$eval('.ch-assess', e => e.textContent)).includes('Users are not connected')) bad.push('assessment does not say Users are not connected');
 
   /* the reference design, opened from the saved-designs path the learner would use, passes from the button */
@@ -130,9 +132,9 @@ const path = require('path');
   await page.click('#ch-run');
   await page.waitForFunction(() => window.LR_CH.state.chRes && !window.LR_CH.state.chBusy, null, { timeout: 30000 });
   const sum1 = await page.$eval('.ch-sum', e => e.textContent);
-  if (!/7 of 7/.test(sum1)) bad.push('the reference built on the canvas does not pass: ' + sum1);
+  if (!new RegExp(`${NU} of ${NU}`).test(sum1)) bad.push('the reference built on the canvas does not pass: ' + sum1);
   const p = await X(() => window.LR_CH.progress('url-shortener'));
-  if (!p.solved || p.best !== 7 || p.runs !== 2) bad.push('progress after passing: ' + JSON.stringify(p));
+  if (!p.solved || p.best !== NU || p.runs !== 2) bad.push('progress after passing: ' + JSON.stringify(p));
   if (!(await X(() => localStorage.getItem('lr.build.ch.url-shortener.d')))) bad.push('challenge design not saved');
 
   /* a run's chart, and the stale warning after a change */
@@ -159,7 +161,7 @@ const path = require('path');
   await page.click('#ch-ref-show');
   await page.waitForSelector('#ch-ref-rig svg');
   const cmpRows = await page.$$eval('.ch-cmp tbody tr', r => r.length);
-  if (cmpRows !== 8) bad.push('comparison rows: ' + cmpRows);
+  if (cmpRows !== NU + 1) bad.push(`comparison rows: ${cmpRows}, expected ${NU + 1} (every test and the total)`);
   const s1 = await page.$eval('.ch-flow p', e => e.textContent);
   await page.click('#chf-fw');
   const s2 = await page.$eval('.ch-flow p', e => e.textContent);
@@ -276,7 +278,7 @@ const path = require('path');
   await page.waitForFunction(() => location.hash.endsWith('text-sharing') && document.querySelector('.ch-guide'));
   if (!(await page.$eval('.ch-guide', e => e.textContent)).includes('Start with')) bad.push('guided path does not say where to start before a run');
   await openDesign('text-sharing', 0); await runOnce();
-  const gp = await page.evaluate(() => { const R = window.LR_CH.state.chRes.E, C = window.LR_CH.state.ch, sc = [...new Set(C.check.map(c => c.scen))];
+  const gp = await page.evaluate(() => { const R = window.LR_CH.state.chRes.E, C = window.LR_CH.state.ch, sc = [...new Set(window.LR_CH_ENGINE.checks(C).map(c => c.scen))];
     const first = sc.find(s => R.checks.some(c => c.scen === s && !c.pass)), c = R.checks.find(x => x.scen === first && !x.pass);
     return { text: document.querySelector('.ch-guide').textContent, fix: c.fix, label: c.label, steps: document.querySelectorAll('.ch-path li').length, n: sc.length, play: document.querySelector('.ch-guide [data-play]').dataset.play, first }; });
   if (!gp.text.includes(gp.label) || !gp.text.includes(gp.fix)) bad.push('guided next step does not quote the first failing test and its fix');

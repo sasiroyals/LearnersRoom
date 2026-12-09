@@ -109,6 +109,7 @@ function arStyle(N, a, b){
 const arFlowsOf = (P, id)=> P.sim.filter(S=> S.step.some(st=> st.from===id || st.to===id || st.who===id));
 
 function arDraw(cur, animate){
+  sdUseScale(sdProb());
   const P = sdProb(), N = arNodes(P), c = $('#ar-canvas'); if(!c) return;
   let S = null, st = null, state = {used:new Map(), data:{}, down:new Set(), cut:new Set()};
   if(cur){ S = P.sim[cur[0]]; st = S.step[cur[1]]; state = sdState(S, cur[1]+1); }
@@ -118,7 +119,7 @@ function arDraw(cur, animate){
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="The whole architecture of ${esc(P.title)}"><defs><marker id="ar-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="ar-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="The whole architecture of ${esc(P.title)}"><defs><marker id="ar-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="ar-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{
     const key = sdKey(a,b), off = have && !(have.has(a) && have.has(b)), w = sdWire(N[a], N[b]);
     const cls = off ? 'faint' : state.cut.has(key) ? 'cut' : key===activeEdge ? 'on' : state.used.has(key) ? 'used' : '';
@@ -130,20 +131,22 @@ function arDraw(cur, animate){
     const cls = [off?'faint':'', hot.has(n.id)?'hot':'', isDown?'down':'', ar.sel===n.id || (risk && risk.node===n.id) ?'sel':'', fresh.has(n.id)?'ar-new':'', n.kind==='ext'?'ext':''].join(' ');
     h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}. Inspect">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${isDown?`<g class="sd-downmark" transform="translate(${n.x-NW/2+SD_ART_S-4},${n.y-NH/2+2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`:''}</g>`;
   });
+  const dataBoxes = [];
   if(cur) P.node.forEach(n=>{
     if(!state.data[n.id]) return;
-    const lines = String(state.data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8, y = n.y+56;
-    h += `<g class="sd-data${st && st.data && n.id in st.data ? ' fresh' : ''}"><rect x="${n.x-w/2}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${n.x}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
+    const t = sdDataTag(n, state.data[n.id], !!(st && st.data && n.id in st.data));
+    dataBoxes.push(t.box); h += t.svg;
   });
   if(st){
     const A = N[st.from], B = st.to ? N[st.to] : null;
     if(B && st.from!==st.to){
-      const w = sdWire(A, B), p = w.at(0), m = w.at(.5), vert = Math.abs(B.x-A.x) < Math.abs(B.y-A.y)*.6;
+      const w = sdWire(A, B), p = w.at(0), vert = Math.abs(B.x-A.x) < Math.abs(B.y-A.y)*.6;
+      const spot = sdChipSpot(w, st.msg || '', vert, N, null, dataBoxes), m = spot.at;
       h += `<path class="sd-flow" d="${w.d}" marker-end="url(#ar-ah)"/>`;
-      h += `<g class="sd-work" id="ar-chip" transform="translate(${animate?p.x:m.x},${animate?p.y:m.y})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
+      h += `<g class="sd-work" id="ar-chip" transform="translate(${animate?p.x:m.x},${animate?p.y:m.y})">${sdTag(st.msg, spot.dir, spot.side)}</g>`;
       if(animate) h += `<circle class="sd-dot rig-pkt" id="ar-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
-      fly = w;
-    } else if(st.msg) h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-48})">${sdTag(st.msg, 0)}</g>`;
+      fly = Object.assign({rest: spot.t}, w);
+    } else if(st.msg) h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-SD_WORK})">${sdTag(st.msg, 0)}</g>`;
   }
   h += `</svg>`;
   const flowMs = cur ? sdTotal(S, cur[1]+1) : 0;
@@ -162,7 +165,7 @@ function arFly(w){
   const t0 = performance.now(), D = 1100;
   const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
     g.setAttribute('cx', at.x); g.setAttribute('cy', at.y);
-    if(chip){ const c = w.at(Math.min(e*2, 1)*.5); chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
+    if(chip){ const c = w.at(Math.min(e*2, 1)*(w.rest || .5)); chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
     if(k<1) ar.anim = requestAnimationFrame(tick); else { ar.anim = null; g.classList.add('gone'); } };
   ar.anim = requestAnimationFrame(tick);
 }

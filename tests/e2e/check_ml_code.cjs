@@ -18,7 +18,7 @@ async function site(browser, opts) {
   const ctx = await browser.newContext(opts);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   if (process.env.SKULPT_DIR) await ctx.route(/cdn\.jsdelivr\.net\/npm\/skulpt@1\.2\.0\/dist\/(.*)/, r =>
-    r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript' }));
+    r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
   await ctx.route('http://lr.test/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));

@@ -21,7 +21,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 const PORT = 8000 + Math.floor(Math.random() * 900);
 const B = `http://127.0.0.1:${PORT}`;
-const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test' };
+const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test', session: '/api/v1/session' };
 
 // passes a request for Cognito's domain or the API to the stand-in backend (Node's fetch, so no proxy is involved)
 async function relayTo(r) {
@@ -29,7 +29,8 @@ async function relayTo(r) {
   const res = await fetch(B + u.pathname + u.search, { method: q.method(), headers: q.headers(), body: ['GET', 'HEAD'].includes(q.method()) ? undefined : q.postDataBuffer(), redirect: 'manual' });
   // Chromium does not route the target of a redirect that a route answered, so the redirect is made by the page instead
   if (res.status === 302) return r.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(res.headers.get('location'))})</script>` });
-  const headers = {}; res.headers.forEach((v, k) => { headers[k] = v; });
+  const headers = {}; res.headers.forEach((v, k) => { if (k !== 'set-cookie') headers[k] = v; });
+  const sc = res.headers.getSetCookie(); if (sc.length) headers['set-cookie'] = sc.join('\n');
   await r.fulfill({ status: res.status, headers, body: Buffer.from(await res.arrayBuffer()) });
 }
 async function context(browser, accounts = true) {
@@ -42,6 +43,7 @@ async function context(browser, accounts = true) {
   const relay = relayTo;
   await ctx.route('https://auth.lr.test/**', relay);
   await ctx.route('https://api.lr.test/**', relay);
+  await ctx.route('https://lr.test/api/**', relay);   // CloudFront's /api/* behaviour: the sign-in session
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await ctx.route(/cdn\.jsdelivr\.net/, r => r.abort());
   return ctx;
@@ -50,10 +52,10 @@ const post = (p, form) => fetch(B + p, { method: 'POST', headers: { 'content-typ
 const next = who => post('/test/next', { json: JSON.stringify(who) });
 const toastText = page => page.textContent('#toast');
 const keys = page => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter(k => /^(lr\.(i150|notes|course|dsa|plan)|cs\.(trophy|last|solved|draft)\.)/.test(k)).map(k => [k, localStorage.getItem(k)])));
-async function inAccount(page) {   // what the account holds, read through the real API with the page's own token
+async function inAccount(page) {   // what the account holds, read through the real API with a token from the page's own session
   return page.evaluate(async () => {
-    const t = JSON.parse(localStorage.getItem('lr.cloud.auth'));
-    const r = await fetch('https://api.lr.test/v1/progress?since=0', { headers: { authorization: 'Bearer ' + t.access } });
+    const t = await (await fetch('/api/v1/session/refresh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
+    const r = await fetch('https://api.lr.test/v1/progress?since=0', { headers: { authorization: 'Bearer ' + t.access_token } });
     return Object.fromEntries(Object.entries((await r.json()).items).map(([k, v]) => [k, v.v]));
   });
 }
@@ -78,9 +80,10 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
     // 1. no accounts stack: browser-only, no Google button
     {
       const ctx = await context(browser, false); const page = await ctx.newPage(); watch(page);
-      await page.goto('https://lr.test/#/login'); await page.waitForSelector('#au-email');
+      await page.goto('https://lr.test/#/login'); await page.waitForSelector('#auth:not([hidden])');
       if (await page.isVisible('#au-google')) bad.push('without /config/accounts.json the Google button shows');
-      if (!/kept in this browser only/.test(await page.textContent('#auth-note'))) bad.push('browser-only mode does not say progress stays in this browser');
+      const note = await page.textContent('#auth-note');
+      if (!/stays in this browser only/.test(note) || !/not a secure account/.test(note)) bad.push('browser-only mode does not say a profile is not a secure account and progress stays in this browser');
       await ctx.close();
     }
 
@@ -91,13 +94,21 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
     await p1.evaluate(() => { localStorage.setItem('cs.solved.two-sum', '1'); localStorage.setItem('lr.notes.blank', 'guest note'); localStorage.setItem('lr.i150.p', JSON.stringify({ a: { solved: 1 } })); });
     await p1.goto('https://lr.test/#/system-design/concepts'); await p1.waitForTimeout(400);
     await p1.click('#acct [data-go="login"]');
-    if (await p1.isVisible('#au-email')) bad.push('with Google accounts on, the email form still shows (no old browser accounts exist)');
+    if (await p1.isVisible('#au-profiles') || await p1.isVisible('#au-name')) bad.push('with Google accounts on, the profile list or form shows (no profiles exist on this browser)');
     await google(p1); await signedIn(p1);
     const auth = (await (await fetch(B + '/test/state')).json()).log.find(x => x.authorize).authorize;
     if (auth.code_challenge_method !== 'S256' || auth.identity_provider !== 'Google' || auth.scope !== 'openid email profile') bad.push('the authorize request is not PKCE S256 to Google: ' + JSON.stringify(auth));
     if (/code=|state=/.test(p1.url())) bad.push('the code stays in the address after signing in: ' + p1.url());
     if (!p1.url().endsWith('#/system-design/concepts')) bad.push('sign-in did not return to the page the learner was on: ' + p1.url());
     if (!/Signed in as Asha Rao/.test(await toastText(p1))) bad.push('signing in does not say who: ' + await toastText(p1));
+    // LR-SEC-003: the refresh token is only in an HttpOnly cookie for /api/v1/session, never where page scripts can read it
+    const rts = (await (await fetch(B + '/test/state')).json()).refresh;
+    const readable = await p1.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), document.cookie]));
+    if (!rts.length) bad.push('the stand-in issued no refresh token');
+    if (rts.some(t => readable.includes(t))) bad.push('the refresh token is readable by the page (storage or document.cookie)');
+    const ck = (await ctx1.cookies('https://lr.test/api/v1/session/refresh')).find(c => c.name === 'lr_rt');
+    if (!ck || !ck.httpOnly || !ck.secure || ck.sameSite !== 'Strict' || ck.path !== '/api/v1/session') bad.push('the sign-in cookie is not HttpOnly, Secure, SameSite=Strict on /api/v1/session: ' + JSON.stringify(ck));
+    if ((await ctx1.cookies('https://lr.test/')).some(c => c.name === 'lr_rt')) bad.push('the sign-in cookie is sent to every page, not only to /api/v1/session');
     let acc = await inAccount(p1);
     if (acc['cs.solved.two-sum'] !== '1' || acc['lr.notes.blank'] !== 'guest note') bad.push('the guest\'s progress did not move into the account: ' + JSON.stringify(acc));
     await p1.click('#acct-btn');
@@ -125,15 +136,24 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
     await p2.waitForTimeout(600);
     if (!/another device/.test(await toastText(p2))) bad.push('device two does not say it brought in progress: ' + await toastText(p2));
 
-    // 7. log out
+    // 7. log out; Tony's conversations never go to the account and are put away for this account's next sign-in here
+    await p2.evaluate(() => localStorage.setItem('lr.tony.chats', '[{"t":"device two chat"}]'));
     await p2.click('#acct-btn');
     await Promise.all([p2.waitForURL('https://lr.test/', { timeout: 10000 }), p2.click('#acct-out')]);
     await p2.waitForSelector('#acct [data-go="login"]');
     if (Object.keys(await keys(p2)).length) bad.push('progress stays on the page after logging out: ' + Object.keys(await keys(p2)).join(', '));
-    if (await p2.evaluate(() => localStorage.getItem('lr.cloud.auth'))) bad.push('the sign-in tokens stay after logging out');
+    if (await p2.evaluate(() => localStorage.getItem('lr.cloud.who'))) bad.push('who was signed in stays after logging out');
+    if ((await ctx2.cookies('https://lr.test/api/v1/session/refresh')).some(c => c.name === 'lr_rt')) bad.push('the sign-in cookie stays after logging out');
     const st = await (await fetch(B + '/test/state')).json();
     if (!st.revoked || !st.log.some(x => x.logout)) bad.push('logging out did not revoke the sign-in and go through Cognito logout');
     if (!/logged out/i.test(await toastText(p2))) bad.push('logging out does not say so');
+    const parked = await p2.evaluate(() => Object.keys(localStorage).filter(k => /^lr\.acct\.g\./.test(k)).map(k => localStorage.getItem(k)).join(''));
+    if (await p2.evaluate(() => localStorage.getItem('lr.tony.chats')) !== null || !/device two chat/.test(parked)) bad.push('after logging out, Tony conversations are left on the page or lost instead of put away');
+    await p2.goto('https://lr.test/#/login'); await google(p2); await signedIn(p2);
+    if (await p2.evaluate(() => localStorage.getItem('lr.tony.chats')) !== '[{"t":"device two chat"}]') bad.push('signing in again on this browser does not bring back its Tony conversations');
+    await p2.click('#acct-btn');
+    await Promise.all([p2.waitForURL('https://lr.test/', { timeout: 10000 }), p2.click('#acct-out')]);
+    await p2.waitForSelector('#acct [data-go="login"]');
 
     // 8. cancelled and out-of-date sign-ins
     await post('/test/next', { json: JSON.stringify({ deny: true }) });
@@ -147,7 +167,6 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
     await ctx2.close();
 
     // 9. the sign-in ends (refresh token expired or revoked)
-    await p1.evaluate(() => { const t = JSON.parse(localStorage.getItem('lr.cloud.auth')); t.exp = 0; localStorage.setItem('lr.cloud.auth', JSON.stringify(t)); });
     await post('/test/expire', {});
     await p1.reload(); await p1.waitForSelector('#acct [data-go="login"]', { timeout: 10000 });
     if (!/sign-in has ended/.test(await toastText(p1))) bad.push('an ended sign-in does not say so: ' + await toastText(p1));
@@ -160,21 +179,20 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
       let on = false;
       await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
       await ctx.route('https://lr.test/config/accounts.json', r => on ? r.fulfill({ body: JSON.stringify(CFG), contentType: 'application/json' }) : r.fulfill({ status: 403, body: 'no' }));
-      await ctx.route('https://auth.lr.test/**', relayTo); await ctx.route('https://api.lr.test/**', relayTo);
+      await ctx.route('https://auth.lr.test/**', relayTo); await ctx.route('https://api.lr.test/**', relayTo); await ctx.route('https://lr.test/api/**', relayTo);
       await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
       const p = await ctx.newPage(); watch(p);
       await p.goto('https://lr.test/#/signup'); await p.waitForSelector('#au-name');
-      await p.fill('#au-name', 'Ben'); await p.fill('#au-email', 'ben@example.com'); await p.fill('#au-pass', 'old password 1');
-      await p.click('#au-submit'); await signedIn(p);
+      await p.fill('#au-name', 'Ben');
+      await Promise.all([p.waitForNavigation(), p.click('#au-submit')]); await signedIn(p);
       await p.evaluate(() => localStorage.setItem('cs.trophy.py.loops', '1'));
       await p.click('#acct-btn'); await Promise.all([p.waitForNavigation(), p.click('#acct-out')]); await p.waitForSelector('#acct [data-go="login"]');
       on = true; await next({ next: { sub: 'g-ben', email: 'ben.k@gmail.com', name: 'Ben K' } });
       await p.goto('about:blank'); await p.goto('https://lr.test/#/login'); await p.waitForSelector('#au-google:not([hidden])');
-      if (!await p.isVisible('#au-email') || !/Move it to Google/.test(await p.textContent('#au-submit'))) bad.push('an old browser account is not offered a way to move to Google sign-in');
-      await p.fill('#au-email', 'ben@example.com'); await p.fill('#au-pass', 'wrong password');
-      await p.click('#au-submit'); await p.waitForSelector('#au-err:not([hidden])');
-      await p.fill('#au-pass', 'old password 1');
-      await Promise.all([p.waitForURL(/\?code=/), p.click('#au-submit')]); await signedIn(p);
+      if (!await p.isVisible('#au-profiles [data-move]') || !/Ben/.test(await p.textContent('#au-profiles'))) bad.push('a profile made on this browser is not offered a way to move to Google sign-in');
+      if (await p.locator('#auth input[type=password]').count()) bad.push('moving a profile still asks for a password');
+      await Promise.all([p.waitForURL(/\?code=/), p.click('#au-profiles [data-move]')]); await signedIn(p);
+      if (Object.keys(await p.evaluate(() => JSON.parse(localStorage.getItem('lr.users') || '{}'))).length) bad.push('the moved profile is still listed on this browser');
       if ((await inAccount(p))['cs.trophy.py.loops'] !== '1') bad.push('the old browser account\'s progress did not move into the Google account');
       // 11. Full Access comes only from the server
       await p.evaluate(() => localStorage.setItem('lr.access', 'full'));

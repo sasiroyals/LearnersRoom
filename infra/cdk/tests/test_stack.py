@@ -34,11 +34,26 @@ def test_google_secret_comes_from_secrets_manager():
     })
 
 
-def test_every_route_needs_a_signed_in_learner():
+SESSION = {"POST /api/v1/session/start", "POST /api/v1/session/refresh", "POST /api/v1/session/end"}
+
+
+def test_every_route_needs_a_signed_in_learner_except_the_cookie_session():
     t = template()
-    routes = t.find_resources("AWS::ApiGatewayV2::Route")
-    assert {r["Properties"]["RouteKey"] for r in routes.values()} == {"GET /v1/me", "GET /v1/progress", "PUT /v1/progress"}
-    assert all(r["Properties"]["AuthorizationType"] == "JWT" for r in routes.values())
+    routes = {r["Properties"]["RouteKey"]: r["Properties"] for r in t.find_resources("AWS::ApiGatewayV2::Route").values()}
+    assert set(routes) == {"GET /v1/me", "GET /v1/progress", "PUT /v1/progress"} | SESSION
+    assert all(p["AuthorizationType"] == "JWT" for k, p in routes.items() if k not in SESSION)
+    # the session routes carry their own credential (the HttpOnly cookie) and check the Origin themselves
+    assert all(p.get("AuthorizationType", "NONE") == "NONE" for k, p in routes.items() if k in SESSION)
+
+
+def test_session_lambda_knows_the_site_cognito_and_client():
+    t = template()
+    fns = t.find_resources("AWS::Lambda::Function", {"Properties": {"Description": Match.string_like_regexp("sign-in session")}})
+    assert len(fns) == 1
+    env = next(iter(fns.values()))["Properties"]["Environment"]["Variables"]
+    assert env["SITE"] == "https://learners-room.com" and env["COGNITO"] == "https://auth.learners-room.com" and env["CLIENT_ID"]
+    t.has_output("ApiOriginDomain", {})
+    assert '"session":"/api/v1/session"' in str(t.find_outputs("SiteConfig"))
 
 
 def test_learner_data_survives_stack_deletion():
@@ -68,9 +83,18 @@ def test_java_runner_has_no_way_out_and_only_signed_in_learners_reach_it():
     routes = t.find_resources("AWS::ApiGatewayV2::Route")
     keys = {r["Properties"]["RouteKey"] for r in routes.values()}
     assert {"POST /v1/java/judge", "POST /v1/java/trace"} <= keys
-    assert all(r["Properties"]["AuthorizationType"] == "JWT" for r in routes.values())
+    assert all(r["Properties"]["AuthorizationType"] == "JWT" for r in routes.values() if r["Properties"]["RouteKey"] not in SESSION)
     # its role may only write logs and attach to its isolated subnets: two AWS managed policies, nothing of ours
     role = [k for k in t.find_resources("AWS::IAM::Role") if k.startswith("JavaRunnerServiceRole")][0]
     managed = str(t.find_resources("AWS::IAM::Role")[role]["Properties"]["ManagedPolicyArns"])
     assert "AWSLambdaBasicExecutionRole" in managed and "AWSLambdaVPCAccessExecutionRole" in managed
     assert not any(role in str(p["Properties"]["Roles"]) for p in t.find_resources("AWS::IAM::Policy").values())
+
+
+def test_per_learner_limits_are_configured_and_counters_expire():
+    t = template()
+    t.has_resource_properties("AWS::DynamoDB::Table", {"TimeToLiveSpecification": {"AttributeName": "exp", "Enabled": True}})
+    fns = t.find_resources("AWS::Lambda::Function", {"Properties": {"Description": Match.string_like_regexp("/me and /progress")}})
+    env = next(iter(fns.values()))["Properties"]["Environment"]["Variables"]
+    assert env["PER_MINUTE"] == "120" and env["ITEMS_PER_MINUTE"] == "2000" and env["ITEMS_PER_DAY"] == "20000"
+    assert "dynamodb:UpdateItem" in str(t.find_resources("AWS::IAM::Policy"))

@@ -4,6 +4,7 @@ topic = "07"
 [[problem]]
 id = "phone_book"
 lesson = "dict_lookup"
+review = "py-dict-create"
 title = "Phone book"
 level = "Easy"
 kind = "output"
@@ -38,6 +39,7 @@ output = '''
 [[problem]]
 id = "price_or_unknown"
 lesson = "dict_get"
+review = "py-dict-get"
 title = "Price or unknown"
 level = "Easy"
 kind = "output"
@@ -71,6 +73,7 @@ unknown
 [[problem]]
 id = "letter_counts"
 lesson = "dict_count"
+review = "py-dict-count"
 title = "Count each letter"
 level = "Easy"
 kind = "output"
@@ -113,6 +116,7 @@ output = '''
 [[problem]]
 id = "order_total"
 lesson = "tup_unpack"
+review = "py-unpack"
 title = "Order total"
 level = "Easy"
 kind = "output"
@@ -155,6 +159,7 @@ output = '''
 [[problem]]
 id = "count_unique"
 lesson = "set_dedupe"
+review = "py-set"
 title = "Count unique values"
 level = "Easy"
 kind = "output"

@@ -63,7 +63,7 @@ natural = "A loop works: multiply 1 × 2 × 3 × 4 × 5. But many problems (tree
 limit = "Without a stopping point, factorial(5) would call factorial(4), then 3, 2, 1, 0, -1 … for ever, until the program runs out of stack space and crashes."
 idea = "A recursive function solves a small case directly (the base case) and otherwise calls itself on a smaller input. Each call gets its own frame on the call stack holding its own n. The frame waits until the call above it returns, then finishes its own work."
 [lesson.why]
-base = "Every call checks the base case first. That check is what makes the recursion stop."
+base = {rec = "n is more than 1, so the answer needs a smaller factorial first: this call has to wait for it.", baseret = "n is 1 or less: the base case answers directly, and that is what makes the recursion stop."}
 rec = "The call pauses here. Its n stays safe in its own frame while the smaller call runs."
 ret = "Work happens on the way back: each frame multiplies after the one above it has returned."
 [lesson.pitfall]
@@ -116,7 +116,7 @@ natural = "The simple fix: when it is full, make a new block with one more slot 
 limit = "Then every append copies everything: 1 + 2 + 3 + … + n ≈ n² / 2 copies for n appends. Appending a million values would take about half a trillion copies."
 idea = "Double the size instead. Copies only happen at sizes 1, 2, 4, 8, …, so the total is 1 + 2 + 4 + … < 2n. Most appends cost one write; a few cost a big copy; on average each append is O(1). That average over a whole sequence is the amortized cost."
 [lesson.why]
-full = "Only a full array needs to grow. Most appends skip straight to the write."
+full = {put = "There is still a free slot, so the value goes straight in. Most appends are like this.", grow = "Every slot is used, so the array must grow before the value can go in."}
 grow = "Doubling (not adding one slot) is what keeps the total copying under 2n."
 copy = "This is the expensive part, but it happens rarely and each value is copied only a few times overall."
 [lesson.pitfall]
@@ -171,7 +171,7 @@ limit = "On a reversed list of n values it compares about n² / 2 times. For a m
 idea = "Two sorted lists are easy to merge: look at the two fronts, take the smaller, repeat. So split the list in half, sort each half the same way (recursion), then merge. A list of one value is already sorted, which is the base case."
 [lesson.why]
 split = "Halving means the pieces reach size 1 after only log₂ n levels."
-cmp = "Both halves are sorted, so the smallest remaining value is always at one of the two fronts."
+cmp = {takel = "The left front is smaller or equal. Both halves are sorted, so it is the smallest value left: take it. Taking left on a tie keeps equal values in order.", taker = "The right front is smaller. Both halves are sorted, so it is the smallest value left: take it."}
 rest = "When one half runs out, the other half's remaining values are already sorted and all bigger: copy them over."
 [lesson.pitfall]
 cmp = "Using < instead of ≤ here takes equal values from the right first, which breaks stability (equal values keep their original order only with ≤)."

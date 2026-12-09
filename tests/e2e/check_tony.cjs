@@ -3,11 +3,14 @@
 //   1. the Tony tab and welcome screen (six ways in, no key, no "connect" step, no model code on the page); #/coach opens Tony,
 //   2. knowledge-base search against the labelled questions in tests/tony/retrieval.json (hit@1, recall@3 floors),
 //      and that the locks preview hides premium content from Tony's search, quizzes and plans,
+//      every labelled question is answered from the library and every out-of-library question gets "not covered"
+//      (LR2-FUNC-003); complexity figures come only from the lesson that names the algorithm (merge sort: O(n log n)),
 //   3. library answers: provenance label, sources that open real content; a question the library cannot answer
-//      offers topics instead of making something up,
+//      offers topics or the nearest lessons instead of making something up,
 //   4. Test my knowledge: the site's own questions, graded against the stored answer, kept in lr.tony.quiz,
 //      and the misses come back in the learning plan, which changes My Plan only after "Add to My Plan",
-//   5. Ask Tony on an Important 150 problem: the site's hint ladder one rung at a time (recorded as help), the problem's
+//   5. Ask Tony on an Important 150 problem: the site's hint ladder one rung at a time, the same ladder and counter as the
+//      problem page (LR2-FUNC-004), a solution request pointing to Understand Optimal, the problem's
 //      own common mistakes and target complexity, a real judge run (Pyodide from PYODIDE_DIR or, in CI, the CDN);
 //      a failed run handed over by the problem page; on an architecture challenge: the simulator's real results,
 //   6. the "Your data" page says Tony uses no model and deletes conversations,
@@ -63,6 +66,20 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const ev = await page.evaluate(cases => cases.map(c => ({ q: c.q, expect: c.expect, got: window.LR_TONY_KB.search(c.q, { k: 3 }).map(h => h.doc.ref) })), R.cases);
   const hit1 = ev.filter(e => e.expect.includes(e.got[0])).length / ev.length, rec3 = ev.filter(e => e.got.some(g => e.expect.includes(g))).length / ev.length;
   if (hit1 < R.floors.hit1 || rec3 < R.floors.recall3) bad.push(`search quality fell: hit@1 ${hit1.toFixed(2)} (floor ${R.floors.hit1}), recall@3 ${rec3.toFixed(2)} (floor ${R.floors.recall3}); misses: ` + ev.filter(e => !e.got.some(g => e.expect.includes(g))).map(e => `${e.q} -> ${e.got.join(',')}`).join('; '));
+  // the library's floor (LR2-FUNC-003): every labelled question is answered from the library, every question it has
+  // nothing on gets the "not covered" reply, and complexity is quoted only from the passage that names the algorithm
+  const floor = await page.evaluate(([cases, neg, miss]) => { const T = window.LR_TONY; return { refused: cases.map(c => c.q).filter(q => T.library(q).kind !== 'library'), answered: neg.filter(q => T.library(q).kind !== 'none'), misses: miss.filter(q => T.library(q).kind !== 'none') }; }, [R.cases, R.negative, R.known_misses || []]);
+  if (R.negative.length < 10) bad.push('the retrieval set needs at least 10 out-of-library questions');
+  if (floor.refused.length) bad.push('labelled questions got "not covered": ' + floor.refused.join('; '));
+  if (floor.answered.length) bad.push('out-of-library questions were answered from the library: ' + floor.answered.join('; '));
+  console.log(`search: hit@1 ${hit1.toFixed(2)}, recall@3 ${rec3.toFixed(2)} on ${ev.length} questions; ${R.negative.length - floor.answered.length} of ${R.negative.length} out-of-library questions refused; known misses still answered: ${floor.misses.length} of ${(R.known_misses || []).length}`);
+  const cost = await page.evaluate(() => { const T = window.LR_TONY, f = q => { const a = T.complexity(q); return a ? a.parts[0].ref + ' | ' + a.parts[0].text : null; };
+    return { merge: f('time complexity of merge sort'), quick: f('what is the time complexity of quick sort'), bfs: f('space complexity of breadth first search'), heap: f('how fast is inserting into a heap'), none: f('time complexity of quantum teleportation') }; });
+  if (!cost.merge || !cost.merge.startsWith('dsa/merge-sort |') || !/O\(n log n\)/.test(cost.merge)) bad.push('"time complexity of merge sort" is not the merge sort lesson\'s O(n log n): ' + cost.merge);
+  if (!cost.quick || !cost.quick.startsWith('dsa/quick-sort |')) bad.push('quick sort complexity came from ' + cost.quick);
+  if (!cost.bfs || !cost.bfs.startsWith('dsa/graph-bfs |')) bad.push('BFS complexity came from ' + cost.bfs);
+  if (!cost.heap || !cost.heap.startsWith('dsa/heap-insert |')) bad.push('heap insert complexity came from ' + cost.heap);
+  if (cost.none) bad.push('a complexity question about something the site does not teach quoted a figure: ' + cost.none);
   const kbSize = await page.evaluate(() => window.LR_TONY_KB.size);
   const locked = await page.evaluate(() => { window.LR_ACCESS.previewLocks(true); const hits = window.LR_TONY_KB.search('consistent hashing ring', { k: 10 }).concat(window.LR_TONY_KB.search('dynamic programming knapsack', { k: 10 })); const leak = hits.filter(h => !window.LR_ACCESS.canSee(h.doc.kind, h.doc.id, h.doc.tier)).length; const tiers = hits.map(h => h.doc.tier); window.LR_ACCESS.previewLocks(false); return { leak, tiers }; });
   if (locked.leak || locked.tiers.includes('premium')) bad.push('with locks on, Tony\'s search returned premium content: ' + locked.tiers.join(','));
@@ -83,6 +100,14 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   await page.waitForSelector('.cx-m.ai:has-text("did not find that in the Learners Room library")');
   if (await page.locator('.cx-m.ai').count() !== nAi + 1) bad.push('an unknown question gave more than one reply');
   if (!await page.locator('.cx-m.ai').last().locator('[data-act]').count()) bad.push('an unknown question offered no topics');
+  // a real-sounding question the library has nothing on: "not covered", no quoted passage, the nearest things to open
+  const nLib = await page.locator('.tn-lib').count();
+  await page.fill('#cx-text', 'tell me about quantum computing');
+  await page.press('#cx-text', 'Enter');
+  await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length === n, nAi + 2);
+  const qc = await page.locator('.cx-m.ai').last().innerText();
+  if (!/did not find that in the Learners Room library/.test(qc)) bad.push('an out-of-library question did not get the "not covered" reply: ' + qc.slice(0, 120));
+  if (await page.locator('.tn-lib').count() !== nLib || /From the Learners Room library/.test(qc)) bad.push('an out-of-library question was answered with a library quote');
 
   // 4. Test my knowledge, graded against the stored answers, then the plan
   await page.click('#tn-new');
@@ -124,7 +149,9 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   await page.waitForSelector('.cx-chip.on:has-text("' + P150.title + '")');
   await page.click('[data-act] >> nth=1');
   await page.waitForSelector('.cx-m.ai:has-text("Hint 1 of")');
-  if (!(await page.locator('.cx-m.ai').last().innerText()).includes(P150.hints[0])) bad.push('the first hint is not the site\'s first hint');
+  const tHint = await page.locator('.cx-m.ai').last().innerText(), nRungs = await page.evaluate(id => window.LR_I150.rungs(window.LR_I150.problems.find(p => p.id === id)).length, 'pair-for-target');
+  if (!tHint.includes(P150.hints[0])) bad.push('the first hint is not the site\'s first hint');
+  if (!tHint.includes(`Hint 1 of ${nRungs}`)) bad.push(`Tony counts hints differently from the problem page (${nRungs} rungs): ` + tHint.slice(0, 80));
   if ((await page.evaluate(() => JSON.parse(localStorage.getItem('lr.i150.pair-for-target') || '{}').stuck)) !== 1) bad.push('the hint was not recorded as help on the problem');
   await page.locator('[data-act]:has-text("Common mistakes here")').first().click();
   await page.waitForSelector('.cx-m.ai:has-text("The usual reasons")');
@@ -147,6 +174,22 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
     const rl = await page.locator('.tn-run b').innerText();
     if (!new RegExp(`^0 of ${P150.tests.length} tests pass`).test(rl)) bad.push('the judge result is not the real one: ' + rl);
   }
+  // one ladder (LR2-FUNC-004): the hint taken in Tony is the one the problem page shows, and its next is the same rung
+  await page.evaluate(() => { location.hash = '#/dsa/150/pair-for-target/solve'; });
+  await page.waitForSelector('#ix-ladder', { state: 'attached' });
+  const pageNext = await page.evaluate(() => (document.querySelector('#ix-ladder #ix-more') || {}).textContent || '');
+  if (pageNext.trim() !== `Show hint 2 of ${nRungs}`) bad.push('the problem page does not continue Tony\'s hint ladder: ' + pageNext);
+  // "just give me the solution": a pointer to Understand Optimal, not the mistakes list again
+  await page.evaluate(() => { location.hash = '#/tony'; }); await page.waitForSelector('#cx-text');
+  await page.evaluate(() => window.LR_TONY.askAbout('i150', 'pair-for-target'));
+  await page.waitForSelector('.cx-chip.on:has-text("' + P150.title + '")');
+  await page.fill('#cx-text', 'just give me the solution'); await page.press('#cx-text', 'Enter');
+  await page.waitForSelector('.cx-m.ai:has-text("Understand Optimal")');
+  const solMsg = await page.locator('.cx-m.ai').last().innerText();
+  if (/The usual reasons/.test(solMsg)) bad.push('a solution request got the common mistakes list');
+  await page.locator('.cx-m.ai').last().locator('[data-act]').first().click();
+  await page.waitForFunction(() => /\/optimal$/.test(location.hash));
+  await page.fill('#cx-text', '').catch(() => {});
   // on an architecture challenge: the simulator's own results
   await page.evaluate(() => { location.hash = '#/build/c/url-shortener'; });
   await page.waitForSelector('#ch-coach');

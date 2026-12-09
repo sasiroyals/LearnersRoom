@@ -18,6 +18,7 @@ GitHub Pages with no server and nothing to install for students.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import tomllib
@@ -84,11 +85,22 @@ def data_js() -> str:
     )
 
 
+def review_targets() -> set[str]:
+    """Where a practice problem's "Review the lesson" may lead: a Python course lesson ("py-...") or a DSA lesson ("dsa:<id>")."""
+    ids = {lesson["id"] for path in (CONTENT / "course" / "py").glob("*.toml") for lesson in load_toml(path).get("lesson", [])}
+    ids |= {"dsa:" + lesson["id"] for path in (CONTENT / "dsa" / "lessons").glob("*.toml") for lesson in load_toml(path)["lesson"]}
+    return ids
+
+
 def load_problems() -> dict:
-    """Practice problems by topic number, from content/problems/NN.toml."""
+    """Practice problems by topic number, from content/problems/NN.toml. Every problem names the lesson to review (review = ...)."""
     out: dict[str, list[dict]] = {}
+    targets = review_targets()
     for path in sorted((CONTENT / "problems").glob("*.toml")):
         data = load_toml(path)
+        for p in data["problem"]:
+            if p.get("review") not in targets:
+                raise SystemExit(f"content/problems/{path.name}: problem {p['id']!r} reviews {p.get('review')!r}, which is not a Python course or DSA lesson")
         out[data["topic"]] = data["problem"]
     return out
 
@@ -544,9 +556,12 @@ def build() -> str:
     return page
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Build Learners Room into one static page (index.html).")
+    ap.add_argument("--check", action="store_true", help="fail if index.html is out of date instead of writing it")
+    args = ap.parse_args(argv)
     page = build()
-    if "--check" in sys.argv:
+    if args.check:
         if not OUT.exists() or OUT.read_text() != page:
             raise SystemExit("index.html is out of date: run  python build.py  and commit the result")
         print("index.html is up to date")

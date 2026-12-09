@@ -13,6 +13,8 @@
 const TB_QUIZ = 'lr.tony.quiz';
 /* ---------- 1. intent ---------- */
 const TB_RULES = [
+  ['solution', /\b((give|show|tell) me|just give|what('s| is)) (me )?(the )?(full |whole |optimal |complete )?(solution|answer|approach)\b|\bsolve it for me\b/i],
+  ['hint', /\b(hint|clue|nudge|i'?m stuck|stuck on)\b/i],
   ['interview', /\b(interview me|mock interview|practi[cs]e (an |a )?interview|be my interviewer)\b/i],
   ['quiz', /\b(quiz me|test me|test my knowledge|ask me (some )?questions|check my understanding)\b/i],
   ['plan', /\b(study plan|plan my|learning plan|what should i (study|learn|do) next|make (me )?a plan|schedule)\b/i],
@@ -23,10 +25,12 @@ const TB_RULES = [
   ['compare', /\b(vs\.?|versus|difference between|compare|better than|when (should|would) i use)\b/i],
   ['define', /^\s*(what('s| is| are)|define|meaning of|what does .{1,40} mean)\b/i],
 ];
+/* With a problem attached, a message that names nothing else is about the learner's code; one that asks for a hint,
+   the solution or the complexity gets that, not the code review (LR2-FUNC-004). */
 function tbIntent(text, ctx={}){
-  if(ctx.attach && ctx.attach.kind==='i150' && !/\b(what is|define)\b/i.test(text)) return 'review-code';
   if(ctx.attach && ctx.attach.kind==='build') return 'review-design';
   for(const [k, re] of TB_RULES) if(re.test(text)) return k;
+  if(ctx.attach && ctx.attach.kind==='i150') return 'review-code';
   return /```|\bdef |\bclass |public static|\bfor \(|=>/.test(text) ? 'review-code' : 'explain';
 }
 /* short definitional questions the library answers on its own, with no generation */
@@ -38,17 +42,32 @@ function tbExcerpt(d, max=420){
   return t;
 }
 /* a library answer: the best passages, verbatim, each with its source. Spoilers stay out. */
+/* Under the library's floor (tkCovered) there is no answer: {kind:'none', near} lists the closest things the site
+   has, to open, and nothing is quoted as if it answered the question (LR2-FUNC-003). */
 function tbLibrary(q, opts={}){
   const hits = tkSearch(q, Object.assign({k:3, spoilers:false, secBoost:{idea:1.5, term:1.3, how:1.1, cost:0.7, check:0.7, mistakes:0.8}}, opts));
-  if(!hits.length) return null;
-  const top = hits[0].score, keep = hits.filter(h=> h.score >= top * 0.55).slice(0, 3);
+  if(!tkCovered(hits[0])) return {kind:'none', near:tkSearch(q, {k:6}).filter(h=> h.cover >= 0.34 && tkOpen(h.doc.ref)).slice(0, 3).map(h=> ({ref:h.doc.ref, title:tkOpen(h.doc.ref).t, module:h.doc.module}))};
+  const top = hits[0].score, keep = hits.filter(h=> h.score >= top * 0.55 && tkCovered(h)).slice(0, 3);
   return {kind:'library', parts:keep.map(h=> ({ref:h.doc.ref, title:h.doc.title, module:h.doc.module, sec:h.doc.sec, text:tbExcerpt(h.doc), code:h.doc.sec==='idea' && h.doc.kind==='lesson' ? h.doc.code : '', term:h.doc.kind==='term'})), conf:top};
 }
-/* complexity: the lessons and problems carry derived costs; quote them */
+/* complexity: the lessons and problems carry derived costs; quote one only when its title names what was asked
+   ("merge sort" -> "Divide and conquer: merge sort"), a lesson before a problem. Otherwise there is no figure to
+   quote, and the question goes to the library like any other (LR2-FUNC-003). */
+const TB_COST_WORDS = /\b(time|space|complexity|complexities|big[- ]?o|how fast( is)?|runtime|running time|of|the|a|an|what('s| is)|for|in|on|does|do|is|it|its)\b/gi;
+function tbNames(title, want){
+  const tt = tkTokens(title), hit = w=> tt.some(t=> t===w || t.length >= 4 && w.length >= 4 && (t.startsWith(w) || w.startsWith(t)));
+  return want.every(hit) ? tt.filter(t=> !want.some(w=> t===w || t.startsWith(w) || w.startsWith(t))).length : -1;
+}
 function tbComplexity(q){
-  const hits = tkSearch(q, {k:5}).filter(h=> h.doc.sec==='cost' || (h.doc.kind==='i150' && h.doc.sec==='approach'));
-  if(!hits.length) return null;
-  const h = hits[0], d = h.doc;
+  const subj = q.replace(TB_COST_WORDS, ' '), want = [...new Set(tkTokens(subj))];
+  if(!want.length) return null;
+  const named = tkSearch(subj, {k:40, perRef:4}).filter(h=> h.doc.sec==='cost' || (h.doc.kind==='i150' && h.doc.sec==='approach'))
+    .map(h=>{ const t = h.doc.title, short = t.includes(':') ? t.slice(t.indexOf(':') + 1) : t, a = tbNames(short, want), b = tbNames(t, want);
+      return {h, extra:a >= 0 ? a : b}; })
+    .filter(x=> x.extra >= 0)
+    .sort((x, y)=> x.extra - y.extra || (x.h.doc.kind==='dsa' ? 0 : 1) - (y.h.doc.kind==='dsa' ? 0 : 1) || y.h.score - x.h.score);
+  if(!named.length) return null;
+  const h = named[0].h, d = h.doc;
   if(d.kind==='i150'){ const p = I150_BY[d.id]; return {kind:'library', parts:[{ref:d.ref, title:p.title, module:d.module, sec:'cost', text:`The site's best approach runs in ${p.time} time and ${p.space} space.` + (p.help && p.help.time_why ? ' ' + p.help.time_why : '') + (p.help && p.help.brute_time ? ` The first idea most people try is ${p.help.brute_time}.` : '')}], conf:h.score}; }
   return {kind:'library', parts:[{ref:d.ref, title:d.title, module:d.module, sec:'cost', text:tbExcerpt(d, 600)}], conf:h.score};
 }
@@ -65,15 +84,19 @@ function tbQuizPool(){
   if(tbQuizPool.v) return tbQuizPool.v;
   const out = [];
   DSA_LESSONS.forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`dsa/${L.id}#${i}`, ref:'dsa/' + L.id, title:L.title, area:'dsa', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  /* the other tracks' own graded questions (LR2-FUNC-004): System Design concept checks, SQL concepts, Machine Learning lessons */
+  Object.values(SD_CONCEPTS).forEach(C=> ((C.learn || {}).check || []).forEach((x, i)=>{ if(x.options && x.options.length > 1) out.push({id:`sd/${C.id}#${i}`, ref:'sd/' + C.id, title:C.title, area:'system-design', q:x.q, opts:x.options, a:x.answer, why:x.why}); }));
+  if(typeof SQL_CONCEPTS!=='undefined') Object.values(SQL_CONCEPTS).forEach(C=> (C.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/sql:${C.id}:idea#${i}`, ref:`track/sql:${C.id}:idea`, title:C.title, area:'databases', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  if(typeof ML_DATA!=='undefined') (ML_DATA.lessons || []).forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/ml-course:${L.id}:idea#${i}`, ref:`track/ml-course:${L.id}:idea`, title:L.title, area:'ml', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
   ['py', 'java'].forEach(lg=> coAll(lg).forEach(({l})=>{ const c = l.check; if(c && c.options && c.options.length > 1) out.push({id:`lesson/${l.id}#check`, ref:'lesson/' + l.id, title:l.name || l.title, area:'programming', lang:lg, q:c.q, code:c.code || '', opts:c.options, a:c.answer, why:c.why}); }));
   return tbQuizPool.v = out;
 }
 /* pick n questions on a topic (by searching their lessons), skipping ones answered right recently */
 function tbQuizPick(topic, n=5){
-  const pool = tbQuizPool().filter(x=>{ const [k, id] = x.ref.split('/'); return lrCanSee(k, id); }), log = cxJ(TB_QUIZ, {});
+  const pool = tbQuizPool().filter(x=>{ const [k, id] = x.ref.split('/'); return k==='track' ? tkOf(x.ref).length > 0 : lrCanSee(k, id); }), log = cxJ(TB_QUIZ, {});
   let cands = pool;
   if(topic && topic.trim()){
-    const refs = new Map(tkSearch(topic, {k:12, kinds:['dsa', 'lesson']}).map((h, i)=> [h.doc.ref, i]));
+    const refs = new Map(tkSearch(topic, {k:12, kinds:['dsa', 'lesson', 'sd', 'track']}).map((h, i)=> [h.doc.ref, i]));
     cands = pool.filter(x=> refs.has(x.ref)).sort((a, b)=> refs.get(a.ref) - refs.get(b.ref));
   }
   const fresh = cands.filter(x=> !(log[x.id] && log[x.id].ok && Date.now() - log[x.id].at < 7*864e5));

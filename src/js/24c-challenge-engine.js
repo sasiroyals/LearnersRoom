@@ -63,6 +63,10 @@ const CH_SCEN = {
   slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database, search index, object store and outside API takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
     at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_SLOW.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
 };
+/* the first scenario of every challenge (audit LR-FUNC-002): does the design work at all, before any number is judged */
+CH_SCEN.flow = {name:'Does it work?', secs:3, line:T=> `A light load first, ${rigFmt.rps(chLight(T))} requests a second: every request must reach your design, get an answer, and do the jobs this challenge needs, before speed, availability, busy-ness or cost are judged.`,
+  at(t, D, T){ D.rps = chLight(T); }};
+function chLight(T){ return Math.max(1, Math.round(T.rps*.01)); }
 /* scenarios the simulator cannot run yet, said plainly wherever a challenge would want them */
 const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model has no notion of regions or cross-region replication yet. Challenges that need it explain the multi-region design in the reference and the interview questions instead.'};
 
@@ -175,35 +179,82 @@ function chFlows(design, T, M){
 
 /* read one metric for a check */
 function chMetric(res, flows, metric){
+  if(metric==='flow_in') return Object.values(flows.reach).reduce((a, b)=> a + b, 0) > 0 ? res.M.rps : 0;
+  /* requests a second, at the light load, that got no answer anywhere in the design (dead ends included); counted
+     in requests, not as a share, so a busy background source (a scheduler) cannot hide users' lost requests */
+  if(metric==='flow_unanswered') return Math.max(0, ...res.line.map((l, i)=> i < 1 ? 0 : l.rps*l.err/100), res.M.failed || 0);
+  if(metric==='reach_keep') return CH_KEEP.reduce((a, k)=> a + (flows.reach[k] || 0), 0);
   if(metric.startsWith('util:')) return res.kindU[metric.slice(5)] || 0;
   if(metric.startsWith('reach:')) return flows.reach[metric.slice(6)] || 0;
   if(metric==='stream_lag') return Math.max(0, ...res.D.nodes.filter(n=> n.kind==='stream').map(n=> n.win || 10));   /* results are up to one window behind */
   if(metric in flows) return flows[metric];
   return res[metric];
 }
-const CH_UNITS = {avail:v=> v >= 99.995 ? '100%' : (Math.floor(v*100)/100) + '%', p95:v=> rigFmt.ms(v), p99:v=> rigFmt.ms(v), err:v=> rigFmt.pct(v), cost:v=> rigFmt.usd(v) + '/mo', depth_max:v=> Math.round(v).toLocaleString('en-US') + ' jobs', drain_s:v=> v===Infinity ? 'never' : Math.round(v) + ' s', stream_lag:v=> Math.round(v) + ' s'};
+const CH_UNITS = {flow_in:v=> rigFmt.rps(v) + '/s', flow_unanswered:v=> v < .01 ? 'none' : rigFmt.rps(v) + '/s unanswered', reach_keep:v=> rigFmt.rps(v) + '/s', avail:v=> v >= 99.995 ? '100%' : (Math.floor(v*100)/100) + '%', p95:v=> rigFmt.ms(v), p99:v=> rigFmt.ms(v), err:v=> rigFmt.pct(v), cost:v=> rigFmt.usd(v) + '/mo', depth_max:v=> Math.round(v).toLocaleString('en-US') + ' jobs', drain_s:v=> v===Infinity ? 'never' : Math.round(v) + ' s', stream_lag:v=> Math.round(v) + ' s'};
 function chFmt(metric, v){
   if(CH_UNITS[metric]) return CH_UNITS[metric](v);
   if(metric.startsWith('util:')) return v >= 9 ? 'down' : Math.round(v*100) + '%';
   if(metric.startsWith('reach:')) return rigFmt.rps(v) + '/s';
   return Math.round(v*1000)/10 + '%';
 }
-function chFmtTarget(c){ return `${c.op==='<=' ? '≤' : '≥'} ${chFmt(c.metric, c.value)}`; }
+function chFmtTarget(c){
+  if(c.scen==='flow' && c.op==='>=' && c.value <= .5) return 'some';   /* "does it work" reach checks: any traffic at all */
+  if(c.metric==='flow_unanswered') return 'none';
+  return `${c.op==='<=' ? '≤' : '≥'} ${chFmt(c.metric, c.value)}`; }
+
+/* Functional checks, judged first (audit LR-FUNC-002). An empty canvas used to pass 46 of 66 challenges because
+   nothing ran, so nothing was slow, busy or expensive. Now every challenge starts with a light load through the
+   design, which must work: requests reach it, every request gets an answer, what the challenge stores is stored,
+   and each job the challenge needs done reaches a part that can do it. The jobs are read from the challenge's
+   reference design and the alternatives it accepts, as kinds of work (generate with a model, search vectors, keep
+   files...), never as a layout: a job is required only when all of them do it, and any wiring that does it passes.
+   A log (Kafka) alone does not count as keeping data. Until these pass, the other tests are shown as not judged. */
+const CH_KEEP = ['sql', 'nosql', 'blob', 'search', 'vector', 'geo', 'dwh', 'kafka'];
+const CH_JOBS = {
+  gpu:['Requests reach a model server that writes the answer', 'Nothing in your design runs the model. Wire the app servers to a GPU model server.'],
+  embed:['Text is turned into vectors by an embedding service', 'Questions and documents must be embedded before a vector search. Add an embedding service on the request path.'],
+  vector:['Similar passages are found in a vector store', 'Nothing searches by meaning. Wire the app servers to a vector store.'],
+  guard:['Text is checked by a guardrail', 'Nothing checks the text. Put a guardrail on the path the challenge describes.'],
+  search:['Searches reach a search index', 'Nothing answers text searches. Wire a search index in.'],
+  geo:['Nearby searches reach a geo index', 'Nothing answers "what is near me". Wire a geo index in.'],
+  dwh:['Reports are built in a data warehouse', 'Nothing holds the history the reports read. Feed a data warehouse.'],
+  blob:['Files are kept in object storage', 'The files have nowhere to live. Store them in object storage.'],
+  ext:['Requests reach the outside service', 'This challenge needs an outside provider (for example email or payments). Wire your servers to it.'],
+  ws:['Messages are pushed through a WebSocket gateway', 'Live messages need a connection that stays open. Add a WebSocket gateway.'],
+};
+const CH_FLOW = {};
+function chFlowChecks(C){
+  if(CH_FLOW[C.id]) return CH_FLOW[C.id];
+  /* a job is required only when the reference and every alternative the challenge accepts do it */
+  const T = C.traffic, F = [C.reference, ...(C.alt || [])].map(d=>{ const r = chRun(d, T, 'flow'); return chFlows(r.D, T, r.M); });
+  const on = k=> F.every(fl=> (fl.reach[k] || 0) > 0), keeps = F.every(fl=> CH_KEEP.some(k=> k!=='kafka' && (fl.reach[k] || 0) > 0));
+  const L = [{id:'flow-in', label:'Requests reach your design', scen:'flow', metric:'flow_in', op:'>=', value:.5, fix:'Users are not connected to anything. Wire Users to the first part of your design.'},
+    {id:'flow-answer', label:'Every request gets an answer', scen:'flow', metric:'flow_unanswered', op:'<=', value:.01, fix:'Follow one request from Users: every path must end at a part that answers it (a server, a cache or a store), not at a load balancer or gateway with nothing behind it.'}];
+  if(F.every(fl=> fl.writes_stored >= .99) && T.reads < 1) L.push({id:'flow-keep', label:'Every write is saved', scen:'flow', metric:'writes_stored', op:'>=', value:.99, fix:'Writes must reach a database or object storage, directly or through a queue and a worker. Servers forget everything when they restart.'});
+  else if(keeps) L.push({id:'flow-keep', label:'Data is kept somewhere durable', scen:'flow', metric:'reach_keep', op:'>=', value:.01, fix:'Nothing in your design keeps data. Add a database, object storage or a log the data can live in.'});
+  Object.keys(CH_JOBS).filter(on).forEach(k=> L.push({id:'flow-' + k, label:CH_JOBS[k][0], scen:'flow', metric:'reach:' + k, op:'>=', value:.01, fix:CH_JOBS[k][1]}));
+  return CH_FLOW[C.id] = L;
+}
+/* every test of a challenge: the functional ones first, then the challenge's own */
+function chChecks(C){ return chFlowChecks(C).concat(C.check); }
 
 /* evaluate a design against a challenge: every check, the scenarios it ran, and the facts the assessment uses */
-function chScens(C){ return [...new Set(C.check.map(c=> c.scen))]; }
+function chScens(C){ return [...new Set(chChecks(C).map(c=> c.scen))]; }
 function chEvaluate(C, design, pre){
   const T = C.traffic, runs = Object.assign({}, pre), out = [];
   chScens(C).forEach(s=>{ if(!runs[s]) runs[s] = chRun(design, T, s); });
   const flowsBy = {};
-  C.check.forEach(c=>{
+  chChecks(C).forEach(c=>{
     const r = runs[c.scen];
     const fl = flowsBy[c.scen] || (flowsBy[c.scen] = chFlows(r.D, T, r.M));
     const v = chMetric(r, fl, c.metric);
     const pass = c.op==='<=' ? v <= c.value + 1e-9 : v >= c.value - 1e-9;
     out.push(Object.assign({}, c, {measured:v, pass}));
   });
-  return {checks:out, runs, passed:out.filter(c=> c.pass).length, total:out.length, ok:out.every(c=> c.pass)};
+  /* a design that does not work is not judged on speed, availability, busy-ness or cost */
+  const broken = out.some(c=> c.scen==='flow' && !c.pass);
+  if(broken) out.forEach(c=>{ if(c.scen!=='flow'){ c.pass = false; c.blocked = true; } });
+  return {checks:out, runs, passed:out.filter(c=> c.pass).length, total:out.length, ok:out.every(c=> c.pass), broken};
 }
 
 /* which parts caused trouble in a run: the busiest ones, and where requests were dropped */
@@ -212,4 +263,4 @@ function chBlame(run){
   return D.nodes.filter(n=> n.kind!=='monitor').map(n=> ({n, u:n.kind==='client' ? 0 : run.peakU[n.id] || 0, failed:M.node[n.id].failed || 0, lost:M.node[n.id].lost || 0}))
     .filter(x=> x.u >= .85 || x.failed > .5 || x.lost > .5).sort((a, b)=> b.u - a.u).slice(0, 3);
 }
-window.LR_CH_ENGINE = {deadEnds:chDeadEnds, data:CH_DATA, run:chRun, scens:chScens, evaluate:chEvaluate, flows:chFlows, scen:CH_SCEN, fmt:chFmt, target:chFmtTarget};
+window.LR_CH_ENGINE = {deadEnds:chDeadEnds, data:CH_DATA, checks:chChecks, run:chRun, scens:chScens, evaluate:chEvaluate, flows:chFlows, scen:CH_SCEN, fmt:chFmt, target:chFmtTarget};

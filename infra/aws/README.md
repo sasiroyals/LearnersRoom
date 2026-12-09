@@ -93,6 +93,13 @@ CloudFormation → `learnersroom-hosting` → **Update** (*Update stack → Make
 → **Upload a template file** → choose the new `learnersroom-hosting.yaml` → **Next** → leave the values as they are → **Next** →
 **Next** → tick the IAM box → **Submit**. Wait for **UPDATE_COMPLETE**.
 
+**December 2026 update (compressed page).** The page is now over 10 MB, which is more than CloudFront compresses
+on its own, so visitors were downloading 12.3 MB. The deploy now uploads Brotli and gzip copies (`index.html.br`,
+`index.html.gz`, and the same for PGlite's `pglite.data`), and the template's existing viewer-request function
+sends each browser the copy it accepts (about 2.7 MB instead of 12.3 MB). Updating the stack as above switches it on;
+the function keeps its name, so nothing is replaced. Until then the deploy shows a warning and the site works as
+before. After the update, the next deploy checks that `/` arrives as Brotli and under 2.9 MB.
+
 **"Not authorized to perform sts:AssumeRoleWithWebIdentity"** in the deploy means the role does not recognise the
 GitHub token. Repositories created after 15 July 2026 identify themselves as
 `repo:owner@ownerId/name@repoId:...` instead of `repo:owner/name:...`
@@ -193,6 +200,23 @@ clicked *Confirm subscription* in the AWS email from Phase 0, search your inbox 
    certificate for `auth.learners-room.com` and sets up the sign-in domain). If CloudShell is closed meanwhile,
    the work carries on; check **CloudFormation → Stacks → learnersroom-accounts** for **CREATE_COMPLETE**.
 
+### D2. Send learners-room.com/api to the accounts backend (3 minutes)
+
+Sign-in keeps its long-lived token in a secure cookie on the site's own address, so the page's scripts never see it.
+For that, CloudFront must pass `https://learners-room.com/api/...` to the accounts backend:
+
+1. **CloudFormation → Stacks → learnersroom-accounts → Outputs**: copy the value of **ApiOriginDomain**
+   (it looks like `abc123.execute-api.us-east-1.amazonaws.com`).
+2. **CloudFormation → learnersroom-hosting → Update** (*Make a direct update*) → **Replace existing template** →
+   upload the newest `learnersroom-hosting.yaml` → **Next** → paste it into **AccountsApiDomain**, leave the other
+   values as they are → **Next** → **Next** → **Submit**. Wait for **UPDATE_COMPLETE** (CloudFront takes a few minutes).
+
+The site turns Google sign-in on only when its settings name this route, so do this before step E.
+
+The same update can switch on **EnableWaf** (per-address rate limits in front of the whole site). It costs about
+7 US dollars a month, so it stays **no** unless you decide otherwise. Without it, the account API still limits each
+learner (120 requests a minute, 2,000 saved items a minute, 20,000 a day) and caps the whole API at 50 requests a second.
+
 ### E. Turn it on in the site (1 minute)
 
 GitHub → repository → **Actions** → **deploy to AWS** → **Run workflow** → **Run workflow**. When it turns green,
@@ -267,3 +291,33 @@ If CloudShell was reset since part D, run part D step 2 again instead; it does t
 
 **Switch it off:** set `"javaRunner": "off"` in `infra/cdk/cdk.json`, deploy as above, then run the **deploy to AWS** workflow. The page goes back
 to saying Java is not run.
+
+## Staging site (staging.learners-room.com) — ready, not created yet
+
+A second, separate copy of the site where any branch can be checked before it reaches learners-room.com.
+Nothing here is created until you run these steps; the owner approved the idea on 2026-12-09, and creating it
+needs a separate go.
+
+* `learnersroom-staging.yaml` — its own private bucket, CloudFront address (cheapest edge set, `PriceClass_100`),
+  certificate and DNS records for `staging.learners-room.com`. Every page carries `X-Robots-Tag: noindex` and the
+  deploy writes a `robots.txt` that blocks crawlers, so staging never shows up in search results. No sign-in, no API,
+  no WAF. Its deploy role `learnersroom-staging-deploy` trusts only GitHub jobs in the repository's **staging**
+  environment and can write only to the staging bucket.
+* `../../.github/workflows/deploy-staging.yml` — manual only: **Actions → deploy staging → Run workflow**, pick a
+  branch. It builds, uploads with the same rules as production (`publish-site.sh`), refreshes CloudFront and checks
+  that staging serves exactly that commit, Brotli-compressed and not indexed.
+* Cost: about $0 to $1 a month. CloudFront's always-free tier (1 TB and 10 million requests a month) and the CloudFront
+  Functions free tier cover a checking site; S3 holds about 40 MB; DNS alias records in the existing zone are free.
+  The production stack's monthly cost alert covers the whole account, staging included.
+
+**Steps (about 15 minutes, once you say go):**
+1. Route 53 → **Hosted zones** → `learners-room.com` → copy the **Hosted zone ID**.
+2. CloudFormation (us-east-1) → **Create stack** → upload `learnersroom-staging.yaml` → stack name
+   `learnersroom-staging` → **HostedZoneId**: the id from step 1 → tick the IAM acknowledgement → **Submit**.
+   Wait for **CREATE_COMPLETE** (about 10 minutes; the certificate is checked through DNS by itself).
+3. GitHub → repository **Settings → Environments → New environment** → name it `staging`. Optional: under
+   *Deployment branches* allow only the branches you want to try. Add the environment **variable**
+   `AWS_STAGING_DEPLOY_ROLE_ARN` = the stack's **DeployRoleArn** output.
+4. **Actions → deploy staging → Run workflow**, pick a branch. The summary shows the address.
+
+To remove it later: empty the staging bucket, then delete the `learnersroom-staging` stack.

@@ -253,7 +253,7 @@ print(search([2, 5, 8, 12, 16, 23, 38, 56, 72, 91], 23))  #@call`,
     const a = I.nums, t = I.target; let lo = 0, hi = a.length - 1, mid = null;
     const V = (x={})=> Object.assign({a, t, lo, hi, mid}, x);
     const boxes = n=> `${n} box${n===1 ? '' : 'es'}`;
-    T.s('init', `We are looking for <b>${t}</b>. The list is sorted, so we can start in the middle. For now, it could be in any of the ${boxes(a.length)}.`, {lo, hi, target:t}, V());
+    T.s('init', `We are looking for <b>${t}</b>. <b>lo</b> and <b>hi</b> mark the first and last box still in play. The list is sorted, so we can start in the middle. For now, it could be in any of the ${boxes(a.length)}.`, {lo, hi, target:t}, V());
     for(;;){
       const go = lo <= hi;
       T.s('loop', go ? `${boxes(hi - lo + 1)} still in play.` : `No boxes are left in play.`, {lo, hi}, V());

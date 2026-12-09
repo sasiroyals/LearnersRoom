@@ -9,4 +9,5 @@ const store = {
 /* where the student last learned something, so the home page can offer to continue there: {k, id, t} */
 const lrMark = (k, id)=> store.set('lr.last', JSON.stringify({k, id, t: Date.now()}));
 const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* text into HTML, in element content or in an attribute quoted with " or ' (LR-SEC-006: the apostrophe too) */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

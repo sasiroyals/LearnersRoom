@@ -35,6 +35,22 @@ Parameters:
     Default: ""
     AllowedPattern: "^$|^Z[A-Z0-9]+$"
     Description: Route 53 > Hosted zones > your domain > Hosted zone ID (starts with Z). Needed only when DomainName is set.
+  AccountsApiDomain:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^[a-z0-9]+\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com$"
+    Description: >
+      The learnersroom-accounts stack's output ApiOriginDomain (for example abc123.execute-api.us-east-1.amazonaws.com).
+      When set, https://<site>/api/* goes to it, so the Google sign-in cookie is first-party (LR-SEC-003).
+      Leave empty until the accounts stack exists.
+  EnableWaf:
+    Type: String
+    Default: "no"
+    AllowedValues: ["yes", "no"]
+    Description: >
+      "yes" adds an AWS WAF web ACL with two per-address rate rules (the sign-in route /api/*, and the whole site)
+      (LR-SEC-005). It costs money: about 7 US dollars a month at December 2026 list prices (web ACL 5, each rule 1,
+      0.60 per million requests; AWS changes WAF pricing from 1 February 2027). Off until the owner says yes.
   CreateGitHubOidcProvider:
     Type: String
     Default: "yes"
@@ -58,6 +74,8 @@ Rules:
 Conditions:
   MakeOidcProvider: !Equals [!Ref CreateGitHubOidcProvider, "yes"]
   HasDomain: !Not [!Equals [!Ref DomainName, ""]]
+  HasAccountsApi: !Not [!Equals [!Ref AccountsApiDomain, ""]]
+  HasWaf: !Equals [!Ref EnableWaf, "yes"]
 
 Resources:
   # ---------- where the site files live (private, only CloudFront can read) ----------
@@ -126,6 +144,28 @@ Resources:
             OriginAccessControlId: !GetAtt SiteOriginAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ""
+          - !If
+            - HasAccountsApi
+            - Id: accounts-api
+              DomainName: !Ref AccountsApiDomain
+              CustomOriginConfig:
+                OriginProtocolPolicy: https-only
+                OriginSSLProtocols: [TLSv1.2]
+            - !Ref AWS::NoValue
+        # the sign-in session (infra/cdk/lambda/session): never cached; cookies, Origin and the body go through
+        CacheBehaviors: !If
+          - HasAccountsApi
+          - - PathPattern: /api/*
+              TargetOriginId: accounts-api
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+              CachedMethods: [GET, HEAD]
+              Compress: false
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+              ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+          - !Ref AWS::NoValue
+        WebACLId: !If [HasWaf, !GetAtt SiteWaf.Arn, !Ref AWS::NoValue]
         DefaultCacheBehavior:
           TargetOriginId: site-bucket
           ViewerProtocolPolicy: redirect-to-https
@@ -139,6 +179,41 @@ Resources:
             - - EventType: viewer-request
                 FunctionARN: !GetAtt WwwRedirectFunction.FunctionMetadata.FunctionARN
             - !Ref AWS::NoValue
+
+  # ---------- rate limits per address (only when EnableWaf is "yes"; costs money, see the parameter) ----------
+  SiteWaf:
+    Type: AWS::WAFv2::WebACL
+    Condition: HasWaf
+    Properties:
+      Name: !Sub "learnersroom-site-${AWS::AccountId}"
+      Scope: CLOUDFRONT
+      DefaultAction: { Allow: {} }
+      VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: learnersroom-site }
+      Rules:
+        - Name: sign-in-per-address
+          Priority: 0
+          Action: { Block: {} }
+          Statement:
+            RateBasedStatement:
+              Limit: 500                      # /api/* requests per address in 5 minutes: a learner needs a few; a school shares one address
+              EvaluationWindowSec: 300
+              AggregateKeyType: IP
+              ScopeDownStatement:
+                ByteMatchStatement:
+                  FieldToMatch: { UriPath: {} }
+                  PositionalConstraint: STARTS_WITH
+                  SearchString: /api/
+                  TextTransformations: [{ Priority: 0, Type: NONE }]
+          VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: learnersroom-signin-rate }
+        - Name: site-per-address
+          Priority: 1
+          Action: { Block: {} }
+          Statement:
+            RateBasedStatement:
+              Limit: 3000                     # any request per address in 5 minutes
+              EvaluationWindowSec: 300
+              AggregateKeyType: IP
+          VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: learnersroom-site-rate }
 
   # ---------- your own domain (only when DomainName is set) ----------
   SiteCertificate:
@@ -161,9 +236,30 @@ Resources:
       Name: !Sub "learnersroom-www-redirect-${AWS::AccountId}"
       AutoPublish: true
       FunctionConfig:
-        Comment: One address only - www.<domain> and the cloudfront.net name both go to <domain>
+        Comment: One address only (www and cloudfront.net go to <domain>); pre-compressed copies of large files
         Runtime: cloudfront-js-2.0
+      # Pre-compressed copies (LR2-PERF-001, LR2-PERF-002): CloudFront compresses only objects under 10,000,000 bytes
+      # with a type on its list, so the deploy uploads <file>.br and <file>.gz (Content-Encoding set) for the files
+      # tools/precompress.py --list names, and this function sends each browser the copy its Accept-Encoding allows.
+      # The list below must equal that output (tests/test_precompress.py checks it).
       FunctionCode: !Sub |
+        var PRECOMPRESSED = { "/index.html": 1, "/assets/vendor/pglite-0.6.2/pglite.data": 1 };
+        // Accept-Encoding: comma-separated codings, each with an optional ;q= weight. q=0 means "not acceptable"
+        // (RFC 9110, 12.5.3), "*" stands for any coding not named, and names are case-insensitive.
+        function accepts(ae, coding) {
+          var star = 0, parts = ae.toLowerCase().split(",");
+          for (var i = 0; i < parts.length; i++) {
+            var bits = parts[i].split(";"), name = bits[0].trim(), q = 1;
+            for (var j = 1; j < bits.length; j++) {
+              var kv = bits[j].split("=");
+              if (kv[0].trim() === "q") q = parseFloat(kv[1]);
+            }
+            if (isNaN(q)) q = 0;
+            if (name === coding) return q > 0;
+            if (name === "*") star = q;
+          }
+          return star > 0;
+        }
         function handler(event) {
           var req = event.request;
           var host = req.headers.host ? req.headers.host.value.toLowerCase() : "";
@@ -177,6 +273,12 @@ Resources:
               statusDescription: "Moved Permanently",
               headers: { location: { value: "https://${DomainName}" + req.uri + (qs ? "?" + qs : "") } }
             };
+          }
+          var uri = req.uri === "/" ? "/index.html" : req.uri;
+          if (PRECOMPRESSED[uri]) {
+            var ae = req.headers["accept-encoding"] ? req.headers["accept-encoding"].value : "";
+            if (accepts(ae, "br")) req.uri = uri + ".br";
+            else if (accepts(ae, "gzip")) req.uri = uri + ".gz";
           }
           return req;
         }
@@ -401,3 +503,6 @@ Outputs:
   DeployRoleArn:
     Description: Paste this into GitHub as the repository variable AWS_DEPLOY_ROLE_ARN
     Value: !GetAtt GitHubDeployRole.Arn
+  PrecompressedCopies:
+    Description: '"on" when the viewer-request function serves the .br/.gz copies the deploy uploads (needs DomainName)'
+    Value: !If [HasDomain, "on", "off"]

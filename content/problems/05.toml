@@ -4,6 +4,7 @@ topic = "05"
 [[problem]]
 id = "second_last"
 lesson = "index"
+review = "py-list-index"
 title = "Second to last"
 level = "Easy"
 kind = "output"
@@ -43,6 +44,7 @@ z
 [[problem]]
 id = "first_three"
 lesson = "slice"
+review = "py-list-slice"
 title = "First three"
 level = "Easy"
 kind = "output"
@@ -82,6 +84,7 @@ output = '''
 [[problem]]
 id = "both_ends"
 lesson = "append"
+review = "py-list-add"
 title = "Add to both ends"
 level = "Easy"
 kind = "output"
@@ -126,6 +129,7 @@ output = '''
 [[problem]]
 id = "on_the_list"
 lesson = "member"
+review = "py-linear-search"
 title = "On the guest list?"
 level = "Easy"
 kind = "output"
@@ -168,6 +172,7 @@ False
 [[problem]]
 id = "safe_index"
 lesson = "range"
+review = "py-list-index"
 title = "Safe index"
 level = "Easy"
 kind = "output"
@@ -212,6 +217,7 @@ out of range
 [[problem]]
 id = "copy_first"
 lesson = "alias"
+review = "py-alias"
 title = "Change a copy"
 level = "Easy"
 kind = "output"

@@ -17,7 +17,7 @@ limit = "Going deep first can reach someone by a long chain before finding a sho
 idea = "Visit in waves: first everyone 1 step away, then everyone 2 steps away, and so on. A queue keeps the order (first in, first out), and a node gets its distance the first time it is seen, which is always by a shortest route."
 [lesson.why]
 pop = "The front of the queue is always one of the nearest nodes not yet explored."
-check = "A node already in dist was reached by a route at least as short; reaching it again cannot help."
+check = {set = "nb has no distance yet: this is the first route to it, and in BFS the first route is the shortest.", "*" = "nb already has a distance from a route at least as short: reaching it again cannot help."}
 set = "The first time a node is seen, it is one step further than the node that found it."
 [lesson.pitfall]
 check = "Without the visited check, cycles make the search run for ever."
@@ -65,7 +65,7 @@ limit = "That is fine once, but every question costs a full read. With a million
 idea = "An edge list is the simplest store and great for 'go through every edge' jobs. For 'who are my neighbours?' questions, other layouts are better."
 [lesson.why]
 scan = "The list has no order, so any edge could be the one."
-cmp = "A road works both ways, so (C, E) and (E, C) are the same road."
+cmp = {hit = "This edge joins the two places, in one order or the other: a road works both ways.", "*" = "This edge does not join the two places."}
 miss = "Only after reading every edge can you say there is no road."
 [lesson.pitfall]
 cmp = "Checking only one direction for a road that goes both ways."
@@ -211,7 +211,7 @@ limit = "The number of paths explodes, and loops in the graph make some paths go
 idea = "Remember where you have been. Each node is entered once; each edge is looked at from both ends. Going deep first is just the order a recursive call gives you."
 [lesson.why]
 visit = "Mark it first, so a loop back to it is ignored."
-check = "Only unseen neighbours are worth entering."
+check = {go = "This neighbour has not been seen, so enter it.", "*" = "This neighbour was seen already: entering it again would only repeat work."}
 go = "Go deeper now; the rest of this node's neighbours wait until we come back."
 nb = "Back here again: try the next neighbour."
 [lesson.pitfall]
@@ -260,7 +260,7 @@ limit = "That is V² path searches, each up to O(V + E)."
 idea = "Each exploration paints one whole island. Count how many times you have to start a new exploration."
 [lesson.why]
 loop = "Every node gets a turn as a possible start."
-skip = "Already painted: it belongs to an island counted before."
+skip = {new = "start has not been painted yet, so it begins a new island.", "*" = "Already painted: it belongs to an island counted before."}
 new = "Unpainted: nothing so far reached it, so it is a new island."
 push = "Paint it now so it is never pushed twice."
 [lesson.pitfall]
@@ -309,8 +309,8 @@ limit = "There are far too many walks to try."
 idea = "In one DFS, reaching an already-seen node by any road other than the one you just came along means there are two routes to it: a loop."
 [lesson.why]
 visit = "Chalk mark: this node is now seen."
-back = "The road straight back to where we came from is not a loop."
-seen = "Seen before, and not our parent: there are two routes to it."
+back = {seen = "This neighbour is not the node we came from, so it needs a closer look.", "*" = "This road leads straight back to where we came from, which is not a loop: skip it."}
+seen = {found = "Seen before, and not our parent: there are two routes to it, so the graph has a loop.", go = "Not seen yet: explore it, remembering where we came from."}
 found = "That is a loop: stop."
 go = "New node: explore it, remembering we came from here."
 [lesson.pitfall]
@@ -409,10 +409,10 @@ limit = "BFS counts roads, not kilometres: two short roads can beat one long one
 idea = "The closest unsettled town can't be reached more cheaply any other way, because every other route is already at least that long. A min-heap hands you that town each time."
 [lesson.why]
 pop = "The heap gives the closest entry first."
-stale = "An old, longer entry for a town already settled is skipped."
+stale = {settle = "This town is not settled yet, so this is its shortest distance: settle it.", "*" = "This town was settled already by a shorter route: this old, longer entry is skipped."}
 settle = "Nothing can beat this distance now."
 relax = "Going through this town, how far would the neighbour be?"
-cmp = "Only keep a route if it beats the best known one."
+cmp = {set = "This route is shorter than the best known one, so it is kept.", "*" = "This route is not shorter than the best known one, so it is ignored."}
 set = "A better route: record it and push it on the heap."
 [lesson.pitfall]
 stale = "Not skipping old heap entries: towns get processed again."
@@ -460,10 +460,10 @@ limit = "Dijkstra settles a place for good, but a negative arrow found later can
 idea = "A shortest route uses at most V − 1 arrows. Round k finds every best route of up to k arrows, so V − 1 rounds of checking every arrow find them all."
 [lesson.why]
 round = "Each round lets best routes grow by one more arrow."
-cmp = "Does going along this arrow beat the best known cost?"
+cmp = {set = "Going along this arrow beats the best known cost.", "*" = "Going along this arrow does not beat the best known cost."}
 set = "Cheaper: record it."
-early = "A round with no change means nothing ever will."
-neg = "Still improving after V − 1 rounds is only possible round a negative loop."
+early = "If a whole round changes nothing, nothing ever will, so the search can stop early; while something changes, another round may still improve a cost."
+neg = {bad = "Still improving after V − 1 rounds is only possible round a negative loop.", "*" = "This arrow cannot improve its cost any more, as expected after V − 1 rounds."}
 [lesson.pitfall]
 cmp = "Relaxing from a place still at ∞: ∞ + w is meaningless."
 neg = "Skipping the extra pass, so a negative loop gives wrong answers silently."
@@ -558,10 +558,10 @@ natural = "Rebuild the graph and count components after every link."
 limit = "That redoes O(V + E) work for every new link."
 idea = "Keep only a leader arrow per item. Merging is one arrow change, and finding a leader is a short walk that gets shorter each time."
 [lesson.why]
-walk = "Follow the leader arrow one step up."
+walk = {halve = "x is not its own leader yet: follow the leader arrow one step up.", root = "x points to itself: it is the leader, the top of the chain."}
 root = "This item is its own leader: the top of the chain."
 halve = "Point this item at its grandparent: the chain gets shorter for next time."
-same = "Same leader means already in the same group."
+same = {link = "Different leaders: the two items are in different groups, so they can be joined.", "*" = "Same leader: the two are already in one group, so nothing changes."}
 link = "Different leaders: make one report to the other. One group fewer."
 [lesson.pitfall]
 same = "Linking two items already in one group counts a merge that didn't happen."
@@ -609,9 +609,9 @@ limit = "There can be an enormous number of such trees."
 idea = "The cheapest road leaving the tree is always safe to add. A heap keeps the roads leaving the tree in cost order."
 [lesson.why]
 pop = "The cheapest road known that leaves from the tree."
-skip = "Both ends already in the tree: it would make a loop."
+skip = {take = "This road reaches a place not yet in the tree, and it is the cheapest such road.", loop = "Both ends are already in the tree: it would make a loop, so skip it."}
 take = "It reaches a new place: keep it and add its cost."
-push = "Roads out of the new place become candidates."
+push = "Roads out of the new place to places not yet in the tree become candidates."
 [lesson.pitfall]
 skip = "Not skipping roads into the tree: the result has loops and costs too much."
 init = "A disconnected graph has no spanning tree: check every place was reached."
@@ -658,7 +658,7 @@ limit = "Some cheap roads join towns already joined: buying them is waste and ma
 idea = "Take roads cheapest first, but only when they join two separate groups. Union-Find answers 'already joined?' almost instantly."
 [lesson.why]
 pick = "The next cheapest road."
-cmp = "Are its two ends already in one group?"
+cmp = {take = "Its two ends are in different groups, so the road joins them without making a loop.", "*" = "Its two ends are already in one group: the road would make a loop."}
 take = "Different groups: keep it and merge them."
 ret = "All roads looked at: the kept ones are the cheapest network."
 [lesson.pitfall]

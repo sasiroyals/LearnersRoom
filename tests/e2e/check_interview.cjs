@@ -189,7 +189,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   await page.click('#cx-finish');
   await page.waitForSelector('.cx-rep');
   const dims = await page.locator('.cx-dim b').allInnerTexts();
-  if (dims.join('|') !== 'Problem understanding|Approach and algorithm|Code correctness|Complexity analysis|Testing and edge cases|Communication') bad.push('coding dimensions: ' + dims.join('|'));
+  if (dims.join('|') !== 'Problem understanding|Approach and algorithm|Code correctness|Complexity analysis|Testing and edge cases|Relevance and clarity') bad.push('coding dimensions: ' + dims.join('|'));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('lr.coach.iv') || '[]'));
   const R1 = saved[saved.length - 1];
   if (!R1 || R1.method !== 'rules' || R1.ref !== prob.id || (R1.help || {}).hints !== 1) bad.push('the scorecard was not saved with its method and the hint count: ' + JSON.stringify(R1 && { m: R1.method, h: R1.help }));

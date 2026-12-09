@@ -9,26 +9,28 @@ jobs:
   lessons:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
-      - run: pip install pytest numpy jsonschema   # numpy: tests/test_llm.py checks the LLM teaching model against its trainer; jsonschema checks the AI engineering schema checker
+      - run: pip install pytest numpy jsonschema pyyaml cfn-lint   # numpy: tests/test_llm.py checks the LLM teaching model against its trainer; jsonschema checks the AI engineering schema checker; pyyaml and cfn-lint: the hosting and staging template tests
       - name: index.html matches the sources
         run: python build.py --check
       - name: third-party licences are listed, allowed and credited
         run: python tools/licenses.py --check
       - name: lesson files are well formed
         run: python -m pytest -q
+      - name: scripts from jsDelivr match their integrity values
+        run: python tools/sri.py --fetch
 
   backend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
       - run: pip install -r infra/cdk/requirements-dev.txt
@@ -44,31 +46,38 @@ jobs:
           npx -y aws-cdk@2 synth -q
 
   browser:
+    # Every tests/e2e/check_*.cjs, split into four balanced shards that run in parallel. Each shard runs all of its
+    # suites and reports each one, so one failure never hides another (tests/e2e/run_all.cjs).
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    name: browser (${{ matrix.shard }}/4)
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
       - run: pip install boto3 "moto[dynamodb]>=5"   # check_accounts.cjs runs the real progress Lambda locally
       - run: npm install
       - run: npx playwright install --with-deps chromium
-      - name: every prediction is right and every lesson finishes
-        run: npm run test:e2e
+      - name: every browser suite in this shard
+        run: node tests/e2e/run_all.cjs --shard ${{ matrix.shard }}/4
 
   ml-oracles:
     # The Machine Learning module's maths against NumPy and scikit-learn, every lesson's code sample against what it
     # prints, and every simulation input and "Try it" line against what the simulation shows.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - run: pip install numpy scikit-learn pandas
@@ -85,11 +94,11 @@ jobs:
     # (graph algorithms).
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y redis-server

@@ -194,7 +194,8 @@ function bdCheckDesign(d){
   if(!d || !Array.isArray(d.nodes) || !Array.isArray(d.edges)) return {err:'This is not a playground design file.'};
   const ids = new Set(), nodes = [];
   for(const n of d.nodes){
-    if(!n || typeof n.id!=='string' || !RIG_KINDS[n.kind] || ids.has(n.id)) return {err:`Part ${n && n.id ? '“' + String(n.id).slice(0, 30) + '”' : ''} is not valid (unknown kind or repeated id).`};
+    /* ids are names the playground made (letters, digits, - and _): a design file from someone else cannot smuggle markup in */
+    if(!n || typeof n.id!=='string' || !/^[A-Za-z0-9_-]{1,40}$/.test(n.id) || !RIG_KINDS[n.kind] || ids.has(n.id)) return {err:`Part ${n && typeof n.id==='string' && /^[A-Za-z0-9_-]{1,40}$/.test(n.id) ? '“' + n.id + '”' : ''} is not valid (unknown kind, repeated id or an id with characters other than letters, digits, - and _).`};
     ids.add(n.id);
     const c = {id:n.id, kind:n.kind, x:Math.max(40, Math.min(BD_W - 40, +n.x || 100)), y:Math.max(40, Math.min(BD_H - 70, +n.y || 100))};
     ['n', 'replicas', 'shards'].forEach(k=>{ if(n[k]!=null) c[k] = Math.max(k==='replicas' ? 0 : 1, Math.min(k==='n' ? BD_MAX_N : 16, Math.round(+n[k] || 1))); });

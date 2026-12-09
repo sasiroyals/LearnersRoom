@@ -1,0 +1,13 @@
+# Baseline (verified 2026-12-08 21:20 ET)
+- Frozen commit: d0f4f8b19b5c41ce890878259ae5ce8b3886743b (main), "Merge pull request #119", committed Tue Dec 8 21:17:11 2026 -0500. Audit date 2026-12-08/09.
+- Fresh clone, working tree clean (0 changed files), branch main. build.py --check: index.html up to date.
+- Built index.html: 12,333,713 bytes, sha256 f1671dee17856a15bd03e414848cf1a46c001caf46c4c51bd6d6c746d1eebdb6
+- Production https://learners-room.com/index.html fetched no-store at 02:20:42 GMT: 12,333,713 bytes, SAME sha256 -> production == audited commit. last-modified 02:17:29 GMT.
+- PROD REGRESSION: index.html served with NO content-encoding. transferSize 12,334,013 bytes (was 3,089,846 br at aaf53e0 / 9.38MB). Headers: content-length 12333713, vary Accept-Encoding, x-cache RefreshHit. Hypothesis: CloudFront auto-compression only applies to objects 1,000..10,000,000 bytes; file crossed 10 MB. (verify with AWS docs)
+- Prod headers: HSTS max-age=31536000 (no includeSubDomains), nosniff, X-Frame-Options SAMEORIGIN, referrer-policy strict-origin-when-cross-origin, x-xss-protection. NO CSP (header or meta). 
+- /config/accounts.json -> 403 AccessDenied (still browser-only accounts). robots.txt, sitemap.xml, /privacy -> 403.
+- LR_LOCKS_ON = false in prod page.
+- External: fonts.googleapis.com css (Geist), skulpt 1.2.0 from cdn.jsdelivr.net (no SRI to verify in source).
+- Prod full reload (built-in browser, fast link dl 5.85Mbps est/rtt 150): transfer 12,334,013 B uncompressed; TTFB 144 ms; responseEnd 385 ms; DCL 624 ms; FCP/LCP reported 9,140 ms but browser pane was hidden (paint timing unreliable -> indicative only). heap 29 MB, CLS 0.
+- 26 PRs merged since aaf53e0 (#94..#119), 75 commits, 212 files changed, +63,955/-5,242. JS now 153 files / 49,315 lines (was 107 / 37,229). e2e suites: 41 files (was 32).
+- Header tabs in prod: Learn, Practice, DSA, Databases, AI and ML, System Design, Interview, My Plan, Tony (9).

@@ -17,7 +17,7 @@ limit = "Counts cannot see order: ([)] has one of each but is wrong, because ] c
 idea = "Push every opening bracket on a stack. A closing bracket must match the top of the stack, the most recently opened bracket still waiting, so pop it and compare. At the end the stack must be empty."
 [lesson.why]
 push = "The newest open bracket goes on top, because it must be closed first."
-pop = "Only the top can match: anything below it was opened earlier and must close later."
+pop = {bad = "The stack is empty or its top does not match this closer: the brackets are not balanced.", "*" = "The top matches this closer, so the pair is closed. Only the top can match: anything below it was opened earlier."}
 ret = "Left-over brackets on the stack were never closed."
 [lesson.pitfall]
 pop = "Popping an empty stack raises IndexError in Python and NoSuchElementException with Java's ArrayDeque.pop."
@@ -267,7 +267,7 @@ natural = "For each day, look at every later day until one is warmer."
 limit = "When temperatures keep falling, each day looks at almost every later day: about n² / 2 comparisons. Watch the counter in the natural approach."
 idea = "Keep the days still waiting on a stack. Their temperatures fall from bottom to top. A new day pops every colder day on top: it is their answer. Then it waits itself."
 [lesson.why]
-cmp = "If the top is not colder, nothing below it is either, so stop."
+cmp = {pop = "The day on top of the stack is colder than today: today is its warmer day.", push = "The stack is empty or its top is not colder, and nothing below it is either: stop popping."}
 pop = "Today is the first warmer day for the day on top."
 push = "Today waits for its own warmer day."
 [lesson.pitfall]

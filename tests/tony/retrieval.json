@@ -1,8 +1,8 @@
 {
-  "about": "Labelled questions for Tony's knowledge-base search (33-tony-kb.js). Each lists the site items a good answer must come from; any one of them counts. Written by hand from the site's own catalog. tests/e2e/check_tony.cjs reports hit@1 and recall@3 and fails below the floors.",
+  "about": "Labelled questions for Tony's knowledge-base search (33-tony-kb.js). Each case lists the site items a good answer must come from; any one of them counts. Written by hand from the site's own catalog. tests/e2e/check_tony.cjs reports hit@1 and recall@3 and fails below the floors, and checks that every case is answered from the library while every `negative` question gets the \"not covered\" reply (LR2-FUNC-003). The first 40 cases are the original set; 21 were added in the final audit (complexity, SQL, ML, Python, Java, System Design) with LR-FUNC-006, when the floor rose from 0.60 to 0.80. `known_misses` are out-of-library questions that still get a passage, because the library uses their words in another sense; they are reported, not failed.",
   "floors": {
-    "hit1": 0.6,
-    "recall3": 0.85
+    "hit1": 0.8,
+    "recall3": 0.95
   },
   "cases": [
     {
@@ -274,6 +274,171 @@
         "dsa/fib-tree",
         "lesson/py-memo"
       ]
+    },
+    {
+      "q": "time complexity of merge sort",
+      "expect": [
+        "dsa/merge-sort"
+      ]
+    },
+    {
+      "q": "what is the time complexity of quick sort",
+      "expect": [
+        "dsa/quick-sort"
+      ]
+    },
+    {
+      "q": "space complexity of breadth first search",
+      "expect": [
+        "dsa/graph-bfs"
+      ]
+    },
+    {
+      "q": "how fast is inserting into a heap",
+      "expect": [
+        "dsa/heap-insert"
+      ]
+    },
+    {
+      "q": "how does dijkstra find the shortest path",
+      "expect": [
+        "dsa/dijkstra"
+      ]
+    },
+    {
+      "q": "union find with path compression",
+      "expect": [
+        "dsa/union-find"
+      ]
+    },
+    {
+      "q": "what is a left join",
+      "expect": [
+        "track/sql:left-join:idea",
+        "track/sql:left-join:recap",
+        "track/sql:left-join:steps"
+      ]
+    },
+    {
+      "q": "group by with having",
+      "expect": [
+        "track/sql:having:idea",
+        "track/sql:having:recap",
+        "track/sql:having:steps",
+        "track/sql:group-by:idea",
+        "track/sql:group-by:recap",
+        "track/sql:group-by:steps"
+      ]
+    },
+    {
+      "q": "what is a composite index",
+      "expect": [
+        "track/sql:composite-indexes:idea",
+        "track/sql:composite-indexes:recap",
+        "track/sql:composite-indexes:steps"
+      ]
+    },
+    {
+      "q": "what is overfitting",
+      "expect": [
+        "track/ml-course:overfitting:idea",
+        "track/ml-course:overfitting:recap",
+        "track/ml-course:overfitting:steps"
+      ]
+    },
+    {
+      "q": "how does gradient descent work",
+      "expect": [
+        "track/ml-course:gradient-descent:idea",
+        "track/ml-course:gradient-descent:recap",
+        "track/ml-course:gradient-descent:steps"
+      ]
+    },
+    {
+      "q": "k nearest neighbours",
+      "expect": [
+        "track/ml-course:k-nearest-neighbours:idea",
+        "track/ml-course:k-nearest-neighbours:recap",
+        "track/ml-course:k-nearest-neighbours:steps"
+      ]
+    },
+    {
+      "q": "how does attention work in a transformer",
+      "expect": [
+        "track/ml-course:attention:idea",
+        "track/ml-course:attention:recap",
+        "track/ml-course:attention:steps"
+      ]
+    },
+    {
+      "q": "how do I read a file in python",
+      "expect": [
+        "lesson/py-file-read",
+        "lesson/py-with"
+      ]
+    },
+    {
+      "q": "lambda in python",
+      "expect": [
+        "lesson/py-lambda"
+      ]
+    },
+    {
+      "q": "java arraylist vs array",
+      "expect": [
+        "lesson/java-list-vs-array"
+      ]
+    },
+    {
+      "q": "how does try except work",
+      "expect": [
+        "lesson/py-try"
+      ]
+    },
+    {
+      "q": "what is a cdn",
+      "expect": [
+        "sd/cdn"
+      ]
+    },
+    {
+      "q": "what is a database index",
+      "expect": [
+        "sd/indexing",
+        "track/sql:btree-indexes:idea",
+        "track/sql:btree-indexes:recap",
+        "track/sql:btree-indexes:steps"
+      ]
+    },
+    {
+      "q": "retrieval augmented generation",
+      "expect": [
+        "sd/rag-path",
+        "sd/rag-chat"
+      ]
+    },
+    {
+      "q": "design a live leaderboard",
+      "expect": [
+        "sd/leaderboard"
+      ]
     }
+  ],
+  "negative": [
+    "tell me about quantum computing",
+    "how do I bake sourdough bread",
+    "who won the world cup in 2022",
+    "how do I center a div in css",
+    "what is the capital of australia",
+    "how does photosynthesis work",
+    "write a react component with hooks",
+    "explain blockchain proof of work",
+    "what is the best laptop for programming",
+    "how do I set up a rust cargo workspace",
+    "qwxzv blorptangle frobnicator",
+    "explain the french revolution"
+  ],
+  "known_misses": [
+    "how do I train for a marathon"
   ]
 }

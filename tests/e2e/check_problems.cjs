@@ -18,7 +18,7 @@ const path = require('path');
   page.on('pageerror', e => errors.push(e.message));
   if (process.env.SKULPT_DIR) {
     await page.route(/cdn\.jsdelivr\.net\/npm\/skulpt@1\.2\.0\/dist\/(.*)/, r =>
-      r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript' }));
+      r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
   }
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.setContent(html);

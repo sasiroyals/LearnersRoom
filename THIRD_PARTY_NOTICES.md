@@ -119,13 +119,22 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 
 ## Build, test and deploy tools (never sent to visitors)
 
-### playwright 1.47.2
+### playwright 1.63.0
 
 - **What it does:** Browser tests (npm run test:e2e).
 - **Source:** https://github.com/microsoft/playwright
 - **Licence:** Apache-2.0
 - **Copyright:** Copyright (c) Microsoft Corporation
-- **Licence text taken from:** LICENSE and NOTICE in the npm package playwright@1.47.2
+- **Licence text taken from:** LICENSE and NOTICE in the npm package playwright@1.63.0
+- **Modified by us:** No.
+
+### axe-core 4.14.1
+
+- **What it does:** Test only: the accessibility rules engine the axe browser suite runs on key screens (tests/e2e/check_axe.cjs). Not shipped in the site.
+- **Source:** https://github.com/dequelabs/axe-core
+- **Licence:** MPL-2.0
+- **Copyright:** Copyright (c) 2015 - 2026 Deque Systems, Inc.
+- **Licence text taken from:** LICENSE in the npm package axe-core@4.14.1
 - **Modified by us:** No.
 
 ### mingo 7.2.8
@@ -182,36 +191,36 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence text taken from:** PyPI metadata for pytest 9.2.0
 - **Modified by us:** No.
 
-### actions/checkout v4
+### actions/checkout 11d5960a326750d5838078e36cf38b85af677262
 
-- **What it does:** GitHub Actions step.
+- **What it does:** GitHub Actions step (release v4, pinned by commit).
 - **Source:** https://github.com/actions/checkout
 - **Licence:** MIT
 - **Copyright:** Copyright (c) 2018 GitHub, Inc. and contributors
 - **Licence text taken from:** LICENSE in github.com/actions/checkout
 - **Modified by us:** No.
 
-### actions/setup-node v4
+### actions/setup-node 49933ea5288caeca8642d1e84afbd3f7d6820020
 
-- **What it does:** GitHub Actions step.
+- **What it does:** GitHub Actions step (release v4, pinned by commit).
 - **Source:** https://github.com/actions/setup-node
 - **Licence:** MIT
 - **Copyright:** Copyright (c) 2018 GitHub, Inc. and contributors
 - **Licence text taken from:** LICENSE in github.com/actions/setup-node
 - **Modified by us:** No.
 
-### actions/setup-python v5
+### actions/setup-python a26af69be951a213d495a4c3e4e4022e16d87065
 
-- **What it does:** GitHub Actions step.
+- **What it does:** GitHub Actions step (release v5, pinned by commit).
 - **Source:** https://github.com/actions/setup-python
 - **Licence:** MIT
 - **Copyright:** Copyright (c) 2018 GitHub, Inc. and contributors
 - **Licence text taken from:** LICENSE in github.com/actions/setup-python
 - **Modified by us:** No.
 
-### aws-actions/configure-aws-credentials v5
+### aws-actions/configure-aws-credentials 61815dcd50bd041e203e49132bacad1fd04d2708
 
-- **What it does:** GitHub Actions step that signs the deploy in to AWS.
+- **What it does:** GitHub Actions step that signs the deploy in to AWS (release v5, pinned by commit).
 - **Source:** https://github.com/aws-actions/configure-aws-credentials
 - **Licence:** MIT
 - **Copyright:** Copyright (c) 2019-2022 Amazon.com, Inc. or its affiliates

@@ -1,5 +1,8 @@
 /* 04-tracer.js: Python runner: loads Skulpt, rewrites unsupported syntax, and records a snapshot of every line (frames, objects, output). */
 const SK_URLS = ['https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js','https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js'];
+/* Subresource Integrity (LR-SEC-003): the browser runs these files only if they are byte for byte the ones in the npm
+   package skulpt@1.2.0 (tools/sri.py computes and checks these; CI compares them with what jsDelivr serves) */
+const SK_SRI = ['sha384-xKdsXwmsmIOznHB5nMknv/xlle/iCeNcEabalNUx5oSJIBHdxM1Qfnb50Y/w1zRU', 'sha384-b3ccRbwiT8uaTe6Waa6GHLF96Yp3wDxTEVKf885pMqeZUqj4hG2zY3rwMD7WmX1g'];
 const EXAMPLES = {
   py: [
     {id:'alias', t:'Two names, one list', c:"a = [1, 2]\nb = a\nb.append(3)\nprint(a)\n"},
@@ -22,8 +25,8 @@ let mode = 'lesson';
 function loadSkulpt(){
   if(window.Sk && Sk.builtinFiles) return Promise.resolve();
   if(pr.loaded) return pr.loaded;
-  const one = src => new Promise((res, rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('Could not load the Python runner. Check your connection and try again.')); document.head.appendChild(s); });
-  pr.loaded = one(SK_URLS[0]).then(()=>one(SK_URLS[1])).catch(e=>{ pr.loaded=null; throw e; });
+  const one = (src, sri)=> new Promise((res, rej)=>{ const s=document.createElement('script'); s.src=src; s.integrity=sri; s.crossOrigin='anonymous'; s.onload=res; s.onerror=()=>rej(new Error('Could not load the Python runner. Check your connection and try again.')); document.head.appendChild(s); });
+  pr.loaded = one(SK_URLS[0], SK_SRI[0]).then(()=>one(SK_URLS[1], SK_SRI[1])).catch(e=>{ pr.loaded=null; throw e; });
   return pr.loaded;
 }
 

@@ -1,0 +1,15 @@
+# Engineering notes (commit d0f4f8b)
+- CI (.github/workflows/checks.yml) now runs: build --check, licences check, pytest, CDK tests + synth, `npm run test:e2e` (39 suites chained in package.json; e2e dir is tests/e2e), ML checks vs NumPy/scikit-learn, NoSQL checks vs mingo/PyMongo/redis-server/moto/Cassandra driver/NetworkX. => LR-TEST-001 (CI gaps) appears FIXED (verify which of 41 files are not in the npm script).
+- deploy-aws.yml has a step "the live site serves exactly this commit's index.html".
+- Tony: no language model; intent = 9 regex rules (34-tony-brain.js), retrieval = BM25 over site passages with synonyms (33-tony-kb.js), tools = real judge / simulator / progress. UI copy: "Tony - Your engineering mentor", provenance label "From the Learners Room library". Left-over key cleanup removes lr.ai.key etc.
+- Challenge engine header claims design-agnostic checks by metrics (avail, p95, p99, err, cost, util, writes_stored, reads_cached, guarded, telemetry...). Verify empty/disconnected in browser.
+- Mock interviewer (31-interviewer.js): rule-based. Key point "covered" when >= min(3, ceil(40% of its key terms)) of its >3-letter terms appear anywhere in the answer (ivCovers, ~line 30-41) => keyword stuffing passes; an idea in different words is missed (file says so and report says so). Communication score = average words per answer: >=25 -> 4, >=14 -> 3, >=7 -> 2 (line 376-377) => length is rewarded regardless of content. Overall = mean of scored dimensions (line 451). Deep dive: unmatched answer with >=20 words gets 2 (line 417). Zero answers -> no scorecard (line 460). Coding interviews use real test runs (Pyodide) and count hints.
+- npm test:e2e chains 39 suites; check_sql_problems.cjs exists but is not in the chain (40 cjs files).
+## Metrics (d0f4f8b)
+- JS: 153 files, 49,315 lines, 4,323,962 bytes source. CSS: 8 files, 6,852 lines, 553,103 bytes. Content: 681 files, 8.8 MB (course 296, design 168, ai-sd 45, dsa 36, python 30, problems 30, llm 21, sql 19, nosql 16, ml 15, interview 4).
+- index.html 12,333,713 bytes: one inline script of 11,753,875 bytes (95.3%), one inline style 553,111 bytes (4.5%), 2 tiny scripts. Everything loads on every route.
+- Build is reproducible: re-running build.py produced the identical SHA-256 (f1671dee...), git tree stayed clean (verified accidentally via `build.py --help`, which rebuilds instead of printing help -> minor: no argument parsing/--help).
+- setMode wrapped/replaced in 4 files (07a-catalog, 12b-focus, 16-router, 25-workspace) -> LR-ENG-001 still present.
+- app.css: 63 distinct CSS custom properties referenced; 86 distinct hex colours hard-coded; 28 distinct font-size px values; 18 distinct border-radius values (8px x117, 10px x94, 12px x70, 4px x41, 6px x35, 14px x31, 3px x19, 999px x18, 5px x16, 9px x13, 2px x13, 7px x10, 16px x7, 11px x3 ...) -> LR-UI-001 token drift still open.
+- Largest JS files: 26a-dsa-sims 1,612 lines, 26c-8-graphs 1,450, 26c-1-lists 1,216.
+- 295 commits in depth-60 clone? (git log count 295 with shallow history; do not cite as total).

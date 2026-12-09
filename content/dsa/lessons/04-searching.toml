@@ -16,7 +16,7 @@ natural = "Turn the papers over one by one until you see the name."
 limit = "This is already the natural approach, and on a shuffled list nothing can do better: any paper you skip could be the one. The limit shows up when you search the same data many times."
 idea = "Check index 0, 1, 2, … and stop at the first match. Best case: the first item (1 check). Worst case: last or missing (n checks). If the data is sorted, binary search can do far better."
 [lesson.why]
-cmp = "Without order, every unchecked item could be the target, so each must be looked at."
+cmp = {found = "This item is the target: stop here.", "*" = "Not the target. Without order, every unchecked item could still be it, so each must be looked at."}
 none = "Reaching the end means every item was checked: only then is 'not found' certain."
 [lesson.pitfall]
 none = "Returning -1 inside the loop on the first mismatch stops the search too early."
@@ -62,9 +62,15 @@ problem = "A sorted list of a million prices. Is 4,999 in it, and where?"
 natural = "Check from the start, one price at a time."
 limit = "Up to a million comparisons per search. The list is sorted, but linear search ignores that."
 idea = "Look at the middle. If it is too small, the target can only be to the right: throw the whole left half away. Too big: throw the right half away. Every comparison halves what is left, so a million items need at most 20 comparisons."
+[[lesson.tries]]
+label = "Now look for 40, which is not in the list"
+set = {nums = "2, 5, 8, 12, 16, 23, 38, 56, 72, 91", target = "40"}
+[[lesson.tries]]
+label = "Run it again: find 23"
+set = {nums = "2, 5, 8, 12, 16, 23, 38, 56, 72, 91", target = "23"}
 [lesson.why]
 mid = "The middle splits the remaining range into two halves of (nearly) equal size, so whichever half is dropped, half the work goes."
-lt = "Sorted order means every value left of mid is even smaller, so none of them can be the target."
+lt = {right = "mid is smaller than the target, and the list is sorted, so every value left of mid is smaller still: none of them can be the target.", left = "mid is bigger than the target, and the list is sorted, so every value right of mid is bigger still: none of them can be the target."}
 right = "mid itself was checked, so the new range starts just after it."
 left = "mid itself was checked, so the new range ends just before it."
 [lesson.pitfall]
@@ -124,7 +130,7 @@ natural = "Binary search finds a 3, then walk left and right to find the ends of
 limit = "If the list holds a million 3s, the walk is a million steps: the binary search saved nothing."
 idea = "Search for a boundary instead of a value. Lower bound: the first index whose value is ≥ target. Upper bound: the first index whose value is > target. Keep the answer inside [lo, hi) and never stop early; when lo meets hi, that is the boundary. Upper − lower is how many copies there are."
 [lesson.why]
-cmp = "Each comparison decides which side of the boundary mid is on."
+cmp = {right = "nums[mid] is on the too-small side of the boundary, so the boundary is to the right of mid.", left = "nums[mid] is past the boundary, so the boundary is at mid or to its left."}
 left = "hi = mid (not mid − 1): mid might be the boundary itself, so it stays in range."
 init = "hi = len(nums), one past the end, because the boundary can be after every value."
 [lesson.pitfall]
@@ -173,7 +179,7 @@ limit = "The sizes run from 4 up to 16 here. With heavy parcels that could be mi
 idea = "Too small sizes come first, big enough ones after. So binary search the sizes: each guess costs one pass, and halves what is left."
 [lesson.why]
 init = "The lorry must carry the heaviest parcel, and the total is always enough."
-check = "Count the days this size needs, by filling each day until the next parcel will not fit."
+check = {left = "This capacity ships everything in time, so the answer is this size or smaller.", right = "This capacity needs too many days, so the answer must be bigger."}
 left = "This size works. The answer is this or smaller."
 right = "This size is too small. The answer is bigger."
 ret = "lo and hi met on the smallest size that works."
@@ -222,9 +228,9 @@ natural = "Check every item from the left."
 limit = "That is up to n checks. A million items, a million checks."
 idea = "Cut in the middle. One side has no jump in it, so it is sorted, and a range check tells you if the target is there. Either way, half the list goes."
 [lesson.why]
-half = "If the left end is at most the middle, the left half has no jump: it is sorted."
-inl = "The target is inside the sorted left half only if it is between its two ends."
-inr = "The target is inside the sorted right half only if it is between its two ends."
+half = {inl = "nums[lo] ≤ nums[mid], so the left half has no jump: it is the sorted half.", inr = "nums[lo] > nums[mid], so the jump is in the left half: the right half is the sorted one."}
+inl = {goleft = "The target lies between the two ends of the sorted left half, so it can only be there.", goright = "The target is outside the sorted left half's range, so it can only be in the right half."}
+inr = {goright2 = "The target lies between the two ends of the sorted right half, so it can only be there.", goleft2 = "The target is outside the sorted right half's range, so it can only be in the left half."}
 found = "The middle is the target."
 [lesson.pitfall]
 half = "Using < instead of <= breaks when lo and mid are the same spot."
@@ -271,7 +277,7 @@ natural = "Look at every cell."
 limit = "16 cells here. A 1,000 × 1,000 grid means a million looks."
 idea = "From the top-right, left is smaller and down is bigger. So one comparison tells you which way to step, and a whole row or column is ruled out."
 [lesson.why]
-big = "Compare the corner value with the target to pick a direction."
+big = {left = "The corner value is bigger than the target, and everything below it in this column is bigger still: drop the column.", down = "The corner value is smaller than the target, and everything left of it in this row is smaller still: drop the row."}
 left = "Too big: this whole column below is even bigger. Drop the column."
 down = "Too small: this whole row to the left is even smaller. Drop the row."
 found = "The corner value is the target."
@@ -320,7 +326,7 @@ natural = "Walk from the left until the next value is smaller."
 limit = "On a list that keeps rising, that is n steps."
 idea = "If the middle's right neighbour is bigger, walk right and the values must stop rising at some point: that is a peak. So the left half can go."
 [lesson.why]
-cmp = "Compare the middle with its right neighbour to see which way is uphill."
+cmp = {up = "The right neighbour is higher, so going right is uphill: a peak must lie right of mid.", down = "The right neighbour is not higher, so a peak lies at mid or to its left."}
 up = "The right side is higher, so a peak is to the right of the middle."
 down = "The middle is at least as high as its right neighbour: a peak is here or to the left."
 ret = "One spot is left, and it is a peak."

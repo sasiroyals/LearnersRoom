@@ -18,7 +18,7 @@ idea = "For every node: first everything in its left subtree (all smaller), then
 [lesson.why]
 left = "Everything smaller than this node is on its left, so it must come out first."
 visit = "The left side is finished, so this node is the smallest value not yet listed."
-base = "An empty child (None) is the base case that stops the recursion."
+base = {baseret = "This child is empty (None): the base case, which stops the recursion.", left = "There is a node here, so go to its left side first."}
 [lesson.pitfall]
 base = "Without the None check, node.left on an empty child crashes."
 visit = "Visiting before going left gives pre-order, which is not sorted."
@@ -115,9 +115,9 @@ limit = "That is up to n checks per search. A million values, a million checks."
 idea = "Walk down one path. Each comparison picks a side and skips the other side completely, so a bushy tree needs only about log₂ n comparisons."
 [lesson.why]
 cmp = "Compare to choose a side: smaller left, bigger right."
-base = "An empty spot is where the new value belongs."
-look = "Keep going while there is a node to look at."
-hit = "Equal: found it."
+base = "insert walks down to the first empty spot, which is where the new value belongs; a node on the way only says which side to take."
+look = {hit = "There is a node to look at, so compare it with the target.", miss = "The search fell off the tree: the target is not in it."}
+hit = {go = "Not equal, so the target can only be on one side.", call = "Equal: found it."}
 go = "The target can only be on one side, so the other side is never visited."
 miss = "Reached an empty spot: the value is not in the tree."
 [lesson.pitfall]
@@ -168,7 +168,7 @@ idea = "Visit, then recurse left, then recurse right. The call stack remembers w
 visit = "Preorder visits the node the moment it arrives, before anything below it."
 left = "Then the whole left side, all the way down."
 right = "Then the whole right side."
-base = "An empty spot has nothing to visit: go back."
+base = {visit = "There is a node here, so visit it first.", "*" = "An empty spot has nothing to visit: go back."}
 [lesson.pitfall]
 base = "Without this check the walk crashes on the first empty child."
 visit = "Putting the visit after the left call turns it into in-order."
@@ -218,7 +218,7 @@ idea = "Recurse left, recurse right, and only then visit. A node is finished onl
 left = "Finish the whole left side first."
 right = "Then finish the whole right side."
 visit = "Both sides are done, so now the node is visited."
-base = "An empty spot has nothing to visit."
+base = {left = "There is a node here, so do its left side first.", "*" = "An empty spot has nothing to visit: go back."}
 [lesson.pitfall]
 visit = "Visiting before the right call gives in-order instead."
 base = "Forgetting the empty check crashes on leaves."
@@ -267,7 +267,7 @@ idea = "A queue is first in, first out. Children join the back while their paren
 [lesson.why]
 loop = "The queue's size right now is exactly the number of nodes in this row."
 pop = "Take the next node from the front."
-kids = "Its children join the back: they belong to the next row."
+kids = "Its children join the back of the queue: they belong to the next row."
 level = "This row is done."
 [lesson.pitfall]
 loop = "Reading q's size inside the inner loop, as children are added, mixes two rows."
@@ -363,7 +363,7 @@ natural = "At every node, measure the left and right heights from scratch and co
 limit = "Measuring a height costs the size of that subtree. Doing it at every node is O(n²) on a chain."
 idea = "Return the height and the verdict together: a height, or -1 for 'not balanced below me'. One bottom-up pass, O(n)."
 [lesson.why]
-cmp = "Both sides must be balanced, and their heights at most 1 apart."
+cmp = {bad = "A side is unbalanced, or the two heights differ by more than 1: this subtree is not balanced.", ret = "Both sides are balanced and their heights are at most 1 apart: balanced here."}
 bad = "-1 travels up and tells every ancestor the tree is not balanced."
 ret = "Balanced here: report the real height."
 [lesson.pitfall]
@@ -411,8 +411,8 @@ natural = "Write down the path from the root to p and the path to q, then find t
 limit = "That needs two walks and two stored paths. It works, but takes extra memory and more code."
 idea = "One walk. Each call reports p, q, the answer, or nothing. The first node that hears from both sides is where the two paths split, so it is the lowest common ancestor."
 [lesson.why]
-self = "Landing on p or q: report it, and do not look below."
-both = "One side found p, the other q: this node joins them."
+self = {left = "This node is neither p nor q, so search both sides below it.", "*" = "Landing on p or q: report it, and do not look below."}
+both = {one = "Not both sides found something, so this node does not join them.", "*" = "One side found p, the other q: this node joins them."}
 one = "Only one side found something: pass it up."
 base = "An empty spot found nothing."
 [lesson.pitfall]
@@ -509,7 +509,7 @@ natural = "Keep a list of words and check each one with startswith."
 limit = "That reads every word for every question. 100,000 words, 100,000 checks per keystroke."
 idea = "Store letters as a path. Words that start the same share nodes. A prefix question is a walk of its own length, and the node there already knows the count."
 [lesson.why]
-look = "Does this node already have a child for this letter?"
+look = {new = "This node has no child for this letter yet, so make one.", walk = "This node already has a child for this letter: reuse it."}
 new = "No: make one. A new branch starts here."
 walk = "Step down, and count one more word through this node."
 step = "While counting, a missing letter means no word has this prefix."

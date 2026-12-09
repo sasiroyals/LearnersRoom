@@ -25,9 +25,15 @@ document.addEventListener('keydown', e=>{
 function coCount(lg){ return {lessons: coAll(lg).length, chapters: COURSE[lg].length}; }
 /* the first lesson of a chapter you have not finished, else its first lesson */
 function coChapterNext(c){ return (c.lessons.find(l=>!coDone(l.id)) || c.lessons[0]).id; }
-/* Old lesson ids (from Practice and the home page) open the matching course lesson, or the course map. */
+/* Open a lesson by id: a course lesson, or "dsa:<id>" for a DSA lesson (Practice's "Review the lesson"). An id that names
+   no lesson opens the course map; build.py makes sure Practice never sends one. */
 const OLD_LESSON = {alias:'py-alias'};
-function goLesson(id){ id = OLD_LESSON[id] || id; if(typeof coFind==='function' && coFind(id)) return coOpen(id); co.view = 'map'; setMode('lesson'); }
+function goLesson(id){
+  id = OLD_LESSON[id] || id;
+  if(/^dsa:/.test(id) && typeof dsOpen==='function' && DS_LES[id.slice(4)]) return dsOpen(id.slice(4), 'story');
+  if(typeof coFind==='function' && coFind(id)) return coOpen(id);
+  co.view = 'map'; setMode('lesson');
+}
 function goHome(){ setMode('home'); }
 function courseMap(lg){ window.LR_COURSE.map(lg); }
 function courseStart(lg){ coOpen(COURSE[lg][0].lessons[0].id); }

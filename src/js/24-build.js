@@ -51,7 +51,7 @@ const BD_SCENARIOS = {
     end(B){ B.nodes.forEach(n=> n.down = 0); }},
 };
 const bd = { clock:0, R:null, sel:null, esel:null, multi:[], link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
-function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client')) return s; }catch(e){} return null; }
+function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client') && s.nodes.every(n=> n && /^[A-Za-z0-9_-]{1,40}$/.test(n.id))) return s; }catch(e){} return null; }
 function bdPreset(k){ const P = BD_PRESETS[k]; return {nodes:P.nodes.map(n=> Object.assign({}, n)), edges:P.edges.map(e=> [...e]), rps:P.rps, reads:P.reads==null ? .9 : P.reads, preset:k}; }
 function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; delete c._r0; delete c.backlog; delete c._downAt; delete c.downFor; return c; }
 function bdSave(){ const B = bd.B; if(bd.ch){ chSaveB(B); return; } store.set('lr.build', JSON.stringify({nodes:B.nodes.map(bdClean), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
@@ -338,7 +338,7 @@ function bdNodeBars(M){
     return;
   }
   el.innerHTML = nodes.map(n=>{ const R = row(n);
-    return `<button type="button" class="bd-bar s-${R.st}" data-pick="${n.id}"><span>${esc(R.name)}</span><i style="--w:${R.w}"></i><b>${R.v}</b></button>`; }).join('') || '<p class="bd-muted">Add parts to see how busy each one is.</p>';
+    return `<button type="button" class="bd-bar s-${R.st}" data-pick="${esc(n.id)}"><span>${esc(R.name)}</span><i style="--w:${R.w}"></i><b>${R.v}</b></button>`; }).join('') || '<p class="bd-muted">Add parts to see how busy each one is.</p>';
   el.querySelectorAll('[data-pick]').forEach(b=> b.onclick = ()=>{ bd.sel = b.dataset.pick; bd.esel = null; bdMarkSel(); bdSide(); });
 }
 /* ---------- the review: rules over the solved model, each with the reason ---------- */

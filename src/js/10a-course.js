@@ -344,12 +344,14 @@ function coEnd(){
   if(C){
     h += `<div class="co-check"><div class="sd-ask-h">Check yourself: new code, same idea</div><pre class="co-check-code">${coHl(C.code.replace(/^\n/,''), lg)}</pre><p class="sd-ask-q">${coFmt(C.q)}</p><div class="sd-ask-opts">${C.options.map((o,j)=>`<button type="button" class="sd-opt-btn${co.check===j ? (j===C.answer?' ok':' no') : ''}" data-check="${j}">${coFmt(o)}</button>`).join('')}</div>${co.check!==null ? `<div class="sd-ask-res ${co.check===C.answer?'ok':'no'}">${coFmt(C.why[co.check])}</div>` : ''}</div>`;
   }
+  (typeof PROB_BY_REVIEW!=='undefined' && PROB_BY_REVIEW[l.id] || []).forEach(p=>{ h += `<div class="tl-prac co-prac"><span>Practice it: <b>${esc(p.title)}</b></span><button type="button" class="btn primary" data-pprob="${esc(p.id)}">Solve the problem</button></div>`; });
   if(l.try && l.try.length) h += `<p class="co-trynote">Now change the program: pick a <b>Try</b> version above the code and run it again.</p>`;
   if(next) h += `<button type="button" class="btn-primary co-next-btn" id="co-next-end">Next lesson: ${esc(next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
   return h;
 }
 function coBindEnd(){
   document.querySelectorAll('#co-cap [data-check]').forEach(b=> b.onclick = ()=>{ co.check = +b.dataset.check; coCaption(co.k, coAskAt()); });
+  document.querySelectorAll('#co-cap [data-pprob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.pprob));
   const nb = $('#co-next-end'); if(nb){ const {l, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id); nb.onclick = ()=> coOpen(all[i+1].l.id); }
 }
 

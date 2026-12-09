@@ -184,8 +184,8 @@
       <div class="auth-side-in">
         <h2 id="auth-side-h">Learn to see what your code does</h2>
         <ul class="auth-perks">
-          <li><b>Keep your progress.</b> Lessons, problems, notes and your plan follow your account.</li>
-          <li><b>Continue anywhere.</b> Jump back into the lesson you left.</li>
+          <li><b>Keep your progress.</b> Lessons, problems, notes and your plan are saved as you learn.</li>
+          <li><b>Pick up where you stopped.</b> Jump back into the lesson you left.</li>
           <li><b>Practice freely.</b> Run and debug your own programs.</li>
         </ul>
         <div class="auth-code"><div><span class="kw">def</span> <span class="fn">learn</span>(you):</div><div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">while</span> curious:</div><div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;you.grow()</div></div>
@@ -194,20 +194,16 @@
     <div class="auth-main">
       <form class="auth-card" id="auth-form" novalidate>
         <h1 id="auth-title">Log in</h1>
-        <p class="auth-sub" id="auth-sub">Log in to keep learning where you left off.</p>
+        <p class="auth-sub" id="auth-sub"></p>
         <div class="seg" role="tablist" aria-label="Account">
           <button type="button" role="tab" data-auth="login" id="seg-login">Log in</button>
           <button type="button" role="tab" data-auth="signup" id="seg-signup">Sign up</button>
         </div>
         <button type="button" class="btn-google wide" id="au-google" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.9-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
-        <div class="or" id="au-or" hidden><span>or move an account made on this browser</span></div>
-        <label class="fld" id="fld-name"><span>Your name</span><input id="au-name" autocomplete="name" placeholder="Ada Lovelace"></label>
-        <label class="fld" id="fld-email"><span>Email</span><input id="au-email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
-        <label class="fld" id="fld-pass"><span>Password</span>
-          <span class="pw"><input id="au-pass" type="password" autocomplete="current-password" placeholder="At least 8 characters" required><button type="button" class="pw-eye" id="au-eye" aria-label="Show password">Show</button></span>
-        </label>
-        <div class="meter" id="au-meter" aria-live="polite"><i></i><i></i><i></i><i></i><span></span></div>
-        <button type="button" class="link-btn forgot" id="au-forgot" hidden>Forgot password?</button>
+        <div class="or" id="au-or" hidden><span>or move a profile made on this browser</span></div>
+        <ul class="au-profiles" id="au-profiles" aria-label="Profiles on this browser" hidden></ul>
+        <label class="fld" id="fld-name"><span>Profile name</span><input id="au-name" autocomplete="nickname" maxlength="40" placeholder="Ada"></label>
+        <label class="au-keep" id="fld-keep" hidden><input type="checkbox" id="au-keep" checked><span id="au-keep-t"></span></label>
         <p class="auth-err" id="au-err" role="alert" hidden></p>
         <p class="auth-ok" id="au-ok" role="status" hidden></p>
         <button class="btn-primary big wide" type="submit" id="au-submit">Log in</button>

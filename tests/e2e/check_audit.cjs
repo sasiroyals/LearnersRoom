@@ -1,6 +1,6 @@
 // Regression checks for the issues found in the December 2026 pre-launch audit:
-//   1. two learners who share a browser never see each other's progress or notes: logging out puts the progress
-//      away with that account and clears the page; logging back in brings it back; a new account starts clean,
+//   1. two learners who share a browser never see each other's progress or notes: signing out puts the progress
+//      away with that profile and clears the page; opening it again brings it back; a new profile starts clean,
 //   2. leaving the log in page by an address that names a page opens that page (it used to open the page
 //      visited before logging in),
 //   3. a part with no live instance answers no requests at all (a dead database used to serve 1 in 18),
@@ -33,46 +33,45 @@ async function context(browser, viewport) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   const progress = () => page.evaluate(() => Object.keys(localStorage).filter(k => /^(lr\.(i150|notes|course|dsa)|cs\.(trophy|last|solved|draft)\.)/.test(k)).sort());
-  const signUp = async (name, email) => {
+  const signUp = async name => {   // a profile on this device: a name, no password
     await page.goto('https://lr.test/#/signup'); await page.waitForSelector('#au-name');
-    await page.fill('#au-name', name); await page.fill('#au-email', email); await page.fill('#au-pass', 'correct horse 1');
-    await page.click('#au-submit'); await page.waitForSelector('#acct-btn');
+    await page.fill('#au-name', name);
+    await Promise.all([page.waitForNavigation(), page.click('#au-submit')]); await page.waitForSelector('#acct-btn');
   };
   const logOut = async () => {
     await page.click('#acct-btn');
     await Promise.all([page.waitForNavigation(), page.click('#acct-out')]);
-    await page.waitForSelector('#acct [data-go="login"]');
+    await page.waitForSelector('#acct [data-go="signup"]');
   };
 
   // 1. two learners on one browser
-  await signUp('Asha', 'asha@example.com');
+  await signUp('Asha');
   await page.evaluate(() => { localStorage.setItem('lr.i150.p', JSON.stringify({ 'best-trade': { solved: 1, tries: 1 } })); localStorage.setItem('lr.notes.blank', 'Asha private note'); });
   const asha = await progress();
   await logOut();
-  if ((await progress()).length) bad.push('after logging out, the progress keys are still on the page: ' + (await progress()).join(', '));
-  if (!/logged out/i.test(await page.textContent('#toast'))) bad.push('logging out does not say so after the page restarts');
-  await signUp('Ben', 'ben@example.com');
+  if ((await progress()).length) bad.push('after signing out, the progress keys are still on the page: ' + (await progress()).join(', '));
+  if (!/signed out/i.test(await page.textContent('#toast'))) bad.push('signing out does not say so after the page restarts');
+  await signUp('Ben');
   const ben = await progress();
-  if (ben.length) bad.push('a new account sees the previous learner\'s progress: ' + ben.join(', '));
+  if (ben.length) bad.push('a new profile sees the previous learner\'s progress: ' + ben.join(', '));
   if (await page.evaluate(() => document.body.innerText.includes('Asha private note'))) bad.push('Ben can read Asha\'s note');
   await logOut();
-  await page.goto('https://lr.test/#/login'); await page.waitForSelector('#au-email');
-  await page.fill('#au-email', 'asha@example.com'); await page.fill('#au-pass', 'correct horse 1');
-  await Promise.all([page.waitForNavigation(), page.click('#au-submit')]);
+  await page.goto('https://lr.test/#/login'); await page.waitForSelector('#au-profiles .au-prof');
+  await Promise.all([page.waitForNavigation(), page.click('#au-profiles .au-prof:has-text("Asha")')]);
   await page.waitForSelector('#acct-btn');
   const back = await progress();
   if (JSON.stringify(back) !== JSON.stringify(asha)) bad.push(`Asha's progress did not come back: had ${asha}, now ${back}`);
   if (await page.evaluate(() => localStorage.getItem('lr.notes.blank')) !== 'Asha private note') bad.push('Asha\'s note did not come back');
-  if (await page.getAttribute('#acct-btn', 'title') !== 'Asha') bad.push('after logging back in the header does not show Asha');
-  /* progress made before logging in stays with whoever logs in next (here a fresh guest signs up) */
+  if (await page.getAttribute('#acct-btn', 'title') !== 'Asha') bad.push('after opening her profile again the header does not show Asha');
+  /* a guest who adds a profile keeps what they did as a guest (the box is ticked by default) */
   await logOut();
   await page.evaluate(() => localStorage.setItem('lr.dsa.done', '["arrays"]'));
-  await signUp('Cleo', 'cleo@example.com');
-  if (await page.evaluate(() => localStorage.getItem('lr.dsa.done')) !== '["arrays"]') bad.push('progress made before signing up was lost');
+  await signUp('Cleo');
+  if (await page.evaluate(() => localStorage.getItem('lr.dsa.done')) !== '["arrays"]') bad.push('progress made before adding a profile was lost');
 
   // 2. leaving the log in page by an address
   await page.goto('https://lr.test/#/coach'); await page.waitForTimeout(300);
-  await page.goto('https://lr.test/#/login'); await page.waitForSelector('#au-email');
+  await page.goto('https://lr.test/#/login'); await page.waitForSelector('#auth:not([hidden])');
   await page.evaluate(() => { location.hash = '#/dsa/learn/big-o'; }); await page.waitForTimeout(500);
   if (await page.evaluate(() => location.hash) !== '#/dsa/learn/big-o') bad.push('from the log in page, #/dsa/learn/big-o opened ' + await page.evaluate(() => location.hash));
 
@@ -126,7 +125,7 @@ async function context(browser, viewport) {
     }
     await p.evaluate(() => { location.hash = '#/learn/py'; }); await p.waitForTimeout(400);
     const cut = await p.evaluate(() => { const b = document.querySelector('#acct .btn-primary'); return b ? b.getBoundingClientRect().right - window.innerWidth : 0; });
-    if (cut > 0) bad.push(`${name}: Sign up is cut off by ${Math.round(cut)}px`);
+    if (cut > 0) bad.push(`${name}: "Add profile" is cut off by ${Math.round(cut)}px`);
     // every section tab is on screen, not hidden inside a scrolling strip
     const hid = await p.evaluate(() => [...document.querySelectorAll('.modes .tab')].filter(t => t.offsetParent).filter(t => { const r = t.getBoundingClientRect(), m = t.parentElement.getBoundingClientRect(); return r.right > m.right + 1 || r.left < m.left - 1 || r.right > window.innerWidth; }).map(t => t.textContent.trim()));
     if (hid.length) bad.push(`${name}: section tabs off screen: ${hid.join(', ')}`);
