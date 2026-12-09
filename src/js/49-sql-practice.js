@@ -170,6 +170,6 @@ function sqpOutHtml(){
 window.LR_SQL_PRACTICE = { judge: async (id, sql)=>{ const p = sqpById(id); const out = [];
   for(const changed of [false, true]){ const want = await sqpRunOn(p, p.solution, changed); if(want.err || want.none) return {ok:false, broken:true, why:want.err ? want.err.message : 'no result'}; const got = await sqpRunOn(p, sql, changed); const c = sqpCompare(p, want, got); out.push({changed, ok:c.ok, why:c.why, rows:want.res.rows.length}); if(!c.ok) break; }
   return {ok:out.length===2 && out.every(x=> x.ok), runs:out}; },
-  solutionOf: id=> sqpById(id).solution,
+  solutionOf: id=> sqpById(id).solution, ids: ()=> SQL_PROBLEMS.map(p=> p.id),
   /* does the changed copy give a different reference answer? */
   differs: async id=>{ const p = sqpById(id); const a = await sqpRunOn(p, p.solution, false), b = await sqpRunOn(p, p.solution, true); if(!a.res || !b.res) return false; return a.res.rows.map(sqpRowKey).sort().join('\n')!==b.res.rows.map(sqpRowKey).sort().join('\n'); } };
