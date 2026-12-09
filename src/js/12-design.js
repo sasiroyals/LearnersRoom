@@ -49,6 +49,32 @@ const sdCatalog = ()=> sdIsC() ? sdD().cc : sdD().pc;
 const sdStore = ()=> sdIsC() ? SD_CONCEPTS : SD_PROBLEMS;
 const SD_KIND = {dns:'DNS server', client:'client', lb:'load balancer', gateway:'API gateway', service:'service', cache:'cache', db:'database', queue:'queue', store:'object storage', cdn:'CDN', worker:'worker', search:'search index', ext:'external', stream:'stream'};
 const SD_W = 1000, SD_H = 536, NW = 160, NH = 70, SD_DEPTH = 9;
+/* How a part is drawn on the board: its picture at SD_SCALE times the icon size, its name under it (SD_LBL), what it
+   holds under that (SD_DATA), the note of a part that is working above it (SD_WORK) and where wires leave it (SD_HALF).
+   Every board (watch, whole design, run it) calls sdUseScale(P) first: a design whose parts have room is drawn at
+   1.5x, one with parts closer than 150 px across and 130 px down at 1.25x, so pictures are as big as the layout allows. */
+let SD_SCALE = 1.25, SD_LBL = 52, SD_DATA = 64, SD_WORK = 60, SD_HALF = 53, SD_TOP = 48, SD_BOT = 62, SD_Y0 = 0, SD_VH = SD_H;
+function sdScaleOf(P){
+  if(P._sdScale) return P._sdScale;
+  /* parts are drawn half as big again; a board with two parts stacked 110 units apart or closer gets a little less,
+     so a picture never runs into the name under the part above it */
+  const ns = P.node || []; let s = 1.5;
+  for(let i = 0; i < ns.length; i++) for(let j = i + 1; j < ns.length; j++)
+    if(Math.abs(ns[i].x - ns[j].x) < 120 && Math.abs(ns[i].y - ns[j].y) <= 110) s = 1.35;
+  return (P._sdScale = s);
+}
+function sdUseScale(P){
+  const s = SD_SCALE = sdScaleOf(P);
+  SD_LBL = Math.round(30*s + 14); SD_DATA = Math.round(30*s + 26); SD_WORK = Math.round(30*s + 22);
+  SD_HALF = Math.round(34*s + 10); SD_TOP = Math.round(30*s + 10); SD_BOT = Math.round(30*s + 24);
+  /* the board grows past 1000 by 536 only as far as the bigger parts and their names need */
+  const ns = P.node || [], ys = ns.map(n=>n.y);
+  SD_Y0 = ns.length ? Math.min(0, Math.min(...ys) - SD_TOP - 8) : 0;
+  SD_VH = Math.max(SD_H, ...ns.map(n=> n.y + SD_LBL + (n.optional ? 22 : 8))) - SD_Y0;
+}
+/* a part's data tag hangs under its name, or over its picture when the board ends first */
+function sdDataY(n, hgt){ const y = n.y + SD_DATA; return y + hgt > SD_Y0 + SD_VH - 4 ? n.y - SD_TOP - hgt - 6 : y; }
+function sdViewBox(){ return `0 ${SD_Y0} ${SD_W} ${SD_VH}`; }
 /* Every part is drawn as a small 3D object of its own kind (a cylinder for a database, a rack for a service,
    a phone for a client...) on a 64 by 64 frame, with its name beside it. Faces are shaded from the kind colour --k:
    .t lit top, .f front, .s shaded side, .w white, so the same drawing works in day and dark mode. */
@@ -95,10 +121,10 @@ function sdIcon(kind){ return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-
 /* What sits at a node's spot: the part and its name. */
 function sdFace(n){
   return sdShape(n)
-    + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g">${sdGlyph(n.kind)}</g></g>`
-    + `<text class="sd-lbl" x="${n.x}" y="${n.y+47}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`
+    + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g"><g transform="scale(${SD_SCALE})">${sdGlyph(n.kind)}</g></g></g>`
+    + `<text class="sd-lbl" x="${n.x}" y="${n.y+SD_LBL}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`
     /* a part many designs leave out (a CDN, a cache): marked so learners know the path works without it */
-    + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y+63}" text-anchor="middle">optional</text>` : '');
+    + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y+SD_LBL+16}" text-anchor="middle">optional</text>` : '');
 }
 /* Squeeze any line that is still wider than the space beside the object. */
 function sdFit(root){
@@ -422,27 +448,28 @@ function sdClip(a, b){
 
 /* The node's spot on the floor, under the object: invisible until the node is busy, selected or in trouble,
    then it lights up in the node's colour. */
-function sdShape(n){ return `<ellipse class="sd-box" cx="${n.x}" cy="${n.y+6}" rx="50" ry="44"/>`; }
+function sdShape(n){ return `<ellipse class="sd-box" cx="${n.x}" cy="${n.y+6}" rx="${Math.round(40*SD_SCALE)}" ry="${Math.round(35*SD_SCALE)}"/>`; }
 
 /* A soft shadow on the floor under the object, and a clear rectangle over the whole node that keeps it easy to click
    (it stays still while the object lifts or shakes). */
-function sdBlock(n){ return `<rect class="sd-hit" x="${n.x-60}" y="${n.y-40}" width="120" height="96"/>`; }
+function sdBlock(n){ const hw = Math.round(44*SD_SCALE + 6); return `<rect class="sd-hit" x="${n.x-hw}" y="${n.y-SD_TOP}" width="${hw*2}" height="${SD_TOP+SD_BOT}"/>`; }
 /* The wire between two parts: the same curve as the home page's live system. at(t) is a point along it. */
 function sdWire(A, B){
   const dx = B.x - A.x, dy = B.y - A.y; let P;
-  if(Math.abs(dx) >= Math.abs(dy)*.6){ const s = Math.sign(dx)||1, x1 = A.x + s*42, x2 = B.x - s*42, mx = (x1+x2)/2; P = [[x1,A.y],[mx,A.y],[mx,B.y],[x2,B.y]]; }
-  else { const s = Math.sign(dy)||1, y1 = A.y + (s>0 ? 60 : -34), y2 = B.y + (s>0 ? -34 : 60), my = (y1+y2)/2; P = [[A.x,y1],[A.x,my],[B.x,my],[B.x,y2]]; }
+  if(Math.abs(dx) >= Math.abs(dy)*.6){ const s = Math.sign(dx)||1, x1 = A.x + s*SD_HALF, x2 = B.x - s*SD_HALF, mx = (x1+x2)/2; P = [[x1,A.y],[mx,A.y],[mx,B.y],[x2,B.y]]; }
+  else { const s = Math.sign(dy)||1, y1 = A.y + (s>0 ? SD_LBL+10 : -(SD_TOP-6)), y2 = B.y + (s>0 ? -(SD_TOP-6) : SD_LBL+10), my = (y1+y2)/2; P = [[A.x,y1],[A.x,my],[B.x,my],[B.x,y2]]; }
   const at = t=>{ const u = 1-t, a = u*u*u, b = 3*u*u*t, c = 3*u*t*t, d = t*t*t; return {x:a*P[0][0]+b*P[1][0]+c*P[2][0]+d*P[3][0], y:a*P[0][1]+b*P[1][1]+c*P[2][1]+d*P[3][1]}; };
   return {d:`M${P[0]}C${P[1]} ${P[2]} ${P[3]}`, at};
 }
 function sdDraw(S, st, animate){
+  sdUseScale(sdProb());
   const P = sdProb(), {shown, used, data, end, down, cut, stats} = sdState(S, sd.k), ghost = !sd.full && !end,  /* every part is drawn faint from the start, so the canvas is never empty */ prev = sd.k ? sdState(S, sd.k-1).shown : shown;
   const changed = new Set(st ? Object.keys(st.data||{}) : []);
   const N = Object.fromEntries(P.node.map(n=>[n.id,n]));
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{
     const both = shown.has(a) && shown.has(b);
     if(!both && !ghost) return;
@@ -461,23 +488,27 @@ function sdDraw(S, st, animate){
     h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}${n.optional?', optional':''}${down.has(n.id)?', down':''}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${down.has(n.id)?`<g class="sd-downmark" transform="translate(${n.x-NW/2+SD_ART_S-4},${n.y-NH/2+2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`:''}</g>`;
   });
   /* what each box is holding right now: a counter value, a row, a cache entry */
+  const dataBoxes = [];
   P.node.forEach(n=>{
     if(!shown.has(n.id) || !data[n.id]) return;
-    const lines = String(data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8;
-    const y = n.y+56;
-    h += `<g class="sd-data${changed.has(n.id)?' fresh':''}"><rect x="${n.x-w/2}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${n.x}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
+    const lines = String(data[n.id]).split('\n').slice(0,3), w = Math.min(560, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8;
+    const y = sdDataY(n, hgt);
+    const x = Math.max(4, Math.min(SD_W - w - 4, n.x - w/2)), cx = x + w/2;
+    dataBoxes.push({x, y, w, h:hgt});
+    h += `<g class="sd-data${changed.has(n.id)?' fresh':''}"><rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${cx}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
   });
   /* the message of the current step: a packet on the edge, or a note under a box that is working */
   if(st){
     const A = N[st.from], B = st.to ? N[st.to] : null;
     if(B && st.from!==st.to){
-      const w = sdWire(A, B), p = w.at(0), m = w.at(.5), vert = Math.abs(B.x-A.x) < Math.abs(B.y-A.y)*.6;
+      const w = sdWire(A, B), p = w.at(0), vert = Math.abs(B.x-A.x) < Math.abs(B.y-A.y)*.6;
+      const spot = sdChipSpot(w, st.msg || '', vert, Object.fromEntries(P.node.filter(n=> shown.has(n.id) || ghost).map(n=>[n.id, n])), null, dataBoxes), m = spot.at;
       h += `<path class="sd-flow" d="${w.d}" marker-end="url(#sd-ah)"/>`;
-      h += `<g class="sd-work" id="sd-chip" transform="translate(${animate?p.x:m.x},${animate?p.y:m.y})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
+      h += `<g class="sd-work" id="sd-chip" data-rest="translate(${m.x},${m.y})" transform="translate(${animate?p.x:m.x},${animate?p.y:m.y})">${sdTag(st.msg, spot.dir, spot.side)}</g>`;
       if(animate) h += `<circle class="sd-dot rig-pkt" id="sd-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
-      fly = w;
+      fly = Object.assign({rest: spot.t}, w);
     } else if(st.msg){
-      h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-48})">${sdTag(st.msg, 0)}</g>`;
+      h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-SD_WORK})">${sdTag(st.msg, 0)}</g>`;
     }
   }
   h += `</svg>`;
@@ -531,8 +562,37 @@ function sdWaterfall(S){
 /* A text label in a rounded box, sized by its length (mono font). */
 function sdTag(msg, dir, side){
   const t = String(msg||'').replace(/[`*]/g,''); if(!t) return '';
-  const w = Math.min(380, t.length*8.4+20), y = dir>0 ? 14 : dir<0 ? -36 : -13, x = side ? 12 : -w/2;
+  const {x, y, w} = sdTagBox(t, dir, side);
   return `<rect x="${x}" y="${y}" width="${w}" height="26" rx="6"/><text x="${x+w/2}" y="${y+18}">${esc(t)}</text>`;
+}
+/* where sdTag draws its box, relative to the point it hangs from: above (dir -1), below (1) or on it (0); beside it
+   on the right (side 1) or left (side -1) */
+function sdTagBox(t, dir, side){
+  const w = Math.min(380, String(t).replace(/[`*]/g,'').length*8.4+20);
+  return {w, h:26, y: dir>0 ? 14 : dir<0 ? -36 : -13, x: side>0 ? 12 : side<0 ? -w-12 : -w/2};
+}
+/* What a part takes up on the board: its picture and its name (the name can be wider than the picture). */
+function sdNodeBox(n){ const lw = Math.min(176, String(n.label||'').length*8.2); const hw = Math.max(34*SD_SCALE + 8, lw/2 + 4);
+  return {x:n.x - hw, y:n.y - SD_TOP, w:hw*2, h:SD_TOP + SD_LBL + 8}; }
+const sdOverlap = (a, b)=> Math.max(0, Math.min(a.x+a.w, b.x+b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y+a.h, b.y+b.h) - Math.max(a.y, b.y));
+/* Where the message chip of a step rests on its wire: the spot (along the wire, above/below or beside it) that covers
+   the fewest parts, names and data tags, so the chip never sits on a label. */
+function sdChipSpot(w, msg, vert, N, skip, extra){
+  /* covering a part's name costs five times as much as covering its picture */
+  const names = Object.values(N).map(n=>{ const lw = Math.min(176, String(n.label||'').length*8.2) + 8; return {x:n.x - lw/2, y:n.y + SD_LBL - 15, w:lw, h:n.optional ? 38 : 22, k:4}; });
+  const boxes = Object.values(N).map(sdNodeBox).concat(extra || [], names);
+  let best = null;
+  for(const t of [.5, .4, .6, .3, .7, .2, .8]){
+    const m = w.at(t);
+    for(const [dir, side] of vert ? [[0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1], [-1, 0], [1, 0]] : [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]){
+      const b = sdTagBox(msg, dir, side), r = {x:m.x + b.x, y:m.y + b.y, w:b.w, h:b.h};
+      let cost = boxes.reduce((a, o)=> a + sdOverlap(r, o)*(o.k || 1), 0);
+      if(r.x < 0 || r.x + r.w > SD_W || r.y < SD_Y0 || r.y + r.h > SD_Y0 + SD_VH) cost += 1e6;
+      cost += Math.abs(t - .5) * 40;               /* prefer the middle of the wire when it is free */
+      if(!best || cost < best.cost) best = {t, dir, side, cost, at:m};
+    }
+  }
+  return best;
 }
 /* The box doing the work says what it is doing, in a speech bubble placed above or below it. */
 function sdBubble(st, N, animate){
@@ -540,20 +600,46 @@ function sdBubble(st, N, animate){
   const who = st.who || st.from, n = N[who], stage = b.parentElement, svg = stage.querySelector('svg'), g = stage.querySelector(`[data-node="${who}"]`);
   if(!n || !svg || !g) return;
   b.innerHTML = `<b>${esc(n.label)}</b>${sdFmt(st.talk)}`; b.hidden = false;
+  /* the message chip is still at the start of its wire: measure it where it will come to rest */
+  const chip = stage.querySelector('#sd-chip'), was = chip && chip.getAttribute('transform');
+  if(chip && chip.dataset.rest) chip.setAttribute('transform', chip.dataset.rest);
   const sr = stage.getBoundingClientRect(), r = g.getBoundingClientRect();
-  const bw = Math.min(250, sr.width - 16); b.style.width = bw + 'px';
-  const bh = b.offsetHeight, cx = r.left - sr.left + r.width/2;
-  const clampX = x=> Math.max(8, Math.min(sr.width - bw - 8, x)), cy = r.top - sr.top + r.height/2;
-  /* try above, below, right and left of the box; pick the spot that covers the least of the other boxes, labels and (above all) fresh data */
-  const others = [...stage.querySelectorAll('.sd-node, .sd-data, .sd-work')].filter(e=>e!==g).map(e=>({r:e.getBoundingClientRect(), w:e.classList.contains('fresh')||e.classList.contains('sd-work') ? 6 : e.classList.contains('hot') ? 4 : 1}));
-  const cover = (x,y)=> others.reduce((a,o)=>{ const ox = Math.max(0, Math.min(x+bw, o.r.right-sr.left) - Math.max(x, o.r.left-sr.left)), oy = Math.max(0, Math.min(y+bh, o.r.bottom-sr.top) - Math.max(y, o.r.top-sr.top)); return a + ox*oy*o.w; }, 0);
-  const cands = [
-    ['above', clampX(cx - bw/2), r.top - sr.top - bh - 10],
-    ['below', clampX(cx - bw/2), r.bottom - sr.top + 10],
-    ['right', r.right - sr.left + 12, cy - bh/2],
-    ['left', r.left - sr.left - bw - 12, cy - bh/2],
-  ].filter(([,x,y])=> x >= 0 && x + bw <= sr.width && y >= 0 && y + bh <= sr.height);
-  const [side, left, top] = (cands.length ? cands : [['below', clampX(cx - bw/2), r.bottom - sr.top + 10]]).map(c=>[...c, cover(c[1],c[2])]).sort((a,c)=> a[3]-c[3])[0];
+  /* as narrow as its words need (a short line makes a small bubble), never wider than 250 px; a narrower, taller
+     bubble is tried too (down to 120 px, which fits beside a part at the board's edge), for a crowded board */
+  b.style.left = '0px'; b.style.width = ''; b.style.maxWidth = Math.min(250, sr.width - 16) + 'px';
+  const bw0 = Math.max(120, Math.min(250, sr.width - 16, Math.ceil(b.getBoundingClientRect().width) + 2));
+  const sizes = [bw0, 200, 160, 120].filter((w, i)=> i === 0 || w < bw0 - 20).map(w=>{ b.style.width = w + 'px'; return [w, b.offsetHeight]; });
+  b.style.maxWidth = '';
+  const cx = r.left - sr.left + r.width/2, cy = r.top - sr.top + r.height/2;
+  /* weights per pixel covered: words matter most (the moving message, another part's name, data that just changed),
+     pictures much less, and a faint part's picture least */
+  const others = [];
+  stage.querySelectorAll('.sd-node').forEach(e=>{ if(e===g) return;
+    const k = e.classList.contains('hot') ? 1.5 : e.classList.contains('faint') ? .6 : 1, l = e.querySelector('.sd-lbl'), t = e.querySelector('.sd-top');
+    if(l){ const q = l.getBoundingClientRect(); others.push({r:{left:q.left-6, right:q.right+6, top:q.top-6, bottom:q.bottom+6}, w:40*k}); } if(t) others.push({r:t.getBoundingClientRect(), w:3*k}); });
+  stage.querySelectorAll('.sd-data, .sd-work').forEach(e=>{ const q = e.getBoundingClientRect(), pad = e.classList.contains('sd-work') ? 8 : 4; others.push({r:{left:q.left-pad, right:q.right+pad, top:q.top-pad, bottom:q.bottom+pad}, w:e.classList.contains('sd-work') ? 60 : e.classList.contains('fresh') ? 40 : 8}); });
+  if(chip && was) chip.setAttribute('transform', was);
+  const cover = (x,y,bw,bh)=> others.reduce((a,o)=>{ const ox = Math.max(0, Math.min(x+bw, o.r.right-sr.left) - Math.max(x, o.r.left-sr.left)), oy = Math.max(0, Math.min(y+bh, o.r.bottom-sr.top) - Math.max(y, o.r.top-sr.top)); return a + ox*oy*o.w; }, 0);
+  /* candidate spots all round the box, near first: above and below (slid left or right in 20 px steps), beside it on
+     either side (slid up or down in small steps), each a little farther out four times. Every spot stays on the board
+     and keeps the tail pointing straight at the part that is talking. The spot that covers least wins; a farther,
+     slid or narrower bubble pays a little for it. */
+  const cands = [], T = r.top - sr.top, Bt = r.bottom - sr.top, L = r.left - sr.left, R = r.right - sr.left;
+  for(const [bw, bh] of sizes) for(const d of [10, 22, 34, 48]){
+    const pay = (d - 10)*40 + (bw0 - bw)*12;
+    for(let dx = -(bw/2 - 16); dx <= bw/2 - 16; dx += 20){
+      cands.push(['above', cx - bw/2 + dx, T - bh - d, bw, bh, pay + Math.abs(dx)*6]);
+      cands.push(['below', cx - bw/2 + dx, Bt + d, bw, bh, pay + Math.abs(dx)*6]);
+    }
+    for(let dy = -bh/2 + 16; dy <= bh/2 - 16 + 1e-6; dy += Math.max(4, (bh - 32)/6)){
+      cands.push(['right', R + d + 2, cy - bh/2 - dy, bw, bh, pay + Math.abs(dy)*6]);
+      cands.push(['left', L - bw - d - 2, cy - bh/2 - dy, bw, bh, pay + Math.abs(dy)*6]);
+    }
+  }
+  const fits = cands.filter(([, x, y, bw, bh])=> x >= 4 && x + bw <= sr.width - 4 && y >= 0 && y + bh <= sr.height);
+  const [side, left, top, bw, bh] = (fits.length ? fits : [['below', Math.max(8, Math.min(sr.width - bw0 - 8, cx - bw0/2)), Bt + 10, bw0, sizes[0][1], 0]])
+    .map(c=>[...c.slice(0, 5), cover(c[1], c[2], c[3], c[4]) + c[5]]).sort((a, c)=> a[5] - c[5])[0];
+  b.style.width = bw + 'px';
   b.style.left = left + 'px'; b.style.top = top + 'px';
   b.style.setProperty('--tail', Math.max(14, Math.min(bw-14, cx - left)) + 'px');
   b.style.setProperty('--tail-y', Math.max(14, Math.min(bh-14, cy - top)) + 'px');
@@ -566,7 +652,7 @@ function sdFly(w){
   const t0 = performance.now(), D = 1100;
   const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
     g.setAttribute('cx', at.x); g.setAttribute('cy', at.y);
-    if(chip){ const c = w.at(Math.min(e*2, 1)*.5); chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
+    if(chip){ const c = w.at(Math.min(e*2, 1)*(w.rest || .5)); chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
     if(k<1) sd.anim = requestAnimationFrame(tick); else { sd.anim = null; g.classList.add('gone'); } };
   sd.anim = requestAnimationFrame(tick);
 }

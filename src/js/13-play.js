@@ -105,12 +105,13 @@ function plRender(){
 }
 
 /* Badge under the box, or above it when the box sits at the bottom edge of the canvas. */
-function plBadgeY(n){ const below = n.y+70; return below > SD_H-14 ? n.y-50 : below; }
+function plBadgeY(n){ const below = n.y+SD_LBL+24; return below > SD_Y0+SD_VH-14 ? n.y-SD_WORK : below; }
 
 /* The diagram: the whole architecture, boxes coloured by how busy they are. */
 function plDrawDiagram(){
+  sdUseScale(sdProb());
   const P = sdProb(), N = plNodes(), inv = new Set(plInvolved());
-  let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Live architecture of ${esc(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="Live architecture of ${esc(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{ const w = sdWire(N[a], N[b]), on = inv.has(a) && inv.has(b);
     h += `<path class="sd-pipe ${on?'used':''}" d="${w.d}"/><path class="sd-edge ${on?'used':''}" d="${w.d}"/>`; });
   h += `<g id="pl-dots"></g>`;
