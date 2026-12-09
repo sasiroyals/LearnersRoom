@@ -153,6 +153,7 @@ function tnAct(a){
   else if(a.do==='attach'){ const c = tnCur(); c.attach = {kind:a.kind, id:a.id}; c.mode = a.kind==='i150' ? 'code' : 'design'; renderTony(); tnAfterAttach(c); }
   else if(a.do==='run') tnRun();
   else if(a.do==='hint') tnHint();
+  else if(a.do==='optimal'){ if(I150_BY[a.id]) ivOpen(a.id, 'optimal'); }
   else if(a.do==='quiz') tnQuiz(a.topic || '');
   else if(a.do==='teach') tnTeach(a.topic);
   else if(a.do==='plan') tnPlan();
@@ -238,19 +239,33 @@ function tnMistakes(typed){
   const p = I150_BY[c.attach.id]; if(!typed) c.msgs.push({role:'user', text:'What are the common mistakes here?'});
   tnSay(c, {prov:'library', text:`The usual reasons an answer to **${p.title}** fails:\n\n${p.mistakes.map(m=> '- ' + m).join('\n')}\n\nCheck your code against each one, starting with the failing input.`, card:{type:'actions', quiet:1, items:[{label:'Give me one hint', do:'hint'}, {label:'Run my code', do:'run'}]}});
 }
-function tnAim(){
+function tnAim(typed){
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
-  const p = I150_BY[c.attach.id]; c.msgs.push({role:'user', text:'What complexity should I aim for?'});
+  const p = I150_BY[c.attach.id]; if(!typed) c.msgs.push({role:'user', text:'What complexity should I aim for?'});
   tnSay(c, {prov:'library', text:`Aim for **${p.time}** time and **${p.space}** extra space. A first attempt usually looks like this: ${p.natural}`, card:{type:'actions', quiet:1, items:[{label:'Give me one hint', do:'hint'}, {label:'Watch the idea run', do:'ref', ref:'dsa/' + p.lesson}].filter(x=> x.do!=='ref' || (p.lesson && tkOpen('dsa/' + p.lesson)))}});
 }
-/* the site's own hint ladder, one rung at a time; each rung is recorded as help on that problem */
-function tnHint(){
+/* the problem page's own hint ladder (ivRungs), one rung at a time, on the same counter as the page: a hint taken
+   here is shown there too, and the other way round (LR2-FUNC-004) */
+function tnHint(typed){
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
-  const p = I150_BY[c.attach.id]; c.hint = (c.hint || 0);
-  c.msgs.push({role:'user', text:'Give me one hint.'});
-  if(c.hint >= p.hints.length) return tnSay(c, {text:'That was the last hint on the ladder. The problem page shows the full solution when you want it.', card:{type:'actions', quiet:1, items:[{label:'Open the problem', do:'ref', ref:'i150/' + p.id}, {label:'Common mistakes here', do:'mistakes'}]}});
-  const h = p.hints[c.hint++]; ivSave(p.id, s=>{ s.stuck = (s.stuck || 0) + 1; });
-  tnSay(c, {prov:'library', text:`Hint ${c.hint} of ${p.hints.length}: ${h}`, card:{type:'actions', quiet:1, items:c.hint < p.hints.length ? [{label:'Next hint', do:'hint'}, {label:'Run my code', do:'run'}] : [{label:'Run my code', do:'run'}]}});
+  const p = I150_BY[c.attach.id], R = ivRungs(p), n = Math.min(ivP(p.id).stuck || 0, R.length);
+  if(!typed) c.msgs.push({role:'user', text:'Give me one hint.'});
+  const sol = {label:'See the full solution', do:'optimal', id:p.id};
+  if(n >= R.length) return tnSay(c, {text:`You have seen all ${R.length} hints. The full solution is in **Understand Optimal** on the problem page: the idea, a live run, the code and what it costs.`, card:{type:'actions', quiet:1, items:[sol, {label:'Common mistakes here', do:'mistakes'}]}});
+  const r = R[n]; ivSave(p.id, s=>{ s.stuck = n + 1; });
+  const text = `Hint ${n + 1} of ${R.length}${/^Hint \d/.test(r.k) ? '' : ' (' + r.k.toLowerCase() + ')'}: ${r.t}` + (r.steps ? '\n\n' + r.steps.map((x, i)=> `${i + 1}. ${x}`).join('\n') : '');
+  const more = n + 1 < R.length ? [{label:'Next hint', do:'hint'}, {label:'Run my code', do:'run'}] : [sol, {label:'Run my code', do:'run'}];
+  if(r.les && tkOpen('dsa/' + r.les.id)) more.push({label:'Watch it in the lesson', do:'ref', ref:'dsa/' + r.les.id});
+  tnSay(c, {prov:'library', text, card:{type:'actions', quiet:1, items:more}});
+}
+/* "just give me the solution": the site keeps it in one place, Understand Optimal, which opens once the problem is
+   solved or every hint has been taken; Tony points there instead of repeating the mistakes list */
+function tnSolution(){
+  const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
+  const p = I150_BY[c.attach.id], R = ivRungs(p), n = Math.min(ivP(p.id).stuck || 0, R.length), open = ivCanSee(p);
+  tnSay(c, {text:open ? `The full solution to **${p.title}** is in **Understand Optimal**: the idea, a live run, the code and what it costs.`
+    : `The full solution to **${p.title}** is in **Understand Optimal** on the problem page. It opens once you solve the problem or take every hint (${n} of ${R.length} so far). The next hint is one step closer.`,
+    card:{type:'actions', quiet:1, items:[{label:open ? 'Open Understand Optimal' : 'Open the problem at Understand Optimal', do:'optimal', id:p.id}].concat(n < R.length ? [{label:'Give me the next hint', do:'hint'}] : [])}});
 }
 function tnDesignReview(c){
   const {C, D, E} = cxDesignEval(c.attach.id); if(!C) return;
@@ -271,13 +286,18 @@ async function tnSend(text){
   if(intent==='plan') return tnPlan(true);
   if(intent==='interview') return tnStart('interview');
   if(intent==='open'){ const o = tbOpen(text); return tnSay(c, o ? {prov:'library', text:'Here is what I found:', card:{type:'open', items:o.items}} : {text:'I could not find that on the site. Try another name for it.'}); }
+  if(c.attach && c.attach.kind==='i150' && intent==='solution') return tnSolution();
+  if(c.attach && c.attach.kind==='i150' && intent==='hint') return tnHint(true);
+  if(c.attach && c.attach.kind==='i150' && intent==='complexity') return tnAim(true);
   if(c.attach && c.attach.kind==='i150' && (intent==='review-code' || /\b(fail|fails|failing|wrong|bug|error|broken|why)\b/i.test(text))) return tnMistakes(true);
   if(c.attach && c.attach.kind==='build' && (intent==='review-design' || /\b(fail|wrong|review|bottleneck|why)\b/i.test(text))) return tnDesignReview(c);
   if(intent==='complexity' && !c.attach){ const a = tbComplexity(text); if(a) return tnLibraryAnswer(c, text, a); }
   if(intent==='review-code' && !c.attach) return tnCodeStart(c);
   if(intent==='review-design' && !c.attach) return tnDesignStart(c);
   const a = tbLibrary(text);
-  if(a) return tnLibraryAnswer(c, text, a);
+  if(a.kind==='library') return tnLibraryAnswer(c, text, a);
+  /* not covered (LR2-FUNC-003): say so, quote nothing, and offer the nearest things the site does have */
+  if(a.near.length) return tnSay(c, {text:'I did not find that in the Learners Room library, so I will not guess at an answer. The nearest things the site has:', card:{type:'open', items:a.near}});
   return tnSay(c, {text:'I did not find that in the Learners Room library. Try other words for it, or pick a topic:', card:{type:'actions', quiet:1, items:tnTopicSuggest().map(t=> ({label:t, do:'teach', topic:t}))}});
 }
 function tnLibraryAnswer(c, q, a){
@@ -383,4 +403,4 @@ PAGES.tony = {
     add('Test my knowledge', 'Tony · questions from the lessons, scored', ()=>{ setMode('tony'); tnStart('quiz'); });
     add('My learning plan', 'Tony · a week from your progress', ()=>{ setMode('tony'); tnStart('plan'); }); },
 };
-window.LR_TONY = { state: tn, send: tnSend, start: tnStart, askAbout: tnAskAbout, settings: tnOpenSettings };
+window.LR_TONY = { state: tn, send: tnSend, start: tnStart, askAbout: tnAskAbout, settings: tnOpenSettings, library: tbLibrary, complexity: tbComplexity, intent: tbIntent };

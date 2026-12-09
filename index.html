@@ -36983,15 +36983,21 @@ function ivLeft(p){
   if(inTest) el.querySelector('#ix-ladder').innerHTML = '<p class="ds-note">Hints are locked during the test.</p>';
   else ivHints(p, el.querySelector('#ix-ladder'));
 }
-/* the "I'm stuck" ladder: one more step of help at a time; the solution is the last step, in Understand Optimal */
-function ivLadder(p){
+/* the "I'm stuck" ladder: one more step of help at a time; the solution is the last step, in Understand Optimal.
+   ivRungs is the one ladder: the problem page shows it as HTML (ivLadder) and Tony reads the same rungs as text, and
+   both move the same counter (ivP(id).stuck), so "Hint 2 of 6" means the same thing in both places (LR2-FUNC-004). */
+function ivRungs(p){
   const L = p.lesson && DS_LES[p.lesson];
   return [
-    {k:'Hint 1', h: esc(p.hints[0])}, {k:'Hint 2', h: esc(p.hints[1])}, {k:'Hint 3', h: esc(p.hints[2])},
-    {k:'The pattern', h: `<b>${esc(p.pattern)}</b>${L ? `<button type="button" class="link-btn inline ds-watch" data-les="${L.id}">${DS_ICON.play}Watch it in the lesson “${esc(L.title)}”</button>` : ''}`},
-    {k:'The approach most people try first', h: esc(p.natural)},
-    {k:'The idea', h: `${esc(p.idea)}<ol class="ds-derive">${p.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol>`},
-  ];
+    {k:'Hint 1', t:p.hints[0]}, {k:'Hint 2', t:p.hints[1]}, {k:'Hint 3', t:p.hints[2]},
+    {k:'The pattern', t:p.pattern, les:L || null},
+    {k:'The approach most people try first', t:p.natural},
+    {k:'The idea', t:p.idea, steps:p.steps},
+  ].filter(r=> r.t);
+}
+function ivLadder(p){
+  return ivRungs(p).map(r=> ({k:r.k, h: r.les ? `<b>${esc(r.t)}</b><button type="button" class="link-btn inline ds-watch" data-les="${r.les.id}">${DS_ICON.play}Watch it in the lesson “${esc(r.les.title)}”</button>`
+    : r.steps ? `${esc(r.t)}<ol class="ds-derive">${r.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol>` : esc(r.t)}));
 }
 function ivHints(p, el){
   const steps = ivLadder(p), n = Math.min(ivP(p.id).stuck || 0, steps.length);
@@ -37409,7 +37415,7 @@ function ivFinishTest(timeUp){
 
 /* search, and the public handle used by the tests */
 { const s = PAGES.dsa.search; PAGES.dsa.search = add=>{ s(add); add('Important 150', 'DSA · interview problems', ()=> dsGo('150')); I150.forEach(p=> add(p.title, 'Important 150 · ' + IV_TOPIC[p.topic].title + ' · ' + p.level, ()=> ivOpen(p.id))); }; }
-window.LR_I150 = { problems: I150, topics: I150_TOPICS, state: iv, open: ivOpen, judge: ivJudge, solved: ivSolved };
+window.LR_I150 = { problems: I150, topics: I150_TOPICS, state: iv, open: ivOpen, judge: ivJudge, solved: ivSolved, rungs: ivRungs };
 
 /* 29a-i150-watch.js: the live simulation on every Important 150 problem page: Visualize My Code (the learner's own
    code) and the Watch it run step of Understand Optimal (our solution).
@@ -39095,7 +39101,9 @@ window.LR_IQ = { data: IQ_DATA, state: iq, open: iqOpen, topic: iqGoTopic, rate:
        are marked `spoiler`: Ask Tony may use them, the coding mentor only when the learner asks for the solution,
        and Interview Mode never.
    Search is BM25 keyword ranking over title and text with a small synonym table plus the site's own glossary terms,
-   so "hashmap", "dict" and "hash table" meet the same lessons. It runs in the page in a few milliseconds and needs
+   so "hashmap", "dict" and "hash table" meet the same lessons. On top of BM25: words of the question that appear in
+   a passage's title lift it, teaching passages lead problems and interview answers, and each hit carries `cover`
+   (how much of the question it speaks to) so tkCovered can say "the library has nothing on this". It runs in the page in a few milliseconds and needs
    no download. Nothing here is generated: every passage is text the site already shows. */
 
 const TK = {docs:null, idx:null, ver:'', extra:0};
@@ -39195,6 +39203,7 @@ function tkStem(w){
 function tkTokens(s){
   const t = String(s).toLowerCase()
     .replace(/o\(\s*([^)]{1,12})\s*\)/g, (m, x)=> ' bigo_' + x.replace(/\s+/g, '') + ' ')
+    .replace(/\bbig[\s-]?o\b/g, ' bigo ')
     .replace(/[’']/g, '').split(/[^a-z0-9_+#]+/);
   const out = [];
   for(const w of t){ if(!w || w.length < 2 && !/\d/.test(w) || TK_STOP.has(w)) continue; out.push(tkStem(w)); }
@@ -39237,6 +39246,7 @@ function tkBuild(){
   const df = new Map(), lens = [];
   const tf = docs.map(d=>{
     const m = new Map();
+    d.tt = [...new Set(tkTokens(d.title))];
     const bump = (w, n)=> m.set(w, (m.get(w) || 0) + n);
     tkTokens(d.title).forEach(w=> bump(w, 3));
     tkTokens(d.text).forEach(w=> bump(w, 1));
@@ -39258,13 +39268,21 @@ function tkReady(){ if(!TK.docs || TK.cat!==CATALOG.length) tkBuild(); return TK
 function tkSearch(q, opts={}){
   tkReady();
   const {k = 6, kinds, areas, spoilers = true, perRef = 1, near, secBoost} = opts;
-  const words = tkTokens(q), extra = tkTokens(tkExpand(q).join(' '));
+  q = tkFrame(q);
+  const words = tkTokens(q), extra = tkTokens(tkExpand(q).join(' ')), split = new Map();
   /* a word the library never uses may be two words run together: "quicksort" -> "quick" + "sort" */
   words.slice().forEach(w=>{ if(TK.idx.df.has(w) || w.length < 7) return;
-    for(let i = 3; i <= w.length - 3; i++){ const a = w.slice(0, i), b = tkStem(w.slice(i)); if(TK.idx.df.has(a) && TK.idx.df.has(b)){ words.push(a, b); break; } } });
+    for(let i = 3; i <= w.length - 3; i++){ const a = w.slice(0, i), b = tkStem(w.slice(i)); if(TK.idx.df.has(a) && TK.idx.df.has(b)){ split.set(w, [a, b]); break; } } });
   if(!words.length && !extra.length) return [];
   const I = TK.idx, k1 = 1.2, b = 0.75, W = new Map();
   words.forEach(w=> W.set(w, (W.get(w) || 0) + 1));
+  /* the two halves of a split word count for less than a word the question really used: "blockchain" is not "block" + "chain" */
+  split.forEach(([a, b2])=> [a, b2].forEach(x=> W.set(x, (W.get(x) || 0) + 0.6)));
+  /* the question's own words with their weight; a word the library never uses weighs the most */
+  const QF = tkFlat(q);
+  const QW = [...new Set(tkTokens(q))].map(w=>{ const n = I.df.get(w) || 0; return [w, Math.log(1 + (I.N - n + 0.5) / (n + 0.5)), split.get(w)]; }), QT = QW.reduce((a, x)=> a + x[1], 0);
+  /* the share of the question in words the library never uses at all ("quantum", "sourdough") */
+  const QU = QT ? QW.reduce((a, x)=> a + (I.df.has(x[0]) ? 0 : x[2] ? x[1] / 2 : x[1]), 0) / QT : 0;
   extra.forEach(w=>{ if(!W.has(w)) W.set(w, 0.45); });
   const scored = [];
   TK.docs.forEach((d, i)=>{
@@ -39280,16 +39298,26 @@ function tkSearch(q, opts={}){
     });
     if(!s) return;
     /* a whole-phrase match in the title is a strong signal for "what is X" questions */
-    const tl = d.title.toLowerCase(), ql = String(q).toLowerCase();
-    if(tl.length > 3 && ql.includes(tl)) s *= 1.6;
+    const tl = d.title.toLowerCase(), ql = String(q).toLowerCase(), tn = tkFlat(tl);
+    if(tn.length > 3 && (' ' + QF + ' ').includes(' ' + tn + ' ')) s *= 1.6;
+    /* title words the question uses (LR-FUNC-006): "level order traversal of a binary tree" names the lesson
+       "Level-order traversal" word for word, while a problem that only teaches it in its text does not */
+    if(d.tt.length){ let m = 0; d.tt.forEach(w=>{ m += W.has(w) ? (W.get(w) >= 1 ? 1 : 0.5) : 0; }); s *= 1 + 0.9 * m / d.tt.length; }
+    /* teaching passages lead; a practice problem, an Important 150 problem or an interview answer follows the lesson
+       that teaches its idea, unless the question names that problem (the title boost above) */
+    s *= TK_KIND_PRIOR[d.kind] || 1;
     if(near && d.ref===near) s *= 1.5;
     /* glossary entries are one line, which BM25 favours; they lead only when the question names the term itself */
     if(d.kind==='term' && !tkTermAsked(ql, tl)) s *= 0.55;
     /* interview answers are summaries of what the lessons teach, and every new module adds a bank of them; the
        teaching passage should lead and the answer follow (within interview-only searches the order is unchanged) */
-    if(d.kind==='iq') s *= 0.85;
     if(secBoost && secBoost[d.sec]) s *= secBoost[d.sec];
-    scored.push({doc:d, score:s});
+    /* how much of the question this passage speaks to: the share of the question's own words (weighted by how rare
+       they are in the library) that it contains. Under TK_COVER the library has no passage on the question. */
+    let have = 0; QW.forEach(([w, idf, parts])=>{ if(tf.has(w)) have += idf; else if(parts && tf.has(parts[0]) && tf.has(parts[1])) have += d.tt.join(' ').includes(parts.join(' ')) ? idf : idf / 2; });
+    const cover = QT ? have / QT : 0;
+    s *= 0.4 + 0.6 * cover;
+    scored.push({doc:d, score:s, cover, unknown:QU});
   });
   scored.sort((a, c)=> c.score - a.score);
   const seen = new Map(), out = [];
@@ -39298,6 +39326,19 @@ function tkSearch(q, opts={}){
     seen.set(r.doc.ref, n + 1); out.push(r); if(out.length >= k) break;
   }
   return out;
+}
+/* the words that frame a question are not what it is about: "explain big o notation", "what does static mean in java" */
+const tkFrame = q=> String(q).replace(/\bwhat does (.{1,60}?) mean\b/i, '$1').replace(/\b(explain|describe|tell me (more )?about|can you|could you|please|i want to know|help me understand)\b/gi, ' ');
+const tkFlat = s=> String(s).toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim();
+/* Does the library hold an answer to this question? (LR2-FUNC-003) Ranking alone is relative: the best of 3,800
+   passages is always "the best", even for "tell me about quantum computing". A hit counts only when it scores
+   well in absolute terms AND contains most of the question's own words (cover, weighted by rarity), and the question
+   is not mostly words the library never uses. Measured on tests/tony/retrieval.json: every labelled question passes,
+   every out-of-library question there fails. */
+const TK_FLOOR = {score:11, cover:0.5, strong:16, strongCover:0.35, unknown:0.25};
+function tkCovered(h){
+  if(!h || h.unknown >= TK_FLOOR.unknown) return false;
+  return h.score >= TK_FLOOR.score && h.cover >= TK_FLOOR.cover || h.score >= TK_FLOOR.strong && h.cover >= TK_FLOOR.strongCover;
 }
 function tkTermAsked(ql, tl){ const core = ql.replace(/^\s*(what('s| is| are)|define|meaning of|explain)\s+(an?\s+|the\s+)?/, '').replace(/[?.!]+\s*$/, '').trim(); return core===tl || core===tl + 's' || core + 's'===tl; }
 /* every passage of one item, e.g. tkOf('dsa/binary-search') */
@@ -39312,9 +39353,10 @@ function tkOpen(ref){
     return {t:d ? d.title : t.title, go:()=>{ if(d && typeof d.open==='function') d.open(); else lrOpenTrack(tid); }}; }
   return cxRef(kind, id);
 }
+const TK_KIND_PRIOR = {iq:0.8, problem:0.8, i150:0.85, build:0.95};
 const TK_KIND_NAME = {lesson:'Lesson', problem:'Practice problem', dsa:'DSA lesson with simulation', i150:'Important 150', sd:'System Design', build:'Playground challenge', iq:'Interview question', term:'Glossary', track:'Lesson'};
 
-window.LR_TONY_KB = { search: tkSearch, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version(){ return tkReady().ver; }, get size(){ return tkReady().docs.length; } };
+window.LR_TONY_KB = { search: tkSearch, covered: tkCovered, floor: TK_FLOOR, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version(){ return tkReady().ver; }, get size(){ return tkReady().docs.length; } };
 
 /* 34-tony-brain.js: how Tony decides what to do with a message.
 
@@ -39331,6 +39373,8 @@ window.LR_TONY_KB = { search: tkSearch, ready: tkReady, of: tkOf, open: tkOpen, 
 const TB_QUIZ = 'lr.tony.quiz';
 /* ---------- 1. intent ---------- */
 const TB_RULES = [
+  ['solution', /\b((give|show|tell) me|just give|what('s| is)) (me )?(the )?(full |whole |optimal |complete )?(solution|answer|approach)\b|\bsolve it for me\b/i],
+  ['hint', /\b(hint|clue|nudge|i'?m stuck|stuck on)\b/i],
   ['interview', /\b(interview me|mock interview|practi[cs]e (an |a )?interview|be my interviewer)\b/i],
   ['quiz', /\b(quiz me|test me|test my knowledge|ask me (some )?questions|check my understanding)\b/i],
   ['plan', /\b(study plan|plan my|learning plan|what should i (study|learn|do) next|make (me )?a plan|schedule)\b/i],
@@ -39341,10 +39385,12 @@ const TB_RULES = [
   ['compare', /\b(vs\.?|versus|difference between|compare|better than|when (should|would) i use)\b/i],
   ['define', /^\s*(what('s| is| are)|define|meaning of|what does .{1,40} mean)\b/i],
 ];
+/* With a problem attached, a message that names nothing else is about the learner's code; one that asks for a hint,
+   the solution or the complexity gets that, not the code review (LR2-FUNC-004). */
 function tbIntent(text, ctx={}){
-  if(ctx.attach && ctx.attach.kind==='i150' && !/\b(what is|define)\b/i.test(text)) return 'review-code';
   if(ctx.attach && ctx.attach.kind==='build') return 'review-design';
   for(const [k, re] of TB_RULES) if(re.test(text)) return k;
+  if(ctx.attach && ctx.attach.kind==='i150') return 'review-code';
   return /```|\bdef |\bclass |public static|\bfor \(|=>/.test(text) ? 'review-code' : 'explain';
 }
 /* short definitional questions the library answers on its own, with no generation */
@@ -39356,17 +39402,32 @@ function tbExcerpt(d, max=420){
   return t;
 }
 /* a library answer: the best passages, verbatim, each with its source. Spoilers stay out. */
+/* Under the library's floor (tkCovered) there is no answer: {kind:'none', near} lists the closest things the site
+   has, to open, and nothing is quoted as if it answered the question (LR2-FUNC-003). */
 function tbLibrary(q, opts={}){
   const hits = tkSearch(q, Object.assign({k:3, spoilers:false, secBoost:{idea:1.5, term:1.3, how:1.1, cost:0.7, check:0.7, mistakes:0.8}}, opts));
-  if(!hits.length) return null;
-  const top = hits[0].score, keep = hits.filter(h=> h.score >= top * 0.55).slice(0, 3);
+  if(!tkCovered(hits[0])) return {kind:'none', near:tkSearch(q, {k:6}).filter(h=> h.cover >= 0.34 && tkOpen(h.doc.ref)).slice(0, 3).map(h=> ({ref:h.doc.ref, title:tkOpen(h.doc.ref).t, module:h.doc.module}))};
+  const top = hits[0].score, keep = hits.filter(h=> h.score >= top * 0.55 && tkCovered(h)).slice(0, 3);
   return {kind:'library', parts:keep.map(h=> ({ref:h.doc.ref, title:h.doc.title, module:h.doc.module, sec:h.doc.sec, text:tbExcerpt(h.doc), code:h.doc.sec==='idea' && h.doc.kind==='lesson' ? h.doc.code : '', term:h.doc.kind==='term'})), conf:top};
 }
-/* complexity: the lessons and problems carry derived costs; quote them */
+/* complexity: the lessons and problems carry derived costs; quote one only when its title names what was asked
+   ("merge sort" -> "Divide and conquer: merge sort"), a lesson before a problem. Otherwise there is no figure to
+   quote, and the question goes to the library like any other (LR2-FUNC-003). */
+const TB_COST_WORDS = /\b(time|space|complexity|complexities|big[- ]?o|how fast( is)?|runtime|running time|of|the|a|an|what('s| is)|for|in|on|does|do|is|it|its)\b/gi;
+function tbNames(title, want){
+  const tt = tkTokens(title), hit = w=> tt.some(t=> t===w || t.length >= 4 && w.length >= 4 && (t.startsWith(w) || w.startsWith(t)));
+  return want.every(hit) ? tt.filter(t=> !want.some(w=> t===w || t.startsWith(w) || w.startsWith(t))).length : -1;
+}
 function tbComplexity(q){
-  const hits = tkSearch(q, {k:5}).filter(h=> h.doc.sec==='cost' || (h.doc.kind==='i150' && h.doc.sec==='approach'));
-  if(!hits.length) return null;
-  const h = hits[0], d = h.doc;
+  const subj = q.replace(TB_COST_WORDS, ' '), want = [...new Set(tkTokens(subj))];
+  if(!want.length) return null;
+  const named = tkSearch(subj, {k:40, perRef:4}).filter(h=> h.doc.sec==='cost' || (h.doc.kind==='i150' && h.doc.sec==='approach'))
+    .map(h=>{ const t = h.doc.title, short = t.includes(':') ? t.slice(t.indexOf(':') + 1) : t, a = tbNames(short, want), b = tbNames(t, want);
+      return {h, extra:a >= 0 ? a : b}; })
+    .filter(x=> x.extra >= 0)
+    .sort((x, y)=> x.extra - y.extra || (x.h.doc.kind==='dsa' ? 0 : 1) - (y.h.doc.kind==='dsa' ? 0 : 1) || y.h.score - x.h.score);
+  if(!named.length) return null;
+  const h = named[0].h, d = h.doc;
   if(d.kind==='i150'){ const p = I150_BY[d.id]; return {kind:'library', parts:[{ref:d.ref, title:p.title, module:d.module, sec:'cost', text:`The site's best approach runs in ${p.time} time and ${p.space} space.` + (p.help && p.help.time_why ? ' ' + p.help.time_why : '') + (p.help && p.help.brute_time ? ` The first idea most people try is ${p.help.brute_time}.` : '')}], conf:h.score}; }
   return {kind:'library', parts:[{ref:d.ref, title:d.title, module:d.module, sec:'cost', text:tbExcerpt(d, 600)}], conf:h.score};
 }
@@ -39383,15 +39444,19 @@ function tbQuizPool(){
   if(tbQuizPool.v) return tbQuizPool.v;
   const out = [];
   DSA_LESSONS.forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`dsa/${L.id}#${i}`, ref:'dsa/' + L.id, title:L.title, area:'dsa', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  /* the other tracks' own graded questions (LR2-FUNC-004): System Design concept checks, SQL concepts, Machine Learning lessons */
+  Object.values(SD_CONCEPTS).forEach(C=> ((C.learn || {}).check || []).forEach((x, i)=>{ if(x.options && x.options.length > 1) out.push({id:`sd/${C.id}#${i}`, ref:'sd/' + C.id, title:C.title, area:'system-design', q:x.q, opts:x.options, a:x.answer, why:x.why}); }));
+  if(typeof SQL_CONCEPTS!=='undefined') Object.values(SQL_CONCEPTS).forEach(C=> (C.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/sql:${C.id}:idea#${i}`, ref:`track/sql:${C.id}:idea`, title:C.title, area:'databases', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  if(typeof ML_DATA!=='undefined') (ML_DATA.lessons || []).forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/ml-course:${L.id}:idea#${i}`, ref:`track/ml-course:${L.id}:idea`, title:L.title, area:'ml', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
   ['py', 'java'].forEach(lg=> coAll(lg).forEach(({l})=>{ const c = l.check; if(c && c.options && c.options.length > 1) out.push({id:`lesson/${l.id}#check`, ref:'lesson/' + l.id, title:l.name || l.title, area:'programming', lang:lg, q:c.q, code:c.code || '', opts:c.options, a:c.answer, why:c.why}); }));
   return tbQuizPool.v = out;
 }
 /* pick n questions on a topic (by searching their lessons), skipping ones answered right recently */
 function tbQuizPick(topic, n=5){
-  const pool = tbQuizPool().filter(x=>{ const [k, id] = x.ref.split('/'); return lrCanSee(k, id); }), log = cxJ(TB_QUIZ, {});
+  const pool = tbQuizPool().filter(x=>{ const [k, id] = x.ref.split('/'); return k==='track' ? tkOf(x.ref).length > 0 : lrCanSee(k, id); }), log = cxJ(TB_QUIZ, {});
   let cands = pool;
   if(topic && topic.trim()){
-    const refs = new Map(tkSearch(topic, {k:12, kinds:['dsa', 'lesson']}).map((h, i)=> [h.doc.ref, i]));
+    const refs = new Map(tkSearch(topic, {k:12, kinds:['dsa', 'lesson', 'sd', 'track']}).map((h, i)=> [h.doc.ref, i]));
     cands = pool.filter(x=> refs.has(x.ref)).sort((a, b)=> refs.get(a.ref) - refs.get(b.ref));
   }
   const fresh = cands.filter(x=> !(log[x.id] && log[x.id].ok && Date.now() - log[x.id].at < 7*864e5));
@@ -39562,6 +39627,7 @@ function tnAct(a){
   else if(a.do==='attach'){ const c = tnCur(); c.attach = {kind:a.kind, id:a.id}; c.mode = a.kind==='i150' ? 'code' : 'design'; renderTony(); tnAfterAttach(c); }
   else if(a.do==='run') tnRun();
   else if(a.do==='hint') tnHint();
+  else if(a.do==='optimal'){ if(I150_BY[a.id]) ivOpen(a.id, 'optimal'); }
   else if(a.do==='quiz') tnQuiz(a.topic || '');
   else if(a.do==='teach') tnTeach(a.topic);
   else if(a.do==='plan') tnPlan();
@@ -39647,19 +39713,33 @@ function tnMistakes(typed){
   const p = I150_BY[c.attach.id]; if(!typed) c.msgs.push({role:'user', text:'What are the common mistakes here?'});
   tnSay(c, {prov:'library', text:`The usual reasons an answer to **${p.title}** fails:\n\n${p.mistakes.map(m=> '- ' + m).join('\n')}\n\nCheck your code against each one, starting with the failing input.`, card:{type:'actions', quiet:1, items:[{label:'Give me one hint', do:'hint'}, {label:'Run my code', do:'run'}]}});
 }
-function tnAim(){
+function tnAim(typed){
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
-  const p = I150_BY[c.attach.id]; c.msgs.push({role:'user', text:'What complexity should I aim for?'});
+  const p = I150_BY[c.attach.id]; if(!typed) c.msgs.push({role:'user', text:'What complexity should I aim for?'});
   tnSay(c, {prov:'library', text:`Aim for **${p.time}** time and **${p.space}** extra space. A first attempt usually looks like this: ${p.natural}`, card:{type:'actions', quiet:1, items:[{label:'Give me one hint', do:'hint'}, {label:'Watch the idea run', do:'ref', ref:'dsa/' + p.lesson}].filter(x=> x.do!=='ref' || (p.lesson && tkOpen('dsa/' + p.lesson)))}});
 }
-/* the site's own hint ladder, one rung at a time; each rung is recorded as help on that problem */
-function tnHint(){
+/* the problem page's own hint ladder (ivRungs), one rung at a time, on the same counter as the page: a hint taken
+   here is shown there too, and the other way round (LR2-FUNC-004) */
+function tnHint(typed){
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
-  const p = I150_BY[c.attach.id]; c.hint = (c.hint || 0);
-  c.msgs.push({role:'user', text:'Give me one hint.'});
-  if(c.hint >= p.hints.length) return tnSay(c, {text:'That was the last hint on the ladder. The problem page shows the full solution when you want it.', card:{type:'actions', quiet:1, items:[{label:'Open the problem', do:'ref', ref:'i150/' + p.id}, {label:'Common mistakes here', do:'mistakes'}]}});
-  const h = p.hints[c.hint++]; ivSave(p.id, s=>{ s.stuck = (s.stuck || 0) + 1; });
-  tnSay(c, {prov:'library', text:`Hint ${c.hint} of ${p.hints.length}: ${h}`, card:{type:'actions', quiet:1, items:c.hint < p.hints.length ? [{label:'Next hint', do:'hint'}, {label:'Run my code', do:'run'}] : [{label:'Run my code', do:'run'}]}});
+  const p = I150_BY[c.attach.id], R = ivRungs(p), n = Math.min(ivP(p.id).stuck || 0, R.length);
+  if(!typed) c.msgs.push({role:'user', text:'Give me one hint.'});
+  const sol = {label:'See the full solution', do:'optimal', id:p.id};
+  if(n >= R.length) return tnSay(c, {text:`You have seen all ${R.length} hints. The full solution is in **Understand Optimal** on the problem page: the idea, a live run, the code and what it costs.`, card:{type:'actions', quiet:1, items:[sol, {label:'Common mistakes here', do:'mistakes'}]}});
+  const r = R[n]; ivSave(p.id, s=>{ s.stuck = n + 1; });
+  const text = `Hint ${n + 1} of ${R.length}${/^Hint \d/.test(r.k) ? '' : ' (' + r.k.toLowerCase() + ')'}: ${r.t}` + (r.steps ? '\n\n' + r.steps.map((x, i)=> `${i + 1}. ${x}`).join('\n') : '');
+  const more = n + 1 < R.length ? [{label:'Next hint', do:'hint'}, {label:'Run my code', do:'run'}] : [sol, {label:'Run my code', do:'run'}];
+  if(r.les && tkOpen('dsa/' + r.les.id)) more.push({label:'Watch it in the lesson', do:'ref', ref:'dsa/' + r.les.id});
+  tnSay(c, {prov:'library', text, card:{type:'actions', quiet:1, items:more}});
+}
+/* "just give me the solution": the site keeps it in one place, Understand Optimal, which opens once the problem is
+   solved or every hint has been taken; Tony points there instead of repeating the mistakes list */
+function tnSolution(){
+  const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
+  const p = I150_BY[c.attach.id], R = ivRungs(p), n = Math.min(ivP(p.id).stuck || 0, R.length), open = ivCanSee(p);
+  tnSay(c, {text:open ? `The full solution to **${p.title}** is in **Understand Optimal**: the idea, a live run, the code and what it costs.`
+    : `The full solution to **${p.title}** is in **Understand Optimal** on the problem page. It opens once you solve the problem or take every hint (${n} of ${R.length} so far). The next hint is one step closer.`,
+    card:{type:'actions', quiet:1, items:[{label:open ? 'Open Understand Optimal' : 'Open the problem at Understand Optimal', do:'optimal', id:p.id}].concat(n < R.length ? [{label:'Give me the next hint', do:'hint'}] : [])}});
 }
 function tnDesignReview(c){
   const {C, D, E} = cxDesignEval(c.attach.id); if(!C) return;
@@ -39680,13 +39760,18 @@ async function tnSend(text){
   if(intent==='plan') return tnPlan(true);
   if(intent==='interview') return tnStart('interview');
   if(intent==='open'){ const o = tbOpen(text); return tnSay(c, o ? {prov:'library', text:'Here is what I found:', card:{type:'open', items:o.items}} : {text:'I could not find that on the site. Try another name for it.'}); }
+  if(c.attach && c.attach.kind==='i150' && intent==='solution') return tnSolution();
+  if(c.attach && c.attach.kind==='i150' && intent==='hint') return tnHint(true);
+  if(c.attach && c.attach.kind==='i150' && intent==='complexity') return tnAim(true);
   if(c.attach && c.attach.kind==='i150' && (intent==='review-code' || /\b(fail|fails|failing|wrong|bug|error|broken|why)\b/i.test(text))) return tnMistakes(true);
   if(c.attach && c.attach.kind==='build' && (intent==='review-design' || /\b(fail|wrong|review|bottleneck|why)\b/i.test(text))) return tnDesignReview(c);
   if(intent==='complexity' && !c.attach){ const a = tbComplexity(text); if(a) return tnLibraryAnswer(c, text, a); }
   if(intent==='review-code' && !c.attach) return tnCodeStart(c);
   if(intent==='review-design' && !c.attach) return tnDesignStart(c);
   const a = tbLibrary(text);
-  if(a) return tnLibraryAnswer(c, text, a);
+  if(a.kind==='library') return tnLibraryAnswer(c, text, a);
+  /* not covered (LR2-FUNC-003): say so, quote nothing, and offer the nearest things the site does have */
+  if(a.near.length) return tnSay(c, {text:'I did not find that in the Learners Room library, so I will not guess at an answer. The nearest things the site has:', card:{type:'open', items:a.near}});
   return tnSay(c, {text:'I did not find that in the Learners Room library. Try other words for it, or pick a topic:', card:{type:'actions', quiet:1, items:tnTopicSuggest().map(t=> ({label:t, do:'teach', topic:t}))}});
 }
 function tnLibraryAnswer(c, q, a){
@@ -39792,7 +39877,7 @@ PAGES.tony = {
     add('Test my knowledge', 'Tony · questions from the lessons, scored', ()=>{ setMode('tony'); tnStart('quiz'); });
     add('My learning plan', 'Tony · a week from your progress', ()=>{ setMode('tony'); tnStart('plan'); }); },
 };
-window.LR_TONY = { state: tn, send: tnSend, start: tnStart, askAbout: tnAskAbout, settings: tnOpenSettings };
+window.LR_TONY = { state: tn, send: tnSend, start: tnStart, askAbout: tnAskAbout, settings: tnOpenSettings, library: tbLibrary, complexity: tbComplexity, intent: tbIntent };
 
 /* 39-db-fx.js: the motion layer for the SQL and NoSQL simulations.
 

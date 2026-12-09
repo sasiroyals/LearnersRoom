@@ -12,7 +12,9 @@
        are marked `spoiler`: Ask Tony may use them, the coding mentor only when the learner asks for the solution,
        and Interview Mode never.
    Search is BM25 keyword ranking over title and text with a small synonym table plus the site's own glossary terms,
-   so "hashmap", "dict" and "hash table" meet the same lessons. It runs in the page in a few milliseconds and needs
+   so "hashmap", "dict" and "hash table" meet the same lessons. On top of BM25: words of the question that appear in
+   a passage's title lift it, teaching passages lead problems and interview answers, and each hit carries `cover`
+   (how much of the question it speaks to) so tkCovered can say "the library has nothing on this". It runs in the page in a few milliseconds and needs
    no download. Nothing here is generated: every passage is text the site already shows. */
 
 const TK = {docs:null, idx:null, ver:'', extra:0};
@@ -112,6 +114,7 @@ function tkStem(w){
 function tkTokens(s){
   const t = String(s).toLowerCase()
     .replace(/o\(\s*([^)]{1,12})\s*\)/g, (m, x)=> ' bigo_' + x.replace(/\s+/g, '') + ' ')
+    .replace(/\bbig[\s-]?o\b/g, ' bigo ')
     .replace(/[’']/g, '').split(/[^a-z0-9_+#]+/);
   const out = [];
   for(const w of t){ if(!w || w.length < 2 && !/\d/.test(w) || TK_STOP.has(w)) continue; out.push(tkStem(w)); }
@@ -154,6 +157,7 @@ function tkBuild(){
   const df = new Map(), lens = [];
   const tf = docs.map(d=>{
     const m = new Map();
+    d.tt = [...new Set(tkTokens(d.title))];
     const bump = (w, n)=> m.set(w, (m.get(w) || 0) + n);
     tkTokens(d.title).forEach(w=> bump(w, 3));
     tkTokens(d.text).forEach(w=> bump(w, 1));
@@ -175,13 +179,21 @@ function tkReady(){ if(!TK.docs || TK.cat!==CATALOG.length) tkBuild(); return TK
 function tkSearch(q, opts={}){
   tkReady();
   const {k = 6, kinds, areas, spoilers = true, perRef = 1, near, secBoost} = opts;
-  const words = tkTokens(q), extra = tkTokens(tkExpand(q).join(' '));
+  q = tkFrame(q);
+  const words = tkTokens(q), extra = tkTokens(tkExpand(q).join(' ')), split = new Map();
   /* a word the library never uses may be two words run together: "quicksort" -> "quick" + "sort" */
   words.slice().forEach(w=>{ if(TK.idx.df.has(w) || w.length < 7) return;
-    for(let i = 3; i <= w.length - 3; i++){ const a = w.slice(0, i), b = tkStem(w.slice(i)); if(TK.idx.df.has(a) && TK.idx.df.has(b)){ words.push(a, b); break; } } });
+    for(let i = 3; i <= w.length - 3; i++){ const a = w.slice(0, i), b = tkStem(w.slice(i)); if(TK.idx.df.has(a) && TK.idx.df.has(b)){ split.set(w, [a, b]); break; } } });
   if(!words.length && !extra.length) return [];
   const I = TK.idx, k1 = 1.2, b = 0.75, W = new Map();
   words.forEach(w=> W.set(w, (W.get(w) || 0) + 1));
+  /* the two halves of a split word count for less than a word the question really used: "blockchain" is not "block" + "chain" */
+  split.forEach(([a, b2])=> [a, b2].forEach(x=> W.set(x, (W.get(x) || 0) + 0.6)));
+  /* the question's own words with their weight; a word the library never uses weighs the most */
+  const QF = tkFlat(q);
+  const QW = [...new Set(tkTokens(q))].map(w=>{ const n = I.df.get(w) || 0; return [w, Math.log(1 + (I.N - n + 0.5) / (n + 0.5)), split.get(w)]; }), QT = QW.reduce((a, x)=> a + x[1], 0);
+  /* the share of the question in words the library never uses at all ("quantum", "sourdough") */
+  const QU = QT ? QW.reduce((a, x)=> a + (I.df.has(x[0]) ? 0 : x[2] ? x[1] / 2 : x[1]), 0) / QT : 0;
   extra.forEach(w=>{ if(!W.has(w)) W.set(w, 0.45); });
   const scored = [];
   TK.docs.forEach((d, i)=>{
@@ -197,16 +209,26 @@ function tkSearch(q, opts={}){
     });
     if(!s) return;
     /* a whole-phrase match in the title is a strong signal for "what is X" questions */
-    const tl = d.title.toLowerCase(), ql = String(q).toLowerCase();
-    if(tl.length > 3 && ql.includes(tl)) s *= 1.6;
+    const tl = d.title.toLowerCase(), ql = String(q).toLowerCase(), tn = tkFlat(tl);
+    if(tn.length > 3 && (' ' + QF + ' ').includes(' ' + tn + ' ')) s *= 1.6;
+    /* title words the question uses (LR-FUNC-006): "level order traversal of a binary tree" names the lesson
+       "Level-order traversal" word for word, while a problem that only teaches it in its text does not */
+    if(d.tt.length){ let m = 0; d.tt.forEach(w=>{ m += W.has(w) ? (W.get(w) >= 1 ? 1 : 0.5) : 0; }); s *= 1 + 0.9 * m / d.tt.length; }
+    /* teaching passages lead; a practice problem, an Important 150 problem or an interview answer follows the lesson
+       that teaches its idea, unless the question names that problem (the title boost above) */
+    s *= TK_KIND_PRIOR[d.kind] || 1;
     if(near && d.ref===near) s *= 1.5;
     /* glossary entries are one line, which BM25 favours; they lead only when the question names the term itself */
     if(d.kind==='term' && !tkTermAsked(ql, tl)) s *= 0.55;
     /* interview answers are summaries of what the lessons teach, and every new module adds a bank of them; the
        teaching passage should lead and the answer follow (within interview-only searches the order is unchanged) */
-    if(d.kind==='iq') s *= 0.85;
     if(secBoost && secBoost[d.sec]) s *= secBoost[d.sec];
-    scored.push({doc:d, score:s});
+    /* how much of the question this passage speaks to: the share of the question's own words (weighted by how rare
+       they are in the library) that it contains. Under TK_COVER the library has no passage on the question. */
+    let have = 0; QW.forEach(([w, idf, parts])=>{ if(tf.has(w)) have += idf; else if(parts && tf.has(parts[0]) && tf.has(parts[1])) have += d.tt.join(' ').includes(parts.join(' ')) ? idf : idf / 2; });
+    const cover = QT ? have / QT : 0;
+    s *= 0.4 + 0.6 * cover;
+    scored.push({doc:d, score:s, cover, unknown:QU});
   });
   scored.sort((a, c)=> c.score - a.score);
   const seen = new Map(), out = [];
@@ -215,6 +237,19 @@ function tkSearch(q, opts={}){
     seen.set(r.doc.ref, n + 1); out.push(r); if(out.length >= k) break;
   }
   return out;
+}
+/* the words that frame a question are not what it is about: "explain big o notation", "what does static mean in java" */
+const tkFrame = q=> String(q).replace(/\bwhat does (.{1,60}?) mean\b/i, '$1').replace(/\b(explain|describe|tell me (more )?about|can you|could you|please|i want to know|help me understand)\b/gi, ' ');
+const tkFlat = s=> String(s).toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim();
+/* Does the library hold an answer to this question? (LR2-FUNC-003) Ranking alone is relative: the best of 3,800
+   passages is always "the best", even for "tell me about quantum computing". A hit counts only when it scores
+   well in absolute terms AND contains most of the question's own words (cover, weighted by rarity), and the question
+   is not mostly words the library never uses. Measured on tests/tony/retrieval.json: every labelled question passes,
+   every out-of-library question there fails. */
+const TK_FLOOR = {score:11, cover:0.5, strong:16, strongCover:0.35, unknown:0.25};
+function tkCovered(h){
+  if(!h || h.unknown >= TK_FLOOR.unknown) return false;
+  return h.score >= TK_FLOOR.score && h.cover >= TK_FLOOR.cover || h.score >= TK_FLOOR.strong && h.cover >= TK_FLOOR.strongCover;
 }
 function tkTermAsked(ql, tl){ const core = ql.replace(/^\s*(what('s| is| are)|define|meaning of|explain)\s+(an?\s+|the\s+)?/, '').replace(/[?.!]+\s*$/, '').trim(); return core===tl || core===tl + 's' || core + 's'===tl; }
 /* every passage of one item, e.g. tkOf('dsa/binary-search') */
@@ -229,6 +264,7 @@ function tkOpen(ref){
     return {t:d ? d.title : t.title, go:()=>{ if(d && typeof d.open==='function') d.open(); else lrOpenTrack(tid); }}; }
   return cxRef(kind, id);
 }
+const TK_KIND_PRIOR = {iq:0.8, problem:0.8, i150:0.85, build:0.95};
 const TK_KIND_NAME = {lesson:'Lesson', problem:'Practice problem', dsa:'DSA lesson with simulation', i150:'Important 150', sd:'System Design', build:'Playground challenge', iq:'Interview question', term:'Glossary', track:'Lesson'};
 
-window.LR_TONY_KB = { search: tkSearch, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version(){ return tkReady().ver; }, get size(){ return tkReady().docs.length; } };
+window.LR_TONY_KB = { search: tkSearch, covered: tkCovered, floor: TK_FLOOR, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version(){ return tkReady().ver; }, get size(){ return tkReady().docs.length; } };

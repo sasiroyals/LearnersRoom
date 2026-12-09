@@ -275,15 +275,21 @@ function ivLeft(p){
   if(inTest) el.querySelector('#ix-ladder').innerHTML = '<p class="ds-note">Hints are locked during the test.</p>';
   else ivHints(p, el.querySelector('#ix-ladder'));
 }
-/* the "I'm stuck" ladder: one more step of help at a time; the solution is the last step, in Understand Optimal */
-function ivLadder(p){
+/* the "I'm stuck" ladder: one more step of help at a time; the solution is the last step, in Understand Optimal.
+   ivRungs is the one ladder: the problem page shows it as HTML (ivLadder) and Tony reads the same rungs as text, and
+   both move the same counter (ivP(id).stuck), so "Hint 2 of 6" means the same thing in both places (LR2-FUNC-004). */
+function ivRungs(p){
   const L = p.lesson && DS_LES[p.lesson];
   return [
-    {k:'Hint 1', h: esc(p.hints[0])}, {k:'Hint 2', h: esc(p.hints[1])}, {k:'Hint 3', h: esc(p.hints[2])},
-    {k:'The pattern', h: `<b>${esc(p.pattern)}</b>${L ? `<button type="button" class="link-btn inline ds-watch" data-les="${L.id}">${DS_ICON.play}Watch it in the lesson “${esc(L.title)}”</button>` : ''}`},
-    {k:'The approach most people try first', h: esc(p.natural)},
-    {k:'The idea', h: `${esc(p.idea)}<ol class="ds-derive">${p.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol>`},
-  ];
+    {k:'Hint 1', t:p.hints[0]}, {k:'Hint 2', t:p.hints[1]}, {k:'Hint 3', t:p.hints[2]},
+    {k:'The pattern', t:p.pattern, les:L || null},
+    {k:'The approach most people try first', t:p.natural},
+    {k:'The idea', t:p.idea, steps:p.steps},
+  ].filter(r=> r.t);
+}
+function ivLadder(p){
+  return ivRungs(p).map(r=> ({k:r.k, h: r.les ? `<b>${esc(r.t)}</b><button type="button" class="link-btn inline ds-watch" data-les="${r.les.id}">${DS_ICON.play}Watch it in the lesson “${esc(r.les.title)}”</button>`
+    : r.steps ? `${esc(r.t)}<ol class="ds-derive">${r.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol>` : esc(r.t)}));
 }
 function ivHints(p, el){
   const steps = ivLadder(p), n = Math.min(ivP(p.id).stuck || 0, steps.length);
@@ -701,4 +707,4 @@ function ivFinishTest(timeUp){
 
 /* search, and the public handle used by the tests */
 { const s = PAGES.dsa.search; PAGES.dsa.search = add=>{ s(add); add('Important 150', 'DSA · interview problems', ()=> dsGo('150')); I150.forEach(p=> add(p.title, 'Important 150 · ' + IV_TOPIC[p.topic].title + ' · ' + p.level, ()=> ivOpen(p.id))); }; }
-window.LR_I150 = { problems: I150, topics: I150_TOPICS, state: iv, open: ivOpen, judge: ivJudge, solved: ivSolved };
+window.LR_I150 = { problems: I150, topics: I150_TOPICS, state: iv, open: ivOpen, judge: ivJudge, solved: ivSolved, rungs: ivRungs };
