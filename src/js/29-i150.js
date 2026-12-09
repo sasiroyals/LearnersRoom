@@ -32,6 +32,10 @@ const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':'one-of
   }catch(e){}
 })();
 const IV_PYO = 'https://cdn.jsdelivr.net/npm/pyodide@0.29.5/';
+/* pyodide.js runs only if it matches the npm package pyodide@0.29.5 (LR-SEC-003, tools/sri.py). A worker cannot give
+   importScripts an integrity value, so the worker fetches the file, checks its SHA-384 itself, and only then runs it.
+   Pyodide then loads its own WebAssembly and standard library from the same versioned folder; those are not checked here. */
+const IV_PYO_SRI = 'sha384-VR47TfKeAmT7vMej7bwOVg0tHTQLLGMSIpsXtFMCZG5OpKZSIXoSLtGY//qHcxc6';
 const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
 const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all
 const iv = { id:null, topic:'all', level:'all', q:'', guide:'problem', lang: store.get('lr.i150.lang')==='java' ? 'java' : 'py', res:{}, busy:false, testOpen:false };
@@ -49,7 +53,10 @@ function ivWorkerMain(){
     const m = e.data;
     if(m.type==='init'){
       try{
-        importScripts(m.base + 'pyodide.js');
+        const body = await (await fetch(m.base + 'pyodide.js', {mode:'cors', credentials:'omit'})).arrayBuffer();
+        const got = 'sha384-' + btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-384', body))));
+        if(got !== m.sri) throw new Error('the downloaded Python runner is not the expected file, so it was not run');
+        importScripts(URL.createObjectURL(new Blob([body], {type:'text/javascript'})));
         py = await loadPyodide({indexURL: m.base});
         py.FS.mkdirTree('/judge'); py.FS.writeFile('/judge/harness.py', m.harness);
         py.runPython('import sys\nsys.path.insert(0, "/judge")\nimport harness');
@@ -81,7 +88,7 @@ function ivWorker(){
       if(m.type==='ready'){ clearTimeout(t); ivJ.w = w; ivJ.version = m.version; ok(w); }
       else if(m.type==='fail'){ clearTimeout(t); w.terminate(); ivJ.ready = null; no(new Error('Python could not start: ' + m.msg)); } };
     w.onerror = e=>{ clearTimeout(t); w.terminate(); ivJ.ready = null; no(new Error('Python could not start' + (e && e.message ? ': ' + e.message : '.'))); };
-    w.postMessage({type:'init', base:IV_PYO, harness:I150_HARNESS});
+    w.postMessage({type:'init', base:IV_PYO, sri:IV_PYO_SRI, harness:I150_HARNESS});
   });
   return ivJ.ready;
 }

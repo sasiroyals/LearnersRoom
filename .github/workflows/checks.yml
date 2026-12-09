@@ -20,6 +20,8 @@ jobs:
         run: python tools/licenses.py --check
       - name: lesson files are well formed
         run: python -m pytest -q
+      - name: scripts from jsDelivr match their integrity values
+        run: python tools/sri.py --fetch
 
   backend:
     runs-on: ubuntu-latest

@@ -27,7 +27,7 @@ async function context(browser, opts = {}) {
     const url = r.request().url(), name = url.split('/').pop().split('?')[0];
     const dir = /skulpt/.test(url) ? process.env.SKULPT_DIR : /pyodide/.test(url) ? process.env.PYODIDE_DIR : null;
     const file = dir && path.join(dir, name);
-    if (file && fs.existsSync(file)) return r.fulfill({ path: file, contentType: TYPES[path.extname(file)] || 'application/octet-stream' });
+    if (file && fs.existsSync(file)) return r.fulfill({ path: file, contentType: TYPES[path.extname(file)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } });
     return r.abort();
   });
   return ctx;
