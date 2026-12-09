@@ -168,7 +168,12 @@ const Auth = (()=>{
        stayed here at its last sign-out (Tony's conversations), and an old browser-only account with the same email. */
     const s = lrRaw(LR_SESSION);
     if(s){ const all = users(); delete all[s]; store.set(LS_USERS, JSON.stringify(all)); lrSetSession(''); }
-    else { const join = (box, here)=> combine(here, box); lrRestore('g.' + user.uid, join); lrRestore(user.email, join); }
+    else {
+      const join = (box, here)=> combine(here, box);
+      lrRestore('g.' + user.uid, join);
+      /* a profile made on this browser with the same email: its work is now the account's, so it leaves the list */
+      if(lrRestore(user.email, join) || users()[user.email]){ const all = users(); if(all[user.email]){ delete all[user.email]; store.set(LS_USERS, JSON.stringify(all)); } }
+    }
     const local = progressKeys(), dirty = {};
     let seen = 0;
     applying = true;
@@ -190,15 +195,36 @@ const Auth = (()=>{
      lr.users = {<id>: {name, created}}; lr.session = the id signed in now ('' for the guest). A profile has no password:
      it keeps learners apart on a shared browser, it does not protect anything from someone using the same browser,
      and the page says so. Profiles made before had a password (one SHA-256 hash): migrate() drops the hash and the
-     salt and keeps the profile, its id (the email it was made with) and its saved work. */
-  const LS_USERS = 'lr.users', LS_SESSION = LR_SESSION;
-  const users = ()=>{ try{ const u = JSON.parse(store.get(LS_USERS) || '{}'); return u && typeof u==='object' ? u : {}; }catch(e){ return {}; } };
+     salt and keeps the profile, its id (the email it was made with) and its saved work.
+     Before it changes anything it writes a versioned backup, lr.bak.profiles.1 = {v:1, at, from, users:{id:{name,
+     created}}, session}, with no hash or salt in it, and marks the browser lr.schema = '2'. If lr.users is later lost
+     or unreadable, the list comes back from that backup. Going back to the older release is covered by
+     tools/rollback/ (its reader accepts a profile with no password); the saved work itself is never touched here. */
+  const LS_USERS = 'lr.users', LS_SESSION = LR_SESSION, LS_BAK = 'lr.bak.profiles.1', LS_SCHEMA = 'lr.schema';
+  const users = ()=>{ try{ const u = JSON.parse(store.get(LS_USERS) || '{}'); return u && typeof u==='object' && !Array.isArray(u) ? u : {}; }catch(e){ return {}; } };
   const nameOf = id => (users()[id] || {}).name || 'Learner';
   (function migrate(){
-    const all = users(); let n = 0;
-    Object.values(all).forEach(u=>{ if(u && typeof u==='object' && ('hash' in u || 'salt' in u)){ delete u.hash; delete u.salt; n++; } });
-    if(!n) return;
-    store.set(LS_USERS, JSON.stringify(all));
+    const plain = u => ({name: (u && u.name) || 'Learner', created: (u && +u.created) || 0});
+    let bak = null;
+    try{ bak = JSON.parse(store.get(LS_BAK) || 'null'); }catch(e){}
+    const okBak = bak && bak.v===1 && bak.users && typeof bak.users==='object';
+    let raw = store.get(LS_USERS), broken = false;
+    if(raw){ try{ const u = JSON.parse(raw); broken = !u || typeof u!=='object' || Array.isArray(u); }catch(e){ broken = true; } }
+    if((!raw || broken) && okBak && Object.keys(bak.users).length){
+      const back = {};
+      Object.entries(bak.users).forEach(([id, u])=>{ back[id] = plain(u); });
+      store.set(LS_USERS, JSON.stringify(back));
+      store.set(LS_SCHEMA, '2');
+      return;
+    }
+    const all = users();
+    const old = Object.values(all).some(u=> u && typeof u==='object' && ('hash' in u || 'salt' in u));
+    if(!old){ if(Object.keys(all).length && store.get(LS_SCHEMA)!=='2') store.set(LS_SCHEMA, '2'); return; }
+    const clean = {};
+    Object.entries(all).forEach(([id, u])=>{ clean[id] = plain(u); });
+    if(!okBak) store.set(LS_BAK, JSON.stringify({v:1, at: Date.now(), from: 'password profiles (SHA-256), release d0f4f8b', users: clean, session: store.get(LS_SESSION) || ''}));
+    store.set(LS_USERS, JSON.stringify(clean));
+    store.set(LS_SCHEMA, '2');
     try{ if(!sessionStorage.getItem('lr.flash')) sessionStorage.setItem('lr.flash', 'Profiles on this browser no longer use passwords. Each profile’s progress stays separate, but anyone using this browser can open any profile.'); }catch(e){}
   })();
   const profileList = ()=> Object.entries(users()).map(([id, u])=> ({id, name: u.name || 'Learner', created: u.created || 0})).sort((a, b)=> a.created - b.created);

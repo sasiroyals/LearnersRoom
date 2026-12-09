@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const { serve, context } = require('./lib/site.cjs');
 
 // keys that belong to the browser itself (LR_KEYS.device in src/js/00b-learner.js), not to a learner
-const DEVICE = /^lr\.(users|session|acct|switch|theme|cloud|flash|moved|ai)(\.|$)/;
+const DEVICE = /^lr\.(users|session|acct|switch|theme|cloud|flash|moved|ai|bak|schema)(\.|$)/;
 const TONY_A = 'zebra mnemonic 4417 what is a hash table', TONY_B = 'okapi 9031 what is a linked list';
 
 (async () => {

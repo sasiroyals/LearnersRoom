@@ -194,6 +194,28 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
       await Promise.all([p.waitForURL(/\?code=/), p.click('#au-profiles [data-move]')]); await signedIn(p);
       if (Object.keys(await p.evaluate(() => JSON.parse(localStorage.getItem('lr.users') || '{}'))).length) bad.push('the moved profile is still listed on this browser');
       if ((await inAccount(p))['cs.trophy.py.loops'] !== '1') bad.push('the old browser account\'s progress did not move into the Google account');
+      // 10b. storage from the real d0f4f8b build (tests/fixtures/d0f4f8b-storage/google-email.json): an old password
+      // account, logged out, whose email is the Google account that now signs in with Continue with Google
+      {
+        const F = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'd0f4f8b-storage', 'google-email.json'), 'utf8')).localStorage;
+        const c2 = await browser.newContext({ viewport: { width: 1440, height: 860 } });
+        await c2.route('https://lr.test/**', r => new URL(r.request().url()).pathname === '/seed' ? r.fulfill({ body: '<!doctype html>', contentType: 'text/html' }) : r.fulfill({ body: html, contentType: 'text/html' }));
+        await c2.route('https://lr.test/config/accounts.json', r => r.fulfill({ body: JSON.stringify(CFG), contentType: 'application/json' }));
+        await c2.route('https://auth.lr.test/**', relayTo); await c2.route('https://api.lr.test/**', relayTo); await c2.route('https://lr.test/api/**', relayTo);
+        await c2.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
+        const q = await c2.newPage(); watch(q);
+        await q.goto('https://lr.test/seed'); await q.evaluate(s => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, v)), F);
+        await next({ next: { sub: 'g-benk', email: 'ben.k@gmail.com', name: 'Ben K' } });
+        await q.goto('https://lr.test/#/login'); await google(q); await signedIn(q);
+        const st = await q.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])));
+        const old = JSON.parse(F['lr.users'])['ben.k@gmail.com'];
+        if (Object.values(st).some(v => v.includes(old.hash) || v.includes(old.salt))) bad.push('10b: the old password hash or salt is still in the browser after signing in with Google');
+        if (JSON.parse(st['lr.users'] || '{}')['ben.k@gmail.com']) bad.push('10b: the old account is still listed as a profile on this browser after its work moved into the Google account with the same email');
+        if (st['lr.acct.ben.k@gmail.com']) bad.push('10b: the old account\'s parked work is still in its box');
+        const acc = await inAccount(q);
+        if (acc['cs.trophy.py.loops'] !== '1' || acc['lr.notes.trie'] !== 'ben note') bad.push('10b: the old account\'s work did not reach the Google account: ' + JSON.stringify(acc));
+        await c2.close();
+      }
       // 11. Full Access comes only from the server
       await p.evaluate(() => localStorage.setItem('lr.access', 'full'));
       await p.reload(); await signedIn(p); await p.click('#acct-btn');

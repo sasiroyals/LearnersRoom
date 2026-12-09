@@ -1,0 +1,43 @@
+{
+ "captured": "d0f4f8b build, 2026-12-09",
+ "steps": [
+  [
+   "signup",
+   "Asha",
+   "asha@example.com",
+   "correct horse 1"
+  ],
+  [
+   "work",
+   {
+    "lr.notes.binary-search": "asha note",
+    "cs.solved.py.loops": "1"
+   }
+  ],
+  [
+   "logout"
+  ],
+  [
+   "signup",
+   "Ravi",
+   "ravi@example.com",
+   "battery staple 2"
+  ],
+  [
+   "work",
+   {
+    "lr.notes.binary-search": "ravi note",
+    "lr.dsa.two-pointers": "{\"watched\":true}"
+   }
+  ]
+ ],
+ "localStorage": {
+  "cs.lang": "py",
+  "lr.acct.asha@example.com": "{\"cs.solved.py.loops\":\"1\",\"lr.notes.binary-search\":\"asha note\"}",
+  "lr.dsa.two-pointers": "{\"watched\":true}",
+  "lr.notes.binary-search": "ravi note",
+  "lr.session": "ravi@example.com",
+  "lr.theme": "light",
+  "lr.users": "{\"asha@example.com\":{\"name\":\"Asha\",\"salt\":\"457127974-202370655\",\"hash\":\"bf935b132103512442d1350a0467bc28dc9992b06d96dd062d47d35699e433c4\",\"created\":1796847857997},\"ravi@example.com\":{\"name\":\"Ravi\",\"salt\":\"1132015669-3425555778\",\"hash\":\"fcf8972451890e2a35e8e507652be699f908cdd9b9aa8abf6a64c50d9bc2c35c\",\"created\":1796847859228}}"
+ }
+}
