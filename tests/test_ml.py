@@ -88,3 +88,28 @@ def test_verification_checklist_is_current():
     import sys
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "ml_checklist.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_code_exercises_expect_what_their_solution_returns_and_starters_fail():
+    """content/ml/code.toml: every `expect` is repr() of the call on the solution (CPython), the starter fails at least one
+    test, levels are 8 Easy / 10 Medium / 7 Hard or more, and each points at a real lesson. The browser run (Skulpt) is
+    tests/e2e/check_ml_code.cjs; the maths against NumPy/scikit-learn is in tests/ml/check_ml.py."""
+    _, lessons = load()
+    code = tomllib.loads((ML / "code.toml").read_text())["code"]
+    assert len(code) >= 25 and len({c["id"] for c in code}) == len(code)
+    levels = [c["level"] for c in code]
+    assert levels.count("Easy") >= 8 and levels.count("Medium") >= 10 and levels.count("Hard") >= 7
+    for c in code:
+        assert c["lesson"] in lessons, c["id"]
+        assert len(c["tests"]) >= 3 and len(c["hints"]) >= 2 and c["why"] and not BANNED.search(c["story"] + c["why"])
+        sol, start = {}, {}
+        exec(c["solution"], sol)
+        exec(c["starter"], start)
+        missed = 0
+        for t in c["tests"]:
+            assert repr(eval(t["call"], sol)) == t["expect"], f"{c['id']}: {t['call']}"
+            try:
+                missed += repr(eval(t["call"], start)) != t["expect"]
+            except Exception:
+                missed += 1
+        assert missed, f"{c['id']}: the starter already passes"

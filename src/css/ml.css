@@ -329,3 +329,31 @@ path.ml-fit{fill:none}
 .mlpl-lk{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px}
 .ml-play .nq-seg button:disabled{opacity:.42;cursor:not-allowed}
 .ml-play .nq-seg button[aria-checked="true"]:disabled{opacity:.8}
+/* exercises: section headings + code exercises (52-ml-9b-practice.js) */
+.mlch-jump{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.mlch-jump a{font-size:13px;font-weight:600;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--ink-2);text-decoration:none;background:var(--surface)}
+.mlch-jump a:hover{border-color:var(--line-2);color:var(--ink)}
+.mlch-jump .tnum{color:var(--muted);margin-left:4px}
+.mlch-sec{font-size:20px;margin:26px 0 6px;scroll-margin-top:80px}
+.mlcx-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:22px;align-items:start}
+.mlcx-l{display:grid;gap:12px;align-content:start}
+.mlcx-ex{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.mlcx-ex li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px}
+.mlcx-ex code,.mlcx-tests code{font:400 12.5px/1.5 var(--f-mono);word-break:break-word}
+.mlcx-ex span{color:var(--muted)}
+.mlcx-note{margin:0;font-size:13px;color:var(--muted)}
+.mlcx-show{justify-self:start}
+.mlcx-sol{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);font:400 12.5px/1.5 var(--f-mono);white-space:pre-wrap;overflow-x:auto}
+.mlcx-r{display:grid;gap:10px;position:sticky;top:70px}
+.mlcx-ed{min-height:300px}
+.mlcx-btns{display:flex;gap:8px;align-items:center}
+.mlcx-btns .spacer{flex:1}
+.mlcx-wait{margin:0;font-size:13px;color:var(--muted)}
+.mlcx-tests{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.mlcx-tests li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px}
+.mlcx-tests li.no{border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.mlcx-mk{font-weight:700;width:14px;flex:none}
+.mlcx-tests li.ok .mlcx-mk{color:var(--good)}.mlcx-tests li.no .mlcx-mk{color:var(--bad)}
+.mlcx-got{color:var(--muted);margin-left:6px}
+.mlcx-err{margin:4px 0 0;color:var(--ink-2);line-height:1.5}
+@media (max-width:900px){.mlcx-cols{grid-template-columns:minmax(0,1fr)}.mlcx-r{position:static}}

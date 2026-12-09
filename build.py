@@ -442,7 +442,15 @@ def load_ml() -> dict:
     bad = [c["id"] for c in challenges if c["lesson"] not in lessons]
     if bad:
         raise SystemExit(f"content/ml/challenges.toml: challenges point at missing lessons: {bad}")
-    return {"tracks": tracks, "lessons": [lessons[x] for x in order], "challenges": challenges}
+    code_path = folder / "code.toml"
+    code = load_toml(code_path)["code"] if code_path.exists() else []
+    cids = [c["id"] for c in code]
+    if len(set(cids)) != len(cids) or set(cids) & set(ids):
+        raise SystemExit("content/ml/code.toml: duplicate exercise id (ids must also differ from challenge ids)")
+    bad = [c["id"] for c in code if c["lesson"] not in lessons or len(c["tests"]) < 3]
+    if bad:
+        raise SystemExit(f"content/ml/code.toml: exercises with a missing lesson or fewer than 3 tests: {bad}")
+    return {"tracks": tracks, "lessons": [lessons[x] for x in order], "challenges": challenges, "code": code}
 
 
 def ml_js() -> str:

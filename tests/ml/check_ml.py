@@ -392,5 +392,102 @@ for path in sorted((ROOT / "content" / "ml" / "lessons").glob("*.toml")):
             print(("ok   " if good else "FAIL ") + f"{lesson['id']}: “{sample['title']}” prints what the lesson shows" + ("" if good else f"\n     got {got!r}{run.stderr[-300:]}"))
             fails += not good
 
+
+# ML code exercises (content/ml/code.toml): each reference solution against NumPy / scikit-learn / SciPy on random inputs
+from sklearn.metrics import mean_squared_error, roc_auc_score, precision_recall_fscore_support  # noqa: E402
+from scipy.special import softmax as sp_softmax  # noqa: E402
+CODE = {c["id"]: c for c in tomllib.loads((ROOT / "content" / "ml" / "code.toml").read_text())["code"]}
+
+
+def sol(cid):
+    g = {}
+    exec(CODE[cid]["solution"], g)
+    return g
+
+
+rng = np.random.default_rng(7)
+for rep in range(5):
+    a, b = rng.normal(size=6), rng.normal(size=6)
+    close(f"code dot-product #{rep} = np.dot", sol("dot-product")["dot"](list(a), list(b)), np.dot(a, b))
+    close(f"code mean-and-spread #{rep} = np.mean/np.std", sol("mean-and-spread")["mean_std"](list(a)), [a.mean(), a.std()])
+    close(f"code mse #{rep} = sklearn mean_squared_error", sol("mse")["mse"](list(a), list(b)), mean_squared_error(a, b))
+    M = rng.normal(size=(3, 6))
+    close(f"code matrix-vector #{rep} = M @ v", sol("matrix-vector")["matvec"](M.tolist(), list(a)), M @ a)
+    z = rng.normal(size=5) * 50
+    close(f"code safe-softmax #{rep} = scipy softmax", sol("safe-softmax")["softmax"](list(z)), sp_softmax(z), tol=6e-5)
+    y, p = rng.integers(0, 2, 30), rng.integers(0, 2, 30)
+    tn, fp, fn, tp = confusion_matrix(y, p, labels=[0, 1]).ravel()
+    close(f"code confusion-counts #{rep} = sklearn confusion_matrix", sol("confusion-counts")["confusion"](list(y), list(p)), [tp, fp, fn, tn])
+    pr, rc, f1, _ = precision_recall_fscore_support(y, p, average="binary", zero_division=0)
+    close(f"code precision-recall-f1 #{rep} = sklearn", sol("precision-recall-f1")["prf"](list(y), list(p)), [pr, rc, f1], tol=6e-5)
+    s = rng.integers(0, 6, 30).astype(float)
+    close(f"code auc #{rep} = sklearn roc_auc_score (with ties)", sol("auc")["auc"](list(y), list(s)), roc_auc_score(y, s), tol=6e-5)
+    xs, ys = rng.normal(size=12), rng.normal(size=12)
+    lr_ = LinearRegression().fit(xs[:, None], ys)
+    close(f"code fit-a-line #{rep} = sklearn LinearRegression", sol("fit-a-line")["fit_line"](list(xs), list(ys)), [lr_.coef_[0], lr_.intercept_], tol=6e-5)
+    sc = StandardScaler().fit(xs[:, None])
+    tr, te = sol("scale-without-leaking")["standardize"](list(xs[:8]), list(xs[8:]))
+    sc = StandardScaler().fit(xs[:8, None])
+    close(f"code scale-without-leaking #{rep} = StandardScaler fit on train", tr + te, sc.transform(xs[:, None]).ravel(), tol=6e-5)
+    w, b0 = rng.normal(), rng.normal()
+    def mse_wb(v): return np.mean((v[0] * xs + v[1] - ys) ** 2)
+    Pw = np.array([w, b0])
+    g = fd(lambda: mse_wb(Pw), [Pw])[0]
+    close(f"code gradient-step #{rep} = finite differences", sol("gradient-step")["gd_step"](w, b0, list(xs), list(ys), 0.1), [w - 0.1 * g[0], b0 - 0.1 * g[1]], tol=1e-6)
+    X, Y = rng.normal(size=(20, 2)), rng.integers(0, 3, 20)
+    q = rng.normal(size=2)
+    kn = KNeighborsClassifier(n_neighbors=1).fit(X, Y)
+    close(f"code knn-vote #{rep} k=1 = sklearn", [sol("knn-vote")["knn_predict"](X.tolist(), list(Y), list(q), 1)], kn.predict([q]))
+    pts, cen = rng.normal(size=(15, 2)), rng.normal(size=(3, 2))
+    labels, new = sol("k-means-step")["kmeans_step"](pts.tolist(), cen.tolist())
+    d = ((pts[:, None, :] - cen[None]) ** 2).sum(-1)
+    lab = d.argmin(1)
+    want = np.array([pts[lab == j].mean(0) if (lab == j).any() else cen[j] for j in range(3)])
+    close(f"code k-means-step #{rep} = NumPy assign + mean", list(labels) + list(np.ravel(new)), list(lab) + list(want.ravel()), tol=6e-5)
+    xs1, ys1 = rng.integers(0, 8, 14).astype(float), rng.integers(0, 2, 14)
+    t, score = sol("best-split")["best_split"](list(xs1), list(ys1))
+    dt = DecisionTreeClassifier(max_depth=1, criterion="gini").fit(xs1[:, None], ys1)
+    imp = dt.tree_.impurity
+    n_ = dt.tree_.weighted_n_node_samples
+    close(f"code best-split #{rep}: same weighted Gini as sklearn's depth-1 tree", [score], [(n_[1] * imp[1] + n_[2] * imp[2]) / n_[0]], tol=6e-5)
+    W1, b1, w2 = rng.normal(size=(3, 2)), rng.normal(size=3), rng.normal(size=3)
+    x2, b2, yt = rng.normal(size=2), rng.normal(), rng.normal()
+    def net(P):
+        W, bb, ww, b_ = P[:6].reshape(3, 2), P[6:9], P[9:12], P[12]
+        return (ww @ np.tanh(W @ x2 + bb) + b_ - yt) ** 2
+    P = np.concatenate([W1.ravel(), b1, w2, [b2]])
+    dW1, db1, dw2, db2 = sol("tiny-backprop")["grads"](W1.tolist(), list(b1), list(w2), b2, list(x2), yt)
+    close(f"code tiny-backprop #{rep} = finite differences", list(np.ravel(dW1)) + list(db1) + list(dw2) + [db2], fd(lambda: net(P), [P])[0], tol=1e-4)
+    img, ker = rng.integers(-3, 4, (6, 7)), rng.integers(-2, 3, (2, 3))
+    cv = correlate2d(img, ker, mode="valid")
+    H, W = cv.shape[0] // 2 * 2, cv.shape[1] // 2 * 2
+    pool = cv[:H, :W].reshape(H // 2, 2, W // 2, 2).max(axis=(1, 3))
+    close(f"code conv-and-pool #{rep} = scipy correlate2d + max pool", sol("conv-and-pool")["conv_pool"](img.tolist(), ker.tolist()), pool)
+    qv, K, V = rng.normal(size=4), rng.normal(size=(5, 4)), rng.normal(size=(5, 3))
+    wts = sp_softmax(K @ qv / 2)
+    ws, o = sol("attention-step")["attend"](list(qv), K.tolist(), V.tolist())
+    close(f"code attention-step #{rep} = softmax(Kq/sqrt d) V", list(ws) + list(o), list(wts) + list(wts @ V), tol=6e-5)
+    gw = rng.normal(size=3)
+    mm, vv, t_ = rng.normal(size=3) * .1, rng.random(3) * .1, 4
+    m2 = .9 * mm + .1 * gw
+    v2 = .999 * vv + .001 * gw ** 2
+    w0 = rng.normal(size=3)
+    nw, nm, nv = sol("adam-step")["adam_step"](list(w0), list(gw), list(mm), list(vv), t_, 0.01)
+    close(f"code adam-step #{rep} = Adam (Kingma & Ba) by NumPy", nw + nm + nv, list(w0 - 0.01 * (m2 / (1 - .9 ** t_)) / (np.sqrt(v2 / (1 - .999 ** t_)) + 1e-8)) + list(m2) + list(v2), tol=2e-6)
+    labs = list(rng.integers(0, 3, 12))
+    cnt = np.bincount(labs, minlength=3) / 12
+    close(f"code gini #{rep} = 1 - sum p^2", [sol("gini")["gini"](labs)], [1 - (cnt ** 2).sum()], tol=6e-5)
+# logistic regression: many plain gradient steps reach the same (unregularised) optimum as SciPy's minimiser
+from scipy.optimize import minimize  # noqa: E402
+Xl = rng.normal(size=(40, 2))
+yl = (Xl @ [1.5, -1] + rng.normal(size=40) * 1.2 > 0).astype(int)
+wl, bl = sol("train-logistic")["train_logistic"](Xl.tolist(), list(yl), 1.0, 3000)
+def nll(v): z = Xl @ v[:2] + v[2]; return np.mean(np.logaddexp(0, z) - yl * z)
+opt = minimize(nll, np.zeros(3), method="BFGS", options={"gtol": 1e-10}).x
+close("code train-logistic: 3000 steps reach SciPy's minimum of the log loss", list(wl) + [bl], opt, tol=2e-3)
+kf = sol("k-fold")["k_fold"](11, 3)
+from sklearn.model_selection import KFold  # noqa: E402
+close("code k-fold = sklearn KFold (no shuffle)", [i for tr_, te_ in kf for i in tr_ + te_], [i for tr_, te_ in KFold(3).split(np.zeros(11)) for i in list(tr_) + list(te_)])
+
 print(f"{fails} failed")
 sys.exit(1 if fails else 0)

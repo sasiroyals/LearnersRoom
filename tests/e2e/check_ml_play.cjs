@@ -96,7 +96,7 @@ const settle = async page => { for (let i = 0; i < 80; i++) { const s = await st
   await page.waitForSelector('#learnml .mlch-list .mlch-card');
   const nCh = await page.evaluate(() => LR_ML_PRACTICE.list.length);
   ok(page.url().endsWith('#/learnml/practice'), 'the Exercises tab opens #/learnml/practice');
-  ok(await page.$$eval('.mlch-card', c => c.length) === nCh && nCh >= 25, `the list shows all ${nCh} exercises`);
+  ok(await page.$$eval('.mlch-card[data-ch]', c => c.length) === nCh && nCh >= 25, `the list shows all ${nCh} Playground challenges`);
   await page.click('.mlch-card[data-ch="circles-logistic"]');
   await page.waitForSelector('#mlch-play .mlpl-goal .mlch-gl');
   ok(page.url().endsWith('#/learnml/practice/circles-logistic'), 'an exercise has its own address');

@@ -275,7 +275,7 @@ function renderMl(){
   const tabs = ML_TABS.filter(t=> mlTabReady(t[0])), learn = ml.tab==='learn';
   const head = learn ? dbHero({id:'ml-hero-v', kick:'Course 1 · Machine Learning', title:'Machine Learning, from the maths up', lede, facts, done:c.done, all:c.all,
       next: nx ? {attr:`data-les="${nx.id}"`, text:`${nx.why}: ${ML_LES[nx.id].title}`} : null})
-    : `<header class="ds-head"><h1>Machine Learning</h1><p class="ds-lede">${ml.tab==='practice' ? 'Exercises: reach a goal by changing what you are allowed to change. Every run really trains, and passes only if it holds up on a second sample.' : 'Pick the data and the model, change the settings and watch it train. Every run is real, seeded and repeatable.'}</p></header>`;
+    : `<header class="ds-head"><h1>Machine Learning</h1><p class="ds-lede">${ml.tab==='practice' ? 'Exercises: Playground challenges where a goal must hold on a second sample, and code exercises where you write the maths in Python and real tests check it.' : 'Pick the data and the model, change the settings and watch it train. Every run is real, seeded and repeatable.'}</p></header>`;
   box.innerHTML = `<div class="lr-subbar nq-hubbar">${lrAreaBack('ai')}</div><div class="ds-in db-mod ml-mod">${head}
     ${tabs.length > 1 ? `<nav class="ds-tabs" role="tablist" aria-label="Machine Learning sections">${tabs.map(([k, t, i])=> `<button type="button" role="tab" class="ds-tab" data-tab="${k}" aria-selected="${ml.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>` : ''}
     <div class="ds-body">${learn ? mlIndex() : '<div id="ml-root"></div>'}</div></div>`;
@@ -307,13 +307,13 @@ PAGES.learnml = {
   search(add){
     add('Machine Learning', 'The curriculum, from the maths to deep learning', ()=> mlGo());
     if(mlTabReady('play')) add('ML Playground', 'Machine Learning · train any model on any dataset', ()=> mlTab('play'));
-    if(mlTabReady('practice')){ add('ML exercises', 'Machine Learning · Playground challenges', ()=> mlTab('practice')); MLD.challenges.forEach(c=> add(c.title, 'Machine Learning exercise · ' + c.level, ()=> mlChOpen(c.id))); }
+    if(mlTabReady('practice')){ add('ML exercises', 'Machine Learning · Playground challenges', ()=> mlTab('practice')); MLD.challenges.forEach(c=> add(c.title, 'Machine Learning exercise · ' + c.level, ()=> mlChOpen(c.id))); (MLD.code || []).forEach(c=> add(c.title, 'Machine Learning code exercise · ' + c.level, ()=> mlChOpen(c.id))); }
     MLD.lessons.forEach(L=> add(L.title, 'Machine Learning lesson · ' + mlTrackOf(L.id).title, ()=> mlOpen(L.id)));
   },
 };
 lrTrack({id:'ml-course', area:'ml', page:'learnml', title:'Machine Learning',
   blurb:'The maths you need, then models that learn: every lesson trains or calculates for real in your browser.', order:1,
-  stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length, 'exercises'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
+  stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
   progress:()=>{ const c = mlCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },
   next:()=>{ const n = mlNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${ML_LES[n.id].title}` : ''; },
