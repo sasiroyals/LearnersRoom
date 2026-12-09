@@ -4346,6 +4346,7 @@ body[data-mode="coach"] .top .tabs{display:none}
 .cx-reph h1{font-size:30px;font-weight:600;letter-spacing:-.02em;margin:0 0 12px}
 .cx-verdict{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 12px;font-size:13px;color:var(--muted)}
 .cx-verdict .cx-vd{font-size:14px;padding:5px 14px}
+.cx-none{margin:8px 0 0;font-size:14px;color:var(--muted);line-height:1.5}
 .cx-sum{margin:0;font-size:16px;line-height:1.65;color:var(--ink-2);max-width:760px}
 .cx-dims{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .cx-dim{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:14px 16px}
