@@ -244,6 +244,22 @@ Resources:
       # The list below must equal that output (tests/test_precompress.py checks it).
       FunctionCode: !Sub |
         var PRECOMPRESSED = { "/index.html": 1, "/assets/vendor/pglite-0.6.2/pglite.data": 1 };
+        // Accept-Encoding: comma-separated codings, each with an optional ;q= weight. q=0 means "not acceptable"
+        // (RFC 9110, 12.5.3), "*" stands for any coding not named, and names are case-insensitive.
+        function accepts(ae, coding) {
+          var star = 0, parts = ae.toLowerCase().split(",");
+          for (var i = 0; i < parts.length; i++) {
+            var bits = parts[i].split(";"), name = bits[0].trim(), q = 1;
+            for (var j = 1; j < bits.length; j++) {
+              var kv = bits[j].split("=");
+              if (kv[0].trim() === "q") q = parseFloat(kv[1]);
+            }
+            if (isNaN(q)) q = 0;
+            if (name === coding) return q > 0;
+            if (name === "*") star = q;
+          }
+          return star > 0;
+        }
         function handler(event) {
           var req = event.request;
           var host = req.headers.host ? req.headers.host.value.toLowerCase() : "";
@@ -261,8 +277,8 @@ Resources:
           var uri = req.uri === "/" ? "/index.html" : req.uri;
           if (PRECOMPRESSED[uri]) {
             var ae = req.headers["accept-encoding"] ? req.headers["accept-encoding"].value : "";
-            if (/(^|[\s,])br([\s,;]|$)/.test(ae)) req.uri = uri + ".br";
-            else if (/(^|[\s,])gzip([\s,;]|$)/.test(ae)) req.uri = uri + ".gz";
+            if (accepts(ae, "br")) req.uri = uri + ".br";
+            else if (accepts(ae, "gzip")) req.uri = uri + ".gz";
           }
           return req;
         }

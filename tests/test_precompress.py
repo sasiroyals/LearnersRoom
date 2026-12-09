@@ -59,6 +59,16 @@ def test_template_serves_exactly_the_planned_copies():
     ("/", "brotli-not-really", "/"),
     ("/assets/vendor/pglite-0.6.2/pglite.data", "br;q=1.0, gzip;q=0.5", "/assets/vendor/pglite-0.6.2/pglite.data.br"),
     ("/assets/vendor/pglite-0.6.2/pglite.wasm", "br", "/assets/vendor/pglite-0.6.2/pglite.wasm"),
+    # q=0 means "not acceptable" (RFC 9110 12.5.3): never send a copy the browser has refused
+    ("/", "br;q=0, gzip", "/index.html.gz"),
+    ("/", "gzip;q=0, br;q=0", "/"),
+    ("/", "br;q=0.0", "/"),
+    ("/", "gzip;q=0.000, deflate", "/"),
+    ("/", "gzip ; q=0.5", "/index.html.gz"),
+    ("/", "BR, GZIP", "/index.html.br"),
+    ("/", "*", "/index.html.br"),
+    ("/", "*;q=0, identity", "/"),
+    ("/", "br;q=0, *", "/index.html.gz"),
 ])
 def test_function_picks_the_copy_the_browser_accepts(uri, accept, want):
     assert run_function(uri, accept)["uri"] == want
