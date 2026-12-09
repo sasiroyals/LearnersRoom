@@ -13,19 +13,27 @@ FOLDER = ROOT / "content" / "design" / "challenges"
 FILES = sorted(FOLDER.glob("*.toml"))
 KINDS = {"client", "dns", "cdn", "lb", "gateway", "web", "app", "worker", "cache", "sql", "nosql", "blob",
          "queue", "kafka", "firewall", "ratelimit", "monitor", "search", "ws", "stream", "ext", "auth",
-         "cron", "breaker", "registry", "cdc", "geo", "dwh"}
+         "cron", "breaker", "registry", "cdc", "geo", "dwh",
+         "gpu", "semcache", "vector", "embed", "guard"}
+# AI parts are called by services; a semantic cache stands in front of a model server (bdCanLink in 24a-build-edit.js)
+AI_CALLED = {"gpu", "semcache", "vector", "embed", "guard"}
+# the option lists the inspector offers for AI parts (BD_AI in src/js/24-build.js)
+AI_OPTS = {"model": {"1b", "8b", "70b", "small", "base", "large"}, "gpu": {"l4", "h100"}, "tp": {1, 2, 4, 8},
+           "bits": {16, 8, 4, 32}, "prompt": {300, 1000, 4000, 16000}, "output": {50, 250, 1000},
+           "vectors": {1e6, 1e7, 1e8, 1e9}, "dims": {384, 768, 1024}, "tokens": {100, 500, 2000}}
 SCENS = {"normal", "peak", "spike", "cold", "appfail", "dbfail", "zone", "backlog", "slowdep", "viral", "authfail", "extfail", "indexfail"}
 METRICS = {"avail", "p95", "p99", "err", "cost", "depth_max", "drain_s", "writes_stored", "writes_queued",
            "reads_cached", "guarded", "telemetry", "stream_lag"}
 LEVELS = {"easy", "medium", "hard"}
 # wires a design may not contain; the same rules as bdCanLink in src/js/24a-build-edit.js
-NEVER_SEND = {"blob", "monitor", "search", "ext", "registry", "geo", "dwh"}
+NEVER_SEND = {"blob", "monitor", "search", "ext", "registry", "geo", "dwh", "gpu", "vector", "embed", "guard"}
 
 
 def lesson_ids():
     design = ROOT / "content" / "design"
-    problems = {p.stem for p in design.glob("*.toml") if p.stem not in ("catalog", "glossary")}
-    concepts = {p.stem for p in (design / "concepts").glob("*.toml") if p.stem != "catalog"}
+    ai = ROOT / "content" / "ai-sd"
+    problems = {p.stem for d in (design, ai) for p in d.glob("*.toml") if p.stem not in ("catalog", "glossary")}
+    concepts = {p.stem for d in (design, ai) for p in (d / "concepts").glob("*.toml") if p.stem != "catalog"}
     return problems, concepts
 
 
@@ -65,6 +73,11 @@ def check_design(d, where):
             assert kind[b] in ("sql", "nosql", "blob", "search", "geo", "dwh", "cache", "queue", "kafka", "monitor"), f"{where}: a stream processor only writes results ({a}>{b})"
         if kind[b] == "stream":
             assert kind[a] in ("queue", "kafka"), f"{where}: a stream processor reads a log or queue ({a}>{b})"
+        if kind[b] in AI_CALLED:
+            ok = ("web", "app", "worker", "semcache") if kind[b] == "gpu" else ("web", "app", "worker")
+            assert kind[a] in ok, f"{where}: only services call a {kind[b]} ({a}>{b})"
+        if kind[a] == "semcache":
+            assert kind[b] in ("gpu", "monitor"), f"{where}: a semantic cache only falls through to a model server ({a}>{b})"
         if kind[b] == "ext":
             assert kind[a] in ("web", "app", "worker", "breaker"), f"{where}: only servers and workers call an outside API ({a}>{b})"
     # every design must be buildable with the editor's controls (src/js/24-build.js: BD_MAX_N and the sliders)
@@ -74,6 +87,9 @@ def check_design(d, where):
         assert 0 <= n.get("replicas", 0) <= 6 and 1 <= n.get("shards", 1) <= 16, f"{where}: {n['id']} replicas or shards out of the editor's range"
         assert 1 <= n.get("poll", 5) <= 60 and 1 <= n.get("win", 10) <= 60, f"{where}: {n['id']} poll or window out of the editor's range"
         assert n.get("mode", "session") in ("session", "token"), f"{where}: {n['id']} unknown auth mode"
+        for k, ok in AI_OPTS.items():
+            if k in n and n["kind"] in AI_CALLED:
+                assert n[k] in ok, f"{where}: {n['id']} {k}={n[k]} is not an option the editor offers"
     users = next(i for i, k in kind.items() if k == "client")
     assert any(a == users for a, _ in d["edges"]), f"{where}: Users are not connected"
 
@@ -131,6 +147,16 @@ def test_challenge(path):
     # ... and for the second batch (scheduler jobs, geo radius and density, report scans)
     assert all(T.get(k, 1) > 0 for k in ("jobs", "radius", "density", "scan", "days", "keep"))
     assert 0 <= T.get("olap", 0) <= 0.5 and T.get("days", 1) <= T.get("keep", 365) and T.get("radius", 1) <= 20
+    # facts an AI challenge fixes for every model server, vector store and guardrail (chAiFacts in 24c)
+    assert T.get("prompt", 1000) in AI_OPTS["prompt"] and T.get("output", 250) in AI_OPTS["output"]
+    assert T.get("vectors", 1e6) in AI_OPTS["vectors"] and T.get("tokens", 500) in AI_OPTS["tokens"]
+    assert T.get("model", "8b") in ("1b", "8b", "70b"), "model: the language model the challenge requires"
+    assert 0 <= T.get("repeat", 0) < 1, "repeat: the share of prompts a semantic cache can answer"
+    ai = {n["kind"] for n in d["reference"]["nodes"]} & AI_CALLED
+    if "gpu" in ai:
+        assert "prompt" in T and "output" in T, "a challenge with a model server fixes the prompt and answer lengths"
+    if "semcache" in ai:
+        assert "repeat" in T, "a challenge with a semantic cache fixes how many prompts repeat" 
     if any(c["scen"] == "viral" for c in d["check"]):
         assert T.get("viral", 0) > T.get("hot", 0), "a viral test needs a viral share above the normal hot share"
     if T.get("hot") or T.get("fanout", 1) > 1 or T.get("scatter"):

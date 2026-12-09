@@ -1,0 +1,257 @@
+# AI System Design interview questions, part 2: retrieval (embeddings, vector stores, RAG, hybrid search, freshness).
+# Fields and `see` as in 1-serving.toml. Written for Learners Room; original wording.
+
+[[question]]
+id = "aiq-what-is-rag"
+level = "Junior"
+area = "Retrieval"
+q = "What is retrieval-augmented generation, and why not just fine-tune the model on the documents?"
+answer = """
+RAG answers a question by first retrieving the most relevant passages from your own documents and putting them in the prompt, so the model answers from them and can cite them. Fine-tuning changes the model's weights to imitate examples.
+
+For knowledge, retrieval is usually better: documents change daily and an index can be updated in minutes, answers can cite their sources, access control can filter what each user may see, and nothing needs retraining. Fine-tuning is better for teaching a style, format or skill, and the two are often combined.
+"""
+points = ["Retrieve passages, then answer from them", "Index updates in minutes, no retraining", "Answers can cite sources", "Per-user access control at retrieval time", "Fine-tuning suits style and skills, not facts"]
+trap = "Saying fine-tuning makes the model reliably remember new facts. It tends to learn style and still invent details."
+follow = "What can go wrong if retrieval finds the wrong passages?"
+see = ["sd/rag-path", "llm/rag-why", "sd/rag-chat"]
+
+[[question]]
+id = "aiq-embeddings"
+level = "Junior"
+area = "Retrieval"
+q = "What is an embedding and how is it used for search?"
+answer = """
+An embedding is a list of numbers (a vector, often 384 to 1,024 of them) that an encoder model produces for a piece of text, placed so that texts with similar meaning have nearby vectors. To search, you embed every document passage once and store the vectors; at query time you embed the question with the same encoder and find the stored vectors closest to it, usually by cosine similarity.
+
+This finds "router reset steps" for "how do I restart my wifi box" even though no words match.
+"""
+points = ["A vector of a few hundred numbers per text", "Similar meaning gives nearby vectors", "Passages embedded once and stored", "Question embedded with the same encoder", "Nearest vectors by cosine similarity"]
+trap = "Embedding documents and questions with different models. Their vectors live in different spaces and cannot be compared."
+follow = "Why do you split long documents into chunks before embedding them?"
+see = ["sd/chunking-embeddings", "llm/text-embeddings", "build/help-search"]
+
+[[question]]
+id = "aiq-chunking"
+level = "Junior"
+area = "Retrieval"
+q = "How would you choose a chunk size for a RAG system?"
+answer = """
+A chunk has to be small enough that its embedding is about one thing and that several fit in the prompt, and big enough to carry the context needed to answer. Typical starting points are a few hundred tokens with some overlap, split at natural boundaries such as headings and paragraphs rather than mid-sentence.
+
+Then measure: build a set of real questions with known source passages, and compare recall at k and answer quality for a few chunk sizes. Smaller chunks also mean more vectors, so a bigger and costlier index.
+"""
+points = ["Small enough to be about one thing", "Big enough to carry context", "Split at natural boundaries with overlap", "Measure recall on real questions", "Smaller chunks mean more vectors to store"]
+trap = "Picking a number from a blog post without testing it on your own documents and questions."
+follow = "How would you chunk a table or a code file?"
+see = ["sd/chunking-embeddings", "llm/chunking", "sd/doc-indexing"]
+
+[[question]]
+id = "aiq-vector-store"
+level = "Junior"
+area = "Retrieval"
+q = "Why do vector databases use approximate nearest-neighbour search instead of comparing the query with every vector?"
+answer = """
+Exact search compares the query with every stored vector: with 100 million vectors of 768 numbers that is about 77 billion multiply-adds per query, far too slow for thousands of queries a second. Approximate indexes such as HNSW build a graph of neighbours and walk it from a few entry points, checking only a few thousand vectors per query.
+
+You give up a little recall (sometimes a true nearest neighbour is missed) for searches that take about a millisecond. The index's parameters trade recall against speed and memory, and are tuned by measuring recall against exact search on a sample.
+"""
+points = ["Exact search touches every vector", "HNSW walks a neighbour graph", "Checks a few thousand vectors per query", "Trades a little recall for speed", "Tune by measuring recall against exact search"]
+trap = "Assuming the vector database always returns the true nearest neighbours."
+follow = "How would you measure the recall of your index?"
+see = ["sd/vector-stores", "llm/vector-index", "build/help-search"]
+
+[[question]]
+id = "aiq-vector-sizing"
+level = "Mid-level"
+area = "Retrieval"
+q = "Estimate the memory needed to search 100 million passages by meaning, and how you would shrink it."
+answer = """
+Each vector of 768 numbers at 32 bits is about 3 KB, so 100 million take about 307 GB, plus the HNSW graph (tens of bytes of links per vector). That needs several large machines per copy, or shards.
+
+To shrink it: store 8-bit numbers (a quarter of the size, about 77 GB), use a smaller encoder with 384 dimensions (half again), or use product quantization for even more compression, keeping full vectors on disk to rescore the top results. Each step loses a little recall, so measure it. Replicas then add query capacity and survive failures; shards only add room.
+"""
+points = ["Vectors × dimensions × bytes per number", "100M × 768 × 4 bytes ≈ 307 GB", "8-bit storage cuts it to a quarter", "Fewer dimensions halve it again", "Rescore top results with full vectors"]
+trap = "Forgetting the index graph and replicas when sizing, or the recall cost of compression."
+follow = "How do shards and replicas differ for a vector store?"
+see = ["sd/vector-stores", "build/billion-vectors", "build/docs-assistant"]
+
+[[question]]
+id = "aiq-rag-path"
+level = "Mid-level"
+area = "Retrieval"
+q = "Design the request path of a RAG chat system, with rough latency for each step."
+answer = """
+API server receives the question (a few ms), optionally rewrites it using the conversation, embeds it (about 5 ms on a GPU encoder), searches the vector store with any metadata filters (1 to 10 ms), optionally fetches more candidates by keyword search and reranks the top few dozen with a cross-encoder (tens of ms), loads the passage text, assembles a prompt within a token budget, and sends it to the model. The model's prefill of a 4,000-token prompt dominates time to first token, a couple of hundred ms on an H100, plus queueing.
+
+So retrieval is cheap in time and money; the prompt length it creates is what drives GPU cost.
+"""
+points = ["Embed the question", "Vector search with filters", "Optional keyword search and reranking", "Assemble a prompt within a token budget", "Model prefill dominates latency and cost"]
+trap = "Optimising the vector search millisecond while the 4,000-token prompt costs hundreds."
+follow = "Where would you add caching in this path?"
+see = ["sd/rag-path", "build/docs-assistant", "llm/context-assembly"]
+
+[[question]]
+id = "aiq-hybrid"
+level = "Mid-level"
+area = "Retrieval"
+q = "Why do many production search systems combine keyword search with vector search?"
+answer = """
+They fail differently. Vector search finds paraphrases and concepts but is weak on exact identifiers: error codes, product numbers, names, rare words. Keyword search (BM25) nails exact terms but misses different wording.
+
+Hybrid search runs both, then merges the lists, for example with reciprocal rank fusion, which adds up 1 ÷ (k + rank) from each list so items both find rise to the top. A reranker can then order the merged top results. The cost is two indexes to keep in sync.
+"""
+points = ["Vectors: meaning and paraphrase", "Keywords: exact identifiers and rare terms", "Run both and merge", "Reciprocal rank fusion sums 1/(k + rank)", "Two indexes to keep in sync"]
+trap = "Merging raw scores from the two systems directly. They are on different scales; fuse by rank or normalise."
+follow = "When would you skip vector search entirely?"
+see = ["sd/hybrid-search", "llm/hybrid-search", "llm/keyword-search"]
+
+[[question]]
+id = "aiq-reranking"
+level = "Mid-level"
+area = "Retrieval"
+q = "What does a reranker do in a retrieval pipeline and what does it cost?"
+answer = """
+The first stage (vector or keyword search) is fast but rough: it scores the query and each passage separately. A reranker is a cross-encoder that reads the query and a candidate passage together and scores how well that passage answers it, which is much more accurate.
+
+Because it runs a model per candidate, you rerank only the top 20 to 100 candidates and keep the best few for the prompt. It adds tens of milliseconds and GPU cost, but usually improves answer quality and lets you send fewer, better passages, which shortens the prompt and can save more GPU time than the reranker costs.
+"""
+points = ["First stage scores query and passage separately", "Cross-encoder reads them together", "More accurate, more expensive per pair", "Rerank only the top few dozen", "Fewer, better passages shorten the prompt"]
+trap = "Reranking thousands of candidates per query. The cost grows with every pair."
+follow = "How would you decide how many passages to put in the prompt?"
+see = ["llm/reranking", "sd/rag-path", "sd/hybrid-search"]
+
+[[question]]
+id = "aiq-freshness"
+level = "Mid-level"
+area = "Retrieval"
+q = "A policy document changes. How do you make sure the assistant stops quoting the old version?"
+answer = """
+Treat the index as derived data fed by change events. When a document changes, a pipeline re-chunks it, re-embeds only the changed chunks, upserts their vectors and deletes vectors of chunks that no longer exist, keyed by document id and chunk position. Most vector stores make new vectors searchable within seconds to minutes.
+
+Also clear anything cached from the old version: semantic-cache entries whose answers cited it, and prefix caches if the document is in a shared prompt. Measure lag from edit to searchable as a metric with an alert.
+"""
+points = ["Change events trigger re-indexing", "Re-embed only changed chunks", "Delete vectors of removed chunks", "Invalidate cached answers citing the old version", "Measure and alert on index lag"]
+trap = "Only adding new vectors. Old chunks stay searchable and the assistant keeps quoting them."
+follow = "How would you re-embed everything when you change encoder?"
+see = ["sd/index-freshness", "llm/index-updates", "sd/doc-indexing"]
+
+[[question]]
+id = "aiq-access-control"
+level = "Senior"
+area = "Retrieval"
+q = "How do you stop a company assistant from answering with documents the user is not allowed to see?"
+answer = """
+Enforce permissions at retrieval time, before anything reaches the prompt. Store each chunk with access metadata (groups, owner, sensitivity) copied from the source system, and filter the vector and keyword search by the user's groups; then re-check the top results against the source of truth if permissions change often.
+
+Never rely on the model to withhold information it has been given. Keep the semantic cache and any prefix cache scoped per permission set, log which chunks were used for each answer, and keep permission changes flowing into the index as quickly as content changes.
+"""
+points = ["Filter at retrieval, not in the prompt", "Chunks carry access metadata from the source", "Re-check top results against the source", "Caches scoped by permission set", "Audit log of chunks used per answer"]
+trap = "Telling the model in the prompt not to reveal restricted documents. Prompt instructions are not access control."
+follow = "How do you keep permission changes in the index fresh?"
+see = ["llm/metadata-filtering", "sd/rag-chat", "sd/guardrails"]
+
+[[question]]
+id = "aiq-rag-eval"
+level = "Senior"
+area = "Retrieval"
+q = "How would you evaluate a RAG system, and how do you tell whether retrieval or generation is the problem?"
+answer = """
+Evaluate the two stages separately. For retrieval, build a labelled set of real questions with the passages that answer them and measure recall at k and ranking quality (for example MRR or nDCG): if the right passage is not retrieved, no model can answer well. For generation, give the model the correct passages and grade whether the answer is right and grounded in them, using rubric graders, LLM judges checked against human labels, and citation checks.
+
+End to end, track answer correctness, groundedness and refusal rate on a fixed set run on every change. A drop with retrieval recall unchanged points at the prompt or model; a drop in recall points at chunking, embeddings or the index.
+"""
+points = ["Labelled questions with their source passages", "Retrieval: recall at k and ranking metrics", "Generation: correctness and groundedness given the right passages", "Judges calibrated against human labels", "Run the same set on every change"]
+trap = "Only grading final answers, which cannot tell a retrieval miss from a generation error."
+follow = "How would you build the labelled set without months of manual work?"
+see = ["llm/retrieval-evaluation", "sd/ai-evals", "sd/eval-platform"]
+
+[[question]]
+id = "aiq-billion-scale"
+level = "Senior"
+area = "Retrieval"
+q = "Design semantic search over a billion products at 40,000 queries a second."
+answer = """
+Work out the index size first: a billion 768-number vectors at 32 bits is about 3 TB, so compress: 8-bit numbers and a 384-dimension encoder bring it to about 384 GB plus the graph, which our model puts at about $4,100 a month per copy answering about 17,700 queries a second. Shard each copy across machines by memory, and replicate copies for query capacity and zone failures: three copies for 40,000 a second at about 75% busy, leaving two after a zone loss.
+
+Embed queries on a pool of small-encoder GPUs (about 15,000 a second each), cache popular product cards, combine with keyword search for model numbers, and rescore the top candidates with full-precision vectors to recover recall. Index updates go through a stream so new listings are searchable within minutes.
+"""
+points = ["Size the index: count × dimensions × bytes", "Compress vectors and measure recall loss", "Shards for memory, replicas for queries and failures", "Encoder pool sized for query rate", "Hybrid with keywords, rescore top results"]
+trap = "Sharding for query throughput. Shards add memory; replicas add queries per second."
+follow = "How do you re-embed a billion products when you change encoder?"
+see = ["build/billion-vectors", "sd/semantic-search", "sd/vector-stores"]
+
+[[question]]
+id = "aiq-reindex"
+level = "Senior"
+area = "Retrieval"
+q = "You want to switch to a better embedding model. How do you migrate a large vector index without downtime?"
+answer = """
+Vectors from two encoders cannot be mixed, so build a second index in parallel. A backfill job re-embeds every chunk with the new encoder (sized as GPU throughput × days; small encoders embed thousands of chunks a second per GPU), while the change pipeline writes every new or edited chunk to both indexes.
+
+When the new index has caught up, compare recall and answer quality on the evaluation set, shadow some live traffic, then switch reads (query encoder and index together) behind a flag, keeping the old index until you are sure. Budget for double storage during the migration.
+"""
+points = ["Old and new vectors are not comparable", "Build a second index in parallel", "Backfill plus dual-write of changes", "Evaluate and shadow before switching", "Switch query encoder and index together"]
+trap = "Re-embedding in place, which leaves a period where queries and documents come from different encoders."
+follow = "How long would the backfill take for 100 million chunks on four L4 GPUs?"
+see = ["sd/index-freshness", "sd/doc-indexing", "sd/chunking-embeddings"]
+
+[[question]]
+id = "aiq-context-budget"
+level = "Mid-level"
+area = "Retrieval"
+q = "Why not just put the top 50 retrieved passages in the prompt to be safe?"
+answer = """
+Every prompt token costs prefill compute, KV-cache memory and time to first token: going from 1,000 to 4,000 tokens cuts an 8B copy from about 25 to about 7 answers a second in our model, so the GPU fleet grows roughly in proportion. Models also use long contexts unevenly and can be distracted by irrelevant passages, so quality does not keep rising.
+
+Better: retrieve more candidates, rerank, keep the few best within a token budget, order them sensibly and cite them. Measure answer quality against prompt length to find where more passages stop helping.
+"""
+points = ["Prompt tokens cost prefill, memory and TTFT", "Longer prompts cut answers per GPU", "Irrelevant passages can hurt answers", "Rerank and keep a few within a budget", "Measure quality against prompt length"]
+trap = "Assuming a bigger context window means more context is always better."
+follow = "How would you choose the token budget?"
+see = ["llm/context-assembly", "build/docs-assistant", "sd/tokens-cost"]
+
+[[question]]
+id = "aiq-query-rewrite"
+level = "Mid-level"
+area = "Retrieval"
+q = "In a multi-turn chat, the user asks \"and what about for contractors?\" How should retrieval handle that?"
+answer = """
+The message alone has no searchable meaning, so rewrite it first: use the conversation to turn it into a standalone query such as "parental leave policy for contractors", with a small, fast model or rules. Embed and search with the rewritten query, possibly alongside the original.
+
+Log both versions so retrieval failures can be traced, and evaluate rewriting on real multi-turn conversations, because a bad rewrite silently sends retrieval in the wrong direction. The extra model call adds latency and cost, so skip it when the message already stands alone.
+"""
+points = ["Follow-ups lack standalone meaning", "Rewrite into a standalone query using the conversation", "Search with the rewritten query", "Log both for debugging", "Skip rewriting when not needed"]
+trap = "Embedding the whole conversation as the query, which mixes topics and dilutes the search."
+follow = "How would you test the rewriter?"
+see = ["llm/query-rewriting", "sd/rag-path", "sd/rag-chat"]
+
+[[question]]
+id = "aiq-doc-ingest"
+level = "Senior"
+area = "Retrieval"
+q = "Design the pipeline that indexes 50 million new documents a day for search."
+answer = """
+Ingest through a queue or log so bursts wait instead of failing. Workers fetch each document, extract and clean text (OCR for scans), split it into chunks, and send chunks to an embedding pool; vectors and metadata are upserted to the vector store and text to a document store, idempotently by document and chunk id.
+
+Size the encoder pool from chunks per second: 50 million documents × say 10 chunks ÷ 86,400 s is about 5,800 chunks a second, a handful of small-encoder GPUs or more with a bigger encoder, plus headroom for backfills. Track lag from arrival to searchable, dead-letter failures, and keep deletes and updates flowing through the same path.
+"""
+points = ["Queue or log in front for bursts", "Extract, clean, chunk", "Embedding pool sized from chunks per second", "Idempotent upserts by document and chunk id", "Track end-to-end lag and dead letters"]
+trap = "Embedding inline in the upload request, which ties upload latency and availability to the GPU pool."
+follow = "How would you prioritise fresh documents over a backfill?"
+see = ["sd/doc-indexing", "sd/batch-inference", "sd/index-freshness"]
+
+[[question]]
+id = "aiq-semantic-search-simple"
+level = "Junior"
+area = "Retrieval"
+q = "What parts does a basic semantic search service need, and which ones need more than one instance?"
+answer = """
+An API server, an embedding service (an encoder on a GPU), a vector store holding the passage vectors, and a store for the passage text. Each query is embedded, searched, and the matching passages fetched.
+
+Every part on that path is touched by every search, so each needs at least two instances in different zones; a single encoder or single vector store copy is a single point of failure for all of search. Beyond that, the count comes from queries per second divided by what one instance handles, with headroom.
+"""
+points = ["API, encoder, vector store, text store", "Every search touches every part", "At least two of each across zones", "Count from peak rate ÷ per-instance capacity", "Keep headroom"]
+trap = "Running one vector store copy because the whole index fits on one machine. Fitting is about memory; availability needs replicas."
+follow = "Which part would you scale first if searches doubled?"
+see = ["build/help-search", "sd/semantic-search", "sd/vector-stores"]
