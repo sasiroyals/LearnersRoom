@@ -16,6 +16,8 @@ const MODULES = [
   KIT('nosql', '#nosql', () => window.LR_NOSQL.data.lessons.map(L => L.id), id => '#/nosql/' + id),
   KIT('ml', '#learnml', () => window.LR_ML.data.lessons.map(L => L.id), id => '#/learnml/' + id),
   KIT('llm', '#llms', () => window.LR_LLM.data.lessons.map(L => L.id), id => '#/llms/' + id),
+  // System Design: the first scenario of every concept and design problem (as the audit measured it), in "Watch it"
+  { name: 'sd', kind: 'sd', scope: '#sd' },
 ];
 
 /* Runs in the page: the essentials of the step on screen. */
@@ -68,7 +70,13 @@ function measure(o) {
     const code = root.querySelector('.ds-code');
     line = code && code.offsetParent ? code.querySelector('.ln.active') : null;
   }
-  const gate = o.kind === 'course' ? !!document.querySelector('#co-cap .sd-ask') : false;
+  if (o.kind === 'sd') {
+    next = document.querySelector('#sd-ctl [data-s="next"]');
+    exp = document.querySelector('#sd-cap');
+    pic = document.querySelector('#sd-canvas .sd-svg');
+    line = null;
+  }
+  const gate = o.kind === 'course' ? !!document.querySelector('#co-cap .sd-ask') : o.kind === 'sd' ? !!document.querySelector('#sd-cap .sd-ask') : false;
   return { next: box(next), exp: box(exp), pic: box(pic), line: line ? box(line) : null, gate, vw, vh, top, bottom };
 }
 
@@ -130,6 +138,38 @@ async function stepCourse(page, lg, id) {
   return out;
 }
 
+/* System Design, first scenario: each step at the opening scroll position (a guess-first question is answered, then
+   the step is measured at rest). `shown` repeats the measure where the page puts itself after the step changes (on
+   phones and tablets it scrolls the board into view), which the audit did not measure. */
+async function stepSD(page, M, id) {
+  const n = await page.evaluate(id => {
+    window.LR_SD.open(id);
+    if (window.LR_SD.state().mode !== 'watch') window.LR_SD.mode('watch');
+    if (!document.querySelector('#sd-canvas .sd-svg')) return 0;
+    window.LR_SD.scen(0);
+    return window.LR_SD.prob().sim[0].step.length;
+  }, id);
+  if (!n) return null;
+  await page.waitForTimeout(120);
+  await page.evaluate(toTop, M.scope);
+  const ins = await page.evaluate(insets);
+  const out = [];
+  for (let k = 1; k <= n; k++) {
+    const gate = await page.evaluate(k => { window.LR_SD.go(k); return window.LR_SD.state().k !== k; }, k);
+    if (gate) {
+      await page.evaluate(toTop, M.scope);
+      out.push({ k, ...(await page.evaluate(measure, { kind: 'sd', scope: M.scope, ins })), gate: true });
+      await page.evaluate(k => { const a = document.querySelector('#sd-cap [data-a]'); if (a) a.click(); window.LR_SD.go(k); }, k);
+    }
+    await page.waitForTimeout(40);
+    const shown = await page.evaluate(measure, { kind: 'sd', scope: M.scope, ins });
+    await page.evaluate(toTop, M.scope);
+    const m = await page.evaluate(measure, { kind: 'sd', scope: M.scope, ins });
+    out.push({ k, ...m, gate: false, shown: { next: shown.next, exp: shown.exp, pic: shown.pic } });
+  }
+  return out;
+}
+
 const full = b => !!(b && b.full);
 
 /* Walks one module at one screen size. Returns a summary and the per-step rows. */
@@ -145,11 +185,14 @@ async function sweepModule(page, base, M, opts = {}) {
       const ids = await page.$$eval('#course [data-lesson]', bs => bs.map(b => b.dataset.lesson));
       lessons.push(...ids.map(id => [lg, id]));
     }
+  } else if (M.kind === 'sd') {
+    await page.goto(base + '/#/system-design/url-shortener'); await page.waitForSelector('#sd-canvas .sd-svg');
+    lessons = (await page.evaluate(() => [...window.LR_SD.concepts(), ...window.LR_SD.problems()])).map(id => [null, id]);
   } else lessons = (await page.evaluate(`(${M.list})()`)).map(id => [null, id]);
   lessons = lessons.filter((x, i) => i % every === 0);
   const rows = [], perLesson = [];
   for (const [lg, id] of lessons) {
-    const steps = M.kind === 'course' ? await stepCourse(page, lg, id) : await stepKit(page, M, id);
+    const steps = M.kind === 'course' ? await stepCourse(page, lg, id) : M.kind === 'sd' ? await stepSD(page, M, id) : await stepKit(page, M, id);
     if (!steps) continue;
     steps.forEach(s => rows.push({ lesson: id, ...s }));
     const ys = steps.filter(s => !s.gate && s.next && s.next.y != null).map(s => s.next.y);
@@ -169,6 +212,8 @@ async function sweepModule(page, base, M, opts = {}) {
     nextMoves: perLesson.reduce((s, l) => s + l.moves, 0), lessonsNextMoves: perLesson.filter(l => l.moves).length,
   };
   summary.pctAll = n ? +(100 * summary.allVisible / n).toFixed(1) : 0;
+  const shown = rows.filter(r => r.shown);
+  if (shown.length) { summary.shownStates = shown.length; summary.shownAll = shown.filter(r => full(r.shown.next) && full(r.shown.exp) && full(r.shown.pic)).length; summary.pctShown = +(100 * summary.shownAll / shown.length).toFixed(1); }
   return { summary, rows, perLesson };
 }
 
