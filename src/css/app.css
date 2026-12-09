@@ -1852,6 +1852,8 @@ body.rig-locked{overflow:hidden}
 .co-err b{color:var(--bad);font-family:var(--f-mono);font-size:13.5px}
 .co-done{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--good-soft)}
 .co-done h3{margin:0;font-size:15px;font-weight:600}
+.co-prac{margin-top:10px}
+.ds-pprob-h{margin:12px 0 6px;font-size:13px;color:var(--muted)}
 .co-score b{color:var(--good)}
 .co-check{margin-top:12px;border:1.5px solid var(--ref);border-radius:12px;padding:12px 14px;background:var(--surface)}
 .co-check-code{margin:8px 0;padding:8px 12px;border-radius:8px;background:var(--code-bg);font:400 13.5px/1.6 var(--f-mono);overflow:auto}

@@ -4,6 +4,7 @@ topic = "06"
 [[problem]]
 id = "letters"
 lesson = "loop_for"
+review = "py-str-loop"
 title = "One letter per line"
 level = "Easy"
 kind = "output"
@@ -50,6 +51,7 @@ o
 [[problem]]
 id = "list_sum"
 lesson = "loop_total"
+review = "py-running-total"
 title = "Sum of a list"
 level = "Easy"
 kind = "output"
@@ -92,6 +94,7 @@ output = '''
 [[problem]]
 id = "count_vowels"
 lesson = "loop_count"
+review = "py-counting"
 title = "Count the vowels"
 level = "Easy"
 kind = "output"
@@ -135,6 +138,7 @@ output = '''
 [[problem]]
 id = "keep_even"
 lesson = "loop_filter"
+review = "py-for-list"
 title = "Keep the even numbers"
 level = "Easy"
 kind = "output"
@@ -178,6 +182,7 @@ output = '''
 [[problem]]
 id = "digit_count"
 lesson = "loop_while"
+review = "py-while"
 title = "Count the digits"
 level = "Easy"
 kind = "output"
@@ -221,6 +226,7 @@ output = '''
 [[problem]]
 id = "first_negative"
 lesson = "loop_break"
+review = "py-break"
 title = "First negative"
 level = "Easy"
 kind = "output"

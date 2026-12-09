@@ -73,9 +73,14 @@ const PROB_ALGO = [[/\bbst\b|binary tree|traversal/, 'tree'], [/binary search|bi
   [/bubble sort|insertion sort|insert into a sorted/, 'insertion-sort'], [/fibonacci|recurs/, 'recursion'], [/linked/, 'linked-list'], [/graph|bfs|breadth/, 'graph-bfs'], [/coin|dynamic programming/, 'dp-coins'],
   [/bracket|parenthes|balanced|stack/, 'stack']];
 function probAlgo(p){ const t = (p.title + ' ' + (p.keywords || '')).toLowerCase(); const m = PROB_ALGO.find(([re])=> re.test(t)); return m && typeof alFind==='function' ? alFind(m[1]) : null; }
-const ALL_PROBLEMS = [], PROB_BY_ID = {}, PROB_BY_LESSON = {};
-inTopicOrder(PROBLEMS).forEach((ps, k)=> ps.forEach(p=>{ const q = Object.assign({topic:Object.keys(PROBLEMS).sort()[k]}, p); ALL_PROBLEMS.push(q); PROB_BY_ID[p.id] = q; PROB_BY_LESSON[p.lesson] = q; }));
-const probLessonTitle = id => id==='alias' ? 'Why did both lists change?' : TL_LESSONS[id] ? TL_LESSONS[id].title : id;
+const ALL_PROBLEMS = [], PROB_BY_ID = {}, PROB_BY_LESSON = {}, PROB_BY_REVIEW = {};
+inTopicOrder(PROBLEMS).forEach((ps, k)=> ps.forEach(p=>{ const q = Object.assign({topic:Object.keys(PROBLEMS).sort()[k]}, p); ALL_PROBLEMS.push(q); PROB_BY_ID[p.id] = q; PROB_BY_LESSON[p.lesson] = q; (PROB_BY_REVIEW[p.review] = PROB_BY_REVIEW[p.review] || []).push(q); }));
+/* The lesson a problem sends you back to (LR2-FUNC-002): review = a Python course lesson id, or "dsa:<id>" for a DSA lesson.
+   build.py refuses a review id that names no lesson. */
+function probLessonTitle(id){
+  if(/^dsa:/.test(id)){ const L = typeof DS_LES!=='undefined' && DS_LES[id.slice(4)]; return L ? L.title : ''; }
+  const f = typeof coFind==='function' && coFind(id); return f ? f.l.title : '';
+}
 const solvedKey = id => 'cs.solved.py.' + id;
 const isSolved = id => store.get(solvedKey(id)) === '1';
 const draftKey = id => 'cs.draft.py.' + id;
@@ -111,7 +116,7 @@ function renderList(){
     if(t.level!==lastLevel){ lastLevel = t.level; h += `<h2 class="pset-level">${esc(t.level)}</h2>`; }
     const sc = solvedCount(t.n), all = problemCount(t.n);
     h += `<section class="pset-topic"><div class="pset-th"><span class="tnum">${t.n}</span><h3>${esc(t.t)}</h3><span class="lib-cnt${sc===all?' full':''}">${sc}/${all}</span></div><ol class="pset-rows">` +
-      ps.map(p=>{ const ok = isSolved(p.id); return `<li><button type="button" class="pset-row" data-prob="${p.id}"><span class="st${ok?' ok':''}" aria-label="${ok?'Solved':'Not solved'}">${ok?'✓':''}</span><span class="pt">${esc(p.title)}</span><span class="ps">${esc(probLessonTitle(p.lesson))}</span><span class="lvl lvl-${p.level.toLowerCase()}">${p.level}</span></button></li>`; }).join('') + `</ol></section>`;
+      ps.map(p=>{ const ok = isSolved(p.id); return `<li><button type="button" class="pset-row" data-prob="${p.id}"><span class="st${ok?' ok':''}" aria-label="${ok?'Solved':'Not solved'}">${ok?'✓':''}</span><span class="pt">${esc(p.title)}</span><span class="ps">${esc(probLessonTitle(p.review))}</span><span class="lvl lvl-${p.level.toLowerCase()}">${p.level}</span></button></li>`; }).join('') + `</ol></section>`;
   });
   if(!shown) h += `<p class="pset-empty">No problems match these filters.</p>`;
   box.innerHTML = h + `</div>`;
@@ -142,7 +147,7 @@ function renderDesc(){
       p.tests.slice(0,2).map((x,k)=>`<div class="ex"><div class="ex-h">Example ${k+1}</div><div class="ex-k">Input</div><pre>${esc(exIn(p,x))}</pre><div class="ex-k">${isOutProb(p) ? 'Prints' : 'Returns'}</div><pre>${esc(exOut(p,x))}</pre></div>`).join('') +
       (p.tests.length>2 ? `<p class="desc-note">Submit also checks ${p.tests.length===3 ? '1 more test that is' : (p.tests.length-2)+' more tests that are'} not shown here.</p>` : '') +
       (isOutProb(p) && p.tests[0].before ? `<p class="desc-note">The site sets the input names before your code runs, so do not set them yourself.</p>` : '') +
-      `<div class="desc-links"><button type="button" class="link-btn inline" id="pd-lesson">Review the lesson: ${esc(probLessonTitle(p.lesson))}</button>
+      `<div class="desc-links"><button type="button" class="link-btn inline" id="pd-lesson">Review the lesson: ${esc(probLessonTitle(p.review))}</button>
       ${probAlgo(p) ? `<button type="button" class="link-btn inline" id="pd-algo">Watch the pattern run: ${esc(probAlgo(p).title)}</button>` : ''}</div>`;
   } else if(pr.tab==='hints'){
     h += `<h2 class="desc-h">Hints</h2><p class="desc-note">Open one hint at a time, and try again after each one.</p><ol class="hints">` +
@@ -162,7 +167,7 @@ function renderDesc(){
   box.querySelectorAll('[data-dtab]').forEach(b=> b.onclick = ()=>{ if(b.dataset.dtab!=='desc' && typeof ivLocked==='function' && ivLocked()) return; pr.tab = b.dataset.dtab; renderDesc(); });
   if(typeof ivPaint==='function') ivPaint();
   const on = (id, f)=>{ const b = box.querySelector(id); if(b) b.onclick = f; };
-  on('#pd-lesson', ()=> goLesson(p.lesson));
+  on('#pd-lesson', ()=> goLesson(p.review));
   on('#pd-algo', ()=> alOpen(probAlgo(p).id));
   on('#pd-hint', ()=>{ pr.hints[p.id] = nHints + 1; renderDesc(); });
   on('#pd-showsol', ()=>{ pr.solShown.add(p.id); renderDesc(); });

@@ -473,15 +473,16 @@ const DS_CHAPTER = {
   takeaways(L, el){
     const C = L.cheat, rel = (L.needs || []).filter(x=> DS_LES[x]);
     const after = DS_ORDER.filter(x=> (DS_LES[x].needs || []).includes(L.id));
-    const probs = typeof I150!=='undefined' ? I150.filter(p=> p.lesson===L.id) : [];
+    const probs = typeof I150!=='undefined' ? I150.filter(p=> p.lesson===L.id) : [], pprobs = typeof PROB_BY_REVIEW!=='undefined' && PROB_BY_REVIEW['dsa:' + L.id] || [];
     el.innerHTML = `<div class="ds-read"><section class="ds-card ds-cheat"><span class="ds-kick">Key takeaways</span><dl>
       <div><dt>Use it when</dt><dd>${esc(C.use)}</dd></div><div><dt>Spot the pattern</dt><dd>${esc(C.spot)}</dd></div>
       <div><dt>Time</dt><dd><code>${esc(C.time)}</code></dd></div><div><dt>Space</dt><dd><code>${esc(C.space)}</code></dd></div>
       <div><dt>Common mistakes</dt><dd><ul>${C.mistakes.map(x=> `<li>${esc(x)}</li>`).join('')}</ul></dd></div></dl></section>
-      <section class="ds-card"><span class="ds-kick">Practise it</span>${probs.length ? `<ul class="ds-probs">${probs.map(p=> `<li><button type="button" class="ds-prob" data-prob="${p.id}"><span class="tnum">${p.n}</span><b>${esc(p.title)}</b><small>${esc(p.level)}</small></button></li>`).join('')}</ul>` : `<p>None of the Important 150 is built on this lesson directly. Problems like these use it:</p><ul class="ds-goals">${C.related.map(x=> `<li>${esc(x)}</li>`).join('')}</ul>`}</section>
+      <section class="ds-card"><span class="ds-kick">Practise it</span>${probs.length ? `<ul class="ds-probs">${probs.map(p=> `<li><button type="button" class="ds-prob" data-prob="${p.id}"><span class="tnum">${p.n}</span><b>${esc(p.title)}</b><small>${esc(p.level)}</small></button></li>`).join('')}</ul>` : `<p>None of the Important 150 is built on this lesson directly. Problems like these use it:</p><ul class="ds-goals">${C.related.map(x=> `<li>${esc(x)}</li>`).join('')}</ul>`}${pprobs.length ? `<p class="ds-pprob-h">Warm up in Python practice:</p><ul class="ds-probs">${pprobs.map(p=> `<li><button type="button" class="ds-prob" data-pprob="${esc(p.id)}"><b>${esc(p.title)}</b><small>${esc(p.level)}</small></button></li>`).join('')}</ul>` : ''}</section>
       <section class="ds-card"><span class="ds-kick">Your progress on this lesson</span>${dsProgressSay(L)}
         <div class="ds-links">${!DS_LABS[L.sims[0]] ? `<button type="button" class="btn sm" id="ds-toplay">${DS_ICON.flask}Experiment in the playground</button>` : ''}${rel.map(x=> `<button type="button" class="btn sm" data-les="${x}">Review: ${esc(DS_LES[x].title)}</button>`).join('')}${after.slice(0, 2).map(x=> `<button type="button" class="btn sm" data-les="${x}">Builds on this: ${esc(DS_LES[x].title)}</button>`).join('')}</div></section></div>`;
     el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les, 'story'));
+    el.querySelectorAll('[data-pprob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.pprob));
     el.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=>{ ds.tab = '150'; iv.id = b.dataset.prob; ds.id = null; renderDsa(); routeSync(); scrollTo(0, 0); });
     const tp = el.querySelector('#ds-toplay'); if(tp) tp.onclick = ()=>{ ds.tab = 'play'; if(typeof dsp!=='undefined'){ dsp.sim = L.sims[0]; dsp.mode = 'one'; } ds.id = null; renderDsa(); routeSync(); scrollTo(0, 0); };
   },

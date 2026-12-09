@@ -4,6 +4,7 @@ topic = "03"
 [[problem]]
 id = "first_last"
 lesson = "str_index"
+review = "py-str-index"
 title = "First and last letter"
 level = "Easy"
 kind = "output"
@@ -47,6 +48,7 @@ l
 [[problem]]
 id = "middle"
 lesson = "str_slice"
+review = "py-str-slice"
 title = "Drop the ends"
 level = "Easy"
 kind = "output"
@@ -86,6 +88,7 @@ ell
 [[problem]]
 id = "capitalize"
 lesson = "str_immut"
+review = "py-str-immutable"
 title = "Capital first letter"
 level = "Easy"
 kind = "output"
@@ -125,6 +128,7 @@ London
 [[problem]]
 id = "email_domain"
 lesson = "str_find"
+review = "py-str-methods"
 title = "Email domain"
 level = "Easy"
 kind = "output"
@@ -165,6 +169,7 @@ school.example
 [[problem]]
 id = "receipt_line"
 lesson = "str_fstring"
+review = "py-fstring"
 title = "Receipt line"
 level = "Easy"
 kind = "output"

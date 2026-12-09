@@ -4,6 +4,7 @@ topic = "02"
 [[problem]]
 id = "full_weeks"
 lesson = "num_floordiv"
+review = "py-floordiv-mod"
 title = "Full weeks"
 level = "Easy"
 kind = "output"
@@ -50,6 +51,7 @@ output = '''
 [[problem]]
 id = "last_digit"
 lesson = "num_mod"
+review = "py-floordiv-mod"
 title = "Last digit"
 level = "Easy"
 kind = "output"
@@ -89,6 +91,7 @@ output = '''
 [[problem]]
 id = "money_total"
 lesson = "num_float"
+review = "py-int-float"
 title = "Total to the cent"
 level = "Easy"
 kind = "output"
@@ -131,6 +134,7 @@ output = '''
 [[problem]]
 id = "average3"
 lesson = "num_order"
+review = "py-precedence"
 title = "Average of three"
 level = "Easy"
 kind = "output"

@@ -4,6 +4,7 @@ topic = "04"
 [[problem]]
 id = "even_odd"
 lesson = "cond_branch"
+review = "py-if-else"
 title = "Even or odd"
 level = "Easy"
 kind = "output"
@@ -53,6 +54,7 @@ odd
 [[problem]]
 id = "pass_fail"
 lesson = "cond_boundary"
+review = "py-compare"
 title = "Pass or fail"
 level = "Easy"
 kind = "output"
@@ -104,6 +106,7 @@ fail
 [[problem]]
 id = "leap_year"
 lesson = "cond_and"
+review = "py-if-andor"
 title = "Leap year"
 level = "Easy"
 kind = "output"
@@ -153,6 +156,7 @@ not leap
 [[problem]]
 id = "grade"
 lesson = "cond_elif"
+review = "py-elif"
 title = "Letter grade"
 level = "Easy"
 kind = "output"

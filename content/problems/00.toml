@@ -4,6 +4,7 @@ topic = "00"
 [[problem]]
 id = "banner"
 lesson = "start_print"
+review = "py-print"
 title = "Print a banner"
 level = "Easy"
 kind = "output"
@@ -29,6 +30,7 @@ Hi!
 [[problem]]
 id = "greet_name"
 lesson = "start_names"
+review = "py-assign"
 title = "Greet by name"
 level = "Easy"
 kind = "output"
@@ -68,6 +70,7 @@ Hello Lee
 [[problem]]
 id = "fix_total"
 lesson = "start_errors"
+review = "py-error"
 title = "Fix the crash"
 level = "Easy"
 kind = "output"

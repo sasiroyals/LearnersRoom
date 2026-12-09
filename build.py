@@ -85,11 +85,22 @@ def data_js() -> str:
     )
 
 
+def review_targets() -> set[str]:
+    """Where a practice problem's "Review the lesson" may lead: a Python course lesson ("py-...") or a DSA lesson ("dsa:<id>")."""
+    ids = {lesson["id"] for path in (CONTENT / "course" / "py").glob("*.toml") for lesson in load_toml(path).get("lesson", [])}
+    ids |= {"dsa:" + lesson["id"] for path in (CONTENT / "dsa" / "lessons").glob("*.toml") for lesson in load_toml(path)["lesson"]}
+    return ids
+
+
 def load_problems() -> dict:
-    """Practice problems by topic number, from content/problems/NN.toml."""
+    """Practice problems by topic number, from content/problems/NN.toml. Every problem names the lesson to review (review = ...)."""
     out: dict[str, list[dict]] = {}
+    targets = review_targets()
     for path in sorted((CONTENT / "problems").glob("*.toml")):
         data = load_toml(path)
+        for p in data["problem"]:
+            if p.get("review") not in targets:
+                raise SystemExit(f"content/problems/{path.name}: problem {p['id']!r} reviews {p.get('review')!r}, which is not a Python course or DSA lesson")
         out[data["topic"]] = data["problem"]
     return out
 

@@ -4,6 +4,7 @@ topic = "01"
 [[problem]]
 id = "swap"
 lesson = "val_assign"
+review = "py-swap"
 title = "Swap two values"
 level = "Easy"
 kind = "output"
@@ -51,6 +52,7 @@ output = '''
 [[problem]]
 id = "score_update"
 lesson = "val_keep"
+review = "py-change-var"
 title = "Update the score"
 level = "Easy"
 kind = "output"
@@ -93,6 +95,7 @@ output = '''
 [[problem]]
 id = "join_or_add"
 lesson = "val_strnum"
+review = "py-convert"
 title = "Join or add?"
 level = "Easy"
 kind = "output"
@@ -139,6 +142,7 @@ output = '''
 [[problem]]
 id = "age_next_year"
 lesson = "val_int"
+review = "py-input-number"
 title = "Age next year"
 level = "Easy"
 kind = "output"
