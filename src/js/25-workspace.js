@@ -37,7 +37,7 @@ $('#ws-focus').onclick = ()=> wsSetFocus(!ws.focus);
 $('#ws-keys').onclick = ()=> wsKeys(true);
 
 /* the editor redraws through renderPractice; leaving the page ends focus mode */
-{ const draw = renderPractice; renderPractice = function(){ const r = draw.apply(this, arguments); if(pr.view==='list' && ws.focus) wsSetFocus(false); else wsSync(); return r; }; }
+{ const draw = renderPractice; renderPractice = function(){ const r = draw.apply(this, arguments); if((pr.view==='list' || pr.view==='hub') && ws.focus) wsSetFocus(false); else wsSync(); return r; }; }
 { const go = setMode; setMode = function(m){ if(m!=='practice' && ws.focus) wsSetFocus(false); return go.apply(this, arguments); }; }
 
 const WS_KEYS = [

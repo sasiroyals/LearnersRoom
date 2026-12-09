@@ -1185,6 +1185,44 @@ body.rig-locked{overflow:hidden}
 .pset-in h1,.co-h1{font:500 clamp(30px,3.6vw,44px)/1.08 var(--f-serif);letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}
 .pset-sub{color:var(--ink-2);margin:0;max-width:62ch;font-size:16px;line-height:1.6}
 .pset-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;flex-wrap:wrap}
+/* Practice hub (#/practice): one card per subject, its colour from --k */
+.ph-back{display:inline-flex;align-items:center;gap:4px;color:var(--muted);text-decoration:none;font-size:13px;margin:0 0 14px;padding:4px 8px 4px 2px;border-radius:8px}
+.ph-back:hover,.ph-back:focus-visible{color:var(--ink);background:var(--raised)}
+.ph-back .ico{width:16px;height:16px}
+.ph-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;flex-wrap:wrap;margin-bottom:26px}
+.ph-all{display:grid;gap:6px;font-size:13px;color:var(--muted);min-width:220px}
+.ph-all b{color:var(--ink);font-size:15px}
+.ph-all .bar{display:block;height:6px;border-radius:6px;background:var(--raised);overflow:hidden}
+.ph-all .bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--good),color-mix(in srgb,var(--good) 60%,#7CE0A8))}
+.ph-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.ph-card{--kb:color-mix(in srgb,var(--k) 9%,var(--surface));position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:14px 16px;height:100%;padding:20px;border:1px solid color-mix(in srgb,var(--k) 22%,var(--line));border-radius:16px;
+  background:radial-gradient(120% 90% at 0% 0%,var(--kb),var(--surface) 62%);color:var(--ink);text-decoration:none;box-shadow:var(--shadow-sm);overflow:hidden;
+  transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease)}
+.ph-card::after{content:"";position:absolute;inset:auto -30% -60% auto;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--k) 16%,transparent),transparent 70%);pointer-events:none;transition:opacity .22s var(--ease);opacity:.7}
+.ph-card:hover,.ph-card:focus-visible{transform:translateY(-3px);border-color:color-mix(in srgb,var(--k) 60%,var(--line));box-shadow:0 14px 34px color-mix(in srgb,var(--k) 22%,transparent)}
+.ph-card:hover::after,.ph-card:focus-visible::after{opacity:1}
+.ph-card:focus-visible{outline:2px solid var(--k);outline-offset:3px}
+.ph-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--k) 78%,#fff),var(--k) 55%,color-mix(in srgb,var(--k) 75%,#000));box-shadow:0 6px 16px color-mix(in srgb,var(--k) 38%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
+.ph-ico .ico{width:26px;height:26px;stroke:#fff;stroke-width:1.9}
+.ph-b{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ph-t{font-size:18px;letter-spacing:-.01em}
+.ph-s{color:var(--ink-2);font-size:13.5px;line-height:1.5}
+.ph-k{color:color-mix(in srgb,var(--k) 80%,var(--ink));font-size:12px;font-weight:500}
+.ph-m{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 14px}
+.ph-n{font-size:13px;color:var(--muted)}
+.ph-n b{color:var(--ink);font-size:15px}
+.ph-bar{grid-column:1;grid-row:2;display:block;height:6px;border-radius:6px;background:color-mix(in srgb,var(--k) 12%,var(--raised));overflow:hidden}
+.ph-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--k),color-mix(in srgb,var(--k) 55%,#fff));min-width:0}
+.ph-go{grid-column:2;grid-row:1/3;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:var(--k);color:#fff;font-weight:600;font-size:13px;box-shadow:0 4px 12px color-mix(in srgb,var(--k) 35%,transparent);transition:gap .2s var(--ease)}
+.ph-card:hover .ph-go{gap:10px}
+.ph-go .ico{width:16px;height:16px;stroke:#fff}
+:root[data-theme="dark"] .ph-card{--kb:color-mix(in srgb,var(--k) 16%,var(--surface));border-color:color-mix(in srgb,var(--k) 30%,var(--line))}
+:root[data-theme="dark"] .ph-k{color:color-mix(in srgb,var(--k) 55%,#fff)}
+:root[data-theme="dark"] .ph-go{background:color-mix(in srgb,var(--k) 82%,#fff);color:#0B0C0F}
+:root[data-theme="dark"] .ph-go .ico{stroke:#0B0C0F}
+.ph-foot{margin:26px 0 0;color:var(--muted);font-size:14px}
+.ph-foot a{color:var(--ref)}
+@media (prefers-reduced-motion: reduce){.ph-card,.ph-card:hover{transition:none;transform:none}}
 .pset-prog{display:grid;gap:6px;font-size:13px;color:var(--muted);min-width:190px}
 .pset-prog b{color:var(--ink);font-size:18px}
 .bar{display:block;height:6px;background:var(--line);border-radius:8px;overflow:hidden}
@@ -4798,9 +4836,16 @@ body[data-mode="coach"] .top .tabs{display:none}
    The Coach page's frame (.cx, .cx-bar, seg tabs) with the topic as the tabs; the question list follows .al-row,
    the answer cards are .ds-card, and the mock interview is the Coach's own room. */
 body[data-mode="interview"] .top .tabs{display:none}
+body[data-mode="practice"][data-prview="hub"] .top .tabs{display:none}
 .iq-in{max-width:960px;margin:0 auto}
 .iq-h{margin-bottom:18px}
 .iq-sw{display:inline-flex;margin-bottom:24px}
+.iq-drills{--k:#7C3AED;display:flex;align-items:center;gap:12px;max-width:620px;margin:-8px 0 24px;padding:12px 16px;border:1px solid color-mix(in srgb,var(--k) 25%,var(--line));border-radius:12px;background:linear-gradient(100deg,color-mix(in srgb,var(--k) 8%,var(--surface)),var(--surface) 70%);color:var(--ink);text-decoration:none;font-size:13.5px;transition:border-color .2s var(--ease),transform .2s var(--ease)}
+.iq-drills b{color:color-mix(in srgb,var(--k) 85%,var(--ink));font-size:14px}
+.iq-drills span{flex:1;color:var(--ink-2);line-height:1.45}
+.iq-drills .ico{flex:none;width:18px;height:18px;color:var(--k)}
+.iq-drills:hover,.iq-drills:focus-visible{border-color:var(--k);transform:translateX(2px)}
+:root[data-theme="dark"] .iq-drills b,:root[data-theme="dark"] .iq-drills .ico{color:color-mix(in srgb,var(--k) 55%,#fff)}
 .iq-tabs .sig{width:6px;height:6px;margin-left:6px}
 .iq-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-bottom:14px}
 .iq-tools .cx-chips2 button{display:inline-flex;align-items:center;gap:6px}
@@ -4976,6 +5021,49 @@ body[data-mode="interview"] .top .tabs{display:none}
 /* desktops: the step player can always be scrolled up to the top of its pane, so a shorter step does not pull the
    pane back down and shift Previous/Play/Next (sdReveal lines the board up with the top) */
 @media (min-width:981px){.sd-watchbody{min-height:calc(100vh - 16px)}}
+/* Side editor (10c-tryit.js): "try it" beside the lesson. Wide screens: a column on the right and the page makes room;
+   narrower: it slides over from the right; phones: a sheet from the bottom. */
+:root{--tryw:clamp(380px,36vw,600px)}
+.tryit{position:fixed;z-index:60;top:0;right:0;bottom:0;width:var(--tryw);display:flex;background:var(--surface);border-left:1px solid var(--line);box-shadow:-18px 0 40px rgba(15,17,21,.10);transform:translateX(12px);opacity:0;transition:transform .26s var(--ease),opacity .2s var(--ease)}
+.tryit.in{transform:none;opacity:1}
+:root[data-theme="dark"] .tryit{box-shadow:-18px 0 40px rgba(0,0,0,.5)}
+@media (min-width:1280px){body.tryit-open #app{padding-right:var(--tryw)}}
+.ty-in{display:flex;flex-direction:column;width:100%;min-height:0}
+.ty-h{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb,var(--ref) 7%,var(--surface)),var(--surface))}
+.ty-ht{flex:1;min-width:0}
+.ty-kick{display:block;font:500 12px var(--f-mono);color:var(--ref);letter-spacing:.02em;margin-bottom:4px}
+.ty-kick .lvl{font-size:11px}
+.ty-done{color:var(--good)}
+.ty-h h2{margin:0;font-size:19px;letter-spacing:-.01em;line-height:1.25}
+.ty-x{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2)}
+.ty-x:hover,.ty-x:focus-visible{background:var(--raised);color:var(--ink)}
+.ty-x .ico{width:18px;height:18px}
+.ty-body{flex:1;overflow:auto;padding:14px 18px 24px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+.ty-story p{margin:0 0 8px;color:var(--ink-2);line-height:1.55;font-size:14px}
+.ty-note{margin:0;color:var(--muted);font-size:13.5px}
+.ty-exs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ty-ex{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--canvas);min-width:0}
+.ty-exh{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.ty-ex pre{margin:2px 0 6px;font:12.5px/1.45 var(--f-mono);white-space:pre-wrap;word-break:break-word}
+.ty-ed{position:relative;display:flex;min-height:220px;max-height:46vh;border:1px solid var(--line-2);border-radius:12px;background:var(--code-bg);overflow:hidden;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.ty-ed:focus-within{border-color:var(--ref);box-shadow:0 0 0 3px color-mix(in srgb,var(--ref) 18%,transparent)}
+.ty-gut{margin:0;padding:12px 8px 12px 12px;font:13px/1.6 var(--f-mono);color:var(--muted);text-align:right;user-select:none;overflow:hidden;min-width:34px;border-right:1px solid var(--line)}
+.ty-ed textarea{flex:1;min-width:0;border:0;outline:0;resize:none;background:transparent;color:var(--ink);padding:12px;font:13px/1.6 var(--f-mono);tab-size:4;white-space:pre;overflow:auto}
+.ty-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ty-acts .btn .ico{width:15px;height:15px;margin-right:4px;vertical-align:-2px}
+.ty-acts .link-btn{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.ty-acts .link-btn .ico{width:15px;height:15px}
+.ty-st{font-size:13px;color:var(--muted)}
+.ty-outh{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:4px}
+.ty-out{margin:0;padding:10px 12px;border-radius:10px;background:var(--code-bg);border:1px solid var(--line);font:13px/1.55 var(--f-mono);white-space:pre-wrap;max-height:30vh;overflow:auto}
+.ty-res .t-got{margin-top:8px}
+@media (max-width:760px){
+  .tryit{top:auto;left:0;width:auto;height:min(88vh,calc(100dvh - 40px));border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(24px);box-shadow:0 -18px 40px rgba(15,17,21,.16)}
+  .ty-h{border-radius:18px 18px 0 0}
+  .ty-exs{grid-template-columns:1fr}
+  .ty-ed{min-height:180px;max-height:40vh}
+}
+@media (prefers-reduced-motion: reduce){.tryit{transition:none;transform:none}}
 
 /* aisd.css: AI System Design. The module reuses the System Design pages; this only colours its two new kinds of part. */
 .k-gpu{--k:#7B4FD6}.k-vector{--k:#C2417A}
@@ -7903,9 +7991,9 @@ function renderCode(){
   let h = `<pre class="code" aria-label="${esc(C.name)} code">` + rows.map((r,i)=>
     `<div class="ln${r.dim?' dim':''}${r.active?' active':''}${r.edited && st.edited===1?' flash':''}"${r.active?' aria-current="true"':''}><span class="n">${i+1}</span><span>${hl(r.t)||' '}</span>${r.edited?'<span class="edited">edited</span>':'<span></span>'}</div>`).join('') + `</pre>`;
   if(st.mode==='both') h += `<p class="vnote">Run 1 used <code>${esc(C.code.alias[1])}</code> on line ${displayLine(1)}. Run 2, shown above, used the copy.</p>`;
-  h += `<div class="runlink"><span>Change a value and watch what happens.</span><button class="btn" id="to-practice">Step through this code in Practice →</button></div>`;
+  h += `<div class="runlink"><span>Change a value and watch what happens.</span><button class="btn" id="to-practice">Try this code</button></div>`;
   $('#v-code').innerHTML = h;
-  $('#to-practice').onclick = ()=>{ const src = C.wrapBefore.concat(C.code[mode].map(t=>ind+t), C.wrapAfter).join('\n') + '\n'; prOpenCode(src, 'Lesson: Why did both lists change?'); };
+  $('#to-practice').onclick = ()=>{ const src = C.wrapBefore.concat(C.code[mode].map(t=>ind+t), C.wrapAfter).join('\n') + '\n'; tryOpen({code:src, title:'Lesson: Why did both lists change?'}); };
 
   const ps = C.pseudo[mode];
   $('#v-pseudo').innerHTML = `<ol class="pseudo">` + ps.map((t,i)=>`<li class="${i===st.pseudo?'active':''}">${esc(t)}</li>`).join('') + `</ol>` +
@@ -8759,7 +8847,7 @@ Object.assign(pr, {view:'list', tab:'desc', hints:{}, solShown:new Set(), filter
 
 function curSel(){ return pr.sel[lang]; }
 function curProblem(){ const s = curSel(); return pr.view!=='play' && s && s.kind==='problem' ? PROB_BY_ID[s.id] : null; }
-function setView(v){ pr.view = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
+function setView(v){ pr.view = v; document.body.dataset.prview = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
 
 /* ----- the problem set ----- */
 function renderList(){
@@ -8770,7 +8858,7 @@ function renderList(){
     return;
   }
   const F = pr.filter, total = ALL_PROBLEMS.length, done = ALL_PROBLEMS.filter(p=>isSolved(p.id)).length;
-  let h = `<div class="pset-in"><div class="pset-top"><div><h1>Problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p><div class="pset-ways"><button type="button" class="pset-algo" id="pset-drills"><span><b>Drills</b><span>Predict, debug, arrange, estimate. A minute each.</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-algo"><span><b>Data structures and algorithms</b><span>Lessons with live simulations, from Big-O to dynamic programming</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-iv"><span><b>Interview mode</b><span>One problem, 30 minutes, hints locked until halfway</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
+  let h = `<div class="pset-in"><a class="ph-back" href="#/practice" data-ph-hub><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All subjects</a><div class="pset-top"><div><h1>Python problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p></div>
     <div class="pset-prog"><span><b>${done}</b> of ${total} solved</span><span class="bar"><i style="width:${total ? done/total*100 : 0}%"></i></span></div></div>
     <div class="pset-filters" role="group" aria-label="Filter problems">` +
     ['all','Easy','Medium','Hard'].map(l=>`<button type="button" class="chip" data-flevel="${l}" aria-pressed="${F.level===l}">${l==='all' ? 'All levels' : l}</button>`).join('') + `<span class="sep" aria-hidden="true"></span>` +
@@ -8790,9 +8878,6 @@ function renderList(){
   box.querySelectorAll('[data-flevel]').forEach(b=> b.onclick = ()=>{ pr.filter.level = b.dataset.flevel; renderList(); });
   box.querySelectorAll('[data-fstatus]').forEach(b=> b.onclick = ()=>{ pr.filter.status = b.dataset.fstatus; renderList(); });
   box.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.prob));
-  $('#pset-algo').onclick = ()=> dsGo('learn');
-  $('#pset-drills').onclick = ()=>{ dr.view = 'hub'; setMode('drills'); };
-  $('#pset-iv').onclick = ()=> interviewStart();
 }
 
 /* ----- one problem: Description / Hints / Solution ----- */
@@ -8971,32 +9056,39 @@ function wrongResultHelp(got, expect, code){
   if(/^-?\d/.test(expect) && /^['"]/.test(got)) return 'The test expects a number, but your answer is text in quotes. Return the number itself, or convert with int().';
   return '';
 }
+/* Judge code against a problem's tests, with no page around it (Practice and the lessons' side editor both use it).
+   kind 'run' checks the two examples, 'submit' every test. Returns {idx, items}: the tests checked and one result each. */
+async function prJudge(p, code, kind){
+  code = code.replace(/\s*$/,'\n');
+  const idx = p.tests.map((_,i)=>i).filter(i=> kind==='submit' || i<2);
+  const items = [];
+  for(const i of idx){
+    const t = p.tests[i];
+    if(isOutProb(p)){
+      const r = await runPy((t.before ? t.before.replace(/\s*$/,'\n') : '') + code);
+      const got = normOut(r.out), want = normOut(t.output);
+      if(r.error) items.push({ok:false, error:r.errorType + ': ' + r.error.replace(/^\w+:\s*/,''), help: explainError(r.errorType, r.error, code)});
+      else items.push({ok: got===want, got, help: got===want ? '' : outputHelp(got, want)});
+    } else {
+      const r = await runPy(code + '\n' + (t.setup || '') + '\nprint("@@R" + repr(' + t.call + '))\n');
+      const m = (r.out || '').match(/@@R(.*)\n?$/);
+      if(r.error) items.push({ok:false, error:r.errorType + ': ' + r.error.replace(/^\w+:\s*/,''), help: explainError(r.errorType, r.error, code)});
+      else if(!m) items.push({ok:false, error:'No result came back.'});
+      else items.push({ok: m[1]===t.expect, got: m[1], help: m[1]!==t.expect ? wrongResultHelp(m[1], t.expect, code) : ''});
+    }
+  }
+  return {idx, items};
+}
 /* Run: the examples only. Submit: every test; all passing marks the problem solved. */
 async function prRunTests(kind){
   const p = curProblem(); if(!p || pr.busy) return;
   kind = kind || 'submit';
   pr.busy = true; const btns = [$('#pr-test'), $('#pr-submit')]; btns.forEach(b=> b.disabled = true);
   $('#pr-status').textContent = window.Sk ? (kind==='run' ? 'Running the examples…' : 'Checking every test…') : 'Loading the Python runner…';
-  const code = $('#pr-code').value.replace(/\s*$/,'\n');
-  const idx = p.tests.map((_,i)=>i).filter(i=> kind==='submit' || i<2);
-  const items = [];
-  try{
-    for(const i of idx){
-      const t = p.tests[i];
-      if(isOutProb(p)){
-        const r = await runPy((t.before ? t.before.replace(/\s*$/,'\n') : '') + code);
-        const got = normOut(r.out), want = normOut(t.output);
-        if(r.error) items.push({ok:false, error:r.errorType + ': ' + r.error.replace(/^\w+:\s*/,''), help: explainError(r.errorType, r.error, code)});
-        else items.push({ok: got===want, got, help: got===want ? '' : outputHelp(got, want)});
-      } else {
-        const r = await runPy(code + '\n' + (t.setup || '') + '\nprint("@@R" + repr(' + t.call + '))\n');
-        const m = (r.out || '').match(/@@R(.*)\n?$/);
-        if(r.error) items.push({ok:false, error:r.errorType + ': ' + r.error.replace(/^\w+:\s*/,''), help: explainError(r.errorType, r.error, code)});
-        else if(!m) items.push({ok:false, error:'No result came back.'});
-        else items.push({ok: m[1]===t.expect, got: m[1], help: m[1]!==t.expect ? wrongResultHelp(m[1], t.expect, code) : ''});
-      }
-    }
-  }catch(e){ $('#pr-status').textContent = e.message || String(e); }
+  const code = $('#pr-code').value;
+  let J = {idx:[], items:[]};
+  try{ J = await prJudge(p, code, kind); }catch(e){ $('#pr-status').textContent = e.message || String(e); }
+  const idx = J.idx, items = J.items;
   const pass = items.filter(x=>x.ok).length;
   pr.results = {kind, idx, items, pass, total: idx.length};
   const wasSolved = isSolved(p.id);
@@ -9008,6 +9100,8 @@ async function prRunTests(kind){
 function gutter(){ const n = $('#pr-code').value.split('\n').length; $('#pr-gutter').textContent = Array.from({length:n},(_,i)=>i+1).join('\n'); }
 function renderPractice(){
   const java = lang==='java';
+  if(!pr.view) pr.view = 'hub';
+  if(pr.view==='hub'){ setView('list'); pr.view = document.body.dataset.prview = 'hub'; renderPracticeHub(); return; }
   if(java && pr.view!=='play') pr.view = 'list';
   if(pr.view==='list'){ setView('list'); renderList(); return; }
   if(pr.view==='debug') pr.view = curSel() && curSel().kind==='problem' ? 'solve' : 'play';
@@ -9045,6 +9139,7 @@ const PAGES = {};
 let sdDeckNext = null;   /* set just before setMode('design') to open the AI System Design deck */
 function setMode(m){
   const was = mode;
+  if(typeof tryClose==='function') tryClose();
   mode = m;
   const tabOf = PAGES[m] && PAGES[m].tab || m;
   document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tabOf); t.tabIndex = t.dataset.mode===tabOf?0:-1; });
@@ -9066,7 +9161,7 @@ function setMode(m){
 document.querySelectorAll('.modes .tab').forEach(t=> t.onclick = ()=>{
   if(PAGES[t.dataset.mode] && mode===t.dataset.mode && PAGES[mode].home){ PAGES[mode].home(); return; }
   if(t.dataset.mode==='lesson' && mode==='lesson'){ co.view = 'map'; return renderCourse(); }
-  if(t.dataset.mode==='practice' && mode==='practice'){ pr.view = 'list'; return renderPractice(); }
+  if(t.dataset.mode==='practice'){ pr.view = 'hub'; if(mode==='practice') return renderPractice(); }
   if(t.dataset.mode==='design' && mode==='design'){ sd.deck = 'sd'; sd.view = 'list'; return renderDesign(); }
   setMode(t.dataset.mode);
 });
@@ -9236,6 +9331,84 @@ function lrCanSee(kind, id, tier){
 }
 window.LR_ACCESS = { tierOf: lrTierOf, canSee: lrCanSee, previewLocks(on){ lrPreviewLocks = !!on; } };
 
+/* 07c-practice-hub.js: Practice (#/practice) lists every subject's exercises with the learner's progress, and each card
+   opens that subject's own practice. Before this page, the Practice tab opened the Python problem list with tiles that
+   sent learners off to Drills, DSA and mock interviews (owner: "everything is rerouting there, it's confusing").
+   Drills and mock interviews now live under Interview; lessons keep "try it" in a side editor (10c-tryit.js).
+
+   A subject is {id, title, blurb, kinds, hue, icon, href, total(), solved()}. total() and solved() read only the
+   problem lists and the learner's saved progress (the same keys each subject writes), so the counts match the
+   subject's own page. */
+const prJSON = k => { try{ return JSON.parse(store.get(k) || 'null') || {}; }catch(e){ return {}; } };
+const prMapSolved = (k, ids)=>{ const s = prJSON(k); return ids.filter(id=> s[id] && s[id].solved).length; };
+const prIds = a => (a || []).map(p=> p.id);
+const PR_HUB = [
+  { id:'py', title:'Python', blurb:'One problem for every lesson of the Python course, checked by tests in your browser.',
+    kinds:'Write code · hints · step through the solution', hue:'#3D6BE0', href:'#/practice/py',
+    icon:'<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+    total:()=> typeof ALL_PROBLEMS!=='undefined' ? ALL_PROBLEMS.length : 0,
+    solved:()=> typeof ALL_PROBLEMS!=='undefined' ? ALL_PROBLEMS.filter(p=> store.get('cs.solved.py.' + p.id)==='1').length : 0 },
+  { id:'i150', title:'Important 150', blurb:'The interview classics, Easy to Hard, in Python or Java, with a picture of your own code running.',
+    kinds:'Solve · watch the best solution · visualize my code', hue:'#7C3AED', href:'#/dsa/150',
+    icon:'<rect x="3.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M10 7.2h4.5a2.5 2.5 0 0 1 2.5 2.5v3.8"/>',
+    total:()=> typeof I150!=='undefined' ? I150.length : 0,
+    solved:()=> typeof I150!=='undefined' ? I150.filter(p=> prJSON('lr.i150.' + p.id).solved).length : 0 },
+  { id:'sql', title:'SQL', blurb:'Write queries against real PostgreSQL running in your browser. Checked on the data and on a changed copy of it.',
+    kinds:'Queries · joins · windows · plans', hue:'#0B87C9', href:'#/sql/practice',
+    icon:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/>',
+    total:()=> typeof SQL_PROBLEMS!=='undefined' ? SQL_PROBLEMS.length : 0,
+    solved:()=> typeof SQL_PROBLEMS!=='undefined' ? prMapSolved('lr.sql.prob', prIds(SQL_PROBLEMS)) : 0 },
+  { id:'nosql', title:'NoSQL', blurb:'Commands for MongoDB, Redis and DynamoDB, run on working models of each and checked twice.',
+    kinds:'Documents · keys · access patterns', hue:'#15803D', href:'#/nosql/practice',
+    icon:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13v7M13 16.5h7"/>',
+    total:()=> typeof NQ!=='undefined' ? (NQ.problems || []).length : 0,
+    solved:()=> typeof NQ!=='undefined' ? prMapSolved('lr.nosql.prob', prIds(NQ.problems)) : 0 },
+  { id:'ml', title:'Machine Learning', blurb:'Tune a model in the Playground until it meets the goal on fresh data, or write one ML function in Python.',
+    kinds:'Playground challenges · code exercises', hue:'#C98A0B', href:'#/learnml/practice',
+    icon:'<circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="19" cy="17" r="2"/><path d="M7 7.8l3.2 3M7 16.2l3.2-3M13.8 11l3.4-3M13.8 13l3.4 3"/>',
+    total:()=> typeof MLD!=='undefined' ? (MLD.challenges || []).length + (MLD.code || []).length : 0,
+    solved:()=> typeof MLD!=='undefined' ? (MLD.challenges || []).filter(c=> prJSON('lr.ml.ch.' + c.id).solved).length + (MLD.code || []).filter(c=> prJSON('lr.ml.code.' + c.id).solved).length : 0 },
+  { id:'llm', title:'LLMs and AI Engineering', blurb:'Prompts, sampling, tokenizers, retrieval, tool calls and guardrails, judged by the course’s own small models.',
+    kinds:'Prompts · RAG · agents · schemas', hue:'#DB2777', href:'#/llms/practice',
+    icon:'<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10.2h8M8 12.8h5"/>',
+    total:()=> typeof LM!=='undefined' ? (LM.problems || []).length : 0,
+    solved:()=> typeof LM!=='undefined' ? prMapSolved('lr.llm.prob', prIds(LM.problems)) : 0 },
+  { id:'sd', title:'System Design', blurb:'Build a system in the Architecture Playground and send it traffic until every check in the brief passes.',
+    kinds:'Design challenges · traffic tests · cost', hue:'#C2410C', href:'#/build/challenges',
+    icon:'<rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="14" width="7" height="6" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/>',
+    total:()=> typeof CH_DATA!=='undefined' ? CH_DATA.length : 0,
+    solved:()=> typeof CH_DATA!=='undefined' ? CH_DATA.filter(C=> prJSON('lr.build.ch.' + C.id + '.p').solved).length : 0 },
+];
+function prHubCard(S){
+  const n = S.total(), d = Math.min(n, S.solved()), pct = n ? d / n : 0;
+  const cta = !d ? 'Start' : d===n ? 'Review' : 'Continue';
+  return `<li><a class="ph-card" href="${S.href}" data-ph="${S.id}" style="--k:${S.hue}">
+    <span class="ph-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24">${S.icon}</svg></span>
+    <span class="ph-b"><b class="ph-t">${esc(S.title)}</b><span class="ph-s">${esc(S.blurb)}</span><span class="ph-k">${esc(S.kinds)}</span></span>
+    <span class="ph-m"><span class="ph-n"><b class="tnum">${d}</b> of <span class="tnum">${n}</span> solved</span>
+      <span class="ph-bar" aria-hidden="true"><i style="width:${(100*pct).toFixed(1)}%"></i></span>
+      <span class="ph-go">${cta}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+  </a></li>`;
+}
+function renderPracticeHub(){
+  const box = $('#pr-list');
+  const rows = PR_HUB.filter(S=> S.total() > 0), all = rows.reduce((a, S)=> a + S.total(), 0), done = rows.reduce((a, S)=> a + Math.min(S.total(), S.solved()), 0);
+  box.innerHTML = `<div class="pset-in ph"><div class="ph-top"><div><h1>Practice</h1>
+      <p class="pset-sub">Every subject’s exercises in one place. Pick a subject: its problems open in its own workspace, checked the same way as in the lessons.</p></div>
+      <div class="ph-all"><span><b class="tnum">${done}</b> of <span class="tnum">${all}</span> exercises solved</span><span class="bar"><i style="width:${all ? (100*done/all).toFixed(1) : 0}%"></i></span></div></div>
+    <ul class="ph-grid" role="list">${rows.map(prHubCard).join('')}</ul>
+    <p class="ph-foot">Timed drills and mock interviews are under <a href="#/interview" data-ph-iv>Interview</a>.</p></div>`;
+}
+/* The cards and back links are real links (open in a new tab, copy the address); a plain click routes in place. */
+document.addEventListener('click', e=>{
+  const a = e.target.closest && e.target.closest('a[data-ph], a[data-ph-hub], a[data-ph-iv]');
+  if(!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const h = a.getAttribute('href');
+  if(location.hash!==h) history.pushState(null, '', h);
+  routeApply(h); window.scrollTo(0, 0);
+});
+
 /* 08-trace-lessons.js: Trace-driven lessons: predictions, variants, recap, and the code / pseudocode / flowchart / decision views. */
 const BUILT = { py: Object.assign({'05': LISTS_ORDER}, PY_TOPIC_LESSONS), java: {'13': ['alias']} };
 function topicOf(lg, id){ const B = BUILT[lg]; return Object.keys(B).find(n=>B[n].includes(id)); }
@@ -9364,16 +9537,16 @@ function renderTL(){
     <button class="next" id="b-next" ${can?'':'disabled'}>${esc(tlNextLabel())} <span class="arrow">→</span></button>
   </div>`;
   h += can ? `<div class="keys"><kbd>→</kbd> next · <kbd>←</kbd> back · <kbd>R</kbd> replay</div>` : `<div class="keys">Pick an answer to continue.</div>`;
-  if(isRecap && PROB_BY_LESSON[tl.id]) h += `<div class="tl-prac"><span>Practice it: <b>${esc(PROB_BY_LESSON[tl.id].title)}</b></span><button class="btn primary" id="tl-problem">Solve the problem →</button></div>`;
-  if(isRecap) h += `<button class="btn" id="tl-practice" style="align-self:flex-start">Open this code in the editor →</button>`;
+  if(isRecap && PROB_BY_LESSON[tl.id]) h += `<div class="tl-prac"><span>Practice it: <b>${esc(PROB_BY_LESSON[tl.id].title)}</b></span><button class="btn primary" id="tl-problem">Solve it here</button></div>`;
+  if(isRecap) h += `<button class="btn" id="tl-practice" style="align-self:flex-start">Try this code</button>`;
   ex.innerHTML = h;
   ex.querySelector('#b-back').onclick = ()=>tlGo(tl.k-1);
   ex.querySelector('#b-replay').onclick = ()=>renderTL();
   ex.querySelector('#b-next').onclick = tlNext;
   ex.querySelectorAll('[data-opt]').forEach(b=> b.onclick = ()=>{ tl.answers[tl.variant] = +b.dataset.opt; renderTL(); const nb = $('#b-next'); nb && nb.focus(); });
   ex.querySelectorAll('[data-copt]').forEach(b=> b.onclick = ()=>{ tl.answers['check'] = +b.dataset.copt; renderTL(); const nb = $('#b-next'); nb && nb.focus(); });
-  const tq = ex.querySelector('#tl-problem'); if(tq) tq.onclick = ()=> openProblem(PROB_BY_LESSON[tl.id].id);
-  const tp = ex.querySelector('#tl-practice'); if(tp) tp.onclick = ()=>{ prOpenCode(tlCode(), 'Lesson: ' + TL_LESSONS[tl.id].title, {kind:'lesson', id:tl.id}); };
+  const tq = ex.querySelector('#tl-problem'); if(tq) tq.onclick = ()=> tryOpen({prob:PROB_BY_LESSON[tl.id].id});
+  const tp = ex.querySelector('#tl-practice'); if(tp) tp.onclick = ()=> tryOpen({code:tlCode(), title:'Lesson: ' + TL_LESSONS[tl.id].title, sel:{kind:'lesson', id:tl.id}});
   // dots
   $('#dots').innerHTML = Array.from({length:tlTotal()},(_,i)=>`<button class="dot${i<k?' seen':''}${i===k?' now':''}" aria-label="Step ${i+1}" data-i="${i}"></button>`).join('');
   $('#dots').querySelectorAll('.dot').forEach(d=> d.onclick = ()=> tlGo(+d.dataset.i));
@@ -10363,14 +10536,14 @@ function coEnd(){
   if(C){
     h += `<div class="co-check"><div class="sd-ask-h">Check yourself: new code, same idea</div><pre class="co-check-code">${coHl(C.code.replace(/^\n/,''), lg)}</pre><p class="sd-ask-q">${coFmt(C.q)}</p><div class="sd-ask-opts">${C.options.map((o,j)=>`<button type="button" class="sd-opt-btn${co.check===j ? (j===C.answer?' ok':' no') : ''}" data-check="${j}">${coFmt(o)}</button>`).join('')}</div>${co.check!==null ? `<div class="sd-ask-res ${co.check===C.answer?'ok':'no'}">${coFmt(C.why[co.check])}</div>` : ''}</div>`;
   }
-  (typeof PROB_BY_REVIEW!=='undefined' && PROB_BY_REVIEW[l.id] || []).forEach(p=>{ h += `<div class="tl-prac co-prac"><span>Practice it: <b>${esc(p.title)}</b></span><button type="button" class="btn primary" data-pprob="${esc(p.id)}">Solve the problem</button></div>`; });
+  (typeof PROB_BY_REVIEW!=='undefined' && PROB_BY_REVIEW[l.id] || []).forEach(p=>{ h += `<div class="tl-prac co-prac"><span>Practice it: <b>${esc(p.title)}</b></span><button type="button" class="btn primary" data-pprob="${esc(p.id)}">Solve it here</button></div>`; });
   if(l.try && l.try.length) h += `<p class="co-trynote">Now change the program: pick a <b>Try</b> version above the code and run it again.</p>`;
   if(next) h += `<button type="button" class="btn-primary co-next-btn" id="co-next-end">Next lesson: ${esc(next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
   return h;
 }
 function coBindEnd(){
   document.querySelectorAll('#co-cap [data-check]').forEach(b=> b.onclick = ()=>{ co.check = +b.dataset.check; coCaption(co.k, coAskAt()); });
-  document.querySelectorAll('#co-cap [data-pprob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.pprob));
+  document.querySelectorAll('#co-cap [data-pprob]').forEach(b=> b.onclick = ()=> tryOpen({prob:b.dataset.pprob}));
   const nb = $('#co-next-end'); if(nb){ const {l, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id); nb.onclick = ()=> coOpen(all[i+1].l.id); }
 }
 
@@ -10828,6 +11001,135 @@ function flChart(flow, lg, st){
       <svg class="fl-svg" viewBox="0 0 ${w} ${h}" width="${w}" role="img" aria-label="Flowchart"><defs><marker id="fl-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-ah"/></marker></defs>${out}</svg></figure>`;
   }).join('');
 }
+
+/* 10c-tryit.js: the side editor. "Try it" and "Solve the problem" in a lesson open here, beside the lesson, instead of
+   sending the learner to Practice (owner: "everything is rerouting there"). It runs Python in the browser with the same
+   runner and the same judge as Practice (runPy, prJudge), keeps the same draft and solved keys, and offers
+   "Step through in Practice" for the line-by-line debugger, which needs the full workspace.
+
+   tryOpen({title, code})        free code: Run shows the output
+   tryOpen({prob:id})            a practice problem: Run checks the examples, Submit every test
+   tryClose()                    closes it; it also closes when the learner leaves the page */
+const ty = { open:false, prob:null, title:'', code:'', from:null, busy:false, res:null, out:null };
+function tyEl(){
+  let el = document.getElementById('tryit');
+  if(el) return el;
+  el = document.createElement('aside');
+  el.id = 'tryit'; el.className = 'tryit'; el.hidden = true;
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-labelledby', 'ty-t');
+  document.body.appendChild(el);
+  return el;
+}
+function tryOpen(o){
+  const p = o.prob ? PROB_BY_ID[o.prob] : null;
+  if(o.prob && !p) return;
+  if(lang==='java' && !p && !o.py){ prOpenCode(o.code || '', o.title || 'Lesson code', o.sel); return; }   /* Java runs in Practice until the Java runner is on */
+  ty.from = document.activeElement;
+  ty.prob = p; ty.title = p ? p.title : (o.title || 'Try it'); ty.res = null; ty.out = null;
+  ty.code = p ? (store.get(draftKey(p.id)) || p.starter) : (o.code || '');
+  ty.sel = o.sel || null;
+  ty.open = true;
+  const el = tyEl(); el.hidden = false; document.body.classList.add('tryit-open');
+  tyRender();
+  loadSkulpt().catch(()=>{});
+  requestAnimationFrame(()=>{ el.classList.add('in'); const c = $('#ty-code'); if(c) c.focus({preventScroll:true}); });
+}
+function tryClose(){
+  if(!ty.open) return;
+  ty.open = false;
+  const el = tyEl(); el.classList.remove('in'); el.hidden = true; el.innerHTML = '';
+  document.body.classList.remove('tryit-open');
+  if(ty.from && document.contains(ty.from)) ty.from.focus({preventScroll:true});
+}
+const TY_ICON = {
+  x:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  play:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+  step:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+};
+function tyRender(){
+  const el = tyEl(), p = ty.prob;
+  const story = p ? p.story.split(/\n\n+/).map(x=> `<p>${esc(x)}</p>`).join('') : '';
+  const ex = p ? p.tests.slice(0, 2).map((x, k)=> `<div class="ty-ex"><span class="ty-exh">Example ${k + 1}</span><pre>${esc(exIn(p, x))}</pre><span class="ty-exh">${isOutProb(p) ? 'Prints' : 'Returns'}</span><pre>${esc(exOut(p, x))}</pre></div>`).join('') : '';
+  el.innerHTML = `<div class="ty-in">
+    <header class="ty-h"><div class="ty-ht"><span class="ty-kick">${p ? `Practice it · <span class="lvl lvl-${p.level.toLowerCase()}">${p.level}</span>${isSolved(p.id) ? ' · <span class="ty-done">Solved</span>' : ''}` : 'Try it'}</span><h2 id="ty-t">${esc(ty.title)}</h2></div>
+      <button type="button" class="ty-x" id="ty-close" aria-label="Close the side editor" title="Close (Esc)">${TY_ICON.x}</button></header>
+    <div class="ty-body">
+      ${p ? `<div class="ty-story">${story}</div><div class="ty-exs">${ex}</div>` : `<p class="ty-note">Change anything and press Run. This copy is yours: the lesson stays as it is.</p>`}
+      <div class="ty-ed"><pre class="ty-gut" id="ty-gut" aria-hidden="true"></pre><textarea id="ty-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your Python code">${esc(ty.code)}</textarea></div>
+      <div class="ty-acts">
+        ${p ? `<button type="button" class="btn" id="ty-run">${TY_ICON.play}Run examples</button><button type="button" class="btn primary" id="ty-submit">Submit</button>`
+            : `<button type="button" class="btn primary" id="ty-run">${TY_ICON.play}Run</button>`}
+        <span class="ty-st" id="ty-st" role="status" aria-live="polite"></span>
+        <span class="spacer"></span>
+        <button type="button" class="link-btn" id="ty-full">Step through in Practice ${TY_ICON.step}</button>
+      </div>
+      <div class="ty-res" id="ty-res"></div>
+    </div></div>`;
+  const ta = $('#ty-code');
+  const gut = ()=>{ $('#ty-gut').textContent = Array.from({length: ta.value.split('\n').length}, (_, i)=> i + 1).join('\n'); };
+  gut();
+  ta.addEventListener('input', ()=>{ ty.code = ta.value; gut(); if(p) store.set(draftKey(p.id), ta.value); });
+  ta.addEventListener('scroll', ()=>{ $('#ty-gut').scrollTop = ta.scrollTop; });
+  ta.addEventListener('keydown', e=>{
+    if(e.key==='Tab' && !e.shiftKey){ e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
+    if(e.key==='Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); p ? tyJudge('run') : tyRun(); }
+  });
+  $('#ty-close').onclick = tryClose;
+  $('#ty-run').onclick = ()=> p ? tyJudge('run') : tyRun();
+  const sb = $('#ty-submit'); if(sb) sb.onclick = ()=> tyJudge('submit');
+  $('#ty-full').onclick = ()=>{ const code = ty.code, sel = ty.sel, title = ty.title; tryClose(); if(p){ openProblem(p.id); } else { if(lang!=='py') setLang('py'); prOpenCode(code, title, sel); } };
+  tyPaintRes();
+}
+async function tyRun(){
+  if(ty.busy) return; ty.busy = true;
+  const st = $('#ty-st'); st.textContent = window.Sk ? 'Running…' : 'Loading the Python runner…';
+  try{ const r = await runPy(ty.code); ty.out = r; }
+  catch(e){ ty.out = {out:'', error: e.message || String(e), errorType:'Error'}; }
+  ty.busy = false; if(!ty.open) return;
+  st.textContent = ''; tyPaintRes();
+}
+async function tyJudge(kind){
+  const p = ty.prob; if(!p || ty.busy) return; ty.busy = true;
+  const st = $('#ty-st'), btns = ['#ty-run', '#ty-submit'].map(s=> $(s));
+  btns.forEach(b=> b.disabled = true);
+  st.textContent = window.Sk ? (kind==='run' ? 'Running the examples…' : 'Checking every test…') : 'Loading the Python runner…';
+  let J = null;
+  try{ J = await prJudge(p, ty.code, kind); }catch(e){ st.textContent = e.message || String(e); }
+  ty.busy = false; if(!ty.open) return;
+  btns.forEach(b=> b.disabled = false);
+  if(!J) return;
+  const pass = J.items.filter(x=> x.ok).length;
+  ty.res = {kind, idx:J.idx, items:J.items, pass, total:J.idx.length};
+  st.textContent = '';
+  if(kind==='submit' && pass===p.tests.length && J.items.length===p.tests.length && !isSolved(p.id)){
+    store.set(solvedKey(p.id), '1'); toast('Solved: ' + p.title);
+    if(typeof Auth!=='undefined' && Auth.save) Auth.save();
+    document.dispatchEvent(new CustomEvent('lr:solved', {detail:{kind:'py', id:p.id}}));
+    const k = $('.ty-kick'); if(k && !k.querySelector('.ty-done')) k.insertAdjacentHTML('beforeend', ' · <span class="ty-done">Solved</span>');
+  }
+  tyPaintRes();
+}
+function tyPaintRes(){
+  const box = $('#ty-res'); if(!box) return;
+  const p = ty.prob;
+  if(!p){
+    const r = ty.out;
+    if(!r){ box.innerHTML = ''; return; }
+    const err = r.error ? `<div class="t-got">${esc(r.errorType + ': ' + r.error.replace(/^\w+:\s*/, ''))}${r.line ? ` (line ${r.line})` : ''}</div><div class="t-help">${esc(explainError(r.errorType, r.error, ty.code) || '')}</div>` : '';
+    box.innerHTML = `<div class="ty-outh">Output</div><pre class="ty-out">${esc(r.out || (r.error ? '' : '(nothing printed)'))}</pre>${err}`;
+    return;
+  }
+  const R = ty.res;
+  if(!R){ box.innerHTML = ''; return; }
+  const all = R.pass===R.total;
+  box.innerHTML = `<div class="con-head ${all ? 'ok' : 'bad'}"><b>${R.kind==='submit' ? (all ? 'Accepted' : 'Not accepted yet') : (all ? 'The examples pass' : 'Not right yet')}</b><span>${R.pass} of ${R.total} ${R.kind==='submit' ? 'tests' : 'examples'} passed</span></div>
+    ${all && R.kind==='submit' ? `<div class="win-box"><b>Solved.</b> Carry on with the lesson, or step through your code in Practice to watch it work.</div>` : ''}
+    <ul class="tests">${R.items.map((r, j)=> testItem(p, p.tests[R.idx[j]], r, R.idx[j])).join('')}</ul>
+    ${all && R.kind==='run' ? `<p class="dbg-tip">Now press <b>Submit</b> to check the tests that are not shown too.</p>` : ''}`;
+}
+/* Escape closes it wherever focus is; leaving the page closes it */
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && ty.open && !e.defaultPrevented){ e.preventDefault(); tryClose(); } });
+window.addEventListener('popstate', ()=> tryClose());
 
 /* 11-boot.js: Language switching and start-up. */
 /* ---------------- language ---------------- */
@@ -17360,7 +17662,7 @@ mlplat: {
 /* 16-router.js: every page has its own address, so the browser's Back button works and a link can be shared.
      #/                          home
      #/learn/py                  the Python course map      #/learn/py/<lesson id>    one lesson
-     #/practice/py               the problem list           #/practice/py/<id>        one problem
+     #/practice                  every subject's practice   #/practice/py             the Python problem list           #/practice/py/<id>        one problem
      #/practice/py/editor        the free editor
      #/system-design/concepts    the concepts list          #/system-design/problems  the interview problems
      #/system-design/<id>        one concept or problem    #/system-design/evolution  one server to millions
@@ -17372,6 +17674,7 @@ function routeNow(){
   if(PAGES[mode]) return '#/' + mode + (PAGES[mode].route ? PAGES[mode].route() : '');
   if(mode==='lesson') return '#/learn/' + lang + (co.view==='lesson' && co.id ? '/' + co.id : '');
   if(mode==='practice'){
+    if(pr.view==='hub') return '#/practice';
     if(pr.view==='list') return '#/practice/' + lang;
     if(pr.view==='play') return '#/practice/' + lang + '/editor';
     const s = curSel(); return '#/practice/' + lang + (s && s.kind==='problem' ? '/' + s.id : '');
@@ -17393,6 +17696,8 @@ function routeApply(h){
     if((m = h.match(/^#\/learn\/(py|java)(?:\/(.+))?$/))){
       if(lang!==m[1]) setLang(m[1]);
       if(m[2] && coFind(m[2])) coOpen(m[2]); else { co.view = 'map'; setMode('lesson'); }
+    } else if(/^#\/practice\/?$/.test(h)){
+      pr.view = 'hub'; if(mode!=='practice') setMode('practice'); else renderPractice();
     } else if((m = h.match(/^#\/practice\/(py|java)(?:\/(.+))?$/))){
       if(lang!==m[1]) setLang(m[1]);
       if(m[2] && PROB_BY_ID[m[2]]) openProblem(m[2]);
@@ -20337,7 +20642,7 @@ function renderDrills(){
   drStop();
   const S = drStats();
   const tile = (k, meta)=> `<button type="button" class="dr-mode" data-mode="${k}"><span class="dr-mk">${esc(DRILL_MODES[k].name)}</span><span class="dr-ml">${esc(DRILL_MODES[k].line)}</span><span class="dr-mm">${meta}</span></button>`;
-  box.innerHTML = `<div class="dr-in"><header class="dr-top"><p class="al-eye">Practice</p><h1>Drills</h1>
+  box.innerHTML = `<div class="dr-in"><a class="ph-back" href="#/interview" data-ph-hub><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Interview</a><header class="dr-top"><p class="al-eye">Interview</p><h1>Drills</h1>
     <p class="al-lede">Short exercises that take a minute each: read code and predict it, find a bug, put lines in order, size a system. Code answers are checked by running them in your browser.</p>
     <div class="dr-stats">${S.total ? `<span><b>${S.right}</b> of ${S.total} answered right</span><span><b>${S.days}</b> day${S.days===1 ? '' : 's'} practised</span>` : '<span>Nothing answered yet. The daily challenge is a good first one.</span>'}${S.due ? `<span><b>${S.due}</b> due for revision</span>` : ''}</div></header>
     <section class="dr-modes" aria-label="Modes">
@@ -20348,20 +20653,14 @@ function renderDrills(){
       ${tile('arch', esc(DRILL_MODES.arch.est))}
       ${tile('code', esc(DRILL_MODES.code.est))}
     </section>
-    <section class="dr-more"><h2>Other ways to practise</h2><ol class="al-idx">
+    <section class="dr-more"><h2>Against the clock</h2><ol class="al-idx">
       <li><button type="button" class="al-row" id="dr-interview"><span class="al-no">IM</span><span class="al-tt"><b>Interview mode</b><span>A medium or hard problem you have not solved, 30 minutes on the clock, hints locked until halfway.</span></span><code>30 min</code><span></span></button></li>
-      <li><button type="button" class="al-row" id="dr-guided"><span class="al-no">GD</span><span class="al-tt"><b>Guided problems</b><span>Easy problems with hints one at a time and a solution you can step through.</span></span><code>Easy</code><span></span></button></li>
-      <li><button type="button" class="al-row" id="dr-deep"><span class="al-no">DP</span><span class="al-tt"><b>Deep work</b><span>The hard problems, for a longer session.</span></span><code>Hard</code><span></span></button></li>
-      <li><button type="button" class="al-row" id="dr-algos"><span class="al-no">DS</span><span class="al-tt"><b>Data structures and algorithms</b><span>Lessons with live simulations in Python and Java, and the algorithm playground.</span></span><code>DSA</code><span></span></button></li>
     </ol></section>
     <section class="dr-more"><h2>Every drill</h2><div class="dr-all">${Object.entries(DRILL_TYPES).map(([k, T])=>{ const ds = DRILLS.filter(d=> d.type===k);
       return `<div class="dr-type"><h3>${esc(T.name)}</h3><ul>${ds.map(d=>{ const s = drSaved(d.id); return `<li><button type="button" class="dr-one" data-one="${d.id}"><span class="dr-st ${s ? (s.ok ? 'ok' : 'bad') : ''}" aria-label="${s ? (s.ok ? 'Last answer right' : 'Last answer wrong') : 'Not tried'}"></span>${esc(drTitle(d))}</button></li>`; }).join('')}</ul></div>`; }).join('')}</div></section></div>`;
   box.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=> drStart(b.dataset.mode));
   box.querySelectorAll('[data-one]').forEach(b=> b.onclick = ()=> drStart(null, [b.dataset.one]));
   $('#dr-interview').onclick = ()=> interviewStart();
-  $('#dr-guided').onclick = ()=>{ pr.filter = {level:'Easy', status:'todo'}; pr.view = 'list'; setMode('practice'); };
-  $('#dr-deep').onclick = ()=>{ pr.filter = {level:'Hard', status:'all'}; pr.view = 'list'; setMode('practice'); };
-  $('#dr-algos').onclick = ()=> dsGo('learn');
 }
 function drTitle(d){
   if(d.goal) return d.goal.split(/(?<=\.)\s/)[0].replace(/\.$/, '');
@@ -20606,13 +20905,13 @@ function ivPaint(){
 }
 
 PAGES.drills = {
-  el:'#drills', tab:'practice',
+  el:'#drills', tab:'interview',
   render: renderDrills,
   stop: drStop,
   home(){ drStop(); dr.view = 'hub'; dr.queue = []; renderDrills(); routeSync(); },
   route: ()=> dr.view==='run' && dr.mode ? '/' + dr.mode : '',
   open(rest){ if(rest && DRILL_MODES[rest]){ if(!(dr.view==='run' && dr.mode===rest)) drStart(rest); } else if(rest && DRILL_BY_ID[rest]) drStart(null, [rest]); else if(dr.view!=='hub'){ dr.view = 'hub'; renderDrills(); } },
-  search(add){ add('Drills', 'Practice · predict, debug, arrange, estimate', ()=>{ dr.view = 'hub'; setMode('drills'); }); Object.entries(DRILL_MODES).forEach(([k, M])=> add(M.name, 'Drills · ' + M.line.split('.')[0], ()=> drStart(k))); add('Interview mode', 'Practice · a timed problem', ()=> interviewStart()); },
+  search(add){ add('Drills', 'Interview · predict, debug, arrange, estimate', ()=>{ dr.view = 'hub'; setMode('drills'); }); Object.entries(DRILL_MODES).forEach(([k, M])=> add(M.name, 'Drills · ' + M.line.split('.')[0], ()=> drStart(k))); add('Interview mode', 'Interview · a timed problem', ()=> interviewStart()); },
 };
 window.LR_DRILLS = { DRILLS, rand: rigRand, DRILL_MODES, truth: drTruth, fixed: drFixed, run: drRun, state: dr, start: drStart };
 
@@ -23083,7 +23382,7 @@ $('#ws-focus').onclick = ()=> wsSetFocus(!ws.focus);
 $('#ws-keys').onclick = ()=> wsKeys(true);
 
 /* the editor redraws through renderPractice; leaving the page ends focus mode */
-{ const draw = renderPractice; renderPractice = function(){ const r = draw.apply(this, arguments); if(pr.view==='list' && ws.focus) wsSetFocus(false); else wsSync(); return r; }; }
+{ const draw = renderPractice; renderPractice = function(){ const r = draw.apply(this, arguments); if((pr.view==='list' || pr.view==='hub') && ws.focus) wsSetFocus(false); else wsSync(); return r; }; }
 { const go = setMode; setMode = function(m){ if(m!=='practice' && ws.focus) wsSetFocus(false); return go.apply(this, arguments); }; }
 
 const WS_KEYS = [
@@ -36393,7 +36692,7 @@ function dsPlayer(host, o){
     else if(a==='full'){ const el = q('.ds-stage'); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen().catch(e=> console.warn('Full screen was refused:', e && e.message)); }
     else if(a==='code'){ if(o.compact) return; const hide = !dsCodeHidden(); store.set('lr.dsa.code', hide ? 'hide' : 'show'); const ws = q('.ds-ws'); ws.classList.toggle('noside', hide); const b = q('.ds-stage-top [data-a="code"]'); if(b) b.setAttribute('aria-pressed', !hide); if(!hide) P.code(), P.go(P.i, true); }
     else if(a==='focus'){ if(o.onFocus) o.onFocus(P); }
-    else if(a==='editor'){ P.stop(); if(lang!=='py') setLang('py'); prOpenCode(alProgram(A, P.I), 'Simulation: ' + A.title, {kind:'example', id:'algo-' + A.id}); }
+    else if(a==='editor'){ P.stop(); tryOpen({py:true, code:alProgram(A, P.I), title:'Simulation: ' + A.title, sel:{kind:'example', id:'algo-' + A.id}}); }
   };
   /* the prediction a lesson can ask at step j, worked out from the real run (the answer is what step j + 1 does) */
   P.predictAt = (j, only)=>{
@@ -36705,7 +37004,7 @@ const DS_CHAPTER = {
       <section class="ds-card"><span class="ds-kick">Your progress on this lesson</span>${dsProgressSay(L)}
         <div class="ds-links">${!DS_LABS[L.sims[0]] ? `<button type="button" class="btn sm" id="ds-toplay">${DS_ICON.flask}Experiment in the playground</button>` : ''}${rel.map(x=> `<button type="button" class="btn sm" data-les="${x}">Review: ${esc(DS_LES[x].title)}</button>`).join('')}${after.slice(0, 2).map(x=> `<button type="button" class="btn sm" data-les="${x}">Builds on this: ${esc(DS_LES[x].title)}</button>`).join('')}</div></section></div>`;
     el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les, 'story'));
-    el.querySelectorAll('[data-pprob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.pprob));
+    el.querySelectorAll('[data-pprob]').forEach(b=> b.onclick = ()=> tryOpen({prob:b.dataset.pprob}));
     el.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=>{ ds.tab = '150'; iv.id = b.dataset.prob; ds.id = null; renderDsa(); routeSync(); scrollTo(0, 0); });
     const tp = el.querySelector('#ds-toplay'); if(tp) tp.onclick = ()=>{ ds.tab = 'play'; if(typeof dsp!=='undefined'){ dsp.sim = L.sims[0]; dsp.mode = 'one'; } ds.id = null; renderDsa(); routeSync(); scrollTo(0, 0); };
   },
@@ -39286,7 +39585,8 @@ function iqHead(){
   const T = iqTopic(), n = T.q.length;
   return `<header class="cx-h iq-h"><p class="al-eye">Interview</p><h1>${esc(T.title)} interview questions</h1>
     <p>${n} questions from junior to senior level. Answer each one in your own words first, then compare. Every answer links to the part of this site that shows the idea running.</p></header>
-    ${iqMeta(iq.topic).mock===false ? '' : `<div class="seg-tabs sm iq-sw" role="tablist" aria-label="How to practise"><button type="button" role="tab" data-iqv="list" aria-selected="${iq.view!=='mock'}">Questions</button><button type="button" role="tab" data-iqv="mock" aria-selected="${iq.view==='mock'}">Mock interview</button></div>`}`;
+    ${iqMeta(iq.topic).mock===false ? '' : `<div class="seg-tabs sm iq-sw" role="tablist" aria-label="How to practise"><button type="button" role="tab" data-iqv="list" aria-selected="${iq.view!=='mock'}">Questions</button><button type="button" role="tab" data-iqv="mock" aria-selected="${iq.view==='mock'}">Mock interview</button></div>`}
+    <a class="iq-drills" href="#/drills" data-ph-hub><b>Drills</b><span>Predict, debug, arrange, estimate. A minute each, and a timed problem when you want the clock.</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>`;
 }
 function iqWireHead(v){ v.querySelectorAll('[data-iqv]').forEach(b=> b.onclick = ()=> iqGoTopic(iq.topic, b.dataset.iqv)); }
 
@@ -39368,7 +39668,7 @@ function iqRenderQ(v, Q){
   $('#iq-prev').onclick = ()=>{ if(prev) iqOpen(prev); };
   $('#iq-next').onclick = ()=>{ if(next){ if(iq.round) iq.round.at = at + 1; iqOpen(next); } else if(iq.round) iqEndRound(); };
   const sh = $('#iq-show'); if(sh) sh.onclick = ()=>{ iq.open[Q.id] = true; renderInterview(); const r = $('.iq-reveal'); if(r) r.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'}); };
-  const run = $('#iq-run'); if(run) run.onclick = Q.ds ? ()=> sqlTryCode(Q.ds, Q.code) : Q.engine ? ()=> nqTryCode(Q.engine, Q.code) : ()=>{ if(lang!=='py') setLang('py'); prOpenCode(Q.code.replace(/^\n+/, ''), 'Interview: ' + Q.area); };
+  const run = $('#iq-run'); if(run) run.onclick = Q.ds ? ()=> sqlTryCode(Q.ds, Q.code) : Q.engine ? ()=> nqTryCode(Q.engine, Q.code) : ()=> tryOpen({py:true, code:Q.code.replace(/^\n+/, ''), title:'Interview: ' + Q.area});
   $('#iq-fb').onclick = ()=> iqCheck(Q);
   v.querySelectorAll('[data-pt]').forEach(b=> b.onclick = ()=>{ const i = +b.dataset.pt; const on = b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed', on);
     iqSet(IQ_ANS, Q.id, a=>{ const t = new Set(a.ticks || []); on ? t.add(i) : t.delete(i); a.ticks = [...t].sort((x, y)=> x - y); return a; }); });

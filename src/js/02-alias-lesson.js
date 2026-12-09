@@ -209,9 +209,9 @@ function renderCode(){
   let h = `<pre class="code" aria-label="${esc(C.name)} code">` + rows.map((r,i)=>
     `<div class="ln${r.dim?' dim':''}${r.active?' active':''}${r.edited && st.edited===1?' flash':''}"${r.active?' aria-current="true"':''}><span class="n">${i+1}</span><span>${hl(r.t)||' '}</span>${r.edited?'<span class="edited">edited</span>':'<span></span>'}</div>`).join('') + `</pre>`;
   if(st.mode==='both') h += `<p class="vnote">Run 1 used <code>${esc(C.code.alias[1])}</code> on line ${displayLine(1)}. Run 2, shown above, used the copy.</p>`;
-  h += `<div class="runlink"><span>Change a value and watch what happens.</span><button class="btn" id="to-practice">Step through this code in Practice →</button></div>`;
+  h += `<div class="runlink"><span>Change a value and watch what happens.</span><button class="btn" id="to-practice">Try this code</button></div>`;
   $('#v-code').innerHTML = h;
-  $('#to-practice').onclick = ()=>{ const src = C.wrapBefore.concat(C.code[mode].map(t=>ind+t), C.wrapAfter).join('\n') + '\n'; prOpenCode(src, 'Lesson: Why did both lists change?'); };
+  $('#to-practice').onclick = ()=>{ const src = C.wrapBefore.concat(C.code[mode].map(t=>ind+t), C.wrapAfter).join('\n') + '\n'; tryOpen({code:src, title:'Lesson: Why did both lists change?'}); };
 
   const ps = C.pseudo[mode];
   $('#v-pseudo').innerHTML = `<ol class="pseudo">` + ps.map((t,i)=>`<li class="${i===st.pseudo?'active':''}">${esc(t)}</li>`).join('') + `</ol>` +

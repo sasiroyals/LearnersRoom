@@ -82,7 +82,8 @@ function iqHead(){
   const T = iqTopic(), n = T.q.length;
   return `<header class="cx-h iq-h"><p class="al-eye">Interview</p><h1>${esc(T.title)} interview questions</h1>
     <p>${n} questions from junior to senior level. Answer each one in your own words first, then compare. Every answer links to the part of this site that shows the idea running.</p></header>
-    ${iqMeta(iq.topic).mock===false ? '' : `<div class="seg-tabs sm iq-sw" role="tablist" aria-label="How to practise"><button type="button" role="tab" data-iqv="list" aria-selected="${iq.view!=='mock'}">Questions</button><button type="button" role="tab" data-iqv="mock" aria-selected="${iq.view==='mock'}">Mock interview</button></div>`}`;
+    ${iqMeta(iq.topic).mock===false ? '' : `<div class="seg-tabs sm iq-sw" role="tablist" aria-label="How to practise"><button type="button" role="tab" data-iqv="list" aria-selected="${iq.view!=='mock'}">Questions</button><button type="button" role="tab" data-iqv="mock" aria-selected="${iq.view==='mock'}">Mock interview</button></div>`}
+    <a class="iq-drills" href="#/drills" data-ph-hub><b>Drills</b><span>Predict, debug, arrange, estimate. A minute each, and a timed problem when you want the clock.</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>`;
 }
 function iqWireHead(v){ v.querySelectorAll('[data-iqv]').forEach(b=> b.onclick = ()=> iqGoTopic(iq.topic, b.dataset.iqv)); }
 
@@ -164,7 +165,7 @@ function iqRenderQ(v, Q){
   $('#iq-prev').onclick = ()=>{ if(prev) iqOpen(prev); };
   $('#iq-next').onclick = ()=>{ if(next){ if(iq.round) iq.round.at = at + 1; iqOpen(next); } else if(iq.round) iqEndRound(); };
   const sh = $('#iq-show'); if(sh) sh.onclick = ()=>{ iq.open[Q.id] = true; renderInterview(); const r = $('.iq-reveal'); if(r) r.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'}); };
-  const run = $('#iq-run'); if(run) run.onclick = Q.ds ? ()=> sqlTryCode(Q.ds, Q.code) : Q.engine ? ()=> nqTryCode(Q.engine, Q.code) : ()=>{ if(lang!=='py') setLang('py'); prOpenCode(Q.code.replace(/^\n+/, ''), 'Interview: ' + Q.area); };
+  const run = $('#iq-run'); if(run) run.onclick = Q.ds ? ()=> sqlTryCode(Q.ds, Q.code) : Q.engine ? ()=> nqTryCode(Q.engine, Q.code) : ()=> tryOpen({py:true, code:Q.code.replace(/^\n+/, ''), title:'Interview: ' + Q.area});
   $('#iq-fb').onclick = ()=> iqCheck(Q);
   v.querySelectorAll('[data-pt]').forEach(b=> b.onclick = ()=>{ const i = +b.dataset.pt; const on = b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed', on);
     iqSet(IQ_ANS, Q.id, a=>{ const t = new Set(a.ticks || []); on ? t.add(i) : t.delete(i); a.ticks = [...t].sort((x, y)=> x - y); return a; }); });

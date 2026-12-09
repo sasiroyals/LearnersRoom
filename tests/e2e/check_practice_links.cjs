@@ -4,7 +4,7 @@
 // lesson to review (review = a course lesson id, or "dsa:<id>"); build.py refuses an id that names no lesson.
 //   1. every problem: the button names a real lesson, and clicking it opens exactly that lesson (course or DSA);
 //   2. every lesson that a problem reviews: its end (course) or its Takeaways (DSA) offers that problem, and the
-//      button opens it.
+//      button opens it in the side editor beside the lesson (Phase 2, owner: lessons stop rerouting to Practice).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -60,10 +60,14 @@ for (const f of fs.readdirSync(path.join(ROOT, 'content', 'problems')).filter(f 
     }, [rv, isDsa]);
     const want = ps.map(p => p.id).sort();
     if (JSON.stringify(offered.slice().sort()) !== JSON.stringify(want)) { bad.push(`${rv}: offers ${JSON.stringify(offered)}, wanted ${JSON.stringify(want)}`); continue; }
+    // owner (Phase 2): a lesson's problem opens in the side editor beside the lesson, not in Practice
+    const before = await page.evaluate(() => location.hash);
     const first = page.locator(`[data-pprob="${ps[0].id}"]`).first();
     await first.click();
-    const at = await page.evaluate(() => location.hash);
-    if (at !== '#/practice/py/' + ps[0].id) bad.push(`${rv}: "Solve the problem" went to ${at}, wanted #/practice/py/${ps[0].id}`);
+    const got = await page.evaluate(() => ({ at: location.hash, open: !!document.querySelector('#tryit:not([hidden])'), t: (document.querySelector('#ty-t') || {}).textContent, mode: document.body.dataset.mode }));
+    if (got.at !== before || !got.open || got.t !== ps[0].title) bad.push(`${rv}: "Solve it here" gave ${JSON.stringify(got)}, wanted the side editor with "${ps[0].title}" and the address to stay ${before}`);
+    await page.keyboard.press('Escape');
+    if (await page.locator('#tryit:not([hidden])').count()) bad.push(`${rv}: Escape did not close the side editor`);
   }
 
   if (errs.length) bad.push('page errors: ' + errs.slice(0, 3).join(' | '));

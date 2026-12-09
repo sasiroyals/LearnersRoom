@@ -1,7 +1,7 @@
 /* 16-router.js: every page has its own address, so the browser's Back button works and a link can be shared.
      #/                          home
      #/learn/py                  the Python course map      #/learn/py/<lesson id>    one lesson
-     #/practice/py               the problem list           #/practice/py/<id>        one problem
+     #/practice                  every subject's practice   #/practice/py             the Python problem list           #/practice/py/<id>        one problem
      #/practice/py/editor        the free editor
      #/system-design/concepts    the concepts list          #/system-design/problems  the interview problems
      #/system-design/<id>        one concept or problem    #/system-design/evolution  one server to millions
@@ -13,6 +13,7 @@ function routeNow(){
   if(PAGES[mode]) return '#/' + mode + (PAGES[mode].route ? PAGES[mode].route() : '');
   if(mode==='lesson') return '#/learn/' + lang + (co.view==='lesson' && co.id ? '/' + co.id : '');
   if(mode==='practice'){
+    if(pr.view==='hub') return '#/practice';
     if(pr.view==='list') return '#/practice/' + lang;
     if(pr.view==='play') return '#/practice/' + lang + '/editor';
     const s = curSel(); return '#/practice/' + lang + (s && s.kind==='problem' ? '/' + s.id : '');
@@ -34,6 +35,8 @@ function routeApply(h){
     if((m = h.match(/^#\/learn\/(py|java)(?:\/(.+))?$/))){
       if(lang!==m[1]) setLang(m[1]);
       if(m[2] && coFind(m[2])) coOpen(m[2]); else { co.view = 'map'; setMode('lesson'); }
+    } else if(/^#\/practice\/?$/.test(h)){
+      pr.view = 'hub'; if(mode!=='practice') setMode('practice'); else renderPractice();
     } else if((m = h.match(/^#\/practice\/(py|java)(?:\/(.+))?$/))){
       if(lang!==m[1]) setLang(m[1]);
       if(m[2] && PROB_BY_ID[m[2]]) openProblem(m[2]);
