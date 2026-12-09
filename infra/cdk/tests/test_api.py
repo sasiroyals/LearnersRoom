@@ -90,8 +90,14 @@ def test_unknown_route(api):
     assert call(api, "DELETE /v1/progress")[0] == 404
 
 
+# a fixed clock, 20 s into a minute, mid-morning UTC: the limits count per minute and per day, so a test on the real
+# clock can fail when it happens to run across a minute boundary (seen in CI on 2026-12-09)
+T0 = 1_800_000_020
+
 def test_one_learner_is_limited_per_minute_without_affecting_others(api, monkeypatch):
     # LR-SEC-005: 120 requests a minute per learner (the site needs a handful)
+    # the clock is held 20 s into a minute: on the real clock the loop could cross into the next minute and reset the count
+    monkeypatch.setattr(api.time, "time", lambda: T0)
     for _ in range(api.PER_MINUTE):
         assert call(api, "GET /v1/me", sub="busy")[0] == 200
     s, body = call(api, "GET /v1/me", sub="busy")
@@ -103,16 +109,15 @@ def test_items_written_are_capped_per_minute_and_per_day(api, monkeypatch):
     monkeypatch.setattr(api, "ITEMS_PER_MINUTE", 500)
     monkeypatch.setattr(api, "ITEMS_PER_DAY", 900)
     batch = {"set": {f"lr.notes.k{i}": "x" for i in range(300)}}
+    monkeypatch.setattr(api.time, "time", lambda: T0)
     assert call(api, "PUT /v1/progress", sub="w", body=batch)[0] == 200
     assert call(api, "PUT /v1/progress", sub="w", body=batch)[0] == 429          # 600 > 500 this minute
     assert call(api, "PUT /v1/progress", sub="w", body={"set": {"lr.notes.a": "1"}})[0] == 200
     assert call(api, "PUT /v1/progress", sub="other", body=batch)[0] == 200      # others are not affected
     # a new minute: the day's cap still holds
-    import time as _t
-    real = _t.time
-    monkeypatch.setattr(api.time, "time", lambda: real() + 61)
+    monkeypatch.setattr(api.time, "time", lambda: T0 + 61)
     assert call(api, "PUT /v1/progress", sub="w", body=batch)[0] == 200          # 601 today
-    monkeypatch.setattr(api.time, "time", lambda: real() + 122)
+    monkeypatch.setattr(api.time, "time", lambda: T0 + 122)
     assert call(api, "PUT /v1/progress", sub="w", body=batch)[0] == 429          # 901 > 900 today
 
 
