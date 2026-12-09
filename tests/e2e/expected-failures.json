@@ -1,6 +1,5 @@
 {
  "check_axe.cjs": "LR-A11Y-002 + LR-A11Y-003 + LR2-A11Y-001",
- "check_degenerate_designs.cjs": "LR-FUNC-002",
  "check_sweep_desktop.cjs": "LR2-VIS-001 + LR2-VIS-002 + LR2-VIS-004",
  "check_sweep_phone.cjs": "LR2-VIS-003",
  "check_two_learners.cjs": "LR-DATA-001"

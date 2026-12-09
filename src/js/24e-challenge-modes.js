@@ -119,14 +119,15 @@ function chIvKeep(){
 }
 
 /* ---------- guided mode: a path through the scenarios ---------- */
+const chSent = name => name.charAt(0).toLowerCase() + name.slice(1) + (/[?.!]$/.test(name) ? '' : '.');
 function chPath(C, E){
-  const scens = chScens(C), st = scens.map(s=>{ const cs = E ? E.checks.filter(c=> c.scen===s) : []; return {s, n:C.check.filter(c=> c.scen===s).length, ok:cs.filter(c=> c.pass).length, run:!!E}; });
+  const scens = chScens(C), st = scens.map(s=>{ const cs = E ? E.checks.filter(c=> c.scen===s) : []; return {s, n:chChecks(C).filter(c=> c.scen===s).length, ok:cs.filter(c=> c.pass).length, run:!!E}; });
   const cur = E ? st.findIndex(x=> x.ok < x.n) : 0;
   const steps = `<ol class="ch-path">${st.map((x, i)=> `<li class="${x.run ? (x.ok===x.n ? 'p-ok' : 'p-no') : ''}${i===cur ? ' p-cur' : ''}"><span class="ch-pi">${x.run && x.ok===x.n ? CH_TICK : i + 1}</span><span>${esc(CH_SCEN[x.s].name)}<em class="tnum">${x.run ? `${x.ok}/${x.n}` : `${x.n} test${x.n > 1 ? 's' : ''}`}</em></span></li>`).join('')}</ol>`;
-  if(!E) return `<div class="ch-guide">${steps}<p><b>Start with ${esc(CH_SCEN[scens[0]].name.toLowerCase())}.</b> ${esc(CH_SCEN[scens[0]].line(C.traffic))} Build until you think it holds, then run the tests.</p></div>`;
+  if(!E) return `<div class="ch-guide">${steps}<p><b>Start with “${esc(CH_SCEN[scens[0]].name)}”</b> ${esc(CH_SCEN[scens[0]].line(C.traffic))} Build until you think it holds, then run the tests.</p></div>`;
   if(cur < 0) return `<div class="ch-guide">${steps}<p><b>Every scenario passes.</b> Compare with the reference to see another way, or try it in Interview mode.</p></div>`;
   const c = E.checks.find(x=> x.scen===st[cur].s && !x.pass), k = chP(C.id).hints || 0;
-  return `<div class="ch-guide">${steps}<p><b>Next: ${esc(CH_SCEN[c.scen].name.toLowerCase())}.</b> “${esc(c.label)}” measured <span class="tnum">${esc(chFmt(c.metric, c.measured))}</span> and needs ${esc(chFmtTarget(c))}. ${esc(c.fix)}</p>
+  return `<div class="ch-guide">${steps}<p><b>Next: ${esc(chSent(CH_SCEN[c.scen].name))}</b> “${esc(c.label)}” measured <span class="tnum">${esc(chFmt(c.metric, c.measured))}</span> and needs ${esc(chFmtTarget(c))}. ${esc(c.fix)}</p>
     <span class="ch-tlb"><button type="button" class="ch-tl-b" data-play="${c.scen}">Watch this run on your canvas</button>${k < C.hints.length ? `<button type="button" class="ch-tl-b" id="ch-ghint">Still stuck? Hint ${k + 1} of ${C.hints.length}</button>` : ''}</span></div>`;
 }
 function chGuideBind(){

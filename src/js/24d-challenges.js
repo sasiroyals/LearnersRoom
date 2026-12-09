@@ -203,7 +203,7 @@ function chBrief(tab){
       <p class="ch-store"><b>Storage.</b> ${esc(T.storage)}</p>${chShape(T)}`;
   }
   if(tab==='tests'){
-    const by = chScens(C).map(s=> ({s, S:CH_SCEN[s], cs:C.check.filter(c=> c.scen===s)}));
+    const by = chScens(C).map(s=> ({s, S:CH_SCEN[s], cs:chChecks(C).filter(c=> c.scen===s)}));
     return `<p class="bd-muted">Your design is run through ${by.length} scenario${by.length > 1 ? 's' : ''}, one second at a time. Each test reads a number from that run and compares it with the target.</p>
       <ol class="ch-scl">${by.map(g=> `<li><b>${esc(g.S.name)}</b><span>${esc(g.S.line(T))}</span><ul>${g.cs.map(c=> `<li>${esc(c.label)} <em class="tnum">${esc(chFmtTarget(c))}</em></li>`).join('')}</ul></li>`).join('')}</ol>
       <p class="ch-lim"><b>What the simulator leaves out.</b> ${esc(C.limits)} ${esc(CH_UNSUPPORTED.region)}</p>`;
@@ -251,13 +251,13 @@ function chResHtml(){
   const C = bd.ch, p = chP(C.id), R = bd.chRes;
   if(bd.chBusy){ const b = bd.chBusy; return `<div class="ch-busy"><b>Running ${esc(b.name)}</b><span class="tnum">scenario ${b.i + 1} of ${b.n}</span><i style="--w:${Math.round(100*b.i/b.n)}%"></i></div>`; }
   const guide = bd.chMode!=='interview' ? chPath(C, R && R.E) : '';
-  if(bd.chMode==='interview' && !chP(C.id).iv && !bd.chIvRep) return `<p class="bd-muted">Start the clock above to begin. ${C.check.length} tests in ${chScens(C).length} scenarios will run on your final design.</p>`;
-  if(!R) return `${guide}<p class="bd-muted">${C.check.length} tests in ${chScens(C).length} scenarios. Open “How it is tested” in the brief to see each one.${p.runs ? ` Your best so far: ${p.best} of ${p.total} tests${p.solved ? ', all passing' : ''}.` : ''}</p>
-    <ul class="ch-cl">${C.check.map(c=> `<li class="c-wait"><span class="ch-ci" aria-hidden="true"></span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · needs ${esc(chFmtTarget(c))}</em></span></li>`).join('')}</ul>${chHow()}`;
+  if(bd.chMode==='interview' && !chP(C.id).iv && !bd.chIvRep) return `<p class="bd-muted">Start the clock above to begin. ${chChecks(C).length} tests in ${chScens(C).length} scenarios will run on your final design.</p>`;
+  if(!R) return `${guide}<p class="bd-muted">${chChecks(C).length} tests in ${chScens(C).length} scenarios. Open “How it is tested” in the brief to see each one.${p.runs ? ` Your best so far: ${p.best} of ${p.total} tests${p.solved ? ', all passing' : ''}.` : ''}</p>
+    <ul class="ch-cl">${chChecks(C).map(c=> `<li class="c-wait"><span class="ch-ci" aria-hidden="true"></span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · needs ${esc(chFmtTarget(c))}</em></span></li>`).join('')}</ul>${chHow()}`;
   const E = R.E;
-  return `${chIvReport()}${guide}<p class="ch-sum ${E.ok ? 'ok' : 'no'}"><b class="tnum">${E.passed} of ${E.total}</b> tests pass${E.ok ? '. Your design meets every requirement the simulator checks.' : '.'}</p>
+  return `${chIvReport()}${guide}<p class="ch-sum ${E.ok ? 'ok' : 'no'}"><b class="tnum">${E.passed} of ${E.total}</b> tests pass${E.ok ? '. Your design meets every requirement the simulator checks.' : E.broken ? '. Your design does not work yet at light traffic, so speed, availability and cost are not judged. Fix the first failing test.' : '.'}</p>
     <p class="ch-stale" id="ch-stale" hidden>Your design has changed since this run. Run the tests again to check it.</p>
-    <ul class="ch-cl">${E.checks.map((c, i)=> `<li class="${c.pass ? 'c-ok' : 'c-no'}"><span class="ch-ci">${c.pass ? CH_TICK : CH_CROSS}</span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · measured <span class="tnum">${esc(chFmt(c.metric, c.measured))}</span>, needs ${esc(chFmtTarget(c))}</em>${c.pass ? '' : `<span class="ch-fix">${esc(c.fix)}</span>`}
+    <ul class="ch-cl">${E.checks.map((c, i)=> `<li class="${c.pass ? 'c-ok' : c.blocked ? 'c-wait' : 'c-no'}"><span class="ch-ci"${c.blocked ? ' aria-hidden="true"' : ''}>${c.pass ? CH_TICK : c.blocked ? '' : CH_CROSS}</span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · ${c.blocked ? `not judged yet: your design must work first (needs ${esc(chFmtTarget(c))})` : `measured <span class="tnum">${esc(chFmt(c.metric, c.measured))}</span>, needs ${esc(chFmtTarget(c))}`}</em>${c.pass || c.blocked ? '' : `<span class="ch-fix">${esc(c.fix)}</span>`}
       <span class="ch-tlb"><button type="button" class="ch-tl-b" data-play="${c.scen}">Watch it on your canvas</button><button type="button" class="ch-tl-b" data-tl="${i}" aria-expanded="false">Show the chart</button></span><span class="ch-tl" id="ch-tl-${i}" hidden></span></span></li>`).join('')}</ul>
     <div class="ch-assess"><h4>Assessment</h4><ul>${chAssess(C, E, R.D).map(t=> `<li>${t}</li>`).join('')}</ul></div>${chHow()}`;
 }
