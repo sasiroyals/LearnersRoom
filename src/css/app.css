@@ -1631,6 +1631,10 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .sd-score{margin-top:6px!important;color:var(--good)!important;font-weight:500}
 .sd-q{margin-left:auto;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--val-bg);color:var(--ink);font:500 11px var(--f-mono);flex:none}
 .sd-talk{display:none}
+.sd-held{margin:8px 0 0!important;padding:6px 10px;border:1.5px dashed var(--val-stroke);border-radius:8px;background:var(--surface);font:500 13px/1.5 var(--f-mono)!important;color:var(--ink-2)}
+.sd-held.fresh{background:var(--val-bg);border-style:solid;color:var(--ink)}
+.sd-held b{display:block;font:500 12px var(--f-body);color:var(--muted)}
+.sd-held span{display:block;overflow-wrap:anywhere}
 @media (max-width:640px){.sd-words div{grid-template-columns:1fr;gap:0}.sd-bubble{display:none!important}
   .sd-talk{display:block;margin-top:8px!important;padding:8px 12px;border:1.5px solid var(--ref);border-radius:12px;font-size:15px!important}
   .sd-talk b{display:block;font:500 12px var(--f-body);color:var(--ref)}}
