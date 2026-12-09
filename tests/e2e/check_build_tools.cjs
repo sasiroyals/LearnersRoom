@@ -26,7 +26,7 @@ const path = require('path');
 
   /* library */
   const cats = await page.$$eval('.bd-pal-g h3', hs => hs.map(h => h.textContent));
-  if (cats.join() !== 'Networking,Compute,Caching,Storage,Messaging,Security,Reliability,Observability,Outside services') bad.push('library groups: ' + cats);
+  if (cats.join() !== 'Networking,Compute,Caching,Storage,Messaging,Security,Reliability,Observability,Outside services,AI') bad.push('library groups: ' + cats);
   await page.fill('#bd-pal-q', 'limit');
   let shown = await page.$$eval('.bd-part:not([hidden])', bs => bs.map(b => b.dataset.add));
   if (!shown.includes('ratelimit') || shown.length > 3) bad.push('searching "limit" shows ' + shown);

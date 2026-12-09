@@ -18,6 +18,7 @@ GitHub Pages with no server and nothing to install for students.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import tomllib
@@ -544,9 +545,12 @@ def build() -> str:
     return page
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Build Learners Room into one static page (index.html).")
+    ap.add_argument("--check", action="store_true", help="fail if index.html is out of date instead of writing it")
+    args = ap.parse_args(argv)
     page = build()
-    if "--check" in sys.argv:
+    if args.check:
         if not OUT.exists() or OUT.read_text() != page:
             raise SystemExit("index.html is out of date: run  python build.py  and commit the result")
         print("index.html is up to date")
