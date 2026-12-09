@@ -17,7 +17,7 @@
      util:<kind> (peak utilisation of the busiest part of that kind, 1 = 100%), depth_max, drain_s
      (seconds the backlog left at the end would take to clear), writes_stored (share of user writes that reach
      a database or object storage), writes_queued (share of user writes that pass through a queue or log),
-     reads_cached (share of user reads answered by a cache or CDN), guarded (share of traffic reaching app or
+     reads_cached (share of user reads answered by a cache, CDN or semantic cache), guarded (share of traffic reaching app or
      web servers that passed a rate limiter), telemetry (share of busy compute parts that report to a metrics
      collector), reach:<kind> (requests a second arriving at parts of that kind), stream_lag (seconds the slowest
      stream processor's results can be behind: its window). */
@@ -95,7 +95,15 @@ function chMarkLost(R, M){ if(!R || !M) return; Object.entries(M.node).forEach((
 
 /* the RigModel input for one second of a challenge: the design, the traffic and the challenge's traffic shape
    (hot key share, write fan-out, scatter reads; see RigModel.solve) */
-function chSpec(D, T){ return {nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter, poll:T.poll, keys:T.keys, quota:T.quota,
+/* the facts a challenge fixes for AI parts: tokens in each prompt and answer, vectors stored, text a guardrail reads */
+function chAiFacts(n, T){
+  if(n.kind==='gpu' && (T.prompt || T.output || T.model)) return Object.assign({}, n, T.prompt ? {prompt:T.prompt} : {}, T.output ? {output:T.output} : {}, T.model ? {model:T.model} : {});
+  if(n.kind==='vector' && T.vectors) return Object.assign({}, n, {vectors:T.vectors});
+  if(n.kind==='guard' && T.tokens) return Object.assign({}, n, {tokens:T.tokens});
+  /* repeat: the share of prompts close enough to an earlier one for a semantic cache to answer (a fact of the traffic) */
+  if(n.kind==='semcache' && T.repeat!=null) return Object.assign({}, n, {hit:T.repeat});
+  return n; }
+function chSpec(D, T){ return {nodes:T.prompt || T.output || T.model || T.vectors || T.tokens || T.repeat!=null ? D.nodes.map(n=> chAiFacts(n, T)) : D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter, poll:T.poll, keys:T.keys, quota:T.quota,
   t:D.t, jobs:T.jobs, radius:T.radius, density:T.density, scan:T.scan, days:T.days, keep:T.keep, olap:T.olap}; }
 
 /* a consumer whose every database is down takes no jobs (RigModel.solve, queue branch), so it drains nothing */
@@ -150,7 +158,7 @@ function chFlows(design, T, M){
   /* with fan-out, each user write arrives at storage as T.fanout copies: count user writes, not copies */
   const stored = sumAt(CH_STORE, (r)=> r.writes*(r.offered ? r.served/r.offered : 0))/(T.fanout || 1);
   const queued = sumAt(['queue', 'kafka'], (r)=> r.writes);
-  const hits = sumAt(['cache', 'cdn'], (r)=> r.hits || 0);
+  const hits = sumAt(['cache', 'cdn', 'semcache'], (r)=> r.hits || 0);
   /* guarded: follow the share of traffic that has passed a rate limiter along every wire, in topological order */
   const kids = {}; design.nodes.forEach(n=> kids[n.id] = []); design.edges.forEach(([a, b])=>{ if(kids[a]) kids[a].push(b); });
   const order = rigTopo(design.nodes.map(n=> n.id), kids), gIn = {}, inR = {};

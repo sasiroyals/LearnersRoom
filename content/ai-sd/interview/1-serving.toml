@@ -1,0 +1,349 @@
+# AI System Design interview questions, part 1: serving models on GPUs (request path, tokens, memory, batching, capacity).
+# Fields as in content/sql/README.md ("Interview questions"). `see` opens AI System Design lessons and problems (sd/<id>),
+# Architecture Playground challenges (build/<id>), LLM lessons (llm/<id>) or ML lessons (ml/<id>).
+# Written for Learners Room; original wording. Numbers come from the module's serving model (src/js/70-aisd-0-model.js).
+
+[[question]]
+id = "aiq-request-path"
+level = "Junior"
+area = "Serving and GPUs"
+q = "Walk me through what happens between a user pressing Send in a chat app and the first word of the answer appearing."
+answer = """
+The client sends the message to an API server, which authenticates it, loads the conversation so far and builds a prompt: system instructions, earlier turns, any retrieved passages and the new message. The prompt goes to a model server, which tokenizes it and queues it for a slot in the GPU's running batch.
+
+Once admitted, the GPU reads the whole prompt (prefill), building the key/value cache for every token, and then produces the first output token. That token is streamed straight back through the API to the client, and the rest follow one decode step at a time. Time to first token is queueing plus prefill; everything after is decode speed.
+"""
+points = ["API builds the prompt from conversation and context", "Model server queues the request for a batch slot", "Prefill reads the whole prompt and builds the KV cache", "First token is streamed back immediately", "TTFT = queueing + prefill; then decode speed"]
+trap = "Describing the model as answering in one shot. Users see the first token after prefill, and the answer streams token by token."
+follow = "Which of those steps grows with the length of the conversation?"
+see = ["sd/ai-request-path", "sd/streaming-tokens", "llm/prefill-decode"]
+
+[[question]]
+id = "aiq-why-gpu"
+level = "Junior"
+area = "Serving and GPUs"
+q = "Why are language models served on GPUs rather than ordinary CPU servers?"
+answer = """
+Every generated token needs about two arithmetic operations per model parameter, and every decode step reads all the weights from memory. For an 8B model that is about 16 billion operations and 16 GB of reads per step. GPUs have thousands of arithmetic units and memory bandwidth in the terabytes per second (an H100 has about 3.35 TB/s), against tens to a few hundred GB/s on a CPU server.
+
+So a GPU both reads the weights fast enough to produce tokens at reading speed and has the arithmetic to serve many requests in one batch. A CPU can run small models, but the cost per token is far higher for anything large.
+"""
+points = ["About 2 operations per parameter per token", "Each decode step reads all the weights", "GPU memory bandwidth is terabytes per second", "Batching shares one weight read across many requests", "CPUs only make sense for small models"]
+trap = "Saying GPUs are just faster at maths. For decode the limit is usually memory bandwidth, not arithmetic."
+follow = "At what batch size does decode stop being limited by memory bandwidth?"
+see = ["sd/gpu-memory", "sd/ai-capacity", "llm/inference-latency"]
+
+[[question]]
+id = "aiq-tokens-cost"
+level = "Junior"
+area = "Serving and GPUs"
+q = "Why do AI services price and plan in tokens rather than requests?"
+answer = """
+The work a model does is proportional to tokens, not requests. Reading a prompt costs arithmetic per prompt token, and every generated token is one more decode step that holds a slot in the batch and memory in the KV cache. A request with a 16,000-token prompt can cost as much as a dozen short chats.
+
+So capacity plans start from prompt and output length: a server's answers per second, its time to first token and its memory per request all change with them. Pricing in tokens passes that cost on fairly; pricing per request hides it until a few long requests overload the fleet.
+"""
+points = ["Work scales with tokens, not requests", "Prompt tokens cost prefill arithmetic", "Output tokens hold batch slots and KV memory", "Long prompts can cost as much as many short ones", "Capacity plans start from prompt and output length"]
+trap = "Treating output and input tokens as the same cost. Output tokens are generated one step at a time and usually cost several times more per token."
+follow = "How would you estimate monthly cost for a feature before it launches?"
+see = ["sd/tokens-cost", "llm/tokenization", "build/chat-assistant"]
+
+[[question]]
+id = "aiq-ttft-vs-throughput"
+level = "Junior"
+area = "Serving and GPUs"
+q = "What is the difference between time to first token and tokens per second, and which matters for a chat app?"
+answer = """
+Time to first token (TTFT) is how long the user waits before anything appears: queueing plus reading the prompt. Tokens per second per user is how fast the answer then streams, set by the length of one decode step.
+
+For chat both matter, but differently: TTFT decides whether the app feels responsive, and the streaming rate only has to beat reading speed (roughly 5 to 10 tokens a second). Code completion cares mostly about TTFT plus a short output; a batch summarisation job cares about total tokens per second across the whole fleet and not at all about TTFT.
+"""
+points = ["TTFT = queueing + prefill", "Per-user speed = one token per decode step", "Chat streaming only needs to beat reading speed", "Different products weight them differently", "Fleet throughput is a third, separate number"]
+trap = "Optimising fleet throughput with huge batches and forgetting that each user's tokens then arrive more slowly."
+follow = "What would you change to cut TTFT without buying GPUs?"
+see = ["sd/streaming-tokens", "llm/inference-latency", "llm/token-throughput"]
+
+[[question]]
+id = "aiq-streaming"
+level = "Junior"
+area = "Serving and GPUs"
+q = "How do you stream tokens from a model server to a browser, and what has to change in the rest of the stack?"
+answer = """
+The model server emits each token as it is decoded; the API server forwards them over a long-lived response, usually Server-Sent Events or a WebSocket. The browser appends tokens as they arrive.
+
+Everything in between must not buffer: load balancers and proxies need streaming enabled and idle timeouts longer than the longest answer, and the API must count open connections, since each request now holds a connection for seconds rather than milliseconds. Saving the finished answer happens after the stream ends, and a cancelled stream should tell the model server to stop generating so the GPU slot is freed.
+"""
+points = ["SSE or WebSocket from API to browser", "No buffering in proxies or load balancers", "Long idle timeouts and connection counting", "Save the answer when the stream ends", "Cancel generation when the user leaves"]
+trap = "Forgetting cancellation. A user closing the tab should free the batch slot; otherwise the GPU keeps generating tokens nobody reads."
+follow = "How does streaming change your load balancer's capacity planning?"
+see = ["sd/streaming-tokens", "llm/streaming", "sd/rag-chat"]
+
+[[question]]
+id = "aiq-gpu-memory"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "What uses the memory on a GPU serving a language model?"
+answer = """
+Three things: the weights, the KV cache, and working space. Weights take parameters times bytes per parameter: an 8B model is about 16 GB at 16 bits. The KV cache stores a key and a value for every token of every running request, in every layer: for an 8B model with 8 KV heads of 128 numbers over 32 layers that is 2 × 32 × 8 × 128 × 2 bytes, about 128 KB per token.
+
+Whatever memory is left after the weights, divided by one request's cache (prompt plus output tokens), is how many requests fit in a batch. That is why long prompts shrink the batch and why the same model does far more work on an 80 GB H100 than on a 24 GB L4.
+"""
+points = ["Weights = parameters × bytes per parameter", "KV cache per token = 2 × layers × KV heads × head size × bytes", "About 128 KB per token for an 8B model", "Free memory ÷ cache per request = batch size", "Long prompts shrink the batch"]
+trap = "Counting only the weights. A model that fits leaves no room for a batch if the KV cache was forgotten."
+follow = "How much KV cache does one 1,250-token request need on the 8B model?"
+see = ["sd/gpu-memory", "llm/kv-cache", "sd/kv-paging"]
+
+[[question]]
+id = "aiq-continuous-batching"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "What is continuous batching and why does it matter so much for throughput?"
+answer = """
+With static batching the server starts a batch of requests together and waits until the longest one finishes; short requests leave idle slots and new ones wait for the whole batch. Continuous (in-flight) batching admits new requests and removes finished ones at every decode step, so the batch stays full.
+
+Because each decode step reads the weights once for the whole batch, a full batch shares that cost across many requests. Keeping it full typically multiplies answers per second several times over static batching at the same latency, and stops one long answer from holding up short ones.
+"""
+points = ["Static batches wait for the longest request", "Continuous batching joins and leaves every step", "Batch stays full, idle slots disappear", "One weight read is shared by the whole batch", "Several times more answers per GPU"]
+trap = "Thinking batching only helps throughput at the cost of latency. Continuous batching usually improves both, because requests stop waiting for a batch to drain."
+follow = "What stops you from growing the batch forever?"
+see = ["sd/continuous-batching", "llm/batching", "sd/ai-capacity"]
+
+[[question]]
+id = "aiq-kv-paging"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "Why do serving engines store the KV cache in pages, and what does that buy?"
+answer = """
+A server cannot know how long each answer will be. If it reserves cache for the maximum context for every request, most of that memory sits empty and the batch stays small. Paging stores the cache in small fixed-size blocks allocated as tokens are generated, like virtual memory, so a request only holds what it has actually used.
+
+Less waste means more requests fit in the same memory, so the batch and the answers per second grow, often by a large factor for short answers. Pages also make it cheap to share a common prompt prefix between requests and to move or free a request's cache.
+"""
+points = ["Answer length is unknown in advance", "Reserving the maximum wastes most memory", "Pages are allocated as tokens are produced", "More requests fit, so throughput rises", "Enables sharing prefixes between requests"]
+trap = "Saying paging makes each request faster. It makes the batch bigger; one request's speed is unchanged or slightly worse."
+follow = "What happens when the pages run out mid-generation?"
+see = ["sd/kv-paging", "sd/gpu-memory", "llm/kv-cache"]
+
+[[question]]
+id = "aiq-prefill-decode"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "Why is reading the prompt limited by compute while generating tokens is limited by memory bandwidth?"
+answer = """
+Prefill processes all prompt tokens at once: for every weight read from memory the GPU does work for thousands of tokens, so arithmetic is the limit, about 2 × parameters × prompt tokens operations. Decode produces one token per request per step: the GPU reads every weight to do a little arithmetic per request in the batch, so memory bandwidth is the limit until the batch is large.
+
+This is why a 16,000-token prompt makes the first token slow even on an idle GPU, and why batching more requests makes decode cheaper per token but not prefill.
+"""
+points = ["Prefill does many tokens per weight read", "Prefill cost ≈ 2 × parameters × prompt tokens", "Decode reads all weights for one token per request", "Decode is bandwidth-bound until large batches", "Long prompts hurt TTFT even when idle"]
+trap = "Assuming a bigger batch speeds up the first token. Prefill is already compute-bound; batching helps decode."
+follow = "What techniques reduce prefill work for repeated prompts?"
+see = ["llm/prefill-decode", "sd/prefix-reuse", "build/contract-qa"]
+
+[[question]]
+id = "aiq-capacity-estimate"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "Estimate how many H100s you need to serve an 8B chat model at 200 requests a second with 1,000-token prompts and 250-token answers."
+answer = """
+Start from what one copy finishes. With continuous batching, an 8B model at 16 bits on one H100 is memory-bandwidth bound with a large batch; a roofline estimate for these lengths gives about 25 answers a second per copy (our model says 24.6), with a first token around 75 ms when idle.
+
+200 ÷ 24.6 ≈ 8.1 copies at 100% busy. Queues explode near full, so size for about 70 to 80% at peak: 11 or so. Then check failure: if a zone holds a third of them, the rest must carry the normal rate. Finally sanity-check cost: about $5,000 a month each at on-demand prices.
+"""
+points = ["Work out answers per second for one copy", "Divide peak rate by that", "Leave headroom: queueing grows as 1/(1 − busy)", "Check the fleet left after a zone failure", "Multiply by cost per GPU"]
+trap = "Dividing by tokens per second of one request. The useful number is answers per second of a full batch."
+follow = "How does the answer change if prompts become 4,000 tokens?"
+see = ["sd/ai-capacity", "build/chat-assistant", "sd/continuous-batching"]
+
+[[question]]
+id = "aiq-queue-headroom"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "Why can't you run GPU model servers at 95% busy like a batch job?"
+answer = """
+Requests arrive randomly, so the wait for a slot grows roughly like 1 ÷ (1 − utilisation): at 50% busy the average wait is about one service time, at 90% about nine. For a model server the "service time" in front of the first token is a prompt read, which can be hundreds of milliseconds with long prompts.
+
+So an interactive fleet is sized for the latency goal at peak, often 50 to 80% busy, and the slower each prompt read is, the more headroom it needs. Offline batch jobs have no latency goal and should run GPUs near full.
+"""
+points = ["Arrivals are random", "Wait grows like 1/(1 − busy)", "Slow prompt reads make queues hurt more", "Interactive fleets run well below full", "Batch jobs can run near 100%"]
+trap = "Sizing to average throughput and expecting latency to hold. It collapses near full."
+follow = "How would you decide the target utilisation for a new feature?"
+see = ["sd/ai-capacity", "build/docs-assistant", "build/code-complete"]
+
+[[question]]
+id = "aiq-tensor-parallel"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "When would you split one model copy across several GPUs?"
+answer = """
+When it does not fit, or when one GPU is too slow. A 70B model at 16 bits is 140 GB, more than an 80 GB H100, so it needs at least two GPUs, and realistically four to leave room for the KV cache. Tensor parallelism splits every layer's matrices across the GPUs, adding their memory, bandwidth and compute.
+
+Splitting also cuts time to first token: a 16,000-token prompt on an 8B model takes about 575 ms to read on one H100 and about 320 ms on two. The cost is communication between GPUs at every layer, which needs fast links (NVLink), and coarser units: losing one copy loses all its GPUs.
+"""
+points = ["Needed when weights plus cache do not fit", "Splits each layer across GPUs", "Adds memory, bandwidth and compute", "Cuts time to first token", "Costs inter-GPU communication and coarser failure units"]
+trap = "Assuming tensor parallelism always pays. For a small model that fits, several independent copies usually give more answers per dollar."
+follow = "How is pipeline parallelism different, and when is it used?"
+see = ["sd/model-parallelism", "build/large-model-serving", "build/contract-qa"]
+
+[[question]]
+id = "aiq-quantization"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "What does quantizing a model's weights to 8 or 4 bits do to serving?"
+answer = """
+Each weight takes fewer bytes, so the model needs less memory and each decode step reads fewer bytes. That leaves more memory for the KV cache (a bigger batch) and makes bandwidth-bound decode faster, so a model can fit on a cheaper GPU: an 8B model is 16 GB at 16 bits and 8 GB at 8 bits, which on a 24 GB L4 nearly doubles the answers per second.
+
+Prompt reading is compute-bound and gains little unless the hardware has fast low-precision arithmetic. Quality usually drops slightly at 8 bits and more at 4, so you measure on your own evals before switching.
+"""
+points = ["Less memory for the weights", "More room for the KV cache and batch", "Decode reads fewer bytes per step", "Fits models on cheaper GPUs", "Quality must be checked with evals"]
+trap = "Claiming quantization is free. It trades some quality for cost, and the trade differs by task."
+follow = "Why might 4-bit weights not speed up time to first token?"
+see = ["sd/quantization", "llm/quantization", "build/small-team-assistant"]
+
+[[question]]
+id = "aiq-gpu-choice"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "How would you choose between a few big GPUs and many small ones for a model?"
+answer = """
+Compare cost per answer at your latency goal, not list prices. A small GPU like an L4 costs about a ninth of an H100 but has about a tenth of the bandwidth and an eighth of the compute, so it reads prompts far slower and needs more headroom. For an 8B chat model at low traffic, a handful of 8-bit L4s can be the cheapest way to survive a zone failure; at high traffic or strict latency, H100s win.
+
+Also weigh what fits (memory for weights and cache), failure granularity (two big GPUs lose half the fleet with one), and operational cost of looking after many machines.
+"""
+points = ["Compare cost per answer at the latency goal", "Small GPUs read prompts slower and need headroom", "Memory decides what fits", "Many small units survive failures more evenly", "Operational overhead of many machines"]
+trap = "Picking the GPU with the lowest hourly price without checking it meets the first-token goal."
+follow = "At what traffic level would you switch from L4s to H100s for that model?"
+see = ["build/small-team-assistant", "sd/gpu-memory", "sd/ai-cost"]
+
+[[question]]
+id = "aiq-gpu-autoscaling"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "What makes autoscaling a GPU model fleet harder than autoscaling web servers?"
+answer = """
+A new web server starts in seconds; a new model server must get a GPU (which may not be available), pull tens or hundreds of GB of weights and load them, often taking minutes. Traffic that rises faster than that hits a full fleet.
+
+So GPU fleets scale on leading signals (queue length, KV cache use, time to first token) rather than CPU, keep warm spare capacity for the expected burst, pre-stage weights on local disk or a fast cache, and use admission control or a smaller fallback model to cover the gap while new copies load.
+"""
+points = ["Cold start takes minutes, not seconds", "GPU availability is not guaranteed", "Scale on queue length or TTFT, not CPU", "Keep warm headroom for bursts", "Shed or downgrade while capacity loads"]
+trap = "Scaling on GPU utilisation alone. It reads high even at healthy load because batches stay full."
+follow = "How would you cut model load time?"
+see = ["sd/gpu-autoscaling", "sd/admission-control", "sd/ai-fallbacks"]
+
+[[question]]
+id = "aiq-prefix-reuse"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "Many requests share the same 2,000-token system prompt. How can the server avoid reading it every time?"
+answer = """
+Keep the KV cache of the shared prefix and reuse it (prefix caching). The first request computes the cache for the system prompt; later requests whose prompt starts with exactly the same tokens attach to those cache pages and only prefill their own suffix.
+
+That removes most of the prefill work and memory for the shared part, cutting time to first token and raising throughput. It needs the prefix to be byte-identical (put variable content after the shared part) and works best when requests with the same prefix land on the same server, so routing by prefix matters.
+"""
+points = ["Cache the KV of the shared prefix once", "Later requests prefill only their own suffix", "Prefix must be token-identical", "Put variable content at the end", "Route same-prefix requests to the same server"]
+trap = "Putting the date or user name at the start of the system prompt, which breaks the shared prefix for every request."
+follow = "How does this interact with paged KV caches?"
+see = ["sd/prefix-reuse", "sd/kv-paging", "llm/kv-cache"]
+
+[[question]]
+id = "aiq-max-context"
+level = "Senior"
+area = "Serving and GPUs"
+q = "Product wants to raise the context limit from 8,000 to 128,000 tokens. What happens to the serving fleet?"
+answer = """
+Three things get worse. Memory: KV cache grows linearly with tokens, so one 128,000-token request on an 8B model needs about 16 GB of cache, as much as the weights, and the batch shrinks sharply. Prefill: reading the prompt is about 2 × parameters × tokens operations, and attention adds a term that grows with the square of length, so first tokens take seconds. Decode: every step reads each request's whole cache, so long requests slow every request batched with them.
+
+Mitigations: price long context separately, route long requests to a separate pool (often tensor-parallel), use prefix caching for documents asked about repeatedly, and consider retrieval instead of stuffing everything in.
+"""
+points = ["KV memory grows linearly; batch shrinks", "Prefill grows with tokens, attention with the square", "Long requests slow down their batch-mates", "Separate pool for long requests", "Retrieval or prefix caching instead of stuffing"]
+trap = "Treating it as a configuration change. It changes memory, latency and cost per request by an order of magnitude."
+follow = "How would you price long-context requests?"
+see = ["llm/context-window", "sd/gpu-memory", "build/contract-qa"]
+
+[[question]]
+id = "aiq-speculative"
+level = "Senior"
+area = "Serving and GPUs"
+q = "How does speculative decoding speed up generation, and when does it not help?"
+answer = """
+A small draft model proposes several next tokens cheaply; the big model then checks all of them in one forward pass, which costs about the same as producing one token because decode is memory-bound. Tokens up to the first disagreement are accepted, so when the draft guesses well the big model emits several tokens per step with exactly the same output distribution.
+
+It helps most at small batch sizes, where decode is limited by reading the weights. At large batches the GPU is already compute-bound, verification is no longer free, and the extra work can lower throughput. It also needs a draft model that agrees often, and extra memory to run it.
+"""
+points = ["Draft model proposes several tokens", "Big model verifies them in one pass", "Output distribution is unchanged", "Helps when decode is memory-bound (small batches)", "Hurts throughput at large, compute-bound batches"]
+trap = "Saying the output quality changes. Correct speculative decoding produces the same distribution as the big model alone."
+follow = "Which product in your company would benefit most from it?"
+see = ["llm/autoregressive-generation", "llm/inference-latency", "sd/continuous-batching"]
+
+[[question]]
+id = "aiq-multi-tenant-gpu"
+level = "Senior"
+area = "Serving and GPUs"
+q = "You serve 300 customer-specific fine-tunes of one base model. How do you avoid 300 GPU fleets?"
+answer = """
+Fine-tune with low-rank adapters (LoRA) instead of full weights. Each adapter is a small set of extra matrices, tens or hundreds of MB against 16 GB for an 8B base. One server keeps the base model loaded once and many adapters in memory or on fast disk, and a batch can mix requests for different adapters, applying each request's adapter alongside the shared base.
+
+The router sends a customer's requests to servers that already hold their adapter, loads rarely used adapters on demand, and keeps hot ones resident. The costs are some memory per resident adapter (less room for KV cache), a small per-request overhead, and adapter-aware scheduling.
+"""
+points = ["Use LoRA adapters, not full fine-tunes", "One base model shared by all adapters", "Batches mix requests for different adapters", "Route customers to servers holding their adapter", "Resident adapters cost KV memory"]
+trap = "Proposing one dedicated deployment per customer. Most of them would sit idle while still paying for GPUs."
+follow = "How would you handle a customer whose traffic is 100 times larger than the rest?"
+see = ["sd/lora-adapters", "sd/finetuned-models", "llm/lora"]
+
+[[question]]
+id = "aiq-70b-plan"
+level = "Senior"
+area = "Serving and GPUs"
+q = "Plan a deployment of a 70B model at 20 requests a second that must survive a zone failure."
+answer = """
+First what fits: 140 GB of 16-bit weights need two H100s just to load, leaving almost no room for a batch, so a copy realistically spans four GPUs (or two at 8 bits after checking quality). A four-GPU copy in our model finishes about 11 answers a second with 1,000-token prompts and reads a prompt in about 160 ms.
+
+Then headroom and failure: 19 to 20 requests a second needs at least two copies at full; for latency and a zone failure three copies across three zones, so two remain to carry normal traffic. Then compare alternatives on cost per answer at the latency goal: eight-GPU copies are faster but cost twice as much per copy; one-GPU 4-bit copies are cheap but slow to read prompts and must run lightly loaded.
+"""
+points = ["Weights decide the minimum GPUs per copy", "Leave memory for KV cache", "Answers per second per copy, then headroom", "Spread copies so a zone loss leaves enough", "Compare splits on cost per answer at the goal"]
+trap = "Two copies in two zones. A zone failure then removes half the fleet."
+follow = "Would you consider a smaller model instead, and how would you decide?"
+see = ["build/large-model-serving", "sd/model-parallelism", "sd/quantization"]
+
+[[question]]
+id = "aiq-hosted-vs-self"
+level = "Senior"
+area = "Serving and GPUs"
+q = "When should a company self-host an open-weight model instead of paying a hosted API per token?"
+answer = """
+Compare total cost at your real traffic shape. A hosted API costs nothing when idle and scales instantly, so it wins for low, spiky or uncertain traffic and for frontier models you cannot run. Self-hosting costs GPUs whether busy or not, plus engineers to run them, so it pays off when traffic is steady and high enough to keep GPUs busy, when data must not leave your environment, when you need a fine-tuned model, or when latency must be tightly controlled.
+
+A common path is to start hosted, measure tokens and patterns, then move the steady, high-volume workloads to self-hosted open models while keeping hosted APIs for the hardest requests.
+"""
+points = ["Hosted: zero idle cost, instant scale", "Self-hosted: GPUs cost money while idle", "Self-host for steady high volume", "Data residency and fine-tuning push to self-hosting", "Hybrid: route by workload"]
+trap = "Comparing only per-token price against GPU hourly price, ignoring utilisation and the team needed to run GPUs."
+follow = "What utilisation would self-hosting need to break even?"
+see = ["sd/ai-cost", "sd/tokens-cost", "sd/model-routing"]
+
+[[question]]
+id = "aiq-batch-vs-online"
+level = "Mid-level"
+area = "Serving and GPUs"
+q = "How would you serve a nightly job that summarises 10 million documents differently from the chat product?"
+answer = """
+It has no latency goal, so optimise cost per token: run the GPUs near full with the largest batches memory allows, use the cheapest capacity (spot or off-peak, even the chat fleet's idle night hours), and feed work from a queue so a crash only re-runs unfinished items. Track progress and throughput, not time to first token.
+
+Keep it separate from interactive traffic, or give it lower priority, so a backlog never delays a user. Make each item idempotent and checkpoint results so preempted machines can resume.
+"""
+points = ["No latency goal: maximise throughput", "Large batches, GPUs near full", "Cheap or idle capacity", "Queue with idempotent, resumable work", "Never competes with interactive traffic"]
+trap = "Sending the batch job through the chat API, where it fights users for the same GPUs."
+follow = "How long would 10 million 2,000-token documents take on eight H100s?"
+see = ["sd/batch-inference", "sd/ml-platforms", "sd/admission-control"]
+
+[[question]]
+id = "aiq-1b-vs-8b"
+level = "Junior"
+area = "Serving and GPUs"
+q = "Why might a code-completion product use a 1B model when an 8B model writes better code?"
+answer = """
+A completion is useless if it arrives after the developer has typed on, so the product lives or dies on a few hundred milliseconds. Reading a 4,000-token code context takes about 410 ms on one H100 for an 8B model and about 125 ms for a 1B model, before any queueing. The 1B model also finishes several times more requests per GPU, so it is cheaper.
+
+If evals show the small model's single-line suggestions are good enough, it wins; the larger model can still be used for slower features such as writing a whole function on request.
+"""
+points = ["Latency goal is a few hundred milliseconds", "Prefill time scales with model size", "1B reads 4,000 tokens in about 125 ms", "Smaller model is cheaper per request", "Use evals to confirm quality is enough"]
+trap = "Choosing the model by benchmark score alone, ignoring that a late suggestion has zero value."
+follow = "How would you route between the two models?"
+see = ["build/code-complete", "sd/code-assistant", "sd/model-routing"]

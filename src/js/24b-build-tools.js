@@ -210,6 +210,13 @@ function bdCheckDesign(d){
     if(n.kind==='registry' && n.ttl) c.ttl = clampI(n.ttl, 1, 30);
     if(n.kind==='geo'){ if(n.cell!=null) c.cell = clampI(n.cell, 0, RIG_GEO_CELLS.length - 1); if(n.radius) c.radius = clampI(n.radius, 1, 20); if(ix(n.density, BD_DENS)!=null) c.density = +n.density; }
     if(n.kind==='dwh'){ if(n.part) c.part = true; if(ix(n.olap, BD_OLAP)!=null) c.olap = +n.olap; }
+    /* AI parts keep only the choices the inspector offers */
+    const one = (key, field)=>{ const v = n[field || key]; const o = BD_AI[key].find(([x])=> String(x)===String(v)); if(o) c[field || key] = o[0]; };
+    if(n.kind==='gpu') ['model', 'gpu', 'tp', 'bits', 'prompt', 'output'].forEach(k=> one(k));
+    if(n.kind==='vector'){ one('vectors'); one('dims'); one('vbits', 'bits'); }
+    if(n.kind==='embed') one('enc', 'model');
+    if(n.kind==='guard') one('tokens');
+    if(n.kind==='semcache' && n.hit!=null) c.hit = Math.max(0, Math.min(.99, +n.hit || 0));
     if(typeof n.label==='string') c.label = n.label.slice(0, 40);
     nodes.push(c);
   }

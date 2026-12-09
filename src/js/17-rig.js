@@ -89,6 +89,7 @@ Object.assign(RIG_KINDS, {
       const Gd = aiGuard({model:n.model, tokens:n.tokens});
       return {cap:Gd.qps, ms:Gd.ms, cost:Gd.usdHour*730, facts:[['Classifier', `${Gd.E.name} on 1 × ${Gd.G.name}: ${aiFmt.n(Gd.tokS)} tokens/s`], ['Each check', `${Gd.tokens.toLocaleString('en')} tokens read, ${Gd.ms.toFixed(1)} ms`]]}; }},
 });
+const RIG_SEM_HIT = .3;          /* default share of questions a semantic cache answers (the AI SD semantic caching lab gets 35% at a safe threshold) */
 const RIG_AUTH_LOGINS = .01;   /* share of requests that are sign-ins or token refreshes when signed tokens are used (assumed) */
 const RIG_POOL = 200;           /* requests one web, app or worker instance can have in flight at once (assumed) */
 const RIG_ROW_SCAN = 0.5;       /* GB a second one production SQL or NoSQL instance scans for a report: row storage, no column pruning (assumed) */
@@ -316,8 +317,8 @@ const RigModel = {
       if(k==='ws'){ r.hits = servedR; servedR = 0; }   /* checks are answered over the open connection: only messages go on */
       if(!ch.length) continue;
       const by = kd=> ch.filter(c=> kd.includes(N[c].kind));
-      if(k==='cache' || k==='cdn'){
-        const hit = I.n.hit==null ? (k==='cdn' ? .8 : .9) : I.n.hit;
+      if(k==='cache' || k==='cdn' || k==='semcache'){
+        const hit = I.n.hit==null ? (k==='cdn' ? .8 : k==='semcache' ? RIG_SEM_HIT : .9) : I.n.hit;
         r.hits = servedR*hit;
         ch.forEach(c=> send(c, servedR*(1-hit)/ch.length, servedW/ch.length));
       } else if(k==='stream'){
@@ -329,7 +330,17 @@ const RigModel = {
         /* a breaker in front of an outside API is called like the API itself: once per write */
         const extLike = c=> N[c].kind==='ext' || (N[c].kind==='breaker' && kids[c].length > 0 && kids[c].every(x=> N[x].kind==='ext'));
         const exts = ch.filter(extLike), searches = by(['search', 'geo']), whs = by(['dwh']);
-        const caches = by(['cache']), dbs = by(['sql','nosql']), qs = by(['queue','kafka']), blobs = by(['blob']), rest = ch.filter(c=>!caches.includes(c) && !dbs.includes(c) && !qs.includes(c) && !blobs.includes(c) && !exts.includes(c) && !searches.includes(c) && !whs.includes(c));
+        /* AI parts are called once per request: a guardrail checks every request; the embedding service and the vector
+           store each see every read (a question is embedded, then searched); the reads are answered by the GPU
+           model servers, or by a semantic cache in front of them, split evenly when there are several pools */
+        const guards = by(['guard']), embeds = by(['embed']), vecs = by(['vector']), gens = by(['gpu', 'semcache']), ais = [...guards, ...embeds, ...vecs, ...gens];
+        const caches = by(['cache']), dbs = by(['sql','nosql']), qs = by(['queue','kafka']), blobs = by(['blob']), rest = ch.filter(c=>!caches.includes(c) && !dbs.includes(c) && !qs.includes(c) && !blobs.includes(c) && !exts.includes(c) && !searches.includes(c) && !whs.includes(c) && !ais.includes(c));
+        guards.forEach(c=> send(c, servedR/guards.length, servedW/guards.length, 0));
+        embeds.forEach(c=> send(c, servedR/embeds.length, 0));
+        vecs.forEach(c=> send(c, servedR/vecs.length, 0));
+        /* a worker's jobs are writes (queued work such as summaries): it hands them to the model too */
+        const genW = k==='worker' ? servedW : 0;
+        gens.forEach(c=> send(c, (servedR + genW)/gens.length, 0));
         /* reports: a share of the reads (spec.olap, else the warehouse's setting) go to a warehouse when there is
            one; without one they run on the production database, scanning it row by row */
         const olap = Math.max(0, Math.min(.5, spec.olap!=null ? spec.olap : whs.length ? (N[whs[0]].olap!=null ? N[whs[0]].olap : .01) : 0));
@@ -410,7 +421,7 @@ function rigSampleLatency(spec, N, kids, R, E, count){
       if(n.kind==='ws' && read) break;                       /* answered over the open connection */
       const ch = kids[id].filter(c=> !['monitor', 'registry', 'cdc'].includes(N[c].kind)); if(!ch.length) break;
       if(n.kind==='breaker' && r.open) break;                /* answered at once by the open breaker */
-      if((n.kind==='cache' || n.kind==='cdn') && read){ const hit = n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit; if(rnd() < hit) break; }
+      if((n.kind==='cache' || n.kind==='cdn' || n.kind==='semcache') && read){ const hit = n.hit==null ? (n.kind==='cdn' ? .8 : n.kind==='semcache' ? RIG_SEM_HIT : .9) : n.hit; if(rnd() < hit) break; }
       if(n.kind==='queue' || n.kind==='kafka') break;       /* the caller gets "accepted" once the job is queued */
       /* follow a wire in proportion to the traffic it carries */
       const live = ch.map(c=> (E[id+'>'+c] ? E[id+'>'+c].rate : 0) + 1e-9);
@@ -424,6 +435,15 @@ function rigSampleLatency(spec, N, kids, R, E, count){
           if(N[x].kind==='breaker'){ if(R[x].open) x = null; else x = kids[x].find(y=> N[y].kind==='ext'); }
           if(x){ const ex = N[x], ms = ex.ms!=null ? ex.ms : RIG_KINDS.ext.ms, dead = (ex.n || 1) - (ex.down || 0) <= 0;
             t += dead ? RIG_TIMEOUT : ms + expo(R[x].wait - ms); } }
+        /* AI calls happen one after another before the answer: the guardrail checks the text, the question is
+           embedded and searched, then a GPU model server (or a semantic cache in front of one) answers */
+        const leafT = x=>{ const nx = N[x], px = RIG_KINDS[nx.kind].prep ? RIG_KINDS[nx.kind].prep(nx) : null, ms = R[x].ms!=null ? R[x].ms : px ? px.ms : RIG_KINDS[nx.kind].ms;
+          return ((nx.n || 1) - (nx.down || 0) <= 0 ? RIG_TIMEOUT : ms + expo(R[x].wait - ms)) + RIG_DC_MS; };
+        const one = kd=>{ const xs = ch.filter(c=> N[c].kind===kd); return xs.length ? xs[Math.floor(rnd()*xs.length)] : null; };
+        const gens = ch.filter(c=> N[c].kind==='gpu' || N[c].kind==='semcache');
+        const gd = one('guard'); if(gd) t += leafT(gd);
+        if(read){ ['embed', 'vector'].forEach(kd=>{ const x = one(kd); if(x) t += leafT(x); }); }
+        if(read && gens.length){ id = gens[Math.floor(rnd()*gens.length)]; continue; }
         if(read) next = caches.length ? caches[Math.floor(rnd()*caches.length)] : srch.length ? srch[Math.floor(rnd()*srch.length)] : dbs.length ? dbs[Math.floor(rnd()*dbs.length)] : ch[Math.floor(rnd()*ch.length)];
         else { const oth = ch.filter(c=> !exts.includes(c)); next = qs.length ? qs[0] : dbs.length ? dbs[0] : oth.length ? oth[Math.floor(rnd()*oth.length)] : null; }
       } else next = pick(ch, live);

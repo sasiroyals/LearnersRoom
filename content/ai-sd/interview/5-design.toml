@@ -1,0 +1,484 @@
+# AI System Design interview questions, part 5: whole-system design questions and how to approach them.
+# Fields and `see` as in 1-serving.toml. Written for Learners Room; original wording.
+
+[[question]]
+id = "aiq-approach"
+level = "Junior"
+area = "Designing AI systems"
+q = "How should you structure your answer in an AI system design interview?"
+answer = """
+The same way as any system design, with the model treated as an expensive, slow, probabilistic service. Clarify the product and users; agree numbers (requests per second, prompt and output tokens, latency goal for the first token, budget); sketch the request path; size the expensive parts (GPUs, vector store) from tokens; then deepen the parts the interviewer cares about: retrieval, safety, evaluation, cost, failure handling.
+
+Close with how you would know it works in production: evals before release and monitoring after.
+"""
+points = ["Clarify product and users", "Agree numbers in tokens and latency", "Sketch the request path", "Size GPUs and stores from tokens", "Evals and monitoring to finish"]
+trap = "Jumping straight to which model to use without agreeing traffic, latency and budget."
+follow = "Which numbers would you ask the interviewer for first?"
+see = ["sd/ai-request-path", "sd/tokens-cost", "sd/ai-capacity"]
+
+[[question]]
+id = "aiq-design-chat"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "Design a chat assistant for 10 million daily users on your own GPUs."
+answer = """
+Numbers first: 10 million users × say 10 messages a day is 100 million a day, about 1,200 a second on average and perhaps 3,000 at peak; assume 1,000-token prompts and 250-token answers. One 8B copy on an H100 finishes about 25 answers a second at these lengths, so the peak needs about 120 copies at full and about 160 with headroom, spread over three zones.
+
+Path: clients stream over SSE through load balancers to stateless chat APIs, which load the conversation from a key-value store, build the prompt (trimming or summarising old turns), pass a guardrail, and call the model servers through a gateway with admission control. Add prefix caching for the system prompt, a semantic cache for common questions, autoscaling with warm headroom, and evals plus monitoring of TTFT, cost per answer and feedback.
+"""
+points = ["Messages a day to peak per second", "Answers per second per copy, then fleet size", "Stateless APIs, streaming, conversation store", "Prompt building with history trimming", "Caching, admission control, autoscaling, evals"]
+trap = "Sizing from average traffic and forgetting peaks, headroom and zone failures."
+follow = "How would you keep long conversations from growing the prompt forever?"
+see = ["build/chat-assistant", "sd/ai-capacity", "sd/streaming-tokens"]
+
+[[question]]
+id = "aiq-design-rag"
+level = "Senior"
+area = "Designing AI systems"
+q = "Design a question-answering assistant over a company's internal documents."
+answer = """
+Ingestion: connectors pull documents with their permissions, a pipeline extracts and chunks text, embeds chunks, and upserts vectors, keyword index entries and metadata, driven by change events so edits show up in minutes.
+
+Query path: authenticate, rewrite follow-ups into standalone queries, run vector and keyword search filtered by the user's permissions, rerank, assemble a prompt within a token budget with citations, and generate with a model sized from the longer prompt (a 4,000-token prompt cuts answers per GPU about threefold). Guardrails on input and output, a semantic cache scoped by permission, and an "I don't know" path.
+
+Quality: a labelled set of real questions to measure retrieval recall and answer groundedness on every change; monitoring of feedback, no-answer rate and index freshness.
+"""
+points = ["Ingestion with permissions and change events", "Hybrid search filtered by permissions, then rerank", "Token-budgeted prompt with citations", "GPU fleet sized for long prompts", "Evals for retrieval and groundedness"]
+trap = "Leaving access control to the model. Filter at retrieval time."
+follow = "What would you do when retrieval finds nothing relevant?"
+see = ["build/docs-assistant", "sd/rag-chat", "sd/rag-path"]
+
+[[question]]
+id = "aiq-design-code-assistant"
+level = "Senior"
+area = "Designing AI systems"
+q = "Design an in-editor code completion service."
+answer = """
+The product constraint is latency: a suggestion must appear within a few hundred milliseconds or the developer has moved on. So: a small, fast model (around 1B) on fast GPUs for inline completions, kept lightly loaded because queueing eats the budget; context gathered by the editor (code around the cursor, open files, imports) within a fixed token budget; prefix caching per file so a user typing on does not re-read the same code; requests cancelled when the user keeps typing, and debouncing so not every keystroke is a request.
+
+A larger model serves slower features (chat, whole-function generation). Measure acceptance rate, latency at p95 and cost per accepted suggestion; filter suggestions that reproduce long verbatim code from training data or leak secrets.
+"""
+points = ["Latency budget of a few hundred ms", "Small model, lightly loaded GPUs", "Editor-built context within a token budget", "Prefix caching, debouncing, cancellation", "Acceptance rate and cost per accepted suggestion"]
+trap = "Using the biggest model for inline completion; its prompt read alone can exceed the latency budget."
+follow = "How would you route between inline completion and chat?"
+see = ["build/code-complete", "sd/code-assistant", "sd/prefix-reuse"]
+
+[[question]]
+id = "aiq-design-support-agent"
+level = "Senior"
+area = "Designing AI systems"
+q = "Design an AI agent that resolves customer support tickets using company tools."
+answer = """
+The agent loop runs in an orchestrator that holds state durably: read the ticket, retrieve policy passages, decide on tool calls (look up order, issue refund, update address), observe results, and either reply or escalate. Tools are narrow, permissioned per action and idempotent, with confirmation or human approval for money and account changes above limits.
+
+Guardrails screen customer text for injection and outputs for policy breaches. Budgets cap steps, tokens and time per ticket. Every step is logged for audit and replayed into evals; success is measured by resolution rate without escalation, customer satisfaction, error and reversal rates, and cost per resolved ticket. Escalations go to people with the full trace.
+"""
+points = ["Orchestrator with durable state", "Narrow, permissioned, idempotent tools", "Human approval for risky actions", "Guardrails and per-ticket budgets", "Audit logs, evals and resolution metrics"]
+trap = "Giving the agent broad API access and relying on the prompt to keep it in bounds."
+follow = "Which actions would you never let the agent take alone?"
+see = ["sd/support-agent", "sd/ai-agents", "llm/function-calling"]
+
+[[question]]
+id = "aiq-design-moderation"
+level = "Senior"
+area = "Designing AI systems"
+q = "Design content moderation for a platform with 3,000 new posts a second at peak."
+answer = """
+Posts are accepted and queued, not checked inline. Workers run a cascade: cheap rules and hash matching for known bad content, then a small classifier on every post (a 100-token post on a small encoder is a few ms of GPU time), and only borderline or high-reach posts go to a bigger model or to human reviewers. Images and video get their own classifiers.
+
+Size workers to drain bursts within the accepted publishing delay, keep classifiers replicated across zones, and record every decision with model version and score for appeals. Measure precision and recall per policy on labelled samples, watch the human review queue, and retrain or re-threshold as abuse patterns change.
+"""
+points = ["Queue posts; check before publishing", "Cascade: rules, small classifier, big model, humans", "Size workers for the burst delay", "Decisions recorded for appeals", "Precision and recall per policy"]
+trap = "Running the largest model on every post, which is slow and expensive at this volume."
+follow = "How would you handle a breaking news event with a flood of borderline posts?"
+see = ["build/comment-moderation", "sd/content-moderation", "sd/guardrails"]
+
+[[question]]
+id = "aiq-design-transcription"
+level = "Senior"
+area = "Designing AI systems"
+q = "Design a service that transcribes and summarises video meetings."
+answer = """
+Live captions and after-meeting summaries are different workloads. For live captions, audio streams in chunks to a speech-to-text fleet that keeps per-meeting state, with a latency target of a second or two, sized by concurrent streams per GPU. For summaries, the finished transcript goes on a queue; workers call a language model with a long prompt (an hour can be 10,000+ tokens), so they use batch-style serving with large batches and can wait minutes.
+
+Store audio and transcripts with retention and consent rules, diarize speakers, let users correct transcripts, and evaluate word error rate and summary faithfulness on labelled meetings.
+"""
+points = ["Live captions vs after-meeting summaries", "Streaming speech-to-text sized by concurrent streams", "Summaries via queue and batch serving", "Long transcripts mean long prompts", "Consent, retention and quality evals"]
+trap = "Running summaries in the live path, competing with captions for GPUs."
+follow = "How would you summarise a three-hour meeting that does not fit the context window?"
+see = ["sd/meeting-transcription", "sd/batch-inference", "sd/streaming-tokens"]
+
+[[question]]
+id = "aiq-design-recs"
+level = "Senior"
+area = "Designing AI systems"
+q = "Design a recommendation feed with candidate retrieval and ranking."
+answer = """
+Two stages. Candidate generation narrows millions of items to a few hundred per request: embedding-based retrieval (user and item embeddings, nearest-neighbour search), plus sources like follows, trending and recent items. Ranking scores those candidates with a heavier model using user, item and context features from a feature store, then business rules handle diversity, freshness and filtering.
+
+Precompute what you can (item embeddings, slowly changing user features), keep online features fresh through a stream, cache feeds briefly, and fall back to popular items if ranking is slow. Evaluate offline with held-out interactions and online with A/B tests on engagement and long-term retention, watching for feedback loops.
+"""
+points = ["Candidate retrieval then ranking", "Embedding nearest-neighbour search for candidates", "Ranker with feature store features", "Rules for diversity and freshness", "Offline metrics plus A/B tests"]
+trap = "Running the heavy ranker over the whole catalogue for every request."
+follow = "How do you recommend a brand-new item nobody has interacted with?"
+see = ["sd/rec-feed", "ml/recommender-systems", "sd/vector-stores"]
+
+[[question]]
+id = "aiq-design-fraud"
+level = "Senior"
+area = "Designing AI systems"
+q = "Design a real-time fraud check for card payments with a 100 ms budget."
+answer = """
+The payment path calls a scoring service that must answer within its slice of the budget, or a safe default applies. Features come from a low-latency store: precomputed aggregates (spend in the last hour, new device, distance from last purchase) kept fresh by a stream processor, plus the request itself. A gradient-boosted model or small network scores in a few ms; rules handle hard blocks.
+
+Scores above a threshold block or step up authentication; borderline ones go to review. Labels (chargebacks) arrive weeks later, so training uses point-in-time feature values to avoid leakage. Monitor score distributions, approval rates and fraud losses, and set thresholds by the cost of fraud against the cost of blocking good customers.
+"""
+points = ["Strict latency slice with a safe default", "Streaming aggregates in a low-latency store", "Fast model plus rules", "Thresholds by business cost", "Delayed labels and point-in-time training data"]
+trap = "Using a large language model in the payment path."
+follow = "What do you do when the feature store is slow?"
+see = ["sd/fraud-check", "ml/precision-recall", "ml/data-leakage"]
+
+[[question]]
+id = "aiq-design-eval-platform"
+level = "Senior"
+area = "Designing AI systems"
+q = "Design an evaluation platform that every AI team in a company uses before releasing changes."
+answer = """
+Teams register eval sets (inputs, references, rubrics) with versions and owners. A run takes a candidate configuration (model, prompt, retrieval settings), executes it over the sets through the inference gateway as batch jobs, grades outputs with exact checks, judge models validated against human labels, and human review queues, and stores every output and score.
+
+A comparison view shows differences from the current production version with confidence intervals, slices by category, cost and latency. Release gates in CI read the results. Online, the platform samples production traffic for grading and turns incidents into new eval cases.
+"""
+points = ["Versioned eval sets with owners", "Batch runs through the gateway", "Graders: exact, judges validated by humans, review queues", "Comparisons with confidence intervals and slices", "Gates in CI; production samples feed new cases"]
+trap = "Reporting a single average score, which hides regressions in important slices."
+follow = "How do you stop teams from overfitting to their eval sets?"
+see = ["sd/eval-platform", "sd/ai-evals", "llm/eval-frameworks"]
+
+[[question]]
+id = "aiq-design-semantic-search"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "Design semantic search for a help centre with 10 million passages and 3,000 searches a second."
+answer = """
+Index: chunk articles, embed each passage once (10 million at 768 numbers is about 31 GB, so one machine holds a full copy), store vectors in an HNSW index and text in a document store, updated through change events.
+
+Query: API embeds the search on a GPU encoder (one base encoder handles roughly 4,600 short queries a second in our model), searches a vector copy (about 5,000 a second each), fetches passages, and optionally merges keyword results for error codes. Three encoders and three vector copies carry the peak with headroom and survive a zone failure. Results in well under 100 ms.
+"""
+points = ["10M × 768 × 4 bytes ≈ 31 GB: one copy fits", "Encoder pool sized from queries per second", "Vector copies for capacity and zones", "Keyword search for exact terms", "Change events keep the index fresh"]
+trap = "Sharding a 31 GB index that fits in one machine; replicas are what add queries per second."
+follow = "How would you measure that search by meaning is better than the old keyword search?"
+see = ["build/help-search", "sd/semantic-search", "sd/vector-stores"]
+
+[[question]]
+id = "aiq-design-platform"
+level = "Senior"
+area = "Designing AI systems"
+q = "Design a shared assistant platform that every employee of a 50,000-person company uses."
+answer = """
+Front door: SSO, per-user permissions and quotas, streaming API. Per request: guardrail on input, question embedding and hybrid search over documents filtered by permissions, semantic cache scoped by permission set, then the model fleet with admission control and priorities; output guardrails and citations.
+
+Size the fleet from tokens: with 4,000-token RAG prompts an 8B copy finishes about 7 answers a second, so even 100 questions a second needs over a dozen H100s before headroom; a 30% cache hit rate removes nearly a third of them. Every component on the path runs at least two instances across zones. Add per-team cost attribution, evals before releases, monitoring and audit logs, and a plan for when the model fleet is degraded.
+"""
+points = ["SSO, permissions, quotas", "Guardrails, permission-filtered retrieval, cache, model", "Fleet sized from long RAG prompts", "Every path component replicated across zones", "Cost attribution, evals, audit, degradation plan"]
+trap = "Designing for average load with single instances of the guardrail or vector store."
+follow = "Which team should own which part of this platform?"
+see = ["build/assistant-platform", "sd/rag-chat", "sd/inference-router"]
+
+[[question]]
+id = "aiq-build-vs-buy"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "Your team needs a vector database. Would you use a managed service, an extension to your existing database, or run your own?"
+answer = """
+Start from scale and operations. Under tens of millions of vectors with modest query rates, a vector extension to the database you already run keeps data, permissions and transactions together and adds no new system. A managed vector service fits when the scale or query rate outgrows that and you do not want to run it yourself. Running your own (an open-source engine on your machines) makes sense at very large scale, for cost control, or for data-residency rules, if you have people to operate it.
+
+Check filtering with metadata, update speed, hybrid search support, backups, and cost per million vectors at your size.
+"""
+points = ["Small scale: extension to the existing database", "Larger scale: managed service", "Very large or regulated: self-run", "Check filters, updates, hybrid search, backups", "Compare cost at your size"]
+trap = "Adding a new specialised database for a few hundred thousand vectors."
+follow = "At what point would you move off the extension?"
+see = ["sd/vector-stores", "llm/vector-index", "sd/hybrid-search"]
+
+[[question]]
+id = "aiq-design-latency-budget"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "A RAG answer must start within one second. How would you split that budget across the path?"
+answer = """
+Write the path down and give each step a target, leaving slack for queueing: network and API about 50 ms; guardrail 10 ms; question rewrite (if used, a small model) 100 ms; embedding 5 to 10 ms; vector and keyword search 20 ms; rerank 50 ms; prompt assembly a few ms; model queueing plus prefill of a 4,000-token prompt 300 to 500 ms on a lightly loaded H100.
+
+Then measure each step's p95 in traces: the model's queueing and prefill usually dominate, so the biggest levers are shorter prompts, prefix caching, faster or split GPUs and lower utilisation, not faster vector search.
+"""
+points = ["List every step on the path", "Give each step a target with slack", "Model queueing and prefill dominate", "Measure p95 per step in traces", "Levers: shorter prompts, caching, GPU headroom"]
+trap = "Adding up averages; p95s of several steps do not combine that simply, and queueing spikes at peak."
+follow = "Which step would you cut first if you were 300 ms over?"
+see = ["sd/rag-path", "build/docs-assistant", "sd/ai-observability"]
+
+[[question]]
+id = "aiq-design-multi-region"
+level = "Senior"
+area = "Designing AI systems"
+q = "How would you run an AI assistant in several regions?"
+answer = """
+Model servers are stateless per request, so each region runs its own fleet and serves nearby users; route by latency and capacity, and fail over to another region when one is down or full, accepting higher latency. Keep enough spare capacity across regions to absorb a region's traffic, since GPUs may not be available on demand.
+
+State is harder: conversation history and user data have residency rules, so keep them in the user's home region and send requests there or replicate within allowed regions. Vector indexes are rebuilt or replicated per region from the same source; prompts and model versions are deployed consistently so answers do not differ by region.
+"""
+points = ["Regional model fleets, latency-based routing", "Failover with spare capacity elsewhere", "Data residency decides where state lives", "Indexes replicated or rebuilt per region", "Same model and prompt versions everywhere"]
+trap = "Assuming GPUs can be added in another region on the day of an outage."
+follow = "What changes if one region only has smaller GPUs?"
+see = ["sd/ai-fallbacks", "sd/gpu-autoscaling", "sd/ai-capacity"]
+
+[[question]]
+id = "aiq-design-cost-review"
+level = "Senior"
+area = "Designing AI systems"
+q = "An AI feature costs $2 per active user per month and the business needs $0.50. Walk through how you would get there."
+answer = """
+Break the $2 down first: tokens per request by type (system prompt, history, retrieved text, output), requests per user, cache hit rates, GPU utilisation by hour, and the price of each model used. The biggest item decides the plan.
+
+Typical moves in order: trim prompts (shorter system prompt, history summarised, fewer reranked passages); cap outputs; prefix and semantic caching; route most requests to a smaller or quantized model after evals; raise utilisation with autoscaling and off-peak batch work; then hardware choice. Re-measure quality on every step so the four-fold saving does not come from worse answers.
+"""
+points = ["Break cost down by token type and model", "Trim prompts and history", "Caching of prefixes and repeated questions", "Smaller or quantized models after evals", "Raise utilisation; then hardware"]
+trap = "Starting with hardware negotiations before measuring where the tokens go."
+follow = "How would you share the cost model with the product team?"
+see = ["sd/ai-cost", "llm/cost-optimization", "build/faq-cache"]
+
+[[question]]
+id = "aiq-design-private-assistant"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "A 300-person company wants a private chat assistant in its own cloud account for under $5,000 a month. What would you propose?"
+answer = """
+Traffic is tiny (a few requests a second at most), so the constraint is cost and availability, not throughput. An 8B open-weight model with 8-bit weights fits comfortably on a 24 GB L4 (8 GB of weights, the rest for the KV cache) and finishes about 3 answers a second per GPU in our model. Four L4s across zones (about $590 a month each) carry the peak lightly loaded and survive a zone failure; two H100s would cost about $10,000 for capacity nobody uses.
+
+Add SSO, conversation storage, a guardrail if needed, logging without personal data, and evals that confirm the 8-bit model is good enough.
+"""
+points = ["Low traffic: cost and availability drive it", "8-bit 8B fits on an L4", "Several small GPUs survive a zone cheaply", "H100s would sit idle", "SSO, storage, logs and evals"]
+trap = "Proposing H100s by default."
+follow = "At what usage would you switch to H100s?"
+see = ["build/small-team-assistant", "sd/quantization", "sd/gpu-memory"]
+
+[[question]]
+id = "aiq-design-long-docs"
+level = "Senior"
+area = "Designing AI systems"
+q = "Lawyers want to ask questions about whole 16,000-token contracts. Would you use long context or retrieval, and how would you serve it?"
+answer = """
+For one document at a time that fits the context, long context is simpler and avoids missing a clause, which matters in legal work. The cost is prefill: 16,000 tokens on an 8B model take about 575 ms on one H100 before queueing, and each request holds about 2 GB of KV cache, so copies finish only a couple of answers a second.
+
+Serve it with tensor-parallel copies (two GPUs read the prompt in about 320 ms), keep them lightly loaded because long prompt reads make queues grow fast, and use prefix caching when several questions hit the same contract. For questions across many contracts, use retrieval first.
+"""
+points = ["One document that fits: long context", "Avoids missed clauses", "Prefill ≈ 575 ms on one H100", "Tensor parallel copies cut TTFT", "Prefix caching for repeated contracts; retrieval across many"]
+trap = "Splitting a single contract into retrieved chunks and missing the clause that changes the answer."
+follow = "How would you cache a contract between several questions from the same lawyer?"
+see = ["build/contract-qa", "sd/model-parallelism", "sd/prefix-reuse"]
+
+[[question]]
+id = "aiq-design-tradeoffs"
+level = "Senior"
+area = "Designing AI systems"
+q = "What trade-offs do you expect an interviewer to probe in an AI system design, and how do you show judgement on them?"
+answer = """
+Quality against latency and cost (bigger model, longer prompts, rerankers), freshness against cost (re-indexing, cache expiry), safety against helpfulness (guardrail thresholds), and build against buy (hosted API or own GPUs). Show judgement by tying each choice to the product's goal and numbers: "completions must arrive in 400 ms, so a 1B model on lightly loaded GPUs", not "use the best model".
+
+Then say how you would check the choice: an eval, a latency measurement, a cost estimate, and what would make you change your mind.
+"""
+points = ["Quality vs latency vs cost", "Freshness vs cost", "Safety vs helpfulness", "Build vs buy", "Tie choices to numbers and say how you'd verify"]
+trap = "Listing options without picking one for this product."
+follow = "Pick one trade-off from your last project and explain how you decided."
+see = ["sd/ai-cost", "sd/ai-evals", "sd/model-routing"]
+
+[[question]]
+id = "aiq-design-guarded-bot"
+level = "Junior"
+area = "Designing AI systems"
+q = "A bank's support bot must check every request with a guardrail. What can go wrong if the guardrail runs on one machine?"
+answer = """
+Every request passes through it, so it is a single point of failure: if its machine or zone fails, the whole bot stops, even though the model servers are healthy. It is also a bottleneck: long pasted messages multiply its work, and when it is overloaded, every request slows or fails.
+
+So run it like any critical service: several instances across zones behind the API, sized for peak tokens per second with headroom, with health checks, and with a decided behaviour if it is unavailable (usually fail closed for a bank).
+"""
+points = ["On the path of every request", "Single point of failure", "Bottleneck under long inputs", "Several instances across zones", "Decide fail-open or fail-closed"]
+trap = "Treating the guardrail as an add-on that does not need capacity planning."
+follow = "Would you fail open or closed for a bank, and why?"
+see = ["build/safe-support-bot", "sd/guardrails", "sd/ai-request-path"]
+
+[[question]]
+id = "aiq-design-index-pipeline-scale"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "How do you estimate the GPU time needed to embed 100 million document chunks?"
+answer = """
+Work is tokens: 100 million chunks × about 400 tokens is 40 billion tokens. An encoder needs about 2 × parameters operations per token; a 110-million-parameter base encoder at a quarter of an L4's 121 dense TFLOPS embeds about 140,000 tokens a second, roughly 340 chunks a second per GPU (our model's figure).
+
+40 billion ÷ 140,000 ≈ 290,000 GPU-seconds, about 80 GPU-hours, so a day on four L4s, a few hundred dollars. A small encoder is about three times faster; a large one about three times slower. Add time for extraction and writes, and run it as a resumable batch job.
+"""
+points = ["Chunks × tokens per chunk", "2 × parameters operations per token", "Per-GPU tokens per second from compute", "Divide to get GPU-hours and cost", "Encoder size changes it threefold either way"]
+trap = "Estimating from the query embedding speed; short queries and 400-token chunks differ a lot."
+follow = "How would you prioritise fresh documents during a big backfill?"
+see = ["sd/chunking-embeddings", "sd/doc-indexing", "sd/batch-inference"]
+
+[[question]]
+id = "aiq-design-vector-budget"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "A RAG design needs 100 million passage vectors. How much does the choice of vector precision change the bill?"
+answer = """
+At 768 numbers and 32 bits the vectors take about 307 GB, so a copy needs a large-memory machine or several shards; our model prices a copy at about $2,190 a month. At 8 bits they take about 77 GB and a copy costs about $940, with slightly faster searches because less memory is read.
+
+With two copies for availability that is about $2,500 a month saved, small next to a GPU fleet but not nothing, and the saving grows with scale. The cost is a little recall, which you measure and can win back by rescoring the top results with full vectors.
+"""
+points = ["Size = vectors × dimensions × bytes", "307 GB at 32 bits, 77 GB at 8 bits", "Copies multiply the saving", "Searches get slightly faster", "Measure and recover recall by rescoring"]
+trap = "Optimising vector storage while the GPU fleet is twenty times the cost."
+follow = "When would the vector store become the biggest cost?"
+see = ["build/docs-assistant", "sd/vector-stores", "sd/ai-cost"]
+
+[[question]]
+id = "aiq-design-cold-start"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "Traffic to your model fleet doubles within ten minutes every weekday at 9 am. How do you handle it?"
+answer = """
+It is predictable, so do not wait for reactive autoscaling, which takes minutes per new copy plus GPU availability. Scale on a schedule: add copies from 8:30 so they are loaded and warm before 9, with weights pre-staged on local disk or a fast cache to cut load time, then let reactive scaling handle the remainder.
+
+Keep admission control as a safety net, and track time to first token and queue length around 9 am to tune the schedule. If capacity is reserved anyway, use the night trough for batch jobs.
+"""
+points = ["Predictable: scale on a schedule", "Warm copies before the ramp", "Pre-stage weights to cut load time", "Reactive scaling for the rest", "Admission control as a safety net"]
+trap = "Relying only on reactive autoscaling for a ramp faster than model load time."
+follow = "How would you use the idle capacity at night?"
+see = ["sd/gpu-autoscaling", "sd/batch-inference", "sd/admission-control"]
+
+[[question]]
+id = "aiq-design-explain-numbers"
+level = "Junior"
+area = "Designing AI systems"
+q = "Why does a 4,000-token prompt need about three times as many GPUs as a 1,000-token prompt for the same traffic?"
+answer = """
+Reading a prompt costs arithmetic in proportion to its tokens: about 2 × parameters × tokens operations. With continuous batching, the GPU reads new prompts inside the same steps that generate tokens, so longer prompts make every step longer. Longer prompts also take more KV-cache memory, so fewer requests fit in the batch.
+
+In our model an 8B copy on an H100 finishes about 25 answers a second with 1,000-token prompts and about 7 with 4,000, so the same traffic needs about 3.4 times the copies.
+"""
+points = ["Prefill cost grows with prompt tokens", "Prompt reading shares steps with generation", "More KV memory per request, smaller batch", "About 25 versus 7 answers a second per copy", "Fleet grows with prompt length"]
+trap = "Assuming only output tokens cost GPU time."
+follow = "What would you do to shorten RAG prompts?"
+see = ["build/docs-assistant", "sd/tokens-cost", "llm/prefill-decode"]
+
+[[question]]
+id = "aiq-design-observe-agent"
+level = "Senior"
+area = "Designing AI systems"
+q = "How would you debug a complaint that the support agent gave a customer a wrong refund?"
+answer = """
+Start from the trace of that conversation: every model call with its prompt, model and prompt version, retrieved passages, tool calls with arguments and results, guardrail decisions and the final reply. Find the first wrong step: wrong policy retrieved, right policy misread, a tool returning bad data, or a tool call made despite a failed check.
+
+Fix the cause at that layer (index, prompt, tool, approval rule), add the case to the eval set so it cannot regress, and check how many similar cases happened by searching traces for the same pattern. If money moved wrongly, the idempotent tool log tells you exactly what to reverse.
+"""
+points = ["Full trace per conversation", "Find the first wrong step", "Fix at the right layer", "Add the case to evals", "Search for similar cases and reverse effects"]
+trap = "Tweaking the system prompt without finding which step went wrong."
+follow = "What would you need to log to make this possible?"
+see = ["sd/ai-observability", "sd/support-agent", "sd/ai-evals"]
+
+[[question]]
+id = "aiq-why-not-one-server"
+level = "Junior"
+area = "Designing AI systems"
+q = "Why can't the API server just load the model and answer requests itself?"
+answer = """
+The model needs a GPU with enough memory for its weights and KV cache, while API servers are cheap CPU machines you run many of. Putting the model in every API server would mean a GPU per API instance, mostly idle, and each restart or deploy would reload gigabytes of weights.
+
+Separating them lets each scale on its own signal: API servers on connections and requests, model servers on tokens and queue length, with batching across all API servers' requests so each GPU stays full.
+"""
+points = ["Models need GPUs; APIs run on cheap CPUs", "A GPU per API instance would sit idle", "Model reloads make deploys slow", "Scale each tier on its own signal", "One model server batches many APIs' requests"]
+trap = "Thinking separation is only about code organisation; it is about cost and batching."
+follow = "What protocol would the API use to call the model servers?"
+see = ["sd/ai-request-path", "sd/continuous-batching", "sd/gpu-memory"]
+
+[[question]]
+id = "aiq-conversation-history"
+level = "Junior"
+area = "Designing AI systems"
+q = "Where does a chat app keep the conversation, given that the model remembers nothing between requests?"
+answer = """
+In an ordinary database keyed by conversation id, often a key-value or document store. On every new message the API loads the earlier turns and puts them in the prompt, because the model only sees what is in its prompt for that request.
+
+That is why prompts grow as conversations go on, so long chats are trimmed or summarised to stay within the context window and the token budget. The KV cache on the GPU is only a short-lived speed-up, not storage.
+"""
+points = ["The model is stateless between requests", "Conversations stored by id in a database", "Earlier turns are re-sent in every prompt", "Trim or summarise long conversations", "KV cache is not durable storage"]
+trap = "Believing the model keeps memory of the user between requests."
+follow = "How would you summarise old turns without losing important details?"
+see = ["build/chat-assistant", "llm/context-window", "llm/agent-memory"]
+
+[[question]]
+id = "aiq-what-is-ttft-goal"
+level = "Junior"
+area = "Designing AI systems"
+q = "Why do AI products usually set their latency goal on the first token rather than the whole answer?"
+answer = """
+Answers are streamed, so the user starts reading as soon as the first token appears; the rest arrives faster than they read. A 250-token answer at 25 tokens a second takes ten seconds in total, but feels responsive if it starts within half a second.
+
+So the goal that matches the user's experience is time to first token, plus a minimum streaming speed. Features that are not streamed (a classification, a completion inserted all at once) set their goal on the whole response instead.
+"""
+points = ["Answers stream as they are generated", "Users read while the rest arrives", "Total time can be many seconds", "TTFT plus a minimum streaming speed", "Non-streamed features use total time"]
+trap = "Setting a 2-second total-latency goal for a chat answer that streams 250 tokens."
+follow = "What minimum streaming speed would you set, and why?"
+see = ["sd/streaming-tokens", "llm/streaming", "llm/inference-latency"]
+
+[[question]]
+id = "aiq-vector-vs-cache"
+level = "Junior"
+area = "Designing AI systems"
+q = "Both a semantic cache and a vector store search embeddings. What is the difference in what they store and why?"
+answer = """
+A vector store holds embeddings of your documents (passages) so a question can find the passages that might answer it; the model still writes the answer. A semantic cache holds embeddings of earlier questions together with the answers already written, so a new question that means the same gets the stored answer and the model is skipped.
+
+The vector store improves answers; the semantic cache saves model calls. They can share infrastructure but have different contents, expiry rules and risks (stale or wrong answers for the cache).
+"""
+points = ["Vector store: document passages", "Semantic cache: earlier questions with answers", "Store feeds the model; cache skips it", "Different expiry and risks", "Can share infrastructure"]
+trap = "Thinking retrieval alone saves GPU time. It usually adds prompt tokens."
+follow = "Where would each sit in the request path?"
+see = ["sd/semantic-caching", "sd/vector-stores", "build/assistant-platform"]
+
+[[question]]
+id = "aiq-json-output"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "A downstream service needs the model's answer as valid JSON every time. How do you make that reliable?"
+answer = """
+Use structured output support: constrained decoding that only allows tokens that keep the output valid against a JSON schema, available in most serving engines and hosted APIs. Keep the schema small and give examples in the prompt.
+
+Then validate anyway: parse and check the schema on receipt, retry once with the error message if it fails, and fall back to a safe default or human review after that. Version the schema with the prompt, and track the validation failure rate as a metric.
+"""
+points = ["Constrained decoding against a schema", "Small schema and examples", "Validate on receipt", "Retry with the error, then fall back", "Track validation failures"]
+trap = "Asking politely for JSON in the prompt and parsing whatever comes back."
+follow = "What happens to latency and cost with retries?"
+see = ["llm/structured-outputs", "llm/function-calling", "sd/ai-fallbacks"]
+
+[[question]]
+id = "aiq-gpu-failure"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "A GPU fails in the middle of streaming answers. What do users see, and how should the system recover?"
+answer = """
+Every request in that copy's batch loses its KV cache and stops mid-answer; with tensor parallelism, one failed GPU takes the whole copy down. The load balancer must notice quickly (health checks on the model server, not just the host) and stop routing to it.
+
+For in-flight requests, the API can retry on another copy, which re-reads the prompt and regenerates, either restarting the stream with a notice or continuing from the tokens already sent by including them in the new prompt. The rest of the fleet must have headroom to absorb the lost copy's traffic, and the failed node is replaced and reloaded in the background.
+"""
+points = ["The whole batch on that copy is lost", "Tensor-parallel copies fail as a unit", "Fast health checks remove it", "Retry on another copy, possibly continuing", "Headroom to absorb the loss"]
+trap = "Assuming a retry is free; it repeats the prefill and the GPU work done so far."
+follow = "How would you continue an answer from where it stopped?"
+see = ["sd/ai-fallbacks", "sd/model-parallelism", "sd/ai-capacity"]
+
+[[question]]
+id = "aiq-dedupe-ingest"
+level = "Mid-level"
+area = "Designing AI systems"
+q = "Many uploaded documents are near-duplicates. Why does that matter for a RAG system and what would you do?"
+answer = """
+Duplicates waste embedding GPU time and vector storage, and they crowd retrieval: the top results become five copies of the same passage, pushing out other useful ones and wasting prompt tokens.
+
+Detect them at ingestion: exact hashes for identical chunks, and near-duplicate detection (MinHash or embedding similarity above a high threshold) for lightly edited copies. Keep one canonical chunk with links to its sources, and also deduplicate at query time by collapsing results that are too similar before building the prompt.
+"""
+points = ["Duplicates waste GPU time and storage", "They crowd out other results", "Exact hashes for identical chunks", "Near-duplicate detection at ingestion", "Collapse similar results at query time"]
+trap = "Deduplicating only whole files, while the same paragraphs repeat across many documents."
+follow = "Which copy would you keep as canonical, and how would you cite it?"
+see = ["sd/doc-indexing", "llm/knowledge-base", "sd/chunking-embeddings"]

@@ -1,0 +1,257 @@
+# AI System Design interview questions, part 3: traffic control and cost (routing, admission, fallbacks, caching, cost).
+# Fields and `see` as in 1-serving.toml. Written for Learners Room; original wording.
+
+[[question]]
+id = "aiq-semantic-cache"
+level = "Junior"
+area = "Traffic and cost"
+q = "What is a semantic cache and how is it different from an ordinary cache?"
+answer = """
+An ordinary cache matches keys exactly: "reset router" and "how do I reset my router" are different keys. A semantic cache embeds each prompt and looks for a stored prompt whose embedding is within a similarity threshold; if it finds one, it returns the stored answer without calling the model.
+
+It can remove a large share of model calls when users ask the same things in different words, and a hit costs milliseconds instead of a full generation. The risk is a false hit: answering a different question, so the threshold is tuned on labelled pairs and personalised answers are kept out.
+"""
+points = ["Matches by meaning, not exact text", "Embeds the prompt and searches stored prompts", "Similarity threshold decides a hit", "A hit skips the model entirely", "False hits answer the wrong question"]
+trap = "Caching answers that depend on the user, such as their bill, and serving them to someone else."
+follow = "How would you choose the threshold?"
+see = ["sd/semantic-caching", "build/faq-cache", "llm/semantic-caching"]
+
+[[question]]
+id = "aiq-model-routing"
+level = "Mid-level"
+area = "Traffic and cost"
+q = "How does routing requests between a small and a large model save money, and what can go wrong?"
+answer = """
+Many requests are easy (greetings, simple lookups, short rewrites) and a small model handles them as well as a large one at a fraction of the GPU cost. A router, rules or a small classifier, sends easy requests to the small model and the rest to the large one; some systems escalate when the small model's answer fails a check.
+
+What goes wrong: misrouted hard requests get poor answers, the router adds latency and cost, and two fleets must each be sized and kept warm. Measure quality per route with evals and watch how the routed share drifts as users change.
+"""
+points = ["Many requests are easy", "Small model costs a fraction per answer", "Router by rules or classifier", "Escalate on failed checks", "Measure quality per route and watch drift"]
+trap = "Routing on prompt length alone. Short prompts can be hard and long ones easy."
+follow = "How would you size the two fleets?"
+see = ["sd/model-routing", "sd/inference-router", "llm/model-routing"]
+
+[[question]]
+id = "aiq-admission-control"
+level = "Mid-level"
+area = "Traffic and cost"
+q = "Your model fleet is full and a traffic spike arrives. What should the system do?"
+answer = """
+Decide who gets served rather than letting every request slow down. Admission control caps what each server takes (by queue length or KV memory) and rejects or defers the rest quickly with a clear "busy, retry" response, so admitted requests keep their latency.
+
+Prioritise: paying or interactive users before free or batch work, per-tenant rate limits so one customer cannot take the fleet, shorter maximum outputs under load, and degrading to a smaller model or a cached answer for low-priority requests. Meanwhile autoscaling adds copies, which takes minutes.
+"""
+points = ["Cap admissions by queue or KV memory", "Reject fast instead of queueing forever", "Priorities by tier and interactivity", "Per-tenant rate limits", "Degrade: shorter outputs, smaller model, cache"]
+trap = "Accepting everything into an unbounded queue, so every user times out instead of some being turned away."
+follow = "How do you tell clients when to retry?"
+see = ["sd/admission-control", "sd/ai-fallbacks", "sd/gpu-autoscaling"]
+
+[[question]]
+id = "aiq-fallbacks"
+level = "Mid-level"
+area = "Traffic and cost"
+q = "Your hosted model provider has an outage. How should your product keep working?"
+answer = """
+Plan fallbacks per feature. Put a timeout and circuit breaker around each provider call, and when it trips route to an alternative: another region or provider with a compatible model, a self-hosted smaller model, or a cached or canned answer. Non-urgent work goes onto a queue to retry later.
+
+Fallback models answer differently, so check them with the same evals, keep prompts portable, and make the degraded state visible in metrics and, where it matters, to users. Test the fallback regularly, because an untested fallback fails when you need it.
+"""
+points = ["Timeouts and circuit breakers per provider", "Alternative provider, region or smaller model", "Cached or canned answers for some features", "Queue non-urgent work", "Evaluate and regularly test fallbacks"]
+trap = "Retrying the failing provider aggressively, which adds load and hits rate limits while users wait."
+follow = "Which features would you let fail instead of degrade?"
+see = ["sd/ai-fallbacks", "build/checkout-breaker", "sd/admission-control"]
+
+[[question]]
+id = "aiq-cost-per-answer"
+level = "Junior"
+area = "Traffic and cost"
+q = "How do you work out the cost of one answer on a self-hosted model?"
+answer = """
+Divide what the fleet costs per second by the answers it delivers per second at your target utilisation. For example, one H100 at about $6.88 an hour finishing about 25 chat answers a second at full load costs about $0.00008 per answer at 100% busy; at a realistic 60% busy it is about $0.00013.
+
+Then add the rest of the path (retrieval, guardrails, storage) and remember idle hours: a fleet sized for the daily peak is paid for all night. That utilisation factor often matters more than the GPU price.
+"""
+points = ["Fleet cost per second ÷ answers per second", "Use realistic utilisation, not 100%", "Add retrieval, guardrails and storage", "Idle hours are still paid for", "Utilisation often dominates the price"]
+trap = "Using peak throughput and forgetting the fleet is idle much of the day."
+follow = "What would you do to raise average utilisation?"
+see = ["sd/ai-cost", "sd/tokens-cost", "build/faq-cache"]
+
+[[question]]
+id = "aiq-cut-cost"
+level = "Mid-level"
+area = "Traffic and cost"
+q = "Finance asks you to halve the GPU bill of an AI assistant without hurting users. What levers do you look at?"
+answer = """
+Work from the biggest multiplier down. Reduce tokens: shorter system prompts, fewer and better retrieved passages, caps on output length. Avoid work: semantic caching of repeated questions, prefix caching of shared prompts. Do work more cheaply: route easy requests to a smaller model, quantize weights after checking quality, pick the GPU with the best cost per answer at the latency goal. Raise utilisation: autoscale with traffic, move batch work to off-peak or idle capacity.
+
+Measure each change with the same evals and latency goals so savings do not come from quietly worse answers.
+"""
+points = ["Fewer prompt and output tokens", "Semantic and prefix caching", "Smaller models for easy requests", "Quantization after evals", "Higher utilisation: autoscale, off-peak batch"]
+trap = "Cutting GPUs and letting queues grow, which saves money by making every answer slower."
+follow = "Which of those would you try first, and why?"
+see = ["sd/ai-cost", "llm/cost-optimization", "build/faq-cache"]
+
+[[question]]
+id = "aiq-rate-limit-tokens"
+level = "Mid-level"
+area = "Traffic and cost"
+q = "Why do AI APIs rate-limit tokens per minute as well as requests per minute?"
+answer = """
+Requests vary hugely in cost: one 100,000-token request can use more GPU than a thousand short ones. A request limit alone lets a client with long prompts take the fleet; a token limit tracks the real work, both prompt tokens (prefill compute) and output tokens (decode steps and KV memory).
+
+In practice you reserve the prompt tokens plus the maximum output tokens when the request is admitted, then refund the unused part when it finishes, and keep per-tenant buckets so one customer's burst does not starve others.
+"""
+points = ["Requests vary hugely in cost", "Tokens track real GPU work", "Reserve prompt plus maximum output at admission", "Refund unused tokens at the end", "Per-tenant buckets"]
+trap = "Counting only output tokens. Long prompts cost real prefill compute and memory."
+follow = "How would you implement the token bucket across many API servers?"
+see = ["sd/admission-control", "build/rate-limiter", "sd/tokens-cost"]
+
+[[question]]
+id = "aiq-cache-threshold"
+level = "Senior"
+area = "Traffic and cost"
+q = "How would you choose and monitor the similarity threshold of a semantic cache in production?"
+answer = """
+Build a labelled set of prompt pairs from real traffic, marked "same answer works" or "different", including near-misses ("cancel my order" versus "cancel my subscription"). For each threshold measure hit rate and false-hit rate, and pick the point where false hits are acceptable for the product's risk.
+
+In production, sample cache hits for review, track user signals (re-asks, thumbs down) on cached answers against fresh ones, partition the cache by language, tenant and permission, expire entries when their sources change, and re-tune when the embedding model or traffic changes.
+"""
+points = ["Labelled pairs from real traffic, with near-misses", "Trade hit rate against false-hit rate", "Sample and review hits", "Compare user signals for cached vs fresh", "Partition and expire; re-tune on change"]
+trap = "Choosing the threshold by maximising hit rate."
+follow = "Which kinds of question would you never cache?"
+see = ["sd/semantic-caching", "build/faq-cache", "sd/ai-evals"]
+
+[[question]]
+id = "aiq-lora-serving"
+level = "Mid-level"
+area = "Traffic and cost"
+q = "What is a LoRA adapter and why does it make serving many fine-tuned models cheap?"
+answer = """
+LoRA fine-tunes a model by training small low-rank matrices added to some weight matrices while the base weights stay frozen. An adapter is typically tens to hundreds of MB, against gigabytes for the full model.
+
+At serving time one GPU holds the base model once plus many adapters, and can batch requests for different adapters together, applying each one's small extra multiply. So hundreds of customer-specific models can share a few GPUs instead of each needing its own copy, at a small cost in memory and speed per resident adapter.
+"""
+points = ["Small low-rank matrices, base frozen", "Adapters are MB, not GB", "One base model in GPU memory", "Batches mix adapters", "Small memory and speed cost per adapter"]
+trap = "Thinking each fine-tuned customer needs its own GPU deployment."
+follow = "When would a full fine-tune be worth its serving cost?"
+see = ["sd/lora-adapters", "llm/lora", "sd/finetuned-models"]
+
+[[question]]
+id = "aiq-inference-router"
+level = "Senior"
+area = "Traffic and cost"
+q = "Design an inference gateway that sits in front of several model providers and self-hosted models."
+answer = """
+One API for the company's applications that handles: authentication and per-team quotas in tokens, routing by model name, cost, latency and health (with fallbacks when a provider errors or slows), streaming passthrough, retries with idempotency for non-streamed calls, and request and response logging with redaction for observability and evals.
+
+Add semantic and prefix-aware caching where safe, guardrails on input and output, and cost attribution per team and feature. Keep it stateless and horizontally scaled, with health checks per backend and circuit breakers, and make routing rules configuration so teams can switch models without code changes.
+"""
+points = ["One API, quotas in tokens per team", "Route by model, cost, latency and health", "Fallbacks and circuit breakers", "Logging with redaction and cost attribution", "Caching and guardrails as shared layers"]
+trap = "Making the gateway a single stateful box; it becomes the outage for every AI feature."
+follow = "How would you roll out a new model version through the gateway safely?"
+see = ["sd/inference-router", "sd/model-routing", "sd/ai-observability"]
+
+[[question]]
+id = "aiq-spike-plan"
+level = "Senior"
+area = "Traffic and cost"
+q = "A marketing launch will bring three times normal AI traffic for one afternoon. How do you prepare?"
+answer = """
+Estimate tokens, not requests: expected requests × prompt and output length, compared with what the fleet delivers at the latency goal. Reserve or pre-warm GPU capacity ahead of time, because cold starts take minutes and GPUs may be unavailable on the day; pre-stage weights.
+
+Then reduce the work: warm the semantic cache with likely questions, cap output lengths, route simple requests to a smaller model. Put admission control and priorities in place so overflow degrades gracefully, set up dashboards for time to first token, queue length and errors, and rehearse with a load test at the expected shape.
+"""
+points = ["Estimate in tokens against fleet capacity", "Reserve and pre-warm GPUs", "Reduce work: cache, caps, routing", "Admission control and priorities", "Dashboards and a rehearsal load test"]
+trap = "Relying on autoscaling alone for a known spike."
+follow = "What would you do if the capacity reservation is refused?"
+see = ["sd/gpu-autoscaling", "sd/admission-control", "build/chat-assistant"]
+
+[[question]]
+id = "aiq-priority-tiers"
+level = "Mid-level"
+area = "Traffic and cost"
+q = "Free and paid users share one model fleet. How do you protect paid users when it is busy?"
+answer = """
+Give the scheduler priorities: paid requests are admitted first and can take slots free requests would have used; free requests have a lower cap on concurrent slots and are shed first under load. Per-tenant and per-tier token limits stop a burst of free traffic from filling the queue.
+
+Under heavy load degrade free users first (shorter answers, a smaller model, cached answers, or a "try again shortly" message) and keep separate metrics per tier so you can see paid latency hold while free traffic is shed.
+"""
+points = ["Priority admission by tier", "Cap free-tier concurrency", "Per-tier token limits", "Degrade free users first", "Metrics per tier"]
+trap = "Separate fleets per tier, which leaves paid GPUs idle while free users wait."
+follow = "How would you stop paid users from starving free users completely?"
+see = ["sd/admission-control", "sd/model-routing", "sd/ai-cost"]
+
+[[question]]
+id = "aiq-batch-api"
+level = "Junior"
+area = "Traffic and cost"
+q = "Why do providers offer a cheaper batch API that returns results within hours?"
+answer = """
+Interactive serving must keep GPUs partly idle to meet latency goals and must have capacity for peaks. Batch work has no deadline in seconds, so the provider can run it in idle capacity, in the night trough, and with the largest batches the memory allows, at near full utilisation.
+
+That makes each token much cheaper to produce, and the provider passes some of the saving on. For you it suits evaluations, backfills, document processing and offline summaries; it does not suit anything a user is waiting for.
+"""
+points = ["Interactive fleets keep headroom", "Batch work fills idle capacity", "Large batches, near full utilisation", "Cheaper per token", "Only for work nobody is waiting on"]
+trap = "Using the batch API for anything a user is waiting for."
+follow = "How would you split a nightly job between your own fleet and a batch API?"
+see = ["sd/batch-inference", "sd/ai-cost", "sd/eval-platform"]
+
+[[question]]
+id = "aiq-output-length"
+level = "Junior"
+area = "Traffic and cost"
+q = "Why does capping the maximum output length help a busy model fleet?"
+answer = """
+Each output token is one more decode step during which the request holds a batch slot and growing KV-cache memory. A request that runs to 4,000 tokens occupies its slot sixteen times longer than a 250-token one, and the server must reserve memory for its worst case.
+
+Capping outputs, and asking for concise answers in the prompt, frees slots and memory sooner, so more requests fit and queues shrink. Users rarely read very long answers; offer "continue" for the cases that need more.
+"""
+points = ["Each output token is another decode step", "Long outputs hold slots and KV memory", "Servers reserve memory for the worst case", "Caps free capacity sooner", "Offer continuation when needed"]
+trap = "Assuming only prompt length matters for cost."
+follow = "How would you measure whether the cap hurts quality?"
+see = ["sd/tokens-cost", "sd/continuous-batching", "sd/gpu-memory"]
+
+[[question]]
+id = "aiq-faq-cache-sizing"
+level = "Mid-level"
+area = "Traffic and cost"
+q = "A help bot gets 333 questions a second at peak and 40% repeat. How does a semantic cache change the GPU fleet?"
+answer = """
+Only misses reach the model: 333 × 0.6 ≈ 200 a second. If one 8B copy on an H100 finishes about 25 answers a second with 1,000-token prompts, the peak needs about 200 ÷ 25 = 8 copies at full, so roughly 11 for headroom, against about 16 without the cache: five fewer H100s, around $25,000 a month.
+
+The cache itself is cheap, a vector store holding the prompt embeddings and answers, but every question passes through it, so it needs at least two instances for availability. And the hit rate must be measured on live traffic, not assumed.
+"""
+points = ["Only misses reach the model", "Fleet scales with the miss rate", "Five fewer H100s in this example", "Cache sits on every request: needs replicas", "Measure the real hit rate"]
+trap = "Counting the cache's hit rate on the whole traffic, including personalised questions that must never be cached."
+follow = "What happens to the fleet if the hit rate turns out to be 20%?"
+see = ["build/faq-cache", "sd/semantic-caching", "sd/ai-capacity"]
+
+[[question]]
+id = "aiq-zone-granularity"
+level = "Senior"
+area = "Traffic and cost"
+q = "Why can fewer, bigger model copies be riskier than many small ones?"
+answer = """
+A zone or host failure removes whole copies. With two copies, one failure halves capacity; with twelve spread over three zones, a zone failure removes a third. To survive a failure the fleet must carry normal traffic with the largest likely loss gone, so coarse units force more spare capacity.
+
+Big copies (tensor-parallel across 4 or 8 GPUs) also take longer to restart and need more GPUs free at once to replace. Balance that against their benefits: lower time to first token and the ability to serve models that do not fit smaller units.
+"""
+points = ["Failures remove whole copies", "Two copies: one failure halves capacity", "Coarse units need more spare capacity", "Big copies restart slower", "Trade against lower TTFT and what fits"]
+trap = "Counting GPUs instead of copies when planning for failures."
+follow = "How many copies would you run for a 70B model across three zones?"
+see = ["build/large-model-serving", "sd/model-parallelism", "build/small-team-assistant"]
+
+[[question]]
+id = "aiq-gpu-utilisation-metric"
+level = "Senior"
+area = "Traffic and cost"
+q = "The dashboard shows GPUs at 95% utilisation but users complain about slow answers. What might be going on?"
+answer = """
+"GPU utilisation" usually means some kernel was running during the sample, not how much of the GPU's capacity is used; a memory-bound decode at a small batch shows near 100% while doing little work. So the number says little about headroom.
+
+Look at serving metrics instead: queue length and wait, time to first token, KV-cache use and preemptions, batch size, tokens per second per GPU, and request mix (a few very long prompts can stall batches). Fixes depend on the cause: more copies, KV paging or memory, splitting long requests to their own pool, or capping outputs.
+"""
+points = ["GPU utilisation ≠ capacity used", "Memory-bound decode reads busy at small batches", "Watch queue, TTFT, KV use and batch size", "Long prompts can stall batches", "Fix the measured bottleneck"]
+trap = "Scaling on GPU utilisation alone."
+follow = "Which single metric would you autoscale on?"
+see = ["sd/ai-observability", "sd/gpu-autoscaling", "sd/kv-paging"]

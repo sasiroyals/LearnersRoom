@@ -8,9 +8,15 @@
 const BD_W = 1000, BD_H = 560;
 /* the most instances one part can have: large enough for the hard interview challenges' reference designs */
 const BD_MAX_N = 250;
-const BD_PALETTE = ['dns','cdn','lb','gateway','ws','registry','web','app','worker','cron','cache','sql','nosql','blob','search','geo','dwh','queue','kafka','stream','cdc','firewall','ratelimit','auth','breaker','monitor','ext'];
+const BD_PALETTE = ['dns','cdn','lb','gateway','ws','registry','web','app','worker','cron','cache','sql','nosql','blob','search','geo','dwh','queue','kafka','stream','cdc','firewall','ratelimit','auth','breaker','monitor','ext','gpu','semcache','vector','embed','guard'];
 /* the library, grouped the way engineers talk about infrastructure; a part sits in one group */
-const BD_CATS = [['Networking', ['dns','cdn','lb','gateway','ws','registry']], ['Compute', ['web','app','worker','cron']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob','search','geo','dwh']], ['Messaging', ['queue','kafka','stream','cdc']], ['Security', ['firewall','ratelimit','auth']], ['Reliability', ['breaker']], ['Observability', ['monitor']], ['Outside services', ['ext']]];
+const BD_CATS = [['Networking', ['dns','cdn','lb','gateway','ws','registry']], ['Compute', ['web','app','worker','cron']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob','search','geo','dwh']], ['Messaging', ['queue','kafka','stream','cdc']], ['Security', ['firewall','ratelimit','auth']], ['Reliability', ['breaker']], ['Observability', ['monitor']], ['Outside services', ['ext']], ['AI', ['gpu','semcache','vector','embed','guard']]];
+/* the choices an AI part offers (src/js/70-aisd-*.js work out what each one means) */
+const BD_AI = {model:[['1b', '1B'], ['8b', '8B'], ['70b', '70B']], gpu:[['l4', 'L4'], ['h100', 'H100']], tp:[[1, '1'], [2, '2'], [4, '4'], [8, '8']], bits:[[16, '16-bit'], [8, '8-bit'], [4, '4-bit']],
+  prompt:[[300, '300'], [1000, '1,000'], [4000, '4,000'], [16000, '16,000']], output:[[50, '50'], [250, '250'], [1000, '1,000']],
+  vectors:[[1e6, '1M'], [1e7, '10M'], [1e8, '100M'], [1e9, '1B']], dims:[[384, '384'], [768, '768'], [1024, '1,024']], vbits:[[32, '32-bit'], [8, '8-bit']],
+  enc:[['small', 'Small'], ['base', 'Base'], ['large', 'Large']], tokens:[[100, '100'], [500, '500'], [2000, '2,000']]};
+const BD_AI_DEF = {model:'8b', gpu:'h100', tp:1, bits:16, prompt:1000, output:250, vectors:1e6, dims:768, vbits:32, enc:'base', tokens:500};
 /* scheduler: jobs a minute; warehouse: share of reads that are reports */
 const BD_JOBS = [600, 6000, 60000, 600000, 6000000];
 const BD_OLAP = [0, .0001, .001, .01];
@@ -229,11 +235,23 @@ function bdSide(){
     if(n.kind==='dwh'){ f += seg('part', 'Data split by day', [['', 'No'], ['1', 'Yes (partitioned)']], n.part ? '1' : '');
       f += CT.olap!=null ? fixed('Reads that are reports', (CT.olap*100) + '%') : range('olap', 'Reads that are reports', 0, BD_OLAP.length - 1, Math.max(0, BD_OLAP.indexOf(n.olap==null ? .01 : n.olap)), v=> (BD_OLAP[v]*100) + '%'); }
     if(n.kind==='auth') f += `<div class="bd-f"><span id="bd-am-l">How requests are checked</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-am-l">${[['session', 'Session lookup'], ['token', 'Signed tokens']].map(([m, l])=> `<button type="button" role="radio" data-amode="${m}" aria-checked="${(n.mode || 'session')===m}" aria-selected="${(n.mode || 'session')===m}">${l}</button>`).join('')}</div></div>`;
+    /* AI parts: the choices that set their capacity, time and price; a challenge fixes the facts of its traffic */
+    const pick = (key, label, field)=> `<div class="bd-f"><span id="bd-pk-${key}">${esc(label)}</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-pk-${key}">${BD_AI[key].map(([v, l])=>{ const cur = n[field || key]==null ? BD_AI_DEF[key] : n[field || key]; return `<button type="button" role="radio" data-pick="${key}" data-field="${field || key}" data-v="${v}" aria-checked="${String(cur)===String(v)}" aria-selected="${String(cur)===String(v)}">${esc(l)}</button>`; }).join('')}</div></div>`;
+    const tok = v=> rigFmt.rps(v) + ' tokens';
+    if(n.kind==='gpu'){ f += (CT.model ? fixed('Model', CT.model.toUpperCase()) : pick('model', 'Model')) + pick('gpu', 'GPU') + pick('tp', 'GPUs per copy (tensor parallel)') + pick('bits', 'Weights stored in');
+      f += CT.prompt ? fixed('Each prompt', tok(CT.prompt)) : pick('prompt', 'Prompt tokens');
+      f += CT.output ? fixed('Each answer', tok(CT.output)) : pick('output', 'Answer tokens'); }
+    if(n.kind==='vector'){ f += CT.vectors ? fixed('Vectors stored', rigFmt.rps(CT.vectors)) : pick('vectors', 'Vectors stored');
+      f += pick('dims', 'Numbers per vector') + pick('vbits', 'Each number stored in', 'bits'); }
+    if(n.kind==='embed') f += pick('enc', 'Encoder', 'model');
+    if(n.kind==='guard') f += CT.tokens ? fixed('Text checked per request', tok(CT.tokens)) : pick('tokens', 'Text checked per request');
+    if(n.kind==='semcache') f += CT.repeat!=null ? fixed('Questions it answers', Math.round(CT.repeat*100) + '%') : range('hit', 'Questions it answers', 0, 99, Math.round((n.hit==null ? RIG_SEM_HIT : n.hit)*100), v=> v + '%');
     if(n.kind==='ratelimit') f += range('cap', 'Allowed per instance (requests a second)', 1, 200, Math.round((n.cap || K.cap)/250), v=> rigFmt.rps(v*250));
   }
+  const P = K.prep && n.kind!=='client' ? K.prep(bd.ch ? chAiFacts(n, bd.ch.traffic) : n) : null;
   box.innerHTML = `<div class="bd-sh"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${K.tint}" class="bd-glyph rig-n">${RIG_GLYPH[n.kind]}</svg><div><h2>${esc(n.label || K.name)}</h2><span>${esc(K.name)}</span></div></div>
     <p class="bd-help">${esc(K.help)}</p>
-    ${n.kind!=='client' ? `<dl class="bd-facts"><div>${({cron:'<dt>Instances</dt><dd>one fires, the rest stand by</dd>', breaker:'<dt>Adds</dt><dd>0.1 ms a call</dd>', dwh:`<dt>Each node</dt><dd>scans ${RIG_DWH_SCAN} GB/s</dd>`, geo:`<dt>Each instance</dt><dd>${rigFmt.rps(K.cap)} units/s: 1 a cell, 1 per 100 points</dd>`})[n.kind] || `<dt>${n.kind==='ext' ? 'Quota' : n.kind==='search' ? 'Each machine' : 'Each instance'}</dt><dd>${rigFmt.rps(n.cap || K.cap)}/s${K.conns ? `, ${rigFmt.rps(K.conns)} connections` : ''}${K.wcap ? ` queries, ${rigFmt.rps(K.wcap)}/s indexing` : ''}</dd>`}</div><div><dt>Time inside</dt><dd>${rigFmt.ms(K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(K.cost)}/mo each</dd></div></dl>` : ''}
+    ${n.kind!=='client' ? `<dl class="bd-facts"><div>${({cron:'<dt>Instances</dt><dd>one fires, the rest stand by</dd>', breaker:'<dt>Adds</dt><dd>0.1 ms a call</dd>', dwh:`<dt>Each node</dt><dd>scans ${RIG_DWH_SCAN} GB/s</dd>`, geo:`<dt>Each instance</dt><dd>${rigFmt.rps(K.cap)} units/s: 1 a cell, 1 per 100 points</dd>`})[n.kind] || `<dt>${n.kind==='ext' ? 'Quota' : n.kind==='search' ? 'Each machine' : 'Each instance'}</dt><dd>${rigFmt.rps(n.cap || (P ? P.cap : K.cap))}/s${K.conns ? `, ${rigFmt.rps(K.conns)} connections` : ''}${K.wcap ? ` queries, ${rigFmt.rps(K.wcap)}/s indexing` : ''}</dd>`}</div><div><dt>${P && n.kind==='gpu' ? 'First token' : 'Time inside'}</dt><dd>${rigFmt.ms(P ? P.ms : K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(P ? P.cost : K.cost)}/mo each</dd></div>${P && P.facts ? P.facts.map(([a, b])=> `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('') : ''}</dl>` : ''}
     ${f}
     <div class="bd-wires">${bdSends(n) || outs.length ? `<h3>Sends requests to</h3>` : ''}${outs.length ? `<ul>${outs.map(([a, b])=> `<li>${esc(nm(b))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(b))}">×</button></li>`).join('')}</ul>` : bdSends(n) ? '<p class="bd-muted">Nothing yet. Drag from one of its dots to the part its requests go to.</p>' : ''}
       ${bdSends(n) ? `<label class="bd-f"><span>Connect to</span><select id="bd-to"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && x.kind!=='client' && bdCanLink(n.id, x.id).ok).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>` : `<p class="bd-muted">${esc(bdSendsWhy(n))}</p>`}
@@ -252,6 +270,8 @@ function bdSide(){
   box.querySelectorAll('[data-set]').forEach(r=> r.onchange = ()=>{ r._armed = false; });
   box.querySelectorAll('[data-unlink]').forEach(b=> b.onclick = ()=> bdUnlink(b.dataset.unlink));
   box.querySelectorAll('[data-seg]').forEach(b=> b.onclick = ()=>{ const k = b.dataset.seg, v = !!b.dataset.v; if(!!n[k]===v) return; bdCommit(); if(v) n[k] = true; else delete n[k]; bdSave(); bdTick(); bdSide(); });
+  box.querySelectorAll('[data-pick]').forEach(b=> b.onclick = ()=>{ const key = b.dataset.pick, fld = b.dataset.field, opt = BD_AI[key].find(([v])=> String(v)===b.dataset.v); if(!opt) return;
+    const cur = n[fld]==null ? BD_AI_DEF[key] : n[fld]; if(String(cur)===String(opt[0])) return; bdCommit(); n[fld] = opt[0]; bdSave(); bdTick(); bdSide(); });
   box.querySelectorAll('[data-amode]').forEach(b=> b.onclick = ()=>{ if((n.mode || 'session')===b.dataset.amode) return; bdCommit(); n.mode = b.dataset.amode; bdSave(); bdTick(); bdSide(); });
   const to = $('#bd-to'); if(to) to.onchange = ()=>{ if(to.value) bdLink(n.id, to.value); };
   const fr = $('#bd-from'); if(fr) fr.onchange = ()=>{ if(fr.value) bdLink(fr.value, n.id); };

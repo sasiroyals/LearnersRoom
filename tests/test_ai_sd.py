@@ -207,3 +207,48 @@ def test_ai_files_do_not_redeclare_globals():
     names = [m for p in files for m in re.findall(r"^(?:const|let|function)\s+([A-Za-z_$][\w$]*)", p.read_text(), re.M)]
     dupes = sorted({n for n in names if names.count(n) > 1})
     assert not dupes, f"declared twice: {dupes}"
+
+
+def test_interview_bank():
+    """content/ai-sd/interview/: the "AI Design" topic of the Interview section (src/js/32-interview.js). At least 100
+    questions from junior to senior, the same fields as the other banks, ids unique across every bank, and every `see`
+    opens something real: an AI or SD lesson or problem (sd/<id>), a playground challenge (build/<id>), or an LLM or
+    ML lesson (llm/<id>, ml/<id>)."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    import build
+    qs = build.load_aisd_interview()
+    assert len(qs) >= 100, f"only {len(qs)} questions"
+    levels = [q["level"] for q in qs]
+    assert set(levels) == {"Junior", "Mid-level", "Senior"} and min(levels.count(x) for x in set(levels)) >= 15
+    other = ({q["id"] for t in build.load_interview() for q in t["q"]} | {q["id"] for q in build.load_sql_interview()}
+             | {q["id"] for q in build.load_nosql_interview()} | {q["id"] for q in build.load_llm_interview()}
+             | {q["id"] for q in build.load_ml_interview()})
+    ids = [q["id"] for q in qs]
+    assert len(set(ids)) == len(ids), "duplicate ids"
+    assert not set(ids) & other, "id clashes with another question bank"
+    lessons = lambda folder: {l["id"] for p in (ROOT / "content" / folder / "lessons").glob("*.toml") for l in tomllib.loads(p.read_text()).get("lesson", [])}
+    _, sd_problems, _ = build.load_design()
+    _, sd_concepts = build.load_concepts()
+    targets = {
+        "sd": set(sd_problems) | set(sd_concepts) | {c["id"] for c in CCAT["concept"]} | {p["id"] for p in CAT["problem"]},
+        "build": {c["id"] for c in build.load_challenges()},
+        "llm": lessons("llm"), "ml": lessons("ml"),
+    }
+    required = {"id", "level", "area", "q", "answer", "points", "trap", "follow", "see"}
+    for q in qs:
+        assert re.fullmatch(r"aiq-[a-z0-9-]+", q["id"]), q["id"]
+        assert set(q) == required, (q["id"], set(q) ^ required)
+        for f in ("q", "trap", "follow"):
+            assert len(q[f].strip()) >= 12, (q["id"], f)
+        assert len(q["answer"]) >= 120, q["id"]
+        assert 3 <= len(q["points"]) <= 6 and len(set(q["points"])) == len(q["points"]), q["id"]
+        assert "TODO" not in str(q) and "coming soon" not in str(q).lower(), q["id"]
+        assert q["see"], f"{q['id']}: nothing to open"
+        for ref in q["see"]:
+            kind, _, ident = ref.partition("/")
+            assert ident in targets.get(kind, ()), f"{q['id']}: {ref} opens nothing"
+    # the AI challenges in the Architecture Playground are all reachable from at least one question
+    ai_ch = {p.stem for p in (ROOT / "content" / "design" / "challenges").glob("*.toml") if 56 <= tomllib.loads(p.read_text())["order"] <= 67}
+    linked = {r.partition("/")[2] for q in qs for r in q["see"] if r.startswith("build/")}
+    assert ai_ch <= linked, f"AI challenges no question links to: {sorted(ai_ch - linked)}"
