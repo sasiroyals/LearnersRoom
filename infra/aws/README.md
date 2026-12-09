@@ -93,6 +93,13 @@ CloudFormation → `learnersroom-hosting` → **Update** (*Update stack → Make
 → **Upload a template file** → choose the new `learnersroom-hosting.yaml` → **Next** → leave the values as they are → **Next** →
 **Next** → tick the IAM box → **Submit**. Wait for **UPDATE_COMPLETE**.
 
+**December 2026 update (compressed page).** The page is now over 10 MB, which is more than CloudFront compresses
+on its own, so visitors were downloading 12.3 MB. The deploy now uploads Brotli and gzip copies (`index.html.br`,
+`index.html.gz`, and the same for PGlite's `pglite.data`), and the template's existing viewer-request function
+sends each browser the copy it accepts (about 2.7 MB instead of 12.3 MB). Updating the stack as above switches it on;
+the function keeps its name, so nothing is replaced. Until then the deploy shows a warning and the site works as
+before. After the update, the next deploy checks that `/` arrives as Brotli and under 2.9 MB.
+
 **"Not authorized to perform sts:AssumeRoleWithWebIdentity"** in the deploy means the role does not recognise the
 GitHub token. Repositories created after 15 July 2026 identify themselves as
 `repo:owner@ownerId/name@repoId:...` instead of `repo:owner/name:...`
