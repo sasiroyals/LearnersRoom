@@ -366,7 +366,9 @@ function sdGo(k, animate){
   /* a question before this step: ask it first, and only move on once it is answered */
   const nx = S.step[k-1];
   if(k === sd.k+1 && nx && nx.ask && !(sdAkey(k) in sd.answers)){ sd.pending = k; sdPause(); return sdAsk(S, nx); }
-  sd.pending = 0; sd.k = k;
+  sd.pending = 0;
+  sdFitBoard(S);
+  sd.k = k;
   const st = sd.k ? S.step[sd.k-1] : null;
   sdDraw(S, st, animate && !RM);
   const cap = $('#sd-cap');
@@ -374,10 +376,13 @@ function sdGo(k, animate){
     const words = sdWords(S, sd.k);
     cap.innerHTML = `<div class="sd-count">Step <b>${sd.k}</b> of ${n}${st.to && st.from!==st.to ? ` · <span class="sd-hop">${esc(sdLabel(st.from))} → ${esc(sdLabel(st.to))}</span>` : ` · <span class="sd-hop">${esc(sdLabel(st.from))}</span>`}</div>`
       /* the part's words are already in its speech bubble on the board: said once, kept for screen readers */
+      /* on a phone the words scroll in a box under the controls: the answer to the guess comes first there, so the
+         correction is read before anything else; on bigger screens it follows what happened */
+      + (sdStepView() && st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
       + (st.talk ? `<p class="sd-talk${sdBubbled() ? ' sr-only' : ''}"><b>${esc(sdLabel(st.who||st.from))}:</b> ${sdFmt(st.talk)}</p>` : '')
+      + sdHeldLine(st)
       + `<p>${sdFmt(st.say)}</p>${st.code?`<pre class="sd-code">${esc(st.code)}</pre>`:''}`
-      /* how the guess before this step went: after what happened, so the step's own words stay right under the controls */
-      + (st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
+      + (!sdStepView() && st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
       + sdFacts(S, st)
       + (words.length ? `<details class="sd-words"${sd.words ? ' open' : ''}><summary class="sd-words-h">Words to know: ${words.map(([t])=>esc(t)).join(', ')}</summary><dl>${words.map(([t,d])=>`<div><dt>${esc(t)}</dt><dd>${sdFmt(d)}</dd></div>`).join('')}</dl></details>` : '');
   } else {
@@ -476,6 +481,19 @@ function sdAsk(S, st){
   sdBar();
   const f = cap.querySelector('[data-a]'); if(f) f.focus({preventScroll:true});
   sdReveal();
+}
+/* What a part of the step holds, in words, when the phone's camera had to leave its tag off the board (the tag would
+   not fit beside the parts at a readable size). Not repeated when the part's own words already say it. */
+function sdHeldLine(st){
+  const svg = sdStepView() && document.querySelector('#sd-canvas .sd-svg'); if(!svg || sd.full) return '';
+  const said = String(st.talk || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return [...new Set([st.to || st.from, st.from])].map(id=>{
+    const d = svg.querySelector(`.sd-data[data-of="${id}"]`), g = svg.querySelector(`[data-node="${id}"]`);
+    if(!d || !d.classList.contains('sd-off') || (id !== (st.to || st.from) && g && g.classList.contains('sd-off'))) return '';
+    const lines = [...d.querySelectorAll('text')].map(x=> x.textContent);
+    if(said && said.includes(lines.join('').toLowerCase().replace(/[^a-z0-9]+/g, ''))) return '';
+    return `<p class="sd-held${d.classList.contains('fresh') ? ' fresh' : ''}" data-of="${id}"><b>${esc(sdLabel(id))} holds</b>${lines.map(l=>`<span>${esc(l)}</span>`).join('')}</p>`;
+  }).join('');
 }
 function sdAskResult(st, pick){
   const A = st.ask, ok = pick===A.answer;
@@ -598,15 +616,34 @@ function sdSizeStepView(){
   const body = $('#sd-watchbody'); if(!body) return;
   const on = sdStepView(); body.classList.toggle('sd-sv', on);
   if(!on){ body.style.removeProperty('--sd-port'); body.style.removeProperty('--sd-board'); return; }
-  const h = Math.round(sdPort().h);
+  const h = Math.round(sdPort().h), most = Math.max(200, Math.min(340, Math.round(h * .46 - 50)));
   body.style.setProperty('--sd-port', h + 'px');
-  body.style.setProperty('--sd-board', Math.max(200, Math.min(340, Math.round(h * .46 - 50))) + 'px');
+  /* no taller than the scenario's biggest frame needs (sdFitBoard), so the words below get the room the board would
+     have filled with empty grid */
+  const fit = sd.fit && sd.fit.key === sdFitKey() ? sd.fit.h : 0;
+  body.style.setProperty('--sd-board', (fit ? Math.max(170, Math.min(most, fit)) : most) + 'px');
+}
+/* one board height for a whole scenario on a phone, so Previous/Play/Next do not move from step to step: draw each
+   step once, unseen, at the full height and keep the tallest frame the camera needed */
+const sdFitKey = ()=> [sd.id, sd.sim, sd.full ? 1 : 0, innerWidth, innerHeight].join('|');
+function sdFitBoard(S){
+  if(!sdStepView()){ sd.fit = null; return; }
+  if(sd.full || (sd.fit && sd.fit.key === sdFitKey())) return;
+  sd.fit = null;
+  const k0 = sd.k; let need = 0;
+  for(let k = 0; k <= S.step.length; k++){ sd.k = k; sd.camNeed = 0; sdDraw(S, k ? S.step[k-1] : null, false); need = Math.max(need, sd.camNeed || 9999); }
+  sd.k = k0;
+  if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; }
+  sd.fit = {key: sdFitKey(), h: Math.ceil(need) + 4};
 }
 /* a box in board units: an element's own box moved by its translate() */
 function sdBB(el){
   try{ const b = el.getBBox(), m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)/.exec(el.dataset.rest || el.getAttribute('transform') || '');
     return {x:b.x + (m ? +m[1] : 0), y:b.y + (m ? +m[2] : 0), w:b.width, h:b.height}; }catch(e){ return null; }
 }
+/* a part's name as painted: its glyphs plus the halo stroke round them, with a little room (getBBox leaves the stroke out; Firefox's
+   own box of the text includes it, so a frame that fits only the glyphs cuts the halo there) */
+function sdLblBB(el){ const b = el && sdBB(el); if(!b) return null; const s = parseFloat(getComputedStyle(el).strokeWidth) || 0; return {x:b.x - s, y:b.y - s, w:b.w + 2*s, h:b.h + 2*s}; }
 const sdUnion = bs=> { bs = bs.filter(Boolean); if(!bs.length) return null; const x = Math.min(...bs.map(b=>b.x)), y = Math.min(...bs.map(b=>b.y));
   return {x, y, w:Math.max(...bs.map(b=>b.x+b.w)) - x, h:Math.max(...bs.map(b=>b.y+b.h)) - y}; };
 function sdCamera(c, S, st, fly){
@@ -618,7 +655,7 @@ function sdCamera(c, S, st, fly){
     /* the step on screen, or before Start the first step's parts */
     const s0 = st || S.step[0], ids = s0 ? [...new Set([s0.from, s0.to].filter(Boolean))] : [];
     /* a part as drawn: its picture and its name (not the wider invisible area that takes clicks) */
-    const part = id=> { const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector('.sd-top'), l = g && g.querySelector('.sd-lbl'); return g && sdUnion([t && sdBB(t), l && sdBB(l)]); };
+    const part = id=> { const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector('.sd-top'), l = g && g.querySelector('.sd-lbl'); return g && sdUnion([t && sdBB(t), sdLblBB(l)]); };
     const held = id=> { const d = svg.querySelector(`.sd-data[data-of="${id}"]`); return d && sdBB(d); };
     const chip = st ? svg.querySelector('#sd-chip') || svg.querySelector('.sd-work') : null;
     const pad = b=> b && {x:b.x - 8, y:b.y - 8, w:b.w + 16, h:b.h + 16};
@@ -656,13 +693,15 @@ function sdCamera(c, S, st, fly){
         if(!best || n > best.n || n === best.n && off < best.off) best = {x, y, n, off};
       }
       cam = best ? {x:best.x, y:best.y, w, h} : {x:clampX(T.x + T.w/2 - w/2), y:clampY(T.y + T.h/2 - h/2), w, h};
+      sd.camNeed = Math.min(H, T.h * k);
     }
   }
+  if(cam === full) sd.camNeed = H;
   svg.setAttribute('viewBox', `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.w.toFixed(1)} ${cam.h.toFixed(1)}`);
   /* a part, or what it holds, that the frame would cut is left out; so are wires to parts that are left out */
   const inside = b=> b && b.x >= cam.x - 1 && b.y >= cam.y - 1 && b.x + b.w <= cam.x + cam.w + 1 && b.y + b.h <= cam.y + cam.h + 1;
   const off = new Set();
-  svg.querySelectorAll('[data-node]').forEach(g=>{ const top = g.querySelector('.sd-top'), b = sdUnion([top && sdBB(top), sdBB(g.querySelector('.sd-lbl'))]); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
+  svg.querySelectorAll('[data-node]').forEach(g=>{ const top = g.querySelector('.sd-top'), b = sdUnion([top && sdBB(top), sdLblBB(g.querySelector('.sd-lbl'))]); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
   svg.querySelectorAll('.sd-data').forEach(d=> d.classList.toggle('sd-off', !sd.full && (off.has(d.dataset.of) || !inside(sdBB(d)))));
   svg.querySelectorAll('[data-a]').forEach(e=> e.classList.toggle('sd-off', off.has(e.dataset.a) || off.has(e.dataset.b)));
   /* the map: every part as a dot, the parts in this step lit, the camera's frame drawn on it */

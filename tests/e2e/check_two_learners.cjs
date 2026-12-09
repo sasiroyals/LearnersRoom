@@ -11,11 +11,11 @@
 //   guest       a guest who adds a profile can keep their work, or leave it with the guest;
 //   migration   an old password profile (SHA-256 hash) loses the hash, keeps its id and work, and opens without one;
 //   wording     no password field, no "continue anywhere", and the page says a profile is not a secure account.
-const { chromium } = require('playwright');
+const chromium = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=firefox or webkit: the same checks in that engine
 const { serve, context } = require('./lib/site.cjs');
 
 // keys that belong to the browser itself (LR_KEYS.device in src/js/00b-learner.js), not to a learner
-const DEVICE = /^lr\.(users|session|acct|switch|theme|cloud|flash|moved|ai)(\.|$)/;
+const DEVICE = /^lr\.(users|session|acct|switch|theme|cloud|flash|moved|ai|bak|schema)(\.|$)/;
 const TONY_A = 'zebra mnemonic 4417 what is a hash table', TONY_B = 'okapi 9031 what is a linked list';
 
 (async () => {

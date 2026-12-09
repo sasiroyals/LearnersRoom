@@ -1,0 +1,28 @@
+{
+ "captured": "d0f4f8b build, 2026-12-09",
+ "steps": [
+  [
+   "signup",
+   "Ben",
+   "ben.k@gmail.com",
+   "tr0ub4dor 3"
+  ],
+  [
+   "work",
+   {
+    "cs.trophy.py.loops": "1",
+    "lr.notes.trie": "ben note"
+   }
+  ],
+  [
+   "logout"
+  ]
+ ],
+ "localStorage": {
+  "cs.lang": "py",
+  "lr.acct.ben.k@gmail.com": "{\"cs.trophy.py.loops\":\"1\",\"lr.notes.trie\":\"ben note\"}",
+  "lr.session": "",
+  "lr.theme": "light",
+  "lr.users": "{\"ben.k@gmail.com\":{\"name\":\"Ben\",\"salt\":\"4277979851-477047805\",\"hash\":\"e5a272a2ac544951042b50fb226d5dacc858e890f554b1590beb5e604eb4208f\",\"created\":1796847863266}}"
+ }
+}

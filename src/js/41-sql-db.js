@@ -14,7 +14,20 @@
    sessions (locks, isolation anomalies, deadlocks) cannot happen inside it. The two-session lessons use a teaching
    model that is labelled as one. */
 const SQL_VENDOR = 'assets/vendor/pglite-0.6.2/';
-const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve() };
+const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve(), labBusy:0, open:{} };   // open.play / open.lab: the started engines
+/* One PostgreSQL engine at a time (LR2-FUNC-006). Each PGlite engine reserves about 190 MB of WebAssembly memory, and
+   the Playground (kept in IndexedDB) and the lab (lessons and Practice) each had one, so a visit to both held about
+   380 MB until the tab closed. Starting one now closes the other: the Playground's tables are saved in IndexedDB and
+   come back on the next visit; the lab is wiped before every use anyway. Nothing is closed in use: not the lab while
+   a lesson or problem is running on it, and not the Playground while the learner has a transaction open. */
+async function sqlRelease(which){
+  const db = sqlEng.open[which]; if(!db) return;
+  if(which==='lab' && sqlEng.labBusy) return;
+  if(which==='play' && db.isInTransaction && db.isInTransaction()) return;
+  sqlEng[which] = null; delete sqlEng.open[which];
+  if(which==='play' && typeof sp!=='undefined' && sp.db===db) sp.db = null;
+  try{ await db.close(); }catch(e){ console.warn('Could not close the database engine:', e && e.message); }
+}
 function sqlVendorUrl(f){ return new URL(SQL_VENDOR + f, document.baseURI).href; }
 function sqlLib(){
   if(!sqlEng.lib) sqlEng.lib = Promise.all([import(sqlVendorUrl('index.js')), import(sqlVendorUrl('contrib/pageinspect.js'))])
@@ -71,10 +84,12 @@ function sqlCommand(s){ const m = /^\s*(?:\(\s*)*(\w+)(?:\s+(\w+))?/i.exec(s.rep
 /* the Playground's database: kept in IndexedDB, with every dataset in its own schema */
 function sqlPlayDb(){
   if(!sqlEng.play) sqlEng.play = (async()=>{
+    await sqlRelease('lab');
     let db;
     try{ db = await sqlCreate('idb://learnersroom-sql-playground'); }
     catch(e){ console.warn('IndexedDB storage is not available, so the Playground keeps its tables only until the page closes:', e && e.message); db = await sqlCreate(); db.lrMemoryOnly = true; }
     for(const d of SQL_DATASETS) await sqlEnsureDataset(db, d.id);
+    sqlEng.open.play = db;
     return db;
   })().catch(e=>{ sqlEng.play = null; throw e; });
   return sqlEng.play;
@@ -87,20 +102,20 @@ async function sqlEnsureDataset(db, id, fresh){
 }
 /* a scratch database for one lesson or problem: the shared lab engine, wiped and set up again for each use */
 function sqlLabDb(){
-  if(!sqlEng.lab) sqlEng.lab = sqlCreate().catch(e=>{ sqlEng.lab = null; throw e; });
+  if(!sqlEng.lab) sqlEng.lab = (async()=>{ await sqlRelease('play'); const db = await sqlCreate(); sqlEng.open.lab = db; return db; })().catch(e=>{ sqlEng.lab = null; throw e; });
   return sqlEng.lab;
 }
 /* uses of the lab are queued, so one lesson's setup can never interleave with another's queries */
 function sqlLab(setup, fn){
-  const job = sqlEng.labQ.then(async()=>{
+  const job = sqlEng.labQ.then(async()=>{ sqlEng.labBusy++; try{
     const db = await sqlLabDb();
     if(db.isInTransaction && db.isInTransaction()) await db.exec('ROLLBACK');
     await db.exec(`DISCARD TEMP; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
     /* every schema a lesson made (datasets, CREATE SCHEMA lessons, the server-model schemas) goes too */
     await db.exec(`DO $$ DECLARE s text; BEGIN FOR s IN SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public') LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP; END $$;`);
     if(setup) await db.exec(setup);
-    return fn(db);
-  });
+    return await fn(db);
+  } finally { sqlEng.labBusy--; } });
   sqlEng.labQ = job.catch(()=>{});
   return job;
 }
@@ -137,4 +152,4 @@ function sqlFmt(v){
   if(typeof v==='object') return JSON.stringify(v);
   return String(v);
 }
-window.LR_SQL = { lib: sqlLib, play: sqlPlayDb, lab: sqlLab, run: sqlRunScript, explain: sqlExplain, totals: sqlPlanTotals, split: sqlSplit, ensure: sqlEnsureDataset };
+window.LR_SQL = { engines: ()=> Object.keys(sqlEng.open), lib: sqlLib, play: sqlPlayDb, lab: sqlLab, run: sqlRunScript, explain: sqlExplain, totals: sqlPlanTotals, split: sqlSplit, ensure: sqlEnsureDataset };

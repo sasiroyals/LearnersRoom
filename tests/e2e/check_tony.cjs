@@ -73,6 +73,18 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (floor.refused.length) bad.push('labelled questions got "not covered": ' + floor.refused.join('; '));
   if (floor.answered.length) bad.push('out-of-library questions were answered from the library: ' + floor.answered.join('; '));
   console.log(`search: hit@1 ${hit1.toFixed(2)}, recall@3 ${rec3.toFixed(2)} on ${ev.length} questions; ${R.negative.length - floor.answered.length} of ${R.negative.length} out-of-library questions refused; known misses still answered: ${floor.misses.length} of ${(R.known_misses || []).length}`);
+  // Phase 2 A3: the frozen held-out set (tests/tony/heldout.json), written after the search stopped changing and run
+  // once. Reported every run; the floors only stop it getting worse. Tuning to it needs a fresh held-out set.
+  const H = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'tony', 'heldout.json'), 'utf8'));
+  const ho = await page.evaluate(([sup, out]) => { const T = window.LR_TONY, K = window.LR_TONY_KB;
+    const e = sup.map(([q, ex]) => ({ q, ex, got: K.search(q, { k: 3 }).map(h => h.doc.ref), kind: T.library(q).kind }));
+    return { top1: e.filter(x => x.ex.includes(x.got[0])).length, top3: e.filter(x => x.got.some(g => x.ex.includes(g))).length, refused: e.filter(x => x.kind === 'none').map(x => x.q),
+      answered: out.filter(q => T.library(q).kind !== 'none') }; }, [H.supported, H.outside]);
+  console.log(`held-out: right first answer ${ho.top1} of ${H.supported.length}, in the top 3 ${ho.top3} of ${H.supported.length}; supported questions told "not covered" ${ho.refused.length} of ${H.supported.length}; outside questions answered from the library ${ho.answered.length} of ${H.outside.length}`);
+  const F = H.measured.floors;
+  if (ho.top1 < F.top1 || ho.top3 < F.top3) bad.push(`held-out search fell: top-1 ${ho.top1} (floor ${F.top1}), top-3 ${ho.top3} (floor ${F.top3})`);
+  if (ho.refused.length > F.not_covered_max) bad.push(`held-out supported questions told "not covered": ${ho.refused.join('; ')}`);
+  if (ho.answered.length > F.outside_answered_max) bad.push(`held-out outside questions answered from the library: ${ho.answered.join('; ')}`);
   const cost = await page.evaluate(() => { const T = window.LR_TONY, f = q => { const a = T.complexity(q); return a ? a.parts[0].ref + ' | ' + a.parts[0].text : null; };
     return { merge: f('time complexity of merge sort'), quick: f('what is the time complexity of quick sort'), bfs: f('space complexity of breadth first search'), heap: f('how fast is inserting into a heap'), none: f('time complexity of quantum teleportation') }; });
   if (!cost.merge || !cost.merge.startsWith('dsa/merge-sort |') || !/O\(n log n\)/.test(cost.merge)) bad.push('"time complexity of merge sort" is not the merge sort lesson\'s O(n log n): ' + cost.merge);

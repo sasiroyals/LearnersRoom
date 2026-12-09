@@ -84,6 +84,7 @@ function mlMatrix(M, k, o={}){
 }
 
 /* ---------- motion: glide shapes that share a data-k from the last step to this one ---------- */
+const ML_SIZE = new Set(['r', 'width', 'height', 'stroke-width']);   // never below zero, even mid-glide
 const ML_TWEEN = ['cx', 'cy', 'r', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'd', 'points', 'opacity', 'stroke-width'];
 const mlNums = s => (String(s).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
 function mlTween(el, html, ms){
@@ -101,7 +102,8 @@ function mlTween(el, html, ms){
     ML_TWEEN.forEach(t=>{ const to = n.getAttribute(t), from = o.a[t]; if(to==null || from==null || to===from) return;
       if(t==='d' || t==='points'){ const A = mlNums(from), B = mlNums(to); if(A.length!==B.length || !A.length) return;
         const parts = to.split(/-?\d*\.?\d+(?:e[-+]?\d+)?/i); jobs.push({n, t, set:k=> parts.map((s, i)=> i < B.length ? s + +(A[i] + (B[i] - A[i])*k).toFixed(2) : s).join('')}); }
-      else { const a = +from, b = +to; if(!isFinite(a) || !isFinite(b)) return; jobs.push({n, t, set:k=> +(a + (b - a)*k).toFixed(2)}); } });
+      else { const a = +from, b = +to; if(!isFinite(a) || !isFinite(b)) return; const lo = ML_SIZE.has(t) ? 0 : -Infinity;
+        jobs.push({n, t, set:k=> Math.max(lo, +(a + (b - a)*k).toFixed(2))}); } });
   });
   /* numbers that changed count up or down to their new value and flash once */
   el.querySelectorAll('.ml-cell[data-k], .ml-chip b[data-k], [data-num][data-k]').forEach(n=>{ const was = oldCells[n.dataset.k]; if(was==null || was===n.textContent) return;
@@ -109,6 +111,8 @@ function mlTween(el, html, ms){
   if(!jobs.length) return;
   const t0 = performance.now(), ease = k => 1 - Math.pow(1 - k, 3);
   jobs.forEach(j=> j.n.setAttribute(j.t, j.set(0)));
-  const tick = now=>{ const k = Math.min(1, (now - t0)/ms), e = ease(k); jobs.forEach(j=> j.n.setAttribute(j.t, j.set(e))); el._mlRaf = k < 1 ? requestAnimationFrame(tick) : 0; };
+  /* a frame's timestamp can be a little earlier than t0; k below 0 would make the ease overshoot backwards (a bar
+     growing from 0 got a negative height: LR2-FUNC-005) */
+  const tick = now=>{ const k = Math.max(0, Math.min(1, (now - t0)/ms)), e = ease(k); jobs.forEach(j=> j.n.setAttribute(j.t, j.set(e))); el._mlRaf = k < 1 ? requestAnimationFrame(tick) : 0; };
   el._mlRaf = requestAnimationFrame(tick);
 }

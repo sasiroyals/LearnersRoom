@@ -59,7 +59,10 @@ function lrSteps(el, o){
     else if(e.key==='End'){ e.preventDefault(); e.stopPropagation(); jump(S.n); } };
   /* the track stays beside the buttons while each step still gets about 10px there; otherwise it takes its own row */
   const layout = ()=>{ const w = el.clientWidth; if(!w) return; el.classList.toggle('stack', w - 450 < Math.max(240, Math.min(S.n, 60)*10)); el.classList.toggle('narrow', w < 480); };
-  if(window.ResizeObserver) new ResizeObserver(()=>{ layout(); if(S.n) draw(); }).observe(el);
+  /* in the next frame: layout() changes the bar's own size, and doing that inside the observer's callback makes Safari
+     (WebKit) report "ResizeObserver loop completed with undelivered notifications" as a page error */
+  let rof = 0;
+  if(window.ResizeObserver) new ResizeObserver(()=>{ if(rof) return; rof = requestAnimationFrame(()=>{ rof = 0; layout(); if(S.n) draw(); }); }).observe(el);
   const api = { el,
     sync(p){
       Object.assign(S, {title:'', nextLabel:'', startLabel:'', total:'', held:false}, p);

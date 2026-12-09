@@ -1,0 +1,80 @@
+diff --git a/src/js/10-auth.js b/src/js/10-auth.js
+index a370e63..13e475c 100644
+--- a/src/js/10-auth.js
++++ b/src/js/10-auth.js
+@@ -20,16 +20,27 @@ const Auth = (()=>{
+      moves it into that account's own box (lr.acct.<email>) and clears it, so the next person starts clean, and
+      logging in brings that account's box back. Progress made before logging in stays with whoever logs in next. */
+   const ACCT = email => 'lr.acct.' + email;
++  /* ROLLBACK READER (tools/rollback in later releases): every key of the learner, not only SYNC, so work that a
++     later release saved (SQL, NoSQL, ML, Tony...) is parked and brought back instead of being dropped or shown to
++     the next learner. The browser's own keys are never a learner's. */
++  const MINE = k => /^(lr|cs)\./.test(k) && !/^lr\.(users|session|acct|switch|theme|cloud|flash|moved|ai|bak|schema)(\.|$)/.test(k);
++  const mineKeys = ()=>{
++    const out = {};
++    try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k && MINE(k)) out[k] = localStorage.getItem(k); } }catch(e){}
++    Object.keys(mem).forEach(k=>{ if(MINE(k) && !(k in out)) out[k] = mem[k]; });
++    return out;
++  };
++  const clearMine = ()=>{ Object.keys(mineKeys()).forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} delete mem[k]; }); };
+   const drop = k => { try{ localStorage.removeItem(k); }catch(e){} delete mem[k]; };
+   const clearProgress = ()=>{
+     try{ for(let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if(k && SYNC.test(k)) localStorage.removeItem(k); } }catch(e){}
+     Object.keys(mem).forEach(k=>{ if(SYNC.test(k)) delete mem[k]; });
+   };
+-  const stash = email => { store.set(ACCT(email), JSON.stringify(progressKeys())); clearProgress(); };
++  const stash = email => { store.set(ACCT(email), JSON.stringify(mineKeys())); clearMine(); };
+   const unstash = (email, keepMine)=>{
+     let box = null; try{ box = JSON.parse(store.get(ACCT(email)) || 'null'); }catch(e){ console.warn('Saved progress for this account could not be read', e); }
+     if(!box) return false;
+-    Object.entries(box).forEach(([k, v])=>{ if(SYNC.test(k) && typeof v==='string' && !(keepMine && store.get(k)!==null)) store.set(k, v); });
++    Object.entries(box).forEach(([k, v])=>{ if(MINE(k) && typeof v==='string' && !(keepMine && store.get(k)!==null)) store.set(k, v); });
+     drop(ACCT(email));
+     return true;
+   };
+@@ -200,6 +211,14 @@ const Auth = (()=>{
+   /* ---- browser-only accounts ---- */
+   const LS_USERS = 'lr.users', LS_SESSION = 'lr.session';
+   const users = ()=>{ try{ return JSON.parse(store.get(LS_USERS) || '{}'); }catch(e){ return {}; } };
++  /* ROLLBACK READER: a later release drops passwords from profiles on this device (it keeps name and created). Such
++     a profile opens with whatever password is typed first, and that password becomes its password again here. */
++  const check = async (id, pw)=>{
++    const all = users(), u = all[id];
++    if(!u) return null;
++    if(!('hash' in u)){ u.salt = crypto.getRandomValues(new Uint32Array(2)).join('-'); u.hash = await hash(pw, u.salt); store.set(LS_USERS, JSON.stringify(all)); return u; }
++    return u.hash === await hash(pw, u.salt) ? u : null;
++  };
+   async function hash(pw, salt){
+     const data = new TextEncoder().encode(salt + ':' + pw);
+     const buf = await crypto.subtle.digest('SHA-256', data);
+@@ -223,6 +242,8 @@ const Auth = (()=>{
+         await loadConfig();
+         if(!cfg){
+           const s = store.get(LS_SESSION), u = s && users()[s];
++          /* ROLLBACK READER: the later release parks the guest's work in lr.acct.~guest while a profile is open */
++          if(!u && store.get(ACCT('~guest'))!==null && unstash('~guest', true)) location.reload();
+           user = u ? {uid:s, name:u.name, email:s} : null; emit(); return;
+         }
+         const q = new URLSearchParams(location.search);
+@@ -261,8 +282,8 @@ const Auth = (()=>{
+     },
+     /* an account made on this browser before: check its password, put its progress back, then sign in with Google */
+     async moveOld(email, pw){
+-      const u = users()[email];
+-      if(!u || u.hash !== await hash(pw, u.salt)) throw localErr('That email and password do not match an account made on this browser.');
++      const u = await check(email, pw);
++      if(!u) throw localErr('That email and password do not match an account made on this browser.');
+       if(store.get(LS_SESSION)!==email){ unstash(email, false); store.set(LS_SESSION, email); }
+       return this.google();
+     },
+@@ -274,8 +295,8 @@ const Auth = (()=>{
+       user = {uid:email, name, email}; emit();
+     },
+     async logIn(email, pw){
+-      const u = users()[email];
+-      if(!u || u.hash !== await hash(pw, u.salt)) throw localErr('That email and password do not match an account on this device.');
++      const u = await check(email, pw);
++      if(!u) throw localErr('That email and password do not match an account on this device.');
+       store.set(LS_SESSION, email); user = {uid:email, name:u.name, email};
+       /* the page holds the previous learner's state in memory, so it starts again with this account's progress */
+       if(unstash(email, false)) return 'reload';

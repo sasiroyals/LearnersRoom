@@ -11,7 +11,7 @@
    tests/e2e/check_two_learners.cjs and tests/test_learner_keys.py check this. */
 const LR_KEYS = {
   /* the browser's own keys: who is signed in, the boxes, the theme, Google sign-in; never parked or sent anywhere */
-  device: ['lr.users', 'lr.session', 'lr.acct', 'lr.switch', 'lr.theme', 'lr.cloud', 'lr.flash', 'lr.moved', 'lr.ai'],
+  device: ['lr.users', 'lr.session', 'lr.acct', 'lr.switch', 'lr.theme', 'lr.cloud', 'lr.flash', 'lr.moved', 'lr.ai', 'lr.bak', 'lr.schema'],
   /* a learner's work that also follows their Google account to other devices; the account API accepts exactly
      these (SYNC in infra/cdk/lambda/api/handler.py) */
   sync: ['cs.trophy', 'cs.last', 'cs.solved', 'cs.draft', 'lr.course', 'lr.sd', 'lr.op', 'lr.algo', 'lr.drill', 'lr.daily',

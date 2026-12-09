@@ -1677,6 +1677,10 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .sd-score{margin-top:6px!important;color:var(--good)!important;font-weight:500}
 .sd-q{margin-left:auto;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--val-bg);color:var(--ink);font:500 11px var(--f-mono);flex:none}
 .sd-talk{display:none}
+.sd-held{margin:8px 0 0!important;padding:6px 10px;border:1.5px dashed var(--val-stroke);border-radius:8px;background:var(--surface);font:500 13px/1.5 var(--f-mono)!important;color:var(--ink-2)}
+.sd-held.fresh{background:var(--val-bg);border-style:solid;color:var(--ink)}
+.sd-held b{display:block;font:500 12px var(--f-body);color:var(--muted)}
+.sd-held span{display:block;overflow-wrap:anywhere}
 @media (max-width:640px){.sd-words div{grid-template-columns:1fr;gap:0}.sd-bubble{display:none!important}
   .sd-talk{display:block;margin-top:8px!important;padding:8px 12px;border:1.5px solid var(--ref);border-radius:12px;font-size:15px!important}
   .sd-talk b{display:block;font:500 12px var(--f-body);color:var(--ref)}}
@@ -1953,6 +1957,7 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .co-bubble{max-width:300px}
 .co-out{border:1px solid var(--line);border-radius:12px;background:var(--code-bg);padding:8px 12px}
 .co-out-h{font:500 12px var(--f-body);color:var(--muted)}
+.co-rec{font:500 12px var(--f-body);color:var(--muted);white-space:nowrap}
 .co-out pre{margin:2px 0 0;font:400 13.5px/1.6 var(--f-mono);white-space:pre-wrap;min-height:22px}
 .co-out mark{background:var(--hl);color:inherit;border-radius:3px}
 .co-out-empty{color:var(--muted);font-family:var(--f-body);font-size:13px}
@@ -7316,7 +7321,10 @@ function lrSteps(el, o){
     else if(e.key==='End'){ e.preventDefault(); e.stopPropagation(); jump(S.n); } };
   /* the track stays beside the buttons while each step still gets about 10px there; otherwise it takes its own row */
   const layout = ()=>{ const w = el.clientWidth; if(!w) return; el.classList.toggle('stack', w - 450 < Math.max(240, Math.min(S.n, 60)*10)); el.classList.toggle('narrow', w < 480); };
-  if(window.ResizeObserver) new ResizeObserver(()=>{ layout(); if(S.n) draw(); }).observe(el);
+  /* in the next frame: layout() changes the bar's own size, and doing that inside the observer's callback makes Safari
+     (WebKit) report "ResizeObserver loop completed with undelivered notifications" as a page error */
+  let rof = 0;
+  if(window.ResizeObserver) new ResizeObserver(()=>{ if(rof) return; rof = requestAnimationFrame(()=>{ rof = 0; layout(); if(S.n) draw(); }); }).observe(el);
   const api = { el,
     sync(p){
       Object.assign(S, {title:'', nextLabel:'', startLabel:'', total:'', held:false}, p);
@@ -7352,7 +7360,7 @@ function lrSteps(el, o){
    tests/e2e/check_two_learners.cjs and tests/test_learner_keys.py check this. */
 const LR_KEYS = {
   /* the browser's own keys: who is signed in, the boxes, the theme, Google sign-in; never parked or sent anywhere */
-  device: ['lr.users', 'lr.session', 'lr.acct', 'lr.switch', 'lr.theme', 'lr.cloud', 'lr.flash', 'lr.moved', 'lr.ai'],
+  device: ['lr.users', 'lr.session', 'lr.acct', 'lr.switch', 'lr.theme', 'lr.cloud', 'lr.flash', 'lr.moved', 'lr.ai', 'lr.bak', 'lr.schema'],
   /* a learner's work that also follows their Google account to other devices; the account API accepts exactly
      these (SYNC in infra/cdk/lambda/api/handler.py) */
   sync: ['cs.trophy', 'cs.last', 'cs.solved', 'cs.draft', 'lr.course', 'lr.sd', 'lr.op', 'lr.algo', 'lr.drill', 'lr.daily',
@@ -9623,7 +9631,12 @@ const Auth = (()=>{
        stayed here at its last sign-out (Tony's conversations), and an old browser-only account with the same email. */
     const s = lrRaw(LR_SESSION);
     if(s){ const all = users(); delete all[s]; store.set(LS_USERS, JSON.stringify(all)); lrSetSession(''); }
-    else { const join = (box, here)=> combine(here, box); lrRestore('g.' + user.uid, join); lrRestore(user.email, join); }
+    else {
+      const join = (box, here)=> combine(here, box);
+      lrRestore('g.' + user.uid, join);
+      /* a profile made on this browser with the same email: its work is now the account's, so it leaves the list */
+      if(lrRestore(user.email, join) || users()[user.email]){ const all = users(); if(all[user.email]){ delete all[user.email]; store.set(LS_USERS, JSON.stringify(all)); } }
+    }
     const local = progressKeys(), dirty = {};
     let seen = 0;
     applying = true;
@@ -9645,15 +9658,36 @@ const Auth = (()=>{
      lr.users = {<id>: {name, created}}; lr.session = the id signed in now ('' for the guest). A profile has no password:
      it keeps learners apart on a shared browser, it does not protect anything from someone using the same browser,
      and the page says so. Profiles made before had a password (one SHA-256 hash): migrate() drops the hash and the
-     salt and keeps the profile, its id (the email it was made with) and its saved work. */
-  const LS_USERS = 'lr.users', LS_SESSION = LR_SESSION;
-  const users = ()=>{ try{ const u = JSON.parse(store.get(LS_USERS) || '{}'); return u && typeof u==='object' ? u : {}; }catch(e){ return {}; } };
+     salt and keeps the profile, its id (the email it was made with) and its saved work.
+     Before it changes anything it writes a versioned backup, lr.bak.profiles.1 = {v:1, at, from, users:{id:{name,
+     created}}, session}, with no hash or salt in it, and marks the browser lr.schema = '2'. If lr.users is later lost
+     or unreadable, the list comes back from that backup. Going back to the older release is covered by
+     tools/rollback/ (its reader accepts a profile with no password); the saved work itself is never touched here. */
+  const LS_USERS = 'lr.users', LS_SESSION = LR_SESSION, LS_BAK = 'lr.bak.profiles.1', LS_SCHEMA = 'lr.schema';
+  const users = ()=>{ try{ const u = JSON.parse(store.get(LS_USERS) || '{}'); return u && typeof u==='object' && !Array.isArray(u) ? u : {}; }catch(e){ return {}; } };
   const nameOf = id => (users()[id] || {}).name || 'Learner';
   (function migrate(){
-    const all = users(); let n = 0;
-    Object.values(all).forEach(u=>{ if(u && typeof u==='object' && ('hash' in u || 'salt' in u)){ delete u.hash; delete u.salt; n++; } });
-    if(!n) return;
-    store.set(LS_USERS, JSON.stringify(all));
+    const plain = u => ({name: (u && u.name) || 'Learner', created: (u && +u.created) || 0});
+    let bak = null;
+    try{ bak = JSON.parse(store.get(LS_BAK) || 'null'); }catch(e){}
+    const okBak = bak && bak.v===1 && bak.users && typeof bak.users==='object';
+    let raw = store.get(LS_USERS), broken = false;
+    if(raw){ try{ const u = JSON.parse(raw); broken = !u || typeof u!=='object' || Array.isArray(u); }catch(e){ broken = true; } }
+    if((!raw || broken) && okBak && Object.keys(bak.users).length){
+      const back = {};
+      Object.entries(bak.users).forEach(([id, u])=>{ back[id] = plain(u); });
+      store.set(LS_USERS, JSON.stringify(back));
+      store.set(LS_SCHEMA, '2');
+      return;
+    }
+    const all = users();
+    const old = Object.values(all).some(u=> u && typeof u==='object' && ('hash' in u || 'salt' in u));
+    if(!old){ if(Object.keys(all).length && store.get(LS_SCHEMA)!=='2') store.set(LS_SCHEMA, '2'); return; }
+    const clean = {};
+    Object.entries(all).forEach(([id, u])=>{ clean[id] = plain(u); });
+    if(!okBak) store.set(LS_BAK, JSON.stringify({v:1, at: Date.now(), from: 'password profiles (SHA-256), release d0f4f8b', users: clean, session: store.get(LS_SESSION) || ''}));
+    store.set(LS_USERS, JSON.stringify(clean));
+    store.set(LS_SCHEMA, '2');
     try{ if(!sessionStorage.getItem('lr.flash')) sessionStorage.setItem('lr.flash', 'Profiles on this browser no longer use passwords. Each profile’s progress stays separate, but anyone using this browser can open any profile.'); }catch(e){}
   })();
   const profileList = ()=> Object.entries(users()).map(([id, u])=> ({id, name: u.name || 'Learner', created: u.created || 0})).sort((a, b)=> a.created - b.created);
@@ -10007,7 +10041,7 @@ function renderCourse(){
     <header class="co-map-head">
       <p class="co-kicker">${coLangName(lg)} course</p>
       <h1 class="co-h1">${lg==='py' ? 'Python, from your first line to professional code' : 'Java, from your first class to professional code'}</h1>
-      <p class="co-lede">Pick any topic below. Every lesson runs a real program one line at a time: you watch each variable and object appear on a live stage, follow the same steps in plain English and on a flowchart, and guess what happens next.</p>
+      <p class="co-lede">Pick any topic below. Every lesson is recorded from a real run of the program and replayed step by step: you watch each variable and object appear on the stage, follow the same steps in plain English and on a flowchart, and guess what happens next.</p>
       <div class="co-map-cta">${next ? `<button class="btn-primary big" id="co-continue">${done ? 'Continue' : 'Start here'}: ${esc(next.l.name || next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}
         <span class="co-progress"><b>${done}</b> of ${all.length} lessons done · ${COURSE[lg].length} chapters</span></div>
       <label class="co-find"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="co-find" type="search" placeholder="Find a topic, like while loop or inheritance" autocomplete="off"></label>
@@ -10103,7 +10137,7 @@ function coRenderLesson(){
             <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
             <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
           </div>
-          <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
+          <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre><span class="co-rec" title="Made by running this program once with the real ${lg==='java'?'JDK':'Python'} when the site was built; you watch that run step by step">Recorded from a real run</span></div>
           <div class="co-ctl" id="co-ctl"></div>
         </div>
       </div>
@@ -11181,7 +11215,9 @@ function sdGo(k, animate){
   /* a question before this step: ask it first, and only move on once it is answered */
   const nx = S.step[k-1];
   if(k === sd.k+1 && nx && nx.ask && !(sdAkey(k) in sd.answers)){ sd.pending = k; sdPause(); return sdAsk(S, nx); }
-  sd.pending = 0; sd.k = k;
+  sd.pending = 0;
+  sdFitBoard(S);
+  sd.k = k;
   const st = sd.k ? S.step[sd.k-1] : null;
   sdDraw(S, st, animate && !RM);
   const cap = $('#sd-cap');
@@ -11189,10 +11225,13 @@ function sdGo(k, animate){
     const words = sdWords(S, sd.k);
     cap.innerHTML = `<div class="sd-count">Step <b>${sd.k}</b> of ${n}${st.to && st.from!==st.to ? ` · <span class="sd-hop">${esc(sdLabel(st.from))} → ${esc(sdLabel(st.to))}</span>` : ` · <span class="sd-hop">${esc(sdLabel(st.from))}</span>`}</div>`
       /* the part's words are already in its speech bubble on the board: said once, kept for screen readers */
+      /* on a phone the words scroll in a box under the controls: the answer to the guess comes first there, so the
+         correction is read before anything else; on bigger screens it follows what happened */
+      + (sdStepView() && st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
       + (st.talk ? `<p class="sd-talk${sdBubbled() ? ' sr-only' : ''}"><b>${esc(sdLabel(st.who||st.from))}:</b> ${sdFmt(st.talk)}</p>` : '')
+      + sdHeldLine(st)
       + `<p>${sdFmt(st.say)}</p>${st.code?`<pre class="sd-code">${esc(st.code)}</pre>`:''}`
-      /* how the guess before this step went: after what happened, so the step's own words stay right under the controls */
-      + (st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
+      + (!sdStepView() && st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
       + sdFacts(S, st)
       + (words.length ? `<details class="sd-words"${sd.words ? ' open' : ''}><summary class="sd-words-h">Words to know: ${words.map(([t])=>esc(t)).join(', ')}</summary><dl>${words.map(([t,d])=>`<div><dt>${esc(t)}</dt><dd>${sdFmt(d)}</dd></div>`).join('')}</dl></details>` : '');
   } else {
@@ -11291,6 +11330,19 @@ function sdAsk(S, st){
   sdBar();
   const f = cap.querySelector('[data-a]'); if(f) f.focus({preventScroll:true});
   sdReveal();
+}
+/* What a part of the step holds, in words, when the phone's camera had to leave its tag off the board (the tag would
+   not fit beside the parts at a readable size). Not repeated when the part's own words already say it. */
+function sdHeldLine(st){
+  const svg = sdStepView() && document.querySelector('#sd-canvas .sd-svg'); if(!svg || sd.full) return '';
+  const said = String(st.talk || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return [...new Set([st.to || st.from, st.from])].map(id=>{
+    const d = svg.querySelector(`.sd-data[data-of="${id}"]`), g = svg.querySelector(`[data-node="${id}"]`);
+    if(!d || !d.classList.contains('sd-off') || (id !== (st.to || st.from) && g && g.classList.contains('sd-off'))) return '';
+    const lines = [...d.querySelectorAll('text')].map(x=> x.textContent);
+    if(said && said.includes(lines.join('').toLowerCase().replace(/[^a-z0-9]+/g, ''))) return '';
+    return `<p class="sd-held${d.classList.contains('fresh') ? ' fresh' : ''}" data-of="${id}"><b>${esc(sdLabel(id))} holds</b>${lines.map(l=>`<span>${esc(l)}</span>`).join('')}</p>`;
+  }).join('');
 }
 function sdAskResult(st, pick){
   const A = st.ask, ok = pick===A.answer;
@@ -11413,15 +11465,34 @@ function sdSizeStepView(){
   const body = $('#sd-watchbody'); if(!body) return;
   const on = sdStepView(); body.classList.toggle('sd-sv', on);
   if(!on){ body.style.removeProperty('--sd-port'); body.style.removeProperty('--sd-board'); return; }
-  const h = Math.round(sdPort().h);
+  const h = Math.round(sdPort().h), most = Math.max(200, Math.min(340, Math.round(h * .46 - 50)));
   body.style.setProperty('--sd-port', h + 'px');
-  body.style.setProperty('--sd-board', Math.max(200, Math.min(340, Math.round(h * .46 - 50))) + 'px');
+  /* no taller than the scenario's biggest frame needs (sdFitBoard), so the words below get the room the board would
+     have filled with empty grid */
+  const fit = sd.fit && sd.fit.key === sdFitKey() ? sd.fit.h : 0;
+  body.style.setProperty('--sd-board', (fit ? Math.max(170, Math.min(most, fit)) : most) + 'px');
+}
+/* one board height for a whole scenario on a phone, so Previous/Play/Next do not move from step to step: draw each
+   step once, unseen, at the full height and keep the tallest frame the camera needed */
+const sdFitKey = ()=> [sd.id, sd.sim, sd.full ? 1 : 0, innerWidth, innerHeight].join('|');
+function sdFitBoard(S){
+  if(!sdStepView()){ sd.fit = null; return; }
+  if(sd.full || (sd.fit && sd.fit.key === sdFitKey())) return;
+  sd.fit = null;
+  const k0 = sd.k; let need = 0;
+  for(let k = 0; k <= S.step.length; k++){ sd.k = k; sd.camNeed = 0; sdDraw(S, k ? S.step[k-1] : null, false); need = Math.max(need, sd.camNeed || 9999); }
+  sd.k = k0;
+  if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; }
+  sd.fit = {key: sdFitKey(), h: Math.ceil(need) + 4};
 }
 /* a box in board units: an element's own box moved by its translate() */
 function sdBB(el){
   try{ const b = el.getBBox(), m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)/.exec(el.dataset.rest || el.getAttribute('transform') || '');
     return {x:b.x + (m ? +m[1] : 0), y:b.y + (m ? +m[2] : 0), w:b.width, h:b.height}; }catch(e){ return null; }
 }
+/* a part's name as painted: its glyphs plus the halo stroke round them, with a little room (getBBox leaves the stroke out; Firefox's
+   own box of the text includes it, so a frame that fits only the glyphs cuts the halo there) */
+function sdLblBB(el){ const b = el && sdBB(el); if(!b) return null; const s = parseFloat(getComputedStyle(el).strokeWidth) || 0; return {x:b.x - s, y:b.y - s, w:b.w + 2*s, h:b.h + 2*s}; }
 const sdUnion = bs=> { bs = bs.filter(Boolean); if(!bs.length) return null; const x = Math.min(...bs.map(b=>b.x)), y = Math.min(...bs.map(b=>b.y));
   return {x, y, w:Math.max(...bs.map(b=>b.x+b.w)) - x, h:Math.max(...bs.map(b=>b.y+b.h)) - y}; };
 function sdCamera(c, S, st, fly){
@@ -11433,7 +11504,7 @@ function sdCamera(c, S, st, fly){
     /* the step on screen, or before Start the first step's parts */
     const s0 = st || S.step[0], ids = s0 ? [...new Set([s0.from, s0.to].filter(Boolean))] : [];
     /* a part as drawn: its picture and its name (not the wider invisible area that takes clicks) */
-    const part = id=> { const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector('.sd-top'), l = g && g.querySelector('.sd-lbl'); return g && sdUnion([t && sdBB(t), l && sdBB(l)]); };
+    const part = id=> { const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector('.sd-top'), l = g && g.querySelector('.sd-lbl'); return g && sdUnion([t && sdBB(t), sdLblBB(l)]); };
     const held = id=> { const d = svg.querySelector(`.sd-data[data-of="${id}"]`); return d && sdBB(d); };
     const chip = st ? svg.querySelector('#sd-chip') || svg.querySelector('.sd-work') : null;
     const pad = b=> b && {x:b.x - 8, y:b.y - 8, w:b.w + 16, h:b.h + 16};
@@ -11471,13 +11542,15 @@ function sdCamera(c, S, st, fly){
         if(!best || n > best.n || n === best.n && off < best.off) best = {x, y, n, off};
       }
       cam = best ? {x:best.x, y:best.y, w, h} : {x:clampX(T.x + T.w/2 - w/2), y:clampY(T.y + T.h/2 - h/2), w, h};
+      sd.camNeed = Math.min(H, T.h * k);
     }
   }
+  if(cam === full) sd.camNeed = H;
   svg.setAttribute('viewBox', `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.w.toFixed(1)} ${cam.h.toFixed(1)}`);
   /* a part, or what it holds, that the frame would cut is left out; so are wires to parts that are left out */
   const inside = b=> b && b.x >= cam.x - 1 && b.y >= cam.y - 1 && b.x + b.w <= cam.x + cam.w + 1 && b.y + b.h <= cam.y + cam.h + 1;
   const off = new Set();
-  svg.querySelectorAll('[data-node]').forEach(g=>{ const top = g.querySelector('.sd-top'), b = sdUnion([top && sdBB(top), sdBB(g.querySelector('.sd-lbl'))]); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
+  svg.querySelectorAll('[data-node]').forEach(g=>{ const top = g.querySelector('.sd-top'), b = sdUnion([top && sdBB(top), sdLblBB(g.querySelector('.sd-lbl'))]); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
   svg.querySelectorAll('.sd-data').forEach(d=> d.classList.toggle('sd-off', !sd.full && (off.has(d.dataset.of) || !inside(sdBB(d)))));
   svg.querySelectorAll('[data-a]').forEach(e=> e.classList.toggle('sd-off', off.has(e.dataset.a) || off.has(e.dataset.b)));
   /* the map: every part as a dot, the parts in this step lit, the camera's frame drawn on it */
@@ -18147,7 +18220,7 @@ function homeTracks(){
   const pct = lg=>{ const all = coAll(lg), d = all.filter(x=>coDone(x.l.id)).length; return d ? `${d} of ${all.length} done` : ''; };
   const rows = [
     {id:'home-py', n:'01', t:'Python', s:'From your first print() to closures, generators and classes. Every line runs and draws what it changed.', m:`${py.lessons} lessons · ${py.chapters} chapters`, p:pct('py'), art:'py'},
-    {id:'home-java', n:'02', t:'Java', s:'Objects on the heap, references on the stack, then the habits of professional Java. Same live stage, same depth.', m:`${java.lessons} lessons · ${java.chapters} chapters`, p:pct('java'), art:'java'},
+    {id:'home-java', n:'02', t:'Java', s:'Objects on the heap, references on the stack, then the habits of professional Java. Same step-by-step stage, same depth.', m:`${java.lessons} lessons · ${java.chapters} chapters`, p:pct('java'), art:'java'},
     {id:'home-practice', n:'03', t:'Practice', s:'Original problems with real tests that run in your browser, hints one at a time, and a debugger that steps backwards.', m:`${nProbs} problems`, p:'', art:'practice'},
     {id:'home-sdtrack', n:'04', t:'System Design', s:'Operate load balancers, caches, databases and queues, then design whole products for interviews.', m:`${nConcepts} concepts · ${nProblems} interview problems`, p:'', art:'sd'},
   ];
@@ -36244,7 +36317,7 @@ function dsPlayer(host, o){
     const hideCode = !compact && dsCodeHidden();
     host.innerHTML = `<div class="ds-ws${compact ? ' compact' : ''}${hideCode ? ' noside' : ''}">
       <section class="ds-stage" aria-label="${esc(A.title)} simulation">
-        <div class="ds-stage-top"><span class="ds-inp">${esc(dsInputSay(A, P.I))}</span><span class="spacer"></span>${compact ? '' : `<span class="ds-chip" title="Counted as the code runs"><span>${esc(AL_OPS[A.opk])}</span><b class="tnum" data-c="${A.opk}">0</b></span>`}
+        <div class="ds-stage-top"><span class="ds-inp">${esc(dsInputSay(A, P.I))}</span><span class="spacer"></span>${compact ? '' : `<span class="ds-chip" title="Counted by a step-by-step simulation of this code"><span>${esc(AL_OPS[A.opk])}</span><b class="tnum" data-c="${A.opk}">0</b></span>`}
           ${compact ? '' : `<button type="button" class="ds-tb" data-a="edit" aria-expanded="false">${DS_ICON.edit}<span>Your input</span></button><button type="button" class="ds-tb" data-a="rand" title="Random input">${DS_ICON.dice}<span>Random</span></button>${o.onFocus ? `<button type="button" class="ds-tb" data-a="focus" aria-pressed="${!!o.focused}" title="Hide everything but the simulation (F)">${DS_ICON.focus}<span>Focus</span></button>` : ''}<button type="button" class="ds-tb" data-a="code" aria-pressed="${!hideCode}" title="Show or hide the code panel (C)">${DS_ICON.code}<span>Code</span></button><button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button>`}</div>
         ${compact ? '' : `<form class="al-form ds-form" hidden>${fields}<div class="al-fbtn"><button type="submit" class="btn-ink sm">Run</button><button type="button" class="btn sm" data-a="example">Example</button></div></form><p class="al-err ds-err" role="alert" hidden></p>`}
         <div class="al-canvas ds-canvas"></div>
@@ -38550,6 +38623,46 @@ function ivAlign(q){
   const S = String(q.answer || '').replace(/`[^`]*`/g, ' ').split(/(?<=[.!?:])\s+/).map(x=> ivKey(x)).filter(k=> k.length);
   return IV_ALIGN[q.id] = q.points.map(pt=>{ const pk = ivKey(pt); let best = null, b = 0; S.forEach(k=>{ const o = k.filter(w=> pk.includes(w)).length; if(o > b){ b = o; best = k; } }); return best || []; });
 }
+/* Keyword stuffing (Phase 2 A2): the right terms with nothing said about them ("hash map, O(1), collision, load factor").
+   A list of terms is three or more short fragments (three words at most, split at commas, semicolons, full stops and
+   line breaks) with no linking word anywhere: no "is", "can", "because", "when", "it", "for", "uses" and the like. A terse statement
+   such as "== compares references. equals compares content." is not a list. A list of terms earns no key point. */
+const IV_LINK = new Set(('is are was were be been being am isnt arent wasnt werent means because since so when whenever if unless until ' +
+  'while whereas then than which that who whose where whether it its they them their this these those you your we our he she ' +
+  'can cannot cant could will wont would should must may might does do did doesnt dont didnt has have had hasnt havent ' +
+  'no not never only each every for to by instead use uses show shows give gives return returns call calls compare compares follow follows').split(' '));
+const ivWordList = s => (String(s || '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9_]+/g) || []);
+const ivStuffed = raw => {
+  if(ivWordList(raw).some(x=> IV_LINK.has(x))) return false;
+  const fr = String(raw || '').split(/[,;\n]+|\.(?=\s|$)/).map(ivWordList).filter(f=> f.length);
+  return fr.length >= 3 && fr.every(f=> f.length <= 3);
+};
+/* Contradiction (A2): the right term with the opposite stated ("binary search is not O(log n), it is O(n)"). A point is
+   contradicted when every place the answer uses one of its terms comes just after a negation in the same clause, and the
+   point itself does not negate that term. A negation covers the three words after it. One positive use anywhere
+   ("tuples are not mutable, lists are mutable") keeps the point. */
+const IV_NEG = new Set(['not', 'no', 'never', 'isnt', 'arent', 'wasnt', 'werent', 'doesnt', 'dont', 'didnt', 'cant', 'cannot', 'wont', 'wouldnt', 'shouldnt', 'neither', 'nor']);
+function ivUses(raw, match){
+  /* every use of a term: [negated?] per occurrence, clause by clause */
+  const out = [];
+  String(raw || '').toLowerCase().replace(/[’']/g, '').replace(/o\(\s*([^)]{1,12})\s*\)/g, (m, x)=> ' bigo_' + x.replace(/\s+/g, '') + ' ')
+    .split(/[,;.:!?\n—–]+|\bbut\b|\bhowever\b|\binstead\b|\bwhile\b/).forEach(cl=>{
+    /* a negation reaches the next three words: "is not O(log n)", "does not need sorted input" */
+    let neg = -9; const ws = cl.split(/\s+/).filter(Boolean);
+    ws.forEach((w, i)=>{ const b = w.replace(/^[^a-z0-9_=]+|[^a-z0-9_=)]+$/g, '');
+      if(IV_NEG.has(b) && ws[i + 1]!=='only' && ws[i + 1]!=='just') { neg = i; return; }
+      if(match(b)) out.push(i - neg <= 3); });
+  });
+  return out;
+}
+function ivContradicts(raw, point){
+  /* the point's terms: its key words, else its Big-O ("O(log n)" is one term), else its code pieces */
+  const keys = ivKey(point), big = keys.length ? [] : tkTokens(point).filter(x=> x.startsWith('bigo_'));
+  const bits = keys.length || big.length ? [] : String(point).toLowerCase().split(/\s+/).filter(w=> w.length > 1 && /[^a-z]/.test(w));
+  const terms = keys.length ? keys.map(k=> w=> tkTokens(w).includes(k)) : big.length ? big.map(k=> w=> w===k) : bits.map(bt=> w=> w.includes(bt.replace(/[^a-z0-9_=()]/g, '')) && w.length > 0);
+  return terms.some(m=>{ const inPoint = ivUses(point, m); if(inPoint.some(Boolean)) return false;
+    const u = ivUses(raw, m); return u.length > 0 && u.every(Boolean); });
+}
 const IV_TRAP_SKIP = new Set(['say', 'saying', 'claim', 'claiming', 'think', 'thinking', 'answer', 'answering', 'believ', 'believe', 'assum', 'assume', 'assuming']);
 function ivJudgeAns(q, text, asked){
   const raw = String(text || ''), T = ivToks(raw), Q = ivToks(q.q + ' ' + (q.code || '') + ' ' + (asked || ''));
@@ -38572,14 +38685,20 @@ function ivJudgeAns(q, text, asked){
     const sk = (al[i] || []).filter(w=> !Q.has(w)), sh = sk.filter(w=> T.has(w)).length;
     return sk.length >= 3 && sh >= Math.max(3, Math.ceil(sk.length * 0.6));
   });
+  /* a list of terms earns nothing; a point whose terms are only ever negated is not earned */
+  const list = ivStuffed(raw), contra = [];
+  cov.forEach((c, i)=>{ if(!c) return; if(list){ cov[i] = false; return; } if(ivContradicts(raw, q.points[i])){ cov[i] = false; contra.push(i); } });
   const hit = cov.filter(Boolean).length, good = new Set(ivKey(q.points.join(' ') + ' ' + (q.answer || '')));
   const tr = q.trap ? ivKey(q.trap).filter(w=> !IV_TRAP_SKIP.has(w) && !Q.has(w) && !good.has(w)) : [];
   const th = tr.filter(w=> T.has(w)).length;
-  const trap = tr.length >= 2 && th >= Math.max(2, Math.ceil(tr.length * 0.5)) && hit < q.points.length * .75;
-  return {cov, rel:hit > 0, trap, own:own.length, words:ivWords(raw)};
+  /* a known mistake costs the whole question (ivAnsFrac), so it is only called one when the answer is not at least half right */
+  const trap = tr.length >= 2 && th >= Math.max(2, Math.ceil(tr.length * 0.5)) && hit < q.points.length * .5;
+  return {cov, rel:hit > 0, trap, list, contra, own:own.length, words:ivWords(raw)};
 }
-/* the share of a question's key points an answer showed; a misconception halves it */
-const ivAnsFrac = (q, a)=> !a ? 0 : (a.cov2 || a.cov).filter(Boolean).length / Math.max(1, q.points.length) * (a.trap ? .5 : 1);
+/* the share of a question's key points an answer showed. An answer that repeats the question's known mistake earns
+   nothing for that question (Phase 2 A2): the points it got right sit next to a wrong statement an interviewer would
+   stop at, and the old half credit let a confident wrong answer outscore an honest partial one. */
+const ivAnsFrac = (q, a)=> !a || a.trap ? 0 : (a.cov2 || a.cov).filter(Boolean).length / Math.max(1, q.points.length);
 /* Big-O, normalised, from symbols or words */
 function ivBigO(s){
   let t = ' ' + String(s || '').toLowerCase() + ' ';
@@ -38755,7 +38874,7 @@ function ivRespond(L, text){
       const asked = (L.msgs.filter(m=> m.r==='i').slice(-1)[0] || {}).t || '';
       if(!C){
         const J = ivJudgeAns(q, text, asked), T = ivToks(text), cov = J.cov;
-        E.concept = {id:q.id, t:text, cov, words:J.words, trap:J.trap, asked};
+        E.concept = {id:q.id, t:text, cov, words:J.words, trap:J.trap, list:J.list, asked};
         const probe = cov.some(c=> !c) ? ivProbe(q, cov, T) : '';
         if(probe){ E.concept.probe = probe; say.push('Okay. ' + probe); }
         else say.push(next());
@@ -38770,12 +38889,12 @@ function ivRespond(L, text){
     const asked = (L.msgs.filter(m=> m.r==='i').slice(-1)[0] || {}).t || '';
     if(L.step==='q'){
       const J = ivJudgeAns(q, text, asked), cov = J.cov;
-      E.ans[q.id] = {t:text, cov, words:J.words, rel:J.rel, trap:J.trap, asked};
+      E.ans[q.id] = {t:text, cov, words:J.words, rel:J.rel, trap:J.trap, list:J.list, contra:J.contra.map(i=> q.points[i]), asked};
       if(cov.some(c=> !c) && q.follow){ L.step = 'follow'; say.push(`Okay. ${q.follow}`); }
       else ivNextQ(L, say);
     } else if(L.step==='follow'){
       const a = E.ans[q.id], J = ivJudgeAns(q, a.t + ' ' + text, (a.asked || '') + ' ' + asked); a.f = text;
-      a.cov2 = a.cov.map((c, i)=> c || J.cov[i]); a.rel2 = J.rel; a.trap = a.trap || J.trap && !a.cov2.some(Boolean);
+      a.cov2 = a.cov.map((c, i)=> c || J.cov[i]); a.rel2 = J.rel; a.trap = a.trap || J.trap && !a.cov2.some(Boolean); a.list = a.list && J.list;
       a.fw = J.words; ivNextQ(L, say);
     } else say.push('We are done. Press **Finish** for your scorecard.');
   }
@@ -38983,7 +39102,7 @@ function ivScore(L){
     dim('Deep dives and trade-offs', !dd.length && !tr ? 0 : Math.max(1, Math.round(ds)), dd.map(d=> `"${d.q}": ${d.option ? `your answer matched "${d.option}" (${d.grade.toLowerCase()})` : 'your answer did not match a known approach'}.`).join(' ') + (tr ? ` On ${tr.choice.toLowerCase()} you ${tr.chose==='pick' ? 'chose ' + tr.pick + ', the usual pick' : tr.chose==='over' ? 'chose ' + tr.over + '; most designs pick ' + tr.pick : 'did not name a clear choice'}${tr.why ? ', with a reason' : ''}.` : ''));
     const C = E.concept, cq = C && IQ_BY[C.id];
     if(cq){ const n0 = C.cov.filter(Boolean).length, n1 = C.cov2 ? C.cov2.filter(Boolean).length : n0, np = cq.points.length, miss = cq.points.filter((x, i)=> !(C.cov2 || C.cov)[i]);
-      dim('Concept knowledge', ivFrac(n1 / Math.max(1, np) * (C.trap ? .5 : 1)), `On "${cq.q}" you covered ${n0} of ${np} key points${C.cov2 ? `, and ${n1} after the follow-up` : ''}.${C.trap ? ' Your answer sounded like a common mistake, so it counts for half.' : ''}${miss[0] ? ' Missing, for example: ' + miss[0] : ''}`);
+      dim('Concept knowledge', ivFrac(C.trap ? 0 : n1 / Math.max(1, np)), `On "${cq.q}" you covered ${n0} of ${np} key points${C.cov2 ? `, and ${n1} after the follow-up` : ''}.${C.trap ? ' Your answer repeated a common mistake, so this question earns no credit.' : C.list ? ' Your answer listed terms without saying anything about them, so it earns no credit.' : ''}${miss[0] ? ' Missing, for example: ' + miss[0] : ''}`);
       if(n1 / np >= .6) S.push('Your concept answer covered most of its key points.'); else I.push('Review the concept question\'s key points: answer what it is, why it matters and its cost.');
       next.push({kind:'iq', ref:cq.id, why:'The concept question from this interview, with a strong answer.'}); }
     else if(L.step==='concept') dim('Concept knowledge', 0, 'You did not answer the concept question.');
@@ -39008,12 +39127,12 @@ function ivScore(L){
     const rel = done.filter(q=> A[q.id].rel || A[q.id].rel2), traps = done.filter(q=> A[q.id].trap);
     const wpp = rel.length ? rel.reduce((a, q)=> a + (A[q.id].words + (A[q.id].fw || 0)) / Math.max(1, (A[q.id].cov2 || A[q.id].cov).filter(Boolean).length), 0) / rel.length : 0;
     K = all || 0;
-    dim('Language knowledge', all==null ? 0 : ivFrac(all), `You answered ${done.length} of ${qs.length} questions and covered ${pts} of their ${ptn} key points.${traps.length ? ` ${traps.length} answer${traps.length > 1 ? 's' : ''} repeated a common mistake, so ${traps.length > 1 ? 'they count' : 'it counts'} for half.` : ''}`);
+    dim('Language knowledge', all==null ? 0 : ivFrac(all), `You answered ${done.length} of ${qs.length} questions and covered ${pts} of their ${ptn} key points.${traps.length ? ` ${traps.length} answer${traps.length > 1 ? 's' : ''} repeated a common mistake, so ${traps.length > 1 ? 'they earn' : 'it earns'} no credit.` : ''}`);
     if(L.kind==='java') dim('Object-oriented design', oop==null ? 0 : ivFrac(oop), oop==null ? 'No object-oriented question came up in this interview.' : `On the object-oriented questions you covered ${Math.round(oop * 100)}% of the key points.`);
     dim('Depth of understanding', gain==null ? (all==null ? 0 : all >= .75 ? 4 : all >= .5 ? 2 : 1) : gain >= 1.5 ? 4 : gain >= 1 ? 3 : gain > 0 ? 2 : 1, gain==null ? (all==null ? 'No answers to judge.' : all >= .75 ? 'Your answers covered the points without needing follow-ups.' : 'Your answers missed key points and there was no follow-up to add them.') : `${fol.length} follow-up question${fol.length > 1 ? 's' : ''}; your follow-up answers added about ${Math.max(0, Math.round(gain * 10) / 10)} key point${Math.round(gain)===1 ? '' : 's'} each.`);
     if(L.kind==='python') dim('Code reading and writing', code==null ? 0 : ivFrac(code), code==null ? 'No code question came up in this interview.' : `On the questions with code you covered ${Math.round(code * 100)}% of the key points.`);
     comm(rel.length, done.length, {ramble: wpp > 60});
-    const trapLine = q => A[q.id].trap ? ` Your answer sounded like a common mistake: ${q.trap.charAt(0).toLowerCase() + q.trap.slice(1)}` : '';
+    const trapLine = q => A[q.id].trap ? ` Your answer sounded like a common mistake: ${q.trap.charAt(0).toLowerCase() + q.trap.slice(1)}` : A[q.id].list ? ' You listed terms without saying anything about them; say what each one does and why.' : (A[q.id].contra || []).length ? ` You said the opposite of: ${A[q.id].contra[0].toLowerCase()}.` : '';
     done.slice().sort((x, y)=> !!A[y.id].trap - !!A[x.id].trap).forEach(q=>{ const a = A[q.id], miss = q.points.filter((_, i)=> !(a.cov2 || a.cov)[i]); if(!miss.length && !a.trap) S.push(`"${q.q}": every key point covered.`); else I.push(`"${q.q}":${trapLine(q)}${miss.length ? `${a.trap ? ' Say instead' : ' Also say'}: ${miss.slice(0, 2).map(x=> x.toLowerCase()).join('; ')}.` : ''}`); });
     if(!S.length && rel.length) S.push(`${rel.length} of your answers were about what was asked.`);
     done.filter(q=> (A[q.id].cov2 || A[q.id].cov).some(c=> !c)).forEach(q=> (q.see || []).slice(0, 1).forEach(s=>{ const i = s.indexOf('/'); next.push({kind:s.slice(0, i), ref:s.slice(i + 1), why:'For: ' + q.q}); }));
@@ -45207,7 +45326,20 @@ const SQL_PROBLEMS = [{"id":"e01-pune-customers","level":"easy","title":"Custome
    sessions (locks, isolation anomalies, deadlocks) cannot happen inside it. The two-session lessons use a teaching
    model that is labelled as one. */
 const SQL_VENDOR = 'assets/vendor/pglite-0.6.2/';
-const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve() };
+const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve(), labBusy:0, open:{} };   // open.play / open.lab: the started engines
+/* One PostgreSQL engine at a time (LR2-FUNC-006). Each PGlite engine reserves about 190 MB of WebAssembly memory, and
+   the Playground (kept in IndexedDB) and the lab (lessons and Practice) each had one, so a visit to both held about
+   380 MB until the tab closed. Starting one now closes the other: the Playground's tables are saved in IndexedDB and
+   come back on the next visit; the lab is wiped before every use anyway. Nothing is closed in use: not the lab while
+   a lesson or problem is running on it, and not the Playground while the learner has a transaction open. */
+async function sqlRelease(which){
+  const db = sqlEng.open[which]; if(!db) return;
+  if(which==='lab' && sqlEng.labBusy) return;
+  if(which==='play' && db.isInTransaction && db.isInTransaction()) return;
+  sqlEng[which] = null; delete sqlEng.open[which];
+  if(which==='play' && typeof sp!=='undefined' && sp.db===db) sp.db = null;
+  try{ await db.close(); }catch(e){ console.warn('Could not close the database engine:', e && e.message); }
+}
 function sqlVendorUrl(f){ return new URL(SQL_VENDOR + f, document.baseURI).href; }
 function sqlLib(){
   if(!sqlEng.lib) sqlEng.lib = Promise.all([import(sqlVendorUrl('index.js')), import(sqlVendorUrl('contrib/pageinspect.js'))])
@@ -45264,10 +45396,12 @@ function sqlCommand(s){ const m = /^\s*(?:\(\s*)*(\w+)(?:\s+(\w+))?/i.exec(s.rep
 /* the Playground's database: kept in IndexedDB, with every dataset in its own schema */
 function sqlPlayDb(){
   if(!sqlEng.play) sqlEng.play = (async()=>{
+    await sqlRelease('lab');
     let db;
     try{ db = await sqlCreate('idb://learnersroom-sql-playground'); }
     catch(e){ console.warn('IndexedDB storage is not available, so the Playground keeps its tables only until the page closes:', e && e.message); db = await sqlCreate(); db.lrMemoryOnly = true; }
     for(const d of SQL_DATASETS) await sqlEnsureDataset(db, d.id);
+    sqlEng.open.play = db;
     return db;
   })().catch(e=>{ sqlEng.play = null; throw e; });
   return sqlEng.play;
@@ -45280,20 +45414,20 @@ async function sqlEnsureDataset(db, id, fresh){
 }
 /* a scratch database for one lesson or problem: the shared lab engine, wiped and set up again for each use */
 function sqlLabDb(){
-  if(!sqlEng.lab) sqlEng.lab = sqlCreate().catch(e=>{ sqlEng.lab = null; throw e; });
+  if(!sqlEng.lab) sqlEng.lab = (async()=>{ await sqlRelease('play'); const db = await sqlCreate(); sqlEng.open.lab = db; return db; })().catch(e=>{ sqlEng.lab = null; throw e; });
   return sqlEng.lab;
 }
 /* uses of the lab are queued, so one lesson's setup can never interleave with another's queries */
 function sqlLab(setup, fn){
-  const job = sqlEng.labQ.then(async()=>{
+  const job = sqlEng.labQ.then(async()=>{ sqlEng.labBusy++; try{
     const db = await sqlLabDb();
     if(db.isInTransaction && db.isInTransaction()) await db.exec('ROLLBACK');
     await db.exec(`DISCARD TEMP; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
     /* every schema a lesson made (datasets, CREATE SCHEMA lessons, the server-model schemas) goes too */
     await db.exec(`DO $$ DECLARE s text; BEGIN FOR s IN SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public') LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP; END $$;`);
     if(setup) await db.exec(setup);
-    return fn(db);
-  });
+    return await fn(db);
+  } finally { sqlEng.labBusy--; } });
   sqlEng.labQ = job.catch(()=>{});
   return job;
 }
@@ -45330,7 +45464,7 @@ function sqlFmt(v){
   if(typeof v==='object') return JSON.stringify(v);
   return String(v);
 }
-window.LR_SQL = { lib: sqlLib, play: sqlPlayDb, lab: sqlLab, run: sqlRunScript, explain: sqlExplain, totals: sqlPlanTotals, split: sqlSplit, ensure: sqlEnsureDataset };
+window.LR_SQL = { engines: ()=> Object.keys(sqlEng.open), lib: sqlLib, play: sqlPlayDb, lab: sqlLab, run: sqlRunScript, explain: sqlExplain, totals: sqlPlanTotals, split: sqlSplit, ensure: sqlEnsureDataset };
 
 /* 42-nosql-page.js: the NoSQL and Distributed Databases module (#/nosql).
 
@@ -49002,7 +49136,7 @@ function sqpOutHtml(){
 window.LR_SQL_PRACTICE = { judge: async (id, sql)=>{ const p = sqpById(id); const out = [];
   for(const changed of [false, true]){ const want = await sqpRunOn(p, p.solution, changed); if(want.err || want.none) return {ok:false, broken:true, why:want.err ? want.err.message : 'no result'}; const got = await sqpRunOn(p, sql, changed); const c = sqpCompare(p, want, got); out.push({changed, ok:c.ok, why:c.why, rows:want.res.rows.length}); if(!c.ok) break; }
   return {ok:out.length===2 && out.every(x=> x.ok), runs:out}; },
-  solutionOf: id=> sqpById(id).solution,
+  solutionOf: id=> sqpById(id).solution, ids: ()=> SQL_PROBLEMS.map(p=> p.id),
   /* does the changed copy give a different reference answer? */
   differs: async id=>{ const p = sqpById(id); const a = await sqpRunOn(p, p.solution, false), b = await sqpRunOn(p, p.solution, true); if(!a.res || !b.res) return false; return a.res.rows.map(sqpRowKey).sort().join('\n')!==b.res.rows.map(sqpRowKey).sort().join('\n'); } };
 
@@ -49777,6 +49911,7 @@ function mlMatrix(M, k, o={}){
 }
 
 /* ---------- motion: glide shapes that share a data-k from the last step to this one ---------- */
+const ML_SIZE = new Set(['r', 'width', 'height', 'stroke-width']);   // never below zero, even mid-glide
 const ML_TWEEN = ['cx', 'cy', 'r', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'd', 'points', 'opacity', 'stroke-width'];
 const mlNums = s => (String(s).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
 function mlTween(el, html, ms){
@@ -49794,7 +49929,8 @@ function mlTween(el, html, ms){
     ML_TWEEN.forEach(t=>{ const to = n.getAttribute(t), from = o.a[t]; if(to==null || from==null || to===from) return;
       if(t==='d' || t==='points'){ const A = mlNums(from), B = mlNums(to); if(A.length!==B.length || !A.length) return;
         const parts = to.split(/-?\d*\.?\d+(?:e[-+]?\d+)?/i); jobs.push({n, t, set:k=> parts.map((s, i)=> i < B.length ? s + +(A[i] + (B[i] - A[i])*k).toFixed(2) : s).join('')}); }
-      else { const a = +from, b = +to; if(!isFinite(a) || !isFinite(b)) return; jobs.push({n, t, set:k=> +(a + (b - a)*k).toFixed(2)}); } });
+      else { const a = +from, b = +to; if(!isFinite(a) || !isFinite(b)) return; const lo = ML_SIZE.has(t) ? 0 : -Infinity;
+        jobs.push({n, t, set:k=> Math.max(lo, +(a + (b - a)*k).toFixed(2))}); } });
   });
   /* numbers that changed count up or down to their new value and flash once */
   el.querySelectorAll('.ml-cell[data-k], .ml-chip b[data-k], [data-num][data-k]').forEach(n=>{ const was = oldCells[n.dataset.k]; if(was==null || was===n.textContent) return;
@@ -49802,7 +49938,9 @@ function mlTween(el, html, ms){
   if(!jobs.length) return;
   const t0 = performance.now(), ease = k => 1 - Math.pow(1 - k, 3);
   jobs.forEach(j=> j.n.setAttribute(j.t, j.set(0)));
-  const tick = now=>{ const k = Math.min(1, (now - t0)/ms), e = ease(k); jobs.forEach(j=> j.n.setAttribute(j.t, j.set(e))); el._mlRaf = k < 1 ? requestAnimationFrame(tick) : 0; };
+  /* a frame's timestamp can be a little earlier than t0; k below 0 would make the ease overshoot backwards (a bar
+     growing from 0 got a negative height: LR2-FUNC-005) */
+  const tick = now=>{ const k = Math.max(0, Math.min(1, (now - t0)/ms)), e = ease(k); jobs.forEach(j=> j.n.setAttribute(j.t, j.set(e))); el._mlRaf = k < 1 ? requestAnimationFrame(tick) : 0; };
   el._mlRaf = requestAnimationFrame(tick);
 }
 
@@ -52905,7 +53043,7 @@ lrTrack({id:'ml-course', area:'ml', page:'learnml', title:'Machine Learning',
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },
   next:()=>{ const n = mlNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${ML_LES[n.id].title}` : ''; },
   visual:el=> mlLive(el), kb:mlKb});
-window.LR_ML = { data:MLD, sims:ML_SIMS, engine:ML, state:ml, open:mlOpen, tab:mlTab, player:()=> ml.player };
+window.LR_ML = { data:MLD, sims:ML_SIMS, engine:ML, state:ml, open:mlOpen, tab:mlTab, player:()=> ml.player, tween:mlTween };
 
 /* 52-ml-9a-play.js: the ML Playground (#/learnml/play). Pick a dataset and a model, change its settings and watch it
    train for real in the browser: the map of its answers, its score on the training points and on new points it never

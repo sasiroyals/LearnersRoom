@@ -82,7 +82,7 @@ function homeTracks(){
   const pct = lg=>{ const all = coAll(lg), d = all.filter(x=>coDone(x.l.id)).length; return d ? `${d} of ${all.length} done` : ''; };
   const rows = [
     {id:'home-py', n:'01', t:'Python', s:'From your first print() to closures, generators and classes. Every line runs and draws what it changed.', m:`${py.lessons} lessons · ${py.chapters} chapters`, p:pct('py'), art:'py'},
-    {id:'home-java', n:'02', t:'Java', s:'Objects on the heap, references on the stack, then the habits of professional Java. Same live stage, same depth.', m:`${java.lessons} lessons · ${java.chapters} chapters`, p:pct('java'), art:'java'},
+    {id:'home-java', n:'02', t:'Java', s:'Objects on the heap, references on the stack, then the habits of professional Java. Same step-by-step stage, same depth.', m:`${java.lessons} lessons · ${java.chapters} chapters`, p:pct('java'), art:'java'},
     {id:'home-practice', n:'03', t:'Practice', s:'Original problems with real tests that run in your browser, hints one at a time, and a debugger that steps backwards.', m:`${nProbs} problems`, p:'', art:'practice'},
     {id:'home-sdtrack', n:'04', t:'System Design', s:'Operate load balancers, caches, databases and queues, then design whole products for interviews.', m:`${nConcepts} concepts · ${nProblems} interview problems`, p:'', art:'sd'},
   ];

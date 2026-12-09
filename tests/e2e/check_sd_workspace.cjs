@@ -10,9 +10,11 @@
 //   - no word on the board is drawn smaller than 10 px;
 //   - no part's name is cut off by the edge of the board, and the parts the request moves to are on the board;
 //   - the message chip of the step is inside the board;
-//   - the page never scrolls sideways.
+//   - the page never scrolls sideways;
+//   - phones: when the camera leaves the active part's data tag off the board, what it holds is in the words under
+//     the controls (unless the part's own words already say it), and the answer to a guess comes first there.
 // SD_ONLY=id,id limits the boards; SD_VP=390x844,... limits the screen sizes.
-const { chromium } = require('playwright');
+const chromium = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=firefox or webkit: the same checks in that engine
 const { serve, context } = require('./lib/site.cjs');
 
 const ALL = [[390, 844], [1280, 800]], FIRST = [[1920, 1080], [1440, 900], [768, 1024], [320, 568]];
@@ -75,7 +77,15 @@ const ALL = [[390, 844], [1280, 800]], FIRST = [[1920, 1080], [1440, 900], [768,
             });
             const dest = st.to || st.from, g = svg.querySelector(`[data-node="${dest}"]`);
             if (!g || g.classList.contains('sd-off') || !g.getClientRects().length) out.push(['active part not shown', at + ' ' + dest]);
-            const hd = svg.querySelector(`.sd-data[data-of="${dest}"]`); if (hd && hd.classList.contains('sd-off')) heldOff++;
+            const hd = svg.querySelector(`.sd-data[data-of="${dest}"]`);
+            if (hd && hd.classList.contains('sd-off')) {
+              heldOff++;
+              const said = (cap.querySelector('.sd-talk') || {}).textContent || '', norm = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+              const text = [...hd.querySelectorAll('text')].map(x => x.textContent).join('');
+              if (!cap.querySelector(`.sd-held[data-of="${dest}"]`) && !norm(said).includes(norm(text))) out.push(['data tag left out and not in the words', at + ' ' + dest]);
+            }
+            const res = cap.querySelector('.sd-ask-res');
+            if (res && innerWidth <= 640 && cap.querySelector('.sd-count').nextElementSibling !== res) out.push(['guess answer not first in the words', at]);
             const chip = svg.querySelector('#sd-chip');
             if (chip) { const c = rect(chip); if (c.left < sb.left - 1 || c.right > sb.right + 1 || c.top < sb.top - 1 || c.bottom > sb.bottom + 1) out.push(['message chip off the board', at]); }
             if (document.documentElement.scrollWidth > innerWidth + 1) out.push(['page scrolls sideways', at]);

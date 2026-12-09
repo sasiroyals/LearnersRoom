@@ -1,0 +1,37 @@
+{
+ "captured": "d0f4f8b build, 2026-12-09",
+ "steps": [
+  [
+   "signup",
+   "Asha",
+   "asha@example.com",
+   "correct horse 1"
+  ],
+  [
+   "work",
+   {
+    "lr.notes.binary-search": "asha note",
+    "cs.solved.py.loops": "1"
+   }
+  ],
+  [
+   "logout"
+  ],
+  [
+   "work",
+   {
+    "lr.notes.kadane": "guest note",
+    "lr.sql.p.select-basics": "{\"watched\":true}"
+   }
+  ]
+ ],
+ "localStorage": {
+  "cs.lang": "py",
+  "lr.acct.asha@example.com": "{\"cs.solved.py.loops\":\"1\",\"lr.notes.binary-search\":\"asha note\"}",
+  "lr.notes.kadane": "guest note",
+  "lr.session": "",
+  "lr.sql.p.select-basics": "{\"watched\":true}",
+  "lr.theme": "light",
+  "lr.users": "{\"asha@example.com\":{\"name\":\"Asha\",\"salt\":\"3021147768-2378136940\",\"hash\":\"536f09539b8fe64e51ea305eab329abb16df496bc6f8959a833771a8a433a493\",\"created\":1796847860661}}"
+ }
+}
