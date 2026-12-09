@@ -641,6 +641,9 @@ function sdBB(el){
   try{ const b = el.getBBox(), m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)/.exec(el.dataset.rest || el.getAttribute('transform') || '');
     return {x:b.x + (m ? +m[1] : 0), y:b.y + (m ? +m[2] : 0), w:b.width, h:b.height}; }catch(e){ return null; }
 }
+/* a part's name as painted: its glyphs plus the halo stroke round them, with a little room (getBBox leaves the stroke out; Firefox's
+   own box of the text includes it, so a frame that fits only the glyphs cuts the halo there) */
+function sdLblBB(el){ const b = el && sdBB(el); if(!b) return null; const s = parseFloat(getComputedStyle(el).strokeWidth) || 0; return {x:b.x - s, y:b.y - s, w:b.w + 2*s, h:b.h + 2*s}; }
 const sdUnion = bs=> { bs = bs.filter(Boolean); if(!bs.length) return null; const x = Math.min(...bs.map(b=>b.x)), y = Math.min(...bs.map(b=>b.y));
   return {x, y, w:Math.max(...bs.map(b=>b.x+b.w)) - x, h:Math.max(...bs.map(b=>b.y+b.h)) - y}; };
 function sdCamera(c, S, st, fly){
@@ -652,7 +655,7 @@ function sdCamera(c, S, st, fly){
     /* the step on screen, or before Start the first step's parts */
     const s0 = st || S.step[0], ids = s0 ? [...new Set([s0.from, s0.to].filter(Boolean))] : [];
     /* a part as drawn: its picture and its name (not the wider invisible area that takes clicks) */
-    const part = id=> { const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector('.sd-top'), l = g && g.querySelector('.sd-lbl'); return g && sdUnion([t && sdBB(t), l && sdBB(l)]); };
+    const part = id=> { const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector('.sd-top'), l = g && g.querySelector('.sd-lbl'); return g && sdUnion([t && sdBB(t), sdLblBB(l)]); };
     const held = id=> { const d = svg.querySelector(`.sd-data[data-of="${id}"]`); return d && sdBB(d); };
     const chip = st ? svg.querySelector('#sd-chip') || svg.querySelector('.sd-work') : null;
     const pad = b=> b && {x:b.x - 8, y:b.y - 8, w:b.w + 16, h:b.h + 16};
@@ -698,7 +701,7 @@ function sdCamera(c, S, st, fly){
   /* a part, or what it holds, that the frame would cut is left out; so are wires to parts that are left out */
   const inside = b=> b && b.x >= cam.x - 1 && b.y >= cam.y - 1 && b.x + b.w <= cam.x + cam.w + 1 && b.y + b.h <= cam.y + cam.h + 1;
   const off = new Set();
-  svg.querySelectorAll('[data-node]').forEach(g=>{ const top = g.querySelector('.sd-top'), b = sdUnion([top && sdBB(top), sdBB(g.querySelector('.sd-lbl'))]); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
+  svg.querySelectorAll('[data-node]').forEach(g=>{ const top = g.querySelector('.sd-top'), b = sdUnion([top && sdBB(top), sdLblBB(g.querySelector('.sd-lbl'))]); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
   svg.querySelectorAll('.sd-data').forEach(d=> d.classList.toggle('sd-off', !sd.full && (off.has(d.dataset.of) || !inside(sdBB(d)))));
   svg.querySelectorAll('[data-a]').forEach(e=> e.classList.toggle('sd-off', off.has(e.dataset.a) || off.has(e.dataset.b)));
   /* the map: every part as a dot, the parts in this step lit, the camera's frame drawn on it */
