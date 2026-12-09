@@ -60,3 +60,13 @@ def test_actions_are_pinned_by_commit():
 def test_playwright_is_past_the_advisory():
     v = json.loads((ROOT / "package.json").read_text())["devDependencies"]["playwright"]
     assert tuple(map(int, v.split("."))) >= (1, 55, 1)
+
+
+def test_browser_job_has_the_runner_files_that_suites_tamper_with():
+    """check_sri.cjs serves changed copies of Skulpt and pyodide.js, so it needs the real files on disk. In CI they come
+    from npm (the same packages jsDelivr serves); without them the suite stops before testing anything."""
+    job = CHECKS[CHECKS.index("\n  browser:"):CHECKS.index("\n  ml-oracles:")]
+    assert "npm pack skulpt@1.2.0 pyodide@0.29.5" in job
+    for name in ("SKULPT_DIR", "PYODIDE_DIR"):
+        assert re.search(rf"echo \"{name}=[^\"]+\" >> \$GITHUB_ENV", job), f"{name} is not set for the browser suites"
+    assert job.index("GITHUB_ENV") < job.index("run_all.cjs --shard")
