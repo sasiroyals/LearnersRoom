@@ -213,6 +213,10 @@ For that, CloudFront must pass `https://learners-room.com/api/...` to the accoun
 
 The site turns Google sign-in on only when its settings name this route, so do this before step E.
 
+The same update can switch on **EnableWaf** (per-address rate limits in front of the whole site). It costs about
+7 US dollars a month, so it stays **no** unless you decide otherwise. Without it, the account API still limits each
+learner (120 requests a minute, 2,000 saved items a minute, 20,000 a day) and caps the whole API at 50 requests a second.
+
 ### E. Turn it on in the site (1 minute)
 
 GitHub → repository → **Actions** → **deploy to AWS** → **Run workflow** → **Run workflow**. When it turns green,

@@ -88,3 +88,37 @@ def test_access_level_comes_only_from_the_access_item(api):
 
 def test_unknown_route(api):
     assert call(api, "DELETE /v1/progress")[0] == 404
+
+
+def test_one_learner_is_limited_per_minute_without_affecting_others(api, monkeypatch):
+    # LR-SEC-005: 120 requests a minute per learner (the site needs a handful)
+    for _ in range(api.PER_MINUTE):
+        assert call(api, "GET /v1/me", sub="busy")[0] == 200
+    s, body = call(api, "GET /v1/me", sub="busy")
+    assert s == 429 and 0 < body["retry_after"] <= 60
+    assert call(api, "GET /v1/me", sub="calm")[0] == 200
+
+
+def test_items_written_are_capped_per_minute_and_per_day(api, monkeypatch):
+    monkeypatch.setattr(api, "ITEMS_PER_MINUTE", 500)
+    monkeypatch.setattr(api, "ITEMS_PER_DAY", 900)
+    batch = {"set": {f"lr.notes.k{i}": "x" for i in range(300)}}
+    assert call(api, "PUT /v1/progress", sub="w", body=batch)[0] == 200
+    assert call(api, "PUT /v1/progress", sub="w", body=batch)[0] == 429          # 600 > 500 this minute
+    assert call(api, "PUT /v1/progress", sub="w", body={"set": {"lr.notes.a": "1"}})[0] == 200
+    assert call(api, "PUT /v1/progress", sub="other", body=batch)[0] == 200      # others are not affected
+    # a new minute: the day's cap still holds
+    import time as _t
+    real = _t.time
+    monkeypatch.setattr(api.time, "time", lambda: real() + 61)
+    assert call(api, "PUT /v1/progress", sub="w", body=batch)[0] == 200          # 601 today
+    monkeypatch.setattr(api.time, "time", lambda: real() + 122)
+    assert call(api, "PUT /v1/progress", sub="w", body=batch)[0] == 429          # 901 > 900 today
+
+
+def test_rate_counters_expire_and_are_not_progress(api):
+    call(api, "GET /v1/me", sub="t")
+    items = boto3.resource("dynamodb").Table("learners").scan()["Items"]
+    rate = [i for i in items if i["sk"].startswith("RATE#")]
+    assert rate and all("exp" in i for i in rate)
+    assert call(api, "GET /v1/progress", sub="t")[1] == {"items": {}}

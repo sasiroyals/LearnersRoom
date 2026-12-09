@@ -28,10 +28,46 @@ SYNC = re.compile(r"^(" + "|".join(re.escape(p) for p in SYNC_PREFIXES) + r")(\.
 MAX_VALUE_BYTES = 380_000      # a DynamoDB item may be 400 KB; leave room for the key and attributes
 MAX_ITEMS = 400                # per request
 MAX_KEY_LEN = 500
+# Per-learner limits (LR-SEC-005), so one account cannot use up the shared API or grow the table without bound.
+# The site's own pace is far below them: it saves at most every 2 seconds and reads on load and on return to the tab.
+PER_MINUTE = int(os.environ.get("PER_MINUTE", "120"))              # requests a minute, every route
+ITEMS_PER_MINUTE = int(os.environ.get("ITEMS_PER_MINUTE", "2000"))  # progress items written a minute
+ITEMS_PER_DAY = int(os.environ.get("ITEMS_PER_DAY", "20000"))       # progress items written a day
 
 
 def reply(status, body):
     return {"statusCode": status, "headers": {"content-type": "application/json", "cache-control": "no-store"}, "body": json.dumps(body)}
+
+
+def over_limit(pk, items):
+    """Counts this request (and the items it writes) for the learner; a reply 429 when a limit is reached, else None.
+    Counters are items of the learner's own partition (sk RATE#M<minute>, RATE#D<day>) that DynamoDB deletes itself
+    (TTL on exp) once they are past."""
+    now = int(time.time())
+    for sk, ttl, per, cap in ((f"RATE#M{now // 60}", 120, PER_MINUTE, ITEMS_PER_MINUTE), (f"RATE#D{now // 86400}", 172800, None, ITEMS_PER_DAY)):
+        cond, names, vals = [], {"#w": "w", "#x": "exp"}, {":one": 1, ":n": items, ":exp": now + ttl}
+        if per is not None:
+            cond.append("(attribute_not_exists(c) OR c < :per)")
+            vals[":per"] = per
+        if items:
+            cond.append("(attribute_not_exists(#w) OR #w <= :room)")
+            vals[":room"] = cap - items
+        if not cond:          # a read does not count towards the day's writes
+            continue
+        try:
+            TABLE.update_item(
+                Key={"pk": pk, "sk": sk},
+                UpdateExpression="ADD c :one, #w :n SET #x = :exp",
+                ConditionExpression=" AND ".join(cond),
+                ExpressionAttributeNames=names, ExpressionAttributeValues=vals)
+        except TABLE.meta.client.exceptions.ConditionalCheckFailedException:
+            wait = 60 - now % 60 if sk.startswith("RATE#M") else 86400 - now % 86400
+            r = reply(429, {"error": "too many requests for this account; try again later", "retry_after": wait})
+            r["headers"]["retry-after"] = str(wait)
+            return r
+    if items > ITEMS_PER_MINUTE:
+        return reply(429, {"error": "too many items at once"})
+    return None
 
 
 def claims(event):
@@ -89,6 +125,19 @@ def handler(event, _context):
         return reply(401, {"error": "not signed in"})
     pk = "USER#" + sub
     route = event.get("routeKey")
+    body = None
+    if route == "PUT /v1/progress":
+        raw = event.get("body") or ""
+        if event.get("isBase64Encoded"):
+            raw = base64.b64decode(raw).decode("utf-8")
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            return reply(400, {"error": "body is not JSON"})
+    values = body.get("set") if isinstance(body, dict) else None
+    limited = over_limit(pk, len(values) if isinstance(values, dict) and len(values) <= MAX_ITEMS else 0)
+    if limited:
+        return limited
     if route == "GET /v1/me":
         return reply(200, {"sub": sub, **access_level(pk)})
     if route == "GET /v1/progress":
@@ -98,12 +147,5 @@ def handler(event, _context):
             return reply(400, {"error": "since must be a number"})
         return reply(200, {"items": get_progress(pk, since)})
     if route == "PUT /v1/progress":
-        raw = event.get("body") or ""
-        if event.get("isBase64Encoded"):
-            raw = base64.b64decode(raw).decode("utf-8")
-        try:
-            body = json.loads(raw)
-        except ValueError:
-            return reply(400, {"error": "body is not JSON"})
         return put_progress(pk, body)
     return reply(404, {"error": "no such route"})

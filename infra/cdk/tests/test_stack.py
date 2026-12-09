@@ -89,3 +89,12 @@ def test_java_runner_has_no_way_out_and_only_signed_in_learners_reach_it():
     managed = str(t.find_resources("AWS::IAM::Role")[role]["Properties"]["ManagedPolicyArns"])
     assert "AWSLambdaBasicExecutionRole" in managed and "AWSLambdaVPCAccessExecutionRole" in managed
     assert not any(role in str(p["Properties"]["Roles"]) for p in t.find_resources("AWS::IAM::Policy").values())
+
+
+def test_per_learner_limits_are_configured_and_counters_expire():
+    t = template()
+    t.has_resource_properties("AWS::DynamoDB::Table", {"TimeToLiveSpecification": {"AttributeName": "exp", "Enabled": True}})
+    fns = t.find_resources("AWS::Lambda::Function", {"Properties": {"Description": Match.string_like_regexp("/me and /progress")}})
+    env = next(iter(fns.values()))["Properties"]["Environment"]["Variables"]
+    assert env["PER_MINUTE"] == "120" and env["ITEMS_PER_MINUTE"] == "2000" and env["ITEMS_PER_DAY"] == "20000"
+    assert "dynamodb:UpdateItem" in str(t.find_resources("AWS::IAM::Policy"))

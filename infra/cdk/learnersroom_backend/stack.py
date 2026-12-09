@@ -131,6 +131,7 @@ class AccountsStack(cdk.Stack):
             partition_key=ddb.Attribute(name="pk", type=ddb.AttributeType.STRING),
             sort_key=ddb.Attribute(name="sk", type=ddb.AttributeType.STRING),
             billing_mode=ddb.BillingMode.PAY_PER_REQUEST,
+            time_to_live_attribute="exp",          # the per-learner rate counters (RATE#...) delete themselves
             point_in_time_recovery_specification=ddb.PointInTimeRecoverySpecification(point_in_time_recovery_enabled=True),
             deletion_protection=True,
             removal_policy=cdk.RemovalPolicy.RETAIN,
@@ -142,11 +143,12 @@ class AccountsStack(cdk.Stack):
             code=lambda_.Code.from_asset(str(LAMBDA_DIR / "api")),
             memory_size=256,
             timeout=cdk.Duration.seconds(10),
-            environment={"TABLE": table.table_name},
+            # per-learner limits (LR-SEC-005): requests a minute, progress items written a minute and a day
+            environment={"TABLE": table.table_name, "PER_MINUTE": "120", "ITEMS_PER_MINUTE": "2000", "ITEMS_PER_DAY": "20000"},
             log_group=logs.LogGroup(self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH),
             description="Learners Room account API: /me and /progress",
         )
-        table.grant(api_fn, "dynamodb:Query", "dynamodb:GetItem", "dynamodb:BatchWriteItem", "dynamodb:PutItem")
+        table.grant(api_fn, "dynamodb:Query", "dynamodb:GetItem", "dynamodb:BatchWriteItem", "dynamodb:PutItem", "dynamodb:UpdateItem")
 
         jwt = authz.HttpJwtAuthorizer(
             "Cognito",
