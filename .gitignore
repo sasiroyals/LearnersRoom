@@ -4,3 +4,4 @@ __pycache__/
 infra/cdk/cdk.out/
 infra/cdk/cdk.context.json
 infra/cdk/.venv/
+dist/
