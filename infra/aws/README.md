@@ -291,3 +291,33 @@ If CloudShell was reset since part D, run part D step 2 again instead; it does t
 
 **Switch it off:** set `"javaRunner": "off"` in `infra/cdk/cdk.json`, deploy as above, then run the **deploy to AWS** workflow. The page goes back
 to saying Java is not run.
+
+## Staging site (staging.learners-room.com) — ready, not created yet
+
+A second, separate copy of the site where any branch can be checked before it reaches learners-room.com.
+Nothing here is created until you run these steps; the owner approved the idea on 2026-12-09, and creating it
+needs a separate go.
+
+* `learnersroom-staging.yaml` — its own private bucket, CloudFront address (cheapest edge set, `PriceClass_100`),
+  certificate and DNS records for `staging.learners-room.com`. Every page carries `X-Robots-Tag: noindex` and the
+  deploy writes a `robots.txt` that blocks crawlers, so staging never shows up in search results. No sign-in, no API,
+  no WAF. Its deploy role `learnersroom-staging-deploy` trusts only GitHub jobs in the repository's **staging**
+  environment and can write only to the staging bucket.
+* `../../.github/workflows/deploy-staging.yml` — manual only: **Actions → deploy staging → Run workflow**, pick a
+  branch. It builds, uploads with the same rules as production (`publish-site.sh`), refreshes CloudFront and checks
+  that staging serves exactly that commit, Brotli-compressed and not indexed.
+* Cost: about $0 to $1 a month. CloudFront's always-free tier (1 TB and 10 million requests a month) and the CloudFront
+  Functions free tier cover a checking site; S3 holds about 40 MB; DNS alias records in the existing zone are free.
+  The production stack's monthly cost alert covers the whole account, staging included.
+
+**Steps (about 15 minutes, once you say go):**
+1. Route 53 → **Hosted zones** → `learners-room.com` → copy the **Hosted zone ID**.
+2. CloudFormation (us-east-1) → **Create stack** → upload `learnersroom-staging.yaml` → stack name
+   `learnersroom-staging` → **HostedZoneId**: the id from step 1 → tick the IAM acknowledgement → **Submit**.
+   Wait for **CREATE_COMPLETE** (about 10 minutes; the certificate is checked through DNS by itself).
+3. GitHub → repository **Settings → Environments → New environment** → name it `staging`. Optional: under
+   *Deployment branches* allow only the branches you want to try. Add the environment **variable**
+   `AWS_STAGING_DEPLOY_ROLE_ARN` = the stack's **DeployRoleArn** output.
+4. **Actions → deploy staging → Run workflow**, pick a branch. The summary shows the address.
+
+To remove it later: empty the staging bucket, then delete the `learnersroom-staging` stack.

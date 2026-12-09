@@ -1,0 +1,96 @@
+name: deploy staging
+
+# Puts any branch on https://staging.learners-room.com so it can be checked before it reaches learners-room.com.
+# Manual only (Actions -> deploy staging -> Run workflow -> pick the branch). The job runs in the GitHub environment
+# "staging", the only identity the learnersroom-staging-deploy role trusts; it cannot touch the production bucket.
+# Skipped (not failed) until the "staging" environment has the variable AWS_STAGING_DEPLOY_ROLE_ARN.
+# Setup: infra/aws/README.md, "Staging site".
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  STACK_NAME: learnersroom-staging
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: the staging environment is set up
+        id: ready
+        run: echo "ok=${{ vars.AWS_STAGING_DEPLOY_ROLE_ARN != '' }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.ready.outputs.ok == 'true'
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: index.html matches the sources
+        if: steps.ready.outputs.ok == 'true'
+        run: python build.py --check
+
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_STAGING_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: learnersroom-staging-${{ github.run_id }}
+
+      - name: read bucket and CloudFront ids from the stack
+        if: steps.ready.outputs.ok == 'true'
+        id: stack
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+                    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          echo "bucket=$(out SiteBucketName)" >> "$GITHUB_OUTPUT"
+          echo "dist=$(out DistributionId)"   >> "$GITHUB_OUTPUT"
+          echo "url=$(out SiteURL)"           >> "$GITHUB_OUTPUT"
+
+      - name: build the upload folder with pre-compressed copies
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          pip install brotli==1.2.1
+          python tools/precompress.py --out dist
+          # staging is never indexed (the CDN also sends X-Robots-Tag: noindex)
+          printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
+
+      - name: upload files
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          infra/aws/publish-site.sh dist "${{ steps.stack.outputs.bucket }}"
+          aws s3 cp dist/robots.txt "s3://${{ steps.stack.outputs.bucket }}/robots.txt" \
+            --content-type "text/plain" --cache-control "no-cache"
+
+      - name: refresh CloudFront
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          DIST: ${{ steps.stack.outputs.dist }}
+        run: |
+          id=$(aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/*" \
+                 --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DIST" --id "$id"
+
+      - name: staging serves exactly this commit, compressed, and not indexed
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          URL: ${{ steps.stack.outputs.url }}
+        run: |
+          set -euo pipefail
+          curl -fsS -H "Accept-Encoding: gzip" --compressed -o live.html "$URL/"
+          test "$(sha256sum index.html | cut -d' ' -f1)" = "$(sha256sum live.html | cut -d' ' -f1)"
+          read -r enc size < <(curl -fsS -o /dev/null -H "Accept-Encoding: br" -w "%header{content-encoding} %{size_download}\n" "$URL/")
+          echo "/ asked for br: Content-Encoding '$enc', $size bytes"; [ "$enc" = br ] && [ "$size" -le 2900000 ]
+          curl -fsSI "$URL/" | grep -qi "x-robots-tag: noindex"
+          echo "Staging: $URL (commit ${GITHUB_SHA::7}, ref ${GITHUB_REF_NAME})" >> "$GITHUB_STEP_SUMMARY"

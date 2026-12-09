@@ -1,0 +1,292 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Learners Room staging site (staging.learners-room.com): a private bucket behind its own CloudFront address, where a
+  branch can be checked before it reaches learners-room.com. Not indexed by search engines, no sign-in, no API, no WAF.
+  Deploys come only from the "deploy staging" workflow running in the GitHub environment named "staging".
+  Expected cost: about $0 to $1 a month (CloudFront and CloudFront Functions free tiers, a few MB in S3). The
+  account-wide monthly cost alert of the learnersroom-hosting stack covers it; resources carry the tag
+  learnersroom:env=staging so Cost Explorer can show staging on its own once that tag is activated for billing.
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: staging.learners-room.com
+    Description: The staging address. Must be inside the hosted zone below.
+  HostedZoneId:
+    Type: String
+    Description: The Route 53 hosted zone of learners-room.com (Route 53 -> Hosted zones -> learners-room.com -> Hosted zone ID).
+    AllowedPattern: "Z[A-Z0-9]+"
+  GitHubRepository:
+    Type: String
+    Default: sasiroyals/LearnersRoom
+  GitHubRepositoryImmutable:
+    Type: String
+    Default: sasiroyals@36105446/LearnersRoom@1473837023
+    Description: The same repository in the id-based form GitHub may send instead of the name.
+
+Rules:
+  MustBeUsEast1:
+    Assertions:
+      - Assert: !Equals [!Ref "AWS::Region", us-east-1]
+        AssertDescription: CloudFront certificates must live in us-east-1.
+
+Resources:
+  StagingBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      Tags: [{Key: learnersroom:env, Value: staging}]
+      BucketName: !Sub "learnersroom-staging-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: clean-up-unfinished-uploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  StagingOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "learnersroom-staging-oac-${AWS::AccountId}"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  StagingCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      Tags: [{Key: learnersroom:env, Value: staging}]
+      DomainName: !Ref DomainName
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Ref DomainName
+          HostedZoneId: !Ref HostedZoneId
+
+  # The same viewer-request logic as learners-room.com (tests/test_staging.py checks the two stay identical):
+  # one address only, and the pre-compressed .br/.gz copy of the files CloudFront will not compress itself.
+  StagingViewerFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub "learnersroom-staging-viewer-${AWS::AccountId}"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Staging - one address only; pre-compressed copies of large files
+        Runtime: cloudfront-js-2.0
+      FunctionCode: !Sub |
+        var PRECOMPRESSED = { "/index.html": 1, "/assets/vendor/pglite-0.6.2/pglite.data": 1 };
+        // Accept-Encoding: comma-separated codings, each with an optional ;q= weight. q=0 means "not acceptable"
+        // (RFC 9110, 12.5.3), "*" stands for any coding not named, and names are case-insensitive.
+        function accepts(ae, coding) {
+          var star = 0, parts = ae.toLowerCase().split(",");
+          for (var i = 0; i < parts.length; i++) {
+            var bits = parts[i].split(";"), name = bits[0].trim(), q = 1;
+            for (var j = 1; j < bits.length; j++) {
+              var kv = bits[j].split("=");
+              if (kv[0].trim() === "q") q = parseFloat(kv[1]);
+            }
+            if (isNaN(q)) q = 0;
+            if (name === coding) return q > 0;
+            if (name === "*") star = q;
+          }
+          return star > 0;
+        }
+        function handler(event) {
+          var req = event.request;
+          var host = req.headers.host ? req.headers.host.value.toLowerCase() : "";
+          if (host !== "${DomainName}") {
+            return {
+              statusCode: 301,
+              statusDescription: "Moved Permanently",
+              headers: { location: { value: "https://${DomainName}" + req.uri } }
+            };
+          }
+          var uri = req.uri === "/" ? "/index.html" : req.uri;
+          if (PRECOMPRESSED[uri]) {
+            var ae = req.headers["accept-encoding"] ? req.headers["accept-encoding"].value : "";
+            if (accepts(ae, "br")) req.uri = uri + ".br";
+            else if (accepts(ae, "gzip")) req.uri = uri + ".gz";
+          }
+          return req;
+        }
+
+  # The managed security headers, plus "do not index": staging must never show up in search results.
+  StagingHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "learnersroom-staging-headers-${AWS::AccountId}"
+        Comment: Security headers and noindex for the staging site
+        SecurityHeadersConfig:
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: SAMEORIGIN
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: false
+            Override: true
+          XSSProtection:
+            ModeBlock: true
+            Protection: true
+            Override: true
+        CustomHeadersConfig:
+          Items:
+            - Header: X-Robots-Tag
+              Value: noindex, nofollow
+              Override: true
+
+  StagingDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      Tags: [{Key: learnersroom:env, Value: staging}]
+      DistributionConfig:
+        Comment: Learners Room staging
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100   # cheapest edge set (North America, Europe): staging is for checking, not for learners
+        Aliases: [!Ref DomainName]
+        ViewerCertificate:
+          AcmCertificateArn: !Ref StagingCertificate
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
+        Origins:
+          - Id: staging-bucket
+            DomainName: !GetAtt StagingBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt StagingOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: staging-bucket
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6   # Managed-CachingOptimized
+          ResponseHeadersPolicyId: !Ref StagingHeaders
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt StagingViewerFunction.FunctionMetadata.FunctionARN
+
+  StagingIPv4:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt StagingDistribution.DomainName
+        HostedZoneId: Z2FDTNDATAQYW2   # fixed zone id for every CloudFront distribution
+        EvaluateTargetHealth: false
+  StagingIPv6:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: AAAA
+      AliasTarget:
+        DNSName: !GetAtt StagingDistribution.DomainName
+        HostedZoneId: Z2FDTNDATAQYW2
+        EvaluateTargetHealth: false
+
+  StagingBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref StagingBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: OnlyThisCloudFrontCanRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${StagingBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${StagingDistribution}"
+          - Sid: HttpsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt StagingBucket.Arn
+              - !Sub "${StagingBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  # Only a GitHub Actions job running in the repository's "staging" environment can deploy here, and only here.
+  # (The production role trusts the main branch instead; neither role can touch the other's bucket.)
+  StagingDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Tags: [{Key: learnersroom:env, Value: staging}]
+      RoleName: learnersroom-staging-deploy
+      Description: Assumed only by GitHub Actions jobs in the staging environment of the Learners Room repository.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub "arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub:
+                  - !Sub "repo:${GitHubRepository}:environment:staging"
+                  - !Sub "repo:${GitHubRepositoryImmutable}:environment:staging"
+      Policies:
+        - PolicyName: deploy-staging-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadStackOutputs
+                Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: !Ref "AWS::StackId"
+              - Sid: ListStagingBucket
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt StagingBucket.Arn
+              - Sid: WriteStagingFiles
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub "${StagingBucket.Arn}/*"
+              - Sid: RefreshStagingCdn
+                Effect: Allow
+                Action: [cloudfront:CreateInvalidation, cloudfront:GetInvalidation]
+                Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${StagingDistribution}"
+
+Outputs:
+  SiteURL:
+    Description: The staging address
+    Value: !Sub "https://${DomainName}"
+  SiteBucketName:
+    Value: !Ref StagingBucket
+  DistributionId:
+    Value: !Ref StagingDistribution
+  DeployRoleArn:
+    Description: Paste this into GitHub as the variable AWS_STAGING_DEPLOY_ROLE_ARN of the "staging" environment
+    Value: !GetAtt StagingDeployRole.Arn
+  PrecompressedCopies:
+    Value: "on"
