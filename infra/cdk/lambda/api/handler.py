@@ -19,8 +19,12 @@ from boto3.dynamodb.conditions import Key
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE"])
 
-# The same keys the site syncs (src/js/10-auth.js SYNC). Anything else is refused.
-SYNC = re.compile(r"^(cs\.(trophy|last|solved|draft)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes|dsa|i150|build|coach|iq|last)\b)")
+# The same keys the site syncs (LR_KEYS.sync in src/js/00b-learner.js; tests/test_learner_keys.py keeps the
+# two lists equal). Anything else is refused: Tony's conversations and the browser's own keys never come here.
+SYNC_PREFIXES = ("cs.trophy", "cs.last", "cs.solved", "cs.draft", "lr.course", "lr.sd", "lr.op", "lr.algo", "lr.drill", "lr.daily",
+                 "lr.plan", "lr.notes", "lr.dsa", "lr.i150", "lr.build", "lr.coach", "lr.iq", "lr.last",
+                 "lr.sql", "lr.nosql", "lr.ml", "lr.llm", "lr.aisd")
+SYNC = re.compile(r"^(" + "|".join(re.escape(p) for p in SYNC_PREFIXES) + r")(\.|$)")
 MAX_VALUE_BYTES = 380_000      # a DynamoDB item may be 400 KB; leave room for the key and attributes
 MAX_ITEMS = 400                # per request
 MAX_KEY_LEN = 500

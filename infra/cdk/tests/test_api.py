@@ -57,6 +57,15 @@ def test_learners_never_see_each_others_progress(api):
     assert call(api, "GET /v1/progress", sub="user-b")[1] == {"items": {}}
 
 
+def test_the_newer_modules_sync_and_tony_conversations_never_do(api):
+    # LR-DATA-001: SQL, NoSQL, ML, LLM and AI System Design progress follows the account; Tony's chats stay in the browser
+    body = {"set": {"lr.sql.p.select": "1", "lr.nosql.quorum": "{}", "lr.ml.bayes": "{}", "lr.llm.bpe": "{}", "lr.aisd.opened": "[]"}}
+    assert call(api, "PUT /v1/progress", body=body)[0] == 200
+    assert set(call(api, "GET /v1/progress")[1]["items"]) == set(body["set"])
+    assert call(api, "PUT /v1/progress", body={"set": {"lr.tony.chats": "[]"}})[0] == 400
+    assert call(api, "PUT /v1/progress", body={"set": {"lr.sqlx": "1"}})[0] == 400
+
+
 def test_refuses_keys_the_site_does_not_sync_and_bad_bodies(api):
     assert call(api, "PUT /v1/progress", body={"set": {"lr.cloud.auth": "token"}})[0] == 400
     assert call(api, "PUT /v1/progress", body={"set": {"lr.course": 5}})[0] == 400
