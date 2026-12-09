@@ -17,7 +17,7 @@ limit = "fib(n − 1) and fib(n − 2) each call further down, and they repeat e
 idea = "Draw the calls as a tree and the repeats jump out: fib(3) appears again and again. These overlapping subproblems are the sign that dynamic programming can help: solve each one once and reuse it (the next lesson)."
 [lesson.why]
 rec = "Two calls per call: the tree roughly doubles with each level."
-base = "fib(0) and fib(1) answer directly."
+base = {baseret = "n is 0 or 1: fib answers directly.", rec = "n is 2 or more, so fib needs the two smaller answers first."}
 [lesson.pitfall]
 rec = "The code is correct, just hopelessly slow for n above about 35."
 [[lesson.predict]]
@@ -63,7 +63,7 @@ natural = "The plain recursion from the last lesson."
 limit = "About 1.6ⁿ calls: fib(40) is over 300 million."
 idea = "Keep a memo (a dictionary) from n to fib(n). Check it at the start of every call; if the answer is there, return it at once. Each fib(k) is now computed only once."
 [lesson.why]
-look = "One hash lookup can replace a whole subtree of calls."
+look = {hit = "This n was solved before: one lookup replaces a whole subtree of calls.", base = "This n is not solved yet, so it has to be worked out."}
 hit = "A hit returns instantly: the work was done earlier."
 rec = "Store the answer before returning, so every later call can reuse it."
 [lesson.pitfall]
@@ -111,7 +111,7 @@ natural = "Greedy: always take the biggest coin that fits. 4 + 1 + 1 = three coi
 limit = "Greedy is wrong here: 3 + 3 = two coins. Trying every combination instead fixes that but grows exponentially with the amount."
 idea = "Solve every smaller amount first. The best way to make a ends with some coin c, and before it is the best way to make a − c. So dp[a] = min over coins of dp[a − c] + 1. Fill dp[1], dp[2], … in order and each answer is built from ones already in the table."
 [lesson.why]
-cmp = "Every coin is tried as the last coin; the table already holds the best way to make what is left."
+cmp = {set = "Using c as the last coin beats the best way found so far; the table already holds the best way to make a − c.", "*" = "c does not fit, or using it last is no better than what the table holds."}
 set = "A better way to make a was found, so the table is updated."
 table = "dp[0] = 0 is the base case; INF marks amounts not reachable yet."
 [lesson.pitfall]
@@ -260,7 +260,7 @@ idea = "For every item and every bag size, the best is either the best without t
 [lesson.why]
 init = "With no items, every bag is worth 0."
 row = "Add one item at a time; earlier rows are final."
-cmp = "Leave it (same as the row above) or take it (the row above, w columns left, plus v)."
+cmp = {take = "Taking it (the row above, w columns left, plus v) beats leaving it.", "*" = "It does not fit, or leaving it (same as the row above) is at least as good."}
 take = "Taking it is better: write the new value."
 ret = "All items, full bag: the bottom-right cell."
 [lesson.pitfall]
@@ -309,7 +309,7 @@ limit = "A 7-letter word has 128 subsequences; a 30-letter one over a billion."
 idea = "Compare the last letters of two prefixes. If they match, they can end the common part: one more than without both. If not, one of them is not used: take the better answer without one or the other."
 [lesson.why]
 init = "An empty word shares nothing: the edges are 0."
-cmp = "Do the last letters of these two prefixes match?"
+cmp = {match = "The last letters of these two prefixes match, so both can be used.", best = "The last letters differ, so at most one of them can be used."}
 match = "Use both: the answer without them, plus 1."
 best = "One of the two letters is not used; keep the better option."
 ret = "The bottom-right cell covers both whole words."
@@ -359,7 +359,7 @@ limit = "There are 2ⁿ subsequences."
 idea = "A rising run that ends at i must have, just before i, a run ending at some smaller number j. So best[i] is 1 + the best of those."
 [lesson.why]
 init = "Each number alone is a run of 1."
-cmp = "Only a smaller earlier number can come right before this one."
+cmp = {set = "nums[j] is smaller, and extending its run is longer than the best known for i.", "*" = "nums[j] is not smaller, or extending its run is not longer."}
 set = "Extending that run is longer: keep it."
 ret = "The longest run can end anywhere: take the max."
 [lesson.pitfall]
@@ -408,7 +408,7 @@ limit = "There are endless edit sequences; you can't list them all."
 idea = "Look at the last letters. If they match, no change is needed there. If not, the last change was a delete (up), an insert (left) or a swap (diagonal): 1 + the cheapest of those."
 [lesson.why]
 init = "Turning a word into nothing (or nothing into a word) takes one change per letter."
-cmp = "Equal last letters cost nothing."
+cmp = {same = "The last letters are equal, so this letter costs nothing.", edit = "The last letters differ, so one change is needed."}
 same = "Copy the diagonal: no change for this letter."
 edit = "1 for this change, plus the cheapest smaller problem."
 ret = "The corner covers both whole words."

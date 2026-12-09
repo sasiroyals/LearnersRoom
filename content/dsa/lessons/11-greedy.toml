@@ -17,7 +17,7 @@ limit = "The number of mixes grows very fast with the amount."
 idea = "For coin sets like these, the biggest coin that fits is always part of a best answer. So grab it, pay, and repeat with what is left."
 [lesson.why]
 sort = "Biggest first, so the first coin that fits is the biggest that fits."
-cmp = "Does this coin still fit into what is left?"
+cmp = {take = "This coin still fits into what is left, so take it.", "*" = "This coin is bigger than what is left, so move on to the next coin."}
 take = "It fits: pay with it. No second thoughts."
 loop = "This coin no longer fits: move to the next smaller one."
 [lesson.pitfall]
@@ -66,9 +66,9 @@ limit = "That checks every room for every meeting: O(n²) when many rooms are op
 idea = "Only the room that frees up first matters. If even that one is busy, every room is busy, so you must open a new one. A min-heap gives that room at once."
 [lesson.why]
 sort = "Handle meetings in the order they start."
-cmp = "The room that frees up first is the only one worth checking."
+cmp = {reuse = "The room that frees up first is free before this meeting starts: reuse it.", new = "No room yet, or even the room that frees up first is still busy at this start time."}
 reuse = "That room is free in time: its new 'free at' is this meeting's end."
-new = "Even the first room to free up is busy: open a new one."
+new = "No room is free in time: open a new one."
 ret = "The number of rooms ever opened is the answer."
 [lesson.pitfall]
 cmp = "Using < instead of <=: a meeting ending at 10 and one starting at 10 can share a room."
@@ -116,7 +116,7 @@ limit = "Starting first fails: one long early activity can block many short ones
 idea = "Finishing earliest leaves the most time for everything else. Any best plan can swap its first activity for the one that ends earliest and still work."
 [lesson.why]
 sort = "Earliest finish first: that is the greedy rule."
-cmp = "Does it start once you are free?"
+cmp = {take = "It starts once you are free, so it fits.", "*" = "It starts before you are free, so it clashes: skip it."}
 take = "Take it and become busy until it ends."
 ret = "Every activity was looked at once."
 [lesson.pitfall]
@@ -165,7 +165,7 @@ limit = "The number of paths grows exponentially."
 idea = "Don't choose a landing square early. Scan the squares you can reach with this many jumps, keep the farthest point any of them reaches, and jump only when you reach the edge."
 [lesson.why]
 far = "This square might extend how far the next jump can go."
-cmp = "At the edge of this jump's range, you must jump to go on."
+cmp = {jump = "i is the edge of what the jumps so far can reach: to go further, one more jump is needed.", stuck = "i is the edge of what the jumps so far can reach, so a jump is needed here.", "*" = "i is still inside the current jump's range: no new jump is needed yet."}
 jump = "One more jump; the new range ends at the farthest point seen."
 stuck = "Nothing reaches past here: the end can't be reached."
 [lesson.pitfall]
@@ -214,7 +214,7 @@ limit = "The 96 item is the most valuable but the least per kilo; taking it firs
 idea = "Each kilo of room should hold the richest kilo on offer. Sorting by value per kilo and filling in that order does exactly that."
 [lesson.why]
 sort = "Richest per kilo first."
-full = "No room left means nothing more can go in."
+full = {ret = "No room left means nothing more can go in.", take = "There is still room, so take as much of this item as fits."}
 take = "Take all of it, or just the part that fits."
 add = "The value grows by the part taken, worked out in cents so it stays exact."
 [lesson.pitfall]
@@ -264,7 +264,7 @@ idea = "To be sure, build up from small amounts: the best for amount a is one co
 [lesson.why]
 gtake = "Greedy grabs as many of the biggest coin as fit, and never looks back."
 init = "Fill a box per amount; 0 needs no coins."
-try = "If the last coin is c, the rest is the best answer for a − c."
+try = {better = "Using c as the last coin beats the best way found so far: the rest is the best answer for a − c.", "*" = "c does not fit, or using it as the last coin is no better than what is known."}
 better = "A better way to make a: write it in."
 ret = "Compare: if the true best is smaller, the greedy rule is wrong for these coins."
 [lesson.pitfall]

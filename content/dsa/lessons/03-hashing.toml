@@ -17,7 +17,7 @@ limit = "With n IDs that is up to n comparisons per question. A school of 5,000 
 idea = "Turn the key itself into a position. A hash function maps each key to a bucket number (here key mod m). To look up a key, you only check its bucket. Two keys with the same bucket collide; they share a short chain."
 [lesson.why]
 hash = "The hash is computed from the key alone, so inserting and looking up always go to the same bucket."
-scan = "Only one bucket is searched, so the work is the chain length, not the table size."
+scan = {put = "This key is not in its bucket yet, so it is added. Only one bucket was searched, so the work is the chain length, not the table size.", "*" = "This key is already in its bucket, so nothing is added. Only one bucket was searched, so the work is the chain length, not the table size."}
 lhash = "A lookup skips every other bucket. That is the whole trick."
 dhash = "Delete has to find the key first, so it hashes to the same bucket that insert used."
 del = "Only the one chain changes. With chaining, removing a key leaves no hole for later lookups to trip over."
@@ -69,7 +69,7 @@ limit = "n(n − 1)/2 pairs. 10,000 numbers means about 50 million checks."
 idea = "For each number n you need exactly one partner: target − n. Keep a dictionary of numbers seen so far and their positions. Ask whether the partner is in it (one lookup) before storing n."
 [lesson.why]
 need = "Turning 'find a pair' into 'find this one value' is what makes a lookup possible."
-look = "A dictionary answers 'is it there?' in about one step, however many numbers it holds."
+look = {found = "The number that completes the pair was seen earlier. A dictionary answers that in about one step, however many numbers it holds.", store = "The number that would complete the pair has not been seen yet, so remember this one for later."}
 store = "Store after looking, so a number is never paired with itself."
 [lesson.pitfall]
 store = "Storing before looking pairs a number with itself when target = 2 × n."
@@ -116,7 +116,7 @@ natural = "Compare every ticket with every other ticket."
 limit = "That is n(n − 1)/2 comparisons: about 50 million for 10,000 tickets."
 idea = "Walk once and keep a set of tickets seen. Each ticket asks the set 'have you got me?' in about one step. The first yes is a repeat."
 [lesson.why]
-look = "A set lookup is a hash lookup: about one step whatever the size."
+look = {found = "x is already in the set: a duplicate. A set lookup takes about one step whatever its size.", put = "x is not in the set yet, so there is no duplicate so far."}
 put = "Only after checking, add the ticket so later ones can find it."
 [lesson.pitfall]
 look = "Using a list for seen makes each check O(n) and the whole thing O(n²)."
@@ -208,7 +208,7 @@ limit = "With n words that is up to n²/2 anagram checks. For 10,000 words, abou
 idea = "Words made of the same letters have the same sorted letters. Use that as a dictionary key: each word costs one lookup."
 [lesson.why]
 key = "Sorting the letters gives every anagram the same key: eat, tea and ate all become aet."
-look = "One dictionary lookup tells us if this group exists yet."
+look = {new = "No group has this key yet, so start an empty one.", add = "A group with this key already exists."}
 new = "First word with this key: start an empty group for it."
 add = "Drop the word into its group."
 [lesson.pitfall]

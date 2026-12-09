@@ -17,7 +17,7 @@ limit = "Sorting costs about n log n comparisons. You only need to look at each 
 idea = "Walk the list once and remember the best value seen so far. Each new value is compared with that one remembered value, never with all the others."
 [lesson.why]
 init = "Starting from the first value (not 0) keeps the answer right even when every value is negative."
-cmp = "One comparison per value: the remembered best stands in for everything already seen."
+cmp = {set = "This value beats the best seen so far, so it becomes the new best.", "*" = "This value is not bigger than the best seen so far, so best stays. One comparison per value is enough."}
 [lesson.pitfall]
 init = "Starting best at 0 gives the wrong answer for [-5, -2, -9]."
 [[lesson.predict]]
@@ -62,7 +62,7 @@ natural = "It feels like the computer could just slot the name in. But an array 
 limit = "To open a gap at index i, every value from i to the end has to move one slot right. Insert near the front of a million-item array and you move almost a million values."
 idea = "Shift from the end towards the index, so no value is overwritten before it has moved. Deleting is the mirror: shift left from the index to close the gap. The cost depends on how many values sit after the index."
 [lesson.why]
-loop = "Shifting starts at the end so each value moves into a slot that is already free."
+loop = {shift = "Values still need to move, so shift the next one into the slot that was just freed.", put = "No values after the index are left to move, so the slot at the index is free.", shrink = "No values after the gap are left to move, so the last slot is now a spare."}
 shift = "One value moves one slot. This is the step that costs O(n)."
 [lesson.pitfall]
 loop = "Shifting left-to-right when inserting copies the same value into every slot."
@@ -109,7 +109,7 @@ natural = "Try every pair: the first price with each later one, then the second 
 limit = "That is n(n − 1)/2 pairs. With 10,000 prices it is about 50 million checks."
 idea = "Start with the smallest (lo) and the largest (hi). If their sum is too small, the smallest price cannot be in any answer (even the biggest partner is not enough), so move lo right. If it is too big, the largest cannot be, so move hi left. Each step rules out one value for good."
 [lesson.why]
-lt = "Sorted order is what makes this safe: a too-small sum can only grow by moving lo right."
+lt = {up = "The sum is too small. The list is sorted, so nums[lo] plus anything left of hi would be smaller still: lo can never be part of the answer, so lo moves right.", down = "The sum is too big. The list is sorted, so nums[hi] plus anything right of lo would be bigger still: hi can never be part of the answer, so hi moves left."}
 up = "nums[lo] paired with the largest remaining value was too small, so it is too small with every other value too."
 down = "nums[hi] paired with the smallest remaining value was too big, so it is too big with every other value too."
 [lesson.pitfall]
@@ -203,7 +203,7 @@ natural = "Try every start and every end, add up each run, and keep the shortest
 limit = "There are about n² / 2 runs, and adding each up costs more on top. 10,000 values means tens of millions of runs."
 idea = "Grow the window to the right until it reaches the target. Then shrink it from the left as long as it still reaches it, recording the length each time. Because the numbers are positive, shrinking only lowers the sum and growing only raises it, so neither end ever needs to move back."
 [lesson.why]
-check = "As long as the window is big enough, try to make it shorter."
+check = {best = "The window still adds up to at least the target, so it counts. Try to make it shorter from the left.", "*" = "The window has dropped below the target, so stop shrinking and grow it from the right."}
 shrink = "Dropping the leftmost value is the only way to shorten the window while keeping it a run of neighbours."
 move = "lo only moves right, and at most n times in total."
 [lesson.pitfall]
@@ -345,7 +345,7 @@ limit = "That is about n additions per spot: n² in total. For 10,000 values, ab
 idea = "Build the right-side totals once, from the back. Then walk forward with a running left total. Each spot is one comparison."
 [lesson.why]
 suf = "Each total is the one after it plus this value: one addition per spot."
-cmp = "The left total and the total right of i must match for a balance point."
+cmp = {found = "The total left of i equals the total right of i: i is the balance point.", add = "The left and right totals differ, so i is not the balance point."}
 add = "Move this value into the left total before stepping on."
 found = "The first spot where both sides match is the answer."
 [lesson.pitfall]
@@ -445,7 +445,7 @@ idea = "Grow 0s from the left and 2s from the right. Each step looks at one unkn
 zero = "A 0 belongs on the left: swap it to lo, then both lo and mid move on."
 one = "A 1 is already in the right zone: just move mid on."
 two = "A 2 belongs on the right: swap it to hi and shrink the 2 zone."
-loop = "Once mid passes hi, nothing unknown is left."
+loop = {ret = "mid has passed hi: nothing unknown is left, so the colours are sorted.", "*" = "mid is still at or before hi: unknown values remain, so look at the one at mid."}
 [lesson.pitfall]
 two = "Moving mid after swapping with hi. The value that arrived from hi has not been looked at yet."
 loop = "Using mid < hi instead of mid <= hi leaves one value unchecked."
@@ -491,7 +491,7 @@ natural = "Keep a result string and add to it with + for each run."
 limit = "Each + can copy the whole result so far. For long text that adds up to about n² copying."
 idea = "Collect small pieces in a list and join them once. Two markers, i and j, find each run in a single pass."
 [lesson.why]
-run = "j keeps moving while the letter is the same as the one at i."
+run = "j moves on while it sees the same letter as at i; the first different letter, or the end, closes the run."
 part = "j - i is the run length: write the letter and that number."
 ret = "One join builds the final text in a single pass."
 [lesson.pitfall]
@@ -540,7 +540,7 @@ limit = "After a long partial match it slides by one and starts again, re-readin
 idea = "That simple idea is this lesson. Count how often it re-reads the same letters, then see KMP avoid them."
 [lesson.why]
 shift = "Each start position gets one fresh try."
-cmp = "Keep comparing while the letters match."
+cmp = "Compare letter by letter while they match; the first mismatch means the pattern does not start here."
 hit = "All m letters matched: record where this start was."
 [lesson.pitfall]
 shift = "The last start is n - m. Going further reads past the end."
@@ -589,10 +589,10 @@ limit = "After 'abab' matches and 'c' fails, it slides one place and re-reads le
 idea = "When 'abab' matched and the next letter fails, the end 'ab' is also the pattern's start. So keep 2 letters matched and carry on. A small table, built once from the pattern, says how far to fall back."
 [lesson.why]
 lps = "Each table spot says how many letters at the start of the pattern also end here."
-back = "Building the table uses the same fall-back idea on the pattern itself."
-fall = "On a mismatch, keep the longest part that still matches and try again."
-match = "A matching letter extends the current match by one."
-hit = "All letters matched. Fall back with the table to catch overlapping matches."
+back = "While the letters differ and k > 0, fall back to the next shorter prefix that also ends here: building the table uses the same fall-back idea as the search."
+fall = "On a mismatch, keep the longest part that still matches and compare again, so the text is never read twice."
+match = "A matching letter extends the current match by one; a mismatch with nothing left to fall back to means this letter is skipped."
+hit = "When k reaches the pattern length, every letter matched: record it, then fall back with the table to catch overlapping matches."
 [lesson.pitfall]
 fall = "Moving i back on a mismatch. i never goes back: only k does."
 hit = "Setting k to 0 after a hit misses overlapping matches."

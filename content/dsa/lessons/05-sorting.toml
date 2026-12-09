@@ -16,8 +16,8 @@ natural = "Walk along the row; whenever two neighbours are in the wrong order, s
 limit = "Each pass fixes just one more card at the end. A reversed row needs n − 1 passes of up to n − 1 comparisons: about n² / 2 comparisons and as many swaps."
 idea = "That is bubble sort. It is simple and correct, and the early stop makes it fast on a list that is already sorted, but the n² growth makes it a teaching tool rather than a tool for big data."
 [lesson.why]
-cmp = "Only neighbours are compared, so a small value at the end moves left one place per pass."
-early = "No swap in a whole pass means every neighbour pair is in order: the list is sorted."
+cmp = {swap = "The left value is bigger than its right neighbour, so they are out of order: swap them. Only neighbours move, so a small value at the end moves left one place per pass.", "*" = "This pair is already in order, so nothing moves."}
+early = {stop = "No swap in a whole pass means every neighbour pair is in order: the list is sorted, so stop early.", "*" = "At least one swap happened in this pass, so the list may not be sorted yet."}
 pass = "After each pass the largest remaining value has bubbled to the end, so the next pass can stop one sooner."
 [lesson.pitfall]
 loop = "Looping i up to end + 1 reads past the last pair."
@@ -64,7 +64,7 @@ natural = "That is selection sort: find the smallest of the unsorted part and sw
 limit = "Finding the smallest means scanning everything left, every time, even if the list is already sorted: n(n − 1)/2 comparisons always."
 idea = "Its comparisons are fixed at O(n²), but it makes at most n − 1 swaps. When moving data is far more expensive than comparing it, that can matter."
 [lesson.why]
-cmp = "Every remaining value must be checked: the smallest could be anywhere."
+cmp = {set = "This value is smaller than the smallest found so far: remember its position.", "*" = "Not smaller than the smallest found so far. Every remaining value must still be checked: the smallest could be anywhere."}
 swap = "One swap per position puts the smallest remaining value in place for good."
 [lesson.pitfall]
 swap = "Swapping inside the inner loop every time a smaller value is found turns it into a slower, swap-heavy sort."
@@ -111,7 +111,7 @@ limit = "On a reversed list every card slides all the way left: n(n − 1)/2 com
 idea = "Keep everything left of i sorted. Lift out nums[i] (the key), shift bigger values one place right, and drop the key into the gap. On a nearly sorted list each key moves only a little, so it runs close to O(n)."
 [lesson.why]
 key = "Saving the key first frees its slot, so the shifts can overwrite it."
-cmp = "The left part is sorted, so the first value ≤ key marks where the key belongs."
+cmp = {shift = "The value at j is bigger than the key, so it moves one place right to make room.", place = "The value at j is not bigger than the key, or nothing is left: the left part is sorted, so the key belongs right after it."}
 shift = "Shifting right (not swapping) costs one write per step."
 [lesson.pitfall]
 cmp = "Checking nums[j] > key before j ≥ 0 reads nums[-1], which Python allows and silently gets wrong."
@@ -159,7 +159,7 @@ limit = "For 100,000 shuffled values insertion sort makes billions of comparison
 idea = "Pick a pivot. In one pass, move every smaller value to the left part; then put the pivot right after them. The pivot is now in its final place, with smaller values left and bigger right. Sort the two sides the same way. Nothing needs to be merged afterwards."
 [lesson.why]
 pivot = "Any value can be the pivot; this version uses the last one."
-cmp = "Values smaller than the pivot go to the growing left part, which ends at i."
+cmp = {swap = "This value is smaller than the pivot, so it joins the left part, which grows by one.", "*" = "This value is not smaller than the pivot, so it stays on the right side."}
 place = "Everything before i is smaller and everything from i on is not, so index i is exactly where the pivot belongs."
 [lesson.pitfall]
 pivot = "Always picking the last value makes sorted input the worst case: n levels deep and n² comparisons. Random pivots avoid that in practice."
@@ -207,8 +207,8 @@ limit = "Each scan reads everything left: about n²/2 comparisons. For 100,000 v
 idea = "Keep the unsorted part as a heap. Its biggest value is always at the top, and fixing the heap after a removal only walks one path down the tree: about log n steps."
 [lesson.why]
 build = "Fix each parent, from the last parent up to the root, so the whole list becomes a heap."
-cmpl = "Is the left child bigger than the biggest so far?"
-cmpr = "Is the right child bigger still?"
+cmpl = "Is the left child bigger than the biggest so far? If so, it becomes the biggest."
+cmpr = "Is the right child bigger still? If so, it becomes the biggest."
 swap = "The parent is smaller than a child: swap them, and keep sinking."
 stop = "The parent is bigger than both children: it has found its place."
 extract = "The top is the biggest left. Swap it to the end, where it stays for good."
@@ -353,8 +353,8 @@ natural = "Insertion sort on the whole list."
 limit = "Each new value can shift past everything before it: about n²/2 moves."
 idea = "Five buckets of width 20. A value only shifts past the few others in its bucket. Joining the buckets in order gives the sorted list."
 [lesson.why]
-drop = "value // 20 picks the bucket: 42 goes to bucket 2 (40 to 59)."
-cmp = "Inside the bucket, is the value before it bigger?"
+drop = "value // 20 picks the bucket: 0 to 19 go to bucket 0, 20 to 39 to bucket 1, and so on."
+cmp = {shift = "The value before it in the bucket is bigger, so make room.", place = "Nothing bigger comes before it in the bucket: this is its spot."}
 shift = "Make room by moving the bigger value one place right."
 place = "The value has found its place in the bucket."
 collect = "Every value in bucket 0 is smaller than every value in bucket 1, so joining in order sorts the list."
@@ -403,7 +403,7 @@ natural = "Any sort gives sorted numbers, so it should not matter which."
 limit = "Selection sort swaps 5a far to the back in one jump, past 5c. The numbers are sorted, but the letters show the arrival order was lost."
 idea = "Insertion sort only shifts a card past cards that are strictly bigger, so equal cards never cross. Switch between the two versions and compare the letters."
 [lesson.why]
-cmp = "Only the number is compared. The letter just remembers the arrival order."
+cmp = {shift = "The card before has a bigger number, so it moves right. Only the number is compared; the letter just remembers the arrival order.", place = "The card before has a smaller or equal number, so the card stops here, behind any equal card.", min = "This card's number is smaller than the smallest so far: remember it. Only the number is compared.", "*" = "Not smaller than the smallest so far. Only the number is compared; the letter just remembers the arrival order."}
 swap = "Selection's long jump can carry a card past an equal one: that is what breaks stability."
 shift = "Insertion only moves strictly bigger cards, so equal cards never pass each other."
 place = "The card stops behind any equal card, keeping their order."

@@ -165,6 +165,7 @@ function dsPlayer(host, o){
     else if(a==='play'){ P.play ? (P.stop(), P.sync()) : P.start(); }
     else if(a==='rand'){ const r = A.rand(); P.load(r); store.set('lr.algo.' + A.id, JSON.stringify({raw:r})); P.stop(); P.render(); if(o.onLoad) o.onLoad(P); }
     else if(a==='example'){ P.load({}); P.stop(); P.render(); if(o.onLoad) o.onLoad(P); }
+    else if(a.startsWith('try:')){ const t = (L && L.tries || [])[+a.slice(4)]; if(!t) return; P.load(t.set); store.set('lr.algo.' + A.id, JSON.stringify({raw:t.set})); P.stop(); P.render(); if(o.onLoad) o.onLoad(P); }
     else if(a==='edit'){ const f = q('.ds-form'), b = q('[data-a="edit"]'); f.hidden = !f.hidden; b.setAttribute('aria-expanded', !f.hidden); if(!f.hidden) f.querySelector('input').focus(); }
     else if(a==='full'){ const el = q('.ds-stage'); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen().catch(e=> console.warn('Full screen was refused:', e && e.message)); }
     else if(a==='code'){ if(o.compact) return; const hide = !dsCodeHidden(); store.set('lr.dsa.code', hide ? 'hide' : 'show'); const ws = q('.ds-ws'); ws.classList.toggle('noside', hide); const b = q('.ds-stage-top [data-a="code"]'); if(b) b.setAttribute('aria-pressed', !hide); if(!hide) P.code(), P.go(P.i, true); }
@@ -192,8 +193,9 @@ function dsPlayer(host, o){
     P.i = Math.max(0, Math.min(S.length - 1, i));
     const st = S[P.i], prev = S[P.i - 1], last = P.i===S.length - 1;
     dsMorph(q('.ds-canvas'), A.view(st.view));
-    q('.ds-what').innerHTML = st.note + (last ? ` <span class="al-out">Prints <code>${esc(P.run.out)}</code></span>` : '');
-    const why = L && L.why && L.why[st.tag], pit = L && L.pitfall && L.pitfall[st.tag], wy = q('.ds-why');
+    q('.ds-what').innerHTML = st.note + (last ? ` <span class="al-out">Prints <code>${esc(P.run.out)}</code></span>` : '') + (last && !o.compact ? dsTryNext(P) : '');
+    if(last && !o.compact) host.querySelectorAll('.ds-what [data-try]').forEach(b=> b.onclick = ()=> P.act('try:' + b.dataset.try));
+    const why = dsWhyFor(L, S, P.i), pit = L && L.pitfall && L.pitfall[st.tag], wy = q('.ds-why');
     if(wy){ wy.hidden = !(why || pit); wy.innerHTML = (why ? `<span><b>Why</b> ${esc(why)}</span>` : '') + (pit ? `<span class="ds-pit"><b>Common mistake</b> ${esc(pit)}</span>` : ''); }
     q('.ds-ev').innerHTML = st.ev.length ? [...new Set(st.ev)].map(e=> `<code>${esc(AL_EV[e] || e)}${st.ev.filter(x=> x===e).length > 1 ? ' ×' + st.ev.filter(x=> x===e).length : ''}</code>`).join('') : '';
     const pre = q('.ds-code');
@@ -399,7 +401,7 @@ function dsFocus(on){
 function dsNow(P, st){
   const el = $('#ds-now'); if(!el || !P || !P.L) return;
   /* the step in plain words: what the picture shows now, and why it matters. The code stays in the code panel. */
-  const L = P.L, S = P.run.steps, why = L.why && L.why[st.tag];
+  const L = P.L, S = P.run.steps, why = dsWhyFor(L, S, P.i);
   el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${S.length}</span></p>
     <p class="ds-now-w">${st.note}</p>${why ? `<p class="ds-now-y">${esc(why)}</p>` : ''}`;
 }
@@ -455,7 +457,7 @@ const DS_CHAPTER = {
       <section class="ds-card">${n(2, 'What most people try first')}${dsP2(L.natural)}${L.naive && !lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.naive}">${DS_ICON.play}Watch it in the simulation</button>` : ''}</section>
       <section class="ds-card ds-limit">${n(3, 'Where it breaks')}${dsP2(L.limit)}${L.naive ? '<div id="ds-grow"></div>' : ''}</section>
       <section class="ds-card">${n(4, 'The better idea')}${dsP2(L.idea)}${!lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.sims[0]}">${DS_ICON.play}Watch ${esc(alFind(L.sims[0]).title)}</button>` : ''}${typeof SR_SORTS!=='undefined' && L.sims.some(x=> SR_SORTS.includes(x)) ? `<button type="button" class="link-btn inline ds-watch" data-race="1">${DS_ICON.play}Race it against the other sorts</button>` : ''}</section>
-      ${L.why ? `<section class="ds-card">${n(5, 'What to watch for')}<p class="ds-note">The card above explains each of these the moment it happens.</p><dl class="ds-moves">${Object.entries(L.why).map(([t, w])=> `<div><dt><code>${esc(dsMoveName(L, t))}</code></dt><dd>${esc(w)}</dd></div>`).join('')}</dl></section>` : ''}
+      ${L.why ? `<section class="ds-card">${n(5, 'What to watch for')}<p class="ds-note">The card above explains each of these the moment it happens.</p><dl class="ds-moves">${Object.entries(L.why).map(([t, w])=> `<div><dt><code>${esc(dsMoveName(L, t))}</code></dt><dd>${typeof w === 'string' ? esc(w) : Object.entries(w).map(([nx, r])=> `<span class="ds-move-if">${nx === '*' || nx === 'end' ? '' : `Then <code>${esc(dsMoveName(L, nx))}</code>: `}${esc(r)}</span>`).join('')}</dd></div>`).join('')}</dl></section>` : ''}
       <section class="ds-card">${n(L.why ? 6 : 5, 'You will be able to')}<ul class="ds-goals">${L.goals.map(g=> `<li>${esc(g)}</li>`).join('')}</ul></section></div>`;
     if(L.naive) dsGrowth(el.querySelector('#ds-grow'), [L.naive, L.sims[0]]);
     el.querySelectorAll('[data-show]').forEach(b=> b.onclick = ()=> dsShow(L, b.dataset.show));
@@ -484,6 +486,21 @@ const DS_CHAPTER = {
     const tp = el.querySelector('#ds-toplay'); if(tp) tp.onclick = ()=>{ ds.tab = 'play'; if(typeof dsp!=='undefined'){ dsp.sim = L.sims[0]; dsp.mode = 'one'; } ds.id = null; renderDsa(); routeSync(); scrollTo(0, 0); };
   },
 };
+/* At the end of a run, offer the lesson's other worked inputs (for example a target that is not in the list), so the
+   default path shows every ending the lesson needs (LR2-EDU-010). */
+function dsTryNext(P){
+  const T = (P.L && P.L.tries) || [], cur = JSON.stringify(P.I), j = T.findIndex(t=>{ const R = alParse(P.A, t.set); return !R.err && JSON.stringify(R.I)!==cur; });
+  return j < 0 ? '' : ` <button type="button" class="link-btn inline ds-try" data-try="${j}">${esc(T[j].label)}</button>`;
+}
+/* The reason shown at step i. A lesson's why for a tag is either one sentence that is true whichever way the step
+   goes, or a table keyed by the tag of the step that follows ({right: "...", left: "..."}), so a decision step explains
+   the branch that was actually taken (LR2-EDU-001). "*" covers any outcome not listed. */
+function dsWhyFor(L, S, i){
+  const w = L && L.why && S[i] && L.why[S[i].tag]; if(!w) return '';
+  if(typeof w === 'string') return w;
+  const nx = S[i + 1] ? S[i + 1].tag : 'end';
+  return w[nx] || w['*'] || '';
+}
 function dsMoveName(L, tag){ const A = alFind(L.sims[0]); const n = A && A.L[tag]; return n ? A.lines[n - 1].trim() : tag; }
 function dsProgressSay(L){
   const p = dsP(L.id), bits = [];
@@ -590,4 +607,4 @@ PAGES.dsa = {
 const DS_SIM_LESSON = {}; DSA_LESSONS.forEach(L=> L.sims.forEach(s=>{ if(!DS_SIM_LESSON[s]) DS_SIM_LESSON[s] = L.id; }));
 function alOpen(id){ if(DS_SIM_LESSON[id]) dsOpen(DS_SIM_LESSON[id], 'watch'); else dsGo('play'); }
 PAGES.algorithms = { el:'#algo', tab:'dsa', render(){ const id = location.hash.split('/')[2]; setTimeout(()=>{ if(id && alFind(id)) alOpen(id); else dsGo('learn'); }); }, open(){}, };
-window.LR_DSA = { lessons: DSA_LESSONS, curriculum: DSA_CURRICULUM, labs: DS_LABS, state: ds, open: dsOpen, done: dsDone };
+window.LR_DSA = { whyFor: dsWhyFor, lessons: DSA_LESSONS, curriculum: DSA_CURRICULUM, labs: DS_LABS, state: ds, open: dsOpen, done: dsDone };

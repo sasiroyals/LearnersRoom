@@ -17,7 +17,7 @@ limit = "A heap does not need to be sorted. [1, 3, 2] is a heap but not sorted; 
 idea = "Only compare each parent with its own two children. If no child is smaller than its parent, it is a heap."
 [lesson.why]
 loop = "Only the first half of the list has children."
-cmp = "A child must not be smaller than its parent."
+cmp = {bad = "This child is smaller than its parent: the heap rule is broken.", "*" = "This child is not smaller than its parent, or does not exist: the rule holds here."}
 bad = "One broken parent is enough: not a heap."
 ok = "Every parent passed, so the front holds the smallest value."
 [lesson.pitfall]
@@ -65,7 +65,7 @@ natural = "Keep a list and scan it for the largest on every pop."
 limit = "Every pop reads the whole list: O(n) each."
 idea = "Keep a max heap: both push and pop walk one path, about log₂ n swaps."
 [lesson.why]
-up = "A bigger child than its parent breaks the max rule: swap up."
+up = {swapup = "The new value is bigger than its parent, which breaks the max rule: swap it up.", "*" = "The value is at the top, or not bigger than its parent: the max rule holds, so it stays."}
 swapup = "The new value climbs one level."
 down = "Find the bigger child: that is who should be on top here."
 swapdn = "The smaller value sinks one level."
@@ -115,7 +115,7 @@ natural = "Keep the patients in a list sorted by urgency, inserting each in its 
 limit = "Each arrival may shift the whole list: O(n) per arrival."
 idea = "Keep (urgency, arrival, name) in a heap. heappush and heappop are O(log n), and tuples compare urgency first, then arrival."
 [lesson.why]
-ev = "Each event is either an arrival or a free doctor."
+ev = {pop = "A '-' means a doctor is free: the most urgent patient is served.", push = "Not a '-': a new patient arrives.", "*" = "Each event is either an arrival or a free doctor."}
 push = "The new patient rises past anyone less urgent."
 pop = "The front is always the most urgent, earliest arrival."
 [lesson.pitfall]
@@ -167,7 +167,7 @@ idea = "Half the values are leaves and never move. Most of the rest are near the
 [lesson.why]
 loop = "Everything after this position is already a small heap."
 sift = "Compare the value with its children."
-cmp = "Find the smallest of the value and its children."
+cmp = "Is this child smaller than the smallest so far? If so, it becomes the smallest."
 swap = "The smaller child moves up; the value sinks a level."
 stop = "Smaller than both children: this small heap is fixed."
 [lesson.pitfall]
@@ -216,8 +216,8 @@ limit = "Sorting costs O(n log n) per insert, when only one value is out of plac
 idea = "Only the new value can break the rule, and only along the path to the root. Swap it up that one path."
 [lesson.why]
 add = "The first free spot keeps the tree full from left to right."
-loop = "Keep climbing until the top."
-cmp = "Parent not bigger: the rule holds, stop."
+loop = {cmp = "The value is not at the top yet, so compare it with its parent.", "*" = "The value reached the top: there is no parent left to compare with."}
+cmp = {swap = "The parent is bigger than the new value, which breaks the min rule: swap them and climb.", "*" = "The parent is not bigger: the rule holds, so the climb stops."}
 swap = "Parent bigger: swap, the new value moves up a level."
 [lesson.pitfall]
 cmp = "Using < instead of <= keeps swapping equal values for no reason."
@@ -267,7 +267,7 @@ idea = "Move the last value to the top: the tree stays complete. Then only that 
 top = "The smallest is always at the top."
 move = "The last value fills the hole, keeping the tree complete."
 sift = "Compare the sinking value with its children."
-cmp = "Find the smaller child."
+cmp = "Is this child smaller than the smallest so far? If so, it becomes the smallest."
 swap = "The smaller child moves up; the value sinks."
 stop = "No smaller child: the heap is fixed."
 ret = "Hand back the old top."
@@ -316,9 +316,9 @@ natural = "Sort everything and take the last 3."
 limit = "Sorting is O(n log n) and needs all n values at once. On a stream that never ends, you cannot."
 idea = "Only k values matter at any time. Keep them in a min heap, whose top is the one to beat."
 [lesson.why]
-check = "While the heap has room, every value gets in."
+check = {push = "The heap has room, so every value gets in.", cmp = "The heap is full, so this value must beat the weakest kept one to get in."}
 push = "Room left: push it."
-cmp = "Full: compare with the weakest kept value."
+cmp = {swap = "Bigger than the weakest kept value, so it replaces it.", "*" = "Not bigger than the weakest kept value, so it is left out."}
 swap = "Bigger: it replaces the weakest."
 ret = "The heap holds the k largest; sort just those k."
 [lesson.pitfall]
@@ -368,7 +368,7 @@ idea = "The next smallest value must be the front of some list. A heap of the k 
 [lesson.why]
 seed = "Every list's front value is a candidate for the smallest."
 pop = "The heap gives the smallest front value."
-next = "Does that list have another value?"
+next = {push = "That list has another value, so its next value becomes a candidate.", "*" = "That list is used up, so nothing new joins the heap."}
 push = "Its next value becomes that list's new front."
 [lesson.pitfall]
 push = "Pushing the next value from the wrong list breaks the order."
@@ -417,7 +417,7 @@ idea = "Only the middle matters. Two heaps keep the two halves with their edges 
 [lesson.why]
 add = "Every new number enters the low half first."
 move = "The largest of low moves to high, so every low value ≤ every high value."
-fix = "low must hold the same count as high, or one more."
+fix = {back = "high holds more values than low, so one moves back: low must hold the same count as high, or one more.", mid = "low already holds the same count as high, or one more."}
 back = "Rebalance by moving high's smallest back."
 mid = "With an odd count low's top is the middle; with an even count, average the two tops."
 [lesson.pitfall]

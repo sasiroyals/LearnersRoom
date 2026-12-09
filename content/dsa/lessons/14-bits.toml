@@ -17,7 +17,7 @@ limit = "AND works on bits; in decimal the answer looks random."
 idea = "Line the bits up: 12 is 1100, 10 is 1010. Only the 8s column has a 1 in both, so 12 & 10 = 8."
 [lesson.why]
 loop = "One column, worth 2ᵏ, at a time."
-cmp = "AND needs a 1 in both numbers."
+cmp = {set = "Both numbers have a 1 at this bit, so AND gives 1.", "*" = "At least one number has a 0 at this bit, so AND gives 0."}
 set = "Turn that bit of the answer on."
 ret = "Every column is done."
 [lesson.pitfall]
@@ -66,7 +66,7 @@ limit = "12 + 10 = 22, but OR gives 14: shared bits are not added twice."
 idea = "1100 | 1010 = 1110 = 14. A column with a 1 in either number gets a 1, once."
 [lesson.why]
 loop = "One column at a time."
-cmp = "OR needs a 1 in at least one number."
+cmp = {set = "At least one number has a 1 at this bit, so OR gives 1.", "*" = "Both numbers have a 0 at this bit, so OR gives 0."}
 set = "Switch that bit of the answer on."
 ret = "Every column is done."
 [lesson.pitfall]
@@ -115,7 +115,7 @@ limit = "12 − 10 = 2, but XOR gives 6. It is about which bits differ, not subt
 idea = "1100 ^ 1010 = 0110 = 6. The 8s column has 1 in both, so it cancels to 0."
 [lesson.why]
 loop = "One column at a time."
-cmp = "XOR asks: are the bits different?"
+cmp = {set = "The bits are different, so XOR gives 1.", "*" = "The bits are the same, so XOR gives 0."}
 set = "Different: the answer gets a 1."
 ret = "Every column is done."
 [lesson.pitfall]
@@ -164,7 +164,7 @@ limit = "Python prints −6. Numbers have no fixed width, so flipping also flips
 idea = "Within 8 bits, 00000101 flips to 11111010 = 250 = 255 − 5. Without a width, ~n = −n − 1 (two's complement)."
 [lesson.why]
 loop = "One column at a time."
-cmp = "A 0 in n becomes a 1 in the answer."
+cmp = {set = "n has a 0 at this bit, so NOT gives 1.", "*" = "n has a 1 at this bit, so NOT gives 0."}
 set = "Switch that bit on."
 ret = "All 8 bits flipped: 255 − n."
 [lesson.pitfall]
@@ -260,7 +260,7 @@ natural = "Check every bit position one by one."
 limit = "That looks at every bit, even the 0s: 32 or 64 checks for one number."
 idea = "n & (n − 1) wipes out the lowest 1 in one step, so the loop runs once per 1 bit, skipping the 0s entirely."
 [lesson.why]
-loop = "While any 1 is left."
+loop = {drop = "n still has a 1 bit, so remove the lowest one.", ret = "n is 0: no 1 bits are left."}
 drop = "n & (n − 1) keeps every bit except the lowest 1."
 ret = "One turn per 1 bit."
 [lesson.pitfall]
@@ -308,7 +308,7 @@ natural = "Keep dividing by 2 and see if you reach 1."
 limit = "That takes a loop per number; the bit test takes one step."
 idea = "Removing the lowest 1 bit (n & (n − 1)) leaves 0 only if it was the only 1 bit."
 [lesson.why]
-cmp = "Zero after removing the lowest 1 means there was only one."
+cmp = {keep = "n is positive and removing its lowest 1 bit leaves 0: it had exactly one 1 bit, so it is a power of two.", "*" = "n is 0 or less, or removing its lowest 1 bit leaves something: not a power of two."}
 keep = "It passed: a power of two."
 ret = "Every number checked."
 [lesson.pitfall]
@@ -453,7 +453,7 @@ natural = "List all divisors of both and find the biggest shared one."
 limit = "Listing divisors takes up to √n work per number and is slow for big numbers."
 idea = "Anything that divides a and b also divides a − b, and so a mod b. Swapping in the remainder shrinks the numbers fast without changing the GCD."
 [lesson.why]
-loop = "Stop when the remainder is 0."
+loop = {step = "The remainder is not 0 yet, so divide again.", ret = "The remainder is 0: the last non-zero number divides everything before it."}
 step = "The leftover keeps every common divisor."
 ret = "The last non-zero number divides everything before it."
 lcm = "Divide first, then multiply, so the number stays small."
@@ -503,8 +503,8 @@ limit = "That is n − 2 tries; for 1,000,003 it is a million."
 idea = "If n = a × b, one of a and b is at most √n. So if nothing up to √n divides n, nothing does."
 [lesson.why]
 small = "0 and 1 are not prime by definition."
-loop = "Past √n, any divisor would pair with a smaller one already tried."
-cmp = "A divisor proves it is not prime."
+loop = {cmp = "d × d is still at most n, so d could be a divisor: test it.", ret = "d × d is past n: any divisor would pair with a smaller one already tried, so n is prime."}
+cmp = {call = "d divides n: a divisor proves it is not prime.", loop = "d does not divide n: try the next one."}
 ret = "No divisor up to √n: prime."
 [lesson.pitfall]
 loop = "Stopping at d < √n with floats: use d × d ≤ n to avoid rounding mistakes."
@@ -552,8 +552,8 @@ limit = "That is n tests of up to √n each: about n√n work."
 idea = "Each prime crosses out its own multiples. Every composite number gets crossed out by its smallest prime factor, so what remains is prime."
 [lesson.why]
 init = "Every number might be prime until a smaller prime divides it."
-loop = "Past √n, every composite is already crossed out."
-check = "A number still standing has no smaller prime factor: it is prime."
+loop = {check = "p × p is still at most n, so p may still have multiples to cross out.", ret = "Past √n, every composite is already crossed out."}
+check = {cross = "p is still standing, so no smaller prime divides it: it is prime. Cross out its multiples.", loop = "p was crossed out earlier: it has a smaller prime factor, and its multiples are already crossed out."}
 cross = "Multiples of a prime are not prime."
 ret = "Whatever is still standing is prime."
 [lesson.pitfall]
@@ -601,8 +601,8 @@ natural = "Work out 3¹³ = 1,594,323, then take mod 7."
 limit = "For exponents in the thousands the number has thousands of digits, and multiplying e times is slow."
 idea = "13 = 8 + 4 + 1, so 3¹³ = 3⁸ × 3⁴ × 3¹. Squaring gives 3, 3², 3⁴, 3⁸ one after another; multiply in those whose bit is 1, taking mod 7 each time."
 [lesson.why]
-loop = "One turn per bit of the exponent."
-bit = "A 1 bit means this power of b is part of the answer."
+loop = {bit = "Bits of the exponent are left, so handle the next one.", ret = "No bits are left: the answer is complete."}
+bit = {mul = "This bit is 1, so this power of b is part of the answer.", square = "This bit is 0, so this power of b is not needed."}
 mul = "Multiply it in, then take mod m."
 square = "The next bit is worth twice as much, so square b."
 ret = "Every bit used: result is bᵉ mod m."
