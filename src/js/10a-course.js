@@ -48,7 +48,7 @@ function renderCourse(){
     <header class="co-map-head">
       <p class="co-kicker">${coLangName(lg)} course</p>
       <h1 class="co-h1">${lg==='py' ? 'Python, from your first line to professional code' : 'Java, from your first class to professional code'}</h1>
-      <p class="co-lede">Pick any topic below. Every lesson runs a real program one line at a time: you watch each variable and object appear on a live stage, follow the same steps in plain English and on a flowchart, and guess what happens next.</p>
+      <p class="co-lede">Pick any topic below. Every lesson is recorded from a real run of the program and replayed step by step: you watch each variable and object appear on the stage, follow the same steps in plain English and on a flowchart, and guess what happens next.</p>
       <div class="co-map-cta">${next ? `<button class="btn-primary big" id="co-continue">${done ? 'Continue' : 'Start here'}: ${esc(next.l.name || next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}
         <span class="co-progress"><b>${done}</b> of ${all.length} lessons done · ${COURSE[lg].length} chapters</span></div>
       <label class="co-find"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="co-find" type="search" placeholder="Find a topic, like while loop or inheritance" autocomplete="off"></label>
@@ -144,7 +144,7 @@ function coRenderLesson(){
             <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
             <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
           </div>
-          <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
+          <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre><span class="co-rec" title="Made by running this program once with the real ${lg==='java'?'JDK':'Python'} when the site was built; you watch that run step by step">Recorded from a real run</span></div>
           <div class="co-ctl" id="co-ctl"></div>
         </div>
       </div>

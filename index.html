@@ -1953,6 +1953,7 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .co-bubble{max-width:300px}
 .co-out{border:1px solid var(--line);border-radius:12px;background:var(--code-bg);padding:8px 12px}
 .co-out-h{font:500 12px var(--f-body);color:var(--muted)}
+.co-rec{font:500 12px var(--f-body);color:var(--muted);white-space:nowrap}
 .co-out pre{margin:2px 0 0;font:400 13.5px/1.6 var(--f-mono);white-space:pre-wrap;min-height:22px}
 .co-out mark{background:var(--hl);color:inherit;border-radius:3px}
 .co-out-empty{color:var(--muted);font-family:var(--f-body);font-size:13px}
@@ -10007,7 +10008,7 @@ function renderCourse(){
     <header class="co-map-head">
       <p class="co-kicker">${coLangName(lg)} course</p>
       <h1 class="co-h1">${lg==='py' ? 'Python, from your first line to professional code' : 'Java, from your first class to professional code'}</h1>
-      <p class="co-lede">Pick any topic below. Every lesson runs a real program one line at a time: you watch each variable and object appear on a live stage, follow the same steps in plain English and on a flowchart, and guess what happens next.</p>
+      <p class="co-lede">Pick any topic below. Every lesson is recorded from a real run of the program and replayed step by step: you watch each variable and object appear on the stage, follow the same steps in plain English and on a flowchart, and guess what happens next.</p>
       <div class="co-map-cta">${next ? `<button class="btn-primary big" id="co-continue">${done ? 'Continue' : 'Start here'}: ${esc(next.l.name || next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}
         <span class="co-progress"><b>${done}</b> of ${all.length} lessons done · ${COURSE[lg].length} chapters</span></div>
       <label class="co-find"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="co-find" type="search" placeholder="Find a topic, like while loop or inheritance" autocomplete="off"></label>
@@ -10103,7 +10104,7 @@ function coRenderLesson(){
             <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
             <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
           </div>
-          <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
+          <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre><span class="co-rec" title="Made by running this program once with the real ${lg==='java'?'JDK':'Python'} when the site was built; you watch that run step by step">Recorded from a real run</span></div>
           <div class="co-ctl" id="co-ctl"></div>
         </div>
       </div>
@@ -18147,7 +18148,7 @@ function homeTracks(){
   const pct = lg=>{ const all = coAll(lg), d = all.filter(x=>coDone(x.l.id)).length; return d ? `${d} of ${all.length} done` : ''; };
   const rows = [
     {id:'home-py', n:'01', t:'Python', s:'From your first print() to closures, generators and classes. Every line runs and draws what it changed.', m:`${py.lessons} lessons · ${py.chapters} chapters`, p:pct('py'), art:'py'},
-    {id:'home-java', n:'02', t:'Java', s:'Objects on the heap, references on the stack, then the habits of professional Java. Same live stage, same depth.', m:`${java.lessons} lessons · ${java.chapters} chapters`, p:pct('java'), art:'java'},
+    {id:'home-java', n:'02', t:'Java', s:'Objects on the heap, references on the stack, then the habits of professional Java. Same step-by-step stage, same depth.', m:`${java.lessons} lessons · ${java.chapters} chapters`, p:pct('java'), art:'java'},
     {id:'home-practice', n:'03', t:'Practice', s:'Original problems with real tests that run in your browser, hints one at a time, and a debugger that steps backwards.', m:`${nProbs} problems`, p:'', art:'practice'},
     {id:'home-sdtrack', n:'04', t:'System Design', s:'Operate load balancers, caches, databases and queues, then design whole products for interviews.', m:`${nConcepts} concepts · ${nProblems} interview problems`, p:'', art:'sd'},
   ];
@@ -36244,7 +36245,7 @@ function dsPlayer(host, o){
     const hideCode = !compact && dsCodeHidden();
     host.innerHTML = `<div class="ds-ws${compact ? ' compact' : ''}${hideCode ? ' noside' : ''}">
       <section class="ds-stage" aria-label="${esc(A.title)} simulation">
-        <div class="ds-stage-top"><span class="ds-inp">${esc(dsInputSay(A, P.I))}</span><span class="spacer"></span>${compact ? '' : `<span class="ds-chip" title="Counted as the code runs"><span>${esc(AL_OPS[A.opk])}</span><b class="tnum" data-c="${A.opk}">0</b></span>`}
+        <div class="ds-stage-top"><span class="ds-inp">${esc(dsInputSay(A, P.I))}</span><span class="spacer"></span>${compact ? '' : `<span class="ds-chip" title="Counted by a step-by-step simulation of this code"><span>${esc(AL_OPS[A.opk])}</span><b class="tnum" data-c="${A.opk}">0</b></span>`}
           ${compact ? '' : `<button type="button" class="ds-tb" data-a="edit" aria-expanded="false">${DS_ICON.edit}<span>Your input</span></button><button type="button" class="ds-tb" data-a="rand" title="Random input">${DS_ICON.dice}<span>Random</span></button>${o.onFocus ? `<button type="button" class="ds-tb" data-a="focus" aria-pressed="${!!o.focused}" title="Hide everything but the simulation (F)">${DS_ICON.focus}<span>Focus</span></button>` : ''}<button type="button" class="ds-tb" data-a="code" aria-pressed="${!hideCode}" title="Show or hide the code panel (C)">${DS_ICON.code}<span>Code</span></button><button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button>`}</div>
         ${compact ? '' : `<form class="al-form ds-form" hidden>${fields}<div class="al-fbtn"><button type="submit" class="btn-ink sm">Run</button><button type="button" class="btn sm" data-a="example">Example</button></div></form><p class="al-err ds-err" role="alert" hidden></p>`}
         <div class="al-canvas ds-canvas"></div>

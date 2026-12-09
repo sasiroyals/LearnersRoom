@@ -1907,6 +1907,7 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .co-bubble{max-width:300px}
 .co-out{border:1px solid var(--line);border-radius:12px;background:var(--code-bg);padding:8px 12px}
 .co-out-h{font:500 12px var(--f-body);color:var(--muted)}
+.co-rec{font:500 12px var(--f-body);color:var(--muted);white-space:nowrap}
 .co-out pre{margin:2px 0 0;font:400 13.5px/1.6 var(--f-mono);white-space:pre-wrap;min-height:22px}
 .co-out mark{background:var(--hl);color:inherit;border-radius:3px}
 .co-out-empty{color:var(--muted);font-family:var(--f-body);font-size:13px}
