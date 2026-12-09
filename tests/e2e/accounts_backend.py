@@ -31,6 +31,13 @@ boto3.client("dynamodb").create_table(
     AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}, {"AttributeName": "sk", "AttributeType": "S"}])
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "infra" / "cdk" / "lambda" / "api"))
 import handler  # noqa: E402
+import importlib.util  # noqa: E402
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+os.environ.update(SITE="https://lr.test", COGNITO=f"http://127.0.0.1:{PORT}", CLIENT_ID="test-client")
+_spec = importlib.util.spec_from_file_location("session_handler", Path(__file__).resolve().parents[2] / "infra" / "cdk" / "lambda" / "session" / "handler.py")
+session = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(session)   # the real session Lambda; its Cognito calls come back to this stand-in
 
 SITE, CLIENT = "https://lr.test", "test-client"
 state = {"next": {"sub": "g-asha", "email": "asha@gmail.com", "name": "Asha Rao"}, "deny": False,
@@ -97,11 +104,28 @@ class H(BaseHTTPRequestHandler):
             state["log"].append({"logout": q})
             return self.send(302, headers={"location": q["logout_uri"]})
         if u.path == "/test/state":
-            return self.send(200, {"revoked": len(state["revoked"]), "log": state["log"]})
+            return self.send(200, {"revoked": len(state["revoked"]), "log": state["log"], "refresh": list(state["refresh"])})
         return self.api("GET", u)
 
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path.startswith("/api/v1/session/"):   # what CloudFront sends to API Gateway and the session Lambda
+            n = int(self.headers.get("content-length") or 0)
+            cookies = [c.strip() for c in (self.headers.get("cookie") or "").split(";") if c.strip()]
+            ev = {"routeKey": f"POST {u.path}", "headers": dict(self.headers.items()), "cookies": cookies,
+                  "body": self.rfile.read(n).decode() if n else None}
+            r = session.handler(ev, None)
+            if u.path.endswith("/start") and r["statusCode"] == 200:
+                state["log"].append({"session_start": True})
+            self.send_response(r["statusCode"])
+            data = r["body"].encode()
+            for c in r.get("cookies", []):
+                self.send_header("set-cookie", c)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         f = self.form()
         if u.path == "/test/next":
             state.update(json.loads(f["json"]))
@@ -153,6 +177,6 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    srv = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H)
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     print("ready", flush=True)
     srv.serve_forever()

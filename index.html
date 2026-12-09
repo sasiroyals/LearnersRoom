@@ -7409,7 +7409,7 @@ const lrStale = ()=>{ try{ return (localStorage.getItem(LR_SESSION) || '')!==lrW
   store.set = (k, v)=>{ if(lrMine(k) && lrStale()){ mem[k] = v; return; } plain.call(store, k, v); };
 }
 window.addEventListener('storage', e=>{
-  if(e.key!==LR_SESSION && e.key!=='lr.cloud.auth' && e.key!==null) return;
+  if(e.key!==LR_SESSION && e.key!=='lr.cloud.who' && e.key!==null) return;
   if(e.key===LR_SESSION && (e.newValue || '')===lrWho) return;
   try{ sessionStorage.setItem('lr.flash', 'Learners Room was switched to another learner in a different tab, so this tab now shows that learner.'); }catch(err){}
   location.reload();
@@ -9420,8 +9420,16 @@ const Auth = (()=>{
   const drop = lrDrop;
   const localErr = m => { const e = new Error(m); e.friendly = m; return e; };
 
-  /* ---- Google accounts through Amazon Cognito (authorization code flow with PKCE; the site holds no secret) ---- */
-  const TOK = 'lr.cloud.auth', META = 'lr.cloud.sync', FLOW = 'lr.cloud.flow';
+  /* ---- Google accounts through Amazon Cognito (authorization code flow with PKCE; the site holds no secret) ----
+     The refresh token never reaches this page (LR-SEC-003): the site's own /api/v1/session (infra/cdk/lambda/session,
+     through CloudFront) trades the one-time code for tokens and keeps the refresh token in an HttpOnly cookie.
+     The page holds the 1-hour access and id tokens in memory only, and asks the session for fresh ones when they run
+     out or the page loads. lr.cloud.who keeps who is signed in (name, email, picture; no token) for the header. */
+  const WHO = 'lr.cloud.who', META = 'lr.cloud.sync', FLOW = 'lr.cloud.flow';
+  let tok = null;   /* {access, exp}: memory only */
+  /* before LR-SEC-003 the tokens, refresh token included, sat in localStorage under lr.cloud.auth: remove them
+     (the learner signs in again once; their progress is in the account and in this browser) */
+  try{ localStorage.removeItem('lr.cloud.auth'); }catch(e){}
   const readJSON = k => { try{ return JSON.parse(store.get(k) || 'null'); }catch(e){ return null; } };
   const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const randomText = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -9439,30 +9447,30 @@ const Auth = (()=>{
       const r = await fetch('config/accounts.json', {cache:'no-cache'});
       if(!r.ok || !/json/.test(r.headers.get('content-type') || '')) return;   /* no accounts stack yet: browser-only */
       const c = await r.json();
-      if(!c || !/^https:\/\//.test(c.site || '') || !c.clientId || !c.authDomain || !/^https:\/\//.test(c.api || '')) throw new Error('config/accounts.json is missing site, clientId, authDomain or api');
+      if(!c || !/^https:\/\//.test(c.site || '') || !c.clientId || !c.authDomain || !/^https:\/\//.test(c.api || '') || !/^\/api\//.test(c.session || '')) throw new Error('config/accounts.json is missing site, clientId, authDomain, api or session');
       if(c.site.replace(/\/$/,'') !== location.origin){ elsewhere = c.site.replace(/\/$/,''); return; }
       cfg = Object.assign({}, c, {site: c.site.replace(/\/$/,''), api: c.api.replace(/\/$/,'')});
     }catch(e){ console.warn('Google accounts are off: the account settings could not be read', e); }
   }
-  async function tokenCall(params){
+  /* the sign-in session on the site's own address: start (code -> tokens + cookie), refresh (cookie -> tokens), end */
+  async function session(op, body){
     let r;
-    try{ r = await fetch(`https://${cfg.authDomain}/oauth2/token`, {method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(Object.assign({client_id:cfg.clientId}, params))}); }
+    try{ r = await fetch(cfg.session + '/' + op, {method:'POST', credentials:'same-origin', cache:'no-store', headers:{'content-type':'application/json'}, body:JSON.stringify(body || {})}); }
     catch(e){ const x = localErr('Could not reach the sign-in service. Check your connection.'); x.offline = true; throw x; }
     const j = await r.json().catch(()=>({}));
     if(!r.ok){ const x = localErr(j.error==='invalid_grant' ? 'Your sign-in has ended. Please continue with Google again.' : 'Signing in did not work. Please try again.'); x.code = j.error; throw x; }
     return j;
   }
-  const keepTokens = (j, refresh)=> store.set(TOK, JSON.stringify({id:j.id_token, access:j.access_token, refresh:j.refresh_token || refresh, exp:Date.now() + (j.expires_in - 120)*1000}));
+  const keepTokens = j => { tok = {access:j.access_token, exp:Date.now() + (j.expires_in - 120)*1000}; user = userOf(j.id_token); store.set(WHO, JSON.stringify(user)); };
   async function accessToken(){
-    const t = readJSON(TOK);
-    if(!t) throw localErr('You are not signed in.');
-    if(Date.now() < t.exp) return t.access;
-    try{ const j = await tokenCall({grant_type:'refresh_token', refresh_token:t.refresh}); keepTokens(j, t.refresh); user = userOf(j.id_token); return j.access_token; }
+    if(!readJSON(WHO)) throw localErr('You are not signed in.');
+    if(tok && Date.now() < tok.exp) return tok.access;
+    try{ keepTokens(await session('refresh')); return tok.access; }
     catch(e){ if(e.code==='invalid_grant') ended(); throw e; }
   }
   /* the refresh token expired or was revoked: this browser's progress stays as a guest's, to join whoever signs in next */
   function ended(){
-    drop(TOK); drop(META); user = null; access = null; emit();
+    drop(WHO); drop(META); tok = null; user = null; access = null; emit();
     toast('Your sign-in has ended, so progress is only saved in this browser for now. Log in with Google to keep saving it to your account.');
   }
   async function api(method, path, body){
@@ -9472,7 +9480,7 @@ const Auth = (()=>{
       try{ r = await fetch(cfg.api + path, {method, headers:Object.assign({authorization:'Bearer ' + a}, body ? {'content-type':'application/json'} : {}), body: body ? JSON.stringify(body) : undefined}); }
       catch(e){ const x = localErr('offline'); x.offline = true; throw x; }
       if(r.status!==401) break;
-      const t = readJSON(TOK); if(t){ t.exp = 0; store.set(TOK, JSON.stringify(t)); }   /* refresh once and try again */
+      if(tok) tok.exp = 0;   /* refresh once and try again */
     }
     const j = await r.json().catch(()=>({}));
     if(!r.ok){ const x = localErr(`The ${/^\/v1\/java\//.test(path) ? 'Java runner' : 'progress service'} answered ${r.status}${j.error ? ': ' + j.error : ''}`); x.status = r.status; throw x; }
@@ -9555,12 +9563,11 @@ const Auth = (()=>{
       throw localErr(q.get('error')==='access_denied' ? 'Signing in with Google was cancelled.' : `Google sign-in did not finish (${q.get('error_description') || q.get('error')}).`);
     }
     if(!flow || flow.state!==q.get('state')) throw localErr('That sign-in link is out of date. Please press Continue with Google again.');
-    const j = await tokenCall({grant_type:'authorization_code', code:q.get('code'), redirect_uri:redirectUri(), code_verifier:flow.verifier});
-    keepTokens(j); user = userOf(j.id_token);
+    keepTokens(await session('start', {code:q.get('code'), verifier:flow.verifier, redirect_uri:redirectUri()}));
     setMeta({sub:user.uid, seen:0, dirty:{}});
     let remote;
     try{ remote = (await api('GET', '/v1/progress?since=0')).items || {}; }
-    catch(e){ drop(TOK); drop(META); user = null; throw localErr('Signed in, but your saved progress could not be read, so nothing was changed. Please try again in a minute.'); }
+    catch(e){ await session('end').catch(()=>{}); drop(WHO); drop(META); tok = null; user = null; throw localErr('Signed in, but your saved progress could not be read, so nothing was changed. Please try again in a minute.'); }
     /* a profile of this device being moved to Google sign-in (moveOld) is in the plain keys: its work joins the account,
        and the profile, now empty, leaves the list. Otherwise this account's own box on this browser comes back: what
        stayed here at its last sign-out (Tony's conversations), and an old browser-only account with the same email. */
@@ -9630,8 +9637,8 @@ const Auth = (()=>{
           catch(e){ console.warn('Google sign-in failed', e); emit(); openAuth('login'); authError(e.friendly || 'Signing in did not work. Please try again.'); }
           return;
         }
-        const t = readJSON(TOK);
-        if(t && t.id){ try{ user = userOf(t.id); }catch(e){ drop(TOK); } }
+        const w = readJSON(WHO);
+        if(w && w.uid) user = {uid:w.uid, name:w.name, email:w.email, photo:w.photo || null};
         emit();
         if(!user) return;
         loadAccess();
@@ -9687,13 +9694,11 @@ const Auth = (()=>{
       if(cfg && user){
         await push();
         if(Object.keys(meta().dirty).length) throw localErr('Your latest progress is not in your account yet (you may be offline). Log out again once you are back online, so nothing is lost.');
-        const t = readJSON(TOK);
-        if(t && t.refresh) await fetch(`https://${cfg.authDomain}/oauth2/revoke`, {method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({token:t.refresh, client_id:cfg.clientId})}).catch(e=> console.warn('Could not revoke the sign-in', e));
+        await session('end').catch(e=> console.warn('Could not end the sign-in session', e));
         /* synced work is in the account; what stays in this browser only (Tony's conversations) waits here, in this
            account's own box, for its next sign-in on this browser. Then the guest's work comes back. */
-        const sub = user.uid;
-        lrPark('g.' + sub, k=> !SYNC.test(k)); lrClearMine(); lrRestore('');
-        drop(TOK); drop(META); user = null;
+        lrPark('g.' + user.uid, k=> !SYNC.test(k)); lrClearMine(); lrRestore('');
+        drop(WHO); drop(META); tok = null; user = null;
         try{ sessionStorage.setItem('lr.flash', 'You are logged out. Your progress is saved in your account. Tony conversations stay on this browser, put away until you sign in here again.'); }catch(e){}
         location.assign(`https://${cfg.authDomain}/logout?` + new URLSearchParams({client_id:cfg.clientId, logout_uri:redirectUri()}));
         return 'away';

@@ -4,7 +4,10 @@
                     │                                               │
                     │◀──────────── back with a one-time code ───────┘   (authorization code + PKCE, no secret in the site)
                     │
-                    └── Bearer token ──▶ API Gateway (checks the Cognito token) ──▶ Python Lambda ──▶ DynamoDB
+                    ├── Bearer token ──▶ API Gateway (checks the Cognito token) ──▶ Python Lambda ──▶ DynamoDB
+                    │
+                    └── /api/v1/session/* (same address, through CloudFront) ──▶ session Lambda: trades the code
+                        for tokens and keeps the refresh token in an HttpOnly cookie the page cannot read
 
 The Google client secret never appears in code, chat or CloudFormation parameters: it is read from the
 Secrets Manager secret named in cdk.json (googleSecretName) when CloudFormation creates the Google provider.
@@ -169,6 +172,24 @@ class AccountsStack(cdk.Stack):
         for method, path in ((apigw.HttpMethod.GET, "/v1/me"), (apigw.HttpMethod.GET, "/v1/progress"), (apigw.HttpMethod.PUT, "/v1/progress")):
             api.add_routes(path=path, methods=[method], integration=to_fn, authorizer=jwt)
 
+        # ---------- the sign-in session (LR-SEC-003): the refresh token lives in an HttpOnly cookie ----------
+        # CloudFront serves https://<domain>/api/* from this API (infra/aws/learnersroom-hosting.yaml, parameter
+        # AccountsApiDomain), so the cookie is first-party and the page's scripts never see the refresh token.
+        session_fn = lambda_.Function(
+            self, "Session",
+            runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
+            handler="handler.handler",
+            code=lambda_.Code.from_asset(str(LAMBDA_DIR / "session")),
+            memory_size=128,
+            timeout=cdk.Duration.seconds(10),
+            environment={"SITE": site, "COGNITO": f"https://{auth_domain}", "CLIENT_ID": client.user_pool_client_id, "REFRESH_DAYS": "90"},
+            log_group=logs.LogGroup(self, "SessionLogs", retention=logs.RetentionDays.ONE_MONTH),
+            description="Learners Room sign-in session: code exchange, refresh and sign-out with an HttpOnly cookie",
+        )
+        to_session = integ.HttpLambdaIntegration("SessionFn", session_fn)
+        for path in ("/api/v1/session/start", "/api/v1/session/refresh", "/api/v1/session/end"):
+            api.add_routes(path=path, methods=[apigw.HttpMethod.POST], integration=to_session)   # no JWT: the cookie is the credential
+
         # ---------- Java answers for Important 150 (infra/java-runner) ----------
         # Off until cdk.json says "javaRunner": "on": it costs money per run, so it needs the owner's yes.
         # The student's code is untrusted, so the function has no network route out (an isolated VPC with no NAT and a
@@ -222,10 +243,13 @@ class AccountsStack(cdk.Stack):
             "authDomain": auth_domain,
             "clientId": client.user_pool_client_id,
             "api": api.api_endpoint,
+            "session": "/api/v1/session",
             **({"java": "on"} if java_fn else {}),
         })
         cdk.CfnOutput(self, "SiteConfig", value=config, description="Published by the site deploy as /config/accounts.json")
         cdk.CfnOutput(self, "GoogleRedirectURI", value=f"https://{auth_domain}/oauth2/idpresponse",
                       description="Google Cloud > Clients > Authorized redirect URIs")
+        cdk.CfnOutput(self, "ApiOriginDomain", value=cdk.Fn.select(2, cdk.Fn.split("/", api.api_endpoint)),
+                      description="learnersroom-hosting parameter AccountsApiDomain: CloudFront sends /api/* here")
         cdk.CfnOutput(self, "UserPoolId", value=pool.user_pool_id)
         cdk.CfnOutput(self, "TableName", value=table.table_name)

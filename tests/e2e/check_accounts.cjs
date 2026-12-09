@@ -21,7 +21,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 const PORT = 8000 + Math.floor(Math.random() * 900);
 const B = `http://127.0.0.1:${PORT}`;
-const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test' };
+const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test', session: '/api/v1/session' };
 
 // passes a request for Cognito's domain or the API to the stand-in backend (Node's fetch, so no proxy is involved)
 async function relayTo(r) {
@@ -29,7 +29,8 @@ async function relayTo(r) {
   const res = await fetch(B + u.pathname + u.search, { method: q.method(), headers: q.headers(), body: ['GET', 'HEAD'].includes(q.method()) ? undefined : q.postDataBuffer(), redirect: 'manual' });
   // Chromium does not route the target of a redirect that a route answered, so the redirect is made by the page instead
   if (res.status === 302) return r.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(res.headers.get('location'))})</script>` });
-  const headers = {}; res.headers.forEach((v, k) => { headers[k] = v; });
+  const headers = {}; res.headers.forEach((v, k) => { if (k !== 'set-cookie') headers[k] = v; });
+  const sc = res.headers.getSetCookie(); if (sc.length) headers['set-cookie'] = sc.join('\n');
   await r.fulfill({ status: res.status, headers, body: Buffer.from(await res.arrayBuffer()) });
 }
 async function context(browser, accounts = true) {
@@ -42,6 +43,7 @@ async function context(browser, accounts = true) {
   const relay = relayTo;
   await ctx.route('https://auth.lr.test/**', relay);
   await ctx.route('https://api.lr.test/**', relay);
+  await ctx.route('https://lr.test/api/**', relay);   // CloudFront's /api/* behaviour: the sign-in session
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await ctx.route(/cdn\.jsdelivr\.net/, r => r.abort());
   return ctx;
@@ -50,10 +52,10 @@ const post = (p, form) => fetch(B + p, { method: 'POST', headers: { 'content-typ
 const next = who => post('/test/next', { json: JSON.stringify(who) });
 const toastText = page => page.textContent('#toast');
 const keys = page => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter(k => /^(lr\.(i150|notes|course|dsa|plan)|cs\.(trophy|last|solved|draft)\.)/.test(k)).map(k => [k, localStorage.getItem(k)])));
-async function inAccount(page) {   // what the account holds, read through the real API with the page's own token
+async function inAccount(page) {   // what the account holds, read through the real API with a token from the page's own session
   return page.evaluate(async () => {
-    const t = JSON.parse(localStorage.getItem('lr.cloud.auth'));
-    const r = await fetch('https://api.lr.test/v1/progress?since=0', { headers: { authorization: 'Bearer ' + t.access } });
+    const t = await (await fetch('/api/v1/session/refresh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
+    const r = await fetch('https://api.lr.test/v1/progress?since=0', { headers: { authorization: 'Bearer ' + t.access_token } });
     return Object.fromEntries(Object.entries((await r.json()).items).map(([k, v]) => [k, v.v]));
   });
 }
@@ -99,6 +101,14 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
     if (/code=|state=/.test(p1.url())) bad.push('the code stays in the address after signing in: ' + p1.url());
     if (!p1.url().endsWith('#/system-design/concepts')) bad.push('sign-in did not return to the page the learner was on: ' + p1.url());
     if (!/Signed in as Asha Rao/.test(await toastText(p1))) bad.push('signing in does not say who: ' + await toastText(p1));
+    // LR-SEC-003: the refresh token is only in an HttpOnly cookie for /api/v1/session, never where page scripts can read it
+    const rts = (await (await fetch(B + '/test/state')).json()).refresh;
+    const readable = await p1.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), document.cookie]));
+    if (!rts.length) bad.push('the stand-in issued no refresh token');
+    if (rts.some(t => readable.includes(t))) bad.push('the refresh token is readable by the page (storage or document.cookie)');
+    const ck = (await ctx1.cookies('https://lr.test/api/v1/session/refresh')).find(c => c.name === 'lr_rt');
+    if (!ck || !ck.httpOnly || !ck.secure || ck.sameSite !== 'Strict' || ck.path !== '/api/v1/session') bad.push('the sign-in cookie is not HttpOnly, Secure, SameSite=Strict on /api/v1/session: ' + JSON.stringify(ck));
+    if ((await ctx1.cookies('https://lr.test/')).some(c => c.name === 'lr_rt')) bad.push('the sign-in cookie is sent to every page, not only to /api/v1/session');
     let acc = await inAccount(p1);
     if (acc['cs.solved.two-sum'] !== '1' || acc['lr.notes.blank'] !== 'guest note') bad.push('the guest\'s progress did not move into the account: ' + JSON.stringify(acc));
     await p1.click('#acct-btn');
@@ -132,7 +142,8 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
     await Promise.all([p2.waitForURL('https://lr.test/', { timeout: 10000 }), p2.click('#acct-out')]);
     await p2.waitForSelector('#acct [data-go="login"]');
     if (Object.keys(await keys(p2)).length) bad.push('progress stays on the page after logging out: ' + Object.keys(await keys(p2)).join(', '));
-    if (await p2.evaluate(() => localStorage.getItem('lr.cloud.auth'))) bad.push('the sign-in tokens stay after logging out');
+    if (await p2.evaluate(() => localStorage.getItem('lr.cloud.who'))) bad.push('who was signed in stays after logging out');
+    if ((await ctx2.cookies('https://lr.test/api/v1/session/refresh')).some(c => c.name === 'lr_rt')) bad.push('the sign-in cookie stays after logging out');
     const st = await (await fetch(B + '/test/state')).json();
     if (!st.revoked || !st.log.some(x => x.logout)) bad.push('logging out did not revoke the sign-in and go through Cognito logout');
     if (!/logged out/i.test(await toastText(p2))) bad.push('logging out does not say so');
@@ -156,7 +167,6 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
     await ctx2.close();
 
     // 9. the sign-in ends (refresh token expired or revoked)
-    await p1.evaluate(() => { const t = JSON.parse(localStorage.getItem('lr.cloud.auth')); t.exp = 0; localStorage.setItem('lr.cloud.auth', JSON.stringify(t)); });
     await post('/test/expire', {});
     await p1.reload(); await p1.waitForSelector('#acct [data-go="login"]', { timeout: 10000 });
     if (!/sign-in has ended/.test(await toastText(p1))) bad.push('an ended sign-in does not say so: ' + await toastText(p1));
@@ -169,7 +179,7 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
       let on = false;
       await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
       await ctx.route('https://lr.test/config/accounts.json', r => on ? r.fulfill({ body: JSON.stringify(CFG), contentType: 'application/json' }) : r.fulfill({ status: 403, body: 'no' }));
-      await ctx.route('https://auth.lr.test/**', relayTo); await ctx.route('https://api.lr.test/**', relayTo);
+      await ctx.route('https://auth.lr.test/**', relayTo); await ctx.route('https://api.lr.test/**', relayTo); await ctx.route('https://lr.test/api/**', relayTo);
       await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
       const p = await ctx.newPage(); watch(p);
       await p.goto('https://lr.test/#/signup'); await p.waitForSelector('#au-name');

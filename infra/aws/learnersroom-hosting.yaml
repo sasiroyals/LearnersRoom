@@ -35,6 +35,14 @@ Parameters:
     Default: ""
     AllowedPattern: "^$|^Z[A-Z0-9]+$"
     Description: Route 53 > Hosted zones > your domain > Hosted zone ID (starts with Z). Needed only when DomainName is set.
+  AccountsApiDomain:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^[a-z0-9]+\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com$"
+    Description: >
+      The learnersroom-accounts stack's output ApiOriginDomain (for example abc123.execute-api.us-east-1.amazonaws.com).
+      When set, https://<site>/api/* goes to it, so the Google sign-in cookie is first-party (LR-SEC-003).
+      Leave empty until the accounts stack exists.
   CreateGitHubOidcProvider:
     Type: String
     Default: "yes"
@@ -58,6 +66,7 @@ Rules:
 Conditions:
   MakeOidcProvider: !Equals [!Ref CreateGitHubOidcProvider, "yes"]
   HasDomain: !Not [!Equals [!Ref DomainName, ""]]
+  HasAccountsApi: !Not [!Equals [!Ref AccountsApiDomain, ""]]
 
 Resources:
   # ---------- where the site files live (private, only CloudFront can read) ----------
@@ -126,6 +135,27 @@ Resources:
             OriginAccessControlId: !GetAtt SiteOriginAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ""
+          - !If
+            - HasAccountsApi
+            - Id: accounts-api
+              DomainName: !Ref AccountsApiDomain
+              CustomOriginConfig:
+                OriginProtocolPolicy: https-only
+                OriginSSLProtocols: [TLSv1.2]
+            - !Ref AWS::NoValue
+        # the sign-in session (infra/cdk/lambda/session): never cached; cookies, Origin and the body go through
+        CacheBehaviors: !If
+          - HasAccountsApi
+          - - PathPattern: /api/*
+              TargetOriginId: accounts-api
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+              CachedMethods: [GET, HEAD]
+              Compress: false
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+              ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+          - !Ref AWS::NoValue
         DefaultCacheBehavior:
           TargetOriginId: site-bucket
           ViewerProtocolPolicy: redirect-to-https

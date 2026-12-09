@@ -107,7 +107,7 @@ const lrStale = ()=>{ try{ return (localStorage.getItem(LR_SESSION) || '')!==lrW
   store.set = (k, v)=>{ if(lrMine(k) && lrStale()){ mem[k] = v; return; } plain.call(store, k, v); };
 }
 window.addEventListener('storage', e=>{
-  if(e.key!==LR_SESSION && e.key!=='lr.cloud.auth' && e.key!==null) return;
+  if(e.key!==LR_SESSION && e.key!=='lr.cloud.who' && e.key!==null) return;
   if(e.key===LR_SESSION && (e.newValue || '')===lrWho) return;
   try{ sessionStorage.setItem('lr.flash', 'Learners Room was switched to another learner in a different tab, so this tab now shows that learner.'); }catch(err){}
   location.reload();

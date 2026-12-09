@@ -200,6 +200,19 @@ clicked *Confirm subscription* in the AWS email from Phase 0, search your inbox 
    certificate for `auth.learners-room.com` and sets up the sign-in domain). If CloudShell is closed meanwhile,
    the work carries on; check **CloudFormation → Stacks → learnersroom-accounts** for **CREATE_COMPLETE**.
 
+### D2. Send learners-room.com/api to the accounts backend (3 minutes)
+
+Sign-in keeps its long-lived token in a secure cookie on the site's own address, so the page's scripts never see it.
+For that, CloudFront must pass `https://learners-room.com/api/...` to the accounts backend:
+
+1. **CloudFormation → Stacks → learnersroom-accounts → Outputs**: copy the value of **ApiOriginDomain**
+   (it looks like `abc123.execute-api.us-east-1.amazonaws.com`).
+2. **CloudFormation → learnersroom-hosting → Update** (*Make a direct update*) → **Replace existing template** →
+   upload the newest `learnersroom-hosting.yaml` → **Next** → paste it into **AccountsApiDomain**, leave the other
+   values as they are → **Next** → **Next** → **Submit**. Wait for **UPDATE_COMPLETE** (CloudFront takes a few minutes).
+
+The site turns Google sign-in on only when its settings name this route, so do this before step E.
+
 ### E. Turn it on in the site (1 minute)
 
 GitHub → repository → **Actions** → **deploy to AWS** → **Run workflow** → **Run workflow**. When it turns green,
