@@ -190,11 +190,11 @@ async function runPy(code){
     await Sk.misceval.asyncToPromise(()=>Sk.importMainWithBody('<stdin>', false, prepCode(code), true));
     return {out};
   }catch(e){
-    let line = null;
-    if(e && e.traceback && e.traceback.length){ const tb = e.traceback.filter(t=>!t.filename || /^<stdin>/.test(t.filename)); if(tb.length) line = tb[tb.length-1].lineno; }
+    let line = null, lines = [];
+    if(e && e.traceback && e.traceback.length){ const tb = e.traceback.filter(t=>!t.filename || /^<stdin>/.test(t.filename)); if(tb.length) line = tb[tb.length-1].lineno; lines = tb.map(t=> t.lineno); }
     const tp = e && e.tp$name;
     const msg = tp==='TimeLimitError' ? 'Took too long. A loop may never end.' : String(e && e.toString ? e.toString() : e).replace(/ on line \d+$/, '');
-    return {out, error: msg, errorType: tp || 'Error', line};
+    return {out, error: msg, errorType: tp || 'Error', line, lines};  /* lines: the traceback, innermost first */
   }
 }
 

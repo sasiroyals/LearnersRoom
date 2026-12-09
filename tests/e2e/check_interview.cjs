@@ -1,6 +1,6 @@
 // Checks the Interview page (#/interview, src/js/32-interview.js and the rule-based mock interview in 31-interviewer.js)
 // in a real browser. No AI model is used and no request leaves the page. It checks:
-//   1. Interview is its own section tab; the topic tabs are Python, Java, DSA and System Design, each listing exactly
+//   1. Interview is its own section tab; the topic tabs are Python, Java, DSA, System Design, SQL, NoSQL, LLMs and ML, each listing exactly
 //      the questions in content/interview/, and the level filter narrows the list,
 //   2. a question keeps the learner's written answer, shows the strong answer only on request, and the ticks and the
 //      self-rating persist in lr.iq.ans / lr.iq.rate and show in the list; every "See it run" link opens real content,
@@ -52,7 +52,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (!/^#\/interview\/py$/.test(await page.evaluate(() => location.hash))) bad.push('the Interview tab did not open #/interview/py');
   const data = await page.evaluate(() => window.LR_IQ.data.map(t => ({ key: t.key, ids: t.q.map(q => q.id), levels: t.q.map(q => q.level) })));
   const tabs = await page.locator('[data-iqt]').evaluateAll(b => b.map(x => x.querySelector('.cx-tl').textContent));
-  if (tabs.join('|') !== 'Python|Java|DSA|System Design|SQL|NoSQL|LLMs') bad.push('topic tabs: ' + tabs.join('|'));
+  if (tabs.join('|') !== 'Python|Java|DSA|System Design|SQL|NoSQL|LLMs|ML') bad.push('topic tabs: ' + tabs.join('|'));
   for (const t of data) {
     await page.click(`[data-iqt="${t.key}"]`);
     const shown = await page.locator('.iq-row').evaluateAll(r => r.map(x => x.dataset.iqq));

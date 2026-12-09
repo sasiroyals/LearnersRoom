@@ -20,6 +20,8 @@ function cxRef(kind, id){
   if(kind==='nosql' && typeof NQ_LES!=='undefined' && NQ_LES[id]) return {t:NQ_LES[id].title, go: ()=> nqOpen(id)};
   if(kind==='nqp' && typeof nqpById==='function' && nqpById(id)) return {t:nqpById(id).title, go: ()=> nqOpenProblem(id)};
   if(kind==='llm' && typeof LM_LES!=='undefined' && LM_LES[id]) return {t:LM_LES[id].title, go: ()=> lmOpen(id)};
+  if(kind==='ml' && typeof ML_LES!=='undefined' && ML_LES[id]) return {t:ML_LES[id].title, go: ()=> mlOpen(id)};
+  if(kind==='mlx' && typeof MLD!=='undefined'){ const c = [...(MLD.challenges || []), ...(MLD.code || [])].find(x=> x.id===id); if(c) return {t:c.title, go: ()=> mlChOpen(id)}; }
   if(kind==='iq' || kind==='track') return tkOpen(kind + '/' + id);  /* interview questions and catalog modules (33-tony-kb.js) */
   return null;
 }

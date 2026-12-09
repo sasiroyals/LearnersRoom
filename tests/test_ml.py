@@ -88,3 +88,61 @@ def test_verification_checklist_is_current():
     import sys
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "ml_checklist.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_code_exercises_expect_what_their_solution_returns_and_starters_fail():
+    """content/ml/code.toml: every `expect` is repr() of the call on the solution (CPython), the starter fails at least one
+    test, levels are 8 Easy / 10 Medium / 7 Hard or more, and each points at a real lesson. The browser run (Skulpt) is
+    tests/e2e/check_ml_code.cjs; the maths against NumPy/scikit-learn is in tests/ml/check_ml.py."""
+    _, lessons = load()
+    code = tomllib.loads((ML / "code.toml").read_text())["code"]
+    assert len(code) >= 25 and len({c["id"] for c in code}) == len(code)
+    levels = [c["level"] for c in code]
+    assert levels.count("Easy") >= 8 and levels.count("Medium") >= 10 and levels.count("Hard") >= 7
+    for c in code:
+        assert c["lesson"] in lessons, c["id"]
+        assert len(c["tests"]) >= 3 and len(c["hints"]) >= 2 and c["why"] and not BANNED.search(c["story"] + c["why"])
+        sol, start = {}, {}
+        exec(c["solution"], sol)
+        exec(c["starter"], start)
+        missed = 0
+        for t in c["tests"]:
+            assert repr(eval(t["call"], sol)) == t["expect"], f"{c['id']}: {t['call']}"
+            try:
+                missed += repr(eval(t["call"], start)) != t["expect"]
+            except Exception:
+                missed += 1
+        assert missed, f"{c['id']}: the starter already passes"
+
+
+def test_interview_bank_is_complete_and_links_real_lessons_and_exercises():
+    """The ML interview questions (content/ml/interview/): the ML page's Interview prep tab and the "ML" topic of the
+    Interview section. Same rules as the other banks, and every `see` opens an ML lesson (ml/<id>) or exercise (mlx/<id>)."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    import build
+    qs = []
+    for path in sorted((ML / "interview").glob("*.toml")):
+        qs += tomllib.loads(path.read_text())["question"]
+    assert len(qs) >= 100, f"only {len(qs)} questions"
+    _, lessons = load()
+    exercises = {c["id"] for c in tomllib.loads((ML / "challenges.toml").read_text())["challenge"]} | {c["id"] for c in tomllib.loads((ML / "code.toml").read_text())["code"]}
+    other = {q["id"] for t in build.load_interview() for q in t["q"]} | {q["id"] for q in build.load_sql_interview()} | {q["id"] for q in build.load_nosql_interview()} | {q["id"] for q in build.load_llm_interview()}
+    ids = [q["id"] for q in qs]
+    assert len(set(ids)) == len(ids), "duplicate ids"
+    assert not set(ids) & other, "id clashes with another question bank"
+    levels = [q["level"] for q in qs]
+    assert set(levels) == {"Junior", "Mid-level", "Senior"} and min(levels.count(x) for x in set(levels)) >= 15
+    required = {"id", "level", "area", "q", "answer", "points", "trap", "follow", "see"}
+    for q in qs:
+        assert re.fullmatch(r"mli-[a-z0-9-]+", q["id"]), q["id"]
+        assert set(q) == required, (q["id"], set(q) ^ required)
+        for f in ("q", "trap", "follow"):
+            assert len(q[f].strip()) >= 12, (q["id"], f)
+        assert len(q["answer"]) >= 120, q["id"]
+        assert 3 <= len(q["points"]) <= 6 and len(set(q["points"])) == len(q["points"]), q["id"]
+        assert not BANNED.search(str(q)), q["id"]
+        assert q["see"], f"{q['id']}: nothing to open"
+        for ref in q["see"]:
+            kind, _, ident = ref.partition("/")
+            assert (kind == "ml" and ident in lessons) or (kind == "mlx" and ident in exercises), f"{q['id']}: {ref} opens nothing"

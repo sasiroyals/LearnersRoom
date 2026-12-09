@@ -34,7 +34,7 @@ const settle = async page => { for (let i = 0; i < 80; i++) { const s = await st
   // 1
   await page.goto('http://lr.test/#/learnml');
   await page.waitForSelector('#learnml .ds-tabs [data-tab="play"]');
-  ok(await page.$$eval('#learnml .ds-tabs [data-tab]', b => b.map(x => x.dataset.tab).join()) === 'learn,play,practice', 'the page has Learn, Playground and Exercises tabs');
+  ok(await page.$$eval('#learnml .ds-tabs [data-tab]', b => b.map(x => x.dataset.tab).join()) === 'learn,play,practice,interview', 'the page has Learn, Playground, Exercises and Interview prep tabs');
   await page.click('#learnml [data-tab="play"]');
   await page.waitForSelector('#learnml .ml-play .mlpl-canvas .ml-svg');
   ok(page.url().endsWith('#/learnml/play'), 'the Playground tab opens #/learnml/play');
@@ -96,7 +96,7 @@ const settle = async page => { for (let i = 0; i < 80; i++) { const s = await st
   await page.waitForSelector('#learnml .mlch-list .mlch-card');
   const nCh = await page.evaluate(() => LR_ML_PRACTICE.list.length);
   ok(page.url().endsWith('#/learnml/practice'), 'the Exercises tab opens #/learnml/practice');
-  ok(await page.$$eval('.mlch-card', c => c.length) === nCh && nCh >= 25, `the list shows all ${nCh} exercises`);
+  ok(await page.$$eval('.mlch-card[data-ch]', c => c.length) === nCh && nCh >= 25, `the list shows all ${nCh} Playground challenges`);
   await page.click('.mlch-card[data-ch="circles-logistic"]');
   await page.waitForSelector('#mlch-play .mlpl-goal .mlch-gl');
   ok(page.url().endsWith('#/learnml/practice/circles-logistic'), 'an exercise has its own address');

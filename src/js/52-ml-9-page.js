@@ -260,8 +260,8 @@ const ML_CHAPTER = {
 
 /* ---------- the page ---------- */
 function mlStop(){ if(ml.player) ml.player.kill(); ml.player = null; if(typeof mlPlayStop==='function') mlPlayStop(); }
-const ML_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Exercises', DS_ICON.code]];
-function mlTabReady(k){ return k==='learn' || (k==='play' && typeof mlPlayRender==='function') || (k==='practice' && typeof mlPracticeRender==='function' && (MLD.challenges || []).length > 0); }
+const ML_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Exercises', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
+function mlTabReady(k){ return k==='learn' || (k==='play' && typeof mlPlayRender==='function') || (k==='practice' && typeof mlPracticeRender==='function' && (MLD.challenges || []).length > 0) || (k==='interview' && typeof mlInterviewRender==='function' && ML_INTERVIEW.length > 0); }
 function mlTab(tab){ ml.tab = tab; ml.id = null; ml.chId = null; if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); } scrollTo(0, 0); }
 function mlGo(){ ml.tab = 'learn'; ml.id = null; if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); } scrollTo(0, 0); }
 function renderMl(){
@@ -275,13 +275,14 @@ function renderMl(){
   const tabs = ML_TABS.filter(t=> mlTabReady(t[0])), learn = ml.tab==='learn';
   const head = learn ? dbHero({id:'ml-hero-v', kick:'Course 1 · Machine Learning', title:'Machine Learning, from the maths up', lede, facts, done:c.done, all:c.all,
       next: nx ? {attr:`data-les="${nx.id}"`, text:`${nx.why}: ${ML_LES[nx.id].title}`} : null})
-    : `<header class="ds-head"><h1>Machine Learning</h1><p class="ds-lede">${ml.tab==='practice' ? 'Exercises: reach a goal by changing what you are allowed to change. Every run really trains, and passes only if it holds up on a second sample.' : 'Pick the data and the model, change the settings and watch it train. Every run is real, seeded and repeatable.'}</p></header>`;
+    : `<header class="ds-head"><h1>Machine Learning</h1><p class="ds-lede">${ml.tab==='interview' ? 'Interview prep: questions from junior to senior. Answer first, then compare with a strong answer, tick what you covered and rate yourself.' : ml.tab==='practice' ? 'Exercises: Playground challenges where a goal must hold on a second sample, and code exercises where you write the maths in Python and real tests check it.' : 'Pick the data and the model, change the settings and watch it train. Every run is real, seeded and repeatable.'}</p></header>`;
   box.innerHTML = `<div class="lr-subbar nq-hubbar">${lrAreaBack('ai')}</div><div class="ds-in db-mod ml-mod">${head}
     ${tabs.length > 1 ? `<nav class="ds-tabs" role="tablist" aria-label="Machine Learning sections">${tabs.map(([k, t, i])=> `<button type="button" role="tab" class="ds-tab" data-tab="${k}" aria-selected="${ml.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>` : ''}
     <div class="ds-body">${learn ? mlIndex() : '<div id="ml-root"></div>'}</div></div>`;
   box.querySelectorAll('[data-tab]').forEach(b=> b.onclick = ()=> mlTab(b.dataset.tab));
   if(typeof dsTabKeys==='function') dsTabKeys(box);
   if(ml.tab==='play'){ if(typeof mlChLeave==='function') mlChLeave(); mlPlayRender($('#ml-root')); return; }
+  if(ml.tab==='interview'){ if(typeof mlChLeave==='function') mlChLeave(); mlInterviewRender($('#ml-root')); return; }
   if(ml.tab==='practice'){ if(!ml.chId && typeof mlChLeave==='function') mlChLeave(); mlPracticeRender($('#ml-root')); return; }
   mlWireIndex(box);
   const hb = box.querySelector('.db-hero [data-les]'); if(hb) hb.onclick = ()=> mlOpen(hb.dataset.les);
@@ -301,21 +302,47 @@ PAGES.learnml = {
       if(ml.id===p[0] && $('#ml-guide')){ if(ml.ch!==ch){ ml.ch = ch; mlGuide(ML_LES[p[0]]); } }
       else { ml.id = p[0]; ml.ch = ch; renderMl(); } }
     else if(p[0]==='play'){ ml.tab = 'play'; ml.id = null; ml.chId = null; renderMl(); }
+    else if(p[0]==='interview'){ ml.tab = 'interview'; ml.id = null; ml.chId = null; renderMl(); }
     else if(p[0]==='practice'){ ml.tab = 'practice'; ml.id = null; ml.chId = p[1] || null; renderMl(); }
     else { ml.tab = 'learn'; ml.id = null; renderMl(); }
   },
   search(add){
     add('Machine Learning', 'The curriculum, from the maths to deep learning', ()=> mlGo());
     if(mlTabReady('play')) add('ML Playground', 'Machine Learning · train any model on any dataset', ()=> mlTab('play'));
-    if(mlTabReady('practice')){ add('ML exercises', 'Machine Learning · Playground challenges', ()=> mlTab('practice')); MLD.challenges.forEach(c=> add(c.title, 'Machine Learning exercise · ' + c.level, ()=> mlChOpen(c.id))); }
+    if(mlTabReady('practice')){ add('ML exercises', 'Machine Learning · Playground challenges', ()=> mlTab('practice')); MLD.challenges.forEach(c=> add(c.title, 'Machine Learning exercise · ' + c.level, ()=> mlChOpen(c.id))); (MLD.code || []).forEach(c=> add(c.title, 'Machine Learning code exercise · ' + c.level, ()=> mlChOpen(c.id))); }
+    if(mlTabReady('interview')) add('ML interview questions', 'Machine Learning · ' + ML_INTERVIEW.length + ' questions from junior to senior', ()=> mlTab('interview'));
     MLD.lessons.forEach(L=> add(L.title, 'Machine Learning lesson · ' + mlTrackOf(L.id).title, ()=> mlOpen(L.id)));
   },
 };
+/* Tony's passages for this module (33-tony-kb.js indexes every catalog track with a kb()): each lesson's idea, what
+   its simulation shows and its recap, each exercise's task and (as a spoiler) its solution. Interview questions are
+   indexed with the Interview section's bank. */
+function mlKb(){
+  const out = [], tr = id=> (mlTrackOf(id) || {}).title || '';
+  MLD.lessons.forEach(L=>{
+    const base = {title:L.title, level:tr(L.id), open:()=> mlOpen(L.id)};
+    out.push(Object.assign({id:L.id + ':idea', sec:'idea', text:[L.what, 'Analogy: ' + L.analogy, 'The problem: ' + L.problem, 'Why it matters: ' + L.why, 'The idea: ' + L.idea].join(' ')}, base));
+    out.push(Object.assign({id:L.id + ':steps', sec:'steps', text:['What the simulation shows: ' + (L.watch || []).join(' '), ...(L.tries || []).map(t=> 'Try: ' + t.say + ' ' + t.see), 'Explore: ' + L.explore].join(' ')}, base));
+    out.push(Object.assign({id:L.id + ':recap', sec:'recap', text:['Where it is used: ' + (L.uses || []).join(' '), 'Common mistakes: ' + (L.mistakes || []).join(' '), ...(L.quiz || []).map(q=> 'Check yourself: ' + q.q + ' ' + (q.why || ''))].join(' '),
+      code:((L.real || [])[0] || {}).code || ''}, base));
+  });
+  (MLD.challenges || []).forEach(c=>{
+    const base = {title:c.title, level:c.level, open:()=> mlChOpen(c.id)};
+    out.push(Object.assign({id:'ch:' + c.id, sec:'problem', text:'ML Playground challenge: ' + c.story + ' Goal: ' + c.goal.map(g=> mlplGoalText(g)).join(', ') + ', on the sample shown and on a second sample.'}, base));
+    out.push(Object.assign({id:'ch:' + c.id + ':solution', sec:'approach', spoiler:true, text:'Hints: ' + c.hint.join(' ') + ' A setting that works: ' + Object.entries(c.solution).map(([k, v])=> k + ' = ' + v).join(', ') + '. ' + c.why}, base));
+  });
+  (MLD.code || []).forEach(c=>{
+    const base = {title:c.title, level:c.level, open:()=> mlChOpen(c.id)};
+    out.push(Object.assign({id:'code:' + c.id, sec:'problem', text:'ML code exercise in Python: ' + c.story, code:c.starter}, base));
+    out.push(Object.assign({id:'code:' + c.id + ':solution', sec:'approach', spoiler:true, text:'Hints: ' + c.hints.join(' ') + ' ' + c.why, code:c.solution}, base));
+  });
+  return out;
+}
 lrTrack({id:'ml-course', area:'ml', page:'learnml', title:'Machine Learning',
   blurb:'The maths you need, then models that learn: every lesson trains or calculates for real in your browser.', order:1,
-  stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length, 'exercises'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
+  stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [ML_INTERVIEW.length, 'interview questions'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
   progress:()=>{ const c = mlCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },
   next:()=>{ const n = mlNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${ML_LES[n.id].title}` : ''; },
-  visual:el=> mlLive(el)});
+  visual:el=> mlLive(el), kb:mlKb});
 window.LR_ML = { data:MLD, sims:ML_SIMS, engine:ML, state:ml, open:mlOpen, tab:mlTab, player:()=> ml.player };

@@ -1,0 +1,273 @@
+# ML interview questions, part 1: what ML is, the learning setups, data splits, overfitting, bias and variance,
+# regularisation and features. Fields as in content/sql/README.md ("Interview questions"); `see` names lessons as
+# ml/<lesson id> and exercises as mlx/<exercise id>. Written for Learners Room; original wording.
+
+[[question]]
+id = "mli-what-is-ml"
+level = "Junior"
+area = "Foundations"
+q = "What is machine learning, and when is it the wrong tool?"
+answer = """
+Machine learning finds a rule from examples instead of having a person write the rule. You give it inputs with known answers (or just inputs), it fits a model, and the model is judged on how well it answers for inputs it has not seen.
+
+It is the wrong tool when a clear rule already exists (tax brackets, sorting), when there is too little or too biased data to learn from, when mistakes must be explained exactly and the model cannot be, or when a simple heuristic is good enough. A strong answer says what the baseline without ML would be.
+"""
+points = ["Learns a rule from examples instead of hand-written logic", "Judged on new, unseen inputs", "Wrong when a clear rule exists or data is poor", "Compare against a simple baseline first"]
+trap = "Defining ML as \"AI that thinks\" or skipping generalisation: fitting the training data alone is just memorising."
+follow = "Give an example of a problem you would solve with plain rules even though you could train a model."
+see = ["ml/what-is-ml", "ml/features-and-labels"]
+
+[[question]]
+id = "mli-supervised-unsupervised"
+level = "Junior"
+area = "Foundations"
+q = "What is the difference between supervised and unsupervised learning? Give an example of each."
+answer = """
+Supervised learning trains on inputs paired with the right answer (a label): predict a house price from its size, or spam versus not spam from an email. The model is scored by how close its predictions come to the true labels.
+
+Unsupervised learning has no labels. It looks for structure in the inputs alone: groups of similar customers (clustering), a smaller set of directions that keep most of the variation (PCA), or rows that look unlike the rest (anomaly detection). Without labels there is no single right answer, so judging the result needs domain sense or a downstream task.
+"""
+points = ["Supervised: inputs with known answers", "Unsupervised: structure in inputs alone", "Examples: regression/classification vs clustering/PCA", "Unsupervised results are harder to score"]
+trap = "Calling clustering \"classification without labels\" as if clusters were guaranteed to match real classes."
+follow = "Where does self-supervised learning, as used to pre-train language models, fit in?"
+see = ["ml/supervised-learning", "ml/unsupervised-learning"]
+
+[[question]]
+id = "mli-regression-classification"
+level = "Junior"
+area = "Foundations"
+q = "When is a problem regression and when is it classification? Is logistic regression a regression?"
+answer = """
+Regression predicts a number on a scale (a price, a temperature); classification predicts one of a fixed set of categories (spam or not, which digit). The loss follows from that: squared or absolute error for numbers, log loss or similar for categories.
+
+Logistic regression is a classifier despite its name: it regresses the log-odds of the class on the features and turns them into a probability with a sigmoid, then a threshold turns the probability into a class.
+"""
+points = ["Regression: a number; classification: a category", "The loss function follows the target type", "Logistic regression outputs a probability for a class", "A threshold turns that probability into a decision"]
+trap = "Treating ordered categories (ratings 1 to 5) as plain classes and losing the order, or as plain numbers without thinking."
+follow = "How would you model a target that is a count, like visits per day?"
+see = ["ml/regression-vs-classification", "ml/logistic-regression"]
+
+[[question]]
+id = "mli-train-test"
+level = "Junior"
+area = "Foundations"
+q = "Why do we split data into training and test sets, and what goes wrong if we don't?"
+answer = """
+The goal is to predict well on data the model has never seen. Scoring a model on the rows it trained on measures memory, not that ability: a deep enough tree or 1-nearest-neighbour scores 100% on its own training data.
+
+Holding back a test set that the model never touches gives an honest estimate. It only works if nothing about the test set influences training: no fitting scalers on all data, no picking settings by test score, no duplicated rows across the split.
+"""
+points = ["Training score measures memorisation", "A held-out set estimates performance on new data", "The test set must not influence any training decision", "Duplicates or shared statistics leak information"]
+trap = "Tuning hyperparameters on the test set and then reporting that same score as the final result."
+follow = "Why do you often need a third, validation set?"
+see = ["ml/train-test-split", "ml/data-leakage", "mlx/knn-fix-overfit"]
+
+[[question]]
+id = "mli-validation-set"
+level = "Mid-level"
+area = "Foundations"
+q = "What is the validation set for, and how is it different from the test set?"
+answer = """
+The validation set is used to make choices: which model, which hyperparameters, when to stop training. Because you pick whatever scores best on it, its score becomes slightly optimistic.
+
+The test set is used once, at the end, to report how the chosen model does. Keeping it separate means the final number has not been chosen by looking at it. With little data, cross-validation on the training part replaces the single validation set, and the test set still stays aside.
+"""
+points = ["Validation: used for choosing models and settings", "Selecting on it makes its score optimistic", "Test: used once to report the final score", "Cross-validation can replace a single validation split"]
+trap = "Saying validation and test are interchangeable names for the same thing."
+follow = "If you check the test score, then change the model, what has happened to that test set?"
+see = ["ml/train-test-split", "ml/hyperparameter-tuning", "ml/cross-validation"]
+
+[[question]]
+id = "mli-overfitting"
+level = "Junior"
+area = "Foundations"
+q = "What is overfitting, how do you spot it, and how do you fix it?"
+answer = """
+Overfitting is when a model learns the noise and quirks of its training data instead of the pattern, so it scores well on training data and worse on new data. The tell-tale sign is a large gap between training and validation scores, often a validation score that gets worse while the training score keeps improving.
+
+Fixes: more data, a simpler model (shallower tree, larger k in k-NN, lower polynomial degree), regularisation (L1/L2 penalties, dropout, weight decay), early stopping, and data augmentation. Pick the fix by checking which one actually narrows the gap on validation data.
+"""
+points = ["Learns noise, not just pattern", "Spot it by the training vs validation gap", "Fixes: more data, simpler model, regularisation", "Early stopping and augmentation for neural nets"]
+trap = "Saying a 100% training accuracy proves a great model."
+follow = "Can a model overfit and underfit at the same time in different regions of the input space?"
+see = ["ml/overfitting", "ml/learning-curves", "mlx/nn-make-overfit", "mlx/knn-fix-overfit"]
+
+[[question]]
+id = "mli-underfitting"
+level = "Junior"
+area = "Foundations"
+q = "What does underfitting look like, and what would you try first?"
+answer = """
+An underfit model is too simple or too constrained for the pattern: training and validation scores are both poor and close together. A straight line through a curve, or logistic regression on two rings of points, are classic cases.
+
+Try a more flexible model, better features (squares, interactions, ratios), less regularisation, or training longer if the loss was still falling. More data does not help much here, because the model cannot use what it already has.
+"""
+points = ["Both training and validation scores are poor", "Small gap between them", "Fix with more capacity or better features", "Less regularisation or longer training", "More data alone rarely helps"]
+trap = "Reaching for more data first; that helps variance, not bias."
+follow = "How do learning curves tell underfitting apart from overfitting?"
+see = ["ml/overfitting", "ml/bias-variance", "mlx/circles-logistic", "mlx/nn-underfit"]
+
+[[question]]
+id = "mli-bias-variance"
+level = "Mid-level"
+area = "Foundations"
+q = "Explain the bias-variance trade-off."
+answer = """
+Error on new data comes from three sources: bias (the model is systematically wrong because it is too simple), variance (the model changes a lot with the particular training sample, so it chases noise), and irreducible noise in the data itself.
+
+Making a model more flexible lowers bias and raises variance; constraining it does the opposite. The best setting minimises the sum, which is why validation error is U-shaped as complexity grows. k in k-NN shows it directly: k = 1 has low bias and high variance, a huge k has high bias and low variance.
+"""
+points = ["Error = bias + variance + noise", "Flexible models: low bias, high variance", "Validation error is U-shaped in complexity", "Concrete knob, e.g. k in k-NN or tree depth"]
+trap = "Saying you can drive both to zero with a big enough model; noise sets a floor."
+follow = "Ensembles like random forests reduce which of the two, and why?"
+see = ["ml/bias-variance", "ml/k-nearest-neighbours", "ml/random-forests"]
+
+[[question]]
+id = "mli-regularisation"
+level = "Mid-level"
+area = "Foundations"
+q = "What do L1 and L2 regularisation do, and when would you choose each?"
+answer = """
+Both add a penalty on the size of the weights to the loss, so the model must trade fit for simplicity. L2 (ridge) adds the sum of squared weights: it shrinks all weights smoothly toward zero and handles correlated features by sharing weight between them. L1 (lasso) adds the sum of absolute weights: its corner at zero pushes many weights to exactly zero, so it also selects features.
+
+Choose L2 as a default for stability; L1 when you expect few features to matter or want a sparse, explainable model. Elastic net mixes both. The penalty strength is a hyperparameter chosen on validation data, and features should be scaled first or the penalty treats them unequally.
+"""
+points = ["Both penalise weight size to reduce overfitting", "L2 shrinks smoothly; shares weight among correlated features", "L1 sets weights exactly to zero: feature selection", "Strength tuned on validation; scale features first"]
+trap = "Saying regularisation always improves the score. Too strong a penalty underfits."
+follow = "Why does L1 produce exact zeros while L2 does not?"
+see = ["ml/regularization", "ml/lasso"]
+
+[[question]]
+id = "mli-feature-scaling"
+level = "Junior"
+area = "Data and features"
+q = "Why does feature scaling matter, and which models don't care about it?"
+answer = """
+Models that use distances (k-NN, k-means, SVM with an RBF kernel) or gradient steps (linear and logistic regression trained by gradient descent, neural networks) treat every feature on the same numeric footing. A feature in the thousands dominates one in single units, and gradient descent zig-zags on a stretched loss surface.
+
+Standardising (subtract mean, divide by standard deviation) or min-max scaling fixes this. Tree-based models (decision trees, random forests, gradient boosting) split one feature at a time on thresholds, so they are unaffected by scaling. The scaler must be fitted on training data only.
+"""
+points = ["Distance-based models are dominated by large-scale features", "Gradient descent converges faster on scaled inputs", "Trees and tree ensembles don't need scaling", "Fit the scaler on training data only"]
+trap = "Fitting the scaler on the full dataset before splitting, which leaks test statistics."
+follow = "Would you scale a one-hot encoded feature? Why or why not?"
+see = ["ml/feature-scaling", "mlx/scale-without-leaking", "mlx/min-max-scale"]
+
+[[question]]
+id = "mli-feature-engineering"
+level = "Mid-level"
+area = "Data and features"
+q = "Give examples of feature engineering that can matter more than the choice of model."
+answer = """
+Turning raw data into inputs that make the pattern easy: squares and interaction terms so a linear model can draw curves, ratios (debt to income) instead of two raw numbers, date parts (hour of day, day of week, is holiday), counts and averages over a customer's history, text turned into word counts or embeddings, and logs of skewed amounts.
+
+With a good feature a simple model can beat a complex one on raw inputs. Logistic regression on two rings fails on x and y but is near perfect once x² and y² are added. The risk is leakage: a feature built with information that would not exist at prediction time.
+"""
+points = ["Squares and interactions let linear models bend", "Ratios, date parts, aggregates, logs", "Good features let simple models win", "Watch for features that use future information"]
+trap = "Assuming deep learning makes feature engineering pointless for tabular data."
+follow = "How would you build a \"customer's average spend\" feature without leaking the target?"
+see = ["ml/feature-engineering", "mlx/circles-logistic", "mlx/xor-logistic"]
+
+[[question]]
+id = "mli-categorical"
+level = "Mid-level"
+area = "Data and features"
+q = "How do you encode categorical features, and what can go wrong with each approach?"
+answer = """
+One-hot encoding gives each category its own 0/1 column: no fake order, but many columns for high-cardinality features, and unseen categories at prediction time need handling. Ordinal encoding (1, 2, 3) is fine only when the order is real (small, medium, large), otherwise it invents distances. Target encoding replaces a category with the average target for it: compact and strong, but it leaks the label unless computed out-of-fold with smoothing for rare categories.
+
+Trees can use ordinal codes without much harm; linear models and distance-based ones need one-hot or embeddings. Learned embeddings work well for huge vocabularies like user or product ids.
+"""
+points = ["One-hot: no fake order, but wide", "Ordinal only when the order is real", "Target encoding leaks unless done out-of-fold", "Handle categories unseen in training", "Embeddings for very many categories"]
+trap = "Label-encoding city names as 0..N and feeding them to a linear model."
+follow = "What would you do with a ZIP code feature that has 30,000 values?"
+see = ["ml/features-and-labels", "mlx/one-hot", "ml/data-leakage"]
+
+[[question]]
+id = "mli-data-leakage"
+level = "Mid-level"
+area = "Data and features"
+q = "What is data leakage? Give three ways it sneaks in."
+answer = """
+Leakage is when training uses information that will not be available when the model makes real predictions, so validation scores look far better than production results.
+
+Common ways: preprocessing fitted on all data before the split (scalers, imputers, feature selection); features computed from the future or from the label itself (\"account closed date\" when predicting churn); random splits on time series, so the model trains on next month to predict last month; and the same customer or patient appearing on both sides of the split. A suspiciously high score is the usual clue; checking which features dominate often reveals the culprit.
+"""
+points = ["Information unavailable at prediction time", "Preprocessing fitted before the split", "Features derived from the future or the label", "Time and group structure ignored in splits", "Suspiciously high scores are the clue"]
+trap = "Thinking leakage only means accidentally including the label column."
+follow = "How do pipelines in scikit-learn help prevent it during cross-validation?"
+see = ["ml/data-leakage", "mlx/scale-without-leaking", "ml/cross-validation"]
+
+[[question]]
+id = "mli-missing-values"
+level = "Mid-level"
+area = "Data and features"
+q = "How would you handle missing values in a dataset?"
+answer = """
+First find out why they are missing: at random, because of how data was collected, or because missing itself means something (no previous loan). That decides the treatment.
+
+Options: drop rows or columns when few values are missing and the loss is acceptable; impute with the median or most frequent value fitted on the training data; impute from other features with a model; add an \"is missing\" indicator so the model can use the pattern; or use models that handle missing values natively (gradient boosting libraries). Whatever you do, fit it on training data only and apply the same rule in production.
+"""
+points = ["Ask why values are missing", "Drop, impute simply, or impute with a model", "Add a missing-indicator feature", "Some tree libraries handle gaps natively", "Fit imputation on training data only"]
+trap = "Filling with the mean computed on the whole dataset, or filling with 0 when 0 is a meaningful value."
+follow = "When can dropping rows with missing values bias the model?"
+see = ["ml/data-leakage", "ml/features-and-labels"]
+
+[[question]]
+id = "mli-imbalanced"
+level = "Mid-level"
+area = "Data and features"
+q = "Your dataset is 99% negative and 1% positive. How do you train and evaluate a model on it?"
+answer = """
+Evaluate first: accuracy is useless, since predicting \"negative\" always scores 99%. Use precision, recall, F1, the precision-recall curve and its average precision, and the confusion matrix at a chosen threshold. Use stratified splits so every fold has positives.
+
+For training: class weights in the loss, resampling (undersample the majority or oversample the minority, only inside the training folds), and above all choose the decision threshold from the costs of each mistake instead of using 0.5. Often the model's ranking is fine and only the threshold needs moving.
+"""
+points = ["Accuracy misleads on imbalanced data", "Use precision, recall, PR curve; stratified splits", "Class weights or resampling inside training folds", "Pick the threshold from error costs"]
+trap = "Oversampling before splitting, so copies of the same positive land in both train and test."
+follow = "Why is ROC AUC sometimes too optimistic here compared with the PR curve?"
+see = ["ml/accuracy-paradox", "ml/precision-recall", "ml/decision-threshold"]
+
+[[question]]
+id = "mli-curse-of-dimensionality"
+level = "Senior"
+area = "Foundations"
+q = "What is the curse of dimensionality and which models does it hurt most?"
+answer = """
+As the number of features grows, the space grows so fast that any fixed amount of data becomes sparse: points end up far from each other, and the nearest and farthest neighbours are at almost the same distance. Covering the space well needs exponentially more data.
+
+Distance-based methods (k-NN, k-means, RBF kernels) suffer most, because \"near\" stops meaning \"similar\". Remedies are feature selection, dimensionality reduction (PCA), regularisation and models that exploit structure. Real data often lies near a much lower-dimensional surface, which is why high-dimensional learning still works in practice.
+"""
+points = ["Data becomes sparse as dimensions grow", "Distances concentrate: near and far look alike", "Hurts k-NN, k-means, kernel methods most", "Remedies: selection, PCA, regularisation", "Real data often has low intrinsic dimension"]
+trap = "Saying more features always help because they add information."
+follow = "How does this relate to overfitting when you have more features than rows?"
+see = ["ml/k-nearest-neighbours", "ml/pca"]
+
+[[question]]
+id = "mli-baseline"
+level = "Junior"
+area = "Foundations"
+q = "Why should you build a baseline before a complex model, and what would it be?"
+answer = """
+A baseline tells you whether the complex model is actually adding anything. For classification it can be \"always predict the most common class\"; for regression, \"always predict the mean\" or yesterday's value; then a simple model like logistic or linear regression.
+
+If a gradient-boosted model beats predicting the mean by a hair, the problem is in the data or features, not the algorithm. Baselines also catch bugs: a fancy model scoring below the majority-class baseline is broken.
+"""
+points = ["Shows how much a model really adds", "Majority class or mean as the first baseline", "A simple linear model as the second", "Catches bugs and data problems early"]
+trap = "Reporting a model's accuracy without saying what the majority-class rate is."
+follow = "What baseline would you use for forecasting daily sales?"
+see = ["ml/accuracy-paradox", "ml/linear-regression"]
+
+[[question]]
+id = "mli-ml-workflow"
+level = "Mid-level"
+area = "Foundations"
+q = "Walk through how you would take an ML problem from a vague request to a deployed model."
+answer = """
+Pin down the decision the model supports and how success is measured in the business (fewer missed frauds, not \"higher accuracy\"). Check what data exists, how labels are produced and what is known at prediction time. Split data the way it will be used (often by time), build a baseline, then iterate on features and models with cross-validation and error analysis on the mistakes.
+
+Choose the threshold from costs, test once on held-out data, then deploy behind monitoring: input drift, prediction distribution, and the real outcome when labels arrive. Plan for retraining and a fallback if the model misbehaves.
+"""
+points = ["Define the decision and the success metric", "Check data, labels and what is known at prediction time", "Split like production; baseline; iterate with CV", "Threshold from costs; final held-out test", "Monitor drift and outcomes; plan retraining"]
+trap = "Jumping straight to model choice before defining the metric and the label."
+follow = "What would you monitor in the first week after launch?"
+see = ["ml/what-is-ml", "ml/cross-validation", "ml/decision-threshold"]

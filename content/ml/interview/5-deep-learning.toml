@@ -1,0 +1,274 @@
+# ML interview questions, part 5: deep learning (neurons, activations, backpropagation, training, initialisation,
+# regularisation, CNNs, RNNs, LSTMs and attention as a general idea; transformers and LLMs are in the LLM bank).
+# Fields as in content/sql/README.md ("Interview questions"); `see` names lessons as ml/<lesson id> and exercises as
+# mlx/<exercise id>. Written for Learners Room; original wording.
+
+[[question]]
+id = "mli-neural-network"
+level = "Junior"
+area = "Deep learning"
+q = "What is a neural network, in plain words?"
+answer = """
+A stack of layers, each made of simple units. A unit takes a weighted sum of its inputs, adds a bias and passes the result through a non-linear function (an activation). The outputs of one layer are the inputs of the next; the last layer gives the prediction.
+
+Training adjusts all the weights by gradient descent to lower a loss. The non-linear activations let the stack represent curved boundaries and complicated functions; with enough units, even one hidden layer can approximate any reasonable function, though deeper networks often need far fewer units.
+"""
+points = ["Layers of weighted sums plus activations", "Each layer feeds the next", "Weights trained by gradient descent", "Non-linearity gives curved boundaries", "Depth makes representations efficient"]
+trap = "Describing it as a model of the brain instead of what it computes."
+follow = "What happens if you remove every activation function?"
+see = ["ml/neural-networks", "ml/perceptron", "mlx/nn-xor"]
+
+[[question]]
+id = "mli-activation"
+level = "Junior"
+area = "Deep learning"
+q = "Why do networks need activation functions? Compare sigmoid, tanh and ReLU."
+answer = """
+Without them, every layer is a linear map and the stack collapses to a single linear map, so depth adds nothing. Activations bend the function.
+
+Sigmoid squashes to (0, 1) and tanh to (−1, 1); both saturate for large inputs, where the gradient is almost zero, which slows deep networks (vanishing gradients). Tanh is zero-centred, which helps. ReLU is max(0, z): cheap, no saturation for positive inputs, and the default in hidden layers; its risk is \"dead\" units stuck at zero, which leaky ReLU or GELU avoid. Output layers use what the target needs: sigmoid for a probability, softmax for classes, none for regression.
+"""
+points = ["Without them layers collapse to one linear map", "Sigmoid and tanh saturate: vanishing gradients", "ReLU is cheap and the hidden-layer default", "Dead ReLUs; leaky ReLU or GELU help", "Output activation follows the target"]
+trap = "Using a ReLU on the output of a regression model that must predict negative values."
+follow = "What is the derivative of ReLU at 0, and does it matter?"
+see = ["ml/activation-functions", "mlx/nn-relu-circles", "mlx/sigmoid"]
+
+[[question]]
+id = "mli-backprop"
+level = "Mid-level"
+area = "Deep learning"
+q = "Explain backpropagation."
+answer = """
+Backpropagation computes the gradient of the loss with respect to every weight using the chain rule, starting at the loss and working backwards. The forward pass stores each layer's inputs and outputs. The backward pass takes the gradient arriving at a layer's output, multiplies by the layer's local derivative to get the gradient for its weights, and passes the gradient for its inputs to the layer before.
+
+Its value is efficiency: it reuses each intermediate result, so the whole gradient costs about the same as a couple of forward passes, instead of one pass per weight as numerical differentiation would. Optimisers then use the gradient to update the weights.
+"""
+points = ["Chain rule applied from the loss backwards", "Forward pass stores intermediate values", "Each layer: weight gradient plus gradient for its input", "Costs about as much as a forward pass", "The optimiser does the update"]
+trap = "Saying backpropagation is the learning algorithm itself; it only computes gradients."
+follow = "How would you verify a backward pass you wrote yourself?"
+see = ["ml/backpropagation", "mlx/tiny-backprop"]
+
+[[question]]
+id = "mli-vanishing-gradients"
+level = "Mid-level"
+area = "Deep learning"
+q = "What are vanishing and exploding gradients, and how are they prevented?"
+answer = """
+In backpropagation the gradient is multiplied by each layer's weights and activation derivatives on the way back. If those factors are mostly below 1, the gradient shrinks exponentially with depth and the early layers barely learn; if above 1, it grows and training blows up with huge updates or NaNs.
+
+Remedies: activations that don't saturate (ReLU family), careful initialisation (He or Xavier) that keeps signal sizes steady, normalisation layers, residual connections that give gradients a short path, gating in LSTMs for long sequences, and gradient clipping against explosions.
+"""
+points = ["Repeated multiplication across layers", "Vanishing: early layers stop learning", "Exploding: huge updates, NaNs", "ReLU, good initialisation, normalisation, residuals", "Gating and gradient clipping"]
+trap = "Saying a bigger learning rate fixes vanishing gradients."
+follow = "Why do residual connections help very deep networks train?"
+see = ["ml/backpropagation", "ml/weight-initialisation", "ml/recurrent-networks"]
+
+[[question]]
+id = "mli-initialisation"
+level = "Mid-level"
+area = "Deep learning"
+q = "Why not initialise all weights to zero? What do He and Xavier initialisation do?"
+answer = """
+If all weights in a layer start equal, every unit computes the same output and receives the same gradient, so they stay identical forever: the layer behaves like one unit. Random initialisation breaks that symmetry.
+
+The scale of the randomness matters too: too large and activations saturate or explode, too small and signals and gradients die out through the layers. Xavier (Glorot) scales the variance by the layer's fan-in and fan-out, suited to tanh; He scales by 2/fan-in, suited to ReLU, which zeroes half its inputs. Biases are commonly started at zero.
+"""
+points = ["Equal weights never become different (symmetry)", "Random start breaks symmetry", "Scale keeps signal size steady through layers", "Xavier for tanh, He for ReLU", "Biases can start at zero"]
+trap = "Saying any small random numbers are fine for any depth."
+follow = "Why does an LSTM often start its forget-gate bias at a positive value?"
+see = ["ml/weight-initialisation", "ml/lstm"]
+
+[[question]]
+id = "mli-dropout"
+level = "Mid-level"
+area = "Deep learning"
+q = "How does dropout work, and what changes between training and inference?"
+answer = """
+During training, each hidden unit is switched off at random with probability p on every step, so the network can't rely on any one unit or on fragile co-adaptations between units; it is like training a huge ensemble of thinned networks that share weights.
+
+At inference all units are used. To keep the expected size of each layer's output the same, the common \"inverted dropout\" scales the surviving units by 1/(1 − p) during training, so nothing changes at inference. Forgetting to switch the model to evaluation mode leaves dropout on and gives noisy, worse predictions.
+"""
+points = ["Randomly zeroes units during training", "Prevents co-adaptation; ensemble-like", "All units used at inference", "Inverted dropout scales by 1/(1−p) in training", "Remember evaluation mode"]
+trap = "Leaving dropout active at test time, or applying it to the output layer."
+follow = "Why can dropout make training loss higher than validation loss?"
+see = ["ml/dropout", "mlx/nn-dropout"]
+
+[[question]]
+id = "mli-batch-norm"
+level = "Senior"
+area = "Deep learning"
+q = "What does batch normalisation do, and what are its pitfalls?"
+answer = """
+For each unit, batch norm standardises its inputs over the current mini-batch (subtract the batch mean, divide by the batch standard deviation), then applies a learned scale and shift. It keeps layer inputs in a steady range, which allows higher learning rates, makes training less sensitive to initialisation and adds a little regularising noise.
+
+Pitfalls: at inference it uses running averages collected during training, so forgetting evaluation mode gives wrong results; very small batches give noisy statistics; and it couples the examples in a batch. Layer normalisation, which normalises across a single example's features, avoids these and is standard in transformers and RNNs.
+"""
+points = ["Standardise per unit over the mini-batch", "Learned scale and shift", "Faster, more stable training", "Running averages at inference", "Small batches hurt; layer norm is the alternative"]
+trap = "Saying batch norm uses the current batch's statistics at inference time."
+follow = "Why does layer norm suit sequence models better?"
+see = ["ml/batch-normalisation", "ml/training-a-network"]
+
+[[question]]
+id = "mli-early-stopping"
+level = "Junior"
+area = "Deep learning"
+q = "What is early stopping?"
+answer = """
+Watch the validation loss during training and stop when it has not improved for a set number of epochs (the patience), then keep the weights from the best epoch. Training loss usually keeps falling as the network starts memorising; validation loss turns up when overfitting begins.
+
+It is cheap, needs no change to the model, and acts as regularisation by limiting how far the weights move from their start. The validation set used to stop is then slightly optimistic, so the final score still comes from a separate test set.
+"""
+points = ["Monitor validation loss during training", "Stop after patience epochs without improvement", "Restore the best weights", "Acts as regularisation", "Report on a separate test set"]
+trap = "Stopping at the first small rise in validation loss, which is often noise."
+follow = "How do you choose the patience value?"
+see = ["ml/training-a-network", "ml/overfitting", "mlx/nn-make-overfit"]
+
+[[question]]
+id = "mli-training-checklist"
+level = "Senior"
+area = "Deep learning"
+q = "Your network's loss isn't going down. What do you check, in order?"
+answer = """
+First the data: inputs and labels lined up, labels in the format the loss expects, inputs scaled, no NaNs. Then try to overfit a tiny batch of a few examples: a working network should drive its loss near zero. If it can't, there is a bug: wrong loss for the output (softmax applied twice, logits vs probabilities), gradients not flowing (frozen layers, detached tensors), or the optimiser not stepping.
+
+Then the learning rate: sweep it on a log scale. Check initialisation and activation statistics for saturation or dead units, the gradient norms for vanishing or exploding, and compare with a simple baseline to know what loss to expect.
+"""
+points = ["Check data, labels and scaling first", "Overfit a tiny batch", "Loss/output mismatch is a common bug", "Sweep the learning rate", "Inspect activations and gradient norms"]
+trap = "Changing the architecture before proving the pipeline can overfit a few examples."
+follow = "The tiny batch overfits but the full dataset doesn't learn. What next?"
+see = ["ml/training-a-network", "ml/learning-rate", "ml/optimizers"]
+
+[[question]]
+id = "mli-convolution"
+level = "Mid-level"
+area = "Deep learning"
+q = "What does a convolutional layer do, and why suit it to images?"
+answer = """
+A small grid of weights (a kernel or filter, say 3×3) slides over the image; at each position it computes the dot product with the patch under it, producing a feature map that is high wherever the pattern the filter detects appears. A layer has many filters, each learning its own pattern.
+
+Images suit it because nearby pixels are related (local connections) and the same pattern matters anywhere in the image (shared weights). That cuts parameters enormously compared with a dense layer and gives translation equivariance. Stacking layers lets later filters combine edges into textures, parts and objects.
+"""
+points = ["A small filter slides and computes dot products", "One feature map per filter", "Local connections and shared weights", "Far fewer parameters than dense layers", "Deeper layers build larger patterns"]
+trap = "Saying convolution in deep learning flips the kernel; frameworks compute cross-correlation."
+follow = "How many parameters does a 3×3 convolution with 64 input and 128 output channels have?"
+see = ["ml/convolution", "ml/convolutional-networks", "mlx/conv-and-pool"]
+
+[[question]]
+id = "mli-pooling-stride"
+level = "Mid-level"
+area = "Deep learning"
+q = "What do padding, stride and pooling do in a CNN?"
+answer = """
+Padding adds a border (usually zeros) so the filter can sit on edge pixels and the output keeps the input's size. Stride is the step between filter positions: stride 2 halves the width and height. Pooling summarises each small window, usually by its maximum, which shrinks the map and keeps the strongest response nearby, so small shifts change the output little.
+
+Shrinking the maps lowers computation and grows the receptive field: each later unit sees a larger part of the image. Output size for one dimension is (n + 2·padding − kernel) / stride + 1, rounded down.
+"""
+points = ["Padding keeps edges and sizes", "Stride skips positions and downsamples", "Max pooling keeps the strongest local response", "Bigger receptive field, less computation", "Output size formula"]
+trap = "Forgetting that a 3×3 convolution without padding shrinks a 32×32 input to 30×30."
+follow = "Why have many modern networks replaced pooling with strided convolutions?"
+see = ["ml/convolutional-networks", "mlx/conv-and-pool"]
+
+[[question]]
+id = "mli-transfer-learning"
+level = "Mid-level"
+area = "Deep learning"
+q = "You have 2,000 labelled images. How do you train an accurate image classifier?"
+answer = """
+Use transfer learning: start from a network pre-trained on a large dataset, whose early layers already detect general edges, textures and shapes. Replace its final layer with one for your classes and train that first with the rest frozen; then optionally unfreeze the later layers and fine-tune them with a small learning rate.
+
+Add data augmentation (flips, crops, colour changes that don't change the label), use a validation split stratified by class, and early stopping. Training from scratch on 2,000 images would badly overfit.
+"""
+points = ["Start from a pre-trained network", "Replace and train the head first", "Fine-tune later layers with a small rate", "Augment data with label-preserving changes", "Training from scratch would overfit"]
+trap = "Fine-tuning every layer with a large learning rate from the start, destroying the pre-trained features."
+follow = "When would transfer learning from everyday photos not help, for example on medical scans?"
+see = ["ml/convolutional-networks", "ml/overfitting"]
+
+[[question]]
+id = "mli-rnn"
+level = "Mid-level"
+area = "Deep learning"
+q = "How does a recurrent neural network process a sequence, and what is its main weakness?"
+answer = """
+An RNN reads the sequence one step at a time, keeping a hidden state: at each step the new state is a function of the current input and the previous state, using the same weights at every step. The state acts as a summary of everything read so far, and outputs can be produced at each step or at the end.
+
+Training unrolls the steps and backpropagates through time. Because the gradient is multiplied by the same recurrent weights at every step, it vanishes (or explodes) over long sequences, so plain RNNs struggle to connect events many steps apart. They also process steps one by one, which limits parallelism.
+"""
+points = ["Hidden state updated step by step", "Same weights at every step", "Backpropagation through time", "Vanishing gradients over long gaps", "Sequential, hard to parallelise"]
+trap = "Saying the hidden state remembers every past input exactly."
+follow = "How does gradient clipping help RNN training, and what does it not fix?"
+see = ["ml/recurrent-networks", "ml/lstm"]
+
+[[question]]
+id = "mli-lstm"
+level = "Senior"
+area = "Deep learning"
+q = "How does an LSTM keep information over long sequences?"
+answer = """
+An LSTM adds a cell state, a separate memory line, controlled by gates: sigmoid units outputting 0 to 1. The forget gate decides how much of the old cell state to keep, the input gate how much new information to write, and the output gate how much of the cell to expose as the hidden state.
+
+The key is that the cell state is updated by addition, scaled by the forget gate, not by repeated multiplication through a weight matrix. When the forget gate stays near 1, both the memory and its gradient pass through many steps almost unchanged, so long-range dependencies can be learned. That is also why the forget bias is often initialised positive.
+"""
+points = ["Separate cell state as memory", "Forget, input and output gates", "Additive update keeps gradients alive", "Forget gate near 1 preserves memory", "Positive forget-bias initialisation"]
+trap = "Saying LSTMs completely solve long-range memory; very long dependencies remain hard, which attention addresses."
+follow = "What does a GRU simplify compared with an LSTM?"
+see = ["ml/lstm", "ml/recurrent-networks"]
+
+[[question]]
+id = "mli-attention-idea"
+level = "Mid-level"
+area = "Deep learning"
+q = "What problem did attention solve for sequence models, and how does it work?"
+answer = """
+An encoder RNN squeezing a whole sentence into one fixed vector loses detail, especially for long inputs. Attention lets the model look back at every input position when producing each output and decide how much each one matters right now.
+
+Each position offers a key and a value; the current step has a query. Scores are query · key (scaled by √d), a softmax turns them into weights summing to 1, and the output is the weighted sum of the values. Every position is reachable in one step, which fixes long-range dependencies and allows parallel computation; it costs time and memory quadratic in the sequence length.
+"""
+points = ["Fixed summary vector was a bottleneck", "Query, keys and values", "Scaled dot-product scores, softmax weights", "Weighted sum of values", "One-step access to all positions; quadratic cost"]
+trap = "Saying attention weights always explain the model's reasoning."
+follow = "Why does scaling by √d keep the softmax from saturating?"
+see = ["ml/attention", "mlx/attention-step"]
+
+[[question]]
+id = "mli-softmax-temperature"
+level = "Mid-level"
+area = "Deep learning"
+q = "What does the temperature in a softmax do?"
+answer = """
+The softmax is computed on the scores divided by a temperature T. With T = 1 it is the ordinary softmax. A lower temperature (T < 1) widens the gaps between scores, making the distribution sharper, close to picking the maximum; a higher temperature (T > 1) flattens it toward uniform.
+
+It does not change the order of the scores, only how confident the probabilities are. It is used for sampling from generative models (more or less random output), to calibrate over-confident classifiers (temperature scaling fitted on validation data), and in knowledge distillation to expose a teacher's soft preferences.
+"""
+points = ["Divide scores by T before softmax", "Low T: sharper; high T: flatter", "Order of scores unchanged", "Used for sampling, calibration and distillation"]
+trap = "Saying temperature changes which class is predicted as most likely."
+follow = "What happens to the softmax as T approaches 0?"
+see = ["ml/attention", "ml/activation-functions", "mlx/safe-softmax"]
+
+[[question]]
+id = "mli-cnn-vs-mlp"
+level = "Junior"
+area = "Deep learning"
+q = "Why not just feed an image's pixels into an ordinary fully connected network?"
+answer = """
+A 224×224 colour image has about 150,000 inputs, so one dense layer of 1,000 units needs 150 million weights: slow, memory-hungry and easy to overfit. A dense layer also ignores that nearby pixels belong together, and a cat in the corner and a cat in the centre would need to be learned separately.
+
+Convolutions share small filters across the image, so a pattern learned once is detected everywhere, with a tiny fraction of the weights. That built-in assumption (locality and translation) is why CNNs need far less data for images.
+"""
+points = ["Dense layers on pixels need huge weight counts", "Ignore that nearby pixels are related", "Must relearn patterns at each position", "Convolutions share weights across positions", "Built-in assumptions reduce data needs"]
+trap = "Saying a dense network cannot learn from images at all; it can, just inefficiently."
+follow = "What are vision transformers giving up by dropping this assumption, and how do they compensate?"
+see = ["ml/convolutional-networks", "ml/convolution"]
+
+[[question]]
+id = "mli-epochs-batches"
+level = "Junior"
+area = "Deep learning"
+q = "What are an epoch, a batch and an iteration?"
+answer = """
+A batch is the group of examples used for one gradient update. An iteration (or step) is one such update. An epoch is one full pass over the training data, so with 10,000 examples and a batch size of 100, one epoch is 100 iterations.
+
+The number of epochs is usually chosen by watching validation loss and stopping early; the data is reshuffled each epoch so batches differ.
+"""
+points = ["Batch: examples per update", "Iteration: one update", "Epoch: one pass over the data", "Iterations per epoch = examples / batch size", "Shuffle each epoch"]
+trap = "Using epoch and iteration as the same thing."
+follow = "How many weight updates happen in 5 epochs of 60,000 examples with batch size 32?"
+see = ["ml/batch-size", "ml/training-a-network"]

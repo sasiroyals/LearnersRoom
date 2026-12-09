@@ -1,0 +1,258 @@
+# ML interview questions, part 2: the maths behind ML (vectors, probability, Bayes, distributions), loss functions,
+# gradients and gradient descent. Fields as in content/sql/README.md ("Interview questions"); `see` names lessons as
+# ml/<lesson id> and exercises as mlx/<exercise id>. Written for Learners Room; original wording.
+
+[[question]]
+id = "mli-dot-product"
+level = "Junior"
+area = "Maths and optimisation"
+q = "What does a dot product measure, and where does it appear in ML?"
+answer = """
+The dot product multiplies two vectors position by position and adds the results. Geometrically it is |a| |b| cos(angle): large and positive when the vectors point the same way, zero when they are at right angles, negative when they point apart.
+
+It is everywhere: a linear model's score is weights · features + bias, each neuron computes one, cosine similarity between embeddings is a normalised dot product, and attention scores are query · key.
+"""
+points = ["Sum of element-wise products", "Equals |a||b|cos(angle): alignment", "Linear models and neurons compute it", "Similarity and attention scores use it"]
+trap = "Using raw dot products to compare vectors of very different lengths without normalising."
+follow = "Why does attention divide the dot product by the square root of the dimension?"
+see = ["ml/dot-product", "ml/vectors", "mlx/dot-product"]
+
+[[question]]
+id = "mli-matrix-multiply"
+level = "Junior"
+area = "Maths and optimisation"
+q = "Why is matrix multiplication the core operation of neural networks?"
+answer = """
+A layer with many neurons computes one dot product per neuron, each with the same input. Stacking the neurons' weights as rows of a matrix W turns the whole layer into one product W x (plus a bias), and a batch of inputs into one matrix-matrix product.
+
+That is why GPUs, built for fast parallel matrix products, made deep learning practical. Without a non-linear activation between layers, stacked matrix products collapse into a single matrix, so depth would add nothing.
+"""
+points = ["Each row of W is one neuron's weights", "A layer is W x + b; a batch is a matrix product", "Hardware is built to make this fast", "Activations stop layers collapsing into one matrix"]
+trap = "Forgetting that the inner dimensions must match: (m×n) times (n×p) gives (m×p)."
+follow = "What is the cost in multiply-adds of a dense layer with 512 inputs and 256 outputs for a batch of 32?"
+see = ["ml/matrix-multiplication", "ml/neural-networks", "mlx/matrix-vector"]
+
+[[question]]
+id = "mli-variance-std"
+level = "Junior"
+area = "Maths and optimisation"
+q = "What do variance and standard deviation tell you, and why divide by n − 1 sometimes?"
+answer = """
+Variance is the average squared distance from the mean; the standard deviation is its square root, back in the data's units, and reads as the typical distance from the mean.
+
+Dividing by n gives the variance of exactly these numbers (population). When the numbers are a sample and you want to estimate the variance of the population they came from, dividing by n − 1 corrects for the fact that the sample mean sits closer to the sample than the true mean does. For large n the difference is negligible.
+"""
+points = ["Variance: average squared distance from the mean", "Std: same units as the data, typical spread", "n for the data itself, n − 1 to estimate a population", "The difference vanishes for large n"]
+trap = "Mixing the two conventions and getting different numbers from NumPy (ddof=0) and pandas (ddof=1)."
+follow = "Why is the median more robust than the mean to outliers?"
+see = ["ml/mean-median-variance", "ml/standard-deviation", "mlx/mean-and-spread"]
+
+[[question]]
+id = "mli-normal-distribution"
+level = "Junior"
+area = "Maths and optimisation"
+q = "Why does the normal distribution show up so often in ML?"
+answer = """
+Sums and averages of many small independent effects tend toward a bell curve (the central limit theorem), so measurement noise and many natural quantities look roughly normal. It is also mathematically convenient: described fully by a mean and a standard deviation.
+
+In ML it underlies squared-error loss (least squares is the best fit if the noise is normal), Gaussian naive Bayes, weight initialisation, and anomaly scores in standard deviations from the mean. Real data is often skewed or heavy-tailed, so check before assuming it.
+"""
+points = ["Central limit theorem: sums tend to normal", "Defined by mean and standard deviation", "Squared error = normal noise assumption", "Used in naive Bayes, initialisation, z-scores", "Check: real data is often skewed"]
+trap = "Assuming every feature is normal and using z-scores on a heavily skewed variable like income."
+follow = "What share of a normal distribution lies within two standard deviations of the mean?"
+see = ["ml/normal-distribution", "ml/anomaly-detection"]
+
+[[question]]
+id = "mli-bayes"
+level = "Mid-level"
+area = "Maths and optimisation"
+q = "A test for a rare disease is 99% accurate. A person tests positive. How likely are they to have the disease?"
+answer = """
+It depends on how rare the disease is. Bayes' rule: P(disease | positive) = P(positive | disease) P(disease) / P(positive). If 1 in 1,000 people have it, in 100,000 people 100 are sick and 99 test positive; of the 99,900 healthy, 1% (999) also test positive. So only 99 of 1,098 positives are sick: about 9%.
+
+This is the base-rate effect: when the condition is rare, false positives from the large healthy group swamp the true positives. It is the same reason fraud detectors with good accuracy still raise mostly false alarms.
+"""
+points = ["Apply Bayes' rule with the base rate", "Count with a concrete population", "Answer is about 9%, not 99%", "Rare classes make false positives dominate", "Links to precision on imbalanced data"]
+trap = "Answering 99% by confusing P(positive | disease) with P(disease | positive)."
+follow = "How does the answer change if the person takes a second, independent test and is positive again?"
+see = ["ml/bayes", "ml/conditional-probability", "ml/precision-recall"]
+
+[[question]]
+id = "mli-naive-bayes"
+level = "Mid-level"
+area = "Maths and optimisation"
+q = "What is \"naive\" about naive Bayes, and why does it still work well?"
+answer = """
+Naive Bayes assumes every feature is independent of the others once the class is known, so the probability of all features together is just the product of each one's probability. That makes training a matter of counting (or fitting one mean and variance per feature per class) and prediction very fast.
+
+The assumption is almost always false (words in an email are correlated), so its probabilities are badly calibrated, often too extreme. But classification only needs the right class to score highest, and that ranking often survives the wrong assumption. It is a strong baseline for text and small data.
+"""
+points = ["Assumes features independent given the class", "Training is counting; prediction is a product", "Probabilities are poorly calibrated", "The ranking of classes often survives", "Strong baseline for text and small data"]
+trap = "Claiming it fails whenever features are correlated."
+follow = "What is Laplace smoothing and why do you need it?"
+see = ["ml/naive-bayes", "ml/bayes"]
+
+[[question]]
+id = "mli-loss-functions"
+level = "Junior"
+area = "Maths and optimisation"
+q = "How do you choose a loss function? Compare MSE, MAE and log loss."
+answer = """
+The loss is what training minimises, so it should match the kind of target and the kind of mistakes you care about. MSE squares errors: smooth and easy to optimise, but large errors dominate, so outliers pull the fit. MAE uses absolute errors: more robust to outliers, predicts the median rather than the mean, but has a kink at zero.
+
+Log loss (cross-entropy) is for probabilities in classification: it punishes confident wrong answers very heavily and rewards well-calibrated probabilities. Accuracy itself is a poor loss because it is flat almost everywhere, giving gradient descent nothing to follow.
+"""
+points = ["The loss should match the target and error costs", "MSE: smooth, outlier-sensitive, predicts the mean", "MAE: robust, predicts the median", "Log loss: for probabilities, punishes confident mistakes", "Accuracy has no useful gradient"]
+trap = "Training a classifier on MSE of 0/1 labels without knowing why log loss is the usual choice."
+follow = "What is the Huber loss and when would you use it?"
+see = ["ml/loss-functions", "mlx/mse", "ml/regression-metrics"]
+
+[[question]]
+id = "mli-gradient"
+level = "Junior"
+area = "Maths and optimisation"
+q = "What is a gradient, in plain words?"
+answer = """
+For a function of many inputs, the gradient is the list of partial derivatives: how much the output changes for a tiny nudge in each input, holding the others still. Together they point in the direction in which the function rises fastest, and their length says how steep it is there.
+
+Training uses the gradient of the loss with respect to the weights: stepping against it lowers the loss fastest locally. Backpropagation is just an efficient way to compute that gradient for every weight of a network.
+"""
+points = ["Partial derivatives for each input", "Points in the direction of steepest rise", "Training steps against it", "Backpropagation computes it efficiently"]
+trap = "Saying the gradient points to the minimum. It only points uphill locally."
+follow = "How could you check a hand-written gradient numerically?"
+see = ["ml/gradients", "ml/partial-derivatives", "ml/derivatives"]
+
+[[question]]
+id = "mli-gradient-descent"
+level = "Junior"
+area = "Maths and optimisation"
+q = "Explain gradient descent and what the learning rate controls."
+answer = """
+Start with some weights, compute the gradient of the loss, move the weights a small step in the opposite direction, and repeat. Each step should lower the loss a little until it stops improving.
+
+The learning rate is the size of each step. Too small and training crawls; too large and steps overshoot the valley, so the loss bounces or blows up. A good rate is found by trying a range (often on a log scale) and watching the loss curve; schedules lower it over time.
+"""
+points = ["Repeat: gradient, step against it", "Learning rate sets the step size", "Too small: slow; too large: diverges", "Tune on a log scale; schedules help"]
+trap = "Thinking a lower loss on training data is always the goal, with no thought for validation."
+follow = "What does it look like on a loss curve when the learning rate is too high?"
+see = ["ml/gradient-descent", "ml/learning-rate", "mlx/gradient-step", "mlx/logistic-steps"]
+
+[[question]]
+id = "mli-batch-size"
+level = "Mid-level"
+area = "Maths and optimisation"
+q = "What is the difference between batch, mini-batch and stochastic gradient descent?"
+answer = """
+Batch gradient descent computes the gradient over the whole training set for each step: exact but slow per step and heavy on memory. Stochastic gradient descent uses one example per step: very noisy but cheap and frequent. Mini-batch, the standard, averages over a few dozen to a few thousand examples.
+
+The noise is not only a cost: it can shake training out of sharp minima and saddle points. Larger batches give smoother, better-parallelised steps but usually need a larger learning rate and may generalise slightly worse; smaller batches are noisier and slower per epoch on hardware.
+"""
+points = ["Batch: whole set per step", "SGD: one example per step, noisy", "Mini-batch: the practical middle", "Noise can help escape poor regions", "Batch size and learning rate interact"]
+trap = "Treating batch size as purely a speed setting with no effect on the result."
+follow = "If you double the batch size, how might you change the learning rate?"
+see = ["ml/batch-size", "ml/gradient-descent"]
+
+[[question]]
+id = "mli-convex"
+level = "Senior"
+area = "Maths and optimisation"
+q = "Linear and logistic regression have one best answer; neural networks don't. Why, and does it matter?"
+answer = """
+Squared error for linear regression and log loss for logistic regression are convex in the weights: shaped like a bowl, any local minimum is the global one, so gradient descent with a sensible rate reaches the same answer from any start.
+
+A neural network's loss is non-convex: hidden units can be swapped, signs flipped, and the surface has many minima and saddle points. In practice, for large networks most minima found are about equally good, and the real risks are saddle points, poor conditioning and overfitting rather than a bad local minimum. That is why initialisation, optimiser and seeds still change results.
+"""
+points = ["Convex loss: every local minimum is global", "Linear and logistic regression are convex", "Networks are non-convex with symmetries and saddles", "Large nets: most minima similar in quality", "Seeds and initialisation still change results"]
+trap = "Claiming neural nets usually get stuck in terrible local minima."
+follow = "Why can adding L2 regularisation make a convex problem strictly convex?"
+see = ["ml/gradient-descent", "ml/weight-initialisation", "mlx/train-logistic"]
+
+[[question]]
+id = "mli-closed-form"
+level = "Mid-level"
+area = "Maths and optimisation"
+q = "Linear regression has a closed-form solution. Why would anyone train it with gradient descent?"
+answer = """
+The normal equations give the weights directly: w = (XᵀX)⁻¹ Xᵀy. That is exact and fine for a few thousand features, but inverting (or factorising) XᵀX costs about d³ for d features, and building it needs the whole dataset in memory.
+
+Gradient descent costs roughly n·d per pass, works on data streamed in batches, extends to regularisers like L1 that have no closed form, and is the same machinery used for every other model. When XᵀX is nearly singular (correlated features), adding a ridge penalty keeps the closed form stable.
+"""
+points = ["Normal equations solve it directly", "Cost grows like d³ and needs all data", "Gradient descent scales and streams", "L1 and other losses have no closed form", "Ridge stabilises near-singular XᵀX"]
+trap = "Saying the closed form is always better because it is exact."
+follow = "What happens to the normal equations when two features are perfectly correlated?"
+see = ["ml/linear-regression", "mlx/fit-a-line", "ml/regularization"]
+
+[[question]]
+id = "mli-optimizers"
+level = "Mid-level"
+area = "Maths and optimisation"
+q = "How do momentum and Adam improve on plain gradient descent?"
+answer = """
+Momentum keeps a running average of recent gradients and moves along it, like a ball rolling downhill: it speeds up along consistent directions and damps zig-zagging across narrow valleys.
+
+Adam combines momentum with a per-weight scale: it divides each weight's step by a running average of that weight's squared gradients, so weights with small gradients still move and those with huge ones don't explode. Bias correction fixes the averages at early steps. Adam is forgiving about the learning rate and the default for many networks; well-tuned SGD with momentum can generalise slightly better on some vision tasks.
+"""
+points = ["Momentum averages gradients to keep direction", "Damps oscillation in narrow valleys", "Adam scales steps per weight by gradient size", "Bias correction for early steps", "Adam is forgiving; SGD+momentum still competitive"]
+trap = "Saying Adam removes the need to tune the learning rate."
+follow = "What does AdamW change compared with Adam plus L2?"
+see = ["ml/optimizers", "mlx/adam-step"]
+
+[[question]]
+id = "mli-cross-entropy-sigmoid"
+level = "Senior"
+area = "Maths and optimisation"
+q = "Why are sigmoid and log loss (or softmax and cross-entropy) almost always used together?"
+answer = """
+With a sigmoid output p and log loss, the gradient of the loss with respect to the pre-sigmoid score is simply p − y. The sigmoid's own flat tails, which would make gradients vanish when the model is confidently wrong, cancel out with the log. The same happens for softmax with cross-entropy: gradient = probabilities − one-hot target.
+
+With squared error on a sigmoid output, the gradient carries an extra factor p(1 − p), which is near zero when the model is confidently wrong, so learning stalls exactly when it should be fastest. The pair also has a clean probabilistic meaning: maximum likelihood for a Bernoulli or categorical outcome.
+"""
+points = ["Gradient simplifies to p − y", "The log cancels the sigmoid's flat tails", "MSE on sigmoid adds p(1−p) and stalls", "Same for softmax with cross-entropy", "It is maximum likelihood"]
+trap = "Computing log(softmax(x)) naively instead of with log-sum-exp, which overflows or gives log(0)."
+follow = "How do libraries compute cross-entropy from raw scores in a numerically safe way?"
+see = ["ml/logistic-regression", "ml/loss-functions", "mlx/train-logistic", "mlx/safe-softmax"]
+
+[[question]]
+id = "mli-numerical-stability"
+level = "Senior"
+area = "Maths and optimisation"
+q = "Softmax of [1000, 1001] returns NaN in your code. Why, and how do you fix it?"
+answer = """
+e^1000 is far beyond the largest float, so it becomes infinity, and infinity divided by infinity is NaN. The fix uses the fact that softmax only depends on differences between scores: subtract the maximum score from every score first. The largest exponent becomes e^0 = 1 and nothing overflows; tiny values may underflow to 0, which is harmless.
+
+The same trick (log-sum-exp) is used to compute log-probabilities and cross-entropy safely from raw scores, which is why frameworks ask for logits rather than probabilities.
+"""
+points = ["e^1000 overflows to infinity", "inf / inf gives NaN", "Subtract the max: softmax is shift-invariant", "Log-sum-exp for safe log-probabilities", "Pass logits to framework loss functions"]
+trap = "Clipping scores to a fixed range, which changes the answer."
+follow = "What else can produce NaN losses during training?"
+see = ["ml/activation-functions", "mlx/safe-softmax"]
+
+[[question]]
+id = "mli-pca"
+level = "Mid-level"
+area = "Maths and optimisation"
+q = "What does PCA do, and what are its limits?"
+answer = """
+PCA finds new axes, ordered by how much of the data's variance lies along each. The first principal component is the direction of greatest spread, the second the greatest spread at right angles to it, and so on. Keeping the first few components compresses the data while keeping most of its variation; they are the eigenvectors of the covariance matrix.
+
+Limits: it only finds linear structure; it chases variance, which may not be what predicts the label; it depends on feature scale, so standardise first; and components are mixtures of all features, which makes them hard to interpret.
+"""
+points = ["New axes ordered by variance", "Eigenvectors of the covariance matrix", "Keep the top components to compress", "Linear only; variance is not relevance", "Scale features first; components are hard to read"]
+trap = "Running PCA on unscaled features, so the one in the largest units becomes the first component."
+follow = "How would you decide how many components to keep?"
+see = ["ml/pca", "ml/linear-algebra"]
+
+[[question]]
+id = "mli-probability-calibration"
+level = "Senior"
+area = "Maths and optimisation"
+q = "Your model outputs 0.9 for a batch of cases but only 60% of them are positive. What is wrong and how do you fix it?"
+answer = """
+The model is miscalibrated: its scores rank cases but do not mean what they say as probabilities. This is common for naive Bayes, boosted trees, SVM scores and over-confident neural networks. Check with a reliability diagram: bin the predictions and compare the mean prediction with the actual positive rate in each bin.
+
+Fix it on held-out data with Platt scaling (a logistic regression on the scores) or isotonic regression, or temperature scaling for neural networks. Calibration matters whenever the probability itself drives a decision, such as expected-cost thresholds or pricing. AUC is unaffected because the ranking does not change.
+"""
+points = ["Scores rank well but aren't true probabilities", "Reliability diagram to diagnose", "Platt, isotonic or temperature scaling", "Calibrate on held-out data", "Ranking metrics like AUC don't change"]
+trap = "Trying to fix calibration by retraining with more epochs, which often makes networks more over-confident."
+follow = "Why does log loss reward calibration while accuracy does not?"
+see = ["ml/decision-threshold", "ml/naive-bayes", "ml/roc-auc"]
