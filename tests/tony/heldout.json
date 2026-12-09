@@ -1,0 +1,344 @@
+{
+ "about": "Phase 2 A3. Written after the Phase 1 search changes stopped and run once, without tuning. 'supported': paraphrases and other names for things the library teaches, with the documents a right first answer may come from. 'outside': questions the library has nothing on; the first 16 share ordinary words with lessons (sort, stack, queue, tree, heap, hash, index, cache, graph, lock, path, load, merge, balance, binary). If the search is changed after this evaluation, write a fresh held-out set instead of tuning to this one.",
+ "supported": [
+  [
+   "how do I find the shortest route when roads have different lengths",
+   [
+    "dsa/dijkstra"
+   ]
+  ],
+  [
+   "shortest path when some edges have negative weights",
+   [
+    "dsa/bellman-ford"
+   ]
+  ],
+  [
+   "shortest distances between every pair of nodes",
+   [
+    "dsa/floyd-warshall"
+   ]
+  ],
+  [
+   "disjoint set union data structure",
+   [
+    "dsa/union-find"
+   ]
+  ],
+  [
+   "minimum spanning tree by adding the cheapest edges first",
+   [
+    "dsa/kruskal",
+    "dsa/prim"
+   ]
+  ],
+  [
+   "order tasks so that every prerequisite comes first",
+   [
+    "dsa/topo-sort"
+   ]
+  ],
+  [
+   "breadth first search on a graph",
+   [
+    "dsa/graph-bfs"
+   ]
+  ],
+  [
+   "depth first traversal of a graph",
+   [
+    "dsa/dfs"
+   ]
+  ],
+  [
+   "largest sum of a contiguous subarray",
+   [
+    "dsa/kadane"
+   ]
+  ],
+  [
+   "sort an array of 0s 1s and 2s in one pass",
+   [
+    "dsa/dutch-flag"
+   ]
+  ],
+  [
+   "knuth morris pratt pattern search",
+   [
+    "dsa/kmp"
+   ]
+  ],
+  [
+   "first position where a value could be inserted into a sorted array",
+   [
+    "dsa/bounds"
+   ]
+  ],
+  [
+   "search a sorted array that has been rotated",
+   [
+    "dsa/rotated-search"
+   ]
+  ],
+  [
+   "find a peak element in an array",
+   [
+    "dsa/peak-search"
+   ]
+  ],
+  [
+   "how does insertion sort work",
+   [
+    "dsa/insertion-sort"
+   ]
+  ],
+  [
+   "sort numbers digit by digit",
+   [
+    "dsa/radix-sort"
+   ]
+  ],
+  [
+   "counting sort for small integers",
+   [
+    "dsa/counting-sort"
+   ]
+  ],
+  [
+   "doubly linked list with prev and next pointers",
+   [
+    "dsa/dll"
+   ]
+  ],
+  [
+   "tortoise and hare pointers",
+   [
+    "dsa/fast-slow",
+    "dsa/cycle-detect"
+   ]
+  ],
+  [
+   "merge two sorted linked lists",
+   [
+    "dsa/merge-ll"
+   ]
+  ],
+  [
+   "where do two linked lists intersect",
+   [
+    "dsa/ll-meet"
+   ]
+  ],
+  [
+   "evaluate a postfix expression",
+   [
+    "dsa/expr-eval"
+   ]
+  ],
+  [
+   "maximum of every window using a deque",
+   [
+    "dsa/mono-queue"
+   ]
+  ],
+  [
+   "lowest common ancestor of two nodes",
+   [
+    "dsa/lca"
+   ]
+  ],
+  [
+   "height of a binary tree",
+   [
+    "dsa/tree-height"
+   ]
+  ],
+  [
+   "serialize and deserialize a binary tree",
+   [
+    "dsa/tree-serial"
+   ]
+  ],
+  [
+   "build a heap from an array in linear time",
+   [
+    "dsa/heapify"
+   ]
+  ],
+  [
+   "median of a stream of numbers",
+   [
+    "dsa/running-median"
+   ]
+  ],
+  [
+   "merge k sorted lists",
+   [
+    "dsa/k-way-merge"
+   ]
+  ],
+  [
+   "generate all permutations of a list",
+   [
+    "dsa/permutations"
+   ]
+  ],
+  [
+   "place n queens on a chessboard",
+   [
+    "dsa/n-queens"
+   ]
+  ],
+  [
+   "fewest coins to make an amount",
+   [
+    "dsa/dp-coins"
+   ]
+  ],
+  [
+   "longest common subsequence of two strings",
+   [
+    "dsa/lcs"
+   ]
+  ],
+  [
+   "levenshtein distance",
+   [
+    "dsa/edit-distance"
+   ]
+  ],
+  [
+   "count the 1 bits in a number",
+   [
+    "dsa/count-bits"
+   ]
+  ],
+  [
+   "sieve to list prime numbers",
+   [
+    "dsa/sieve",
+    "dsa/primes"
+   ]
+  ],
+  [
+   "greatest common divisor of two numbers",
+   [
+    "dsa/gcd-lcm"
+   ]
+  ],
+  [
+   "python property getter and setter",
+   [
+    "lesson/py-property"
+   ]
+  ],
+  [
+   "java switch statement",
+   [
+    "lesson/java-switch"
+   ]
+  ],
+  [
+   "java method references with double colon",
+   [
+    "lesson/java-method-ref"
+   ]
+  ],
+  [
+   "define my own exception class in python",
+   [
+    "lesson/py-custom-exc"
+   ]
+  ],
+  [
+   "python with statement closes the file",
+   [
+    "lesson/py-with"
+   ]
+  ],
+  [
+   "two phase commit across services",
+   [
+    "sd/distributed-transactions"
+   ]
+  ],
+  [
+   "backpressure and load shedding",
+   [
+    "sd/backpressure"
+   ]
+  ],
+  [
+   "RPO and RTO for disaster recovery",
+   [
+    "sd/disaster-recovery"
+   ]
+  ],
+  [
+   "generating unique ids across many servers",
+   [
+    "sd/unique-ids",
+    "sd/id-generator"
+   ]
+  ],
+  [
+   "reverse proxy versus forward proxy",
+   [
+    "sd/proxies"
+   ]
+  ],
+  [
+   "geohash for finding nearby places",
+   [
+    "sd/geospatial"
+   ]
+  ]
+ ],
+ "outside": [
+  "how do I sort my wardrobe by season",
+  "how to stack firewood so it dries",
+  "how long is the queue at the passport office",
+  "what is a binary star system",
+  "how do I plant a fruit tree",
+  "how to build a compost heap",
+  "what goes into a hash brown recipe",
+  "how do I index a printed book by hand",
+  "how to cache food when winter camping",
+  "how do graphs in economics show inflation",
+  "how do I pick a lock",
+  "what is the shortest path up mount everest",
+  "how does a load bearing wall work",
+  "how do I merge two companies legally",
+  "how do I balance my chequebook",
+  "how do I get a stack of pancakes fluffy",
+  "how do vaccines work",
+  "what is the tallest building in the world",
+  "explain the rules of cricket",
+  "how do I learn to play guitar",
+  "what is the speed of light",
+  "how do I write a cover letter",
+  "best exercises for back pain",
+  "how do I configure kubernetes ingress",
+  "how do I use git rebase interactively",
+  "what is the plot of hamlet",
+  "who painted the mona lisa",
+  "how does a car engine work",
+  "how do I grow tomatoes",
+  "what is the stock market",
+  "how do I renew my passport",
+  "explain how rainbows form"
+ ],
+ "measured": {
+  "when": "2026-12-09, once, on the build after Phase 1 (search unchanged since)",
+  "supported_top1": "27 of 48",
+  "supported_top3": "40 of 48",
+  "supported_not_covered": "6 of 48",
+  "outside_answered": "7 of 32",
+  "floors": {
+   "top1": 27,
+   "top3": 40,
+   "not_covered_max": 6,
+   "outside_answered_max": 7
+  }
+ }
+}
