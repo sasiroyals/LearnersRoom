@@ -3,7 +3,7 @@
    turns into THIRD_PARTY_NOTICES.md and the SBOM), so this page can't drift from what the site really uses. */
 const CR_GROUPS = [
   ['shipped', 'Served from this site', 'Copies we host and send to your browser. The licence text sits next to each one.'],
-  ['loaded', 'Loaded from public CDNs', 'Your browser downloads these from jsDelivr or Google Fonts when a page needs them. We do not host or change them.'],
+  ['loaded', 'Loaded from Google Fonts', 'Your browser downloads these from Google Fonts when a page needs them. We do not host or change them.'],
   ['guidance', 'Used as guidance', 'Material that informed our own work. None of its text or code is part of the site.'],
 ];
 function crRow(d){

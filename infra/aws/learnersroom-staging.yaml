@@ -152,7 +152,7 @@ Resources:
               Override: true
             # the same report-only policy and headers as the live site (learnersroom-hosting.yaml SiteHeaders)
             - Header: Content-Security-Policy-Report-Only
-              Value: "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-jsmhwyj0NjqsDdw3MoEN3rsQwPceqesZmWuXMs+xniM=' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://cdn.jsdelivr.net"
+              Value: "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-jsmhwyj0NjqsDdw3MoEN3rsQwPceqesZmWuXMs+xniM=' blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self'"
               Override: true
             - Header: Permissions-Policy
               Value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"

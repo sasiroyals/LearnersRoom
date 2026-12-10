@@ -87,7 +87,8 @@ def test_scripts_never_run_from_inline_text_or_unexpected_hosts():
         d = directives(csp)
         assert "'unsafe-inline'" not in d["script-src"]
         assert set(d["script-src"]) - {w for w in d["script-src"] if w.startswith("'sha256-")} == {
-            "'self'", "https://cdn.jsdelivr.net", "blob:", "'wasm-unsafe-eval'", "'unsafe-eval'"}
+            "'self'", "blob:", "'wasm-unsafe-eval'", "'unsafe-eval'"}
+        assert d["connect-src"][0] == "'self'" and "https://cdn.jsdelivr.net" not in csp, "the Python runners are self-hosted"
         assert d["object-src"] == ["'none'"] and d["base-uri"] == ["'none'"]
         assert d["frame-ancestors"] == ["'none'"] and d["default-src"] == ["'self'"]
 

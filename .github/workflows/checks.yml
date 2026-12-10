@@ -30,8 +30,8 @@ jobs:
         run: python tools/licenses.py --check
       - name: lesson files are well formed
         run: python -m pytest -q
-      - name: scripts from jsDelivr match their integrity values
-        run: python tools/sri.py --fetch
+      - name: the Python runners we serve (assets/vendor) are the npm packages' files, byte for byte
+        run: python tools/sri.py --npm
 
   backend:
     runs-on: ubuntu-latest
@@ -75,7 +75,7 @@ jobs:
       - run: pip install boto3 "moto[dynamodb]>=5" brotli   # check_accounts.cjs runs the real progress Lambda locally; brotli: check_decoding.cjs builds the precompressed site
       - run: npm install
       - run: npx playwright install --with-deps chromium firefox webkit   # check_decoding, check_session_engines and check_two_learners run in all three engines
-      - name: Skulpt and Pyodide from npm (the files jsDelivr serves), for suites that serve changed copies (check_sri)
+      - name: Skulpt and Pyodide from npm (the files assets/vendor copies), for suites that serve changed copies (check_sri)
         run: |
           mkdir -p "$RUNNER_TEMP/vendor" && cd "$RUNNER_TEMP/vendor"
           npm pack skulpt@1.2.0 pyodide@0.29.5 --silent

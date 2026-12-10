@@ -124,10 +124,10 @@ def problems(inv: dict) -> list[str]:
     for f in shipped:
         if not (ROOT / f).is_file():
             errs.append(f"{f} is listed as shipped but does not exist")
-        m = re.search(r"-(\d+\.\d+\.\d+)\.m?js$", f)
+        m = re.search(r"-(\d+\.\d+\.\d+)\.m?js$", f) or re.match(r"assets/vendor/[\w.@-]+?-(\d+\.\d+\.\d+)/", f)
         owners = [d for d in deps if f in d.get("files", []) and not d.get("parent")]
         if m and owners and owners[0]["version"] != m.group(1):
-            errs.append(f"{f}: file name says {m.group(1)} but the inventory says {owners[0]['version']}")
+            errs.append(f"{f}: its name says {m.group(1)} but the inventory says {owners[0]['version']}")
 
     build = {d["name"].lower(): d for d in deps if d["use"] == "build"}
     for name, spec in declared_build_deps().items():

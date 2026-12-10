@@ -38,7 +38,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } });
   });
-  else if (!JUDGE) await ctx.route(/cdn\.jsdelivr\.net\/npm\/pyodide/, r => r.abort());
+  else if (!JUDGE) await ctx.route(/\/assets\/vendor\/pyodide-/, r => r.abort());   // Pyodide is self-hosted since Phase 2
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errors.push('console: ' + m.text()); });

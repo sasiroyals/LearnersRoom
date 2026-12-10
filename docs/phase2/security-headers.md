@@ -22,7 +22,7 @@ which browsers never run. Two tiny inline scripts remain and are allowed by hash
 | Engine | Needs | Why |
 |---|---|---|
 | Skulpt 1.2.0 (Python in lessons, practice, tracer) | `'unsafe-eval'` | compiles the learner's Python to JavaScript with `new Function()` at run time |
-| Pyodide 0.29.5 (Important 150 judge) | `blob:` worker, `'wasm-unsafe-eval'`, jsDelivr in `connect-src` | runs in a worker made from a checked blob; loads its WebAssembly and standard library |
+| Pyodide 0.29.5 (Important 150 judge) | `blob:` worker, `'wasm-unsafe-eval'` | runs in a worker made from a checked blob; loads its WebAssembly and standard library from our own site |
 | PGlite (SQL) | `'wasm-unsafe-eval'` | WebAssembly Postgres, self-hosted under `assets/vendor` |
 | ML and LLM pages | nothing extra | plain JavaScript |
 | Styles | `style-src 'unsafe-inline'` | 183 `style="..."` attributes in the sources (positions and colours of simulations); no `<style>` from code |
@@ -36,9 +36,9 @@ Result: with the policy below, opening 27 sections and running Skulpt, Pyodide a
 
 ```
 default-src 'self';
-script-src 'self' 'sha256-JPVD…' 'sha256-jsmh…' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval' 'unsafe-eval';
+script-src 'self' 'sha256-JPVD…' 'sha256-jsmh…' blob: 'wasm-unsafe-eval' 'unsafe-eval';
 style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com;
-img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net;
+img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self';
 frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
 ```
 
@@ -66,7 +66,10 @@ The tracer would post snapshots back instead of writing them in place; `input()`
 Effort: about 2 days with the tracer, practice and lesson suites as the safety net. A worker is a separate scope,
 not a full sandbox (it can still fetch same-origin URLs), which is acceptable because the code is the learner's own.
 
-## Skulpt and Pyodide: keep on jsDelivr with integrity, or self-host? (owner chooses)
+## Skulpt and Pyodide: self-hosted (owner chose 2026-12-10, over keeping jsDelivr)
+
+Done in the Phase 2 branch: `assets/vendor/skulpt-1.2.0/` and `assets/vendor/pyodide-0.29.5/` hold the npm files, byte for byte
+(`python tools/sri.py --npm` in CI); jsDelivr is gone from the code and from the policy. The comparison the choice was made on:
 
 | | Keep jsDelivr (today) | Self-host under `assets/vendor` |
 |---|---|---|
@@ -78,4 +81,4 @@ not a full sandbox (it can still fetch same-origin URLs), which is acceptable be
 | Cost | none | about 4.9 MB more in S3 (cents per month); CloudFront transfer for Python runs |
 | Licence | Skulpt MIT, Pyodide MPL-2.0 | same; ship their licence files with the copies and list them on #/credits (MPL-2.0 needs the source offer, which npm satisfies) |
 
-Recommendation: self-host. It closes the unchecked Pyodide files, removes the third-party host from the policy and costs cents.
+

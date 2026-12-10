@@ -103,20 +103,12 @@
         {
           "type": "vcs",
           "url": "https://github.com/skulpt/skulpt"
-        },
-        {
-          "type": "distribution",
-          "url": "https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"
-        },
-        {
-          "type": "distribution",
-          "url": "https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"
         }
       ],
       "properties": [
         {
           "name": "learnersroom:use",
-          "value": "loaded"
+          "value": "shipped"
         },
         {
           "name": "learnersroom:modified",
@@ -147,7 +139,7 @@
       "properties": [
         {
           "name": "learnersroom:use",
-          "value": "loaded"
+          "value": "shipped"
         },
         {
           "name": "learnersroom:modified",
@@ -177,20 +169,16 @@
         {
           "type": "vcs",
           "url": "https://github.com/pyodide/pyodide"
-        },
-        {
-          "type": "distribution",
-          "url": "https://cdn.jsdelivr.net/npm/pyodide@0.29.5/"
         }
       ],
       "properties": [
         {
           "name": "learnersroom:use",
-          "value": "loaded"
+          "value": "shipped"
         },
         {
           "name": "learnersroom:modified",
-          "value": "No. We load the unmodified files from jsDelivr; our judge harness (src/judge/harness.py) is our own code run inside it."
+          "value": "No. We serve unmodified copies of the npm package's runtime files from our own site (since Phase 2; tools/sri.py checks them byte for byte against npm); our judge harness (src/judge/harness.py) is our own code run inside it."
         }
       ]
     },
@@ -217,7 +205,7 @@
       "properties": [
         {
           "name": "learnersroom:use",
-          "value": "loaded"
+          "value": "shipped"
         },
         {
           "name": "learnersroom:modified",
@@ -250,7 +238,7 @@
       "properties": [
         {
           "name": "learnersroom:use",
-          "value": "loaded"
+          "value": "shipped"
         },
         {
           "name": "learnersroom:modified",

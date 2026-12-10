@@ -31,10 +31,12 @@ const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':'one-of
     const live = JSON.parse(store.get('lr.cx.live') || 'null'); if(live && live.kind==='coding' && !I150_BY[live.ref]) store.set('lr.cx.live', 'null');
   }catch(e){}
 })();
-const IV_PYO = 'https://cdn.jsdelivr.net/npm/pyodide@0.29.5/';
+/* Pyodide is served from our own site (owner's choice, Phase 2 B4): the npm package pyodide@0.29.5's runtime files, byte
+   for byte (tools/sri.py checks every copy against npm). The worker is a blob, so it needs the full address. */
+const IV_PYO = new URL('assets/vendor/pyodide-0.29.5/', location.href).href;
 /* pyodide.js runs only if it matches the npm package pyodide@0.29.5 (LR-SEC-003, tools/sri.py). A worker cannot give
    importScripts an integrity value, so the worker fetches the file, checks its SHA-384 itself, and only then runs it.
-   Pyodide then loads its own WebAssembly and standard library from the same versioned folder; those are not checked here. */
+   Pyodide then loads its own WebAssembly and standard library from the same versioned folder on our site. */
 const IV_PYO_SRI = 'sha384-VR47TfKeAmT7vMej7bwOVg0tHTQLLGMSIpsXtFMCZG5OpKZSIXoSLtGY//qHcxc6';
 const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
 const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all

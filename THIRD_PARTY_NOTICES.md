@@ -33,8 +33,6 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Inside:** @electric-sql/pglite
 - **Obligations:** Keep the copyright notice and the licence's paragraphs with the copy we serve.
 
-## Downloaded by the browser from public CDNs (we do not host copies)
-
 ### Skulpt 1.2.0
 
 - **What it does:** Python in the browser. Runs and traces lesson code and Practice problems.
@@ -44,7 +42,7 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence text:** assets/licenses/skulpt-1.2.0.txt
 - **Licence text taken from:** LICENSE in the npm package skulpt@1.2.0
 - **Modified by us:** No. Our own Python modules in src/shims/ are given to it at run time; Skulpt itself is unchanged.
-- **Obligations:** Include the copyright and permission notice where the software is redistributed. We link to the public CDN copy; credited here.
+- **Obligations:** Include the copyright and permission notice where the software is redistributed. We serve unchanged copies of the npm files (since Phase 2); the licence text is served with them and credited here.
 
 ### JSBI 3.x (built into Skulpt 1.2.0, which declares ^3.1.4)
 
@@ -66,8 +64,8 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Copyright:** The Pyodide contributors (the MPL-2.0 licence file has no copyright line)
 - **Licence text:** assets/licenses/pyodide-0.29.5-MPL-2.0.txt
 - **Licence text taken from:** LICENSE at the 0.29.5 tag of github.com/pyodide/pyodide. The npm package pyodide@0.29.5 ships no licence file; its package.json says MPL-2.0.
-- **Modified by us:** No. We load the unmodified files from jsDelivr; our judge harness (src/judge/harness.py) is our own code run inside it.
-- **Obligations:** MPL-2.0 is file-level copyleft: if we ever changed and distributed Pyodide's own files, those files' source would have to be available under MPL-2.0. We do not modify or host them.
+- **Modified by us:** No. We serve unmodified copies of the npm package's runtime files from our own site (since Phase 2; tools/sri.py checks them byte for byte against npm); our judge harness (src/judge/harness.py) is our own code run inside it.
+- **Obligations:** MPL-2.0 is file-level copyleft. We distribute Pyodide's files unmodified, with the licence text and a pointer to their source (github.com/pyodide/pyodide and the npm package pyodide@0.29.5) on the credits page. If we ever changed one of its files, that file's source would have to be available under MPL-2.0.
 
 ### CPython 3.13.2 (inside Pyodide 0.29.5)
 
@@ -92,6 +90,8 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Modified by us:** No.
 - **Inside:** Pyodide
 - **Obligations:** Keep the notice where redistributed; credited here.
+
+## Downloaded by the browser from public CDNs (we do not host copies)
 
 ### Geist and Geist Mono Google Fonts v5
 

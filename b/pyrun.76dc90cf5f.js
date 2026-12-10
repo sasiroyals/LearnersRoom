@@ -1,8 +1,9 @@
 "use strict";
 /* 04-tracer.js: Python runner: loads Skulpt, rewrites unsupported syntax, and records a snapshot of every line (frames, objects, output). */
-const SK_URLS = ['https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js','https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js'];
+/* Skulpt is served from our own site (owner's choice, Phase 2 B4): the exact files of the npm package skulpt@1.2.0 */
+const SK_URLS = ['assets/vendor/skulpt-1.2.0/skulpt.min.js','assets/vendor/skulpt-1.2.0/skulpt-stdlib.js'];
 /* Subresource Integrity (LR-SEC-003): the browser runs these files only if they are byte for byte the ones in the npm
-   package skulpt@1.2.0 (tools/sri.py computes and checks these; CI compares them with what jsDelivr serves) */
+   package skulpt@1.2.0 (tools/sri.py computes and checks these; CI compares the copies in assets/vendor with npm) */
 const SK_SRI = ['sha384-xKdsXwmsmIOznHB5nMknv/xlle/iCeNcEabalNUx5oSJIBHdxM1Qfnb50Y/w1zRU', 'sha384-b3ccRbwiT8uaTe6Waa6GHLF96Yp3wDxTEVKf885pMqeZUqj4hG2zY3rwMD7WmX1g'];
 const EXAMPLES = {
   py: [

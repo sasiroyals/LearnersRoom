@@ -186,11 +186,11 @@ Resources:
   # mode with no report address (nothing is collected; violations show only in the visitor's own console).
   # Enforcing it needs the owner's approval after a week of clean reports. What the policy allows and why:
   #   script-src: the shell's code and track bundles (self, with SRI), the two small boot scripts in index.html by
-  #     hash (tests/test_headers.py keeps these in step with the build), Skulpt and Pyodide from jsDelivr (SRI),
-  #     blob: for the Python worker, 'wasm-unsafe-eval' for Pyodide and PGlite, and 'unsafe-eval' ONLY because
+  #     hash (tests/test_headers.py keeps these in step with the build), Skulpt and Pyodide from assets/vendor (our
+  #     own copies of the npm files, owner's choice; SRI / hash-checked), blob: for the Python worker, 'wasm-unsafe-eval' for Pyodide and PGlite, and 'unsafe-eval' ONLY because
   #     Skulpt turns learners' Python into JavaScript at run time (isolating Skulpt in a worker would drop it).
   #   style-src 'unsafe-inline': screens set about 180 style="" attributes (positions and colours of simulations).
-  #   connect-src: the site, jsDelivr (Pyodide's files) and the accounts API when it is switched on.
+  #   connect-src: the site and the accounts API when it is switched on. No third-party host at all.
   SiteHeaders:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
@@ -211,8 +211,8 @@ Resources:
               Override: true
               Value: !If
                 - HasAccountsApi
-                - !Sub "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-jsmhwyj0NjqsDdw3MoEN3rsQwPceqesZmWuXMs+xniM=' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://cdn.jsdelivr.net https://${AccountsApiDomain}"
-                - "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-jsmhwyj0NjqsDdw3MoEN3rsQwPceqesZmWuXMs+xniM=' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://cdn.jsdelivr.net"
+                - !Sub "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-jsmhwyj0NjqsDdw3MoEN3rsQwPceqesZmWuXMs+xniM=' blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://${AccountsApiDomain}"
+                - "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-jsmhwyj0NjqsDdw3MoEN3rsQwPceqesZmWuXMs+xniM=' blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self'"
             - Header: Permissions-Policy
               Override: true
               Value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"

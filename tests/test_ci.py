@@ -64,7 +64,7 @@ def test_playwright_is_past_the_advisory():
 
 def test_browser_job_has_the_runner_files_that_suites_tamper_with():
     """check_sri.cjs serves changed copies of Skulpt and pyodide.js, so it needs the real files on disk. In CI they come
-    from npm (the same packages jsDelivr serves); without them the suite stops before testing anything."""
+    from npm (the packages assets/vendor copies)."""
     job = CHECKS[CHECKS.index("\n  browser:"):CHECKS.index("\n  ml-oracles:")]
     assert "npm pack skulpt@1.2.0 pyodide@0.29.5" in job
     for name in ("SKULPT_DIR", "PYODIDE_DIR"):
