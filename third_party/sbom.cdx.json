@@ -380,6 +380,37 @@
     },
     {
       "type": "library",
+      "bom-ref": "lighthouse@13.7.0",
+      "name": "lighthouse",
+      "version": "13.7.0",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright Google LLC",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/GoogleChrome/lighthouse"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "build"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No."
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "mingo@7.2.8",
       "name": "mingo",
       "version": "7.2.8",

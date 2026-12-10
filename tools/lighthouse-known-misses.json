@@ -1,0 +1,4 @@
+{
+ "note": "Lighthouse budgets the site does not meet yet (tools/lighthouse_budget.cjs). Each entry: 'preset | page | check' -> the finding it belongs to and the measured median. Remove an entry when it is met; the CI job fails until it is removed. Budgets are never changed here.",
+ "misses": {}
+}

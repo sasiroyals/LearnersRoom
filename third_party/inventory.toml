@@ -170,6 +170,18 @@ copyright = "Copyright (c) 2015 - 2026 Deque Systems, Inc."
 modified = "No."
 
 [[dep]]
+name = "lighthouse"
+version = "13.7.0"
+use = "build"
+what = "CI only: measures Home, a lesson and an Important 150 problem against the Phase 2 speed budgets (tools/lighthouse_budget.cjs). Not shipped in the site."
+declared_in = "package.json"
+source = "https://github.com/GoogleChrome/lighthouse"
+licence = "Apache-2.0"
+licence_from = "LICENSE in the npm package lighthouse@13.7.0"
+copyright = "Copyright Google LLC"
+modified = "No."
+
+[[dep]]
 name = "mingo"
 version = "7.2.8"
 use = "build"

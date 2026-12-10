@@ -137,6 +137,15 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence text taken from:** LICENSE in the npm package axe-core@4.14.1
 - **Modified by us:** No.
 
+### lighthouse 13.7.0
+
+- **What it does:** CI only: measures Home, a lesson and an Important 150 problem against the Phase 2 speed budgets (tools/lighthouse_budget.cjs). Not shipped in the site.
+- **Source:** https://github.com/GoogleChrome/lighthouse
+- **Licence:** Apache-2.0
+- **Copyright:** Copyright Google LLC
+- **Licence text taken from:** LICENSE in the npm package lighthouse@13.7.0
+- **Modified by us:** No.
+
 ### mingo 7.2.8
 
 - **What it does:** Test oracle only: an independent MongoDB query implementation the NoSQL document engine is compared with (tests/nosql/doc.test.cjs). Not shipped in the site.
