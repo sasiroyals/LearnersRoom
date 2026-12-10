@@ -44,10 +44,11 @@ def test_the_sign_in_route_is_never_cached_and_passes_cookies():
     assert "POST" in b["AllowedMethods"]
 
 
-def test_edge_locations_stay_as_today_until_the_owner_chooses_all():
-    """Phase 2 B8: all edge locations is a parameter, so the owner's choice is one value at the next stack update."""
+def test_edge_locations_default_to_all_as_the_owner_chose():
+    """Phase 2 B8: the edge set is a parameter; the owner chose all edges, PriceClass_200 stays allowed as the way back."""
     p = DOC["Parameters"]["EdgeLocations"]
-    assert p["Default"] == "PriceClass_200" and set(p["AllowedValues"]) == {"PriceClass_200", "PriceClass_All"}
+    assert p["Default"] == "PriceClass_All"  # owner chose all edges (2026-12-10)
+    assert set(p["AllowedValues"]) == {"PriceClass_200", "PriceClass_All"}
     assert DIST["PriceClass"] == {"Ref": "EdgeLocations"}
 
 

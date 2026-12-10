@@ -8,7 +8,7 @@ free tiers that renew every month. Read with `docs/phase2/edge-and-cache.md` (ed
 ## 1. What runs today (verified in the repository)
 
 ```
- learner's browser ──HTTPS──► CloudFront (learners-room.com, PriceClass_200, CloudFront Function: www/old-address
+ learner's browser ──HTTPS──► CloudFront (learners-room.com, PriceClass_200 today, CloudFront Function: www/old-address
    │  Python runs here        │   moves + Brotli/gzip choice, SiteHeaders policy, optional WAF)
    │  (Skulpt, Pyodide),      ▼
    │  SQL (PGlite), Tony,   S3 site bucket (private, Origin Access Control, versioned)       us-east-1
@@ -42,8 +42,8 @@ Facts checked in `infra/aws/learnersroom-hosting.yaml` and `infra/cdk/learnersro
 
 - A deploy that changes one track changes one bundle name and the manifest; every other bundle stays cached.
 - Old bundles stay 30 days and for the last 3 deploys (owner's choice), so open tabs keep working.
-- The price class is a parameter (`EdgeLocations`), default unchanged. Whether to serve from all edges is an open
-  owner card.
+- The price class is a parameter (`EdgeLocations`). The owner chose all edges, so its default is `PriceClass_All`
+  from the next stack update.
 
 ## 3. Future multi-region (a design, not a plan to build)
 

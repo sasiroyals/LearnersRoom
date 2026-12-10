@@ -61,11 +61,11 @@ Parameters:
       needs the owner's yes and a privacy notice that covers them (docs/phase2/monitoring.md). Storage costs cents.
   EdgeLocations:
     Type: String
-    Default: PriceClass_200
+    Default: PriceClass_All
     AllowedValues: [PriceClass_200, PriceClass_All]
     Description: >
-      Which CloudFront edge locations serve the site (Phase 2 B8, owner decision; docs/phase2/edge-and-cache.md).
-      PriceClass_200 (today) leaves out South America and Australia/New Zealand, whose visitors are then served from
+      Which CloudFront edge locations serve the site (Phase 2 B8; the owner chose all edges on 2026-12-10, see
+      docs/phase2/edge-and-cache.md). PriceClass_200 (before Phase 2) leaves out South America and Australia/New Zealand, whose visitors are then served from
       farther edges. PriceClass_All adds them; at December 2026 list prices those regions cost 0.110 and 0.114 US
       dollars per GB after the monthly free terabyte, against 0.085 for North America and Europe.
   CreateGitHubOidcProvider:
@@ -173,7 +173,7 @@ Resources:
             Prefix: cdn/
             IncludeCookies: false
           - !Ref AWS::NoValue
-        PriceClass: !Ref EdgeLocations   # PriceClass_200: North America, Europe, Asia incl. India, Middle East, Africa
+        PriceClass: !Ref EdgeLocations   # PriceClass_All: every edge, South America and Australia/New Zealand included
         Aliases: !If
           - HasDomain
           - [!Ref DomainName, !Sub "www.${DomainName}"]

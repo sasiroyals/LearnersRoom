@@ -1,8 +1,9 @@
 # Edge locations and caching (Phase 2 B8)
 
-Status: prepared in `infra/aws/learnersroom-hosting.yaml`. Nothing changes until the owner updates the hosting
-stack. The edge set is a parameter, `EdgeLocations`, whose default stays `PriceClass_200` (today). Choosing all edge
-locations means passing `EdgeLocations=PriceClass_All` once at the next stack update.
+Status: the owner chose **all edge locations** (decision card, 2026-12-10). The edge set is a parameter,
+`EdgeLocations`, in `infra/aws/learnersroom-hosting.yaml`; its default is now `PriceClass_All`. Nothing changes on the
+live site until the owner updates the hosting stack with this template (infra/aws/README.md); `PriceClass_200` stays
+allowed as the way back.
 
 ## Caching (the B1 plan, now in place)
 
@@ -69,6 +70,6 @@ know is real-visitor timings by country (B5, prepared and switched off) before a
 
 ## Recommendation
 
-Choose `PriceClass_All` when the site starts inviting learners from Australia, New Zealand or South America. Until
-real-visitor data exists, the cost is nil at today's traffic, so switching now is also reasonable. This is the owner's
-decision (a card in the thread); the template is ready either way.
+Recommended and chosen: `PriceClass_All`. At today's traffic the cost is nil (inside the free terabyte), and
+learners in Australia, New Zealand and South America get a nearby edge. Real-visitor timings by country (B5, off)
+would show the gain once monitoring is approved.
