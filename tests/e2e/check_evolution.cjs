@@ -15,12 +15,11 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 (async () => {
   const browser = await chromium.launch();
   const bad = [], errors = [], outside = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await ctx.route(/cdn\.jsdelivr\.net/, r => r.abort());
   const page = await ctx.newPage();

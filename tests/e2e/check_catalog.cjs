@@ -8,7 +8,6 @@ const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 let fails = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
 
@@ -16,7 +15,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
-  await ctx.route('http://lr.test/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto('http://lr.test/');

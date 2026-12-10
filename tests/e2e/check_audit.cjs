@@ -16,11 +16,10 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 
 async function context(browser, viewport) {
   const ctx = await browser.newContext({ viewport });
-  await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await ctx.route(/cdn\.jsdelivr\.net/, r => r.abort());
   return ctx;

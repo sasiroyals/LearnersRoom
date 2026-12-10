@@ -164,7 +164,12 @@ function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').rep
 function sdProb(){ return sdStore()[sd.id]; }
 function sdStop(){ if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
 
-function renderDesign(){ const r = designDraw(); lrEmit('render:design'); return r; }
+/* an open concept or problem needs its lesson content (build.py HEAVY): fetch that bundle first */
+function sdNeeds(){ const r = sd.view==='prob' && sd.id && (SD_CONCEPTS[sd.id] || SD_PROBLEMS[sd.id]); return r && r._b && !lrHas(r._b) ? r._b : null; }
+function renderDesign(){
+  const b = sdNeeds(); if(b) return lrWith(b, ()=>{ if(mode==='design') renderDesign(); });
+  const r = designDraw(); lrEmit('render:design'); return r;
+}
 function designDraw(){
   sdStop();
   if(sd.deck==='ai' && sd.view==='evo') sd.view = 'list';   /* the evolution track belongs to System Design */
@@ -219,7 +224,7 @@ function sdConceptList(){
       const cs = D.cc.filter(c=>c.stage===st.id); if(!cs.length) return '';
       return `<div class="sd-stage-h"><span class="sd-stage-n">${si+1}</span><div><h2>${esc(st.title)}</h2><p>${esc(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
         const C = SD_CONCEPTS[c.id], num = D.cc.indexOf(c)+1, kind = C && C.icon || (C && C.node && C.node[1] ? C.node[1].kind : 'service');
-        return `<li><button class="pset-row sd-row sd-crow" data-sd="${c.id}" ${C?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="sd-cico k-${esc(kind)}" aria-hidden="true">${C ? sdIcon(kind) : ''}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${C?'':'soon'}">${C ? `${C.sim.length} chapters` : 'Soon'}</span></button></li>`;
+        return `<li><button class="pset-row sd-row sd-crow" data-sd="${c.id}" ${C?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="sd-cico k-${esc(kind)}" aria-hidden="true">${C ? sdIcon(kind) : ''}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${C?'':'soon'}">${C ? `${C.chapters} chapters` : 'Soon'}</span></button></li>`;
       }).join('') + `</ul></div>`;
     }).join('');
 }
@@ -232,7 +237,7 @@ function sdOpenNow(id, sim=0, cat){
   sd.view = 'prob'; sd.id = id; sd.sim = sim; arReset(); sdTopics(false);
   if(typeof OPS!=='undefined' && OPS[id]) sd.mode = 'op'; else if(sd.mode==='op') sd.mode = 'watch'; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
   store.set('lr.sd.last', id); lrMark('sd', id);
-  renderDesign();
+  if(mode!=='design'){ sdDeckNext = sd.deck; setMode('design'); } else renderDesign();   /* opening one from anywhere shows the page */
   const s = $('#sd'); if(s) s.scrollTop = 0;
 }
 
@@ -891,11 +896,14 @@ function sdTrades(list){
 /* what to finish first (`needs`) and the Databases lessons that go deeper (`deeper`), from concepts/catalog.toml */
 function sdDeeper(ref){
   const [k, id] = ref.split('/');
-  if(k==='sql' && typeof SQL_CONCEPTS!=='undefined' && SQL_CONCEPTS[id]) return {t:SQL_CONCEPTS[id].title, track:'SQL', go:()=> sqOpen(id)};
-  if(k==='nosql' && typeof NQ_LES!=='undefined' && NQ_LES[id]) return {t:NQ_LES[id].title, track:'NoSQL', go:()=> nqOpen(id)};
+  /* titles from LR_META (07d-meta.js), so the links show before those tracks have loaded; opening one fetches it */
+  const t = LR_META.titles[k] && LR_META.titles[k][id];
+  if(!t) return null;
+  if(k==='sql') return {t, track:'SQL', go:()=> sqOpen(id)};
+  if(k==='nosql') return {t, track:'NoSQL', go:()=> nqOpen(id)};
   /* `inside` (AI concepts): the LLM and ML lessons that show the mechanism inside one model */
-  if(k==='llm' && typeof LM_LES!=='undefined' && LM_LES[id]) return {t:LM_LES[id].title, track:'LLMs', go:()=> lmOpen(id)};
-  if(k==='ml' && typeof ML_LES!=='undefined' && ML_LES[id]) return {t:ML_LES[id].title, track:'Machine Learning', go:()=> mlOpen(id)};
+  if(k==='llm') return {t, track:'LLMs', go:()=> lmOpen(id)};
+  if(k==='ml') return {t, track:'Machine Learning', go:()=> mlOpen(id)};
   return null;
 }
 function sdLinks(id){

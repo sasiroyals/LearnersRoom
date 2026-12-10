@@ -10,15 +10,14 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
-  const browser = await chromium.launch();
+    const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.route(/cdn\.jsdelivr\.net/, r => r.abort());
   /* served from a real origin so localStorage works and progress can be checked */
-  await page.route('https://learnersroom.test/', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(page, 'https://learnersroom.test');
   await page.goto('https://learnersroom.test/#/build');
   await page.waitForSelector('#bd-rig svg');
   const bad = [];

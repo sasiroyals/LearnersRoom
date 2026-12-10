@@ -1,9 +1,8 @@
 /* 02-alias-lesson.js: The hand-built lesson: scene drawing, animation, explanation panel, code views and view tabs. */
 /* ---------------- state ---------------- */
-let lang = store.get('cs.lang');
 let step = 0;
 const answers = {};
-let running = [], paused = false, timers = [], logOpen = false;
+let logOpen = false;
 let viewIdx = 0;
 
 /* ---------------- scene rendering ---------------- */
@@ -82,7 +81,6 @@ function renderOverlay(s){
 }
 
 /* ---------------- animation ---------------- */
-function stopAnims(){ running.forEach(a=>{ try{a.cancel();}catch(e){} }); running=[]; timers.forEach(clearTimeout); timers=[]; document.querySelectorAll('.chip-fly').forEach(n=>n.remove()); }
 function anim(el, frames, opt){
   if(!el || !el.animate) return null;
   const o = Object.assign({fill:'backwards', easing:'cubic-bezier(.3,.7,.2,1)'}, opt);
@@ -182,20 +180,6 @@ function renderExplain(){
   ex.querySelectorAll('.opt').forEach(b=> b.onclick = ()=>{ answers[step] = +b.dataset.opt; renderExplain(); const n=$('#b-next'); if(n && !n.disabled) n.focus(); });
 }
 
-/* ---------------- code + views ---------------- */
-/* Syntax colours in one pass, so a colour added for one token can never be matched again by the next rule. */
-const HL_RE = /(#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(import|from|public|class|static|void|new|print|return|def|for|while|in|if|elif|else|and|or|not|True|False|None|try|except|finally|with|as|lambda|yield|pass|break|continue|raise|global|nonlocal|is)\b|\b(\d+(?:\.\d+)?)\b/g;
-function hl(src){
-  let out = '', last = 0, m;
-  HL_RE.lastIndex = 0;
-  while((m = HL_RE.exec(src))){
-    out += esc(src.slice(last, m.index));
-    const cls = m[1] ? 'tok-com' : m[2] ? 'tok-str' : m[3] ? 'tok-kw' : 'tok-num';
-    out += `<span class="${cls}">${esc(m[0])}</span>`;
-    last = HL_RE.lastIndex;
-  }
-  return out + esc(src.slice(last));
-}
 function displayLine(core){ return L[lang].wrapBefore.length + core + 1; }
 function renderCode(){
   const st = STEPS[step], C = L[lang];

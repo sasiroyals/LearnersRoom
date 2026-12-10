@@ -23,23 +23,6 @@ const IV_STEP_NAMES = {
   java: {q:'Questions', follow:'Questions', done:'Wrap-up'},
 };
 
-/* ---------- matching what the candidate said ---------- */
-const ivToks = s => { const t = new Set(tkTokens(String(s || ''))); tkExpand(s).forEach(x=> tkTokens(x).forEach(w=> t.add(w))); return t; };
-const ivKey = s => [...new Set(tkTokens(String(s || '')).filter(w=> w.length > 3 && !/^\d+$/.test(w)))];
-/* a point counts as covered when enough of its key terms appear */
-function ivCovers(T, point, raw){
-  const k = ivKey(point);
-  if(!k.length){
-    /* a point that is mostly code, like "@d is f = d(f)": its code pieces must all appear in what was said */
-    const bits = String(point).toLowerCase().split(/\s+/).filter(w=> w.length > 1 && /[^a-z]/.test(w));
-    const r = String(raw || '').toLowerCase();
-    if(!r) return false;
-    return bits.length ? bits.every(b=> r.includes(b)) : r.replace(/\s+/g, '').includes(String(point).toLowerCase().replace(/\s+/g, ''));
-  }
-  const need = Math.min(3, Math.max(1, Math.ceil(k.length * 0.4)));
-  return k.filter(w=> T.has(w)).length >= need;
-}
-const ivWords = s => (String(s || '').match(/[A-Za-z0-9']+/g) || []).length;
 /* One answer to one bank question, judged on what it says (audit LR-FUNC-003). Words the candidate only read back
    from the question (or the follow-up) earn nothing: a point needs at least one term of its own that the question did
    not supply. An answer that
@@ -344,7 +327,8 @@ function ivTradeQ(L){
   return `Now a trade-off. For ${t.choice.toLowerCase()}: would you pick ${a} or ${b} here, and why?`;
 }
 /* the concepts a design problem leans on: the concept lessons that list it as related */
-function ivSdConcepts(pid){ return Object.values(SD_CONCEPTS).filter(c=> ((c.learn || {}).related || []).includes(pid)).map(c=> c.id); }
+/* the concepts whose lesson lists this problem as related (build.py LR_META.sdrel: needs no concept lesson fetched) */
+function ivSdConcepts(pid){ return (LR_META.sdrel[pid] || []).slice(); }
 /* the concept round: one bank question about a concept this design uses, near the problem's level, not asked in a
    recent interview when another is left. Falls back to questions that point at the problem itself, then to any. */
 function ivConceptQ(L){
@@ -374,7 +358,8 @@ function ivProbe(q, cov, T){
 }
 
 /* ---------- the room ---------- */
-function cxIvStart(){
+function cxIvStart(){ lrWith(['mock', ...(IV_NEEDS[cx.ivSetup.kind] || [])], cxIvStartNow); }
+function cxIvStartNow(){
   const S = cx.ivSetup, pick = ivChoose(S);
   if(!pick){ toast('Nothing matches those choices. Try another level or topic.'); return; }
   const L = {id:'iv' + Date.now().toString(36), v:2, kind:S.kind, mins:S.mins, level:S.kind==='coding' || S.kind==='system' ? pick.level : S.level, lang:S.lang, t0:Date.now(), msgs:[], code:'', runs:[], ev:{}};

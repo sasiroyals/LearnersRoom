@@ -4683,7 +4683,7 @@ body[data-mode="coach"] .top .tabs{display:none}
 .ch-daily-b.ok{background:var(--good-soft)}
 .ch-daily-b p{margin:0;max-width:90ch}.ch-daily-b b{color:var(--ink)}
 .ch-daily-b .tnum{font-size:12.5px;color:var(--muted);white-space:nowrap}
-/* ---------- DSA scene pieces (src/js/26d-dsa-scenes.js) ---------- */
+/* ---------- DSA scene pieces (src/js/20k-scenes.js) ---------- */
 .al-canvas{position:relative}
 .sc-token{position:absolute;z-index:5;pointer-events:none;display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 9px;border-radius:999px;background:var(--ref);color:#fff;font:600 13px var(--f-mono);box-shadow:0 6px 14px color-mix(in srgb,var(--ref) 30%,transparent);white-space:nowrap}
 .sc-token.out{background:var(--surface);color:var(--muted);border:1.5px dashed var(--line-2);box-shadow:none}
@@ -5018,3 +5018,16 @@ body[data-mode="practice"][data-prview="hub"] .top .tabs{display:none}
   .ty-ed{min-height:180px;max-height:40vh}
 }
 @media (prefers-reduced-motion: reduce){.tryit{transition:none;transform:none}}
+
+/* ---------- fetching a part of the site (src/js/00c-loader.js, Phase 2 B2) ----------
+   A thin bar runs along the top while a track's bundle is on its way; the page underneath stays as it was. If the
+   fetch fails, a panel says so and offers "Try again" (progress is never touched). */
+body.lr-fetching::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;z-index:60;pointer-events:none;
+  background:linear-gradient(90deg,transparent 0,var(--ink) 40%,transparent 80%) 0 0/40% 100% no-repeat;animation:lr-fetch 1.1s linear infinite}
+@keyframes lr-fetch{from{background-position:-40% 0}to{background-position:140% 0}}
+@media (prefers-reduced-motion:reduce){body.lr-fetching::before{animation:none;background:var(--ink);opacity:.5}}
+body.lr-fetching{cursor:progress}
+.lr-retry{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:61;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;
+  max-width:min(560px,calc(100% - 32px));padding:14px 16px;border-radius:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line-2);box-shadow:var(--shadow-lg,0 12px 32px rgba(0,0,0,.18))}
+.lr-retry b{flex:1 1 100%;font-weight:600}
+.lr-retry span{flex:1 1 220px;color:var(--ink-2)}

@@ -7,8 +7,6 @@
 const OP_BEATS = [['problem','The problem'],['observe','Observe'],['experiment','Experiment'],['concept','The concept'],['why','Why it works'],['challenge','Challenge'],['test','Test yourself'],['takeaway','Takeaway']];
 const OPS = {};
 const op = { id:null, L:null, S:null, beat:0, timer:0, R:null, hist:[], held:0, quiz:{}, layoutKey:'' };
-const opKey = id=> 'lr.op.' + id;
-function opSaved(id){ try{ return JSON.parse(store.get(opKey(id)) || '{}'); }catch(e){ return {}; } }
 function opSave(patch){ const s = Object.assign(opSaved(op.id), patch); store.set(opKey(op.id), JSON.stringify(s)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
 function opStop(){ if(op.timer){ clearInterval(op.timer); op.timer = 0; } if(op.R){ Rig.stop(op.R); op.R = null; } }
 function opHas(id){ return !!OPS[id]; }

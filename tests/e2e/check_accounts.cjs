@@ -18,7 +18,6 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 const PORT = 8000 + Math.floor(Math.random() * 900);
 const B = `http://127.0.0.1:${PORT}`;
 const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test', session: '/api/v1/session' };
@@ -41,7 +40,7 @@ async function relayTo(r) {
 }
 async function context(browser, accounts = true) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 } });
-  await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   await ctx.route('https://lr.test/config/accounts.json', r => accounts
     ? r.fulfill({ body: JSON.stringify(CFG), contentType: 'application/json' })
     : r.fulfill({ status: 403, body: '<Error>AccessDenied</Error>', contentType: 'application/xml' }));
@@ -183,7 +182,7 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
     {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 } });
       let on = false;
-      await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+      await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
       await ctx.route('https://lr.test/config/accounts.json', r => on ? r.fulfill({ body: JSON.stringify(CFG), contentType: 'application/json' }) : r.fulfill({ status: 403, body: 'no' }));
       await ctx.route('https://auth.lr.test/**', relayTo); await ctx.route('https://api.lr.test/**', relayTo); await ctx.route('https://lr.test/api/**', relayTo);
       await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
@@ -205,7 +204,7 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
       {
         const F = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'd0f4f8b-storage', 'google-email.json'), 'utf8')).localStorage;
         const c2 = await browser.newContext({ viewport: { width: 1440, height: 860 } });
-        await c2.route('https://lr.test/**', r => new URL(r.request().url()).pathname === '/seed' ? r.fulfill({ body: '<!doctype html>', contentType: 'text/html' }) : r.fulfill({ body: html, contentType: 'text/html' }));
+        await c2.route('https://lr.test/**', r => new URL(r.request().url()).pathname === '/seed' ? r.fulfill({ body: '<!doctype html>', contentType: 'text/html' }) : require('./lib/site.cjs').fulfillSite(r));
         await c2.route('https://lr.test/config/accounts.json', r => r.fulfill({ body: JSON.stringify(CFG), contentType: 'application/json' }));
         await c2.route('https://auth.lr.test/**', relayTo); await c2.route('https://api.lr.test/**', relayTo); await c2.route('https://lr.test/api/**', relayTo);
         await c2.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());

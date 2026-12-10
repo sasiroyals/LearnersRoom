@@ -135,7 +135,11 @@ def test_every_listed_concept_is_written():
 def test_free_preview_is_pinned_by_id():
     """The free System Design concepts are chosen by id, so reordering the curriculum cannot change access."""
     assert {c["id"] for c in CAT["concept"] if c.get("free")} == {"request-lifecycle", "dns", "http-apis", "latency"}
-    assert "c.free" in (ROOT / "src" / "js" / "07b-access.js").read_text()
+    # the site reads the free list build.py works out by id (Phase 2: the shell answers before System Design loads)
+    assert "LR_META.free[kind].includes(id)" in (ROOT / "src" / "js" / "07b-access.js").read_text()
+    import build
+    meta = build.meta_js(build.parts())
+    assert all(f'"{i}"' in meta.split('"free":', 1)[1] for i in ("request-lifecycle", "dns", "http-apis", "latency", "url-shortener"))
 
 
 def test_prerequisites_come_first():

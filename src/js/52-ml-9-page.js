@@ -338,8 +338,8 @@ function mlKb(){
   });
   return out;
 }
-lrTrack({id:'ml-course', area:'ml', page:'learnml', title:'Machine Learning',
-  blurb:'The maths you need, then models that learn: every lesson trains or calculates for real in your browser.', order:1,
+/* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
+lrTrack({id:'ml-course',
   stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [ML_INTERVIEW.length, 'interview questions'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
   progress:()=>{ const c = mlCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },

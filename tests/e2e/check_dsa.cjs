@@ -12,14 +12,13 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.route('https://cdn.jsdelivr.net/**', r => r.abort());
-  await page.setContent(html, { waitUntil: 'domcontentloaded' });
+  await require('./lib/site.cjs').openSite(page);
   const R = await page.evaluate(() => {
     const X = window.LR_ALGO, bad = [], cases = [];
     const same = (a, b) => { const k = new Set([...Object.keys(a), ...Object.keys(b)]); return [...k].every(x => (a[x] || 0) === (b[x] || 0)); };

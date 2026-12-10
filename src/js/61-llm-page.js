@@ -211,8 +211,8 @@ PAGES.llms = {
     LM.lessons.forEach(L=> add(L.title, 'LLM lesson · ' + lmTrackOf(L.id).title, ()=> lmOpen(L.id)));
   },
 };
-lrTrack({id:'llm-how', area:'llm', page:'llms', title:'How LLMs Work',
-  blurb:'Tokens, embeddings, attention and next-word prediction, computed live on a tiny transformer you can open up.', order:1,
+/* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
+lrTrack({id:'llm-how',
   stats:()=> [[LM.lessons.length, 'lessons'], [LM.tracks.length, LM.tracks.length===1 ? 'track' : 'tracks']],
   progress:()=>{ const c = lmCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = lmCounts(); return c.done / Math.max(1, c.all); },

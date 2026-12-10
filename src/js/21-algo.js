@@ -20,24 +20,7 @@ const pyDict = m => '{' + [...m].map(([k, v])=> `${k}: ${v}`).join(', ') + '}';
 const alRint = (n, lo, hi)=> Array.from({length:n}, ()=> lo + Math.floor(Math.random()*(hi - lo + 1)));
 const alSortedUniq = (n, lo, hi)=>{ const s = new Set(); while(s.size < n) s.add(lo + Math.floor(Math.random()*(hi - lo + 1))); return [...s].sort((a,b)=>a-b); };
 
-/* ---------- pictures ---------- */
-function alCells(a, o={}){
-  const cls = Object.assign({}, o.cls || {}), ptr = o.ptr || {}, f = o.fmt || String;
-  /* a run of window cells gets a start and an end, so the stage can draw one frame around the whole window */
-  const inWin = i => /(^| )win( |$)/.test(cls[i] || '');
-  a.forEach((_, i)=>{ if(inWin(i)){ if(!inWin(i - 1)) alAdd(cls, i, 'ws'); if(!inWin(i + 1)) alAdd(cls, i, 'we'); } });
-  return `<div class="al-cells${o.small ? ' sm' : ''}" style="--n:${a.length}" role="img" aria-label="${esc(o.label || 'List: ' + a.map(f).join(', '))}">` + a.map((v, i)=>
-    `<div class="al-cell ${cls[i] || ''}"${o.keys ? ` data-k="${o.keys[i]}"` : ''}><span class="al-v">${esc(f(v))}</span><span class="al-i">${o.noIdx ? '' : i}</span><span class="al-p">${(ptr[i] || []).map(p=>`<i>${esc(p)}</i>`).join('')}</span></div>`).join('') + `</div>`;
-}
-const alAdd = (o, i, c)=>{ o[i] = o[i] ? o[i] + ' ' + c : c; };
-const alPtr = (o, i, p)=>{ (o[i] = o[i] || []).push(p); };
-function alTreeSvg(nodes, edges, st, o={}){
-  /* nodes: [{id, x, y, t, sub}], edges: [[a, b, cls]], st: {id: class} */
-  const W = o.w, H = o.h, by = {}; nodes.forEach(n=> by[n.id] = n);
-  return `<svg class="al-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || '')}" style="max-width:${o.max || W}px">` +
-    edges.map(([a, b, c])=> `<line class="al-e ${c || ''}" x1="${by[a].x}" y1="${by[a].y}" x2="${by[b].x}" y2="${by[b].y}"/>`).join('') +
-    nodes.map(n=> `<g class="al-n ${st[n.id] || ''}" transform="translate(${n.x} ${n.y})"${o.fx ? ` data-fx="${esc(o.fx + n.id)}"` : ''}><circle class="al-nd" cy="3" r="${o.r || 17}"/><circle r="${o.r || 17}"/><text dy="4">${esc(n.t)}</text>${n.sub!=null && n.sub!=='' ? `<text class="al-sub" dy="${(o.r || 17) + 15}">${esc(n.sub)}</text>` : ''}</g>`).join('') + `</svg>`;
-}
+/* the pictures (alCells, alTreeSvg) are in 20k-scenes.js: other tracks' scenes draw them too */
 
 /* ---------- the visualizers ---------- */
 const ALGOS = [];

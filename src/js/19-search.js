@@ -12,11 +12,12 @@ function sxIndex(){
   page('Practice', 'Problems with real tests', ()=> setMode('practice'));
   page('System Design', 'Concepts and interview problems', ()=> setMode('design'));
   if(typeof PAGES!=='undefined') Object.values(PAGES).forEach(p=>{ if(p.search) p.search(page); });
-  ['py','java'].forEach(lg=> COURSE[lg].forEach(c=> c.lessons.forEach(l=>
-    I.push({g:'Lessons', t: l.name || l.title, s:`${coLangName(lg)} · ${c.title}`, k: lg==='py' ? '.py' : '.java', words: (l.title||'') + ' ' + c.title, go: ()=> coOpen(l.id)}))));
-  Object.values(PROBLEMS).flat().forEach(p=> I.push({g:'Practice problems', t:p.title, s:`${p.level} · ${probLessonTitle(p.review)}`, k:p.level, words:p.story||'', go: ()=> openProblem(p.id)}));
-  Object.values(SD_CONCEPTS).forEach(c=> I.push({g:'System Design concepts', t:c.title, s:c.lede ? c.lede.slice(0, 90) : 'Concept', words:(c.focus||'') + ' ' + (c.lede||''), go: ()=>{ setMode('design'); sdOpen(c.id); }}));
-  Object.values(SD_PROBLEMS).forEach(p=> I.push({g:'System Design problems', t:p.title, s:'Design problem', words:(p.focus||'') + ' ' + (p.lede||''), go: ()=>{ setMode('design'); sdOpen(p.id); }}));
+  /* lessons, problems and System Design come from LR_META (07d-meta.js), so they are found before their track loads */
+  ['py','java'].forEach(lg=> metaLessons(lg).forEach(l=>
+    I.push({g:'Lessons', t: l.name || l.title, s:`${coLangName(lg)} · ${l.c.title}`, k: lg==='py' ? '.py' : '.java', words: (l.title||'') + ' ' + l.c.title, go: ()=> coOpen(l.id)})));
+  LR_META.pyprob.forEach(([id, title, level, review, story])=> I.push({g:'Practice problems', t:title, s:`${level} · ${review}`, k:level, words:story, go: ()=> openProblem(id)}));
+  Object.entries(LR_META.sd.concepts).forEach(([id, t])=> I.push({g:'System Design concepts', t, s:'Concept', words:LR_META.sd.focus[id] || '', go: ()=> sdOpen(id)}));
+  Object.entries(LR_META.sd.problems).forEach(([id, t])=> I.push({g:'System Design problems', t, s:'Design problem', words:LR_META.sd.focus[id] || '', go: ()=> sdOpen(id)}));
   I.forEach(x=> x.hay = (x.t + ' ' + (x.s||'') + ' ' + (x.words||'')).toLowerCase());
   return sx.index = I;
 }
@@ -54,8 +55,15 @@ function sxRender(){
 }
 function sxSel(){ document.querySelectorAll('#sx-list .sx-it').forEach(b=> b.setAttribute('aria-selected', +b.dataset.i===sx.sel)); const el = $('#sx-o'+sx.sel); if(el) el.scrollIntoView({block:'nearest'}); $('#sx-q').setAttribute('aria-activedescendant', 'sx-o' + sx.sel); }
 function sxGo(i){ const x = sx.items[i]; if(!x) return; sxClose(false); x.go(); }
+/* each page adds its own entries (PAGES[...].search) once its bundle is here: opening search fetches the bundles not
+   loaded yet in the background, and the results grow as they arrive */
+function sxMore(){
+  if(!LR_BUNDLES) return;
+  Object.entries(LR_BUNDLES).filter(([b, M])=> M.pages.length && !lrHas(b)).forEach(([b])=> lrNeed(b).then(()=>{ sx.index = null; if(sx.open) sxRender(); }, ()=>{}));
+}
 function sxOpen(){
   if(sx.open) return; sx.open = true; sx.q = ''; sx.sel = 0; sx.ret = document.activeElement;
+  sxMore();
   const el = document.createElement('div'); el.className = 'sx'; el.id = 'sx';
   el.innerHTML = `<div class="sx-box" role="dialog" aria-modal="true" aria-label="Search">
     <div class="sx-in"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="sx-q" type="text" placeholder="Search" aria-label="Search lessons, problems and concepts" role="combobox" aria-expanded="true" aria-controls="sx-list" autocomplete="off" spellcheck="false"><kbd class="kc">Esc</kbd></div>

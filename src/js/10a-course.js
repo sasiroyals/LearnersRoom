@@ -28,11 +28,9 @@ const CO_BOOKS = {
      why:'A thorough reference for the language and its standard library.'}]
 };
 const CO_BOOKS_NOTE = 'Learners Room is an independent educational platform and is not affiliated with the authors or publishers of the recommended books. Our lessons, explanations, programs, pictures and simulations are written for Learners Room; book titles are mentioned only as suggestions for further reading.';
-const coLangName = lg => lg==='java' ? 'Java' : 'Python';
 function coFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 function coAll(lg){ return [].concat(...COURSE[lg].map(c=>c.lessons.map(l=>({l, c})))); }
 function coFind(id){ for(const lg of ['py','java']) for(const c of COURSE[lg]){ const l = c.lessons.find(l=>l.id===id); if(l) return {l, c, lg}; } return null; }
-function coDone(id){ return store.get('lr.course.done.'+id)==='1'; }
 function coStop(){ if(co.play){ clearInterval(co.play); co.play = null; } }
 
 /* ---------------- the course map ---------------- */

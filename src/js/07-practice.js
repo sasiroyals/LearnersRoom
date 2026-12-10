@@ -81,8 +81,6 @@ function probLessonTitle(id){
   if(/^dsa:/.test(id)){ const L = typeof DS_LES!=='undefined' && DS_LES[id.slice(4)]; return L ? L.title : ''; }
   const f = typeof coFind==='function' && coFind(id); return f ? f.l.title : '';
 }
-const solvedKey = id => 'cs.solved.py.' + id;
-const isSolved = id => store.get(solvedKey(id)) === '1';
 const draftKey = id => 'cs.draft.py.' + id;
 const isOutProb = p => p && p.kind==='output';
 const normOut = t => String(t||'').split('\n').map(l=>l.replace(/\s+$/,'')).join('\n').replace(/^\n+|\n+$/g,'');
@@ -380,39 +378,3 @@ $('#pr-reset').onclick = ()=>{ const p = curProblem(); if(!p) return; pr.code.py
 function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
 
 
-/* Pages added after the original three register here: PAGES[name] = {el:'#id', render(), stop(), search(add)} */
-const PAGES = {};
-let sdDeckNext = null;   /* set just before setMode('design') to open the AI System Design deck */
-function setMode(m){
-  const was = mode;
-  lrEmit('mode:leave', m, was);
-  const r = modeDraw(m, was);
-  lrEmit('mode', m);
-  return r;
-}
-function modeDraw(m, was){
-  mode = m;
-  const tabOf = PAGES[m] && PAGES[m].tab || m;
-  document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tabOf); t.tabIndex = t.dataset.mode===tabOf?0:-1; });
-  $('#main').hidden = true; $('#course').hidden = m!=='lesson'; $('#practice').hidden = m!=='practice'; $('#home').hidden = m!=='home'; $('#auth').hidden = m!=='auth'; $('#sd').hidden = m!=='design';
-  Object.entries(PAGES).forEach(([k, P])=>{ const el = $(P.el); if(el) el.hidden = k!==m; if(k!==m && was===k && P.stop) P.stop(); });
-  document.body.dataset.mode = m;
-  if(m!=='auth' && /^#\/(login|signup)$/.test(location.hash)) history.replaceState(null,'',location.pathname + location.search);
-  if(m!=='home' && typeof hrStop==='function') hrStop();
-  if(m==='home'){ stopAnims(); renderHome(); return; }
-  if(m==='auth'){ stopAnims(); return; }
-  if(m!=='design' && typeof sdStop==='function') sdStop();
-  /* System Design and AI System Design share this page: opening it shows System Design unless a caller asked for the AI deck */
-  if(m==='design' && typeof sd!=='undefined'){ const d = sdDeckNext || 'sd'; if(d!==sd.deck && sd.view!=='list') sd.view = 'list'; sd.deck = d; sdDeckNext = null; }
-  if(PAGES[m]){ stopAnims(); PAGES[m].render(); return; }
-  if(m==='design'){ stopAnims(); renderDesign(); return; }
-  if(m==='practice'){ stopAnims(); renderPractice(); loadSkulpt().catch(()=>{}); }
-  else { stopAnims(); renderCourse(); }
-}
-document.querySelectorAll('.modes .tab').forEach(t=> t.onclick = ()=>{
-  if(PAGES[t.dataset.mode] && mode===t.dataset.mode && PAGES[mode].home){ PAGES[mode].home(); return; }
-  if(t.dataset.mode==='lesson' && mode==='lesson'){ co.view = 'map'; return renderCourse(); }
-  if(t.dataset.mode==='practice'){ pr.view = 'hub'; if(mode==='practice') return renderPractice(); }
-  if(t.dataset.mode==='design' && mode==='design'){ sd.deck = 'sd'; sd.view = 'list'; return renderDesign(); }
-  setMode(t.dataset.mode);
-});

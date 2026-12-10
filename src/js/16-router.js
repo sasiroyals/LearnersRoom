@@ -10,51 +10,42 @@
 let routing = false;
 function routeNow(){
   if(mode==='home') return '#/';
-  if(PAGES[mode]) return '#/' + mode + (PAGES[mode].route ? PAGES[mode].route() : '');
-  if(mode==='lesson') return '#/learn/' + lang + (co.view==='lesson' && co.id ? '/' + co.id : '');
-  if(mode==='practice'){
-    if(pr.view==='hub') return '#/practice';
-    if(pr.view==='list') return '#/practice/' + lang;
-    if(pr.view==='play') return '#/practice/' + lang + '/editor';
-    const s = curSel(); return '#/practice/' + lang + (s && s.kind==='problem' ? '/' + s.id : '');
-  }
-  if(mode==='design' && sd.deck==='ai') return '#/ai-system-design' + (sd.view==='prob' && sd.id ? '/' + sd.id : sd.cat==='problems' ? '/problems' : '');
-  if(mode==='design' && sd.view==='evo') return '#/system-design/evolution';
-  if(mode==='design') return sd.view==='prob' && sd.id ? '#/system-design/' + sd.id : '#/system-design/' + (sd.cat==='problems' ? 'problems' : 'concepts');
-  return null;
+  const P = PAGES[mode]; if(!P) return null;
+  return P.hash ? P.hash() : '#/' + mode + (P.route ? P.route() : '');
 }
 function routeSync(){
   if(routing || mode==='auth') return;
   const h = routeNow(); if(!h || h===location.hash || (h==='#/' && !location.hash)) return;
   history.pushState(null, '', h);
 }
+/* Addresses that are not simply #/<page>: the bundle that answers them, so it can be fetched first, and the handlers
+   that bundle registers with lrRoute(pattern, go(match)) when it loads (25z-course-start.js, 12z-sd-start.js). */
+/* go to an address as a link would: a history entry, then the page (fetching its track first) */
+function lrGo(h){ if(location.hash!==h) history.pushState(null, '', h); routeApply(h); }
+/* the address of the page now on screen, without adding a history entry (an unknown lesson id becomes the course map) */
+function routeTidy(){ const h = routeNow(); if(h && h!=='#/' && h!==location.hash) history.replaceState(null, '', h); }
+const LR_ROUTE_OF = [[/^#\/(learn|practice)(\/|$)/, 'course'], [/^#\/(ai-)?system-design(\/|$)/, 'sd'],
+  [/^#\/dsa\/150(\/|$)/, 'i150'], [/^#\/interview\/[a-z]+\/mock$/, 'mock']];   /* tabs drawn by another bundle than their page's */
 function routeApply(h){
+  const own = LR_ROUTE_OF.find(([re])=> re.test(h)), pm = h.match(/^#\/([a-z]+)(?:\/(.+))?$/);
+  const need = own ? (lrHas(own[1]) ? null : own[1]) : pm && lrPageNeeds(pm[1]);
+  if(need) return lrWith(need, ()=>{ routeApply(h); if(location.hash===h) routeTidy(); });
   routing = true;
   try{
-    let m;
-    if((m = h.match(/^#\/learn\/(py|java)(?:\/(.+))?$/))){
-      if(lang!==m[1]) setLang(m[1]);
-      if(m[2] && coFind(m[2])) coOpen(m[2]); else { co.view = 'map'; setMode('lesson'); }
-    } else if(/^#\/practice\/?$/.test(h)){
-      pr.view = 'hub'; if(mode!=='practice') setMode('practice'); else renderPractice();
-    } else if((m = h.match(/^#\/practice\/(py|java)(?:\/(.+))?$/))){
-      if(lang!==m[1]) setLang(m[1]);
-      if(m[2] && PROB_BY_ID[m[2]]) openProblem(m[2]);
-      else if(m[2]==='editor' && !pr.sel[lang]){ prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}); }
-      else { pr.view = m[2]==='editor' ? 'play' : 'list'; setMode('practice'); }
-    } else if((m = h.match(/^#\/(ai-)?system-design(?:\/(.+))?$/))){
-      const x = sdId(m[2] || ''), deck = m[1] ? 'ai' : 'sd';
-      sdDeckNext = deck;
-      if(mode!=='design') setMode('design');
-      sd.deck = deck; sdDeckNext = null;
-      if(x==='evolution' && deck==='sd'){ if(sd.view!=='evo' || !$('#evo')) evOpen(); }
-      else if(SD_CONCEPTS[x] || SD_PROBLEMS[x]){ if(!(sd.view==='prob' && sd.id===x)) sdOpen(x); }
-      else { sd.cat = x==='problems' ? 'problems' : 'concepts'; sd.view = 'list'; renderDesign(); }
-    } else if((m = h.match(/^#\/([a-z]+)(?:\/(.+))?$/)) && PAGES[m[1]]){
-      if(mode!==m[1]) setMode(m[1]);
-      if(PAGES[m[1]].open) PAGES[m[1]].open(m[2] || '');
+    let m = null;
+    const r = LR_ROUTES.find(x=> (m = h.match(x.re)));
+    if(r) r.go(m);
+    else if(pm && PAGES[pm[1]]){
+      if(mode!==pm[1]) setMode(pm[1]);
+      if(PAGES[pm[1]].open) PAGES[pm[1]].open(pm[2] || '');
     } else if(!/^#\/(login|signup)$/.test(h) && mode!=='home') setMode('home');
   } finally { routing = false; }
 }
 ['mode', 'render:course', 'render:practice', 'render:design'].forEach(ev=> lrOn(ev, ()=> routeSync()));
 window.addEventListener('popstate', ()=> routeApply(location.hash));
+/* the old address of the Coach opens Tony; #/coach/interview still opens the mock interview */
+PAGES.coach = {
+  el:'#coach',
+  render(){ setTimeout(()=>{ if(mode==='coach') lrWith('tony', ()=>{ tn.view = 'chat'; setMode('tony'); history.replaceState(null, '', routeNow()); }); }); },
+  open(rest){ if(rest==='interview'){ setMode('interview'); history.replaceState(null, '', routeNow()); } },
+};

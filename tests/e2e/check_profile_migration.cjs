@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const NEW = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const NEW = 'the split site';   // served from the repository (lib/site.cjs fulfillSite)
 const OLD_PATH = process.env.OLD_HTML || '/tmp/wt_audit/index.html';
 const RB_PATH = process.env.ROLLBACK_HTML || '/tmp/wt_rollback/index.html';
 const FIX = path.join(ROOT, 'tests', 'fixtures', 'd0f4f8b-storage');
@@ -34,7 +34,7 @@ const PW = { 'asha@example.com': 'correct horse 1', 'ravi@example.com': 'battery
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     await ctx.route('https://lr.test/**', r => new URL(r.request().url()).pathname === '/seed'
       ? r.fulfill({ body: '<!doctype html><title>seed</title>', contentType: 'text/html' })
-      : r.fulfill({ body: html, contentType: 'text/html' }));
+      : html === NEW ? require('./lib/site.cjs').fulfillSite(r) : r.fulfill({ body: html, contentType: 'text/html' }));
     await ctx.route('https://lr.test/config/accounts.json', r => r.fulfill({ status: 403, body: 'no' }));
     await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
     return ctx;

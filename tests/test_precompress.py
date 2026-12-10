@@ -42,6 +42,9 @@ def test_every_file_cloudfront_would_not_compress_gets_copies():
         if p.stat().st_size > precompress.LIMIT:
             assert precompress.site_path(p) in plan, f"{p.name} is over 9.5 MB and would be served uncompressed"
     assert "/index.html" in plan and "/assets/vendor/pglite-0.6.2/pglite.data" in plan
+    # the track bundles are deployed too, and each is small enough for CloudFront to compress itself
+    bundles = [p for p in precompress.deployable() if p.parent.name == "b"]
+    assert bundles and all(precompress.site_path(p) not in plan for p in bundles)
 
 
 def test_template_serves_exactly_the_planned_copies():
@@ -93,6 +96,6 @@ def test_page_does_not_grow_past_todays_size():
     assert size <= 3_600_000
 
 
-@pytest.mark.xfail(strict=True, reason="LR-PERF-001: Home should transfer at most 350 KB after the bundle split")
 def test_home_transfers_at_most_350_kb():
+    """LR-PERF-001 (Phase 2 B2): Home is the shell alone, the track bundles load when a track opens."""
     assert len(gzip.compress((ROOT / "index.html").read_bytes(), 9)) <= 350 * KB

@@ -21,6 +21,7 @@ const SEED = `(() => { let s = 20261209; Math.random = () => { s |= 0; s = s + 0
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(site.base + '/');
+  await page.evaluate(() => Promise.all([lrNeed('dsa'), lrNeed('i150')]));   // the DSA lessons and simulations (test hooks below)
   await page.waitForFunction(() => window.LR_DSA && window.LR_ALGO);
   const bad = [];
 

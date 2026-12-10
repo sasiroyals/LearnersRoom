@@ -322,8 +322,8 @@ PAGES.nosql = {
     NQ.lessons.forEach(L=> add(L.title, 'NoSQL lesson · ' + nqTrackOf(L.id).title, ()=> nqOpen(L.id)));
   },
 };
-if(typeof lrTrack==='function') lrTrack({id:'nosql', area:'databases', page:'nosql', title:'NoSQL and Distributed Databases',
-  blurb:'Documents, key-value, wide-column, graph and vector stores, and what happens when data lives on many machines.', order:2,
+/* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
+lrTrack({id:'nosql',
   stats:()=> [[NQ.lessons.length, 'lessons'], [(NQ.problems || []).length, 'problems'], [(NQ.interview || []).length, 'interview questions']].filter(x=> x[0]),
   progress:()=>{ const c = nqCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = nqCounts(); return c.done / Math.max(1, c.all); },

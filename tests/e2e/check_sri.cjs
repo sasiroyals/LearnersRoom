@@ -8,8 +8,6 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8')
-  .replace('async function prRunTests(kind){', 'window.__p = {get pr(){ return pr; }, openProblem, PROBLEMS, run: () => prRunTests("submit")};\nasync function prRunTests(kind){');
 const SK = process.env.SKULPT_DIR, PYO = process.env.PYODIDE_DIR;
 const CORS = { 'access-control-allow-origin': '*' };
 
@@ -21,7 +19,7 @@ const CORS = { 'access-control-allow-origin': '*' };
   // 1. Skulpt with one extra byte
   {
     const ctx = await browser.newContext();
-    await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+    await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
     await ctx.route(/cdn\.jsdelivr\.net\/npm\/skulpt@1\.2\.0\/dist\/(.*)/, r => {
       const body = fs.readFileSync(path.join(SK, r.request().url().split('/').pop()), 'utf8') + '\n/* changed */';
@@ -30,6 +28,8 @@ const CORS = { 'access-control-allow-origin': '*' };
     const page = await ctx.newPage();
     const console_ = []; page.on('console', m => console_.push(m.text()));
     await page.goto('https://lr.test/');
+    await require('./lib/site.cjs').loadAll(page);
+    await page.evaluate(() => { window.__p = {get pr(){ return pr; }, openProblem, PROBLEMS, run: () => prRunTests('submit')}; });
     const out = await page.evaluate(async () => {
       const P = window.__p, pb = Object.values(P.PROBLEMS)[0][0];
       P.openProblem(pb.id);
@@ -46,7 +46,7 @@ const CORS = { 'access-control-allow-origin': '*' };
   // 2. pyodide.js with one extra byte
   {
     const ctx = await browser.newContext();
-    await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+    await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
     let served = 0;
     await ctx.route('https://cdn.jsdelivr.net/npm/pyodide@0.29.5/**', r => {

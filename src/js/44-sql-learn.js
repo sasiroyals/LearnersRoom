@@ -42,7 +42,6 @@ function sqlRenderLesson(){
   sqx.player = sqPlayer($('#sq-player'), C);
 }
 /* `code` in lesson text becomes code; everything else is escaped */
-function sqInline(s){ return esc(s || '').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
 function sqFocus(on){ sqx.focus = on; const l = $('#sql .ds-lesson'); if(l) l.classList.toggle('focus', on); const u = $('#sq-unfocus'); if(u) u.hidden = !on; const b = $('#sq-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
 function sqGuide(C){
   const box = $('#sql'), tabs = box.querySelector('.ds-gtabs'), body = box.querySelector('#sq-chbody');

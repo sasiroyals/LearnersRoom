@@ -100,8 +100,8 @@ PAGES.sql = {
     SQL_ORDER.forEach(id=> add(SQL_CONCEPTS[id].title, 'SQL lesson · ' + sqLevelOf(id).title, ()=> sqOpen(id)));
   },
 };
-if(SQL_ORDER.length) lrTrack({ id:'sql', area:'databases', page:'sql', order:1, title:'SQL and Relational Databases',
-  blurb:'Real PostgreSQL in your browser: write queries, then watch rows join, indexes get searched and transactions keep out of each other\'s way.',
+/* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
+if(SQL_ORDER.length) lrTrack({ id:'sql',
   stats:()=> [[SQL_ORDER.length, 'lessons'], [SQL_DATASETS.length, 'practice databases']].concat(SQL_PROBLEMS.length ? [[SQL_PROBLEMS.length, 'problems']] : []),
   progress:()=>{ const d = SQL_ORDER.filter(sqDone).length; return d ? `${d} of ${SQL_ORDER.length} done` : ''; },
   pct:()=> SQL_ORDER.filter(sqDone).length / Math.max(1, SQL_ORDER.length),

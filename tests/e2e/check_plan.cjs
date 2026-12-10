@@ -10,15 +10,14 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8')
-    .replace('window.LR_PLAN = {', 'window.LR_PLAN = {store, ');
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.route(/cdn\.jsdelivr\.net/, r => r.abort());
-  await page.setContent(html);
+  await require('./lib/site.cjs').openSite(page);
+  await page.evaluate(() => { window.LR_PLAN.store = store; });
   const bad = [];
   await page.evaluate(() => { location.hash = '#/plan'; });
   await page.waitForSelector('.pl-setup');

@@ -1,7 +1,6 @@
-/* 99-start.js: start-up. It runs last, so every page's code (including the files after the router) is ready
-   before the first page is drawn. */
+/* 99-start.js: start-up. It runs last in the shell, so the shell's own code is ready before the first page is drawn.
+   An address that names a track's page fetches that track first (16-router.js routeApply); Home is drawn meanwhile. */
 const startHash = location.hash;
-if(lang!=='py' && lang!=='java') lang = 'py';
 routing = true;      /* drawing the first page must not rewrite the address the visitor came in with */
 setLang(lang, false);
 setMode('home');
@@ -11,7 +10,16 @@ renderAcct();
 Auth.init();
 authFlash();
 { const m = startHash.match(/^#\/(login|signup)$/); if(m) openAuth(m[1]); }
-setView(0,false);
 /* open the page the address names, then keep the address tidy */
 if(startHash && !/^#\/(login|signup)?$/.test(startHash)) routeApply(startHash);
-{ const h = routeNow(); if(h && h!=='#/' && h!==location.hash) history.replaceState(null, '', h); }
+routeTidy();
+/* Once Home is idle, fetch the track the learner was last in, so "Continue learning" opens at once (the owner's
+   choice, 2026-12-09); its progress then shows on Home too. Not with Save-Data on or on a 2G connection. */
+function lrPrefetchLast(){
+  if(!LR_BUNDLES) return;
+  const c = navigator.connection; if(c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
+  const last = cxJ('lr.last', null);
+  const b = last && ({course:'course', dsa:'dsa', i150:'i150', sd:'sd'}[last.k] || lrPageOf[last.k]);
+  if(b && !lrHas(b)) lrNeed(b).then(()=>{ if(mode==='home'){ homeTracks(); homeYou(); } }, ()=>{});
+}
+(window.requestIdleCallback || (f=> setTimeout(f, 1500)))(lrPrefetchLast, {timeout: 4000});

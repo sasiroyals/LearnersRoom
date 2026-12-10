@@ -76,10 +76,10 @@ function hrBind(){
 
 /* ---------- the four tracks ---------- */
 function homeTracks(){
-  const nConcepts = Object.keys(SD_CONCEPTS).length, nProblems = Object.keys(SD_PROBLEMS).length;
-  const nProbs = Object.values(PROBLEMS).reduce((s,l)=>s+l.length, 0);
-  const py = coCount('py'), java = coCount('java');
-  const pct = lg=>{ const all = coAll(lg), d = all.filter(x=>coDone(x.l.id)).length; return d ? `${d} of ${all.length} done` : ''; };
+  const nConcepts = Object.keys(LR_META.sd.concepts).length, nProblems = Object.keys(LR_META.sd.problems).length;
+  const nProbs = LR_META.practice.py.length;
+  const count = lg=> ({lessons: metaLessons(lg).length, chapters: LR_META.course[lg].length}), py = count('py'), java = count('java');
+  const pct = lg=>{ const all = metaLessons(lg), d = all.filter(x=>coDone(x.id)).length; return d ? `${d} of ${all.length} done` : ''; };
   const rows = [
     {id:'home-py', n:'01', t:'Python', s:'From your first print() to closures, generators and classes. Every line runs and draws what it changed.', m:`${py.lessons} lessons · ${py.chapters} chapters`, p:pct('py'), art:'py'},
     {id:'home-java', n:'02', t:'Java', s:'Objects on the heap, references on the stack, then the habits of professional Java. Same step-by-step stage, same depth.', m:`${java.lessons} lessons · ${java.chapters} chapters`, p:pct('java'), art:'java'},
@@ -175,7 +175,7 @@ function homePred(){
     <pre class="hp-code">${P.code.map((l, i)=>`<span><i>${i+1}</i>${esc(l)}</span>`).join('')}</pre>
     <div class="hp-opts" role="group" aria-label="What does it print?">${P.options.map((o, i)=>`<button type="button" class="hp-o${done && i===P.answer ? ' right' : ''}${done && i===hp.pick && !right ? ' wrong' : ''}" data-i="${i}" ${done ? 'disabled' : ''}><code>${esc(o)}</code></button>`).join('')}</div>
     ${done ? `<div class="hp-res ${right ? 'ok' : 'no'}" aria-live="polite"><b>${right ? 'Right, it prints 4' : 'It prints 4'}</b><p>${P.why}</p>
-      <div class="hp-acts">${coFind(P.lesson) ? `<button type="button" class="link-arrow" id="hp-lesson">Watch it run in the lesson<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}<button type="button" class="link-btn" id="hp-again">Try again</button></div></div>` : ''}</div>`;
+      <div class="hp-acts">${metaLesson(P.lesson) ? `<button type="button" class="link-arrow" id="hp-lesson">Watch it run in the lesson<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}<button type="button" class="link-btn" id="hp-again">Try again</button></div></div>` : ''}</div>`;
   root.querySelectorAll('.hp-o').forEach(b=> b.onclick = ()=>{ hp.pick = +b.dataset.i; homePred(); });
   const l = $('#hp-lesson'); if(l) l.onclick = ()=> coOpen(P.lesson);
   const a = $('#hp-again'); if(a) a.onclick = ()=>{ hp.pick = null; homePred(); };
@@ -183,23 +183,37 @@ function homePred(){
 
 /* ---------- the student's own progress ---------- */
 function homeYou(){
-  const done = lg=> coAll(lg).filter(x=>coDone(x.l.id)).length;
-  const solved = Object.values(PROBLEMS).flat().filter(p=>isSolved(p.id)).length;
-  const nProbs = Object.values(PROBLEMS).reduce((s,l)=>s+l.length, 0);
-  const sdLast = store.get('lr.sd.last'), sdItem = sdLast && (SD_CONCEPTS[sdLast] || SD_PROBLEMS[sdLast]);
+  const done = lg=> metaLessons(lg).filter(x=>coDone(x.id)).length, all = lg=> metaLessons(lg).length;
+  const solved = LR_META.practice.py.filter(isSolved).length;
+  const nProbs = LR_META.practice.py.length;
+  const sdLast = store.get('lr.sd.last'), sdItem = sdLast && metaSd(sdLast);
   const items = [];
-  ['py','java'].forEach(lg=>{ const last = store.get('lr.course.last.'+lg), f = last && coFind(last);
-    if(f) items.push({k:`${coLangName(lg)} course`, t: f.l.name || f.l.title, s:`${f.c.title} · ${done(lg)} of ${coAll(lg).length} lessons done`, go: ()=> coOpen(last), v: done(lg)/coAll(lg).length}); });
-  if(sdItem) items.push({k:'System Design', t: sdItem.title, s: SD_CONCEPTS[sdLast] ? 'Concept' : 'Design problem', go: ()=>{ setMode('design'); sdOpen(sdLast); }});
-  if(typeof plHomeItem==='function'){ const it = plHomeItem(); if(it) items.push(it); }
+  ['py','java'].forEach(lg=>{ const last = store.get('lr.course.last.'+lg), f = last && metaLesson(last);
+    if(f) items.push({k:`${coLangName(lg)} course`, t: f.name || f.title, s:`${f.c.title} · ${done(lg)} of ${all(lg)} lessons done`, go: ()=> coOpen(last), v: done(lg)/all(lg)}); });
+  if(sdItem) items.push({k:'System Design', t: sdItem.title, s: sdItem.kind==='concept' ? 'Concept' : 'Design problem', go: ()=> sdOpen(sdLast)});
+  { const it = homePlanItem(); if(it) items.push(it); }
   if(solved) items.push({k:'Practice', t:`${solved} of ${nProbs} problems solved`, s:'Open the problem list', go: ()=> setMode('practice'), v: solved/nProbs});
   if(items.length){
     $('#h-you').innerHTML = `<ul class="h-you-list">${items.map((x, i)=>`<li><button type="button" data-you="${i}"><span class="h-you-k">${esc(x.k)}</span><span class="h-you-t">${esc(x.t)}</span><span class="h-you-s">${esc(x.s)}</span>${x.v!=null ? `<span class="h-you-bar" aria-hidden="true"><i style="width:${Math.max(2, Math.round(x.v*100))}%"></i></span>` : ''}</button></li>`).join('')}</ul>`;
     $('#h-you').querySelectorAll('[data-you]').forEach(b=> b.onclick = items[+b.dataset.you].go);
   } else {
     $('#h-you').innerHTML = `<div class="h-you-empty"><p>Nothing here yet. Finish a lesson, solve a problem or open a System Design concept and it shows up here, with where to pick up next.</p><button type="button" class="btn-quiet" id="h-you-start">Start with Python lesson 1</button></div>`;
-    $('#h-you-start').onclick = ()=> courseStart('py');
+    $('#h-you-start').onclick = ()=> coOpen(metaLessons('py')[0].id);
   }
+}
+
+/* My Plan's line: the plan's own (23-plan.js plHomeItem, which also marks tasks the learner has really finished) once
+   the plan is loaded, else the same numbers from the saved plan as it was last saved */
+function homePlanItem(){
+  if(typeof plHomeItem==='function') return plHomeItem();
+  let P = null; try{ P = JSON.parse(store.get('lr.plan') || 'null'); }catch(e){}
+  if(!P || !Array.isArray(P.tasks)) return null;
+  const T = pd.today();
+  const ts = P.tasks.filter(t=> t.date===T), open = ts.filter(t=> !t.done), left = open.reduce((s, t)=> s + t.mins, 0);
+  const total = P.tasks.reduce((s, t)=> s + t.mins, 0), pct = total ? P.tasks.filter(t=> t.done).reduce((s, t)=> s + t.mins, 0) / total : 0;
+  const missed = P.tasks.filter(t=> !t.done && t.date < T).length, min = m=> m >= 60 ? (Math.floor(m/60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')) : m + ' min';
+  return {k:'My Plan', t: ts.length ? (open.length ? `${min(left)} left today` : 'Today is done') : 'Nothing planned today',
+    s:`${Math.round(pct*100)}% of the plan done${missed ? ` · ${missed} to catch up` : ''}`, go: ()=> setMode('plan'), v:pct};
 }
 
 /* ---------- page ---------- */
@@ -220,23 +234,23 @@ window.addEventListener('resize', ()=>{ if(mode==='home' && hr.rig && hrNarrow()
    Opening any of those records {k, id, t} in lr.last (00-core.js); DSA and Important 150 progress also carry their own
    times, and older saves without lr.last fall back to the last course lesson, then System Design, then Practice. */
 function homePlace(k, id){
-  if(k==='course'){ const f = typeof coFind==='function' && coFind(id); return f && {where:`${coLangName(f.lg)} course · ${f.l.name || f.l.title}`, go: ()=> coOpen(id)}; }
-  if(k==='sd'){ const it = SD_CONCEPTS[id] || SD_PROBLEMS[id]; return it && {where:`System Design · ${it.title}`, go: ()=>{ setMode('design'); sdOpen(id); }}; }
-  if(k==='dsa'){ const L = typeof DS_LES!=='undefined' && DS_LES[id]; return L && {where:`DSA · ${L.title}`, go: ()=> dsOpen(id)}; }
-  if(k==='i150'){ const P = typeof I150_BY!=='undefined' && I150_BY[id]; return P && {where:`Important 150 · ${P.title}`, go: ()=> ivOpen(id)}; }
+  if(k==='course'){ const f = metaLesson(id); return f && {where:`${coLangName(f.lg)} course · ${f.name || f.title}`, go: ()=> coOpen(id)}; }
+  if(k==='sd'){ const it = metaSd(id); return it && {where:`System Design · ${it.title}`, go: ()=> sdOpen(id)}; }
+  if(k==='dsa'){ const t = LR_META.dsa[id]; return t && {where:`DSA · ${t}`, go: ()=> dsOpen(id)}; }
+  if(k==='i150'){ const t = LR_META.i150[id]; return t && {where:`Important 150 · ${t}`, go: ()=> ivOpen(id)}; }
   return null;
 }
 function homeResume(){
   const J = key=>{ try{ return JSON.parse(store.get(key) || 'null'); }catch(e){ return null; } };
   const found = [], add = (k, id, t)=>{ const r = homePlace(k, id); if(r) found.push(Object.assign(r, {t: t || 0})); };
   const last = J('lr.last'); if(last && last.k) add(last.k, last.id, last.t);
-  if(typeof DS_LES!=='undefined') Object.keys(DS_LES).forEach(id=>{ const p = J('lr.dsa.'+id); if(p && p.at) add('dsa', id, p.at); });
-  if(typeof I150_BY!=='undefined') Object.keys(I150_BY).forEach(id=>{ const p = J('lr.i150.'+id); if(p && p.last) add('i150', id, p.last); });
+  Object.keys(LR_META.dsa).forEach(id=>{ const p = J('lr.dsa.'+id); if(p && p.at) add('dsa', id, p.at); });
+  Object.keys(LR_META.i150).forEach(id=>{ const p = J('lr.i150.'+id); if(p && p.last) add('i150', id, p.last); });
   if(found.length) return found.sort((a, b)=> b.t - a.t)[0];
   for(const lg of [lang, lang==='py' ? 'java' : 'py']){ const id = store.get('lr.course.last.'+lg), r = id && homePlace('course', id); if(r) return r; }
   const sd = store.get('lr.sd.last'), r = sd && homePlace('sd', sd); if(r) return r;
-  const solved = Object.values(PROBLEMS).flat().filter(p=>isSolved(p.id)).length;
-  if(solved) return {where:`Practice · ${solved} of ${Object.values(PROBLEMS).reduce((s,l)=>s+l.length, 0)} problems solved`, go: ()=> setMode('practice')};
+  const solved = LR_META.practice.py.filter(isSolved).length;
+  if(solved) return {where:`Practice · ${solved} of ${LR_META.practice.py.length} problems solved`, go: ()=> setMode('practice')};
   return null;
 }
 function homeCta(){

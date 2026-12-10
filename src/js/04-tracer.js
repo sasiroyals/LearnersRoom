@@ -20,7 +20,6 @@ const EXAMPLES = {
   ]
 };
 const pr = { trace:null, i:0, editing:true, sel:{py:null, java:null}, code:{}, busy:false, loaded:null, lib:'problems', watching:false, results:null };
-let mode = 'lesson';
 
 function loadSkulpt(){
   if(window.Sk && Sk.builtinFiles) return Promise.resolve();

@@ -15,16 +15,10 @@ const LR_LOCKS_ON = false;
 let lrPreviewLocks = false;
 function lrTierOf(kind, id){
   if(kind==='lesson' || kind==='problem') return 'free';                       /* Python and Java courses */
-  if(kind==='dsa'){ const L = typeof DS_LES!=='undefined' && DS_LES[id]; return L && L.module==='foundations' ? 'free' : 'premium'; }
-  if(kind==='i150'){
-    const easy = I150.filter(p=> p.level==='Easy').slice(0, 4).map(p=> p.id);
-    return easy.includes(id) ? 'free' : 'premium';
-  }
-  if(kind==='sd'){
-    if(SD_CONCEPTS[id]) return SD_CONCEPT_CATALOG.concat(AI_CONCEPT_CATALOG).some(c=> c.id===id && c.free) ? 'free' : 'premium';   /* `free = true` in concepts/catalog.toml, by id, so reordering cannot change it */
-    /* AI System Design follows the System Design rule until the owner prices it: `free = true` on its catalogs */
-    return id==='url-shortener' || AI_CATALOG.some(c=> c.id===id && c.free) ? 'free' : 'premium';
-  }
+  /* the free lists come from LR_META (build.py works them out from the content), so this answers before a track loads:
+     DSA Foundations lessons, the first four Easy Important 150 problems, concepts and AI SD items marked `free = true`
+     in their catalogs (by id, so reordering cannot change it) and the URL shortener */
+  if(kind==='dsa' || kind==='i150' || kind==='sd') return LR_META.free[kind].includes(id) ? 'free' : 'premium';
   if(kind==='build') return id==='url-shortener' ? 'free' : 'premium';         /* the playground challenge of the same problem */
   if(kind==='iq'){ const t = String(id).split('-')[0]; return t==='pyq' || t==='jq' ? 'free' : 'premium'; }           /* pyq- Python, jq- Java, dq- DSA, sq- System Design */
   return 'free';

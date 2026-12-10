@@ -20,7 +20,6 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const PYO = process.env.PYODIDE_DIR;
 /* the interview's test run uses the real judge: Pyodide from PYODIDE_DIR, or from the CDN in CI */
 const JUDGE = !!(PYO || process.env.CI);
@@ -30,7 +29,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const browser = await chromium.launch();
   const bad = [], errors = [], outside = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   await ctx.route('https://fonts.googleapis.com/**', r => r.abort());
   await ctx.route('https://fonts.gstatic.com/**', r => r.abort());
   await ctx.route(/cdn\.jsdelivr\.net\/npm\/(?!pyodide)/, r => r.abort());
@@ -57,7 +56,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (cards.join('|') !== 'Teach me|Coding mentor|Interview me|Review my design|Test my knowledge|My learning plan') bad.push('welcome cards: ' + cards.join('|'));
   if (!/Hey, I'm Tony\./.test(await page.locator('.tn-hello h1').innerText())) bad.push('the welcome heading is missing');
   if (await page.locator('text=Connect the Coach').count() || await page.locator('.cx-connect').count()) bad.push('the old "connect" step is still shown');
-  if (/web-llm|anthropic-sdk|api\.anthropic\.com|huggingface\.co|navigator\.gpu/.test(html)) bad.push('the page still carries model or AI API code');
+  if (/web-llm|anthropic-sdk|api\.anthropic\.com|huggingface\.co|navigator\.gpu/.test(require('./lib/site.cjs').siteText())) bad.push('the page still carries model or AI API code');
   if (await page.evaluate(() => localStorage.getItem('lr.ai.key') || localStorage.getItem('lr.tony.cache'))) bad.push('an old API key or model cache was left in the browser');
   if (await page.evaluate(() => !!(window.LR_TONY_LLM || window.LR_TONY_EVAL))) bad.push('the model hooks are still on the page');
 

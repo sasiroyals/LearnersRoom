@@ -1,5 +1,4 @@
 /* 00-core.js: Shared helpers: storage with an in-memory fallback, DOM shortcuts, escaping. */
-"use strict";
 const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = {};
 const store = {

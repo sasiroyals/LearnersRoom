@@ -9,14 +9,13 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
-  const browser = await chromium.launch();
+    const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   /* served from an https address, so the page is a secure context and Web Crypto works as it does on the live site */
-  await page.route('https://learnersroom.test/', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(page, 'https://learnersroom.test');
   await page.goto('https://learnersroom.test/');
   // Drives each concept lab through every goal, the way a student would, and reports any goal left unreached.
   await page.evaluate(() => {
