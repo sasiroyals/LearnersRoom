@@ -2,9 +2,8 @@
    cost (GPU capacity, streaming, tokens, admission control, fallbacks, LoRA adapters, routing, agents, evals,
    observability, guardrails, ML platforms, self-hosting). Each runs on the chapter's own lab through 15y-oplab.js.
    GPU numbers come from the labs' own serving model (aiServe), never from this file. */
-import { OPLAB, opN0 as n0, opMs as ms } from './15y-oplab.js';
+import { OPLAB, opN0 as n0, opMs as ms, opUsd as usd } from './15y-oplab.js';
 
-const usd = v=> v >= 100 ? '$'+n0(v) : v >= 0.01 ? '$'+v.toFixed(2) : '$'+v.toFixed(4);
 
 /* ---------- AI capacity ---------- */
 OPLAB['ai-capacity'] = {

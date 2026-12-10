@@ -21,6 +21,7 @@ export const OPLAB = {};
 /* number formats the scenarios share */
 export const opN0 = v=> Math.round(v).toLocaleString('en');
 export const opMs = v=> v >= 60000 ? (v/60000).toFixed(1)+' min' : v >= 1000 ? (v/1000).toFixed(1)+' s' : (v < 10 ? v.toFixed(1) : opN0(v))+' ms';
+export const opUsd = v=> v >= 100 ? '$'+opN0(v) : v >= 0.01 ? '$'+v.toFixed(2) : '$'+v.toFixed(v >= 0.0001 ? 4 : 5);
 
 export function opLabStart(id){
   const sc = OPLAB[id];

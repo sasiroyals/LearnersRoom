@@ -1609,7 +1609,20 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "ai-observability",
   "guardrails",
   "ml-platforms",
-  "ai-cost"
+  "ai-cost",
+  "batch-inference",
+  "prefix-reuse",
+  "semantic-caching",
+  "chunking-embeddings",
+  "hybrid-search",
+  "index-freshness",
+  "rag-path",
+  "vector-stores",
+  "continuous-batching",
+  "gpu-autoscaling",
+  "gpu-memory",
+  "kv-paging",
+  "quantization"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {
