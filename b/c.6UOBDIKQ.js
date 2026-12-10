@@ -1638,7 +1638,13 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "microservices",
   "ai-request-path",
   "model-parallelism",
-  "url-shortener"
+  "url-shortener",
+  "ad-clicks",
+  "api-metering",
+  "audit-log",
+  "chat",
+  "collab-editor",
+  "distributed-cache"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {
