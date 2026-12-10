@@ -51,6 +51,15 @@ Parameters:
       "yes" adds an AWS WAF web ACL with two per-address rate rules (the sign-in route /api/*, and the whole site)
       (LR-SEC-005). It costs money: about 7 US dollars a month at December 2026 list prices (web ACL 5, each rule 1,
       0.60 per million requests; AWS changes WAF pricing from 1 February 2027). Off until the owner says yes.
+  EdgeLocations:
+    Type: String
+    Default: PriceClass_200
+    AllowedValues: [PriceClass_200, PriceClass_All]
+    Description: >
+      Which CloudFront edge locations serve the site (Phase 2 B8, owner decision; docs/phase2/edge-and-cache.md).
+      PriceClass_200 (today) leaves out South America and Australia/New Zealand, whose visitors are then served from
+      farther edges. PriceClass_All adds them; at December 2026 list prices those regions cost 0.110 and 0.114 US
+      dollars per GB after the monthly free terabyte, against 0.085 for North America and Europe.
   CreateGitHubOidcProvider:
     Type: String
     Default: "yes"
@@ -127,7 +136,7 @@ Resources:
         HttpVersion: http2and3
         IPV6Enabled: true
         DefaultRootObject: index.html
-        PriceClass: PriceClass_200   # North America, Europe, Asia incl. India, Middle East, Africa
+        PriceClass: !Ref EdgeLocations   # PriceClass_200: North America, Europe, Asia incl. India, Middle East, Africa
         Aliases: !If
           - HasDomain
           - [!Ref DomainName, !Sub "www.${DomainName}"]
