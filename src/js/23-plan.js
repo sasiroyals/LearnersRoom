@@ -6,17 +6,6 @@
    leftovers over the coming days instead. Everything lives in localStorage under lr.plan and syncs with the
    account like the rest of the progress. */
 
-/* ---------- dates, as local YYYY-MM-DD strings ---------- */
-const pd = {
-  key: d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'),
-  parse: s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); },
-  add(s, n){ const d = pd.parse(s); d.setDate(d.getDate() + n); return pd.key(d); },
-  dow: s => pd.parse(s).getDay(),
-  today: ()=> pd.key(new Date()),
-  diff: (a, b)=> Math.round((pd.parse(b) - pd.parse(a)) / 864e5),
-  monday(s){ const w = (pd.dow(s) + 6) % 7; return pd.add(s, -w); },
-  fmt(s, o={weekday:'short', day:'numeric', month:'short'}){ return pd.parse(s).toLocaleDateString(undefined, o); },
-};
 const PL_DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const PL_ROLES = [['student','Student','Learning for a course or degree'],['job','First job','Getting ready for a first developer role'],['switch','Career switch','Moving into software from another field'],['pro','Working engineer','Levelling up, or preparing for senior interviews']];
 const PL_TOPICS = [['py','Python','The Python course, beginner to advanced, with its problems'],['java','Java','The Java course, from first program to OOP'],['dsa','Algorithms','Visualizers, drills and the harder problems'],['sd','System design','Concepts with live labs, then interview problems']];
@@ -33,11 +22,11 @@ const plS = { view:'day', day:pd.today(), week:null, month:null, sel:null, step:
 
 /* ---------- what each task means, and how the site knows it is done ---------- */
 function plOpenTask(t){
-  if(t.kind==='lesson'){ const f = coFind(t.ref); if(f){ if(lang!==f.lg) setLang(f.lg); coOpen(t.ref); } }
+  if(t.kind==='lesson'){ const f = metaLesson(t.ref); if(f){ if(lang!==f.lg) setLang(f.lg); coOpen(t.ref); } }
   else if(t.kind==='problem') openProblem(t.ref);
   else if(t.kind==='algo') alOpen(t.ref);
   else if(t.kind==='dsa') dsOpen(t.ref, 'problem');
-  else if(t.kind==='i150') ivOpen(I150_BY[t.ref] ? t.ref : I150_RETIRED[t.ref]);   // a finished task on a retired problem opens the one that replaced it
+  else if(t.kind==='i150') lrWith('i150', ()=> ivOpen(I150_BY[t.ref] ? t.ref : I150_RETIRED[t.ref]));   // a finished task on a retired problem opens the one that replaced it
   else if(t.kind==='sd'){ setMode('design'); sdOpen(t.ref); }
   else if(t.kind==='drills') drStart(t.ref || 'sprint');
   else if(t.kind==='interview') interviewStart();
@@ -48,10 +37,10 @@ function plOpenTask(t){
 function plReallyDone(t){
   if(t.kind==='lesson') return coDone(t.ref);
   if(t.kind==='problem') return isSolved(t.ref);
-  if(t.kind==='algo') return DS_SIM_LESSON[t.ref] ? dsDone(DS_SIM_LESSON[t.ref]) : false;
+  if(t.kind==='algo') return LR_META.dssim[t.ref] ? dsDone(LR_META.dssim[t.ref]) : false;
   if(t.kind==='dsa') return dsDone(t.ref);
   if(t.kind==='i150') return ivSolved(t.ref);
-  if(t.kind==='sd') return !!(OPS[t.ref] && opSaved(t.ref).done);
+  if(t.kind==='sd') return !!(LR_META.ops.includes(t.ref) && opSaved(t.ref).done);
   if(t.kind==='drills'){ let log = []; try{ log = JSON.parse(store.get('lr.drill.log') || '[]'); }catch(e){} return log.filter(x=> x[0]===t.date).length >= 3; }
   if(t.kind==='daily') return chPlanDailyDone(t);
   if(t.kind==='build') return !!chP(t.ref).solved;
@@ -99,11 +88,11 @@ function plQueues(P){
     /* concepts, then each problem lesson followed by the build challenge made from it, then the other build
        challenges from easy to hard; a passed challenge is left out */
     const chT = C=> ({kind:'build', ref:C.id, title:C.title, sub:'Build challenge · ' + chLevelName(C.level), mins:m(C.minutes)}), chUsed = new Set();
-    Q.sd = [...Object.values(SD_CONCEPTS).map(c=> ({kind:'sd', ref:c.id, title:c.title, sub:'System design concept' + (OPS[c.id] ? ' · lab' : ''), mins:m(OPS[c.id] ? 35 : 25)})),
+    Q.sd = [...Object.values(SD_CONCEPTS).map(c=> ({kind:'sd', ref:c.id, title:c.title, sub:'System design concept' + (LR_META.ops.includes(c.id) ? ' · lab' : ''), mins:m(LR_META.ops.includes(c.id) ? 35 : 25)})),
             ...Object.values(SD_PROBLEMS).flatMap(p=> [{kind:'sd', ref:p.id, title:p.title, sub:'System design problem', mins:m(45)},
               ...CH_DATA.filter(C=> (C.lessons || [])[0]==='problem:' + p.id && !chP(C.id).solved).map(C=>{ chUsed.add(C.id); return chT(C); })]),
             ...CH_DATA.filter(C=> !chUsed.has(C.id) && !chP(C.id).solved).map(chT)]
-      .filter(t=> !(OPS[t.ref] && opSaved(t.ref).done));
+      .filter(t=> !(LR_META.ops.includes(t.ref) && opSaved(t.ref).done));
   }
   return Q;
 }
@@ -200,9 +189,11 @@ function plRenderSetup(box){
   const cc = $('#pl-cancel'); if(cc) cc.onclick = ()=>{ plS.draft = null; plS.step = 0; plS.view = 'day'; renderPlan(); routeSync(); };
   $('#pl-next').onclick = ()=>{
     if(plS.step < PL_STEPS.length - 1){ plS.step++; re(); box.querySelector('.pl-card').focus && box.querySelector('h2').scrollIntoView({block:'nearest'}); return; }
-    const P = Object.assign(PL || {v:1, start:pd.today(), tasks:[]}, D);
-    plBuild(P); PL = P; plSave();
-    plS.draft = null; plS.step = 0; plS.view = 'road'; renderPlan(); routeSync(); scrollTo(0, 0);
+    lrWith(PL_BUILD_NEEDS, ()=>{
+      const P = Object.assign(PL || {v:1, start:pd.today(), tasks:[]}, D);
+      plBuild(P); PL = P; plSave();
+      plS.draft = null; plS.step = 0; plS.view = 'road'; renderPlan(); routeSync(); scrollTo(0, 0);
+    });
   };
 }
 
@@ -373,6 +364,47 @@ function plRoad(m){
     <div class="pl-roadgo"><button type="button" class="btn-ink" id="pl-go">Go to today<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;
   $('#pl-go').onclick = ()=>{ plS.view = 'day'; plS.day = pd.today(); renderPlan(); routeSync(); };
 }
+/* ---------- the Architecture Playground's daily fix is a task on study days when the plan includes system design ---------- */
+function chPlanDaily(P){
+  if(!P || !P.tasks) return false;
+  if(typeof chDailyPick!=='function' || typeof CH_BY==='undefined') return false;   // the build bundle is not here (plNeeds)
+  const T = pd.today(), L = chDailyLog(); let ch = false;
+  /* a daily fix only belongs to its own day: unfinished ones from earlier days are dropped, not carried over */
+  const before = P.tasks.length; P.tasks = P.tasks.filter(t=> t.kind!=='daily' || t.done || t.ref >= T); ch = P.tasks.length!==before;
+  const has = d=> P.tasks.some(t=> t.kind==='daily' && t.ref===d);
+  const mk = (d, o)=> Object.assign({kind:'daily', ref:d, title:'Daily fix: ' + ((CH_BY[chDailyPick(d).id] || {}).title || 'a broken design'), sub:'System design · fix a broken architecture', mins:15, id:plId(), ord:-1, date:d, pin:true, done:0}, o);
+  /* it takes 15 minutes of today, so the rest of the plan is laid out again around it */
+  if((P.topics || []).includes('sd') && plIsStudy(P, T) && !has(T)){ P.tasks.push(mk(T)); plLayout(P, T); ch = true; }
+  /* fixes done on days without a task still show on the calendar */
+  Object.keys(L).forEach(d=>{ if(L[d].solved && !has(d)){ P.tasks.push(mk(d, {done:L[d].solved, auto:1})); ch = true; } });
+  return ch;
+}
+function chPlanDailyDone(t){ const r = chDailyLog()[t.ref]; return !!(r && r.solved); }
+/* ---------- tasks Tony and the mock interview's scorecard add to the plan ---------- */
+const CX_TMIN = {lesson:15, dsa:20, i150:30, sd:35, problem:25};
+function cxTaskOf(x){
+  const r = cxRef(x.kind, x.ref); if(!r) return null;
+  const M = LR_META, mins3 = l=> ({Easy:20, Medium:30, Hard:45})[l];
+  if(x.kind==='build') return {kind:'build', ref:x.ref, title:r.t, sub:'Build challenge · ' + chLevelName(M.ch[x.ref][0]), mins:M.ch[x.ref][1]};
+  const pp = x.kind==='problem' && M.pyprob.find(p=> p[0]===x.ref), sdp = x.kind==='sd' && !!M.sd.problems[x.ref];
+  const mins = x.kind==='i150' ? mins3(M.i150lv[x.ref]) : x.kind==='problem' ? mins3(pp[2]) || 25 : sdp ? 45 : CX_TMIN[x.kind];
+  const sub = x.kind==='i150' ? 'Important 150 · ' + M.i150lv[x.ref] : x.kind==='dsa' ? 'DSA lesson' : x.kind==='sd' ? (sdp ? 'System design problem' : 'System design concept') : x.kind==='problem' ? 'Problem · ' + pp[2] : coLangName(metaLesson(x.ref).lg) + ' · ' + metaLesson(x.ref).c.title;
+  return {kind:x.kind, ref:x.ref, title:r.t, sub, mins};
+}
+/* put the tasks at the front of My Plan, in order, and lay the plan out again from today */
+function cxAddToPlan(items, why){
+  if(!PL) return 0;
+  let first = Math.min(0, ...PL.tasks.map(t=> t.ord)) - items.length - 1, added = 0;
+  items.forEach(x=>{
+    const t = cxTaskOf(x); if(!t) return;
+    const have = PL.tasks.find(o=> !o.done && o.kind===t.kind && o.ref===t.ref);
+    if(have){ have.ord = first++; have.pin = false; return; }
+    if(PL.tasks.some(o=> o.done && o.kind===t.kind && o.ref===t.ref) && t.kind!=='i150') return;
+    PL.tasks.push(Object.assign(t, {id:plId(), ord:first++, done:0, coach:why || 1})); added++;
+  });
+  plLayout(PL, pd.today()); plSave();
+  return added;
+}
 /* the home page's line for the plan: today's real numbers */
 function plHomeItem(){
   if(!PL) return null; plSyncReal();
@@ -380,9 +412,15 @@ function plHomeItem(){
   return {k:'My Plan', t: ts.length ? (open.length ? `${plMin(open.reduce((s, t)=> s + t.mins, 0))} left today` : 'Today is done') : 'Nothing planned today',
     s:`${Math.round(N.pct*100)}% of the plan done${N.missed.length ? ` · ${N.missed.length} to catch up` : ''}`, go: ()=>{ plS.view = 'day'; plS.day = T; setMode('plan'); }, v:N.pct};
 }
+/* A plan with system design adds the Playground's daily fix (chPlanDaily), which needs the build bundle's challenges.
+   Everything else My Plan shows (titles, levels, what is done) is in the shell (07d-meta.js), so a plan opens
+   without fetching the tracks it schedules; building a new plan fetches them (PL_BUILD_NEEDS). */
+const plNeeds = ()=> PL && ((PL.topics || []).includes('sd') || PL.tasks.some(t=> t.kind==='daily') || Object.values(chDailyLog()).some(r=> r && r.solved)) ? ['build'] : [];
+const PL_BUILD_NEEDS = ['course', 'dsa', 'i150', 'sd', 'build'];
 function renderPlan(){
   const box = $('#plan'); if(!box) return;
   if(!PL || plS.view==='setup') return plRenderSetup(box);
+  const need = plNeeds().filter(b=> !lrHas(b)); if(need.length) return lrWith(need, renderPlan);
   plRenderMain(box);
 }
 PAGES.plan = {

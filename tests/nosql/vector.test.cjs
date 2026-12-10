@@ -3,7 +3,8 @@
    Run: node tests/nosql/vector.test.cjs */
 const assert = require('assert');
 global.nqRand = require('../../src/js/40-nosql-3-dist.js').nqRand;
-const V = require('../../src/js/40-nosql-4-vector.js');
+/* BM25 and rank fusion moved to the shared kit in Phase 2 (B2), because AI System Design's retrieval lab uses them too */
+const V = Object.assign({}, require('../../src/js/40-nosql-4-vector.js'), require('../../src/js/20k-kit.js'));
 let n = 0;
 assert.ok(Math.abs(V.nqCos([1, 0], [0, 1])) < 1e-12); assert.ok(Math.abs(V.nqCos([1, 2], [2, 4]) - 1) < 1e-12); assert.strictEqual(V.nqEuc([0, 0], [3, 4]), 5); n++;
 const pts = V.nqCloud(1500, 2, 9, 6);

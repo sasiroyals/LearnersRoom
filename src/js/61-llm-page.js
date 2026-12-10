@@ -60,7 +60,7 @@ function lmIndex(){
     <ol class="ds-mods">${LM.tracks.map((t, i)=>{
       const rows = lmRows(t); if(lmS.q && !rows) return '';
       const open = lmS.q || lmS.open[t.id] || (lmS.open[t.id]===undefined && i===0), done = t.lessons.filter(lmDone).length;
-      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-lmmod="${t.id}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(i + 1).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-lmmod="${t.id}" aria-expanded="${!!open}">${lrRing('ds-mn', String(i + 1).padStart(2, '0'), done, t.lessons.length)}<span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
         <span class="ds-mc"><span class="tnum">${done}/${t.lessons.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
@@ -211,8 +211,8 @@ PAGES.llms = {
     LM.lessons.forEach(L=> add(L.title, 'LLM lesson · ' + lmTrackOf(L.id).title, ()=> lmOpen(L.id)));
   },
 };
-lrTrack({id:'llm-how', area:'llm', page:'llms', title:'How LLMs Work',
-  blurb:'Tokens, embeddings, attention and next-word prediction, computed live on a tiny transformer you can open up.', order:1,
+/* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
+lrTrack({id:'llm-how',
   stats:()=> [[LM.lessons.length, 'lessons'], [LM.tracks.length, LM.tracks.length===1 ? 'track' : 'tracks']],
   progress:()=>{ const c = lmCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = lmCounts(); return c.done / Math.max(1, c.all); },

@@ -20,7 +20,6 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const PYO = process.env.PYODIDE_DIR;
 /* the interview's test run uses the real judge: Pyodide from PYODIDE_DIR, or from the CDN in CI */
 const JUDGE = !!(PYO || process.env.CI);
@@ -30,7 +29,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const browser = await chromium.launch();
   const bad = [], errors = [], outside = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   await ctx.route('https://fonts.googleapis.com/**', r => r.abort());
   await ctx.route('https://fonts.gstatic.com/**', r => r.abort());
   await ctx.route(/cdn\.jsdelivr\.net\/npm\/(?!pyodide)/, r => r.abort());
@@ -39,7 +38,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } });
   });
-  else if (!JUDGE) await ctx.route(/cdn\.jsdelivr\.net\/npm\/pyodide/, r => r.abort());
+  else if (!JUDGE) await ctx.route(/\/assets\/vendor\/pyodide-/, r => r.abort());   // Pyodide is self-hosted since Phase 2
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errors.push('console: ' + m.text()); });
@@ -57,9 +56,30 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (cards.join('|') !== 'Teach me|Coding mentor|Interview me|Review my design|Test my knowledge|My learning plan') bad.push('welcome cards: ' + cards.join('|'));
   if (!/Hey, I'm Tony\./.test(await page.locator('.tn-hello h1').innerText())) bad.push('the welcome heading is missing');
   if (await page.locator('text=Connect the Coach').count() || await page.locator('.cx-connect').count()) bad.push('the old "connect" step is still shown');
-  if (/web-llm|anthropic-sdk|api\.anthropic\.com|huggingface\.co|navigator\.gpu/.test(html)) bad.push('the page still carries model or AI API code');
+  if (/web-llm|anthropic-sdk|api\.anthropic\.com|huggingface\.co|navigator\.gpu/.test(require('./lib/site.cjs').siteText())) bad.push('the page still carries model or AI API code');
   if (await page.evaluate(() => localStorage.getItem('lr.ai.key') || localStorage.getItem('lr.tony.cache'))) bad.push('an old API key or model cache was left in the browser');
   if (await page.evaluate(() => !!(window.LR_TONY_LLM || window.LR_TONY_EVAL))) bad.push('the model hooks are still on the page');
+
+  // 1b. Phase 2 (LR-PERF-001): Tony opens with only its prebuilt search index; the passage text comes in 8 shards
+  //     fetched when an answer quotes them, and the tracks only when a quiz, plan or problem needs them.
+  //     The index must match what the site's content gives today (build.py + tools/tony_index.cjs).
+  if (await page.evaluate(() => !!LR_BUNDLES)) {
+    const opened = await page.evaluate(() => [...lrLoaded].sort());
+    const extra = opened.filter(b => /^tony-t\d$/.test(b) || ['dsa', 'i150', 'sd-c', 'ai-c', 'sql', 'ml', 'nosql', 'llm', 'interview', 'build'].includes(b));
+    if (!opened.includes('tony-idx') || !opened.includes('tony')) bad.push('Tony opened without its index bundles: ' + opened.join(','));
+    if (extra.length) bad.push('opening Tony fetched more than the index: ' + extra.join(','));
+    const nA = await page.locator('.cx-m.ai').count();
+    await page.fill('#cx-text', 'time complexity of merge sort');
+    await page.press('#cx-text', 'Enter');
+    await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length === n, nA + 1);
+    const said = await page.locator('.cx-m.ai').last().innerText();
+    if (!/O\(n log n\)/.test(said)) bad.push('asked straight after opening, the merge sort answer had no O(n log n): ' + said.slice(0, 160));
+    const shards = await page.evaluate(() => [...lrLoaded].filter(b => /^tony-t\d$/.test(b)));
+    if (!shards.length || shards.length > 3) bad.push('one answer fetched ' + shards.length + ' passage shards (expected 1 to 3): ' + shards.join(','));
+    console.log('lazy: opening Tony loaded ' + opened.join(',') + '; the first answer fetched ' + shards.join(','));
+    const fresh = await page.evaluate(async () => { await Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)); return { built: LR_TONY_IDX && LR_TONY_IDX.ver, now: window.LR_TONY_KB.export().ver }; });
+    if (!fresh.built || fresh.built !== fresh.now) bad.push(`content/tony/index.json is stale (built ${fresh.built}, content now ${fresh.now}): run node tools/tony_index.cjs`);
+  }
 
   // 2. search quality on the labelled questions, and the locks preview
   const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'tony', 'retrieval.json'), 'utf8'));

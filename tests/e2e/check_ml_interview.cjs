@@ -11,18 +11,18 @@ const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 let fails = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
 async function site(browser, opts) {
   const ctx = await browser.newContext(opts);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
-  await ctx.route('http://lr.test/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   return { page, errors };
 }
 
+const { loadAll } = require('./lib/site.cjs');
 (async () => {
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const { page, errors } = await site(browser, { viewport: { width: 1440, height: 900 } });
@@ -80,6 +80,7 @@ async function site(browser, opts) {
   ok(iq.includes('Machine Learning'), 'the Interview section has an ML topic');
   ok(/1 of \d+ practised/.test(iq), 'the ML topic shows the progress saved on the ML page');
   // 5
+  await loadAll(page);   // the split build loads each track on first use; the checks below call several tracks' code
   const tk = await page.evaluate(() => { const K = LR_TONY_KB, docs = K.ready().docs, top = q => { const r = K.search(q, { k: 1 })[0]; return r ? (r.doc || r).ref : ''; };
     return { lessons: docs.filter(d => /^track\/ml-course:[a-z0-9-]+:idea$/.test(d.ref) && !/:(ch|code):/.test(d.ref)).length, ex: docs.filter(d => /^track\/ml-course:(ch|code):/.test(d.ref)).length,
       iq: docs.filter(d => d.kind === 'iq' && d.id.startsWith('mli-')).length,

@@ -1,0 +1,83 @@
+{
+ "key": "488bcf67ad338b3b",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>parcels</span><small>6 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"parcels\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>parcel_id</span><span role=\"columnheader\">weight_kg</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">0.40</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3.20</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">12.50</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">0.95</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">5.00</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">1.10</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">parcel_id</span><span role=\"columnheader\">weight_kg</span></div>\n      <div class=\"sq-t-r none\"><span>nothing yet</span></div>\n    </div></div></div></div>",
+    "lines": [
+     6,
+     7
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "note": "<b>FROM parcels</b>: PostgreSQL starts from every row of the table, 6 of them, in the order they sit on disk.",
+    "c": {
+     "read": 6,
+     "kept": 0,
+     "out": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>parcels</span><small>6 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"parcels\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>parcel_id</span><span role=\"columnheader\">weight_kg</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>SELECT</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">parcel_id</span><span role=\"columnheader\">weight_kg</span><span role=\"columnheader\">size</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">0.40</span><span role=\"cell\" class=\" \">small</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3.20</span><span role=\"cell\" class=\" \">medium</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">12.50</span><span role=\"cell\" class=\" \">large</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">0.95</span><span role=\"cell\" class=\" \">small</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">5.00</span><span role=\"cell\" class=\" \">large</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">1.10</span><span role=\"cell\" class=\" \">medium</span></div>\n    </div></div></div></div>",
+    "lines": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"on\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "SELECT parcel_id, weight_kg,\n       C",
+    "c": {
+     "read": 6,
+     "kept": 6,
+     "out": 0
+    },
+    "note": "<b>SELECT parcel_id, weight_kg,\n       CASE WHEN weight_kg &lt; 1 THEN &#39;small&#39;\n            WHEN weight_kg &lt; 5 THEN &#39;medium&#39;\n            ELSE &#39;large&#39;\n       END AS size</b>: only now does PostgreSQL work out the columns you asked for, for the 6 rows that are left."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">parcel_id</span><span role=\"columnheader\">weight_kg</span><span role=\"columnheader\">size</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">0.40</span><span role=\"cell\" class=\" \">small</span><em class=\"sq-tag \">weight_kg 0.40</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">0.95</span><span role=\"cell\" class=\" \">small</span><em class=\"sq-tag \">weight_kg 0.95</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">1.10</span><span role=\"cell\" class=\" \">medium</span><em class=\"sq-tag \">weight_kg 1.10</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3.20</span><span role=\"cell\" class=\" \">medium</span><em class=\"sq-tag \">weight_kg 3.20</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">5.00</span><span role=\"cell\" class=\" \">large</span><em class=\"sq-tag \">weight_kg 5.00</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">12.50</span><span role=\"cell\" class=\" \">large</span><em class=\"sq-tag \">weight_kg 12.50</em></div>\n    </div></div></div></div>",
+    "lines": [
+     7
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">SELECT</li><li class=\"on\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "ORDER BY weight_kg",
+    "c": {
+     "read": 6,
+     "kept": 6,
+     "out": 6
+    },
+    "note": "<b>ORDER BY weight_kg</b>: the rows slide into order. Without ORDER BY, SQL promises no order at all."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>6 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">parcel_id</span><span role=\"columnheader\">weight_kg</span><span role=\"columnheader\">size</span></div>\n      <div class=\"sq-t-r done\" role=\"row\" data-k=\"r:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">0.40</span><span role=\"cell\" class=\" \">small</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">0.95</span><span role=\"cell\" class=\" \">small</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">1.10</span><span role=\"cell\" class=\" \">medium</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3.20</span><span role=\"cell\" class=\" \">medium</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">5.00</span><span role=\"cell\" class=\" \">large</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">12.50</span><span role=\"cell\" class=\" \">large</span></div>\n    </div></div></div></div>",
+    "lines": [],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "read": 6,
+     "kept": 6,
+     "out": 6
+    },
+    "note": "That is the answer PostgreSQL returns: 6 rows."
+   }
+  ],
+  "counters": [
+   [
+    "read",
+    "Rows read from the table"
+   ],
+   [
+    "kept",
+    "Rows that passed WHERE"
+   ],
+   [
+    "out",
+    "Rows in the result"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

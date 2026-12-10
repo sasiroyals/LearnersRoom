@@ -192,6 +192,37 @@ class AccountsStack(cdk.Stack):
         for path in ("/api/v1/session/start", "/api/v1/session/refresh", "/api/v1/session/end"):
             api.add_routes(path=path, methods=[apigw.HttpMethod.POST], integration=to_session)   # no JWT: the cookie is the credential
 
+        # ---------- real-visitor monitoring (Phase 2 B5): the owner chose our own endpoint (2026-12-10) ----------
+        # Off until cdk.json says "monitor": "on", which needs the owner's go and a privacy notice
+        # (docs/phase2/monitoring.md). Counters only, in a table of their own that keeps nothing about a learner;
+        # at most 5 copies run at once, so a flood cannot cost more than the stage throttle allows.
+        rum_fn = None
+        if ctx("monitor") == "on":
+            rum_table = ddb.Table(
+                self, "Rum",
+                partition_key=ddb.Attribute(name="pk", type=ddb.AttributeType.STRING),
+                sort_key=ddb.Attribute(name="sk", type=ddb.AttributeType.STRING),
+                billing_mode=ddb.BillingMode.PAY_PER_REQUEST,
+                time_to_live_attribute="exp",          # counters expire after 13 months
+                removal_policy=cdk.RemovalPolicy.DESTROY,   # aggregates only: nothing a learner would lose
+            )
+            rum_fn = lambda_.Function(
+                self, "RumFn",
+                runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
+                handler="handler.handler",
+                code=lambda_.Code.from_asset(str(LAMBDA_DIR / "rum")),
+                memory_size=128,
+                timeout=cdk.Duration.seconds(3),
+                reserved_concurrent_executions=5,
+                environment={"TABLE": rum_table.table_name},
+                log_group=logs.LogGroup(self, "RumLogs", retention=logs.RetentionDays.ONE_WEEK),
+                description="Learners Room real-visitor timings and errors: adds to daily counters, keeps no report",
+            )
+            rum_table.grant(rum_fn, "dynamodb:UpdateItem")
+            api.add_routes(path="/api/v1/rum", methods=[apigw.HttpMethod.POST], integration=integ.HttpLambdaIntegration("RumInt", rum_fn))
+            cdk.CfnOutput(self, "MonitorEndpoint", value="/api/v1/rum",
+                          description='config/monitor.json: {"endpoint": "/api/v1/rum", "sample": 0.1}, once the owner says go')
+
         # ---------- Java answers for Important 150 (infra/java-runner) ----------
         # Off until cdk.json says "javaRunner": "on": it costs money per run, so it needs the owner's yes.
         # The student's code is untrusted, so the function has no network route out (an isolated VPC with no NAT and a

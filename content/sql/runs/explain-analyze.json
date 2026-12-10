@@ -1,0 +1,78 @@
+{
+ "key": "07b64362d7eeab46",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Sort</b></p>\n      <p class=\"m tnum\">8 rows (estimated 8) · 18 pages · cost 59.82</p><div class=\"kids\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Aggregate</b></p>\n      <p class=\"m tnum\">8 rows (estimated 8) · 18 pages · cost 59.68</p><div class=\"kids\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Seq Scan</b> on parcels</p>\n      <p class=\"m tnum\">320 rows (estimated 320) · 18 pages · cost 58</p></div></div></div></div></div></div></div></div>",
+    "lines": [],
+    "label": "Seq Scan",
+    "c": {
+     "pages": 18,
+     "cost": 58,
+     "rows": 320
+    },
+    "note": "The leaf reads <code>parcels</code>. Compare its <b>estimated</b> rows with the <b>actual</b> rows it produced: here the statistics were good, so they are close."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Sort</b></p>\n      <p class=\"m tnum\">8 rows (estimated 8) · 18 pages · cost 59.82</p><div class=\"kids\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Aggregate</b></p>\n      <p class=\"m tnum\">8 rows (estimated 8) · 18 pages · cost 59.68</p><div class=\"kids\"><div class=\"sq-pnode  done\"><p class=\"h\"><b>Seq Scan</b> on parcels</p>\n      <p class=\"m tnum\">320 rows (estimated 320) · 18 pages · cost 58</p></div></div></div></div></div></div></div></div>",
+    "lines": [],
+    "label": "Aggregate",
+    "c": {
+     "pages": 18,
+     "cost": 59.68,
+     "rows": 8
+    },
+    "note": "<b>Aggregate</b>: Combines rows into totals It produced <b>8</b> rows; the planner had guessed 8."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Sort</b></p>\n      <p class=\"m tnum\">8 rows (estimated 8) · 18 pages · cost 59.82</p><div class=\"kids\"><div class=\"sq-pnode  done\"><p class=\"h\"><b>Aggregate</b></p>\n      <p class=\"m tnum\">8 rows (estimated 8) · 18 pages · cost 59.68</p><div class=\"kids\"><div class=\"sq-pnode  done\"><p class=\"h\"><b>Seq Scan</b> on parcels</p>\n      <p class=\"m tnum\">320 rows (estimated 320) · 18 pages · cost 58</p></div></div></div></div></div></div></div></div>",
+    "lines": [],
+    "label": "Sort",
+    "c": {
+     "pages": 18,
+     "cost": 59.82,
+     "rows": 8
+    },
+    "note": "<b>Sort</b>: Sorts its input It produced <b>8</b> rows; the planner had guessed 8."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Sort</b></p>\n      <p class=\"m tnum\">8 rows (estimated 8) · 18 pages · cost 59.82</p><div class=\"kids\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Aggregate</b></p>\n      <p class=\"m tnum\">8 rows (estimated 8) · 18 pages · cost 59.68</p><div class=\"kids\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Seq Scan</b> on parcels</p>\n      <p class=\"m tnum\">320 rows (estimated 320) · 18 pages · cost 58</p></div></div></div></div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar win\" data-k=\"bar:as written\"><span class=\"l\">as written</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">18 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "as written: plan",
+    "c": {
+     "pages": 18,
+     "cost": 59.82,
+     "rows": 8
+    },
+    "note": "<b>as written</b>: PostgreSQL's plan starts with <b>Seq Scan</b>. It read <b>18 pages</b>, estimated cost 59.82, and returned 8 rows."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>every run, side by side</span></p>\n    <div class=\"sq-t-g\" style=\"--n:6\" role=\"table\" aria-label=\"every run, side by side\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">condition</span><span role=\"columnheader\">plan</span><span role=\"columnheader\">pages read</span><span role=\"columnheader\">est. cost</span><span role=\"columnheader\">rows</span><span role=\"columnheader\">time this run</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:as written\"><span role=\"cell\" class=\" \">as written</span><span role=\"cell\" class=\" \">Sort → Aggregate → Seq Scan</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" \">59.82</span><span role=\"cell\" class=\" \">8</span><span role=\"cell\" class=\" \">0.600 ms</span></div>\n    </div></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:as written\"><span class=\"l\">as written</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">18 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "compare",
+    "c": {
+     "pages": 18,
+     "cost": 59.82,
+     "rows": 8
+    },
+    "note": "Every run returned the same rows; only the work changed. Pages read and estimated cost are steady from run to run; the time is this browser's and varies a little.",
+    "why": ""
+   }
+  ],
+  "counters": [
+   [
+    "pages",
+    "Pages read"
+   ],
+   [
+    "cost",
+    "Estimated cost"
+   ],
+   [
+    "rows",
+    "Rows returned"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

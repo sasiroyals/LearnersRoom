@@ -32,13 +32,9 @@ IQ_DATA.push({topic:'aisd', title:'AI System Design', q:AISD_INTERVIEW});
 IQ_DATA.forEach((T, i)=>{ T.key = IQ_TOPICS[i].key; });
 const IQ_BY = {}; IQ_DATA.forEach(T=> T.q.forEach(Q=>{ Q.topic = T.key; IQ_BY[Q.id] = Q; }));
 const IQ_LEVELS = ['Junior', 'Mid-level', 'Senior'];
-const IQ_RATES = [['good', 'I had it'], ['part', 'Partly'], ['miss', 'Missed it']];
-const IQ_RATE = 'lr.iq.rate', IQ_ANS = 'lr.iq.ans';
 const iq = {topic:'py', view:'list', id:null, lvl:'all', round:null, open:{}, fbBusy:null};
-const iqJ = (k)=>{ try{ return JSON.parse(store.get(k) || '{}') || {}; }catch(e){ return {}; } };
 const iqRate = id=> iqJ(IQ_RATE)[id] || null;
 const iqAns = id=> iqJ(IQ_ANS)[id] || {};
-function iqSet(k, id, fn){ const all = iqJ(k), cur = all[id] || {}; all[id] = fn(cur) || cur; store.set(k, JSON.stringify(all)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
 const iqTopic = ()=> IQ_DATA.find(T=> T.key===iq.topic);
 const iqMeta = key=> IQ_TOPICS.find(t=> t.key===key);
 const iqList = ()=> iqTopic().q.filter(Q=> iq.lvl==='all' || Q.level===iq.lvl);
@@ -49,11 +45,17 @@ const IQ_ICON = {
   play:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
   gear:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
 };
+/* the mock interview's state: the room itself (30-coach.js, 31-interviewer.js) loads when the Mock tab opens */
+const CX_IVS = 'lr.coach.iv', CX_LIVE = 'lr.cx.live';
+const cx = { busy:false, ctl:null, draft:'', ivSetup:{kind:'coding', level:'Medium', topic:'all', lang:'py', mins:30, sd:'', track:''}, report:null };
+const cxIvLive = ()=>{ const s = cxJ(CX_LIVE, null); if(!s) return null; return cx.ivChat && cx.ivChat.id===s.id ? cx.ivChat : s; };
+let cxTimerT = 0;
+function cxStopTimer(){ clearInterval(cxTimerT); cxTimerT = 0; }
 /* what a `see` reference opens, in the learner's words */
 const IQ_KIND = {lesson:'Lesson', dsa:'Simulation', i150:'Problem', problem:'Problem', build:'Build challenge', sql:'SQL lesson', sqlp:'SQL problem', nosql:'NoSQL lesson', nqp:'NoSQL problem'};
 /* question text may mark code with backticks */
 const iqT = t=> esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
-const iqKindName = (kind, id)=> kind==='sd' ? (SD_PROBLEMS[id] ? 'Design problem' : 'Concept lab') : IQ_KIND[kind] || '';
+const iqKindName = (kind, id)=> kind==='sd' ? ((metaSd(id) || {}).kind==='problem' ? 'Design problem' : 'Concept lab') : IQ_KIND[kind] || '';
 
 function renderInterview(){
   const box = $('#interview'); if(!box) return;
@@ -82,7 +84,8 @@ function iqHead(){
   const T = iqTopic(), n = T.q.length;
   return `<header class="cx-h iq-h"><p class="al-eye">Interview</p><h1>${esc(T.title)} interview questions</h1>
     <p>${n} questions from junior to senior level. Answer each one in your own words first, then compare. Every answer links to the part of this site that shows the idea running.</p></header>
-    ${iqMeta(iq.topic).mock===false ? '' : `<div class="seg-tabs sm iq-sw" role="tablist" aria-label="How to practise"><button type="button" role="tab" data-iqv="list" aria-selected="${iq.view!=='mock'}">Questions</button><button type="button" role="tab" data-iqv="mock" aria-selected="${iq.view==='mock'}">Mock interview</button></div>`}`;
+    ${iqMeta(iq.topic).mock===false ? '' : `<div class="seg-tabs sm iq-sw" role="tablist" aria-label="How to practise"><button type="button" role="tab" data-iqv="list" aria-selected="${iq.view!=='mock'}">Questions</button><button type="button" role="tab" data-iqv="mock" aria-selected="${iq.view==='mock'}">Mock interview</button></div>`}
+    <a class="iq-drills" href="#/drills" data-ph-hub><b>Drills</b><span>Predict, debug, arrange, estimate. A minute each, and a timed problem when you want the clock.</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>`;
 }
 function iqWireHead(v){ v.querySelectorAll('[data-iqv]').forEach(b=> b.onclick = ()=> iqGoTopic(iq.topic, b.dataset.iqv)); }
 
@@ -164,7 +167,7 @@ function iqRenderQ(v, Q){
   $('#iq-prev').onclick = ()=>{ if(prev) iqOpen(prev); };
   $('#iq-next').onclick = ()=>{ if(next){ if(iq.round) iq.round.at = at + 1; iqOpen(next); } else if(iq.round) iqEndRound(); };
   const sh = $('#iq-show'); if(sh) sh.onclick = ()=>{ iq.open[Q.id] = true; renderInterview(); const r = $('.iq-reveal'); if(r) r.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'}); };
-  const run = $('#iq-run'); if(run) run.onclick = Q.ds ? ()=> sqlTryCode(Q.ds, Q.code) : Q.engine ? ()=> nqTryCode(Q.engine, Q.code) : ()=>{ if(lang!=='py') setLang('py'); prOpenCode(Q.code.replace(/^\n+/, ''), 'Interview: ' + Q.area); };
+  const run = $('#iq-run'); if(run) run.onclick = Q.ds ? ()=> sqlTryCode(Q.ds, Q.code) : Q.engine ? ()=> nqTryCode(Q.engine, Q.code) : ()=> tryOpen({py:true, code:Q.code.replace(/^\n+/, ''), title:'Interview: ' + Q.area});
   $('#iq-fb').onclick = ()=> iqCheck(Q);
   v.querySelectorAll('[data-pt]').forEach(b=> b.onclick = ()=>{ const i = +b.dataset.pt; const on = b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed', on);
     iqSet(IQ_ANS, Q.id, a=>{ const t = new Set(a.ticks || []); on ? t.add(i) : t.delete(i); a.ticks = [...t].sort((x, y)=> x - y); return a; }); });
@@ -196,22 +199,29 @@ function iqCheck(Q){
 }
 
 /* ---------- the mock interview: the Coach's interview room, kind set by the topic ---------- */
+/* the room and its scorecard are in the mock bundle (30-coach.js, 31-interviewer.js) and the tracks it asks about */
+/* what a mock interview of each kind fetches when it starts (or when a running one is drawn again): the coding round
+   judges an Important 150 problem, the design round reads the problem's requirements and trade-offs */
+const IV_NEEDS = {coding:['i150'], system:['sd-p', 'ai-p']};
 function iqRenderMock(v){
-  const t = iqMeta(iq.topic), S = cx.ivSetup, L = cxIvLive();
-  if(S.kind!==t.kind){ S.kind = t.kind; S.track = ''; S.sd = ''; if((S.kind==='python' || S.kind==='java') && S.level==='any') S.level = 'Medium'; }
-  if(cx.report && cx.report.kind!==t.kind) cx.report = null;
-  if(cx.report) return cxRenderReport(v, cx.report);
-  if(L && L.kind===t.kind) return cxRenderRoom(v, L);
-  v.innerHTML = `<div class="cx-pad"><div class="iq-in">${iqHead()}<div id="iq-mock"></div></div></div>`;
-  iqWireHead(v);
-  const box = $('#iq-mock');
-  if(L){
-    const lt = IQ_TOPICS.find(x=> x.kind===L.kind);
-    box.innerHTML = `<section class="ds-card iq-busy"><span class="ds-kick">An interview is already running</span><p>Your ${esc(lt.label)} interview, <b>${esc(L.title)}</b>, is still open. Finish it or leave it before starting another.</p><div class="cx-acts"><button type="button" class="btn-ink sm" id="iq-golive">Back to that interview</button></div></section>`;
-    $('#iq-golive').onclick = ()=> iqGoTopic(lt.key, 'mock');
-    return;
-  }
-  cxRenderInterview(box);
+  const live = cxIvLive();
+  lrWith(['mock', ...(live && IV_NEEDS[live.kind] || [])], ()=>{
+    const t = iqMeta(iq.topic), S = cx.ivSetup, L = cxIvLive();
+    if(S.kind!==t.kind){ S.kind = t.kind; S.track = ''; S.sd = ''; if((S.kind==='python' || S.kind==='java') && S.level==='any') S.level = 'Medium'; }
+    if(cx.report && cx.report.kind!==t.kind) cx.report = null;
+    if(cx.report) return cxRenderReport(v, cx.report);
+    if(L && L.kind===t.kind) return cxRenderRoom(v, L);
+    v.innerHTML = `<div class="cx-pad"><div class="iq-in">${iqHead()}<div id="iq-mock"></div></div></div>`;
+    iqWireHead(v);
+    const box = $('#iq-mock');
+    if(L){
+      const lt = IQ_TOPICS.find(x=> x.kind===L.kind);
+      box.innerHTML = `<section class="ds-card iq-busy"><span class="ds-kick">An interview is already running</span><p>Your ${esc(lt.label)} interview, <b>${esc(L.title)}</b>, is still open. Finish it or leave it before starting another.</p><div class="cx-acts"><button type="button" class="btn-ink sm" id="iq-golive">Back to that interview</button></div></section>`;
+      $('#iq-golive').onclick = ()=> iqGoTopic(lt.key, 'mock');
+      return;
+    }
+    cxRenderInterview(box);
+  });
 }
 
 PAGES.interview = {

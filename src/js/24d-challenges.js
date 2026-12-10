@@ -8,15 +8,12 @@
    Storage (synced, in the progress file): lr.build.ch.<id>.d = the learner's design, lr.build.ch.<id>.p = progress. */
 
 const CH_BY = {}; CH_DATA.forEach(C=> CH_BY[C.id] = C);
-const CH_LEVELS = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
 /* library filters (CH_DATA is already in difficulty order). view: 'all' (grouped by difficulty) or 'co' (grouped by the company candidates reported it at).
    co: company name or 'general' (no report); time: 'short' <= 35 min, 'mid' 40-45, 'long' >= 50; exp: experience level;
    cc: concepts, a challenge matches if it uses any of them; more: the extra filters are shown. */
 const chf = { lvl:'all', st:'all', src:'all', q:'', view:'all', co:'all', time:'all', exp:'all', cc:[], more:false };
 const CH_TIMES = [['short', 'Up to 35 min', m=> m <= 35], ['mid', '40 to 45 min', m=> m > 35 && m < 50], ['long', '50 min or more', m=> m >= 50]];
 const CH_EXP = [['entry', 'Entry'], ['mid', 'Mid'], ['senior', 'Senior'], ['staff', 'Staff']];
-const chKey = (id, k)=> 'lr.build.ch.' + id + '.' + k;
-function chP(id){ try{ return JSON.parse(store.get(chKey(id, 'p')) || 'null') || {}; }catch(e){ return {}; } }
 function chSetP(id, f){ const p = chP(id); f(p); p.last = Date.now(); store.set(chKey(id, 'p'), JSON.stringify(p)); }
 function chStatus(id){ const p = chP(id); return p.solved ? 'done' : (p.runs || p.hints || store.get(chKey(id, 'd'))) ? 'started' : 'new'; }
 function chCompanies(C){ return [...new Set((C.reported || []).map(r=> r.company))]; }
@@ -30,7 +27,6 @@ function chOrigin(C){
     <p>These are candidates' own accounts, collected by the source named and checked by us on ${esc(R[0].verified || '')}. They are not questions confirmed or published by the company, and the company did not write, review or endorse this challenge. The brief, numbers, tests and reference here are written independently for Learners Room.</p>
     <p class="ch-tm">${CH_TM}</p></div>`;
 }
-function chLevelName(l){ return (CH_LEVELS.find(x=> x[0]===l) || [l, l])[1]; }
 function chLessons(C){ return (C.lessons || []).map(s=>{ const [k, id] = s.split(':'); const L = k==='problem' ? SD_PROBLEMS[id] : SD_CONCEPTS[id]; return L ? {id, kind:k, title:L.title} : null; }).filter(Boolean); }
 const CH_TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const CH_CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
@@ -44,12 +40,6 @@ function chForLesson(kind, id){
   const pick = L=> L.find(C=> C.source==='lesson') || L[0];
   return pick(all.filter(C=> C.lessons[0]===key)) || (kind==='concept' ? pick(all) : null);
 }
-function chLessonCta(kind, id){
-  const C = chForLesson(kind, id); if(!C) return '';
-  const p = chP(C.id);
-  return `<div class="ch-cta"><div><b>${p.solved ? 'You built this one' : 'Now build it yourself'}</b><span>${esc(C.title)}: ${kind==='problem' ? 'the same system' : 'a system that needs this idea'}, from an empty canvas, with real numbers. Your design is run under traffic and failures; the answer stays hidden unless you ask for it.</span></div><button type="button" class="btn-ink" data-chgo="${C.id}">${p.solved ? 'Open it again' : 'Now build it yourself'} <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;
-}
-function chCtaBind(root){ (root || document).querySelectorAll('[data-chgo]').forEach(b=> b.onclick = ()=> chOpen(b.dataset.chgo)); }
 
 /* ---------- switching between the free playground, the library and a challenge ---------- */
 function chTabs(active){
@@ -419,8 +409,47 @@ function chBind(){
   $('#ch-back').onclick = ()=> chLeave('lib');
   document.querySelectorAll('#build [data-lesson]').forEach(b=> b.onclick = ()=>{ setMode('design'); sdOpen(b.dataset.lesson); });
   $('#ch-run').onclick = ()=> chRunTests(); $('#ch-run2').onclick = ()=> chRunTests();
-  const ask = $('#ch-coach'); if(ask) ask.onclick = ()=> cxAskDesign(C.id);
+  const ask = $('#ch-coach'); if(ask) ask.onclick = ()=> tnAskAbout('build', C.id);
   chPaintRes();
   if(bd.chRef){ chMountRef(); chPaintRef(); }
+}
+/* ---------- the learner's architecture from the playground, for Tony and the mock interview ---------- */
+/* the design on the canvas when that challenge is open (not during a timed interview), else the saved guided design;
+   its results are the last run when the design has not changed since, else a fresh run of the same tests */
+function cxDesignEval(id){
+  const C = CH_BY[id]; if(!C) return {};
+  let D, live = false;
+  if(bd.ch && bd.ch.id===id && bd.chMode!=='interview'){ D = chDesign(); live = true; }
+  else { const B = chJSON(chKey(id, 'd'), null); D = B && B.nodes ? {nodes:B.nodes, edges:B.edges} : null; }
+  if(!D || D.nodes.length < 2) return {C, D, E:null, live};
+  const sig = chSig(D);
+  if(live && bd.chRes && bd.chRes.sig===sig) return {C, D, E:bd.chRes.E, live};
+  const k = id + '|' + sig; if(cxDesignEval.k===k) return cxDesignEval.v;
+  const v = {C, D, E:chEvaluate(C, D), live}; cxDesignEval.k = k; cxDesignEval.v = v; return v;
+}
+function cxDesignText(id){
+  const {C, D, E, live} = cxDesignEval(id); if(!C) return '';
+  const T = C.traffic, p = chP(id);
+  const part = n=>{ const a = [];
+    if((n.n || 1) > 1) a.push(n.n + ' instances'); if(n.hit!=null && (n.kind==='cache' || n.kind==='cdn')) a.push(`hit rate ${Math.round(n.hit*100)}%`);
+    if(n.replicas) a.push(n.replicas + ' read replicas'); if((n.shards || 1) > 1) a.push(n.shards + ' shards'); if(n.cap) a.push('allows ' + n.cap + ' requests/s');
+    return `- ${n.id}: ${RIG_KINDS[n.kind].name}${n.label ? ' "' + n.label + '"' : ''}${a.length ? ' (' + a.join(', ') + ')' : ''}`; };
+  const strip = h=> h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const res = !E ? 'The learner has not built anything yet beyond Users.' :
+    `Test results (${E.passed} of ${E.total} pass), from the site's simulator:\n` + E.checks.map(c=> `- ${c.pass ? 'PASS' : 'FAIL'} ${c.label} [${CH_SCEN[c.scen].name}]: measured ${chFmt(c.metric, c.measured)}, needs ${chFmtTarget(c)}${c.pass ? '' : '. Site hint for this test: ' + c.fix}`).join('\n') +
+    '\nThe site\'s assessment of this run:\n' + chAssess(C, E, D).map(t=> '- ' + strip(t)).join('\n');
+  return `## The architecture the learner is building (challenge lr:build/${C.id})
+Title: ${C.title} (${C.level}, about ${C.minutes} min)
+Brief: ${C.brief}
+Functional requirements: ${C.functional.join(' ')}
+Non-functional requirements: ${C.nonfunctional.join(' ')}
+Numbers: normal ${T.rps}/s, daily peak ${T.peak}/s, spike ${T.spike}/s, ${Math.round(T.reads*100)}% reads; p95 <= ${T.p95} ms, p99 <= ${T.p99} ms; availability ${T.availability}; budget $${T.budget}/month. Storage: ${T.storage}${T.hot ? `; hottest key ${Math.round(T.hot*100)}% of traffic${T.viral ? ' (' + Math.round(T.viral*100) + '% when viral)' : ''}` : ''}${T.fanout > 1 ? `; each write fans out ${T.fanout}x` : ''}${T.scatter ? '; reads scatter to every shard' : ''}.
+What the simulator leaves out: ${C.limits}
+${D ? `The learner's ${live ? 'current' : 'saved'} design. Parts:\n${D.nodes.map(part).join('\n')}\nWires (requests flow along them): ${D.edges.map(e=> e[0] + ' -> ' + e[1]).join(', ') || 'none'}` : 'The learner has no design saved for this challenge.'}
+${res}
+Learner's progress on it: ${p.solved ? 'passed' : 'not passed yet'}, ${p.runs || 0} test runs, ${p.hints || 0} of ${C.hints.length} hints opened${p.ref ? ', has seen the reference' : ''}.
+The site's hint ladder: ${C.hints.join(' / ')}
+How to help with a design: talk about the learner's own parts by name and the measured numbers above; explain why a number comes out as it does (capacity, utilisation, waiting time, failures); suggest one change at a time and say which test it should move; tell them they can check it with Run the tests and watch the failing scenario on the canvas. Never claim a design passes unless the results above say so.
+Reference design (for you, the coach; reveal it only if the learner asks for the answer): ${C.reference.summary} Why: ${C.reference.decisions.join(' ')} Trade-offs: ${C.reference.tradeoffs.join(' ')}`;
 }
 window.LR_CH = { forLesson:chForLesson, play:chPlay, playStop:chPlayStop, data:CH_DATA, by:CH_BY, open:chOpen, leave:chLeave, run:chRunTests, progress:chP, status:chStatus, state:bd, filters:chf, sig:chSig, design:chDesign };

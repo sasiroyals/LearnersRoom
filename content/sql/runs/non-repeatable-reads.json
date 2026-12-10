@@ -1,0 +1,100 @@
+{
+ "key": "85dd587cefdfdeed",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane \" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span></p><p class=\"sq-lane-s\">no open transaction</p></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>products: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"products: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">price</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">toaster</span><span role=\"cell\" class=\" \">45</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "lines": [],
+    "label": "",
+    "c": {
+     "commit": 0,
+     "wait": 0,
+     "fail": 0
+    },
+    "note": "A builds an invoice under the default READ COMMITTED. Halfway through, B raises the kettle&#39;s price."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane cur\" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in a transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>BEGIN</pre><p class=\"sq-stc-r\"><b>Done</b> BEGIN</p></div></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>products: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"products: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">price</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">toaster</span><span role=\"cell\" class=\" \">45</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "note": "A begins under READ COMMITTED.",
+    "lines": [
+     1
+    ],
+    "label": "A: BEGIN",
+    "c": {
+     "commit": 0,
+     "wait": 0,
+     "fail": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane cur\" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in a transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT price FROM products WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row returned</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>A sees</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"A sees\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">price</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rA0\"><span role=\"cell\" class=\" \">30</span></div>\n    </div></div></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>products: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"products: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">price</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">toaster</span><span role=\"cell\" class=\" \">45</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "note": "A reads the kettle: <b>30</b>.",
+    "lines": [
+     2
+    ],
+    "label": "A: SELECT price FROM products WHERE id = 1",
+    "c": {
+     "commit": 0,
+     "wait": 0,
+     "fail": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane \" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in a transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT price FROM products WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row returned</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>A sees</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"A sees\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">price</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rA0\"><span role=\"cell\" class=\" \">30</span></div>\n    </div></div></div><div class=\"sq-lane cur\" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE products SET price = 36 WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>products: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"products: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">price</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · committed</span><em class=\"sq-tag bad\">old version</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">toaster</span><span role=\"cell\" class=\" \">45</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"mv2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span><span role=\"cell\" class=\" \">36</span><span role=\"cell\" class=\" \">tx 101 · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "note": "B changes it to 36 and commits straight away.",
+    "lines": [
+     3
+    ],
+    "label": "B: UPDATE products SET price = 36 WHERE id ",
+    "c": {
+     "commit": 1,
+     "wait": 0,
+     "fail": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane cur\" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in a transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT price FROM products WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row returned</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>A sees</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"A sees\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">price</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rA0\"><span role=\"cell\" class=\" \">36</span></div>\n    </div></div></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE products SET price = 36 WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>products: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"products: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">price</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · committed</span><em class=\"sq-tag bad\">old version</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">toaster</span><span role=\"cell\" class=\" \">45</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span><span role=\"cell\" class=\" \">36</span><span role=\"cell\" class=\" \">tx 101 · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "note": "A reads the same row again and gets <b>36</b>. Same transaction, same query, different answer: a non-repeatable read.",
+    "why": "Each statement under READ COMMITTED gets a fresh snapshot, and B committed before this one started.",
+    "lines": [
+     4
+    ],
+    "label": "A: SELECT price FROM products WHERE id = 1",
+    "c": {
+     "commit": 1,
+     "wait": 0,
+     "fail": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane cur\" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span></p><p class=\"sq-lane-s\">no open transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>COMMIT</pre><p class=\"sq-stc-r\"><b>Done</b> COMMIT</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>A sees</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"A sees\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">price</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rA0\"><span role=\"cell\" class=\" \">36</span></div>\n    </div></div></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE products SET price = 36 WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>products: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"products: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">price</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · committed</span><em class=\"sq-tag bad\">old version</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">toaster</span><span role=\"cell\" class=\" \">45</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span><span role=\"cell\" class=\" \">36</span><span role=\"cell\" class=\" \">tx 101 · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "note": "A commits. Under REPEATABLE READ, both reads would have said 30.",
+    "lines": [
+     5
+    ],
+    "label": "A: COMMIT",
+    "c": {
+     "commit": 1,
+     "wait": 0,
+     "fail": 0
+    },
+    "side": "<p class=\"sq-ord-n\">Checked: replaying the committed transactions one after another on real PostgreSQL gives exactly this final table.</p>"
+   }
+  ],
+  "counters": [
+   [
+    "commit",
+    "Transactions committed"
+   ],
+   [
+    "wait",
+    "Times a session waited"
+   ],
+   [
+    "fail",
+    "Statements that failed"
+   ]
+  ],
+  "sideTitle": "What the sessions did"
+ }
+}

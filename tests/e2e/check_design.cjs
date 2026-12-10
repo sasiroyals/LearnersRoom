@@ -9,14 +9,13 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
-  const browser = await chromium.launch();
+    const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   /* served from an https address, so the page is a secure context and Web Crypto works as it does on the live site */
-  await page.route('https://learnersroom.test/', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(page, 'https://learnersroom.test');
   await page.goto('https://learnersroom.test/');
   // Drives each concept lab through every goal, the way a student would, and reports any goal left unreached.
   await page.evaluate(() => {
@@ -160,6 +159,8 @@ const path = require('path');
     if (await page.$('#sd-back')) await page.click('#sd-back');
     await page.click(`[data-cat="${cat}"]`);
     await page.click(`.pset-row[data-sd="${id}"]`);
+    /* the split build fetches a lesson's bundle on first open: wait until the board is drawn */
+    await page.waitForFunction(() => !document.body.classList.contains('lr-fetching') && document.querySelector('#sd-back'), null, { timeout: 20000 });
     if (await page.$('[data-mode="op"][aria-selected="true"]')) {
       /* the "Operate it" lab opens first: it must render its rig, controls and guide, then the test walks the steps */
       if (!(await page.$('#op #op-rig svg')) || !(await page.$('#op-ctl input, #op-ctl button')) || !(await page.$('#op-beat'))) bad.push(`${id}: operate lab did not render`);

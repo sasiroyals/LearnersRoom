@@ -103,4 +103,8 @@ def test_lesson_ids_are_listed_once():
 
 
 def test_built_page_is_up_to_date():
-    assert (ROOT / "index.html").read_text() == build.build(), "run  python build.py  and commit index.html"
+    files = build.build()
+    for f, text in files.items():
+        assert (ROOT / f).exists() and (ROOT / f).read_text() == text, f"{f} is out of date: run  python build.py  and commit index.html and b/"
+    extra = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "b").glob("*.js") if str(p.relative_to(ROOT)) not in files)
+    assert not extra, f"b/ holds bundles the build no longer makes: {extra}"

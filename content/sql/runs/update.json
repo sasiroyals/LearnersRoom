@@ -1,0 +1,135 @@
+{
+ "key": "a380f89c3745502b",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>rooms</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"rooms\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>room_no</span><span role=\"columnheader\">floor</span><span role=\"columnheader\">beds</span><span role=\"columnheader\">rate</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">80.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:102\"><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">60.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:201\"><span role=\"cell\" class=\" \">201</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">95.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:202\"><span role=\"cell\" class=\" \">202</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">120.00</span><span role=\"cell\" class=\" \">cleaning</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:301\"><span role=\"cell\" class=\" \">301</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">99.00</span><span role=\"cell\" class=\" \">free</span></div>\n    </div></div></div></div></div>",
+    "note": "The database starts with <code>rooms</code> (5 rows).",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>UPDATE rooms SET status = &#39;taken&#39; WHERE room_no = 201</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>rooms</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"rooms\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>room_no</span><span role=\"columnheader\">floor</span><span role=\"columnheader\">beds</span><span role=\"columnheader\">rate</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">80.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:102\"><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">60.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"rooms:201\"><span role=\"cell\" class=\" \">201</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">95.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:202\"><span role=\"cell\" class=\" \">202</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">120.00</span><span role=\"cell\" class=\" \">cleaning</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:301\"><span role=\"cell\" class=\" \">301</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">99.00</span><span role=\"cell\" class=\" \">free</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     1
+    ],
+    "label": "UPDATE rooms SET status = 'taken' WHERE room",
+    "note": "<code>WHERE room_no = 201</code> matches exactly one room.",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE rooms SET status = &#39;taken&#39; WHERE room_no = 201</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>rooms</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"rooms\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>room_no</span><span role=\"columnheader\">floor</span><span role=\"columnheader\">beds</span><span role=\"columnheader\">rate</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">80.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:102\"><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">60.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"rooms:201\"><span role=\"cell\" class=\" \">201</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">95.00</span><span role=\"cell\" class=\" chg\">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:202\"><span role=\"cell\" class=\" \">202</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">120.00</span><span role=\"cell\" class=\" \">cleaning</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:301\"><span role=\"cell\" class=\" \">301</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">99.00</span><span role=\"cell\" class=\" \">free</span></div>\n    </div></div></div></div></div>",
+    "note": "Room 201 is now taken. One cell changed.",
+    "lines": [
+     1
+    ],
+    "label": "UPDATE rooms SET status = 'taken' WHERE room",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>UPDATE rooms SET rate = rate * 1.10 WHERE floor = 1</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>rooms</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"rooms\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>room_no</span><span role=\"columnheader\">floor</span><span role=\"columnheader\">beds</span><span role=\"columnheader\">rate</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"rooms:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">80.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"rooms:102\"><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">60.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:201\"><span role=\"cell\" class=\" \">201</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">95.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:202\"><span role=\"cell\" class=\" \">202</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">120.00</span><span role=\"cell\" class=\" \">cleaning</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:301\"><span role=\"cell\" class=\" \">301</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">99.00</span><span role=\"cell\" class=\" \">free</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "label": "UPDATE rooms SET rate = rate * 1.10 WHERE fl",
+    "note": "<code>WHERE floor = 1</code> matches both first-floor rooms.",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE rooms SET rate = rate * 1.10 WHERE floor = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 2 rows updated</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>rooms</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"rooms\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>room_no</span><span role=\"columnheader\">floor</span><span role=\"columnheader\">beds</span><span role=\"columnheader\">rate</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"rooms:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" chg\">88.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"rooms:102\"><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" chg\">66.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:201\"><span role=\"cell\" class=\" \">201</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">95.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:202\"><span role=\"cell\" class=\" \">202</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">120.00</span><span role=\"cell\" class=\" \">cleaning</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:301\"><span role=\"cell\" class=\" \">301</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">99.00</span><span role=\"cell\" class=\" \">free</span></div>\n    </div></div></div></div></div>",
+    "note": "Both rates rise by 10%, each computed from its own old rate.",
+    "lines": [
+     2
+    ],
+    "label": "UPDATE rooms SET rate = rate * 1.10 WHERE fl",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>UPDATE rooms SET rate = rate - 200 WHERE room_no = 301</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>rooms</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"rooms\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>room_no</span><span role=\"columnheader\">floor</span><span role=\"columnheader\">beds</span><span role=\"columnheader\">rate</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">88.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:102\"><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">66.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:201\"><span role=\"cell\" class=\" \">201</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">95.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:202\"><span role=\"cell\" class=\" \">202</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">120.00</span><span role=\"cell\" class=\" \">cleaning</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"rooms:301\"><span role=\"cell\" class=\" \">301</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">99.00</span><span role=\"cell\" class=\" \">free</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     3
+    ],
+    "label": "UPDATE rooms SET rate = rate - 200 WHERE roo",
+    "note": "Room 301&#39;s rate would become 99 minus 200.",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>UPDATE rooms SET rate = rate - 200 WHERE room_no = 301</pre><p class=\"sq-stc-r\"><b>Rejected</b> new row for relation &quot;rooms&quot; violates check constraint &quot;rooms_rate_check&quot;</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>rooms</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"rooms\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>room_no</span><span role=\"columnheader\">floor</span><span role=\"columnheader\">beds</span><span role=\"columnheader\">rate</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">88.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:102\"><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">66.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:201\"><span role=\"cell\" class=\" \">201</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">95.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:202\"><span role=\"cell\" class=\" \">202</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">120.00</span><span role=\"cell\" class=\" \">cleaning</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:301\"><span role=\"cell\" class=\" \">301</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">99.00</span><span role=\"cell\" class=\" \">free</span></div>\n    </div></div></div></div></div>",
+    "note": "A negative rate breaks <code>CHECK (rate &gt; 0)</code>. Refused: the rate stays as it was.",
+    "lines": [
+     3
+    ],
+    "label": "UPDATE rooms SET rate = rate - 200 WHERE roo",
+    "c": {
+     "ok": 2,
+     "bad": 1,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>UPDATE rooms SET status = &#39;free&#39;, beds = beds + 1 WHERE status = &#39;cleaning&#39;</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>rooms</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"rooms\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>room_no</span><span role=\"columnheader\">floor</span><span role=\"columnheader\">beds</span><span role=\"columnheader\">rate</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">88.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:102\"><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">66.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:201\"><span role=\"cell\" class=\" \">201</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">95.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"rooms:202\"><span role=\"cell\" class=\" \">202</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">120.00</span><span role=\"cell\" class=\" \">cleaning</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:301\"><span role=\"cell\" class=\" \">301</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">99.00</span><span role=\"cell\" class=\" \">free</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     4
+    ],
+    "label": "UPDATE rooms SET status = 'free', beds = bed",
+    "note": "Rooms being cleaned get ready and gain an extra bed.",
+    "c": {
+     "ok": 2,
+     "bad": 1,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE rooms SET status = &#39;free&#39;, beds = beds + 1 WHERE status = &#39;cleaning&#39;</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>rooms</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"rooms\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>room_no</span><span role=\"columnheader\">floor</span><span role=\"columnheader\">beds</span><span role=\"columnheader\">rate</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">88.00</span><span role=\"cell\" class=\" \">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:102\"><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">66.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:201\"><span role=\"cell\" class=\" \">201</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">95.00</span><span role=\"cell\" class=\" \">taken</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"rooms:202\"><span role=\"cell\" class=\" \">202</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" chg\">4</span><span role=\"cell\" class=\" \">120.00</span><span role=\"cell\" class=\" chg\">free</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"rooms:301\"><span role=\"cell\" class=\" \">301</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">99.00</span><span role=\"cell\" class=\" \">free</span></div>\n    </div></div></div></div></div>",
+    "note": "Two columns change in one statement for every matching row.",
+    "lines": [
+     4
+    ],
+    "label": "UPDATE rooms SET status = 'free', beds = bed",
+    "c": {
+     "ok": 3,
+     "bad": 1,
+     "rows": 4
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

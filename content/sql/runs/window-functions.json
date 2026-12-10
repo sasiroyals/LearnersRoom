@@ -1,0 +1,183 @@
+{
+ "key": "11378aa2bf691ce6",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>rows</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div>",
+    "lines": [
+     3,
+     4
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 0,
+     "read": 0
+    },
+    "note": "<b>FROM readings</b>: 7 rows. The window column starts empty."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Lima</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Lima\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Oslo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Oslo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "OVER (PARTITION BY city)",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 0,
+     "read": 0
+    },
+    "note": "<b>OVER (PARTITION BY city)</b>: the rows split into one window per city. Every row stays; each will get its city&#39;s highest temperature."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Lima</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Lima\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" chg\">22</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Oslo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Oslo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 1 of city = Lima",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 1,
+     "read": 4
+    },
+    "note": "Row 1 of <code>city = Lima</code>: <code>max(temp_c)</code> reads the whole partition: the largest of 19, 22, 21, 18 = <b>22</b>."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Lima</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Lima\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" chg\">22</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Oslo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Oslo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 2 of city = Lima",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 2,
+     "read": 4
+    },
+    "note": "Row 2 of <code>city = Lima</code>: <code>max(temp_c)</code> reads the whole partition: the largest of 19, 22, 21, 18 = <b>22</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Lima</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Lima\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" chg\">22</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Oslo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Oslo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 3 of city = Lima",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 3,
+     "read": 4
+    },
+    "note": "Row 3 of <code>city = Lima</code>: <code>max(temp_c)</code> reads the whole partition: the largest of 19, 22, 21, 18 = <b>22</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Lima</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Lima\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" chg\">22</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Oslo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Oslo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 4 of city = Lima",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 4,
+     "read": 4
+    },
+    "note": "Row 4 of <code>city = Lima</code>: <code>max(temp_c)</code> reads the whole partition: the largest of 19, 22, 21, 18 = <b>22</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Lima</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Lima\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" \">22</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Oslo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Oslo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" chg\">7</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 1 of city = Oslo",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 5,
+     "read": 3
+    },
+    "note": "Row 1 of <code>city = Oslo</code>: <code>max(temp_c)</code> reads the whole partition: the largest of 4, 7, 5 = <b>7</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Lima</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Lima\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" \">22</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Oslo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Oslo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" chg\">7</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 2 of city = Oslo",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 6,
+     "read": 3
+    },
+    "note": "Row 2 of <code>city = Oslo</code>: <code>max(temp_c)</code> reads the whole partition: the largest of 4, 7, 5 = <b>7</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Lima</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Lima\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" \">22</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>city = Oslo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"city = Oslo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">7</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" chg\">7</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 3 of city = Oslo",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 7,
+     "read": 3
+    },
+    "note": "Row 3 of <code>city = Oslo</code>: <code>max(temp_c)</code> reads the whole partition: the largest of 4, 7, 5 = <b>7</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>7 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">day</span><span role=\"columnheader\">temp_c</span><span role=\"columnheader\">city_high</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">19</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" \">22</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">7</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Oslo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">7</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"\">Window functions</li><li class=\"\">SELECT</li><li class=\"on\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 7,
+     "read": 0
+    },
+    "note": "<b>ORDER BY city, day</b> puts the rows in their final order. Every input row is still here, each with its new value."
+   }
+  ],
+  "counters": [
+   [
+    "rows",
+    "Rows"
+   ],
+   [
+    "parts",
+    "Partitions"
+   ],
+   [
+    "done",
+    "Values filled in"
+   ],
+   [
+    "read",
+    "Rows this value reads"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

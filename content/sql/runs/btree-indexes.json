@@ -1,0 +1,88 @@
+{
+ "key": "ed05d35f1d0b0636",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bt\"><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">root</span><div class=\"sq-bt-p \" data-k=\"bt:3\"><b>page 3</b><small>7 keys</small></div></div><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">leaves</span><div class=\"sq-bt-p \" data-k=\"bt:1\"><b>page 1</b><small>1 … 366</small></div><div class=\"sq-bt-p \" data-k=\"bt:2\"><b>page 2</b><small>367 … 732</small></div><div class=\"sq-bt-p \" data-k=\"bt:4\"><b>page 4</b><small>733 … 1098</small></div><div class=\"sq-bt-p \" data-k=\"bt:5\"><b>page 5</b><small>1099 … 1464</small></div><div class=\"sq-bt-p \" data-k=\"bt:6\"><b>page 6</b><small>1465 … 1830</small></div><div class=\"sq-bt-p \" data-k=\"bt:7\"><b>page 7</b><small>1831 … 2196</small></div><div class=\"sq-bt-p \" data-k=\"bt:8\"><b>page 8</b><small>2197 … 2400</small></div></div></div><div class=\"sq-bt-heap\" data-k=\"heap\"><span class=\"sq-bt-n\">table</span><span class=\"\">0</span><span class=\"\">1</span><span class=\"\">2</span><span class=\"\">3</span><span class=\"\">4</span><span class=\"\">5</span><span class=\"\">6</span><span class=\"\">7</span><span class=\"\">8</span><span class=\"\">9</span><span class=\"\">10</span><span class=\"\">11</span><span class=\"\">12</span><span class=\"\">13</span><span class=\"\">14</span><span class=\"\">15</span></div></div></div>",
+    "lines": [
+     2,
+     3
+    ],
+    "label": "the index",
+    "c": {
+     "ipages": 0,
+     "tpages": 0,
+     "rows": 0
+    },
+    "note": "The index <code>tickets_pkey</code> on <code>ticket_no</code> is a B-tree of 2 levels: a root page, 7 leaf pages holding every key in order, each leaf linked to the next. The table itself has 16 pages."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bt\"><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">root</span><div class=\"sq-bt-p lit\" data-k=\"bt:3\"><b>page 3</b><small>7 keys</small></div></div><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">leaves</span><div class=\"sq-bt-p \" data-k=\"bt:1\"><b>page 1</b><small>1 … 366</small></div><div class=\"sq-bt-p \" data-k=\"bt:2\"><b>page 2</b><small>367 … 732</small></div><div class=\"sq-bt-p \" data-k=\"bt:4\"><b>page 4</b><small>733 … 1098</small></div><div class=\"sq-bt-p \" data-k=\"bt:5\"><b>page 5</b><small>1099 … 1464</small></div><div class=\"sq-bt-p \" data-k=\"bt:6\"><b>page 6</b><small>1465 … 1830</small></div><div class=\"sq-bt-p \" data-k=\"bt:7\"><b>page 7</b><small>1831 … 2196</small></div><div class=\"sq-bt-p \" data-k=\"bt:8\"><b>page 8</b><small>2197 … 2400</small></div></div></div><div class=\"sq-bt-items\" data-k=\"items\"><p class=\"sq-bt-ih\">page 3 · 7 entrys</p><div><span class=\"\"><b>−∞</b><small>→ page 1</small></span><span class=\"\"><b>367</b><small>→ page 2</small></span><span class=\"\"><b>733</b><small>→ page 4</small></span><span class=\"\"><b>1099</b><small>→ page 5</small></span><span class=\"on\"><b>1465</b><small>→ page 6</small></span><span class=\"\"><b>1831</b><small>→ page 7</small></span><span class=\"\"><b>2197</b><small>→ page 8</small></span></div></div><div class=\"sq-bt-heap\" data-k=\"heap\"><span class=\"sq-bt-n\">table</span><span class=\"\">0</span><span class=\"\">1</span><span class=\"\">2</span><span class=\"\">3</span><span class=\"\">4</span><span class=\"\">5</span><span class=\"\">6</span><span class=\"\">7</span><span class=\"\">8</span><span class=\"\">9</span><span class=\"\">10</span><span class=\"\">11</span><span class=\"\">12</span><span class=\"\">13</span><span class=\"\">14</span><span class=\"\">15</span></div></div></div>",
+    "lines": [
+     3
+    ],
+    "label": "root page",
+    "c": {
+     "ipages": 1,
+     "tpages": 0,
+     "rows": 0
+    },
+    "note": "Root page 3: the key we want sorts between 1465 and 1831, so PostgreSQL follows the pointer to page <b>6</b>. One page read rules out all the others at this level."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bt\"><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">root</span><div class=\"sq-bt-p done\" data-k=\"bt:3\"><b>page 3</b><small>7 keys</small></div></div><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">leaves</span><div class=\"sq-bt-p \" data-k=\"bt:1\"><b>page 1</b><small>1 … 366</small></div><div class=\"sq-bt-p \" data-k=\"bt:2\"><b>page 2</b><small>367 … 732</small></div><div class=\"sq-bt-p \" data-k=\"bt:4\"><b>page 4</b><small>733 … 1098</small></div><div class=\"sq-bt-p \" data-k=\"bt:5\"><b>page 5</b><small>1099 … 1464</small></div><div class=\"sq-bt-p lit\" data-k=\"bt:6\"><b>page 6</b><small>1465 … 1830</small></div><div class=\"sq-bt-p \" data-k=\"bt:7\"><b>page 7</b><small>1831 … 2196</small></div><div class=\"sq-bt-p \" data-k=\"bt:8\"><b>page 8</b><small>2197 … 2400</small></div></div></div><div class=\"sq-bt-items\" data-k=\"items\"><p class=\"sq-bt-ih\">leaf page 6 · 366 entrys · showing 249–257</p><div><span class=\"\"><b>1713</b><small>→ row (10,142)</small></span><span class=\"\"><b>1714</b><small>→ row (10,143)</small></span><span class=\"\"><b>1715</b><small>→ row (10,144)</small></span><span class=\"\"><b>1716</b><small>→ row (10,145)</small></span><span class=\"on\"><b>1717</b><small>→ row (10,146)</small></span><span class=\"\"><b>1718</b><small>→ row (10,147)</small></span><span class=\"\"><b>1719</b><small>→ row (10,148)</small></span><span class=\"\"><b>1720</b><small>→ row (10,149)</small></span><span class=\"\"><b>1721</b><small>→ row (10,150)</small></span></div></div><div class=\"sq-bt-heap\" data-k=\"heap\"><span class=\"sq-bt-n\">table</span><span class=\"\">0</span><span class=\"\">1</span><span class=\"\">2</span><span class=\"\">3</span><span class=\"\">4</span><span class=\"\">5</span><span class=\"\">6</span><span class=\"\">7</span><span class=\"\">8</span><span class=\"\">9</span><span class=\"lit\">10</span><span class=\"\">11</span><span class=\"\">12</span><span class=\"\">13</span><span class=\"\">14</span><span class=\"\">15</span></div></div></div>",
+    "lines": [
+     3
+    ],
+    "label": "leaf page",
+    "c": {
+     "ipages": 2,
+     "tpages": 1,
+     "rows": 1
+    },
+    "note": "Leaf page 6: the matching entry holds the key and the address of its row in the table: <code>(10,146)</code>. That address is the row's ctid: (page, slot)."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bt\"><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">root</span><div class=\"sq-bt-p done\" data-k=\"bt:3\"><b>page 3</b><small>7 keys</small></div></div><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">leaves</span><div class=\"sq-bt-p \" data-k=\"bt:1\"><b>page 1</b><small>1 … 366</small></div><div class=\"sq-bt-p \" data-k=\"bt:2\"><b>page 2</b><small>367 … 732</small></div><div class=\"sq-bt-p \" data-k=\"bt:4\"><b>page 4</b><small>733 … 1098</small></div><div class=\"sq-bt-p \" data-k=\"bt:5\"><b>page 5</b><small>1099 … 1464</small></div><div class=\"sq-bt-p done\" data-k=\"bt:6\"><b>page 6</b><small>1465 … 1830</small></div><div class=\"sq-bt-p \" data-k=\"bt:7\"><b>page 7</b><small>1831 … 2196</small></div><div class=\"sq-bt-p \" data-k=\"bt:8\"><b>page 8</b><small>2197 … 2400</small></div></div></div><div class=\"sq-bt-heap\" data-k=\"heap\"><span class=\"sq-bt-n\">table</span><span class=\"\">0</span><span class=\"\">1</span><span class=\"\">2</span><span class=\"\">3</span><span class=\"\">4</span><span class=\"\">5</span><span class=\"\">6</span><span class=\"\">7</span><span class=\"\">8</span><span class=\"\">9</span><span class=\"lit\">10</span><span class=\"\">11</span><span class=\"\">12</span><span class=\"\">13</span><span class=\"\">14</span><span class=\"\">15</span></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>fetch</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>tickets</span><small>1 row from 1 table page</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">__ctid</span><span role=\"columnheader\">ticket_no</span><span role=\"columnheader\">holder</span><span role=\"columnheader\">seat</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"r:(10,146)\"><span role=\"cell\" class=\" \">(10,146)</span><span role=\"cell\" class=\" \">1717</span><span role=\"cell\" class=\" \">holder 1717</span><span role=\"cell\" class=\" \">R38</span></div>\n    </div></div></div></div>",
+    "lines": [
+     1,
+     2,
+     3
+    ],
+    "label": "fetch the rows",
+    "c": {
+     "ipages": 2,
+     "tpages": 1,
+     "rows": 1
+    },
+    "note": "PostgreSQL reads only table page 10 and takes the row straight from its slot. 3 pages in all, instead of 16 for a full scan."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bt\"><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">root</span><div class=\"sq-bt-p done\" data-k=\"bt:3\"><b>page 3</b><small>7 keys</small></div></div><div class=\"sq-bt-l\"><span class=\"sq-bt-n\">leaves</span><div class=\"sq-bt-p \" data-k=\"bt:1\"><b>page 1</b><small>1 … 366</small></div><div class=\"sq-bt-p \" data-k=\"bt:2\"><b>page 2</b><small>367 … 732</small></div><div class=\"sq-bt-p \" data-k=\"bt:4\"><b>page 4</b><small>733 … 1098</small></div><div class=\"sq-bt-p \" data-k=\"bt:5\"><b>page 5</b><small>1099 … 1464</small></div><div class=\"sq-bt-p done\" data-k=\"bt:6\"><b>page 6</b><small>1465 … 1830</small></div><div class=\"sq-bt-p \" data-k=\"bt:7\"><b>page 7</b><small>1831 … 2196</small></div><div class=\"sq-bt-p \" data-k=\"bt:8\"><b>page 8</b><small>2197 … 2400</small></div></div></div><div class=\"sq-bars\"><div class=\"sq-vbar win\" data-k=\"bar:i\"><span class=\"l\">Using the index</span><span class=\"t\"><i style=\"width:18.8%\"></i></span><span class=\"v tnum\">3 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:s\"><span class=\"l\">Full scan</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">16 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "PostgreSQL’s count",
+    "c": {
+     "ipages": 2,
+     "tpages": 1,
+     "rows": 1
+    },
+    "note": "PostgreSQL's own count from EXPLAIN (ANALYZE, BUFFERS): <b>3 pages</b> using the index, 16 for a full scan. For this query it chose <b>Index Scan</b>."
+   }
+  ],
+  "counters": [
+   [
+    "ipages",
+    "Index pages read"
+   ],
+   [
+    "tpages",
+    "Table pages read"
+   ],
+   [
+    "rows",
+    "Rows found"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

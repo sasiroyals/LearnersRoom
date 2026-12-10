@@ -13,47 +13,13 @@ const DS_LES = {}; DSA_LESSONS.forEach(L=> DS_LES[L.id] = L);
 const DS_ORDER = []; DSA_CURRICULUM.forEach(m=> m.topic.forEach(t=>{ if(t.lesson && !DS_ORDER.includes(t.lesson)) DS_ORDER.push(t.lesson); }));
 const dsModOf = id => DSA_CURRICULUM.find(m=> m.topic.some(t=> t.lesson===id));
 const DS_LANGS = [['py', 'Python'], ['java', 'Java'], ['pseudo', 'Pseudocode']];
-/* On phones and small tablets the lesson stacks: the simulation first, then the guide. */
-function dsNarrow(){ return typeof matchMedia==='function' && matchMedia('(max-width:980px)').matches; }
 const ds = { tab:'learn', id:null, ch:'story', focus:false, lang: store.get('lr.dsa.lang') || 'py', nav:false, q:'', open:{}, sim:null, player:null, mini:null, quizAt:0 };
 
-const dsP = id => { try{ return JSON.parse(store.get('lr.dsa.' + id) || 'null') || {}; }catch(e){ return {}; } };
 const dsSave = (id, f)=>{ const p = dsP(id); f(p); p.at = Date.now(); store.set('lr.dsa.' + id, JSON.stringify(p)); };
-const dsDone = id => !!dsP(id).watched;  /* questions are optional: watching to the end completes a lesson */
 const dsStarted = id => { const p = dsP(id); return !!(p.ch && Object.keys(p.ch).length); };
 function dsStatus(id){ return !id ? 'later' : dsDone(id) ? 'done' : dsStarted(id) ? 'started' : 'new'; }
-const DS_ICON = {
-  back:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
-  prev:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
-  next:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
-  first:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 6l-8 6 8 6z"/></svg>',
-  last:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 6l8 6-8 6z"/></svg>',
-  close:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  play:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>',
-  pause:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>',
-  full:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
-  side:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 4.5v15"/></svg>',
-  dice:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r=".8" fill="currentColor"/><circle cx="15" cy="15" r=".8" fill="currentColor"/><circle cx="15" cy="9" r=".8" fill="currentColor"/><circle cx="9" cy="15" r=".8" fill="currentColor"/></svg>',
-  edit:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>',
-  check:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-  search:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>',
-  learn:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M10 7.2h4.5a2.5 2.5 0 0 1 2.5 2.5v3.8"/></svg>',
-  code:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>',
-  restart:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4"/></svg>',
-  focus:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M3.5 8V3.5H8M16 3.5h4.5V8M3.5 16v4.5H8M16 20.5h4.5V16"/></svg>',
-  flask:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10 3.5v6L4.8 18.2A1.5 1.5 0 0 0 6.1 20.5h11.8a1.5 1.5 0 0 0 1.3-2.3L14 9.5v-6M7.5 14.5h9"/></svg>',
-};
 
-/* ---------- code: Python, Java and pseudocode with the running line marked ---------- */
-const DS_JKW = /\b(public|private|static|class|void|int|long|boolean|char|new|return|for|while|if|else|import|true|false|null|break|continue|String|final|var)\b/;
-function dsHl(t, lang){
-  if(lang==='py') return hl(t);
-  if(lang==='pseudo') return esc(t).replace(/\b(function|for|each|to|down|from|while|if|else|return|and|or|not|print|of|in)\b/g, '<span class="tok-kw">$1</span>').replace(/(\(nums is sorted\))/, '<span class="tok-com">$1</span>');
-  const re = new RegExp('(//.*$)|("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)\')|' + DS_JKW.source + '|\\b(\\d+)\\b', 'g');
-  let out = '', last = 0, m;
-  while((m = re.exec(t))){ out += esc(t.slice(last, m.index)); out += `<span class="${m[1] ? 'tok-com' : m[2] ? 'tok-str' : m[3] ? 'tok-kw' : 'tok-num'}">${esc(m[0])}</span>`; last = re.lastIndex; }
-  return out + esc(t.slice(last));
-}
+/* ---------- code: Python, Java and pseudocode with the running line marked (dsHl is in 00e-ui.js) ---------- */
 function dsCodeLines(A, I, lang){
   if(lang==='java') return alJava(A, I).replace(/\n$/, '').split('\n');
   if(lang==='pseudo') return A.P.lines;
@@ -67,38 +33,6 @@ const dsTagLine = (A, lang, tag)=> (lang==='java' ? A.J : lang==='pseudo' ? A.P 
    - a cell whose value changed in place pops, and pieces that were not there before arrive;
    - graph and tree edges in use carry a moving dash (CSS), and node colours fade (CSS transitions).
    With reduced motion the picture simply changes. */
-const dsReduce = ()=> window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DS_EASE = 'cubic-bezier(.22,1,.36,1)';
-function dsMorph(el, html, ms){
-  /* ms: how long items glide (default 620); a fast caller such as the sorting race passes a shorter time */
-  ms = ms || 620;
-  if(dsReduce()){ el.innerHTML = html; scWatch(el); return; }
-  const old = {}, ptr = {}, val = [], first = !el.firstElementChild;
-  el.querySelectorAll('[data-k]').forEach(n=>{ old[n.dataset.k] = n.getBoundingClientRect(); });
-  el.querySelectorAll('.al-p i').forEach(n=>{ const k = n.textContent; if(!ptr[k]) ptr[k] = n.getBoundingClientRect(); });
-  el.querySelectorAll('.al-cells').forEach((row, r)=>{ val[r] = [...row.querySelectorAll('.al-v')].map(v=> v.textContent); });
-  el.innerHTML = html;
-  scWatch(el);
-  if(first) return;
-  /* an item that moves sideways hops over its neighbours (up when it moves right, down when it moves left), so two
-     values that swap visibly pass each other instead of sliding through one another */
-  const glide = (n, r0, ms, hop)=>{ const r1 = n.getBoundingClientRect(), dx = r0.left - r1.left, dy = r0.top - r1.top;
-    if(Math.abs(dx) < 1 && Math.abs(dy) < 1) return false;
-    const h = hop && Math.abs(dx) > r1.width*.6 && Math.abs(dy) < r1.height*.5 ? Math.min(46, r1.height*.7) * (dx < 0 ? -1 : 1) : 0;
-    n.animate(h ? [{transform:`translate(${dx}px, ${dy}px)`}, {transform:`translate(${dx/2}px, ${dy/2 + h}px)`, offset:.5}, {transform:'none'}]
-      : [{transform:`translate(${dx}px, ${dy}px)`}, {transform:'none'}], {duration:ms, easing:h ? 'cubic-bezier(.45,0,.25,1)' : DS_EASE}); return true; };
-  el.querySelectorAll('[data-k]').forEach(n=>{
-    const r0 = old[n.dataset.k];
-    if(r0) glide(n, r0, ms, true);
-    else n.animate([{opacity:0, transform:'translateY(10px) scale(.92)'}, {opacity:1, transform:'none'}], {duration:300, easing:DS_EASE});
-  });
-  const seen = {};
-  el.querySelectorAll('.al-p i').forEach(n=>{ const k = n.textContent; if(seen[k]) return; seen[k] = 1;
-    if(ptr[k]) glide(n, ptr[k], 320); else n.animate([{opacity:0, transform:'translateY(6px)'}, {opacity:1, transform:'none'}], {duration:260, easing:DS_EASE}); });
-  scFlyAll(el, old);
-  el.querySelectorAll('.al-cells').forEach((row, r)=>{ const was = val[r]; if(!was) return;
-    row.querySelectorAll('.al-v').forEach((v, i)=>{ if(was[i]!==undefined && was[i]!==v.textContent) v.animate([{transform:'scale(1.35)', color:'var(--ref)'}, {transform:'none'}], {duration:420, easing:DS_EASE}); }); });
-}
 
 /* ---------- the simulation player (lessons and the playground) ----------
    Playback never stops by itself: once Play is pressed the run goes to the end. Questions live in the lesson's
@@ -112,7 +46,6 @@ function dsDwell(st, prev){
   if(prev && st.view && JSON.stringify(st.view)===JSON.stringify(prev.view)) return Math.max(520, Math.min(1200, 300 + n*12));
   return Math.max(1100, Math.min(2600, 800 + n*20));
 }
-const dsCodeHidden = ()=> store.get('lr.dsa.code')==='hide';
 function dsPlayer(host, o){
   const A = alFind(o.sim), L = o.lesson || null;
   const P = { A, L, raw:{}, I:null, run:null, i:0, play:false, speed:o.speed || 1, timer:0, err:'', host, o, lang:ds.lang, alive:true };
@@ -170,7 +103,7 @@ function dsPlayer(host, o){
     else if(a==='full'){ const el = q('.ds-stage'); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen().catch(e=> console.warn('Full screen was refused:', e && e.message)); }
     else if(a==='code'){ if(o.compact) return; const hide = !dsCodeHidden(); store.set('lr.dsa.code', hide ? 'hide' : 'show'); const ws = q('.ds-ws'); ws.classList.toggle('noside', hide); const b = q('.ds-stage-top [data-a="code"]'); if(b) b.setAttribute('aria-pressed', !hide); if(!hide) P.code(), P.go(P.i, true); }
     else if(a==='focus'){ if(o.onFocus) o.onFocus(P); }
-    else if(a==='editor'){ P.stop(); if(lang!=='py') setLang('py'); prOpenCode(alProgram(A, P.I), 'Simulation: ' + A.title, {kind:'example', id:'algo-' + A.id}); }
+    else if(a==='editor'){ P.stop(); tryOpen({py:true, code:alProgram(A, P.I), title:'Simulation: ' + A.title, sel:{kind:'example', id:'algo-' + A.id}}); }
   };
   /* the prediction a lesson can ask at step j, worked out from the real run (the answer is what step j + 1 does) */
   P.predictAt = (j, only)=>{
@@ -240,32 +173,90 @@ document.addEventListener('keydown', e=>{
 });
 
 /* ---------- the page ---------- */
-function dsStop(){ if(typeof srStop==='function') srStop(); [ds.player, ds.mini, ...(ds.race || [])].forEach(P=>{ if(P && P.kill) P.kill(); }); ds.player = ds.mini = null; }
+/* ---------- the live hero on the DSA page (owner: every module richer; DSA had no live picture at the top) ----------
+   Binary search really runs on sixteen sorted numbers: each check compares the middle with the target and the half
+   that cannot hold it fades. A new target every round; pauses off screen, when the tab is hidden, on the Pause button,
+   and starts paused when the learner prefers reduced motion. Clicking "Watch the lesson" opens the binary search lesson. */
+const DS_HERO_A = [3, 7, 9, 12, 15, 18, 21, 24, 28, 31, 34, 37, 41, 45, 48, 52];
+const DS_HERO_T = [37, 9, 45, 21, 52, 28, 3];
+const dsHero = {timer:null, round:0, steps:[], i:0, paused:false, seen:true, io:null};
+function dsHeroSteps(a, t){
+  const out = []; let lo = 0, hi = a.length - 1;
+  while(lo <= hi){
+    const mid = (lo + hi) >> 1, v = a[mid];
+    if(v===t){ out.push({lo, hi, mid, found:true, say:`a[${mid}] = ${v}: found ${t}`}); return out; }
+    out.push({lo, hi, mid, say: v < t ? `a[${mid}] = ${v} < ${t}: drop the left half` : `a[${mid}] = ${v} > ${t}: drop the right half`});
+    if(v < t) lo = mid + 1; else hi = mid - 1;
+  }
+  out.push({lo, hi, mid:-1, say:`${t} is not in the list`}); return out;
+}
+function dsHeroHtml(){
+  return `<figure class="ds-hero" aria-label="Live: binary search">
+    <figcaption class="ds-hero-top"><span class="ds-hero-live"><i aria-hidden="true"></i>Live: binary search</span><button type="button" class="ds-hero-pp" aria-pressed="false">Pause</button></figcaption>
+    <p class="ds-hero-goal">Find <b class="tnum">37</b> in 16 sorted numbers</p>
+    <ol class="ds-hero-row" aria-hidden="true">${DS_HERO_A.map((v, i)=> `<li data-i="${i}"><b class="tnum">${v}</b><small class="tnum">${i}</small></li>`).join('')}</ol>
+    <p class="ds-hero-say" aria-live="off"></p>
+    <div class="ds-hero-foot"><span class="ds-hero-n"><b class="tnum">0</b> <span>checks</span> · at most <b class="tnum">${Math.ceil(Math.log2(DS_HERO_A.length + 1))}</b> for 16 numbers</span><button type="button" class="ds-hero-go" data-les="binary-search">Watch the lesson ${DS_ICON.next}</button></div></figure>`;
+}
+function dsHeroDraw(el){
+  const st = dsHero.steps[dsHero.i], t = DS_HERO_T[dsHero.round % DS_HERO_T.length]; if(!st) return;
+  el.querySelector('.ds-hero-goal b').textContent = t;
+  el.querySelectorAll('.ds-hero-row li').forEach(li=>{
+    const i = +li.dataset.i;
+    li.className = (i < st.lo || i > st.hi ? 'out' : '') + (i===st.mid ? (st.found ? ' hit' : ' mid') : '') + (i===st.lo ? ' lo' : '') + (i===st.hi ? ' hi' : '');
+  });
+  el.querySelector('.ds-hero-say').textContent = st.say;
+  el.querySelector('.ds-hero-n b').textContent = dsHero.i + 1;
+  el.querySelector('.ds-hero-n span').textContent = dsHero.i ? 'checks' : 'check';
+}
+function dsHeroTick(el){
+  if(!el.isConnected){ dsHeroStop(); return; }
+  if(dsHero.paused || !dsHero.seen || document.hidden) return;
+  if(dsHero.i < dsHero.steps.length - 1) dsHero.i++;
+  else { dsHero.round++; dsHero.steps = dsHeroSteps(DS_HERO_A, DS_HERO_T[dsHero.round % DS_HERO_T.length]); dsHero.i = 0; }
+  dsHeroDraw(el);
+}
+function dsHeroStop(){ clearInterval(dsHero.timer); dsHero.timer = null; if(dsHero.io){ dsHero.io.disconnect(); dsHero.io = null; } }
+function dsHeroStart(el){
+  dsHeroStop(); if(!el) return;
+  dsHero.steps = dsHeroSteps(DS_HERO_A, DS_HERO_T[dsHero.round % DS_HERO_T.length]); dsHero.i = 0;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches && !dsHero.chose) dsHero.paused = true;
+  const pp = el.querySelector('.ds-hero-pp');
+  const label = ()=>{ pp.textContent = dsHero.paused ? 'Play' : 'Pause'; pp.setAttribute('aria-pressed', dsHero.paused); el.classList.toggle('paused', dsHero.paused); };
+  pp.onclick = ()=>{ dsHero.paused = !dsHero.paused; dsHero.chose = true; label(); };
+  el.querySelector('.ds-hero-go').onclick = ()=> dsOpen('binary-search');
+  label(); dsHeroDraw(el);
+  if('IntersectionObserver' in window){ dsHero.io = new IntersectionObserver(es=>{ dsHero.seen = es[0].isIntersecting; }); dsHero.io.observe(el); }
+  dsHero.timer = setInterval(()=> dsHeroTick(el), 1300);
+}
+lrOn('mode:leave', (to, was)=>{ if(was==='dsa') dsHeroStop(); });
+function dsStop(){ dsHeroStop(); if(typeof srStop==='function') srStop(); [ds.player, ds.mini, ...(ds.race || [])].forEach(P=>{ if(P && P.kill) P.kill(); }); ds.player = ds.mini = null; }
 function dsTabs(){
   return `<nav class="ds-tabs" role="tablist" aria-label="DSA sections">${[['learn', 'All Algorithms', DS_ICON.learn], ['150', 'Important 150', DS_ICON.code], ['play', 'Algorithm Playground', DS_ICON.flask]].map(([k, t, i])=>
     `<button type="button" role="tab" class="ds-tab" data-tab="${k}" aria-selected="${ds.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>`;
 }
+/* the Important 150 tab is drawn by 29-i150.js, which registers DS_EXT.i150 = {open, problem, render, wire, route} when
+   its bundle arrives; opening the tab fetches it first */
+const DS_EXT = {};
 function renderDsa(){
   const box = $('#dsa'); if(!box) return;
+  if(ds.tab==='150' && !DS_EXT.i150) return lrWith('i150', renderDsa);
   dsStop();
   if(ds.tab==='learn' && ds.id && DS_LES[ds.id]) return dsRenderLesson();
-  if(ds.tab==='150' && typeof iv!=='undefined' && iv.id && I150_BY[iv.id]) return ivRenderProblem();
+  if(ds.tab==='150' && DS_EXT.i150.problem()) return;
   let body = '';
   if(ds.tab==='learn') body = dsIndex();
-  else if(ds.tab==='150') body = typeof ivRender==='function' ? ivRender() : dsSoon150();
+  else if(ds.tab==='150') body = DS_EXT.i150.render();
   else body = '<div id="dsp-root"></div>';
-  box.innerHTML = `<div class="ds-in"><header class="ds-head"><h1>Data structures and algorithms</h1>
-    <p class="ds-lede">Watch each algorithm work on your own input, step by step, before you read a line of code. Then change the input, count the work, and practise.</p></header>${dsTabs()}<div class="ds-body">${body}</div></div>`;
+  const hero = ds.tab==='learn' && DS_LES['binary-search'];
+  box.innerHTML = `<div class="ds-in"><header class="ds-head${hero ? ' has-hero' : ''}"><div><h1>Data structures and algorithms</h1>
+    <p class="ds-lede">Watch each algorithm work on your own input, step by step, before you read a line of code. Then change the input, count the work, and practise.</p></div>${hero ? dsHeroHtml() : ''}</header>${dsTabs()}<div class="ds-body">${body}</div></div>`;
+  if(hero) dsHeroStart(box.querySelector('.ds-hero'));
   box.querySelectorAll('[data-tab]').forEach(b=> b.onclick = ()=> dsGo(b.dataset.tab));
   dsTabKeys(box);
   if(ds.tab==='learn') dsWireIndex(box);
-  else if(ds.tab==='150' && typeof ivWire==='function') ivWire(box);
+  else if(ds.tab==='150') DS_EXT.i150.wire(box);
   else if(ds.tab==='play' && typeof dspRender==='function') dspRender($('#dsp-root'));
-}
-function dsTabKeys(box){
-  const tabs = [...box.querySelectorAll('.ds-tab')];
-  tabs.forEach((t, i)=>{ t.tabIndex = t.getAttribute('aria-selected')==='true' ? 0 : -1;
-    t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); n.click(); }; });
 }
 function dsGo(tab, id){
   ds.tab = tab; if(tab==='learn') ds.id = id || null;
@@ -278,11 +269,6 @@ function dsOpen(id, ch){
   ds.tab = 'learn'; ds.id = id; ds.ch = dsCh(ch || dsP(id).last); ds.sim = null; ds.quizAt = 0;
   if(mode!=='dsa') setMode('dsa'); else { renderDsa(); routeSync(); }
   scrollTo(0, 0);
-}
-function dsSoon150(){
-  const rows = [['Arrays and Strings', 22], ['Two Pointers', 8], ['Sliding Window', 7], ['Hashing', 9], ['Matrix', 5], ['Intervals', 5], ['Stacks and Queues', 8], ['Linked Lists', 11], ['Binary Trees and BST', 18], ['Graphs', 13], ['Tries', 3], ['Backtracking', 8], ['Binary Search', 8], ['Heaps', 5], ['Greedy Algorithms', 5], ['Dynamic Programming', 11], ['Bit Manipulation and Mathematics', 4]];
-  return `<section class="ds-soon"><h2>Important 150 is being written</h2><p>150 original interview problems, each with Python and Java starters, real in-browser Python test runs, progressive hints, and a solution walkthrough that reuses the simulations in All Algorithms. It arrives in the next update; until then the <button type="button" class="link-btn inline" data-go="practice">Practice problems</button> run real Python tests.</p>
-    <table class="bo-tab ds-dist"><thead><tr><th>Topic</th><th>Problems</th></tr></thead><tbody>${rows.map(([t, n])=> `<tr><th scope="row">${t}</th><td class="tnum">${n}</td></tr>`).join('')}<tr class="tot"><th scope="row">Total</th><td class="tnum">150</td></tr></tbody></table></section>`;
 }
 
 /* ---------- All Algorithms: the curriculum ---------- */
@@ -313,7 +299,7 @@ function dsIndex(){
       const rows = dsTopicRows(m), les = [...new Set(m.topic.map(t=> t.lesson).filter(Boolean))], done = les.filter(dsDone).length;
       if(ds.q && !rows) return '';
       const open = ds.q || ds.open[m.id];
-      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${m.id}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(m.n).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(m.title)}</b><span>${esc(m.blurb)}</span>${m.needs.length ? `<small>Builds on ${m.needs.map(x=> esc(DSA_CURRICULUM.find(y=> y.id===x).title)).join(', ')}</small>` : ''}</span>
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${m.id}" aria-expanded="${!!open}">${lrRing('ds-mn', String(m.n).padStart(2, '0'), done, les.length)}<span class="ds-mt"><b>${esc(m.title)}</b><span>${esc(m.blurb)}</span>${m.needs.length ? `<small>Builds on ${m.needs.map(x=> esc(DSA_CURRICULUM.find(y=> y.id===x).title)).join(', ')}</small>` : ''}</span>
         <span class="ds-mc">${les.length ? `<span class="tnum">${done}/${les.length}</span> lessons` : 'later update'}</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
@@ -321,7 +307,7 @@ function dsWireIndex(box){
   box.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les));
   box.querySelectorAll('[data-mod]').forEach(b=> b.onclick = ()=>{ ds.open[b.dataset.mod] = !ds.open[b.dataset.mod]; const li = b.parentElement, ul = li.querySelector('.ds-topics'); ul.hidden = !ds.open[b.dataset.mod]; li.classList.toggle('open', !ul.hidden); b.setAttribute('aria-expanded', !ul.hidden); });
   const qi = box.querySelector('#ds-q'); if(qi) qi.oninput = ()=>{ ds.q = qi.value; const pos = qi.selectionStart; renderDsa(); const n = $('#ds-q'); n.focus(); n.setSelectionRange(pos, pos); };
-  box.querySelectorAll('[data-go="practice"]').forEach(b=> b.onclick = ()=>{ pr.view = 'list'; setMode('practice'); });
+  box.querySelectorAll('[data-go="practice"]').forEach(b=> b.onclick = ()=> lrGo('#/practice/' + lang));
 }
 
 /* ---------- one lesson ----------
@@ -473,7 +459,8 @@ const DS_CHAPTER = {
   takeaways(L, el){
     const C = L.cheat, rel = (L.needs || []).filter(x=> DS_LES[x]);
     const after = DS_ORDER.filter(x=> (DS_LES[x].needs || []).includes(L.id));
-    const probs = typeof I150!=='undefined' ? I150.filter(p=> p.lesson===L.id) : [], pprobs = typeof PROB_BY_REVIEW!=='undefined' && PROB_BY_REVIEW['dsa:' + L.id] || [];
+    /* from LR_META (build.py), so the list is there before Important 150 and Practice have loaded */
+    const probs = (LR_META.dsaprac.i150[L.id] || []).map(([id, n, title, level])=> ({id, n, title, level})), pprobs = (LR_META.dsaprac.py[L.id] || []).map(([id, title, level])=> ({id, title, level}));
     el.innerHTML = `<div class="ds-read"><section class="ds-card ds-cheat"><span class="ds-kick">Key takeaways</span><dl>
       <div><dt>Use it when</dt><dd>${esc(C.use)}</dd></div><div><dt>Spot the pattern</dt><dd>${esc(C.spot)}</dd></div>
       <div><dt>Time</dt><dd><code>${esc(C.time)}</code></dd></div><div><dt>Space</dt><dd><code>${esc(C.space)}</code></dd></div>
@@ -482,8 +469,8 @@ const DS_CHAPTER = {
       <section class="ds-card"><span class="ds-kick">Your progress on this lesson</span>${dsProgressSay(L)}
         <div class="ds-links">${!DS_LABS[L.sims[0]] ? `<button type="button" class="btn sm" id="ds-toplay">${DS_ICON.flask}Experiment in the playground</button>` : ''}${rel.map(x=> `<button type="button" class="btn sm" data-les="${x}">Review: ${esc(DS_LES[x].title)}</button>`).join('')}${after.slice(0, 2).map(x=> `<button type="button" class="btn sm" data-les="${x}">Builds on this: ${esc(DS_LES[x].title)}</button>`).join('')}</div></section></div>`;
     el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les, 'story'));
-    el.querySelectorAll('[data-pprob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.pprob));
-    el.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=>{ ds.tab = '150'; iv.id = b.dataset.prob; ds.id = null; renderDsa(); routeSync(); scrollTo(0, 0); });
+    el.querySelectorAll('[data-pprob]').forEach(b=> b.onclick = ()=> tryOpen({prob:b.dataset.pprob}));
+    el.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=>{ ds.id = null; ivOpen(b.dataset.prob); });
     const tp = el.querySelector('#ds-toplay'); if(tp) tp.onclick = ()=>{ ds.tab = 'play'; if(typeof dsp!=='undefined'){ dsp.sim = L.sims[0]; dsp.mode = 'one'; } ds.id = null; renderDsa(); routeSync(); scrollTo(0, 0); };
   },
 };
@@ -588,13 +575,13 @@ PAGES.dsa = {
   render: renderDsa,
   stop: dsStop,
   home(){ dsStop(); ds.id = null; ds.tab = 'learn'; renderDsa(); routeSync(); },
-  route: ()=> ds.tab==='learn' ? (ds.id ? '/learn/' + ds.id + (ds.ch!=='story' ? '/' + ds.ch : '') : '') : ds.tab==='150' ? '/150' + (typeof iv!=='undefined' && iv.id ? '/' + iv.id + (IV_ROUTE[iv.mode] ? '/' + IV_ROUTE[iv.mode] : '') : '') : '/play' + (typeof dsp!=='undefined' && dsp.route ? dsp.route() : ''),
+  route: ()=> ds.tab==='learn' ? (ds.id ? '/learn/' + ds.id + (ds.ch!=='story' ? '/' + ds.ch : '') : '') : ds.tab==='150' ? '/150' + (DS_EXT.i150 ? DS_EXT.i150.route() : '') : '/play' + (typeof dsp!=='undefined' && dsp.route ? dsp.route() : ''),
   open(rest){
     const p = (rest || '').split('/');
     if(p[0]==='learn' && DS_LES[p[1]]){ const ch = dsCh(p[2]);
       if(ds.tab==='learn' && ds.id===p[1] && $('#ds-guide')){ if(ds.ch!==ch){ ds.ch = ch; dsGuide(DS_LES[p[1]]); } }
       else { ds.tab = 'learn'; ds.id = p[1]; ds.ch = ch; ds.sim = null; renderDsa(); } }
-    else if(p[0]==='150'){ ds.tab = '150'; if(typeof iv!=='undefined'){ const id = p[1] && typeof I150_BY!=='undefined' && I150_BY[p[1]] ? p[1] : null, m = Object.keys(IV_ROUTE).find(k=> IV_ROUTE[k]===(p[2] || '')) || 'problem'; if(id && iv.id===id && iv.mode===m && $('#dsa .ix-page')) return; iv.mode = m; iv.id = id; } renderDsa(); }
+    else if(p[0]==='150'){ if(!DS_EXT.i150) return lrWith('i150', ()=> PAGES.dsa.open(rest)); ds.tab = '150'; if(DS_EXT.i150.open(p[1], p[2])) renderDsa(); }
     else if(p[0]==='play'){ ds.tab = 'play'; if(typeof dspOpen==='function') dspOpen(p.slice(1)); renderDsa(); }
     else { ds.tab = 'learn'; ds.id = null; renderDsa(); }
   },

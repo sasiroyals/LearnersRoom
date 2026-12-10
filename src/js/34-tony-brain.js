@@ -38,7 +38,7 @@ const tbShort = t=> t.trim().split(/\s+/).length <= 9;
 
 /* ---------- 2/5. answers from the library ---------- */
 function tbExcerpt(d, max=420){
-  const t = d.text.length > max ? d.text.slice(0, max).replace(/\s+\S*$/, '') + '…' : d.text;
+  const x = tkText(d), t = x.length > max ? x.slice(0, max).replace(/\s+\S*$/, '') + '…' : x;   /* tkText: the text may still be on its way (33-tony-kb.js) */
   return t;
 }
 /* a library answer: the best passages, verbatim, each with its source. Spoilers stay out. */
@@ -48,7 +48,7 @@ function tbLibrary(q, opts={}){
   const hits = tkSearch(q, Object.assign({k:3, spoilers:false, secBoost:{idea:1.5, term:1.3, how:1.1, cost:0.7, check:0.7, mistakes:0.8}}, opts));
   if(!tkCovered(hits[0])) return {kind:'none', near:tkSearch(q, {k:6}).filter(h=> h.cover >= 0.34 && tkOpen(h.doc.ref)).slice(0, 3).map(h=> ({ref:h.doc.ref, title:tkOpen(h.doc.ref).t, module:h.doc.module}))};
   const top = hits[0].score, keep = hits.filter(h=> h.score >= top * 0.55 && tkCovered(h)).slice(0, 3);
-  return {kind:'library', parts:keep.map(h=> ({ref:h.doc.ref, title:h.doc.title, module:h.doc.module, sec:h.doc.sec, text:tbExcerpt(h.doc), code:h.doc.sec==='idea' && h.doc.kind==='lesson' ? h.doc.code : '', term:h.doc.kind==='term'})), conf:top};
+  return {kind:'library', parts:keep.map(h=> ({ref:h.doc.ref, title:h.doc.title, module:h.doc.module, sec:h.doc.sec, text:tbExcerpt(h.doc), code:h.doc.sec==='idea' && h.doc.kind==='lesson' ? tkCode(h.doc) : '', term:h.doc.kind==='term'})), conf:top};
 }
 /* complexity: the lessons and problems carry derived costs; quote one only when its title names what was asked
    ("merge sort" -> "Divide and conquer: merge sort"), a lesson before a problem. Otherwise there is no figure to
@@ -68,7 +68,7 @@ function tbComplexity(q){
     .sort((x, y)=> x.extra - y.extra || (x.h.doc.kind==='dsa' ? 0 : 1) - (y.h.doc.kind==='dsa' ? 0 : 1) || y.h.score - x.h.score);
   if(!named.length) return null;
   const h = named[0].h, d = h.doc;
-  if(d.kind==='i150'){ const p = I150_BY[d.id]; return {kind:'library', parts:[{ref:d.ref, title:p.title, module:d.module, sec:'cost', text:`The site's best approach runs in ${p.time} time and ${p.space} space.` + (p.help && p.help.time_why ? ' ' + p.help.time_why : '') + (p.help && p.help.brute_time ? ` The first idea most people try is ${p.help.brute_time}.` : '')}], conf:h.score}; }
+  if(d.kind==='i150'){ if(!tkNeedB('i150')) return null; const p = I150_BY[d.id]; return {kind:'library', parts:[{ref:d.ref, title:p.title, module:d.module, sec:'cost', text:`The site's best approach runs in ${p.time} time and ${p.space} space.` + (p.help && p.help.time_why ? ' ' + p.help.time_why : '') + (p.help && p.help.brute_time ? ` The first idea most people try is ${p.help.brute_time}.` : '')}], conf:h.score}; }
   return {kind:'library', parts:[{ref:d.ref, title:d.title, module:d.module, sec:'cost', text:tbExcerpt(d, 600)}], conf:h.score};
 }
 /* open: find the one thing the learner named */

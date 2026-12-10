@@ -8,14 +8,13 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
-  const browser = await chromium.launch();
+    const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.route(/cdn\.jsdelivr\.net/, r => r.abort());
-  await page.setContent(html);
+  await require('./lib/site.cjs').openSite(page);
   const bad = [];
   await page.evaluate(() => { location.hash = '#/build'; });
   await page.waitForSelector('#bd-rig svg');

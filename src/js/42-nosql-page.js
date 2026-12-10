@@ -155,7 +155,7 @@ function nqIndex(){
     <ol class="ds-mods">${NQ.tracks.map((t, i)=>{
       const rows = nqRows(t); if(nq.q && !rows) return '';
       const open = nq.q || nq.open[t.id] || (nq.open[t.id]===undefined && t.id===hot), done = t.lessons.filter(nqDone).length;
-      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${t.id}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(i + 1).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${t.id}" aria-expanded="${!!open}">${lrRing('ds-mn', String(i + 1).padStart(2, '0'), done, t.lessons.length)}<span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
         <span class="ds-mc"><span class="tnum">${done}/${t.lessons.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
@@ -322,8 +322,8 @@ PAGES.nosql = {
     NQ.lessons.forEach(L=> add(L.title, 'NoSQL lesson · ' + nqTrackOf(L.id).title, ()=> nqOpen(L.id)));
   },
 };
-if(typeof lrTrack==='function') lrTrack({id:'nosql', area:'databases', page:'nosql', title:'NoSQL and Distributed Databases',
-  blurb:'Documents, key-value, wide-column, graph and vector stores, and what happens when data lives on many machines.', order:2,
+/* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
+lrTrack({id:'nosql',
   stats:()=> [[NQ.lessons.length, 'lessons'], [(NQ.problems || []).length, 'problems'], [(NQ.interview || []).length, 'interview questions']].filter(x=> x[0]),
   progress:()=>{ const c = nqCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = nqCounts(); return c.done / Math.max(1, c.all); },

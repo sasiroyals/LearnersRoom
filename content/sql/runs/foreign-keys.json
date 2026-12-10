@@ -1,0 +1,152 @@
+{
+ "key": "78e0f3d972ab9524",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>authors</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span></div>\n    </div></div></div></div></div>",
+    "note": "The database starts with <code>authors</code> (3 rows).",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE TABLE poems (\n  poem_id    integer PRIMARY KEY,\n  title      text NOT NULL,\n  author_id  integer NOT NULL REFERENCES authors(author_id)\n)</pre><p class=\"sq-stc-r\"><b>Done</b> create table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>authors</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>poems</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"poems\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>poem_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>author_id</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "<code>poems</code> is created with <code>author_id REFERENCES authors(author_id)</code>: each poem must point at an author that exists.",
+    "lines": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "label": "CREATE TABLE poems (",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO poems VALUES (10, &#39;Under one small star&#39;, 1)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>authors</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>poems</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"poems\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>poem_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>author_id</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"poems:10\"><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">Under one small star</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;poems:10&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2}]\"></template></div>",
+    "note": "A poem by author 1. PostgreSQL finds author 1 and accepts it. The line shows the link.",
+    "lines": [
+     6
+    ],
+    "label": "INSERT INTO poems VALUES (10, 'Under one sma",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO poems VALUES (11, &#39;Clouds&#39;, 1)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>authors</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>poems</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"poems\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>poem_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>author_id</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"poems:10\"><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">Under one small star</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"poems:11\"><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">Clouds</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;poems:10&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:11&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2}]\"></template></div>",
+    "note": "A second poem by the same author. Many poems can point at one author.",
+    "lines": [
+     7
+    ],
+    "label": "INSERT INTO poems VALUES (11, 'Clouds', 1)",
+    "c": {
+     "ok": 3,
+     "bad": 0,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO poems VALUES (12, &#39;The remains&#39;, 2)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>authors</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>poems</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"poems\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>poem_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>author_id</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"poems:10\"><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">Under one small star</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:11\"><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">Clouds</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"poems:12\"><span role=\"cell\" class=\" \">12</span><span role=\"cell\" class=\" \">The remains</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;poems:10&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:11&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:12&quot;,&quot;to&quot;:&quot;authors:2&quot;,&quot;col&quot;:2}]\"></template></div>",
+    "note": "A poem by author 2.",
+    "lines": [
+     8
+    ],
+    "label": "INSERT INTO poems VALUES (12, 'The remains',",
+    "c": {
+     "ok": 4,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>INSERT INTO poems VALUES (13, &#39;Lost letter&#39;, 7)</pre><p class=\"sq-stc-r\"><b>Rejected</b> insert or update on table &quot;poems&quot; violates foreign key constraint &quot;poems_author_id_fkey&quot;</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>authors</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span></div>\n    </div></div><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>poems</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"poems\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>poem_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>author_id</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"poems:10\"><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">Under one small star</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:11\"><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">Clouds</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:12\"><span role=\"cell\" class=\" \">12</span><span role=\"cell\" class=\" \">The remains</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r ghost\" role=\"row\" data-k=\"ghost:poems\"><span role=\"cell\" class=\" \">13</span><span role=\"cell\" class=\" \">Lost letter</span><span role=\"cell\" class=\" \">7</span><em class=\"sq-tag bad\">no matching parent row</em></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;poems:10&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:11&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:12&quot;,&quot;to&quot;:&quot;authors:2&quot;,&quot;col&quot;:2}]\"></template></div>",
+    "note": "This poem names author 7. There is no author 7, so the row would point at nothing. Refused.",
+    "lines": [
+     9
+    ],
+    "label": "INSERT INTO poems VALUES (13, 'Lost letter',",
+    "c": {
+     "ok": 4,
+     "bad": 1,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>DELETE FROM authors WHERE author_id = 1</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>authors</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>poems</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"poems\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>poem_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>author_id</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"poems:10\"><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">Under one small star</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:11\"><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">Clouds</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:12\"><span role=\"cell\" class=\" \">12</span><span role=\"cell\" class=\" \">The remains</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;poems:10&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:11&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:12&quot;,&quot;to&quot;:&quot;authors:2&quot;,&quot;col&quot;:2}]\"></template></div>",
+    "lines": [
+     10
+    ],
+    "label": "DELETE FROM authors WHERE author_id = 1",
+    "note": "Now try to delete author 1, who still has two poems.",
+    "c": {
+     "ok": 4,
+     "bad": 1,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>DELETE FROM authors WHERE author_id = 1</pre><p class=\"sq-stc-r\"><b>Rejected</b> update or delete on table &quot;authors&quot; violates foreign key constraint &quot;poems_author_id_fkey&quot; on table &quot;poems&quot;</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>authors</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>poems</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"poems\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>poem_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>author_id</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"poems:10\"><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">Under one small star</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:11\"><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">Clouds</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:12\"><span role=\"cell\" class=\" \">12</span><span role=\"cell\" class=\" \">The remains</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;poems:10&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:11&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:12&quot;,&quot;to&quot;:&quot;authors:2&quot;,&quot;col&quot;:2}]\"></template></div>",
+    "note": "Refused: two poems still point at author 1. Deleting the author would leave them pointing at nothing.",
+    "lines": [
+     10
+    ],
+    "label": "DELETE FROM authors WHERE author_id = 1",
+    "c": {
+     "ok": 4,
+     "bad": 2,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>DELETE FROM authors WHERE author_id = 3</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>authors</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>poems</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"poems\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>poem_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>author_id</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"poems:10\"><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">Under one small star</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:11\"><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">Clouds</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:12\"><span role=\"cell\" class=\" \">12</span><span role=\"cell\" class=\" \">The remains</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;poems:10&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:11&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:12&quot;,&quot;to&quot;:&quot;authors:2&quot;,&quot;col&quot;:2}]\"></template></div>",
+    "lines": [
+     11
+    ],
+    "label": "DELETE FROM authors WHERE author_id = 3",
+    "note": "Author 3 has no poems.",
+    "c": {
+     "ok": 4,
+     "bad": 2,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>DELETE FROM authors WHERE author_id = 3</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row deleted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>authors</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"authors\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>author_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"authors:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Wisława</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"authors:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Kazuo</span></div><div class=\"sq-t-r gone\" role=\"row\" data-k=\"authors:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Chimamanda</span><em class=\"sq-tag bad\">deleted</em></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>poems</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"poems\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>poem_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>author_id</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"poems:10\"><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">Under one small star</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:11\"><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">Clouds</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"poems:12\"><span role=\"cell\" class=\" \">12</span><span role=\"cell\" class=\" \">The remains</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;poems:10&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:11&quot;,&quot;to&quot;:&quot;authors:1&quot;,&quot;col&quot;:2},{&quot;from&quot;:&quot;poems:12&quot;,&quot;to&quot;:&quot;authors:2&quot;,&quot;col&quot;:2}]\"></template></div>",
+    "note": "Nothing points at author 3, so the delete is allowed.",
+    "lines": [
+     11
+    ],
+    "label": "DELETE FROM authors WHERE author_id = 3",
+    "c": {
+     "ok": 5,
+     "bad": 2,
+     "rows": 4
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

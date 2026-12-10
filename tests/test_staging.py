@@ -98,7 +98,8 @@ def test_never_indexed_and_cheap():
 
 def test_upload_rules_match_the_production_deploy():
     """publish-site.sh is the production "upload files" step, line for line (cd/bucket lines aside)."""
-    step = PROD_DEPLOY[PROD_DEPLOY.index("cd dist\n"):PROD_DEPLOY.index("- name: publish the account settings")]
+    start = PROD_DEPLOY.index("cd dist\n")
+    step = PROD_DEPLOY[start:PROD_DEPLOY.index("\n      - name:", start)]   # up to the next step
     norm = lambda t: [l.strip() for l in t.splitlines() if l.strip() and not l.strip().startswith("#") and not l.strip().startswith("cd ")]
     script = PUBLISH[PUBLISH.index('skip=('):]
     assert norm(step) == norm(script)

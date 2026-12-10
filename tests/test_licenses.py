@@ -17,13 +17,13 @@ def test_inventory_is_complete_and_written_files_are_current():
 def test_check_catches_a_missing_entry():
     inv = copy.deepcopy(licenses.load())
     inv["dep"] = [d for d in inv["dep"] if d["name"] != "Pyodide"]
-    assert any("pyodide@0.29.5" in e for e in licenses.problems(inv))
+    assert any("assets/vendor/pyodide-0.29.5/pyodide.asm.wasm" in e for e in licenses.problems(inv))
 
 
 def test_check_catches_a_version_drift():
     inv = copy.deepcopy(licenses.load())
-    next(d for d in inv["dep"] if d["name"] == "Skulpt")["urls"] = ["https://cdn.jsdelivr.net/npm/skulpt@1.1.0/dist/skulpt.min.js"]
-    assert any("skulpt@1.2.0" in e for e in licenses.problems(inv))
+    next(d for d in inv["dep"] if d["name"] == "Skulpt")["version"] = "1.1.0"
+    assert any("assets/vendor/skulpt-1.2.0/skulpt.min.js: its name says 1.2.0" in e for e in licenses.problems(inv))
 
 
 def test_check_rejects_a_licence_not_on_the_allowed_list():

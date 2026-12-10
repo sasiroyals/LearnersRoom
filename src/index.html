@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Learners Room</title>
+<title>Learners Room · Learn to code by watching it run</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2317150F%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-family=%27monospace%27 font-size=%2716%27 text-anchor=%27middle%27 fill=%27%23fff%27%3E%7B%7D%3C/text%3E%3C/svg%3E">
-<meta name="description" content="Learn Python by watching real code run one line at a time: every name, list and object drawn as it changes, practice problems with tests, and System Design interview simulations.">
+<meta name="description" content="Learn Python, Java, algorithms, System Design, SQL, NoSQL, machine learning and LLMs by watching real code and systems run, one step at a time: live simulations, practice with real tests, and interview preparation.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="canonical" href="https://learners-room.com/">
 <meta property="og:url" content="https://learners-room.com/">
@@ -40,9 +40,8 @@
   } catch (e) { if (location.hash.indexOf(TAG) === 0) history.replaceState(null, '', location.pathname); console.warn('Moving progress to the new address failed', e); }
 })();
 </script>
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('lr.theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<script>/* the learner's choice, else the device's light or dark setting (11-boot.js setTheme); data-boot="home": the address is Home, so Home shows before the code arrives (app.css) */try{var t=localStorage.getItem('lr.theme');document.documentElement.dataset.theme=t==='dark'||t==='light'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}if(!/^#\/./.test(location.hash))document.documentElement.dataset.boot='home'</script>
+<link rel="preload" href="assets/vendor/geist-5.3.1/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /*@CSS@*/
 </style>
@@ -73,6 +72,7 @@
   </header>
 
 
+  <div class="lr-boot" id="lr-boot" role="status">Opening the page…</div>
   <section class="home" id="home" hidden aria-label="Home">
     <div class="h-bg" aria-hidden="true"><div class="h-bg-lens"></div><canvas class="h-bg-net" id="h-bg-net"></canvas></div>
     <div class="h-hero" id="h-hero">
@@ -83,7 +83,7 @@
           <p class="h-lede">Python, Java, algorithms and system design, taught through simulations you can push, break and fix. Programs really run. Systems answer to your changes.</p>
           <div class="h-cta">
             <button type="button" class="h-go" id="home-start"><span class="h-go-t" id="home-start-t">Start learning</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-            <p class="h-go-where" id="home-start-where"></p>
+            <p class="h-go-where" id="home-start-where">Begins with the Python course. Progress is saved in this browser.</p>
           </div>
         </div>
         <figure class="h-demo" id="h-demo" aria-labelledby="h-demo-cap">
@@ -213,7 +213,7 @@
     </div>
   </section>
 
-  <div class="main" id="main">
+  <div class="main" id="main" hidden>
     <nav class="panel outline" id="outline" aria-label="Course outline"></nav>
     <div class="scrim" id="scrim"></div>
 
@@ -346,9 +346,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script>
-(function(){
 /*@JS@*/
-})();
 </script>
 </body>
 </html>

@@ -31,8 +31,11 @@ const LR_AREAS = [
 const LR_AREA = Object.fromEntries(LR_AREAS.map(a=>[a.id, a]));
 const CATALOG = [];
 function lrTrack(t){
+  /* a track the shell already lists (LR_TRACKS below) gets its live parts when its bundle arrives */
+  const known = CATALOG.find(x=> x.id===t.id);
+  if(known && known.bundle && !known.live){ Object.assign(known, t, {live:true}); lrAreaTabs(); return known; }
   if(!LR_AREA[t.area]) throw new Error(`lrTrack ${t.id}: unknown area ${t.area}`);
-  if(CATALOG.some(x=> x.id===t.id)) throw new Error(`lrTrack ${t.id}: registered twice`);
+  if(known) throw new Error(`lrTrack ${t.id}: registered twice`);
   if(LR_AREA[t.area].under) t.area = LR_AREA[t.area].under;
   CATALOG.push(t); CATALOG.sort((a, b)=> (a.order||0) - (b.order||0));
   lrAreaTabs();
@@ -42,7 +45,7 @@ function lrTracks(area){ return CATALOG.filter(t=> t.area===area); }
 /* which area a page belongs to: a hub itself, or a page whose PAGES entry names an area tab */
 function lrAreaOf(m){
   if(LR_AREA[m] && LR_AREA[m].hub) return m;
-  if(m==='design' && typeof sd!=='undefined' && sd.deck==='ai') return 'ai-sd';   /* AI System Design shares the System Design page */
+  const own = PAGES[m] && PAGES[m].area && PAGES[m].area(); if(own) return own;   /* AI System Design shares the System Design page */
   const tab = PAGES[m] && PAGES[m].tab || m;
   const a = LR_AREAS.find(x=> x.tab===tab) || LR_AREA[tab];
   return a ? a.under || a.id : '';
@@ -82,6 +85,23 @@ function lrTrackCard(t){
       <span class="lr-card-bar" aria-hidden="true"><i style="width:${Math.round(100*pct)}%"></i></span>
       <span class="lr-card-f">${p ? `<span class="lr-card-p">${esc(p)}</span>` : '<span></span>'}<span class="lr-card-go">${esc(nx || 'Open')}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span></button></article>`;
 }
+/* The catalog's tracks, listed here so Home, the header tabs and search know them before their bundles load. Each
+   bundle's own lrTrack({id, stats, progress, pct, next, visual, open, kb}) adds the live parts when it arrives. Counts
+   come from LR_META.tracks (build.py reads the same content the track's own stats() counts). */
+const LR_TRACKS = [
+  {id:'sql', bundle:'sql', area:'databases', page:'sql', order:1, title:'SQL and Relational Databases',
+    blurb:'Real PostgreSQL in your browser: write queries, then watch rows join, indexes get searched and transactions keep out of each other\'s way.'},
+  {id:'nosql', bundle:'nosql', area:'databases', page:'nosql', order:2, title:'NoSQL and Distributed Databases',
+    blurb:'Documents, key-value, wide-column, graph and vector stores, and what happens when data lives on many machines.'},
+  {id:'ml-course', bundle:'ml', area:'ml', page:'learnml', order:1, title:'Machine Learning',
+    blurb:'The maths you need, then models that learn: every lesson trains or calculates for real in your browser.'},
+  {id:'llm-how', bundle:'llm', area:'llm', page:'llms', order:1, title:'How LLMs Work',
+    blurb:'Tokens, embeddings, attention and next-word prediction, computed live on a tiny transformer you can open up.'},
+  {id:'ai-sd', bundle:'sd', area:'ai-sd', page:'design', order:1, title:'AI System Design',
+    blurb:'How AI products run at scale: model calls, GPU servers, batching, retrieval, caching and cost, with live traffic you control.',
+    open:()=> lrGo('#/ai-system-design')},
+];
+LR_TRACKS.forEach(t=>{ const S = LR_META.tracks[t.id]; if(S && S[0][0]) lrTrack(Object.assign({stats:()=> S}, t)); });
 function lrOpenTrack(id){
   const t = CATALOG.find(x=> x.id===id); if(!t) return;
   if(t.open) t.open(); else setMode(t.page);
@@ -90,6 +110,9 @@ function lrOpenTrack(id){
 function lrRenderHub(area){
   const a = LR_AREA[area], box = $('#hub');
   const tracks = lrTracks(area);
+  /* the cards show each track's live picture and next lesson: fetch the tracks first */
+  const need = tracks.filter(t=> t.bundle && !t.live).map(t=> t.bundle);
+  if(need.length) return lrWith(need, ()=>{ if(mode===area) lrRenderHub(area); });
   if(!tracks.length){ setTimeout(()=> setMode('home')); return; }
   /* an area whose tracks bring a live picture (visual) shows them as cards, picture on top; otherwise as rows */
   const cards = tracks.some(t=> t.visual);
@@ -110,11 +133,11 @@ LR_AREAS.filter(a=> a.hub).forEach(a=>{
 /* the grouped areas have no hub of their own any more: an old link such as #/llm opens the group's hub (#/ai) */
 LR_AREAS.filter(a=> a.under).forEach(a=>{ PAGES[a.id] = {el:'#hub', tab:a.under, render(){ setTimeout(()=> setMode(a.under)); }}; });
 /* PAGES hides every other page's element; several hubs share #hub, so keep it visible on any hub */
-{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode);
+lrOn('mode', ()=>{ const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode);
   /* a page that names a grouped area ('llm') as its tab lights the group's tab ('ai') */
   const t = PAGES[mode] && PAGES[mode].tab, g = t && LR_AREA[t] && LR_AREA[t].under;
   if(g) document.querySelectorAll('.modes .tab').forEach(b=>{ b.setAttribute('aria-selected', b.dataset.mode===g); b.tabIndex = b.dataset.mode===g ? 0 : -1; });
-  return r; }; }
+});
 /* tracks also appear on the home page's track list, after the built-in four */
 function lrHomeTracks(start){
   const all = LR_AREAS.flatMap(a=> lrTracks(a.id));

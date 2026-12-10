@@ -31,18 +31,18 @@ const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':'one-of
     const live = JSON.parse(store.get('lr.cx.live') || 'null'); if(live && live.kind==='coding' && !I150_BY[live.ref]) store.set('lr.cx.live', 'null');
   }catch(e){}
 })();
-const IV_PYO = 'https://cdn.jsdelivr.net/npm/pyodide@0.29.5/';
+/* Pyodide is served from our own site (owner's choice, Phase 2 B4): the npm package pyodide@0.29.5's runtime files, byte
+   for byte (tools/sri.py checks every copy against npm). The worker is a blob, so it needs the full address. */
+const IV_PYO = new URL('assets/vendor/pyodide-0.29.5/', location.href).href;
 /* pyodide.js runs only if it matches the npm package pyodide@0.29.5 (LR-SEC-003, tools/sri.py). A worker cannot give
    importScripts an integrity value, so the worker fetches the file, checks its SHA-384 itself, and only then runs it.
-   Pyodide then loads its own WebAssembly and standard library from the same versioned folder; those are not checked here. */
+   Pyodide then loads its own WebAssembly and standard library from the same versioned folder on our site. */
 const IV_PYO_SRI = 'sha384-VR47TfKeAmT7vMej7bwOVg0tHTQLLGMSIpsXtFMCZG5OpKZSIXoSLtGY//qHcxc6';
 const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
 const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all
 const iv = { id:null, topic:'all', level:'all', q:'', guide:'problem', lang: store.get('lr.i150.lang')==='java' ? 'java' : 'py', res:{}, busy:false, testOpen:false };
 
-const ivP = id => { try{ return JSON.parse(store.get('lr.i150.' + id) || 'null') || {}; }catch(e){ return {}; } };
 function ivSave(id, f){ const p = ivP(id); f(p); p.last = Date.now(); store.set('lr.i150.' + id, JSON.stringify(p)); }
-const ivSolved = id => !!ivP(id).solved;
 const ivDraftKey = (id, lg)=> 'lr.i150.code.' + id + '.' + lg;
 const ivCode = (p, lg)=>{ const d = store.get(ivDraftKey(p.id, lg)); return d!=null ? d : lg==='java' ? p.start_java : p.start_py; };
 
@@ -220,7 +220,8 @@ function ivSetMode(m){
   const t = $('#ix-mt-' + m); if(t) t.focus({preventScroll:true});
 }
 
-function ivRenderProblem(){
+function ivRenderProblem(){ const r = ivDrawProblem(); lrEmit('i150:problem'); return r; }
+function ivDrawProblem(){
   const p = I150_BY[iv.id], box = $('#dsa'), list = I150, k = list.indexOf(p), inTest = ivInTest(p);
   if(inTest && iv.mode==='optimal') iv.mode = 'solve';
   if(iw.P){ iw.P.kill(); iw.P = null; }
@@ -538,12 +539,11 @@ function ivWireDebug(p, R, r){
   const wb = el.querySelector('#ix-dbg-watch'); if(wb) wb.onclick = ()=> R.own ? ivWatchOn(p, 0, {args:R.args, expect: r ? JSON.parse(r.expect) : null}) : ivWatchOn(p, r ? r.i : (R.limit || 0));
   const ab = el.querySelector('#ix-dbg-ask'); if(ab) ab.onclick = ()=> ivAskAbout(p, R, r);
 }
-/* Ask Tony (the site's mentor) when it is on this site, else the AI Coach; nothing when neither is */
-function ivAskName(){ return window.LR_TONY && window.LR_TONY.askAbout ? 'Ask Tony' : typeof cxAskAbout==='function' ? 'Ask the Coach' : ''; }
+/* Ask Tony, the site's mentor (36-tony.js; the first ask fetches Tony) */
+function ivAskName(){ return 'Ask Tony'; }
 function ivAskAbout(p, R, r, step){
   const ctx = {code: R.code || ivMine(p, R.lg || 'py'), lang: R.lg || 'py', input: r ? (R.own ? JSON.stringify(R.args) : r.args || JSON.stringify(ivSplit(p.tests[r.i])[0])) : '', expected: r ? r.expect || '' : '', actual: r ? (r.got || '') : '', error: (r && r.err) || R.load || (R.limit!=null ? `ran for more than ${IV_LIMIT/1000} seconds and was stopped` : ''), step: step || ''};
-  if(window.LR_TONY && window.LR_TONY.askAbout) return window.LR_TONY.askAbout('i150', p.id, ctx);
-  if(typeof cxAskAbout==='function') return cxAskAbout(p.id);
+  tnAskAbout('i150', p.id, ctx);
 }
 
 /* ---------- accepted, but doing extra work: counted, not guessed ---------- */
@@ -705,6 +705,29 @@ function ivFinishTest(timeUp){
   box.querySelector('#ix-again').onclick = ()=>{ iv.testOpen = true; renderDsa(); };
 }
 
+/* ---------- "Ask Tony" on Important 150 problem pages (not during a timed test) ---------- */
+lrOn('i150:problem', ()=>{
+    const p = I150_BY[iv.id], bar = document.querySelector('#dsa .ix-page .lr-subbar');
+    if(!p || !bar || (ivTest() && ivTest().ids.includes(p.id))) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'lr-pn-b cx-askbtn'; b.id = 'cx-ask-p';
+    b.innerHTML = '<span class="sig" aria-hidden="true"></span><span>Ask Tony</span>'; b.title = 'Ask Tony about this problem, with your code and its test runs';
+    b.onclick = ()=> tnAskAbout('i150', p.id);
+    const pn = bar.querySelector('.lr-pn'); if(pn) bar.insertBefore(b, pn); else bar.appendChild(b);
+});
+
+/* the Important 150 tab of the DSA page (27-dsa.js renderDsa, PAGES.dsa) */
+DS_EXT.i150 = {
+  problem(){ if(!(iv.id && I150_BY[iv.id])) return false; ivRenderProblem(); return true; },
+  render: ()=> ivRender(),
+  wire: box=> ivWire(box),
+  route: ()=> iv.id ? '/' + iv.id + (IV_ROUTE[iv.mode] ? '/' + IV_ROUTE[iv.mode] : '') : '',
+  /* false when that problem in that mode is already on screen */
+  open(pid, pm){
+    const id = pid && I150_BY[pid] ? pid : null, m = Object.keys(IV_ROUTE).find(k=> IV_ROUTE[k]===(pm || '')) || 'problem';
+    if(id && iv.id===id && iv.mode===m && $('#dsa .ix-page')) return false;
+    iv.mode = m; iv.id = id; return true;
+  },
+};
 /* search, and the public handle used by the tests */
 { const s = PAGES.dsa.search; PAGES.dsa.search = add=>{ s(add); add('Important 150', 'DSA · interview problems', ()=> dsGo('150')); I150.forEach(p=> add(p.title, 'Important 150 · ' + IV_TOPIC[p.topic].title + ' · ' + p.level, ()=> ivOpen(p.id))); }; }
 window.LR_I150 = { problems: I150, topics: I150_TOPICS, state: iv, open: ivOpen, judge: ivJudge, solved: ivSolved, rungs: ivRungs };

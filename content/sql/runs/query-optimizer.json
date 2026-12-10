@@ -1,0 +1,66 @@
+{
+ "key": "b8d620b8b6ae445f",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Bitmap Heap Scan</b> on events</p>\n      <p class=\"m tnum\">10 rows (estimated 17) · 12 pages · cost 30.93</p><div class=\"kids\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Bitmap Index Scan</b> using events_kind</p>\n      <p class=\"m tnum\">10 rows (estimated 17) · 2 pages · cost 4.41</p></div></div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar win\" data-k=\"bar:no statistics yet\"><span class=\"l\">no statistics yet</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">12 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "no statistics yet: plan",
+    "c": {
+     "pages": 12,
+     "cost": 30.93,
+     "rows": 10
+    },
+    "note": "The table was just loaded and never analysed. The planner has to guess how many rows say <code>error</code>, and its guess is far from the real 10."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>ANALYZE events;</pre><p class=\"sq-stc-r\"><b>Done</b> ran</p></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:no statistics yet\"><span class=\"l\">no statistics yet</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">12 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "after ANALYZE",
+    "c": {
+     "pages": 12,
+     "cost": 30.93,
+     "rows": 10
+    },
+    "note": "We run <b>ANALYZE</b>. PostgreSQL samples the table and writes down how often each value appears."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Index Scan</b> on events using events_kind</p>\n      <p class=\"m tnum\">10 rows (estimated 10) · 12 pages · cost 8.68</p></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:no statistics yet\"><span class=\"l\">no statistics yet</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">12 pages</span></div><div class=\"sq-vbar win\" data-k=\"bar:after ANALYZE\"><span class=\"l\">after ANALYZE</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">12 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "after ANALYZE: plan",
+    "c": {
+     "pages": 12,
+     "cost": 8.68,
+     "rows": 10
+    },
+    "note": "ANALYZE counted the values. The planner now knows <code>error</code> is rare (10 of 5,000 rows) and its estimate matches reality."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>every run, side by side</span></p>\n    <div class=\"sq-t-g\" style=\"--n:6\" role=\"table\" aria-label=\"every run, side by side\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">condition</span><span role=\"columnheader\">plan</span><span role=\"columnheader\">pages read</span><span role=\"columnheader\">est. cost</span><span role=\"columnheader\">rows</span><span role=\"columnheader\">time this run</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:no statistics yet\"><span role=\"cell\" class=\" \">no statistics yet</span><span role=\"cell\" class=\" \">Bitmap Heap Scan → Bitmap Index Scan</span><span role=\"cell\" class=\" \">12</span><span role=\"cell\" class=\" \">30.93</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">0.100 ms</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:after ANALYZE\"><span role=\"cell\" class=\" \">after ANALYZE</span><span role=\"cell\" class=\" \">Index Scan</span><span role=\"cell\" class=\" \">12</span><span role=\"cell\" class=\" \">8.68</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">0.100 ms</span></div>\n    </div></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:no statistics yet\"><span class=\"l\">no statistics yet</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">12 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:after ANALYZE\"><span class=\"l\">after ANALYZE</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">12 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "compare",
+    "c": {
+     "pages": 12,
+     "cost": 8.68,
+     "rows": 10
+    },
+    "note": "Same query, same data, same rows. Only the statistics changed, and with them the planner&#39;s estimate and plan."
+   }
+  ],
+  "counters": [
+   [
+    "pages",
+    "Pages read"
+   ],
+   [
+    "cost",
+    "Estimated cost"
+   ],
+   [
+    "rows",
+    "Rows returned"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

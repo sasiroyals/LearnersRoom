@@ -10,13 +10,12 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
-  const browser = await chromium.launch();
+    const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
-  await page.setContent(html);
+  await require('./lib/site.cjs').openSite(page);
   const bad = [];
   await page.click('.modes .tab[data-mode="design"]');
 

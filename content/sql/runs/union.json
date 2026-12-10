@@ -1,0 +1,79 @@
+{
+ "key": "e6a55a08fb459c9a",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pair\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>first query</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"first query\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:0\"><span role=\"cell\" class=\" \">ada@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:1\"><span role=\"cell\" class=\" \">bo@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:2\"><span role=\"cell\" class=\" \">cy@mail.test</span></div>\n    </div></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>second query</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"second query\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"b:0\"><span role=\"cell\" class=\" \">cy@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:1\"><span role=\"cell\" class=\" \">dee@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:2\"><span role=\"cell\" class=\" \">ada@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:3\"><span role=\"cell\" class=\" \">dee@mail.test</span></div>\n    </div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>UNION</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r none\"><span>nothing yet</span></div>\n    </div></div></div></div>",
+    "lines": [
+     1,
+     3
+    ],
+    "side": "<p class=\"sq-ord-n\">Both queries run on their own first. UNION stacks their rows, and removes copies. ORDER BY and LIMIT at the end apply to the combined result.</p>",
+    "label": "both queries",
+    "c": {
+     "a": 3,
+     "b": 4,
+     "out": 0
+    },
+    "note": "Both queries run on their own: the first returns 3 rows, the second 4 rows. They must have the same number of columns, with matching types. The result takes its column names from the first query."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>first query + second query</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"first query + second query\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:0\"><span role=\"cell\" class=\" \">ada@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:1\"><span role=\"cell\" class=\" \">bo@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:2\"><span role=\"cell\" class=\" \">cy@mail.test</span></div><div class=\"sq-t-r dup\" role=\"row\" data-k=\"b:0\"><span role=\"cell\" class=\" \">cy@mail.test</span><em class=\"sq-tag warn\">copy</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:1\"><span role=\"cell\" class=\" \">dee@mail.test</span></div><div class=\"sq-t-r dup\" role=\"row\" data-k=\"b:2\"><span role=\"cell\" class=\" \">ada@mail.test</span><em class=\"sq-tag warn\">copy</em></div><div class=\"sq-t-r dup\" role=\"row\" data-k=\"b:3\"><span role=\"cell\" class=\" \">dee@mail.test</span><em class=\"sq-tag warn\">copy</em></div>\n    </div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<p class=\"sq-ord-n\">Both queries run on their own first. UNION stacks their rows, and removes copies. ORDER BY and LIMIT at the end apply to the combined result.</p>",
+    "label": "UNION",
+    "c": {
+     "a": 3,
+     "b": 4,
+     "out": 7
+    },
+    "note": "<b>UNION</b> stacks the two results, 7 rows, and marks 3 rows that are copies of a row already there."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:0\"><span role=\"cell\" class=\" \">ada@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:1\"><span role=\"cell\" class=\" \">bo@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:2\"><span role=\"cell\" class=\" \">cy@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:1\"><span role=\"cell\" class=\" \">dee@mail.test</span></div>\n    </div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<p class=\"sq-ord-n\">Both queries run on their own first. UNION stacks their rows, and removes copies. ORDER BY and LIMIT at the end apply to the combined result.</p>",
+    "label": "remove copies",
+    "c": {
+     "a": 3,
+     "b": 4,
+     "out": 4
+    },
+    "note": "The copies are removed: 4 different rows remain. Two NULLs count as the same here."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>4 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:1\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:0\"><span role=\"cell\" class=\" \">ada@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:1\"><span role=\"cell\" class=\" \">bo@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:2\"><span role=\"cell\" class=\" \">cy@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:1\"><span role=\"cell\" class=\" \">dee@mail.test</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4
+    ],
+    "side": "<p class=\"sq-ord-n\">Both queries run on their own first. UNION stacks their rows, and removes copies. ORDER BY and LIMIT at the end apply to the combined result.</p>",
+    "label": "result",
+    "c": {
+     "a": 3,
+     "b": 4,
+     "out": 4
+    },
+    "note": "<b>ORDER BY email</b> applies to the combined result. PostgreSQL returns 4 rows."
+   }
+  ],
+  "counters": [
+   [
+    "a",
+    "Rows from the first query"
+   ],
+   [
+    "b",
+    "Rows from the second"
+   ],
+   [
+    "out",
+    "Rows in the result"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

@@ -6,7 +6,10 @@
     "test:e2e": "node tests/e2e/run_all.cjs"
   },
   "devDependencies": {
+    "acorn": "8.15.0",
+    "acorn-walk": "8.3.4",
     "axe-core": "4.14.1",
+    "lighthouse": "13.7.0",
     "mingo": "7.2.8",
     "playwright": "1.63.0"
   }

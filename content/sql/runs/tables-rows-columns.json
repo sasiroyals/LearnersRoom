@@ -1,0 +1,140 @@
+{
+ "key": "7413e4f1301a805e",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><p class=\"sq-none\">No tables yet.</p></div></div></div>",
+    "note": "The database starts empty.",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE TABLE trains (\n  train_no   integer PRIMARY KEY,\n  origin     text NOT NULL,\n  destination text NOT NULL,\n  departs    time NOT NULL\n)</pre><p class=\"sq-stc-r\"><b>Done</b> create table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>trains</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"trains\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>train_no</span><span role=\"columnheader\">origin</span><span role=\"columnheader\">destination</span><span role=\"columnheader\">departs</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "The table is created with four columns. It has a shape but no rows yet.",
+    "lines": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "label": "CREATE TABLE trains (",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO trains VALUES (101, &#39;Porto&#39;, &#39;Lisbon&#39;, &#39;07:15&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>trains</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"trains\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>train_no</span><span role=\"columnheader\">origin</span><span role=\"columnheader\">destination</span><span role=\"columnheader\">departs</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"trains:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">07:15:00</span></div>\n    </div></div></div></div></div>",
+    "note": "One row: one train, with a value for every column.",
+    "lines": [
+     7
+    ],
+    "label": "INSERT INTO trains VALUES (101, 'Porto', 'Li",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO trains VALUES (205, &#39;Lisbon&#39;, &#39;Faro&#39;, &#39;09:40&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>trains</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"trains\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>train_no</span><span role=\"columnheader\">origin</span><span role=\"columnheader\">destination</span><span role=\"columnheader\">departs</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"trains:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">07:15:00</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"trains:205\"><span role=\"cell\" class=\" \">205</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">Faro</span><span role=\"cell\" class=\" \">09:40:00</span></div>\n    </div></div></div></div></div>",
+    "note": "A second row. Same columns, different values.",
+    "lines": [
+     8
+    ],
+    "label": "INSERT INTO trains VALUES (205, 'Lisbon', 'F",
+    "c": {
+     "ok": 3,
+     "bad": 0,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO trains VALUES (318, &#39;Porto&#39;, &#39;Braga&#39;, &#39;10:05&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>trains</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"trains\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>train_no</span><span role=\"columnheader\">origin</span><span role=\"columnheader\">destination</span><span role=\"columnheader\">departs</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"trains:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">07:15:00</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"trains:205\"><span role=\"cell\" class=\" \">205</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">Faro</span><span role=\"cell\" class=\" \">09:40:00</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"trains:318\"><span role=\"cell\" class=\" \">318</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Braga</span><span role=\"cell\" class=\" \">10:05:00</span></div>\n    </div></div></div></div></div>",
+    "note": "A third train. The table now has three rows and four columns.",
+    "lines": [
+     9
+    ],
+    "label": "INSERT INTO trains VALUES (318, 'Porto', 'Br",
+    "c": {
+     "ok": 4,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>ALTER TABLE trains ADD COLUMN platform integer</pre><p class=\"sq-stc-r\"><b>Done</b> alter table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>trains</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"trains\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>train_no</span><span role=\"columnheader\">origin</span><span role=\"columnheader\">destination</span><span role=\"columnheader\">departs</span><span role=\"columnheader\">platform</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"trains:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">07:15:00</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"trains:205\"><span role=\"cell\" class=\" \">205</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">Faro</span><span role=\"cell\" class=\" \">09:40:00</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"trains:318\"><span role=\"cell\" class=\" \">318</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Braga</span><span role=\"cell\" class=\" \">10:05:00</span><span role=\"cell\" class=\"null \">NULL</span></div>\n    </div></div></div></div></div>",
+    "note": "A new column, <code>platform</code>, is added to every row at once. Nobody has said which platform yet, so every row holds NULL there.",
+    "lines": [
+     10
+    ],
+    "label": "ALTER TABLE trains ADD COLUMN platform integ",
+    "c": {
+     "ok": 5,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>UPDATE trains SET platform = 4 WHERE train_no = 101</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>trains</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"trains\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>train_no</span><span role=\"columnheader\">origin</span><span role=\"columnheader\">destination</span><span role=\"columnheader\">departs</span><span role=\"columnheader\">platform</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"trains:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">07:15:00</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"trains:205\"><span role=\"cell\" class=\" \">205</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">Faro</span><span role=\"cell\" class=\" \">09:40:00</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"trains:318\"><span role=\"cell\" class=\" \">318</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Braga</span><span role=\"cell\" class=\" \">10:05:00</span><span role=\"cell\" class=\"null \">NULL</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     11
+    ],
+    "label": "UPDATE trains SET platform = 4 WHERE train_n",
+    "note": "Train 101 gets its platform. The row is found by its key.",
+    "c": {
+     "ok": 5,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE trains SET platform = 4 WHERE train_no = 101</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>trains</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"trains\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>train_no</span><span role=\"columnheader\">origin</span><span role=\"columnheader\">destination</span><span role=\"columnheader\">departs</span><span role=\"columnheader\">platform</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"trains:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">07:15:00</span><span role=\"cell\" class=\" chg\">4</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"trains:205\"><span role=\"cell\" class=\" \">205</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">Faro</span><span role=\"cell\" class=\" \">09:40:00</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"trains:318\"><span role=\"cell\" class=\" \">318</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Braga</span><span role=\"cell\" class=\" \">10:05:00</span><span role=\"cell\" class=\"null \">NULL</span></div>\n    </div></div></div></div></div>",
+    "note": "One cell changes: train 101&#39;s platform is now 4. The other rows still have no platform.",
+    "lines": [
+     11
+    ],
+    "label": "UPDATE trains SET platform = 4 WHERE train_n",
+    "c": {
+     "ok": 6,
+     "bad": 0,
+     "rows": 4
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT origin, destination FROM trains</pre><p class=\"sq-stc-r\"><b>Done</b> 3 rows returned</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>trains</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"trains\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>train_no</span><span role=\"columnheader\">origin</span><span role=\"columnheader\">destination</span><span role=\"columnheader\">departs</span><span role=\"columnheader\">platform</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"trains:101\"><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">07:15:00</span><span role=\"cell\" class=\" \">4</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"trains:205\"><span role=\"cell\" class=\" \">205</span><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">Faro</span><span role=\"cell\" class=\" \">09:40:00</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"trains:318\"><span role=\"cell\" class=\" \">318</span><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Braga</span><span role=\"cell\" class=\" \">10:05:00</span><span role=\"cell\" class=\"null \">NULL</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>result</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">origin</span><span role=\"columnheader\">destination</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"res6:0\"><span role=\"cell\" class=\" \">Lisbon</span><span role=\"cell\" class=\" \">Faro</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res6:1\"><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Braga</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res6:2\"><span role=\"cell\" class=\" \">Porto</span><span role=\"cell\" class=\" \">Lisbon</span></div>\n    </div></div></div></div></div>",
+    "note": "<code>SELECT</code> reads the rows back with only the two columns asked for. The table itself is unchanged.",
+    "lines": [
+     12
+    ],
+    "label": "SELECT origin, destination FROM trains",
+    "c": {
+     "ok": 7,
+     "bad": 0,
+     "rows": 4
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

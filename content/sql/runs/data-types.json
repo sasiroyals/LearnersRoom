@@ -1,0 +1,110 @@
+{
+ "key": "47508f8cdcba9dec",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>tickets</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">seat</span><span role=\"columnheader\">price</span><span role=\"columnheader\">travel_on</span><span role=\"columnheader\">refundable</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "The database starts with <code>tickets</code> (0 rows).",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO tickets VALUES (1, &#39;12A&#39;, 49.999, &#39;2026-03-14&#39;, true)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>tickets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">seat</span><span role=\"columnheader\">price</span><span role=\"columnheader\">travel_on</span><span role=\"columnheader\">refundable</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">12A</span><span role=\"cell\" class=\" \">50.00</span><span role=\"cell\" class=\" \">2026-03-14</span><span role=\"cell\" class=\" \">true</span></div>\n    </div></div></div></div></div>",
+    "note": "Every value fits its column. The price 49.999 has three decimal places, so <code>numeric(6,2)</code> rounds it to 50.00.",
+    "why": "numeric keeps exactly the precision you declare: money never drifts by fractions of a cent.",
+    "lines": [
+     1
+    ],
+    "label": "INSERT INTO tickets VALUES (1, '12A', 49.999",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>INSERT INTO tickets VALUES (2, &#39;7C&#39;, &#39;cheap&#39;, &#39;2026-03-14&#39;, false)</pre><p class=\"sq-stc-r\"><b>Rejected</b> invalid input syntax for type numeric: &quot;cheap&quot;</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>tickets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">seat</span><span role=\"columnheader\">price</span><span role=\"columnheader\">travel_on</span><span role=\"columnheader\">refundable</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">12A</span><span role=\"cell\" class=\" \">50.00</span><span role=\"cell\" class=\" \">2026-03-14</span><span role=\"cell\" class=\" \">true</span></div><div class=\"sq-t-r ghost\" role=\"row\" data-k=\"ghost:tickets\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">7C</span><span role=\"cell\" class=\" \">cheap</span><span role=\"cell\" class=\" \">2026-03-14</span><span role=\"cell\" class=\" \">false</span><em class=\"sq-tag bad\">not a valid value for this type</em></div>\n    </div></div></div></div></div>",
+    "note": "&#39;cheap&#39; cannot be turned into a number, so the whole row is refused.",
+    "lines": [
+     2
+    ],
+    "label": "INSERT INTO tickets VALUES (2, '7C', 'cheap'",
+    "c": {
+     "ok": 1,
+     "bad": 1,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>INSERT INTO tickets VALUES (3, &#39;102B&#39;, 30, &#39;2026-03-15&#39;, false)</pre><p class=\"sq-stc-r\"><b>Rejected</b> value too long for type character varying(3)</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>tickets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">seat</span><span role=\"columnheader\">price</span><span role=\"columnheader\">travel_on</span><span role=\"columnheader\">refundable</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">12A</span><span role=\"cell\" class=\" \">50.00</span><span role=\"cell\" class=\" \">2026-03-14</span><span role=\"cell\" class=\" \">true</span></div><div class=\"sq-t-r ghost\" role=\"row\" data-k=\"ghost:tickets\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">102B</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">2026-03-15</span><span role=\"cell\" class=\" \">false</span><em class=\"sq-tag bad\">too long for the column</em></div>\n    </div></div></div></div></div>",
+    "note": "Seat &#39;102B&#39; has four characters; <code>varchar(3)</code> allows three. Refused.",
+    "lines": [
+     3
+    ],
+    "label": "INSERT INTO tickets VALUES (3, '102B', 30, '",
+    "c": {
+     "ok": 1,
+     "bad": 2,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>INSERT INTO tickets VALUES (4, &#39;3F&#39;, 30, &#39;2026-02-30&#39;, false)</pre><p class=\"sq-stc-r\"><b>Rejected</b> date/time field value out of range: &quot;2026-02-30&quot;</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>tickets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">seat</span><span role=\"columnheader\">price</span><span role=\"columnheader\">travel_on</span><span role=\"columnheader\">refundable</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">12A</span><span role=\"cell\" class=\" \">50.00</span><span role=\"cell\" class=\" \">2026-03-14</span><span role=\"cell\" class=\" \">true</span></div><div class=\"sq-t-r ghost\" role=\"row\" data-k=\"ghost:tickets\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">3F</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">2026-02-30</span><span role=\"cell\" class=\" \">false</span><em class=\"sq-tag bad\">date out of range</em></div>\n    </div></div></div></div></div>",
+    "note": "There is no 30 February. PostgreSQL checks dates against the real calendar.",
+    "lines": [
+     4
+    ],
+    "label": "INSERT INTO tickets VALUES (4, '3F', 30, '20",
+    "c": {
+     "ok": 1,
+     "bad": 3,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO tickets (ticket_id, seat, price, travel_on) VALUES (5, &#39;9D&#39;, 12.5, &#39;2026-03-16&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>tickets</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">seat</span><span role=\"columnheader\">price</span><span role=\"columnheader\">travel_on</span><span role=\"columnheader\">refundable</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">12A</span><span role=\"cell\" class=\" \">50.00</span><span role=\"cell\" class=\" \">2026-03-14</span><span role=\"cell\" class=\" \">true</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"tickets:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">9D</span><span role=\"cell\" class=\" \">12.50</span><span role=\"cell\" class=\" \">2026-03-16</span><span role=\"cell\" class=\" \">false</span></div>\n    </div></div></div></div></div>",
+    "note": "<code>refundable</code> is left out, so its <code>DEFAULT false</code> fills it in.",
+    "lines": [
+     5
+    ],
+    "label": "INSERT INTO tickets (ticket_id, seat, price,",
+    "c": {
+     "ok": 2,
+     "bad": 3,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT ticket_id, price * 2 AS two_tickets, travel_on + 7 AS week_later FROM tickets</pre><p class=\"sq-stc-r\"><b>Done</b> 2 rows returned</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>tickets</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">seat</span><span role=\"columnheader\">price</span><span role=\"columnheader\">travel_on</span><span role=\"columnheader\">refundable</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">12A</span><span role=\"cell\" class=\" \">50.00</span><span role=\"cell\" class=\" \">2026-03-14</span><span role=\"cell\" class=\" \">true</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"tickets:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">9D</span><span role=\"cell\" class=\" \">12.50</span><span role=\"cell\" class=\" \">2026-03-16</span><span role=\"cell\" class=\" \">false</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>result</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">ticket_id</span><span role=\"columnheader\">two_tickets</span><span role=\"columnheader\">week_later</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"res5:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">100.00</span><span role=\"cell\" class=\" \">2026-03-21</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res5:1\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">25.00</span><span role=\"cell\" class=\" \">2026-03-23</span></div>\n    </div></div></div></div></div>",
+    "note": "Types make arithmetic meaningful: a price doubles exactly, and adding 7 to a date gives the date a week later.",
+    "lines": [
+     6
+    ],
+    "label": "SELECT ticket_id, price * 2 AS two_tickets, ",
+    "c": {
+     "ok": 3,
+     "bad": 3,
+     "rows": 2
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

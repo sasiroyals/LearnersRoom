@@ -8,7 +8,6 @@ const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 let fails = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
 
@@ -16,7 +15,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
-  await ctx.route('http://lr.test/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto('http://lr.test/');
@@ -40,6 +39,8 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   });
   ok(await page.isVisible('.modes .tab[data-mode="databases"]'), 'Databases tab appears once a track registers');
   const n = await page.evaluate(() => LR_CATALOG.all().length);
+  // Home draws its track list a task after the first paint (renderHome's later queue), so wait for it.
+  await page.waitForSelector('#home-tr-test-fixture', { timeout: 3000 }).catch(() => {});
   ok(await page.isVisible('#home-tr-test-fixture'), 'home track list includes the registered track');
   const head = await page.textContent('#h-tracks-h');
   ok(head.startsWith(['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n - 1]), `home heading counts tracks: "${head}"`);

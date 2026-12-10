@@ -1,0 +1,66 @@
+{
+ "key": "cf64e927a9ad2c77",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Index Scan</b> on bookings using bookings_room_day</p>\n      <p class=\"m tnum\">1 rows (estimated 1) · 3 pages · cost 8.3</p></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar win\" data-k=\"bar:room and day\"><span class=\"l\">room and day</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">3 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "room and day: plan",
+    "c": {
+     "pages": 3,
+     "cost": 8.3,
+     "rows": 1
+    },
+    "note": "Both columns of the index are given, so PostgreSQL goes straight to (room-7, day 31)."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Bitmap Heap Scan</b> on bookings</p>\n      <p class=\"m tnum\">90 rows (estimated 90) · 30 pages · cost 33.1</p><div class=\"kids\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Bitmap Index Scan</b> using bookings_room_day</p>\n      <p class=\"m tnum\">90 rows (estimated 90) · 3 pages · cost 4.96</p></div></div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:room and day\"><span class=\"l\">room and day</span><span class=\"t\"><i style=\"width:10.0%\"></i></span><span class=\"v tnum\">3 pages</span></div><div class=\"sq-vbar win\" data-k=\"bar:room only\"><span class=\"l\">room only</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">30 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "room only: plan",
+    "c": {
+     "pages": 30,
+     "cost": 33.1,
+     "rows": 90
+    },
+    "note": "Only the first column: still a precise jump, then a short run through room-7&#39;s entries."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Seq Scan</b> on bookings</p>\n      <p class=\"m tnum\">40 rows (estimated 40) · 27 pages · cost 72</p></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:room and day\"><span class=\"l\">room and day</span><span class=\"t\"><i style=\"width:10.0%\"></i></span><span class=\"v tnum\">3 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:room only\"><span class=\"l\">room only</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">30 pages</span></div><div class=\"sq-vbar win\" data-k=\"bar:day only\"><span class=\"l\">day only</span><span class=\"t\"><i style=\"width:90.0%\"></i></span><span class=\"v tnum\">27 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "day only: plan",
+    "c": {
+     "pages": 27,
+     "cost": 72,
+     "rows": 40
+    },
+    "note": "Only the second column: day 31 appears inside every room&#39;s section, so the index can&#39;t jump to it. PostgreSQL scans the table instead."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>every run, side by side</span></p>\n    <div class=\"sq-t-g\" style=\"--n:6\" role=\"table\" aria-label=\"every run, side by side\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">condition</span><span role=\"columnheader\">plan</span><span role=\"columnheader\">pages read</span><span role=\"columnheader\">est. cost</span><span role=\"columnheader\">rows</span><span role=\"columnheader\">time this run</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:room and day\"><span role=\"cell\" class=\" \">room and day</span><span role=\"cell\" class=\" \">Index Scan</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">8.3</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">0.000 ms</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:room only\"><span role=\"cell\" class=\" \">room only</span><span role=\"cell\" class=\" \">Bitmap Heap Scan → Bitmap Index Scan</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">33.1</span><span role=\"cell\" class=\" \">90</span><span role=\"cell\" class=\" \">0.200 ms</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:day only\"><span role=\"cell\" class=\" \">day only</span><span role=\"cell\" class=\" \">Seq Scan</span><span role=\"cell\" class=\" \">27</span><span role=\"cell\" class=\" \">72</span><span role=\"cell\" class=\" \">40</span><span role=\"cell\" class=\" \">0.300 ms</span></div>\n    </div></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:room and day\"><span class=\"l\">room and day</span><span class=\"t\"><i style=\"width:10.0%\"></i></span><span class=\"v tnum\">3 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:room only\"><span class=\"l\">room only</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">30 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:day only\"><span class=\"l\">day only</span><span class=\"t\"><i style=\"width:90.0%\"></i></span><span class=\"v tnum\">27 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "compare",
+    "c": {
+     "pages": 27,
+     "cost": 72,
+     "rows": 40
+    },
+    "note": "The same index helps a lot when the query starts from its first column, and not at all when it starts from the second."
+   }
+  ],
+  "counters": [
+   [
+    "pages",
+    "Pages read"
+   ],
+   [
+    "cost",
+    "Estimated cost"
+   ],
+   [
+    "rows",
+    "Rows returned"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

@@ -1,0 +1,128 @@
+{
+ "key": "92af96e13e78ea92",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>rows</span><small>8 of 8</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"s:0\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">14</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:1\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">7</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:2\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">21</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:3\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">10</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:4\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">14</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:5\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:6\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">12</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:7\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">9</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>GROUP BY</span></div><div class=\"sq-bk\"><p class=\"sq-bk-e\">groups appear here</p></div></div></div>",
+    "lines": [
+     4,
+     5,
+     6
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">GROUP BY</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "c": {
+     "read": 8,
+     "kept": 0,
+     "groups": 0,
+     "out": 0
+    },
+    "note": "<b>FROM loans</b>: 8 rows to summarise. The table shows only the values the grouping and the totals use."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>rows</span><small>4 of 8</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"s:1\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">7</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:3\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">10</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:4\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">14</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:6\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">12</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>GROUP BY</span></div><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>branch = Riverside</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"branch = Riverside\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"s:0\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">14</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"s:2\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">21</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"s:5\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"s:7\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">9</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     5,
+     6
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">GROUP BY</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "group branch = Riverside",
+    "c": {
+     "read": 8,
+     "kept": 8,
+     "groups": 1,
+     "out": 0
+    },
+    "note": "Rows with <code>branch = Riverside</code> go into their own group: 4 rows."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>rows</span><small>2 of 8</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"s:3\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">10</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:6\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">12</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>GROUP BY</span></div><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>branch = Riverside</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"branch = Riverside\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"s:0\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">14</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:2\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">21</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:5\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:7\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">9</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>branch = Hilltop</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"branch = Hilltop\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"s:1\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">7</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"s:4\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">14</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     5,
+     6
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">GROUP BY</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "group branch = Hilltop",
+    "c": {
+     "read": 8,
+     "kept": 8,
+     "groups": 2,
+     "out": 0
+    },
+    "note": "Rows with <code>branch = Hilltop</code> go into their own group: 2 rows.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>rows</span><small>0 of 8</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r none\"><span>all grouped</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>GROUP BY</span></div><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>branch = Riverside</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"branch = Riverside\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"s:0\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">14</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:2\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">21</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:5\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:7\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">9</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>branch = Hilltop</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"branch = Hilltop\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"s:1\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">7</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"s:4\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">14</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>branch = Old Town</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"branch = Old Town\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">days</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"s:3\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">10</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"s:6\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">12</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     5,
+     6
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">GROUP BY</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "group branch = Old Town",
+    "c": {
+     "read": 8,
+     "kept": 8,
+     "groups": 3,
+     "out": 0
+    },
+    "note": "Rows with <code>branch = Old Town</code> go into their own group: 2 rows.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>branch = Riverside</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"branch = Riverside\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">loans</span><span role=\"columnheader\">total_days</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"g:(Riverside)\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">47</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>branch = Hilltop</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"branch = Hilltop\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">loans</span><span role=\"columnheader\">total_days</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"g:(Hilltop)\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">21</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>branch = Old Town</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"branch = Old Town\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">loans</span><span role=\"columnheader\">total_days</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"g:(&quot;Old Town&quot;)\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"\">GROUP BY</li><li class=\"on\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "aggregate",
+    "c": {
+     "read": 8,
+     "kept": 8,
+     "groups": 3,
+     "out": 0
+    },
+    "note": "Each group is squashed into <b>one row</b>: the grouped values, plus every aggregate worked out over that group's rows. For <code>branch = Riverside</code>, <code>count(*)</code> is 4 rows = <b>4</b>."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>3 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">branch</span><span role=\"columnheader\">loans</span><span role=\"columnheader\">total_days</span></div>\n      <div class=\"sq-t-r done\" role=\"row\" data-k=\"g:(Riverside)\"><span role=\"cell\" class=\" \">Riverside</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">47</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"g:(Hilltop)\"><span role=\"cell\" class=\" \">Hilltop</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">21</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"g:(&quot;Old Town&quot;)\"><span role=\"cell\" class=\" \">Old Town</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">22</span></div>\n    </div></div></div></div>",
+    "lines": [
+     6
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"\">GROUP BY</li><li class=\"\">SELECT</li><li class=\"on\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "read": 8,
+     "kept": 8,
+     "groups": 3,
+     "out": 3
+    },
+    "note": "<b>ORDER BY loans DESC, branch</b> sorts the summary rows. One row per group: PostgreSQL returns 3 rows."
+   }
+  ],
+  "counters": [
+   [
+    "read",
+    "Rows read"
+   ],
+   [
+    "kept",
+    "Rows grouped"
+   ],
+   [
+    "groups",
+    "Groups"
+   ],
+   [
+    "out",
+    "Rows in the result"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

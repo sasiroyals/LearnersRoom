@@ -11,8 +11,6 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const page_html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8')
-    .replace('function tlGo(i){', 'window.__test = {tl, TL_LESSONS, tlRetrace, tlActual, tlOpts, tlPredIdx, tlNext, tlCanAdvance, renderTL, trophies: ()=> [\'py\',\'java\'].reduce((c,lg)=>c + ALL_LESSONS[lg].filter(id=>hasTrophy(lg,id)).length, 0)};\nfunction tlGo(i){');
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const errors = [];
@@ -22,7 +20,8 @@ const path = require('path');
       r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
   }
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
-  await page.setContent(page_html);
+  await require('./lib/site.cjs').openSite(page);
+  await page.evaluate(() => { window.__test = {tl, TL_LESSONS, tlRetrace, tlActual, tlOpts, tlPredIdx, tlNext, tlCanAdvance, renderTL, trophies: ()=> ['py','java'].reduce((c,lg)=>c + ALL_LESSONS[lg].filter(id=>hasTrophy(lg,id)).length, 0)}; });
   await page.click('#home-py');  // the mode tabs are hidden on the home page
   const report = await page.evaluate(async () => {
     const { tl, TL_LESSONS, tlRetrace, tlActual, tlOpts, tlNext, tlCanAdvance, renderTL } = window.__test;

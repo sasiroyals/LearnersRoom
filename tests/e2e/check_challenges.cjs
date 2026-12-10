@@ -9,18 +9,19 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
+const { loadAll } = require('./lib/site.cjs');
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
-  const browser = await chromium.launch();
+    const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.route(/cdn\.jsdelivr\.net/, r => r.abort());
   /* served from a real origin so localStorage works and progress can be checked */
-  await page.route('https://learnersroom.test/', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(page, 'https://learnersroom.test');
   await page.goto('https://learnersroom.test/#/build');
   await page.waitForSelector('#bd-rig svg');
+  await loadAll(page);   // the split build loads each track on first use; the checks below call several tracks' code
   const bad = [];
   const X = (f, a) => page.evaluate(f, a);
 
@@ -319,6 +320,7 @@ const path = require('path');
   const tu = await X(() => window.LR_CH.progress('url-shortener'));
   if (tu.iv || !tu.ivs || !tu.ivs[0].timeUp || tu.ivs[0].secs !== 35 * 60) bad.push('timed-out interview not finished: ' + JSON.stringify(tu.ivs && tu.ivs[0]));
 
+  await loadAll(page);   // the page was reloaded above; My Plan's code (LR_PLAN) is in its own bundle
   /* daily fix: the date picks a broken design every test is checked to fail; fixing it is recorded and counted */
   const dp = await X(() => { const L = window.LR_CH, T = window.LR_PLAN.pd.today(); const a = L.dailyPick(T), b = L.dailyPick(T), c = L.dailyPick(window.LR_PLAN.pd.add(T, 1));
     const picks = new Set(); for (let i = 0; i < 60; i++) picks.add(JSON.stringify(L.dailyPick(window.LR_PLAN.pd.add(T, i))));

@@ -1,0 +1,111 @@
+{
+ "key": "2e14fbc5cfe439f9",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>visits</span><small>7 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"visits\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>visit_id</span><span role=\"columnheader\">city</span><span role=\"columnheader\">country</span><span role=\"columnheader\">year</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Kyoto</span><span role=\"cell\" class=\" \">Japan</span><span role=\"cell\" class=\" \">2023</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">Peru</span><span role=\"cell\" class=\" \">2024</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Kyoto</span><span role=\"cell\" class=\" \">Japan</span><span role=\"cell\" class=\" \">2025</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Osaka</span><span role=\"cell\" class=\" \">Japan</span><span role=\"cell\" class=\" \">2025</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">Peru</span><span role=\"cell\" class=\" \">2024</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">Cusco</span><span role=\"cell\" class=\" \">Peru</span><span role=\"cell\" class=\" \">2024</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:7\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">Osaka</span><span role=\"cell\" class=\" \">Japan</span><span role=\"cell\" class=\" \">2025</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">visit_id</span><span role=\"columnheader\">city</span><span role=\"columnheader\">country</span><span role=\"columnheader\">year</span></div>\n      <div class=\"sq-t-r none\"><span>nothing yet</span></div>\n    </div></div></div></div>",
+    "lines": [
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM</li><li class=\"\">SELECT</li><li class=\"\">DISTINCT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "note": "<b>FROM visits</b>: PostgreSQL starts from every row of the table, 7 of them, in the order they sit on disk.",
+    "c": {
+     "read": 7,
+     "kept": 0,
+     "out": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>visits</span><small>7 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"visits\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>visit_id</span><span role=\"columnheader\">city</span><span role=\"columnheader\">country</span><span role=\"columnheader\">year</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>SELECT</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">country</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:1\"><span role=\"cell\" class=\" \">Kyoto</span><span role=\"cell\" class=\" \">Japan</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">Peru</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">Kyoto</span><span role=\"cell\" class=\" \">Japan</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">Osaka</span><span role=\"cell\" class=\" \">Japan</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:5\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">Peru</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:6\"><span role=\"cell\" class=\" \">Cusco</span><span role=\"cell\" class=\" \">Peru</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:7\"><span role=\"cell\" class=\" \">Osaka</span><span role=\"cell\" class=\" \">Japan</span></div>\n    </div></div></div></div>",
+    "lines": [
+     1,
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"on\">SELECT</li><li class=\"\">DISTINCT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "SELECT city, country",
+    "c": {
+     "read": 7,
+     "kept": 7,
+     "out": 0
+    },
+    "note": "<b>SELECT city, country</b>: only now does PostgreSQL work out the columns you asked for, for the 7 rows that are left."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">country</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:1\"><span role=\"cell\" class=\" \">Kyoto</span><span role=\"cell\" class=\" \">Japan</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">Peru</span></div><div class=\"sq-t-r dup\" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">Kyoto</span><span role=\"cell\" class=\" \">Japan</span><em class=\"sq-tag warn\">same as an earlier row</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">Osaka</span><span role=\"cell\" class=\" \">Japan</span></div><div class=\"sq-t-r dup\" role=\"row\" data-k=\"r:5\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">Peru</span><em class=\"sq-tag warn\">same as an earlier row</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:6\"><span role=\"cell\" class=\" \">Cusco</span><span role=\"cell\" class=\" \">Peru</span></div><div class=\"sq-t-r dup\" role=\"row\" data-k=\"r:7\"><span role=\"cell\" class=\" \">Osaka</span><span role=\"cell\" class=\" \">Japan</span><em class=\"sq-tag warn\">same as an earlier row</em></div>\n    </div></div></div></div>",
+    "lines": [
+     1,
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">SELECT</li><li class=\"on\">DISTINCT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "DISTINCT",
+    "c": {
+     "read": 7,
+     "kept": 7,
+     "out": 0
+    },
+    "note": "<b>DISTINCT</b> compares whole result rows. 3 rows are an exact copy of a row already kept."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">country</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"d:Kyoto|Japan\"><span role=\"cell\" class=\" \">Kyoto</span><span role=\"cell\" class=\" \">Japan</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"d:Lima|Peru\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">Peru</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"d:Osaka|Japan\"><span role=\"cell\" class=\" \">Osaka</span><span role=\"cell\" class=\" \">Japan</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"d:Cusco|Peru\"><span role=\"cell\" class=\" \">Cusco</span><span role=\"cell\" class=\" \">Peru</span></div>\n    </div></div></div></div>",
+    "lines": [
+     1,
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">SELECT</li><li class=\"on\">DISTINCT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "",
+    "c": {
+     "read": 7,
+     "kept": 7,
+     "out": 4
+    },
+    "note": "The copies are gone: 4 different rows remain."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">country</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"d:Kyoto|Japan\"><span role=\"cell\" class=\" \">Kyoto</span><span role=\"cell\" class=\" \">Japan</span><em class=\"sq-tag \">city Kyoto, country Japan</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"d:Osaka|Japan\"><span role=\"cell\" class=\" \">Osaka</span><span role=\"cell\" class=\" \">Japan</span><em class=\"sq-tag \">city Osaka, country Japan</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"d:Cusco|Peru\"><span role=\"cell\" class=\" \">Cusco</span><span role=\"cell\" class=\" \">Peru</span><em class=\"sq-tag \">city Cusco, country Peru</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"d:Lima|Peru\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">Peru</span><em class=\"sq-tag \">city Lima, country Peru</em></div>\n    </div></div></div></div>",
+    "lines": [
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">SELECT</li><li class=\"\">DISTINCT</li><li class=\"on\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "ORDER BY country, city",
+    "c": {
+     "read": 7,
+     "kept": 7,
+     "out": 4
+    },
+    "note": "<b>ORDER BY country, city</b>: the rows slide into order. Without ORDER BY, SQL promises no order at all."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>4 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">city</span><span role=\"columnheader\">country</span></div>\n      <div class=\"sq-t-r done\" role=\"row\" data-k=\"d:Kyoto|Japan\"><span role=\"cell\" class=\" \">Kyoto</span><span role=\"cell\" class=\" \">Japan</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"d:Osaka|Japan\"><span role=\"cell\" class=\" \">Osaka</span><span role=\"cell\" class=\" \">Japan</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"d:Cusco|Peru\"><span role=\"cell\" class=\" \">Cusco</span><span role=\"cell\" class=\" \">Peru</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"d:Lima|Peru\"><span role=\"cell\" class=\" \">Lima</span><span role=\"cell\" class=\" \">Peru</span></div>\n    </div></div></div></div>",
+    "lines": [],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">SELECT</li><li class=\"\">DISTINCT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "read": 7,
+     "kept": 7,
+     "out": 4
+    },
+    "note": "That is the answer PostgreSQL returns: 4 rows."
+   }
+  ],
+  "counters": [
+   [
+    "read",
+    "Rows read from the table"
+   ],
+   [
+    "kept",
+    "Rows that passed WHERE"
+   ],
+   [
+    "out",
+    "Rows in the result"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

@@ -11,7 +11,6 @@ const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 let fails = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
 async function site(browser, opts) {
@@ -19,7 +18,7 @@ async function site(browser, opts) {
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   if (process.env.SKULPT_DIR) await ctx.route(/cdn\.jsdelivr\.net\/npm\/skulpt@1\.2\.0\/dist\/(.*)/, r =>
     r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
-  await ctx.route('http://lr.test/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   return { page, errors };

@@ -299,7 +299,7 @@ function renderDrills(){
   drStop();
   const S = drStats();
   const tile = (k, meta)=> `<button type="button" class="dr-mode" data-mode="${k}"><span class="dr-mk">${esc(DRILL_MODES[k].name)}</span><span class="dr-ml">${esc(DRILL_MODES[k].line)}</span><span class="dr-mm">${meta}</span></button>`;
-  box.innerHTML = `<div class="dr-in"><header class="dr-top"><p class="al-eye">Practice</p><h1>Drills</h1>
+  box.innerHTML = `<div class="dr-in"><a class="ph-back" href="#/interview" data-ph-hub><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Interview</a><header class="dr-top"><p class="al-eye">Interview</p><h1>Drills</h1>
     <p class="al-lede">Short exercises that take a minute each: read code and predict it, find a bug, put lines in order, size a system. Code answers are checked by running them in your browser.</p>
     <div class="dr-stats">${S.total ? `<span><b>${S.right}</b> of ${S.total} answered right</span><span><b>${S.days}</b> day${S.days===1 ? '' : 's'} practised</span>` : '<span>Nothing answered yet. The daily challenge is a good first one.</span>'}${S.due ? `<span><b>${S.due}</b> due for revision</span>` : ''}</div></header>
     <section class="dr-modes" aria-label="Modes">
@@ -310,20 +310,14 @@ function renderDrills(){
       ${tile('arch', esc(DRILL_MODES.arch.est))}
       ${tile('code', esc(DRILL_MODES.code.est))}
     </section>
-    <section class="dr-more"><h2>Other ways to practise</h2><ol class="al-idx">
+    <section class="dr-more"><h2>Against the clock</h2><ol class="al-idx">
       <li><button type="button" class="al-row" id="dr-interview"><span class="al-no">IM</span><span class="al-tt"><b>Interview mode</b><span>A medium or hard problem you have not solved, 30 minutes on the clock, hints locked until halfway.</span></span><code>30 min</code><span></span></button></li>
-      <li><button type="button" class="al-row" id="dr-guided"><span class="al-no">GD</span><span class="al-tt"><b>Guided problems</b><span>Easy problems with hints one at a time and a solution you can step through.</span></span><code>Easy</code><span></span></button></li>
-      <li><button type="button" class="al-row" id="dr-deep"><span class="al-no">DP</span><span class="al-tt"><b>Deep work</b><span>The hard problems, for a longer session.</span></span><code>Hard</code><span></span></button></li>
-      <li><button type="button" class="al-row" id="dr-algos"><span class="al-no">DS</span><span class="al-tt"><b>Data structures and algorithms</b><span>Lessons with live simulations in Python and Java, and the algorithm playground.</span></span><code>DSA</code><span></span></button></li>
     </ol></section>
     <section class="dr-more"><h2>Every drill</h2><div class="dr-all">${Object.entries(DRILL_TYPES).map(([k, T])=>{ const ds = DRILLS.filter(d=> d.type===k);
       return `<div class="dr-type"><h3>${esc(T.name)}</h3><ul>${ds.map(d=>{ const s = drSaved(d.id); return `<li><button type="button" class="dr-one" data-one="${d.id}"><span class="dr-st ${s ? (s.ok ? 'ok' : 'bad') : ''}" aria-label="${s ? (s.ok ? 'Last answer right' : 'Last answer wrong') : 'Not tried'}"></span>${esc(drTitle(d))}</button></li>`; }).join('')}</ul></div>`; }).join('')}</div></section></div>`;
   box.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=> drStart(b.dataset.mode));
   box.querySelectorAll('[data-one]').forEach(b=> b.onclick = ()=> drStart(null, [b.dataset.one]));
   $('#dr-interview').onclick = ()=> interviewStart();
-  $('#dr-guided').onclick = ()=>{ pr.filter = {level:'Easy', status:'todo'}; pr.view = 'list'; setMode('practice'); };
-  $('#dr-deep').onclick = ()=>{ pr.filter = {level:'Hard', status:'all'}; pr.view = 'list'; setMode('practice'); };
-  $('#dr-algos').onclick = ()=> dsGo('learn');
 }
 function drTitle(d){
   if(d.goal) return d.goal.split(/(?<=\.)\s/)[0].replace(/\.$/, '');
@@ -539,8 +533,8 @@ function interviewStart(){
   openProblem(p.id);
   toast(`Interview mode: ${IV_MIN} minutes. Hints unlock at the halfway mark.`);
 }
-function ivLeft(){ const I = pr.interview; return I ? I.mins*60 - Math.floor((Date.now() - I.t0)/1000) : 0; }
-function ivLocked(){ const I = pr.interview, p = curProblem(); return !!(I && p && p.id===I.id && ivLeft() > I.mins*30); }
+function drTimeLeft(){ const I = pr.interview; return I ? I.mins*60 - Math.floor((Date.now() - I.t0)/1000) : 0; }
+function ivLocked(){ const I = pr.interview, p = curProblem(); return !!(I && p && p.id===I.id && drTimeLeft() > I.mins*30); }
 function ivEnd(solved){
   const I = pr.interview; if(!I) return;
   const used = Math.min(I.mins*60, Math.floor((Date.now() - I.t0)/1000));
@@ -558,7 +552,7 @@ function ivPaint(){
   let el = document.getElementById('iv-bar');
   if(!el){ el = document.createElement('div'); el.id = 'iv-bar'; el.className = 'iv-bar'; nav.after(el); }
   const draw = ()=>{
-    const s = ivLeft();
+    const s = drTimeLeft();
     if(s <= 0){ ivEnd(false); return; }
     el.innerHTML = `<span class="iv-k">Interview</span><span class="iv-t" role="timer" aria-label="Time left">${Math.floor(s/60)}:${String(s % 60).padStart(2, '0')}</span><span class="iv-l">${ivLocked() ? 'Hints unlock at ' + Math.floor(I.mins/2) + ':00' : 'Hints are open'}</span><button type="button" class="link-btn inline" id="iv-end">End</button><i style="--w:${(s/(I.mins*60)*100).toFixed(2)}%"></i>`;
     el.querySelector('#iv-end').onclick = ()=> ivEnd(false);
@@ -568,12 +562,12 @@ function ivPaint(){
 }
 
 PAGES.drills = {
-  el:'#drills', tab:'practice',
+  el:'#drills', tab:'interview',
   render: renderDrills,
   stop: drStop,
   home(){ drStop(); dr.view = 'hub'; dr.queue = []; renderDrills(); routeSync(); },
   route: ()=> dr.view==='run' && dr.mode ? '/' + dr.mode : '',
   open(rest){ if(rest && DRILL_MODES[rest]){ if(!(dr.view==='run' && dr.mode===rest)) drStart(rest); } else if(rest && DRILL_BY_ID[rest]) drStart(null, [rest]); else if(dr.view!=='hub'){ dr.view = 'hub'; renderDrills(); } },
-  search(add){ add('Drills', 'Practice · predict, debug, arrange, estimate', ()=>{ dr.view = 'hub'; setMode('drills'); }); Object.entries(DRILL_MODES).forEach(([k, M])=> add(M.name, 'Drills · ' + M.line.split('.')[0], ()=> drStart(k))); add('Interview mode', 'Practice · a timed problem', ()=> interviewStart()); },
+  search(add){ add('Drills', 'Interview · predict, debug, arrange, estimate', ()=>{ dr.view = 'hub'; setMode('drills'); }); Object.entries(DRILL_MODES).forEach(([k, M])=> add(M.name, 'Drills · ' + M.line.split('.')[0], ()=> drStart(k))); add('Interview mode', 'Interview · a timed problem', ()=> interviewStart()); },
 };
 window.LR_DRILLS = { DRILLS, rand: rigRand, DRILL_MODES, truth: drTruth, fixed: drFixed, run: drRun, state: dr, start: drStart };

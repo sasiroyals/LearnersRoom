@@ -1,28 +1,40 @@
-"""Subresource Integrity values for the scripts the site loads from jsDelivr (LR-SEC-003).
+"""Integrity of the Python runners and typefaces the site serves from assets/vendor (LR-SEC-003; self-hosted since Phase 2 B4).
 
-    python tools/sri.py                  print each file's sha384 and whether the source holds that value
-    python tools/sri.py --check          fail if a value in the source is missing or malformed
-    python tools/sri.py --fetch          also download each file from jsDelivr and fail if it does not match
-    python tools/sri.py --from DIR ...   compute from unpacked npm packages instead (DIR/skulpt-1.2.0/package, ...)
+Skulpt 1.2.0 and Pyodide 0.29.5 are copies of their npm packages, byte for byte. The pages load skulpt.min.js,
+skulpt-stdlib.js (script tags with integrity) and pyodide.js (checked by hash in the judge's worker) only if they match
+the sha384 values written in the source. The Geist and Geist Mono woff2 files are copies of
+@fontsource-variable/geist and geist-mono 5.3.1 (--from and --npm compare them too).
 
-A wrong value does not fail silently on the site: the browser refuses the file and the Python runner says it could
-not load. --fetch runs in CI (which can reach jsDelivr) so a mismatch is caught before it ships.
+    python tools/sri.py                  print each pinned file's sha384 and whether the source holds that value
+    python tools/sri.py --check          fail if a value in the source is missing or differs from the copy we serve
+    python tools/sri.py --from DIR       also compare every copied file with unpacked npm packages
+                                         (DIR/skulpt-1.2.0/package, DIR/pyodide-0.29.5/package)
+    python tools/sri.py --npm            the same, after `npm pack` of both packages into a temporary folder (CI)
 """
 import argparse
 import base64
 import hashlib
 import re
 import sys
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# url -> (source file, the constant that holds its value, npm package dir, path inside the package)
+# the files the source pins by hash: (copy we serve, source file holding its value, npm package dir, path in the package)
 FILES = [
-    ("https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js", "src/js/04-tracer.js", "skulpt-1.2.0", "dist/skulpt.min.js"),
-    ("https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js", "src/js/04-tracer.js", "skulpt-1.2.0", "dist/skulpt-stdlib.js"),
-    ("https://cdn.jsdelivr.net/npm/pyodide@0.29.5/pyodide.js", "src/js/29-i150.js", "pyodide-0.29.5", "pyodide.js"),
+    ("assets/vendor/skulpt-1.2.0/skulpt.min.js", "src/js/04-tracer.js", "skulpt-1.2.0", "dist/skulpt.min.js"),
+    ("assets/vendor/skulpt-1.2.0/skulpt-stdlib.js", "src/js/04-tracer.js", "skulpt-1.2.0", "dist/skulpt-stdlib.js"),
+    ("assets/vendor/pyodide-0.29.5/pyodide.js", "src/js/29-i150.js", "pyodide-0.29.5", "pyodide.js"),
 ]
+# every copied file -> its path inside the npm package (Pyodide loads the other four itself from the same folder)
+COPIES = {
+    "skulpt-1.2.0": {"skulpt.min.js": "dist/skulpt.min.js", "skulpt-stdlib.js": "dist/skulpt-stdlib.js"},
+    "pyodide-0.29.5": {n: n for n in ("pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")},
+    # the typefaces (app.css @font-face): the normal-style variable woff2 files, one per script
+    "geist-5.3.1": {f"geist-{s}-wght-normal.woff2": f"files/geist-{s}-wght-normal.woff2" for s in ("cyrillic-ext", "cyrillic", "latin-ext", "latin", "vietnamese")},
+    "geist-mono-5.3.1": {f"geist-mono-{s}-wght-normal.woff2": f"files/geist-mono-{s}-wght-normal.woff2" for s in ("cyrillic-ext", "cyrillic", "latin-ext", "latin", "symbols2", "vietnamese")},
+}
+NPM = {"skulpt-1.2.0": "skulpt@1.2.0", "pyodide-0.29.5": "pyodide@0.29.5",
+       "geist-5.3.1": "@fontsource-variable/geist@5.3.1", "geist-mono-5.3.1": "@fontsource-variable/geist-mono@5.3.1"}
 SRI = re.compile(r"sha384-[A-Za-z0-9+/]{64}")
 
 
@@ -38,34 +50,50 @@ def in_source():
     return vals
 
 
+def npm_unpack(tmp: Path) -> Path:
+    import subprocess
+    import tarfile
+    for pkg, spec in NPM.items():
+        subprocess.run(["npm", "pack", spec, "--silent"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+        with tarfile.open(tmp / (spec.lstrip("@").replace("/", "-").replace("@", "-") + ".tgz")) as t:
+            t.extractall(tmp / pkg, filter="data")
+    return tmp
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--fetch", action="store_true")
     ap.add_argument("--from", dest="src", type=Path)
+    ap.add_argument("--npm", action="store_true")
     a = ap.parse_args(argv)
     have = in_source()
     bad = []
     if len(have) != len(FILES):
         bad.append(f"expected {len(FILES)} integrity values in the source, found {len(have)}")
-    for i, (url, f, pkg, rel) in enumerate(FILES):
+    for i, (path, f, _pkg, _rel) in enumerate(FILES):
         want = have[i] if i < len(have) else None
-        if a.src:
-            got = sri((a.src / pkg / "package" / rel).read_bytes())
-            print(url, got, "ok" if got == want else "DIFFERENT from " + f)
-            if got != want:
-                bad.append(f"{url}: package file is {got}, {f} says {want}")
-        if a.fetch:
-            with urllib.request.urlopen(url, timeout=60) as r:
-                got = sri(r.read())
-            print(url, got, "ok" if got == want else "DIFFERENT")
-            if got != want:
-                bad.append(f"{url}: jsDelivr serves {got}, {f} says {want}")
+        got = sri((ROOT / path).read_bytes())
+        print(path, got, "ok" if got == want else "DIFFERENT")
+        if got != want:
+            bad.append(f"{path} is {got}, {f} says {want}")
+    for pkg, files in COPIES.items():
+        have_files = {p.name for p in (ROOT / "assets" / "vendor" / pkg).iterdir() if p.is_file()}
+        if have_files != set(files):
+            bad.append(f"assets/vendor/{pkg} holds {sorted(have_files)}, expected {sorted(files)}")
+    src = a.src
+    if a.npm:
+        import tempfile
+        src = npm_unpack(Path(tempfile.mkdtemp()))
+    if src:
+        for pkg, files in COPIES.items():
+            for name, rel in files.items():
+                same = (ROOT / "assets" / "vendor" / pkg / name).read_bytes() == (src / pkg / "package" / rel).read_bytes()
+                print(f"assets/vendor/{pkg}/{name}", "same as npm" if same else "DIFFERENT from npm")
+                if not same:
+                    bad.append(f"assets/vendor/{pkg}/{name} differs from {NPM[pkg]}'s {rel}")
     if bad:
         print("\n".join(bad))
         return 1
-    if not (a.src or a.fetch):
-        print(f"{len(have)} integrity values present")
     return 0
 
 

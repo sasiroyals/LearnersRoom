@@ -33,8 +33,6 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Inside:** @electric-sql/pglite
 - **Obligations:** Keep the copyright notice and the licence's paragraphs with the copy we serve.
 
-## Downloaded by the browser from public CDNs (we do not host copies)
-
 ### Skulpt 1.2.0
 
 - **What it does:** Python in the browser. Runs and traces lesson code and Practice problems.
@@ -44,7 +42,7 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence text:** assets/licenses/skulpt-1.2.0.txt
 - **Licence text taken from:** LICENSE in the npm package skulpt@1.2.0
 - **Modified by us:** No. Our own Python modules in src/shims/ are given to it at run time; Skulpt itself is unchanged.
-- **Obligations:** Include the copyright and permission notice where the software is redistributed. We link to the public CDN copy; credited here.
+- **Obligations:** Include the copyright and permission notice where the software is redistributed. We serve unchanged copies of the npm files (since Phase 2); the licence text is served with them and credited here.
 
 ### JSBI 3.x (built into Skulpt 1.2.0, which declares ^3.1.4)
 
@@ -66,8 +64,8 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Copyright:** The Pyodide contributors (the MPL-2.0 licence file has no copyright line)
 - **Licence text:** assets/licenses/pyodide-0.29.5-MPL-2.0.txt
 - **Licence text taken from:** LICENSE at the 0.29.5 tag of github.com/pyodide/pyodide. The npm package pyodide@0.29.5 ships no licence file; its package.json says MPL-2.0.
-- **Modified by us:** No. We load the unmodified files from jsDelivr; our judge harness (src/judge/harness.py) is our own code run inside it.
-- **Obligations:** MPL-2.0 is file-level copyleft: if we ever changed and distributed Pyodide's own files, those files' source would have to be available under MPL-2.0. We do not modify or host them.
+- **Modified by us:** No. We serve unmodified copies of the npm package's runtime files from our own site (since Phase 2; tools/sri.py checks them byte for byte against npm); our judge harness (src/judge/harness.py) is our own code run inside it.
+- **Obligations:** MPL-2.0 is file-level copyleft. We distribute Pyodide's files unmodified, with the licence text and a pointer to their source (github.com/pyodide/pyodide and the npm package pyodide@0.29.5) on the credits page. If we ever changed one of its files, that file's source would have to be available under MPL-2.0.
 
 ### CPython 3.13.2 (inside Pyodide 0.29.5)
 
@@ -93,16 +91,18 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Inside:** Pyodide
 - **Obligations:** Keep the notice where redistributed; credited here.
 
-### Geist and Geist Mono Google Fonts v5
+### Geist and Geist Mono 5.3.1
 
-- **What it does:** The site's typefaces, served by Google Fonts.
-- **Source:** https://github.com/vercel/geist-font
+- **What it does:** The site's typefaces: the variable woff2 files of the npm packages @fontsource-variable/geist and @fontsource-variable/geist-mono 5.3.1, served from our own site since Phase 2 (they were loaded from Google Fonts before).
+- **Source:** https://github.com/vercel/geist-font (packaged by https://github.com/fontsource/font-files)
 - **Licence:** OFL-1.1
 - **Copyright:** Copyright 2024 The Geist Project Authors
-- **Licence text:** assets/licenses/geist-OFL-1.1.txt
-- **Licence text taken from:** ofl/geist/OFL.txt in github.com/google/fonts (Geist Mono's OFL.txt is identical)
-- **Modified by us:** No. Fonts are not changed, renamed or sold on their own.
-- **Obligations:** OFL-1.1: the fonts may be used commercially; they may not be sold by themselves; keep the copyright and licence with any copy of the font files (we host none).
+- **Licence text:** assets/licenses/geist-5.3.1.txt
+- **Licence text taken from:** LICENSE in the npm packages @fontsource-variable/geist@5.3.1 (geist-5.3.1.txt) and @fontsource-variable/geist-mono@5.3.1 (geist-mono-5.3.1.txt)
+- **Modified by us:** No. Unchanged copies of the npm files; not renamed, not sold on their own.
+- **Obligations:** OFL-1.1: the fonts may be used commercially; they may not be sold by themselves; keep the copyright and licence with any copy of the font files (assets/licenses/, credited here).
+
+## Downloaded by the browser from public CDNs (we do not host copies)
 
 ## Used as guidance only (nothing redistributed)
 
@@ -137,6 +137,15 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence text taken from:** LICENSE in the npm package axe-core@4.14.1
 - **Modified by us:** No.
 
+### lighthouse 13.7.0
+
+- **What it does:** CI only: measures Home, a lesson and an Important 150 problem against the Phase 2 speed budgets (tools/lighthouse_budget.cjs). Not shipped in the site.
+- **Source:** https://github.com/GoogleChrome/lighthouse
+- **Licence:** Apache-2.0
+- **Copyright:** Copyright Google LLC
+- **Licence text taken from:** LICENSE in the npm package lighthouse@13.7.0
+- **Modified by us:** No.
+
 ### mingo 7.2.8
 
 - **What it does:** Test oracle only: an independent MongoDB query implementation the NoSQL document engine is compared with (tests/nosql/doc.test.cjs). Not shipped in the site.
@@ -144,6 +153,24 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence:** MIT
 - **Copyright:** Copyright (c) 2013-2025 Francis Asante
 - **Licence text taken from:** LICENSE in the npm package mingo@7.2.8
+- **Modified by us:** No.
+
+### acorn 8.15.0
+
+- **What it does:** Build check only: parses src/js so tools/check_modules.cjs can enforce the bundle rules (no cross-file wrapping, no duplicate names). Not shipped in the site.
+- **Source:** https://github.com/acornjs/acorn
+- **Licence:** MIT
+- **Copyright:** Copyright (C) 2012-2022 by various contributors (see AUTHORS)
+- **Licence text taken from:** LICENSE in the npm package acorn@8.15.0
+- **Modified by us:** No.
+
+### acorn-walk 8.3.4
+
+- **What it does:** Build check only: walks the syntax trees acorn makes, for tools/check_modules.cjs. Not shipped in the site.
+- **Source:** https://github.com/acornjs/acorn
+- **Licence:** MIT
+- **Copyright:** Copyright (C) 2012-2020 by various contributors (see AUTHORS)
+- **Licence text taken from:** LICENSE in the npm package acorn-walk@8.3.4
 - **Modified by us:** No.
 
 ### aws-cdk-lib 2.278.0

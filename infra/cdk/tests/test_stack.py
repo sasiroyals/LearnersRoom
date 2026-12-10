@@ -1,4 +1,6 @@
 """What the synthesized CloudFormation must and must not contain."""
+import json
+
 import aws_cdk as cdk
 from aws_cdk.assertions import Match, Template
 
@@ -98,3 +100,25 @@ def test_per_learner_limits_are_configured_and_counters_expire():
     env = next(iter(fns.values()))["Properties"]["Environment"]["Variables"]
     assert env["PER_MINUTE"] == "120" and env["ITEMS_PER_MINUTE"] == "2000" and env["ITEMS_PER_DAY"] == "20000"
     assert "dynamodb:UpdateItem" in str(t.find_resources("AWS::IAM::Policy"))
+
+
+def test_monitoring_endpoint_is_off_unless_switched_on():
+    t = template()
+    routes = {r["Properties"]["RouteKey"] for r in t.find_resources("AWS::ApiGatewayV2::Route").values()}
+    assert "POST /api/v1/rum" not in routes
+    assert not t.find_outputs("MonitorEndpoint")
+
+
+def test_monitoring_endpoint_when_on_keeps_counters_only():
+    t = template(monitor="on")
+    routes = {r["Properties"]["RouteKey"]: r["Properties"] for r in t.find_resources("AWS::ApiGatewayV2::Route").values()}
+    assert routes["POST /api/v1/rum"].get("AuthorizationType", "NONE") == "NONE"   # visitors are not signed in
+    fn = [f["Properties"] for f in t.find_resources("AWS::Lambda::Function").values() if "real-visitor" in f["Properties"].get("Description", "")]
+    assert len(fn) == 1 and fn[0]["ReservedConcurrentExecutions"] == 5 and fn[0]["Timeout"] == 3
+    tables = [x["Properties"] for x in t.find_resources("AWS::DynamoDB::Table").values() if x["Properties"].get("TimeToLiveSpecification", {}).get("AttributeName") == "exp"]
+    assert len(tables) == 2   # the accounts table (rate counters) and the monitoring counters
+    # the function may only add to its own table: no read, scan, delete or other table
+    pol = [p["Properties"]["PolicyDocument"]["Statement"] for p in t.find_resources("AWS::IAM::Policy").values()
+           if "RumFn" in json.dumps(p["Properties"].get("Roles", []))]
+    acts = {a for st in pol for s in st for a in ([s["Action"]] if isinstance(s["Action"], str) else s["Action"])}
+    assert acts == {"dynamodb:UpdateItem"}, acts

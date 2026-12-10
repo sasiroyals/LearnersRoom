@@ -1,8 +1,9 @@
 """Pre-compressed copies of the files CloudFront will not compress itself (audit findings LR2-PERF-001, LR2-PERF-002).
 
 CloudFront compresses an object on the fly only when it is between 1,000 and 10,000,000 bytes and its content type
-is on CloudFront's list. index.html (over 10 MB) and PGlite's pglite.data (binary/octet-stream) fall outside that,
-so they were served uncompressed. The deploy writes a Brotli (quality 11) and a gzip (level 9) copy next to each such
+is on CloudFront's list. index.html (over 10 MB before the Phase 2 split) and PGlite's pglite.data
+(binary/octet-stream) fell outside that, so they were served uncompressed. index.html keeps its copies after the
+split because it is the first thing every visit loads; the track bundles in b/ are left to CloudFront. The deploy writes a Brotli (quality 11) and a gzip (level 9) copy next to each such
 file and uploads them with Content-Encoding set; the hosting template's viewer-request function sends a browser the
 .br or .gz copy its Accept-Encoding allows, and the original otherwise.
 
@@ -30,7 +31,8 @@ BINARY_TYPE = "application/octet-stream"
 
 
 def deployable() -> list[Path]:
-    files = [ROOT / "index.html"]
+    files = [ROOT / "index.html", ROOT / "robots.txt", ROOT / "sitemap.xml"]   # robots and sitemap: LR-SEO-001
+    files += sorted(p for p in (ROOT / "b").glob("*.js"))    # the track bundles (build.py, Phase 2 B2)
     files += sorted(p for p in (ROOT / "assets").rglob("*") if p.is_file())
     return files
 
@@ -48,6 +50,10 @@ def needs_copies(p: Path) -> bool:
     size = p.stat().st_size
     if size < MIN:
         return False
+    if p == ROOT / "index.html":
+        # the shell every visit loads first (since the Phase 2 split it is under the limit): Brotli 11 here is smaller
+        # than what CloudFront's on-the-fly compression sends, and the first load is what the Home budget measures
+        return True
     if size > LIMIT:
         return True
     if p.suffix.lower() in COMPRESSIBLE:

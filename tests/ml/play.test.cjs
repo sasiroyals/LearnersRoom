@@ -66,7 +66,7 @@ for (const set of Object.keys(SETS)) {
   ok(r.cps.map(c => c.at).join() === [0, 4, 8, 13, 17, 21, 25, 29, 33, 38, 42, 46, 50].join(), 'network checkpoints spread over the epochs'); }
 /* 6: the exercises */
 {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8'), m = html.match(/const ML_DATA = (\{.*?\});\n/s);
+  const html = require('../e2e/lib/site.cjs').siteText(), m = html.match(/const ML_DATA = (\{.*?\});\n/s);
   const CH = m ? JSON.parse(m[1]).challenges || [] : [];
   ok(CH.length >= 25, `at least 25 exercises (${CH.length})`);
   const lv = l => CH.filter(c => c.level === l).length;

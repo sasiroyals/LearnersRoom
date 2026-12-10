@@ -49,21 +49,21 @@ obligations = "Keep the copyright notice and the licence's paragraphs with the c
 [[dep]]
 name = "Skulpt"
 version = "1.2.0"
-use = "loaded"
+use = "shipped"
 what = "Python in the browser. Runs and traces lesson code and Practice problems."
-urls = ["https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js", "https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"]
+files = ["assets/vendor/skulpt-1.2.0/skulpt.min.js", "assets/vendor/skulpt-1.2.0/skulpt-stdlib.js"]
 source = "https://github.com/skulpt/skulpt"
 licence = "MIT"
 licence_file = "assets/licenses/skulpt-1.2.0.txt"
 licence_from = "LICENSE in the npm package skulpt@1.2.0"
 copyright = "Copyright (c) 2009-2016 Scott Graham and contributors to the Skulpt Project"
 modified = "No. Our own Python modules in src/shims/ are given to it at run time; Skulpt itself is unchanged."
-obligations = "Include the copyright and permission notice where the software is redistributed. We link to the public CDN copy; credited here."
+obligations = "Include the copyright and permission notice where the software is redistributed. We serve unchanged copies of the npm files (since Phase 2); the licence text is served with them and credited here."
 
 [[dep]]
 name = "JSBI"
 version = "3.x (built into Skulpt 1.2.0, which declares ^3.1.4)"
-use = "loaded"
+use = "shipped"
 what = "BigInt library compiled into skulpt.min.js."
 parent = "Skulpt"
 source = "https://github.com/GoogleChromeLabs/jsbi"
@@ -77,21 +77,21 @@ obligations = "Apache-2.0 notice where redistributed; credited here."
 [[dep]]
 name = "Pyodide"
 version = "0.29.5"
-use = "loaded"
+use = "shipped"
 what = "CPython compiled to WebAssembly. Runs the Important 150 judge in the browser."
-urls = ["https://cdn.jsdelivr.net/npm/pyodide@0.29.5/"]
+files = ["assets/vendor/pyodide-0.29.5/pyodide.js", "assets/vendor/pyodide-0.29.5/pyodide.asm.js", "assets/vendor/pyodide-0.29.5/pyodide.asm.wasm", "assets/vendor/pyodide-0.29.5/python_stdlib.zip", "assets/vendor/pyodide-0.29.5/pyodide-lock.json"]
 source = "https://github.com/pyodide/pyodide"
 licence = "MPL-2.0"
 licence_file = "assets/licenses/pyodide-0.29.5-MPL-2.0.txt"
 licence_from = "LICENSE at the 0.29.5 tag of github.com/pyodide/pyodide. The npm package pyodide@0.29.5 ships no licence file; its package.json says MPL-2.0."
 copyright = "The Pyodide contributors (the MPL-2.0 licence file has no copyright line)"
-modified = "No. We load the unmodified files from jsDelivr; our judge harness (src/judge/harness.py) is our own code run inside it."
-obligations = "MPL-2.0 is file-level copyleft: if we ever changed and distributed Pyodide's own files, those files' source would have to be available under MPL-2.0. We do not modify or host them."
+modified = "No. We serve unmodified copies of the npm package's runtime files from our own site (since Phase 2; tools/sri.py checks them byte for byte against npm); our judge harness (src/judge/harness.py) is our own code run inside it."
+obligations = "MPL-2.0 is file-level copyleft. We distribute Pyodide's files unmodified, with the licence text and a pointer to their source (github.com/pyodide/pyodide and the npm package pyodide@0.29.5) on the credits page. If we ever changed one of its files, that file's source would have to be available under MPL-2.0."
 
 [[dep]]
 name = "CPython"
 version = "3.13.2 (inside Pyodide 0.29.5)"
-use = "loaded"
+use = "shipped"
 what = "The Python interpreter and standard library that Pyodide runs."
 parent = "Pyodide"
 source = "https://github.com/python/cpython"
@@ -105,7 +105,7 @@ obligations = "Keep the PSF licence and copyright notice where redistributed; cr
 [[dep]]
 name = "Emscripten runtime"
 version = "4.0.9 (inside Pyodide 0.29.5)"
-use = "loaded"
+use = "shipped"
 what = "The WebAssembly toolchain whose runtime code is compiled into Pyodide."
 parent = "Pyodide"
 source = "https://github.com/emscripten-core/emscripten"
@@ -118,17 +118,17 @@ obligations = "Keep the notice where redistributed; credited here."
 
 [[dep]]
 name = "Geist and Geist Mono"
-version = "Google Fonts v5"
-use = "loaded"
-what = "The site's typefaces, served by Google Fonts."
-urls = ["https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"]
-source = "https://github.com/vercel/geist-font"
+version = "5.3.1"
+use = "shipped"
+what = "The site's typefaces: the variable woff2 files of the npm packages @fontsource-variable/geist and @fontsource-variable/geist-mono 5.3.1, served from our own site since Phase 2 (they were loaded from Google Fonts before)."
+files = ["assets/vendor/geist-5.3.1/geist-cyrillic-ext-wght-normal.woff2", "assets/vendor/geist-5.3.1/geist-cyrillic-wght-normal.woff2", "assets/vendor/geist-5.3.1/geist-latin-ext-wght-normal.woff2", "assets/vendor/geist-5.3.1/geist-latin-wght-normal.woff2", "assets/vendor/geist-5.3.1/geist-vietnamese-wght-normal.woff2", "assets/vendor/geist-mono-5.3.1/geist-mono-cyrillic-ext-wght-normal.woff2", "assets/vendor/geist-mono-5.3.1/geist-mono-cyrillic-wght-normal.woff2", "assets/vendor/geist-mono-5.3.1/geist-mono-latin-ext-wght-normal.woff2", "assets/vendor/geist-mono-5.3.1/geist-mono-latin-wght-normal.woff2", "assets/vendor/geist-mono-5.3.1/geist-mono-symbols2-wght-normal.woff2", "assets/vendor/geist-mono-5.3.1/geist-mono-vietnamese-wght-normal.woff2"]
+source = "https://github.com/vercel/geist-font (packaged by https://github.com/fontsource/font-files)"
 licence = "OFL-1.1"
-licence_file = "assets/licenses/geist-OFL-1.1.txt"
-licence_from = "ofl/geist/OFL.txt in github.com/google/fonts (Geist Mono's OFL.txt is identical)"
+licence_file = "assets/licenses/geist-5.3.1.txt"
+licence_from = "LICENSE in the npm packages @fontsource-variable/geist@5.3.1 (geist-5.3.1.txt) and @fontsource-variable/geist-mono@5.3.1 (geist-mono-5.3.1.txt)"
 copyright = "Copyright 2024 The Geist Project Authors"
-modified = "No. Fonts are not changed, renamed or sold on their own."
-obligations = "OFL-1.1: the fonts may be used commercially; they may not be sold by themselves; keep the copyright and licence with any copy of the font files (we host none)."
+modified = "No. Unchanged copies of the npm files; not renamed, not sold on their own."
+obligations = "OFL-1.1: the fonts may be used commercially; they may not be sold by themselves; keep the copyright and licence with any copy of the font files (assets/licenses/, credited here)."
 
 [[dep]]
 name = "unslop"
@@ -170,6 +170,18 @@ copyright = "Copyright (c) 2015 - 2026 Deque Systems, Inc."
 modified = "No."
 
 [[dep]]
+name = "lighthouse"
+version = "13.7.0"
+use = "build"
+what = "CI only: measures Home, a lesson and an Important 150 problem against the Phase 2 speed budgets (tools/lighthouse_budget.cjs). Not shipped in the site."
+declared_in = "package.json"
+source = "https://github.com/GoogleChrome/lighthouse"
+licence = "Apache-2.0"
+licence_from = "LICENSE in the npm package lighthouse@13.7.0"
+copyright = "Copyright Google LLC"
+modified = "No."
+
+[[dep]]
 name = "mingo"
 version = "7.2.8"
 use = "build"
@@ -179,6 +191,30 @@ source = "https://github.com/kofrasa/mingo"
 licence = "MIT"
 licence_from = "LICENSE in the npm package mingo@7.2.8"
 copyright = "Copyright (c) 2013-2025 Francis Asante"
+modified = "No."
+
+[[dep]]
+name = "acorn"
+version = "8.15.0"
+use = "build"
+what = "Build check only: parses src/js so tools/check_modules.cjs can enforce the bundle rules (no cross-file wrapping, no duplicate names). Not shipped in the site."
+declared_in = "package.json"
+source = "https://github.com/acornjs/acorn"
+licence = "MIT"
+licence_from = "LICENSE in the npm package acorn@8.15.0"
+copyright = "Copyright (C) 2012-2022 by various contributors (see AUTHORS)"
+modified = "No."
+
+[[dep]]
+name = "acorn-walk"
+version = "8.3.4"
+use = "build"
+what = "Build check only: walks the syntax trees acorn makes, for tools/check_modules.cjs. Not shipped in the site."
+declared_in = "package.json"
+source = "https://github.com/acornjs/acorn"
+licence = "MIT"
+licence_from = "LICENSE in the npm package acorn-walk@8.3.4"
+copyright = "Copyright (C) 2012-2020 by various contributors (see AUTHORS)"
 modified = "No."
 
 [[dep]]

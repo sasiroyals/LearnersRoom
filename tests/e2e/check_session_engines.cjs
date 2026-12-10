@@ -51,6 +51,7 @@ const BPORT = 8000 + Math.floor(Math.random() * 900);
         }
         if (u.pathname === '/config/accounts.json') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(CFG)); }
         if (u.pathname === '/' || u.pathname === '/index.html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(html); }
+        if (/^\/b\/[\w.-]+\.js$/.test(u.pathname) && fs.existsSync(path.join(ROOT, u.pathname))) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(fs.readFileSync(path.join(ROOT, u.pathname))); }   // the track bundles
         res.writeHead(404); return res.end();
       }
       if (host === 'auth.lr.test' || host === 'api.lr.test') return relay(req, res, body);

@@ -12,10 +12,10 @@ vm.createContext(ctx);
 vm.runInContext(files.map(f => fs.readFileSync(path.join(JS, f), 'utf8')).join('\n') + '\nthis.ML_SIMS = ML_SIMS;', ctx);
 const SIMS = ctx.ML_SIMS;
 
-/* a tiny TOML reader is not needed: build.py already turned the lessons into JSON inside index.html */
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+/* a tiny TOML reader is not needed: build.py already turned the lessons into JSON inside the site's files (index.html and the ml bundle in b/) */
+const html = require('../e2e/lib/site.cjs').siteText();
 const m = html.match(/const ML_DATA = (\{.*?\});\n/s);
-if (!m) { console.log('FAIL ML_DATA not found in index.html (run python build.py)'); process.exit(1); }
+if (!m) { console.log('FAIL ML_DATA not found in index.html or b/ (run python build.py)'); process.exit(1); }
 const DATA = JSON.parse(m[1]);
 
 let fails = 0, checks = 0;

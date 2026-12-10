@@ -9,8 +9,6 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8')
-    .replace('window.LR_ALGO = {', 'window.LR_ALGO = {runPy, ');
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const errors = [];
@@ -20,7 +18,8 @@ const path = require('path');
       r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
   }
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
-  await page.setContent(html);
+  await require('./lib/site.cjs').openSite(page);
+  await page.evaluate(() => { window.LR_ALGO.runPy = runPy; });   // a test hook: the page's own Python runner
   const report = await page.evaluate(async () => {
     const X = window.LR_ALGO, bad = [];
     let runs = 0, steps = 0;

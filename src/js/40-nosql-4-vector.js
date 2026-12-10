@@ -114,18 +114,8 @@ function nqIvf(points, nlist, seed){
   }};
 }
 
-/* ---------- BM25 keyword scoring (k1 = 1.2, b = 0.75) and reciprocal rank fusion ---------- */
-const nqWords = s => String(s).toLowerCase().match(/[a-z0-9]+/g) || [];
-function nqBm25(docs, query, k1, b){
-  k1 = k1 ?? 1.2; b = b ?? .75;
-  const toks = docs.map(d=> nqWords(d)), avg = toks.reduce((s, t)=> s + t.length, 0) / Math.max(1, toks.length), N = docs.length;
-  const q = [...new Set(nqWords(query))];
-  const df = w => toks.filter(t=> t.includes(w)).length;
-  return toks.map((t, i)=>{ let s = 0; const parts = {};
-    q.forEach(w=>{ const f = t.filter(x=> x===w).length; if(!f) return; const n = df(w), idf = Math.log(1 + (N - n + .5) / (n + .5)); const v = idf * f*(k1 + 1) / (f + k1*(1 - b + b*t.length/avg)); parts[w] = v; s += v; });
-    return {i, s, parts}; });
-}
-function nqRrf(lists, k){ k = k || 60; const sc = new Map(); lists.forEach(L=> L.forEach((id, r)=> sc.set(id, (sc.get(id) || 0) + 1/(k + r + 1)))); return [...sc.entries()].map(([id, s])=> ({id, s})).sort((a, b)=> b.s - a.s || (a.id < b.id ? -1 : 1)); }
+/* BM25 keyword scoring (k1 = 1.2, b = 0.75), nqWords and reciprocal rank fusion live in 20k-kit.js: the AI System Design
+   retrieval lab uses them too */
 
 /* ---------- a property graph ---------- */
 class NqGraph{
@@ -229,4 +219,4 @@ function nqBucket(points, sizeSec, fn){
 /* delta-of-delta encoding of timestamps (the idea behind Gorilla-style compression): regular readings shrink to zeros */
 function nqDeltaOfDelta(ts){ const d = ts.map((t, i)=> i ? t - ts[i - 1] : t); return d.map((x, i)=> i < 2 ? x : x - d[i - 1]); }
 
-if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {nqDot, nqCos, nqEuc, nqKnn, nqCloud, NqHnsw, nqRecall, nqKmeans, nqIvf, nqBm25, nqRrf, NqGraph, nqSeries, nqBucket, nqDeltaOfDelta, NQ_METRIC});
+if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {nqDot, nqCos, nqEuc, nqKnn, nqCloud, NqHnsw, nqRecall, nqKmeans, nqIvf, NqGraph, nqSeries, nqBucket, nqDeltaOfDelta, NQ_METRIC});

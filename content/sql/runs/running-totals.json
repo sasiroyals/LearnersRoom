@@ -1,0 +1,183 @@
+{
+ "key": "78f90cdc12d3954a",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>rows</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div>",
+    "lines": [
+     3,
+     4
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 0,
+     "read": 0
+    },
+    "note": "<b>FROM savings</b>: 7 rows. The window column starts empty."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Ola</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Ola\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Teo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Teo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "OVER (PARTITION BY saver ORDE…)",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 0,
+     "read": 0
+    },
+    "note": "<b>OVER (PARTITION BY saver ORDER BY week)</b>: one window per saver, each in week order. Each row will add up its saver&#39;s weeks so far."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Ola</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Ola\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" chg\">20</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Teo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Teo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 1 of saver = Ola",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 1,
+     "read": 1
+    },
+    "note": "Row 1 of <code>saver = Ola</code>: <code>sum(amount)</code> reads from the first row up to this one: 20 = <b>20</b>."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Ola</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Ola\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" \">20</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" chg\">35</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Teo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Teo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 2 of saver = Ola",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 2,
+     "read": 2
+    },
+    "note": "Row 2 of <code>saver = Ola</code>: <code>sum(amount)</code> reads from the first row up to this one: 20 + 15 = <b>35</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Ola</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Ola\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" \">20</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" \">35</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" chg\">65</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Teo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Teo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 3 of saver = Ola",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 3,
+     "read": 3
+    },
+    "note": "Row 3 of <code>saver = Ola</code>: <code>sum(amount)</code> reads from the first row up to this one: 20 + 15 + 30 = <b>65</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Ola</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Ola\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" \">20</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" \">35</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">65</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" chg\">75</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Teo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Teo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 4 of saver = Ola",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 4,
+     "read": 4
+    },
+    "note": "Row 4 of <code>saver = Ola</code>: <code>sum(amount)</code> reads from the first row up to this one: 20 + 15 + 30 + 10 = <b>75</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Ola</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Ola\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" \">20</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" \">35</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">65</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">75</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Teo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Teo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" chg\">5</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 1 of saver = Teo",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 5,
+     "read": 1
+    },
+    "note": "Row 1 of <code>saver = Teo</code>: <code>sum(amount)</code> reads from the first row up to this one: 5 = <b>5</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Ola</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Ola\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" \">20</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" \">35</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">65</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">75</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Teo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Teo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">5</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" chg\">30</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 2 of saver = Teo",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 6,
+     "read": 2
+    },
+    "note": "Row 2 of <code>saver = Teo</code>: <code>sum(amount)</code> reads from the first row up to this one: 5 + 25 = <b>30</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Ola</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Ola\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" \">20</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" \">35</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">65</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">75</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>saver = Teo</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"saver = Teo\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">5</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" \">30</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" chg\">30</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 3 of saver = Teo",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 7,
+     "read": 3
+    },
+    "note": "Row 3 of <code>saver = Teo</code>: <code>sum(amount)</code> reads from the first row up to this one: 5 + 25 + 0 = <b>30</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>7 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">saver</span><span role=\"columnheader\">week</span><span role=\"columnheader\">amount</span><span role=\"columnheader\">saved_so_far</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">20</span><span role=\"cell\" class=\" \">20</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" \">35</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">30</span><span role=\"cell\" class=\" \">65</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">Ola</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">10</span><span role=\"cell\" class=\" \">75</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">5</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">25</span><span role=\"cell\" class=\" \">30</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:7\"><span role=\"cell\" class=\" \">Teo</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">0</span><span role=\"cell\" class=\" \">30</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"\">Window functions</li><li class=\"\">SELECT</li><li class=\"on\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "rows": 7,
+     "parts": 2,
+     "done": 7,
+     "read": 0
+    },
+    "note": "<b>ORDER BY saver, week</b> puts the rows in their final order. Every input row is still here, each with its new value."
+   }
+  ],
+  "counters": [
+   [
+    "rows",
+    "Rows"
+   ],
+   [
+    "parts",
+    "Partitions"
+   ],
+   [
+    "done",
+    "Values filled in"
+   ],
+   [
+    "read",
+    "Rows this value reads"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

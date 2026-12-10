@@ -148,7 +148,7 @@ function mlIndex(){
     <ol class="ds-mods">${MLD.tracks.map((t, i)=>{
       const rows = mlRows(t); if(ml.q && !rows) return '';
       const open = ml.q || ml.open[t.id] || (ml.open[t.id]===undefined && i===0), done = t.lessons.filter(mlDone).length;
-      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${t.id}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(i + 1).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${t.id}" aria-expanded="${!!open}">${lrRing('ds-mn', String(i + 1).padStart(2, '0'), done, t.lessons.length)}<span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
         <span class="ds-mc"><span class="tnum">${done}/${t.lessons.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
@@ -338,8 +338,8 @@ function mlKb(){
   });
   return out;
 }
-lrTrack({id:'ml-course', area:'ml', page:'learnml', title:'Machine Learning',
-  blurb:'The maths you need, then models that learn: every lesson trains or calculates for real in your browser.', order:1,
+/* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
+lrTrack({id:'ml-course',
   stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [ML_INTERVIEW.length, 'interview questions'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
   progress:()=>{ const c = mlCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },

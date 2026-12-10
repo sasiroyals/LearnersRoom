@@ -8,12 +8,33 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm',
   '.json': 'application/json', '.txt': 'text/plain', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
+/* Phase 2 B4: with LR_CSP=1 every suite that serves the split site sends the live site's report-only content policy
+   (read from infra/aws/learnersroom-hosting.yaml, accounts API off), and each violation the browser reports, in the
+   page or in a worker, is appended to LR_CSP_LOG (default /tmp/lr-csp.log) as one JSON line. check_csp.cjs and
+   run_all.cjs --csp use it; nothing is sent anywhere. */
+const CSP_ON = !!process.env.LR_CSP;
+const CSP_LOG = process.env.LR_CSP_LOG || '/tmp/lr-csp.log';
+let cspPolicy = null;
+function csp() {
+  if (cspPolicy == null) {
+    const t = fs.readFileSync(path.join(ROOT, 'infra', 'aws', 'learnersroom-hosting.yaml'), 'utf8');
+    const m = /Header: Content-Security-Policy-Report-Only[\s\S]*?\n\s+- "(default-src[^"]+)"/.exec(t);
+    if (!m) throw new Error('no report-only policy in the hosting template');
+    cspPolicy = m[1];
+  }
+  return cspPolicy;
+}
+const cspHeaders = () => CSP_ON ? { 'content-security-policy-report-only': csp() } : {};
+function cspNote(where, text) {
+  fs.appendFileSync(CSP_LOG, JSON.stringify({ suite: path.basename(process.argv[1] || ''), where, text: String(text).slice(0, 400) }) + '\n');
+}
+
 async function serve() {
   const server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const file = path.join(ROOT, p === '/' ? 'index.html' : p);
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', ...(file.endsWith('.html') ? cspHeaders() : {}) });
     fs.createReadStream(file).pipe(res);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -22,6 +43,14 @@ async function serve() {
 
 async function context(browser, opts = {}) {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', ...opts });
+  if (CSP_ON) {
+    await ctx.exposeBinding('__lrCspNote', (src, where, text) => cspNote(where, text));
+    await ctx.addInitScript(() => document.addEventListener('securitypolicyviolation', e =>
+      window.__lrCspNote(location.hash || '/', `${e.disposition} ${e.effectiveDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber} ${e.sample || ''}`)));
+    const watch = p => p.on('worker', w => w.on('console', m => { if (/Content Security Policy/i.test(m.text())) cspNote('worker ' + w.url().slice(0, 80), m.text()); }));
+    ctx.pages().forEach(watch);
+    ctx.on('page', watch);
+  }
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await ctx.route(/cdn\.jsdelivr\.net/, r => {
     const url = r.request().url(), name = url.split('/').pop().split('?')[0];
@@ -33,4 +62,46 @@ async function context(browser, opts = {}) {
   return ctx;
 }
 
-module.exports = { ROOT, serve, context };
+/* The whole site as one page (python build.py --single): suites that load the page from a string (setContent, or a
+   route that answers every request with the page) use it, so every track is there at once. Suites that serve the
+   repository (serve()) get the real split site: the shell in index.html and the track bundles in b/, fetched as
+   pages open. Built once per suite process. */
+let single = null;
+function singleHtml() {
+  if (single == null) single = require('child_process').execFileSync('python3', [path.join(ROOT, 'build.py'), '--single', '--stdout'], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  return single;
+}
+
+/* The split site (index.html + the bundles in b/) answered from the repository on a made-up origin such as
+   https://lr.test, for suites that need a fixed origin. Any path that is a file under b/ or assets/ is that file;
+   everything else is the page (as when every request got the one-file page). */
+function siteFile(url) {
+  const p = decodeURIComponent(new URL(url).pathname);
+  if (/^\/(b|assets)\//.test(p)) {
+    const file = path.join(ROOT, p);
+    if (file.startsWith(ROOT) && fs.existsSync(file) && fs.statSync(file).isFile()) return file;
+  }
+  return path.join(ROOT, 'index.html');
+}
+function fulfillSite(r) {
+  const f = siteFile(r.request().url());
+  return r.fulfill({ path: f, contentType: TYPES[path.extname(f)] || 'application/octet-stream', headers: f.endsWith('.html') ? cspHeaders() : {} });
+}
+async function routeSite(target, origin) {
+  await target.route(origin.replace(/\/$/, '') + '/**', fulfillSite);
+}
+/* every bundle fetched, for suites that drive a track's functions directly rather than through its address */
+const loadAll = page => page.evaluate(() => LR_BUNDLES ? Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)) : null);
+/* in place of page.setContent(the one-file page): open the split site at http://lr.test/<hash> with every bundle */
+async function openSite(page, hash = '', opts = {}) {
+  await routeSite(page, 'http://lr.test');
+  await page.goto('http://lr.test/' + hash);
+  if (opts.all !== false) await loadAll(page);
+}
+/* the whole split site as text: index.html and every bundle (for checks that scan what the site ships) */
+function siteText() {
+  const b = path.join(ROOT, 'b');
+  return [path.join(ROOT, 'index.html'), ...(fs.existsSync(b) ? fs.readdirSync(b).sort().map(f => path.join(b, f)) : [])].map(f => fs.readFileSync(f, 'utf8')).join('\n');
+}
+
+module.exports = { ROOT, csp, CSP_LOG, serve, context, singleHtml, fulfillSite, routeSite, openSite, loadAll, siteText };

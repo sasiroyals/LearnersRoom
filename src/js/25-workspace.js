@@ -37,8 +37,8 @@ $('#ws-focus').onclick = ()=> wsSetFocus(!ws.focus);
 $('#ws-keys').onclick = ()=> wsKeys(true);
 
 /* the editor redraws through renderPractice; leaving the page ends focus mode */
-{ const draw = renderPractice; renderPractice = function(){ const r = draw.apply(this, arguments); if(pr.view==='list' && ws.focus) wsSetFocus(false); else wsSync(); return r; }; }
-{ const go = setMode; setMode = function(m){ if(m!=='practice' && ws.focus) wsSetFocus(false); return go.apply(this, arguments); }; }
+lrOn('render:practice', ()=>{ if((pr.view==='list' || pr.view==='hub') && ws.focus) wsSetFocus(false); else wsSync(); });
+lrOn('mode:leave', m=>{ if(m!=='practice' && ws.focus) wsSetFocus(false); });
 
 const WS_KEYS = [
   ['Everywhere', [['/', 'Search lessons, problems and labs'], ['Ctrl K', 'Search from anywhere, even while typing'], ['?', 'Show this list'], ['Esc', 'Close a dialog, or leave focus mode']]],

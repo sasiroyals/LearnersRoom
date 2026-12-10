@@ -22,7 +22,6 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const PYO = process.env.PYODIDE_DIR;
 const JUDGE = !!(PYO || process.env.CI);
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.zip': 'application/zip' };
@@ -30,7 +29,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const browser = await chromium.launch();
   const bad = [], errors = [], outside = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await ctx.route(/cdn\.jsdelivr\.net\/npm\/(?!pyodide)/, r => r.abort());
   if (PYO) await ctx.route('https://cdn.jsdelivr.net/npm/pyodide@0.29.5/**', r => {
@@ -38,7 +37,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } });
   });
-  else if (!JUDGE) await ctx.route(/cdn\.jsdelivr\.net\/npm\/pyodide/, r => r.abort());
+  else if (!JUDGE) await ctx.route(/\/assets\/vendor\/pyodide-/, r => r.abort());   // Pyodide is self-hosted since Phase 2
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => { const u = r.url(); if (!/^https:\/\/lr\.test\/|^data:|^blob:|fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net\/npm\/pyodide/.test(u)) outside.push(u); });
@@ -106,6 +105,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
 
   // 4. Check my key points, by term matching. First: every point the interviewer listens for can be matched at all
   //    when it is said word for word (a point with no usable terms could never be credited)
+  await page.evaluate(() => Promise.all([lrNeed('mock'), lrNeed('i150')]));   // the scorer and the coding problems (test hooks below)
   const unmatchable = await page.evaluate(() => {
     const C = window.LR_COACH, out = [];
     window.LR_IQ.data.forEach(t => t.q.forEach(q => q.points.forEach(p => { if (!C.covers(p, p)) out.push(q.id + ': ' + p); })));
@@ -201,6 +201,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const nextRefs = await page.locator('.cx-next .cx-ref').count();
   if (R1 && nextRefs !== R1.next.length) bad.push('next steps should all open real content');
   if (await page.evaluate(() => JSON.parse(localStorage.getItem('lr.cx.live') || 'null'))) bad.push('the live interview was not cleared');
+  await page.evaluate(() => lrNeed('plan'));   // My Plan reads the interview log when it is opened
   if (!await page.evaluate(() => window.LR_COACH.planCounts({ kind: 'interview', date: window.LR_PLAN.pd.today() }))) bad.push('My Plan did not count the mock interview');
 
   // 7. system design, then Python

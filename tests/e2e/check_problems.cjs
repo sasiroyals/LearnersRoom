@@ -10,8 +10,6 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8')
-    .replace('async function prRunTests(kind){', 'window.__p = {get pr(){ return pr; }, openProblem, tracePy, debugProgram, PROBLEMS, run: () => prRunTests("submit")};\nasync function prRunTests(kind){');
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const errors = [];
@@ -21,7 +19,8 @@ const path = require('path');
       r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
   }
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
-  await page.setContent(html);
+  await require('./lib/site.cjs').openSite(page);
+  await page.evaluate(() => { window.__p = {get pr(){ return pr; }, openProblem, tracePy, debugProgram, PROBLEMS, run: () => prRunTests('submit')}; });
   const report = await page.evaluate(async () => {
     const P = window.__p, bad = [];
     let n = 0;

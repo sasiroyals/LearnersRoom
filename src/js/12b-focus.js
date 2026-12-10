@@ -86,5 +86,5 @@ document.addEventListener('keydown', e=>{
   else if(k==='f' && !sdUI.drawer){ e.preventDefault(); sdSetFocus(!sdUI.focus); }
 });
 /* the list page and other pages never keep the focus layout */
-{ const draw = renderDesign; renderDesign = function(){ const r = draw.apply(this, arguments); sdApplyUI(); return r; }; }
-{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); sdApplyUI(); return r; }; }
+lrOn('render:design', ()=> sdApplyUI());
+lrOn('mode', ()=> sdApplyUI());

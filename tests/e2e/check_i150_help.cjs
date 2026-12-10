@@ -11,7 +11,6 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const PYO = process.env.PYODIDE_DIR;
 const SHOTS = process.env.SHOTS; // a folder: save light and dark screenshots there
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.zip': 'application/zip' };
@@ -21,7 +20,7 @@ const ONLY = process.argv.slice(2);
   const browser = await chromium.launch();
   const bad = [], errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   await ctx.route('https://fonts.googleapis.com/**', r => r.abort());
   await ctx.route('https://fonts.gstatic.com/**', r => r.abort());
   if (PYO) await ctx.route('https://cdn.jsdelivr.net/npm/pyodide@0.29.5/**', r => {

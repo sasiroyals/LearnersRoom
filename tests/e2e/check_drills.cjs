@@ -10,8 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
-  const browser = await chromium.launch();
+    const browser = await chromium.launch();
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -20,7 +19,7 @@ const path = require('path');
       r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
   }
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
-  await page.setContent(html);
+  await require('./lib/site.cjs').openSite(page);
   const report = await page.evaluate(async () => {
     const X = window.LR_DRILLS, bad = [], counts = {};
     for (const d of X.DRILLS) {

@@ -11,7 +11,6 @@ const fs = require('fs');
 const path = require('path');
 
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
   const browser = await chromium.launch();
   const bad = [], errors = [];
   const open = async (vp) => {
@@ -19,7 +18,7 @@ const path = require('path');
     page.on('pageerror', e => errors.push(e.message));
     await page.route('https://fonts.googleapis.com/**', r => r.abort());
     await page.route('https://cdn.jsdelivr.net/**', r => r.abort());
-    await page.setContent(html, { waitUntil: 'domcontentloaded' });
+    await require('./lib/site.cjs').openSite(page);
     return page;
   };
   const page = await open({ width: 1440, height: 900 });

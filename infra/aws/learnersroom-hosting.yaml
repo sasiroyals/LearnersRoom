@@ -51,6 +51,23 @@ Parameters:
       "yes" adds an AWS WAF web ACL with two per-address rate rules (the sign-in route /api/*, and the whole site)
       (LR-SEC-005). It costs money: about 7 US dollars a month at December 2026 list prices (web ACL 5, each rule 1,
       0.60 per million requests; AWS changes WAF pricing from 1 February 2027). Off until the owner says yes.
+  EnableAccessLogs:
+    Type: String
+    Default: "no"
+    AllowedValues: ["yes", "no"]
+    Description: >
+      "yes" writes CloudFront standard access logs (one line per request: time, edge, client IP, path, status, bytes)
+      to a private bucket that deletes them after 30 days (Phase 2 B5). Logs hold IP addresses, so switching them on
+      needs the owner's yes and a privacy notice that covers them (docs/phase2/monitoring.md). Storage costs cents.
+  EdgeLocations:
+    Type: String
+    Default: PriceClass_All
+    AllowedValues: [PriceClass_200, PriceClass_All]
+    Description: >
+      Which CloudFront edge locations serve the site (Phase 2 B8; the owner chose all edges on 2026-12-10, see
+      docs/phase2/edge-and-cache.md). PriceClass_200 (before Phase 2) leaves out South America and Australia/New Zealand, whose visitors are then served from
+      farther edges. PriceClass_All adds them; at December 2026 list prices those regions cost 0.110 and 0.114 US
+      dollars per GB after the monthly free terabyte, against 0.085 for North America and Europe.
   CreateGitHubOidcProvider:
     Type: String
     Default: "yes"
@@ -75,6 +92,7 @@ Conditions:
   MakeOidcProvider: !Equals [!Ref CreateGitHubOidcProvider, "yes"]
   HasDomain: !Not [!Equals [!Ref DomainName, ""]]
   HasAccountsApi: !Not [!Equals [!Ref AccountsApiDomain, ""]]
+  HasAccessLogs: !Equals [!Ref EnableAccessLogs, "yes"]
   HasWaf: !Equals [!Ref EnableWaf, "yes"]
 
 Resources:
@@ -108,6 +126,28 @@ Resources:
             AbortIncompleteMultipartUpload:
               DaysAfterInitiation: 1
 
+  # ---------- CloudFront access logs (only when EnableAccessLogs is "yes"; Phase 2 B5) ----------
+  SiteLogBucket:
+    Type: AWS::S3::Bucket
+    Condition: HasAccessLogs
+    DeletionPolicy: Delete
+    Properties:
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerPreferred }]   # CloudFront standard logs write with an ACL
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - Id: delete-after-30-days
+            Status: Enabled
+            ExpirationInDays: 30
+
   SiteOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
@@ -127,7 +167,13 @@ Resources:
         HttpVersion: http2and3
         IPV6Enabled: true
         DefaultRootObject: index.html
-        PriceClass: PriceClass_200   # North America, Europe, Asia incl. India, Middle East, Africa
+        Logging: !If
+          - HasAccessLogs
+          - Bucket: !GetAtt SiteLogBucket.RegionalDomainName
+            Prefix: cdn/
+            IncludeCookies: false
+          - !Ref AWS::NoValue
+        PriceClass: !Ref EdgeLocations   # PriceClass_All: every edge, South America and Australia/New Zealand included
         Aliases: !If
           - HasDomain
           - [!Ref DomainName, !Sub "www.${DomainName}"]
@@ -173,12 +219,52 @@ Resources:
           CachedMethods: [GET, HEAD]
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
-          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+          ResponseHeadersPolicyId: !Ref SiteHeaders                      # security headers + CSP report-only (B4)
           FunctionAssociations: !If
             - HasDomain
             - - EventType: viewer-request
                 FunctionARN: !GetAtt WwwRedirectFunction.FunctionMetadata.FunctionARN
             - !Ref AWS::NoValue
+
+  # ---------- response headers (Phase 2 B4, rest of LR-SEC-003) ----------
+  # Replaces Managed-SecurityHeadersPolicy on the site: the same HSTS, nosniff and referrer rules, plus
+  # Permissions-Policy, Cross-Origin-Opener-Policy, frame-ancestors, and a Content-Security-Policy in REPORT-ONLY
+  # mode with no report address (nothing is collected; violations show only in the visitor's own console).
+  # Enforcing it needs the owner's approval after a week of clean reports. What the policy allows and why:
+  #   script-src: the shell's code and track bundles (self, with SRI), the two small boot scripts in index.html by
+  #     hash (tests/test_headers.py keeps these in step with the build), Skulpt and Pyodide from assets/vendor (our
+  #     own copies of the npm files, owner's choice; SRI / hash-checked), blob: for the Python worker, 'wasm-unsafe-eval' for Pyodide and PGlite, and 'unsafe-eval' ONLY because
+  #     Skulpt turns learners' Python into JavaScript at run time (isolating Skulpt in a worker would drop it).
+  #   style-src 'unsafe-inline': screens set about 180 style="" attributes (positions and colours of simulations).
+  #   connect-src: the site and the accounts API when it is switched on. No third-party host at all.
+  SiteHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "learnersroom-site-headers-${AWS::AccountId}"
+        Comment: Learners Room security headers (CSP report-only)
+        SecurityHeadersConfig:
+          # HSTS as Managed-SecurityHeadersPolicy sends it today (1 year, this host only). Adding subdomains or the
+          # preload list is a lasting promise browsers remember, so it is an owner decision (Phase 2 report).
+          StrictTransportSecurity: { AccessControlMaxAgeSec: 31536000, IncludeSubdomains: false, Preload: false, Override: true }
+          XSSProtection: { Protection: true, ModeBlock: true, Override: true }
+          ContentTypeOptions: { Override: true }
+          FrameOptions: { FrameOption: DENY, Override: true }
+          ReferrerPolicy: { ReferrerPolicy: strict-origin-when-cross-origin, Override: true }
+        CustomHeadersConfig:
+          Items:
+            - Header: Content-Security-Policy-Report-Only
+              Override: true
+              Value: !If
+                - HasAccountsApi
+                - !Sub "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://${AccountsApiDomain}"
+                - "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self'"
+            - Header: Permissions-Policy
+              Override: true
+              Value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
+            - Header: Cross-Origin-Opener-Policy
+              Override: true
+              Value: same-origin
 
   # ---------- rate limits per address (only when EnableWaf is "yes"; costs money, see the parameter) ----------
   SiteWaf:
@@ -506,3 +592,6 @@ Outputs:
   PrecompressedCopies:
     Description: '"on" when the viewer-request function serves the .br/.gz copies the deploy uploads (needs DomainName)'
     Value: !If [HasDomain, "on", "off"]
+  SecurityHeaders:
+    Description: '"v2" when the site sends the Phase 2 security headers and the report-only content policy (SiteHeaders)'
+    Value: v2

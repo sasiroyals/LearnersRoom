@@ -81,8 +81,6 @@ function probLessonTitle(id){
   if(/^dsa:/.test(id)){ const L = typeof DS_LES!=='undefined' && DS_LES[id.slice(4)]; return L ? L.title : ''; }
   const f = typeof coFind==='function' && coFind(id); return f ? f.l.title : '';
 }
-const solvedKey = id => 'cs.solved.py.' + id;
-const isSolved = id => store.get(solvedKey(id)) === '1';
 const draftKey = id => 'cs.draft.py.' + id;
 const isOutProb = p => p && p.kind==='output';
 const normOut = t => String(t||'').split('\n').map(l=>l.replace(/\s+$/,'')).join('\n').replace(/^\n+|\n+$/g,'');
@@ -92,7 +90,7 @@ Object.assign(pr, {view:'list', tab:'desc', hints:{}, solShown:new Set(), filter
 
 function curSel(){ return pr.sel[lang]; }
 function curProblem(){ const s = curSel(); return pr.view!=='play' && s && s.kind==='problem' ? PROB_BY_ID[s.id] : null; }
-function setView(v){ pr.view = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
+function prSetView(v){ pr.view = v; document.body.dataset.prview = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
 
 /* ----- the problem set ----- */
 function renderList(){
@@ -103,7 +101,7 @@ function renderList(){
     return;
   }
   const F = pr.filter, total = ALL_PROBLEMS.length, done = ALL_PROBLEMS.filter(p=>isSolved(p.id)).length;
-  let h = `<div class="pset-in"><div class="pset-top"><div><h1>Problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p><div class="pset-ways"><button type="button" class="pset-algo" id="pset-drills"><span><b>Drills</b><span>Predict, debug, arrange, estimate. A minute each.</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-algo"><span><b>Data structures and algorithms</b><span>Lessons with live simulations, from Big-O to dynamic programming</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-iv"><span><b>Interview mode</b><span>One problem, 30 minutes, hints locked until halfway</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
+  let h = `<div class="pset-in"><a class="ph-back" href="#/practice" data-ph-hub><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All subjects</a><div class="pset-top"><div><h1>Python problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p></div>
     <div class="pset-prog"><span><b>${done}</b> of ${total} solved</span><span class="bar"><i style="width:${total ? done/total*100 : 0}%"></i></span></div></div>
     <div class="pset-filters" role="group" aria-label="Filter problems">` +
     ['all','Easy','Medium','Hard'].map(l=>`<button type="button" class="chip" data-flevel="${l}" aria-pressed="${F.level===l}">${l==='all' ? 'All levels' : l}</button>`).join('') + `<span class="sep" aria-hidden="true"></span>` +
@@ -123,9 +121,6 @@ function renderList(){
   box.querySelectorAll('[data-flevel]').forEach(b=> b.onclick = ()=>{ pr.filter.level = b.dataset.flevel; renderList(); });
   box.querySelectorAll('[data-fstatus]').forEach(b=> b.onclick = ()=>{ pr.filter.status = b.dataset.fstatus; renderList(); });
   box.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.prob));
-  $('#pset-algo').onclick = ()=> dsGo('learn');
-  $('#pset-drills').onclick = ()=>{ dr.view = 'hub'; setMode('drills'); };
-  $('#pset-iv').onclick = ()=> interviewStart();
 }
 
 /* ----- one problem: Description / Hints / Solution ----- */
@@ -161,7 +156,7 @@ function renderDesc(){
       <div class="sol-actions"><button type="button" class="btn primary" id="pd-debugsol">Step through the solution</button><button type="button" class="btn" id="pd-copysol">Copy into my editor</button></div>`;
   }
   box.innerHTML = h + `</div>`;
-  box.querySelector('#pd-list').onclick = ()=>{ setView('list'); renderList(); };
+  box.querySelector('#pd-list').onclick = ()=>{ prSetView('list'); renderList(); };
   box.querySelector('#pd-prev').onclick = ()=> openProblem(ALL_PROBLEMS[i-1].id);
   box.querySelector('#pd-next').onclick = ()=> openProblem(ALL_PROBLEMS[i+1].id);
   box.querySelectorAll('[data-dtab]').forEach(b=> b.onclick = ()=>{ if(b.dataset.dtab!=='desc' && typeof ivLocked==='function' && ivLocked()) return; pr.tab = b.dataset.dtab; renderDesc(); });
@@ -252,7 +247,7 @@ function setEditing(on){
   if(on){
     pr.watching = false; pr.trace = null; pr.pre = 0; $('#pr-solbar').hidden = true;
     $('#pr-canvas').innerHTML = `<div class="pv-empty">Press <b>Step through</b> to watch your program run one line at a time. Each name appears on the left, each object on the right, and an arrow shows which object a name refers to.</div>`;
-    if(prob){ setView('solve'); renderConsole(); } else renderSideIdle();
+    if(prob){ prSetView('solve'); renderConsole(); } else renderSideIdle();
   }
 }
 function renderSideIdle(){
@@ -275,7 +270,7 @@ async function prStart(runAll, solution){
     const prog = debugProgram(p, solution ? p.solution : $('#pr-code').value);
     const t = await tracePy(prog.src, inputs);
     setEditing(false); pr.trace = t; pr.pre = prog.pre; pr.watching = !!solution;
-    if(p) setView('debug');
+    if(p) prSetView('debug');
     $('#pr-solbar').hidden = !pr.watching;
     $('#pr-status').textContent = '';
     prGo(runAll ? pr.trace.steps.length-1 : 0);
@@ -304,32 +299,39 @@ function wrongResultHelp(got, expect, code){
   if(/^-?\d/.test(expect) && /^['"]/.test(got)) return 'The test expects a number, but your answer is text in quotes. Return the number itself, or convert with int().';
   return '';
 }
+/* Judge code against a problem's tests, with no page around it (Practice and the lessons' side editor both use it).
+   kind 'run' checks the two examples, 'submit' every test. Returns {idx, items}: the tests checked and one result each. */
+async function prJudge(p, code, kind){
+  code = code.replace(/\s*$/,'\n');
+  const idx = p.tests.map((_,i)=>i).filter(i=> kind==='submit' || i<2);
+  const items = [];
+  for(const i of idx){
+    const t = p.tests[i];
+    if(isOutProb(p)){
+      const r = await runPy((t.before ? t.before.replace(/\s*$/,'\n') : '') + code);
+      const got = normOut(r.out), want = normOut(t.output);
+      if(r.error) items.push({ok:false, error:r.errorType + ': ' + r.error.replace(/^\w+:\s*/,''), help: explainError(r.errorType, r.error, code)});
+      else items.push({ok: got===want, got, help: got===want ? '' : outputHelp(got, want)});
+    } else {
+      const r = await runPy(code + '\n' + (t.setup || '') + '\nprint("@@R" + repr(' + t.call + '))\n');
+      const m = (r.out || '').match(/@@R(.*)\n?$/);
+      if(r.error) items.push({ok:false, error:r.errorType + ': ' + r.error.replace(/^\w+:\s*/,''), help: explainError(r.errorType, r.error, code)});
+      else if(!m) items.push({ok:false, error:'No result came back.'});
+      else items.push({ok: m[1]===t.expect, got: m[1], help: m[1]!==t.expect ? wrongResultHelp(m[1], t.expect, code) : ''});
+    }
+  }
+  return {idx, items};
+}
 /* Run: the examples only. Submit: every test; all passing marks the problem solved. */
 async function prRunTests(kind){
   const p = curProblem(); if(!p || pr.busy) return;
   kind = kind || 'submit';
   pr.busy = true; const btns = [$('#pr-test'), $('#pr-submit')]; btns.forEach(b=> b.disabled = true);
   $('#pr-status').textContent = window.Sk ? (kind==='run' ? 'Running the examples…' : 'Checking every test…') : 'Loading the Python runner…';
-  const code = $('#pr-code').value.replace(/\s*$/,'\n');
-  const idx = p.tests.map((_,i)=>i).filter(i=> kind==='submit' || i<2);
-  const items = [];
-  try{
-    for(const i of idx){
-      const t = p.tests[i];
-      if(isOutProb(p)){
-        const r = await runPy((t.before ? t.before.replace(/\s*$/,'\n') : '') + code);
-        const got = normOut(r.out), want = normOut(t.output);
-        if(r.error) items.push({ok:false, error:r.errorType + ': ' + r.error.replace(/^\w+:\s*/,''), help: explainError(r.errorType, r.error, code)});
-        else items.push({ok: got===want, got, help: got===want ? '' : outputHelp(got, want)});
-      } else {
-        const r = await runPy(code + '\n' + (t.setup || '') + '\nprint("@@R" + repr(' + t.call + '))\n');
-        const m = (r.out || '').match(/@@R(.*)\n?$/);
-        if(r.error) items.push({ok:false, error:r.errorType + ': ' + r.error.replace(/^\w+:\s*/,''), help: explainError(r.errorType, r.error, code)});
-        else if(!m) items.push({ok:false, error:'No result came back.'});
-        else items.push({ok: m[1]===t.expect, got: m[1], help: m[1]!==t.expect ? wrongResultHelp(m[1], t.expect, code) : ''});
-      }
-    }
-  }catch(e){ $('#pr-status').textContent = e.message || String(e); }
+  const code = $('#pr-code').value;
+  let J = {idx:[], items:[]};
+  try{ J = await prJudge(p, code, kind); }catch(e){ $('#pr-status').textContent = e.message || String(e); }
+  const idx = J.idx, items = J.items;
   const pass = items.filter(x=>x.ok).length;
   pr.results = {kind, idx, items, pass, total: idx.length};
   const wasSolved = isSolved(p.id);
@@ -339,14 +341,17 @@ async function prRunTests(kind){
   renderConsole(); renderDesc();
 }
 function gutter(){ const n = $('#pr-code').value.split('\n').length; $('#pr-gutter').textContent = Array.from({length:n},(_,i)=>i+1).join('\n'); }
-function renderPractice(){
+function renderPractice(){ const r = practiceDraw(); lrEmit('render:practice'); return r; }
+function practiceDraw(){
   const java = lang==='java';
+  if(!pr.view) pr.view = 'hub';
+  if(pr.view==='hub'){ prSetView('list'); pr.view = document.body.dataset.prview = 'hub'; renderPracticeHub(); return; }
   if(java && pr.view!=='play') pr.view = 'list';
-  if(pr.view==='list'){ setView('list'); renderList(); return; }
+  if(pr.view==='list'){ prSetView('list'); renderList(); return; }
   if(pr.view==='debug') pr.view = curSel() && curSel().kind==='problem' ? 'solve' : 'play';
-  if(!pr.sel[lang] || (pr.view==='solve' && curSel().kind!=='problem')){ setView('list'); renderList(); return; }
+  if(!pr.sel[lang] || (pr.view==='solve' && curSel().kind!=='problem')){ prSetView('list'); renderList(); return; }
   if(pr.view==='play' && curSel().kind==='problem'){ const e = EXAMPLES[lang][0]; pr.sel[lang] = {kind:'example', id:e.id, title:e.t}; pr.code[lang] = e.c; }
-  setView(pr.view);
+  prSetView(pr.view);
   const sel = pr.sel[lang];
   $('#pr-title').textContent = sel.title || (L[lang].name + ' practice');
   $('#pr-code').value = pr.code[lang] != null ? pr.code[lang] : '';
@@ -373,33 +378,3 @@ $('#pr-reset').onclick = ()=>{ const p = curProblem(); if(!p) return; pr.code.py
 function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
 
 
-/* Pages added after the original three register here: PAGES[name] = {el:'#id', render(), stop(), search(add)} */
-const PAGES = {};
-let sdDeckNext = null;   /* set just before setMode('design') to open the AI System Design deck */
-function setMode(m){
-  const was = mode;
-  mode = m;
-  const tabOf = PAGES[m] && PAGES[m].tab || m;
-  document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tabOf); t.tabIndex = t.dataset.mode===tabOf?0:-1; });
-  $('#main').hidden = true; $('#course').hidden = m!=='lesson'; $('#practice').hidden = m!=='practice'; $('#home').hidden = m!=='home'; $('#auth').hidden = m!=='auth'; $('#sd').hidden = m!=='design';
-  Object.entries(PAGES).forEach(([k, P])=>{ const el = $(P.el); if(el) el.hidden = k!==m; if(k!==m && was===k && P.stop) P.stop(); });
-  document.body.dataset.mode = m;
-  if(m!=='auth' && /^#\/(login|signup)$/.test(location.hash)) history.replaceState(null,'',location.pathname + location.search);
-  if(m!=='home' && typeof hrStop==='function') hrStop();
-  if(m==='home'){ stopAnims(); renderHome(); return; }
-  if(m==='auth'){ stopAnims(); return; }
-  if(m!=='design' && typeof sdStop==='function') sdStop();
-  /* System Design and AI System Design share this page: opening it shows System Design unless a caller asked for the AI deck */
-  if(m==='design' && typeof sd!=='undefined'){ const d = sdDeckNext || 'sd'; if(d!==sd.deck && sd.view!=='list') sd.view = 'list'; sd.deck = d; sdDeckNext = null; }
-  if(PAGES[m]){ stopAnims(); PAGES[m].render(); return; }
-  if(m==='design'){ stopAnims(); renderDesign(); return; }
-  if(m==='practice'){ stopAnims(); renderPractice(); loadSkulpt().catch(()=>{}); }
-  else { stopAnims(); renderCourse(); }
-}
-document.querySelectorAll('.modes .tab').forEach(t=> t.onclick = ()=>{
-  if(PAGES[t.dataset.mode] && mode===t.dataset.mode && PAGES[mode].home){ PAGES[mode].home(); return; }
-  if(t.dataset.mode==='lesson' && mode==='lesson'){ co.view = 'map'; return renderCourse(); }
-  if(t.dataset.mode==='practice' && mode==='practice'){ pr.view = 'list'; return renderPractice(); }
-  if(t.dataset.mode==='design' && mode==='design'){ sd.deck = 'sd'; sd.view = 'list'; return renderDesign(); }
-  setMode(t.dataset.mode);
-});

@@ -1,0 +1,98 @@
+{
+ "key": "53c930154ed030d7",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li class=\"none\">empty</li></ol></div><div class=\"sq-nodes\" style=\"--n:2\"><div class=\"sq-node primary \" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div><div class=\"sq-node replica \" data-k=\"node:replica\"><p class=\"sq-node-h\"><b>replica</b><span>up to date</span></p><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "lines": [],
+    "label": "",
+    "c": {
+     "log": 0,
+     "behind": 0,
+     "rows": 0
+    },
+    "note": "One primary takes the writes; a replica copies its changes."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"new\" title=\"UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1\">#1 UPDATE orders SET status = &#39;shipp…</li></ol></div><div class=\"sq-nodes\" style=\"--n:2\"><div class=\"sq-node primary cur\" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row changed</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div><div class=\"sq-node replica \" data-k=\"node:replica\"><p class=\"sq-node-h\"><b>replica</b><span>1 change behind</span></p><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "The primary ships order 1. The change is committed and added to the log as #1.",
+    "lines": [
+     1
+    ],
+    "label": "primary: UPDATE orders SET status = 'shipped'",
+    "c": {
+     "log": 1,
+     "behind": 1,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"\" title=\"UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1\">#1 UPDATE orders SET status = &#39;shipp…</li><li data-k=\"wal:1\" class=\"new\" title=\"INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)\">#2 INSERT INTO orders VALUES (3, &#39;ch…</li></ol></div><div class=\"sq-nodes\" style=\"--n:2\"><div class=\"sq-node primary cur\" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row changed</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"primary:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div><div class=\"sq-node replica \" data-k=\"node:replica\"><p class=\"sq-node-h\"><b>replica</b><span>2 changes behind</span></p><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "A new order: change #2 in the log.",
+    "lines": [
+     2
+    ],
+    "label": "primary: INSERT INTO orders VALUES (3, 'chair",
+    "c": {
+     "log": 2,
+     "behind": 2,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"\" title=\"UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1\">#1 UPDATE orders SET status = &#39;shipp…</li><li data-k=\"wal:1\" class=\"\" title=\"INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)\">#2 INSERT INTO orders VALUES (3, &#39;ch…</li></ol></div><div class=\"sq-nodes\" style=\"--n:2\"><div class=\"sq-node primary \" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div><div class=\"sq-node replica cur\" data-k=\"node:replica\"><p class=\"sq-node-h\"><b>replica</b><span>2 changes behind</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT * FROM orders</pre><p class=\"sq-stc-r\"><b>Done</b> 2 rows</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>answer</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"answer\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"res:replica:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res:replica:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "The replica answers from its copy, which hasn&#39;t applied either change: 2 changes behind.",
+    "lines": [
+     3
+    ],
+    "label": "replica: SELECT * FROM orders",
+    "c": {
+     "log": 2,
+     "behind": 2,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"\" title=\"UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1\">#1 UPDATE orders SET status = &#39;shipp…</li><li data-k=\"wal:1\" class=\"\" title=\"INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)\">#2 INSERT INTO orders VALUES (3, &#39;ch…</li></ol></div><div class=\"sq-nodes\" style=\"--n:2\"><div class=\"sq-node primary \" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div><div class=\"sq-node replica cur\" data-k=\"node:replica\"><p class=\"sq-node-h\"><b>replica</b><span>up to date</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>APPLY</pre><p class=\"sq-stc-r\"><b>Done</b> apply</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"replica:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"replica:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "The replica applies #1 and #2, in order.",
+    "lines": [
+     4
+    ],
+    "label": "replica: APPLY",
+    "c": {
+     "log": 2,
+     "behind": 0,
+     "rows": 4
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"\" title=\"UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1\">#1 UPDATE orders SET status = &#39;shipp…</li><li data-k=\"wal:1\" class=\"\" title=\"INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)\">#2 INSERT INTO orders VALUES (3, &#39;ch…</li></ol></div><div class=\"sq-nodes\" style=\"--n:2\"><div class=\"sq-node primary \" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div><div class=\"sq-node replica cur\" data-k=\"node:replica\"><p class=\"sq-node-h\"><b>replica</b><span>up to date</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT * FROM orders</pre><p class=\"sq-stc-r\"><b>Done</b> 3 rows</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>answer</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"answer\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"res:replica:0\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res:replica:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res:replica:2\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"replica:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "Its copy now matches the primary row for row.",
+    "lines": [
+     5
+    ],
+    "label": "replica: SELECT * FROM orders",
+    "c": {
+     "log": 2,
+     "behind": 0,
+     "rows": 4
+    }
+   }
+  ],
+  "counters": [
+   [
+    "log",
+    "Changes in the log"
+   ],
+   [
+    "behind",
+    "Most changes a replica is behind"
+   ],
+   [
+    "rows",
+    "Rows written or changed"
+   ]
+  ],
+  "sideTitle": "What the servers did"
+ }
+}

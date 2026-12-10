@@ -12,8 +12,6 @@
    lr.build.daily.d = today's fix canvas. */
 
 const CH_IV_RUNS = 3;
-const CH_DAILY_KEY = 'lr.build.daily', CH_DAILY_D = 'lr.build.daily.d', CH_IVLOG = 'lr.build.ivlog';
-const chJSON = (k, d)=>{ try{ const v = JSON.parse(store.get(k) || 'null'); return v==null ? d : v; }catch(e){ return d; } };
 
 /* where the canvas being edited is kept */
 function chDKey(){
@@ -145,7 +143,6 @@ function chDailyPick(date){
   let h = 2166136261; for(const ch of 'lr-daily:' + date){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
   const [id, bad] = CH_DAILY_POOL[h % CH_DAILY_POOL.length]; return {date, id, bad};
 }
-function chDailyLog(){ const L = chJSON(CH_DAILY_KEY, {}); return L && typeof L==='object' && !Array.isArray(L) ? L : {}; }
 function chDailySet(date, f){
   const L = chDailyLog(), r = L[date] || (L[date] = Object.assign({runs:0}, chDailyPick(date))); f(r);
   const keep = Object.keys(L).sort().slice(-90), out = {}; keep.forEach(k=> out[k] = L[k]);
@@ -186,20 +183,5 @@ function chDailyCard(){
     <div class="ch-daily-r"><span class="tnum">${s ? `${s} day${s===1 ? '' : 's'} in a row` : 'No streak yet'}</span><button type="button" class="${r.solved ? 'btn' : 'btn-ink'}" id="ch-dgo">${r.solved ? 'Open it again' : r.runs ? 'Keep fixing' : 'Fix it'}</button></div></section>`;
 }
 
-/* ---------- My Plan: the daily fix is a task on study days when the plan includes system design ---------- */
-function chPlanDaily(P){
-  if(!P || !P.tasks) return false;
-  const T = pd.today(), L = chDailyLog(); let ch = false;
-  /* a daily fix only belongs to its own day: unfinished ones from earlier days are dropped, not carried over */
-  const before = P.tasks.length; P.tasks = P.tasks.filter(t=> t.kind!=='daily' || t.done || t.ref >= T); ch = P.tasks.length!==before;
-  const has = d=> P.tasks.some(t=> t.kind==='daily' && t.ref===d);
-  const mk = (d, o)=> Object.assign({kind:'daily', ref:d, title:'Daily fix: ' + ((CH_BY[chDailyPick(d).id] || {}).title || 'a broken design'), sub:'System design · fix a broken architecture', mins:15, id:plId(), ord:-1, date:d, pin:true, done:0}, o);
-  /* it takes 15 minutes of today, so the rest of the plan is laid out again around it */
-  if((P.topics || []).includes('sd') && plIsStudy(P, T) && !has(T)){ P.tasks.push(mk(T)); plLayout(P, T); ch = true; }
-  /* fixes done on days without a task still show on the calendar */
-  Object.keys(L).forEach(d=>{ if(L[d].solved && !has(d)){ P.tasks.push(mk(d, {done:L[d].solved, auto:1})); ch = true; } });
-  return ch;
-}
-function chPlanDailyDone(t){ const r = chDailyLog()[t.ref]; return !!(r && r.solved); }
 
 Object.assign(window.LR_CH, {daily:chDailyOpen, dailyPick:chDailyPick, dailyLog:chDailyLog, dailyStreak:chDailyStreak, dailyPool:CH_DAILY_POOL, setMode:chSetMode, ivStart:chIvStart, ivFinish:chIvFinish, ivRuns:CH_IV_RUNS});

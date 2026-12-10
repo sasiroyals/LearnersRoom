@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Only addresses a search engine can fetch as their own document. The site's pages live after # (#/dsa, #/sql ...),
+     which crawlers treat as the same document, so they are not listed; docs/phase2/seo-paths.md proposes path
+     addresses for them (not built: waits for the owner). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://learners-room.com/</loc></url>
+</urlset>

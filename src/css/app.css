@@ -1,3 +1,17 @@
+/* The typefaces, served from our own site (Phase 2): unchanged woff2 files of the npm packages
+   @fontsource-variable/geist and geist-mono 5.3.1 (OFL-1.1, assets/licenses/). One variable file per script;
+   the browser fetches only the scripts a page uses (unicode-range). tools/sri.py --npm checks the bytes. */
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-cyrillic-ext-wght-normal.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-vietnamese-wght-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-cyrillic-ext-wght-normal.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-symbols2-wght-normal.woff2) format('woff2');unicode-range:U+2000-2001,U+2004-2008,U+200A,U+23B8-23BD,U+2500-259F}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-vietnamese-wght-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 /* Learners Room styles. Day mode is the default; the header toggle switches to dark (stored as lr.theme).
    Direction (from the unslop pass): patient, exact, a little warm. The world is a student's graph-paper notebook:
    warm paper neutrals, one blue-ink accent for references and the main action, highlighter yellow for values.
@@ -93,7 +107,7 @@ header.top{position:relative;z-index:30;display:flex;align-items:center;gap:8px;
 .ghost{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:background-color .15s var(--ease)}
 .ghost:hover{background:var(--raised)}
 /* the language switch only matters where code is shown */
-body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-area="databases"] .top .tabs,body[data-area="ai"] .top .tabs,body[data-area="ml"] .top .tabs,body[data-area="llm"] .top .tabs,body[data-area="ai-sd"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
+body[data-mode="home"] .top .tabs,:root[data-boot="home"] body:not([data-mode]) .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-area="databases"] .top .tabs,body[data-area="ai"] .top .tabs,body[data-area="ml"] .top .tabs,body[data-area="llm"] .top .tabs,body[data-area="ai-sd"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
 @media (max-width:1440px){.search-btn{min-width:0}.search-btn .long,.search-btn .kc{display:none}.search-btn{width:34px;padding:0;justify-content:center}}
 @media (max-width:980px){.brand-name{display:none}.brand{margin-right:4px}.top #acct .link-btn,.top #acct .btn,.top #acct button{white-space:nowrap}.modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}}
 /* tablets (761 to 980 wide): the full header did not fit, so the page scrolled sideways and cut off Sign up.
@@ -129,7 +143,7 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
   header.top{position:sticky;top:0;height:52px;gap:6px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
   .brand{margin-right:4px;padding:4px}
   .brand-name{display:none}
-  body[data-mode="home"] .brand-name{display:inline;font-size:15px}
+  body[data-mode="home"] .brand-name,:root[data-boot="home"] body:not([data-mode]) .brand-name{display:inline;font-size:15px}
   .modes{position:fixed;z-index:40;left:0;right:0;bottom:0;height:calc(60px + env(safe-area-inset-bottom,0px));padding:0 0 env(safe-area-inset-bottom,0px);gap:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface);border-top:1px solid var(--line)}
   .modes{grid-auto-columns:minmax(0,1fr)}
   .modes .tab{flex-direction:column;justify-content:center;gap:4px;padding:0 1px;font-size:10.5px;min-width:0}
@@ -271,6 +285,27 @@ input[type="range"]{accent-color:var(--ink)}
 .rig-n .u{fill:var(--rig-screen);stroke:var(--rig-edge);stroke-width:.8}
 .rig-n .pin{fill:var(--sig);stroke:#fff;stroke-width:1.2}
 .rig-n .led{fill:var(--good)}
+/* Vivid parts (owner ask, Phase 2): every part wears its own colour. The body is tinted with the part's colour and
+   outlined in a deeper shade of it, inner lines take the colour too, and a soft glow of that colour lifts the part off
+   the board. A hovered part rises and glows brighter; a part with traffic through it breathes (see .rig-live below).
+   The same glyphs are used by the home page's live system, the System Design boards and the architecture playground. */
+.rig-n{--kb:color-mix(in srgb,var(--k) 24%,var(--rig-body));--ke:color-mix(in srgb,var(--k) 82%,#10131A);--kl:color-mix(in srgb,var(--k) 70%,#3D4350);--ks:color-mix(in srgb,var(--k) 14%,var(--rig-screen));--kg:color-mix(in srgb,var(--k) 45%,transparent)}
+:root[data-theme="dark"] .rig-n{--kb:color-mix(in srgb,var(--k) 30%,var(--rig-body));--ke:color-mix(in srgb,var(--k) 78%,#FFFFFF);--kl:color-mix(in srgb,var(--k) 62%,#D5D9E0);--ks:color-mix(in srgb,var(--k) 20%,var(--rig-screen));--kg:color-mix(in srgb,var(--k) 55%,transparent)}
+.rig-n .b{fill:var(--kb);stroke:var(--ke);stroke-width:1.7}
+.rig-n .sc{fill:var(--ks)}
+.rig-n .u{fill:var(--ks);stroke:color-mix(in srgb,var(--ke) 60%,transparent);stroke-width:1}
+.rig-n .l,.rig-n .d{stroke:var(--kl);stroke-width:1.8}
+.rig-n .l.w{stroke:#fff;stroke-opacity:.95}
+:root[data-theme="dark"] .rig-n .k{fill:color-mix(in srgb,var(--k) 88%,#fff)}
+.rig-n .rig-g,.sd-rg .rig-g,.bd-glyph{filter:drop-shadow(0 2px 3px var(--kg))}
+.rig-n:hover .rig-g,.rig-n:focus-visible .rig-g{filter:drop-shadow(0 3px 7px var(--kg)) brightness(1.06)}
+.rig-n .rig-halo{fill:color-mix(in srgb,var(--k) 7%,transparent)}
+.rig-n:hover .rig-halo,.rig-n:focus-visible .rig-halo{fill:color-mix(in srgb,var(--k) 16%,transparent);stroke:color-mix(in srgb,var(--k) 55%,transparent);stroke-width:1.5}
+.rig-back .b{fill:color-mix(in srgb,var(--k) 8%,var(--rig-body))}
+/* a part with traffic through it breathes in its own colour; an overloaded one keeps its red throb (rig-throb) */
+.rig-n[data-state="calm"]:not(.k-client) .rig-halo,.rig-n[data-state="busy"] .rig-halo{animation:rig-live 2.4s ease-in-out infinite}
+@keyframes rig-live{0%,100%{fill:color-mix(in srgb,var(--k) 7%,transparent);stroke:color-mix(in srgb,var(--k) 0%,transparent)}50%{fill:color-mix(in srgb,var(--k) 18%,transparent);stroke:color-mix(in srgb,var(--k) 45%,transparent);stroke-width:1.5}}
+@media (prefers-reduced-motion: reduce){.rig-n .rig-halo{animation:none!important}}
 .rig-back{opacity:.55}
 .rig-back .led{fill:var(--rig-line)}
 .rig-halo{fill:transparent;transition:fill .3s var(--ease)}
@@ -356,6 +391,11 @@ body.rig-locked{overflow:hidden}
    One bright element: the live rig in the hero. Everything else is quiet type on calm space,
    with layouts that change from section to section (index list, beat line, split features). */
 .home{overflow:auto;overflow-x:hidden}
+/* the address is Home (data-boot, set in the page head): Home shows with the first paint, before the shell code runs */
+:root[data-boot="home"] body:not([data-mode]) #home{display:block!important}
+/* any other address: until its page is drawn (its track may still be downloading) a quiet note, not Home (99-start.js) */
+.lr-boot{display:none}
+:root:not([data-boot="home"]) body:not([data-mode]) .lr-boot{display:flex;align-items:center;justify-content:center;min-height:50vh;padding:24px;color:var(--muted);font-size:14px}
 .h-wrap{max-width:1200px;margin:0 auto;padding-inline:max(32px,env(safe-area-inset-left,0px))}
 .h-hero{position:relative;isolation:isolate;display:grid;align-items:center;min-height:min(880px,calc(100svh - 56px));padding:56px 0 72px}
 /* the paper under the whole home page: a drafting grid (24px with a 96px major line) that scrolls with the page,
@@ -404,7 +444,9 @@ body.rig-locked{overflow:hidden}
 @keyframes h-rise{from{opacity:0;transform:translateY(10px)}}
 .home:not(.h-entered) .h-l{animation:h-rise .7s var(--ease) backwards}
 .home:not(.h-entered) .h-l:nth-child(2){animation-delay:.06s}.home:not(.h-entered) .h-l:nth-child(3){animation-delay:.12s}
-.home:not(.h-entered) .h-lede{animation:h-rise .7s var(--ease) .2s backwards}
+/* the lede is the largest text on the first screen: it rises without fading, so it counts as painted at once (LCP) */
+@keyframes h-rise-t{from{transform:translateY(10px)}}
+.home:not(.h-entered) .h-lede{animation:h-rise-t .7s var(--ease) .2s backwards}
 .home:not(.h-entered) .h-cta{animation:h-rise .7s var(--ease) .28s backwards}
 .home:not(.h-entered) .h-demo{animation:h-rise .9s var(--ease) .16s backwards}
 .home:not(.h-entered) .h-bg-net{animation:h-fade 1.2s var(--ease) backwards}
@@ -1118,6 +1160,44 @@ body.rig-locked{overflow:hidden}
 .pset-in h1,.co-h1{font:500 clamp(30px,3.6vw,44px)/1.08 var(--f-serif);letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}
 .pset-sub{color:var(--ink-2);margin:0;max-width:62ch;font-size:16px;line-height:1.6}
 .pset-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;flex-wrap:wrap}
+/* Practice hub (#/practice): one card per subject, its colour from --k */
+.ph-back{display:inline-flex;align-items:center;gap:4px;color:var(--muted);text-decoration:none;font-size:13px;margin:0 0 14px;padding:4px 8px 4px 2px;border-radius:8px}
+.ph-back:hover,.ph-back:focus-visible{color:var(--ink);background:var(--raised)}
+.ph-back .ico{width:16px;height:16px}
+.ph-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;flex-wrap:wrap;margin-bottom:26px}
+.ph-all{display:grid;gap:6px;font-size:13px;color:var(--muted);min-width:220px}
+.ph-all b{color:var(--ink);font-size:15px}
+.ph-all .bar{display:block;height:6px;border-radius:6px;background:var(--raised);overflow:hidden}
+.ph-all .bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--good),color-mix(in srgb,var(--good) 60%,#7CE0A8))}
+.ph-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.ph-card{--kb:color-mix(in srgb,var(--k) 9%,var(--surface));position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:14px 16px;height:100%;padding:20px;border:1px solid color-mix(in srgb,var(--k) 22%,var(--line));border-radius:16px;
+  background:radial-gradient(120% 90% at 0% 0%,var(--kb),var(--surface) 62%);color:var(--ink);text-decoration:none;box-shadow:var(--shadow-sm);overflow:hidden;
+  transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease)}
+.ph-card::after{content:"";position:absolute;inset:auto -30% -60% auto;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--k) 16%,transparent),transparent 70%);pointer-events:none;transition:opacity .22s var(--ease);opacity:.7}
+.ph-card:hover,.ph-card:focus-visible{transform:translateY(-3px);border-color:color-mix(in srgb,var(--k) 60%,var(--line));box-shadow:0 14px 34px color-mix(in srgb,var(--k) 22%,transparent)}
+.ph-card:hover::after,.ph-card:focus-visible::after{opacity:1}
+.ph-card:focus-visible{outline:2px solid var(--k);outline-offset:3px}
+.ph-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--k) 78%,#fff),var(--k) 55%,color-mix(in srgb,var(--k) 75%,#000));box-shadow:0 6px 16px color-mix(in srgb,var(--k) 38%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
+.ph-ico .ico{width:26px;height:26px;stroke:#fff;stroke-width:1.9}
+.ph-b{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ph-t{font-size:18px;letter-spacing:-.01em}
+.ph-s{color:var(--ink-2);font-size:13.5px;line-height:1.5}
+.ph-k{color:color-mix(in srgb,var(--k) 80%,var(--ink));font-size:12px;font-weight:500}
+.ph-m{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 14px}
+.ph-n{font-size:13px;color:var(--muted)}
+.ph-n b{color:var(--ink);font-size:15px}
+.ph-bar{grid-column:1;grid-row:2;display:block;height:6px;border-radius:6px;background:color-mix(in srgb,var(--k) 12%,var(--raised));overflow:hidden}
+.ph-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--k),color-mix(in srgb,var(--k) 55%,#fff));min-width:0}
+.ph-go{grid-column:2;grid-row:1/3;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:var(--k);color:#fff;font-weight:600;font-size:13px;box-shadow:0 4px 12px color-mix(in srgb,var(--k) 35%,transparent);transition:gap .2s var(--ease)}
+.ph-card:hover .ph-go{gap:10px}
+.ph-go .ico{width:16px;height:16px;stroke:#fff}
+:root[data-theme="dark"] .ph-card{--kb:color-mix(in srgb,var(--k) 16%,var(--surface));border-color:color-mix(in srgb,var(--k) 30%,var(--line))}
+:root[data-theme="dark"] .ph-k{color:color-mix(in srgb,var(--k) 55%,#fff)}
+:root[data-theme="dark"] .ph-go{background:color-mix(in srgb,var(--k) 82%,#fff);color:#0B0C0F}
+:root[data-theme="dark"] .ph-go .ico{stroke:#0B0C0F}
+.ph-foot{margin:26px 0 0;color:var(--muted);font-size:14px}
+.ph-foot a{color:var(--ref)}
+@media (prefers-reduced-motion: reduce){.ph-card,.ph-card:hover{transition:none;transform:none}}
 .pset-prog{display:grid;gap:6px;font-size:13px;color:var(--muted);min-width:190px}
 .pset-prog b{color:var(--ink);font-size:18px}
 .bar{display:block;height:6px;background:var(--line);border-radius:8px;overflow:hidden}
@@ -1272,6 +1352,11 @@ body.rig-locked{overflow:hidden}
 .sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{stroke:color-mix(in srgb,var(--k) 45%,transparent)}
 .sd-node.hot .sd-top{transform:translateY(-7px)}
 .sd-node.hot .sd-box{fill:color-mix(in srgb,var(--k) 22%,transparent);stroke:var(--k)}
+.sd-node.hot .sd-box{animation:sd-live 1.6s ease-in-out infinite}
+@keyframes sd-live{0%,100%{stroke-width:2;fill:color-mix(in srgb,var(--k) 18%,transparent)}50%{stroke-width:4;fill:color-mix(in srgb,var(--k) 30%,transparent)}}
+.sd-node.hot .sd-rg .rig-g{filter:drop-shadow(0 4px 10px var(--kg)) brightness(1.08)}
+.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{fill:color-mix(in srgb,var(--k) 12%,transparent)}
+@media (prefers-reduced-motion: reduce){.sd-node.hot .sd-box{animation:none}}
 .sd-node.hot .sd-shp{opacity:.32;fill:var(--k)}
 :root[data-theme="dark"] .sd-node.hot .sd-shp{opacity:.6}
 .sd-node.sel .sd-box{stroke:var(--k);stroke-width:2.5}
@@ -1777,7 +1862,7 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .co-level-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:12px}
 .co-level-head h2{margin:0;font:500 24px var(--f-serif);letter-spacing:-.01em}
 .co-level-head p{margin:0;color:var(--muted)}
-.co-chapters{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.co-chapters{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px}
 .co-ch{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:16px;box-shadow:0 4px 0 var(--grid)}
 .co-ch-head{display:flex;gap:12px;align-items:flex-start}
 .co-ch-n{font:500 13px var(--f-mono);color:var(--ref);background:var(--ref-soft);border-radius:8px;padding:4px 8px;flex:none}
@@ -2067,7 +2152,7 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 .sd-quiz-end{margin-top:12px}
 
 /* ---------- System Design concepts: labs, stats, waterfall ---------- */
-.sd-node.faint{opacity:.28}
+.sd-node.faint{opacity:.58;filter:saturate(.7)}
 .sd-node.faint .sd-shp{opacity:0}
 .sd-edge.faint{stroke:var(--depth);stroke-dasharray:3 6;opacity:.7}
 .sd-pipe.faint{stroke:transparent}
@@ -3027,7 +3112,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .bd-pal-in{display:flex;flex-direction:column;gap:2px}
 .bd-part{display:flex;align-items:center;gap:8px;border:0;background:transparent;border-radius:8px;padding:4px 6px;font-size:13px;color:var(--ink);text-align:left;cursor:grab}
 .bd-part:hover{background:var(--raised)}
-.bd-glyph{width:34px;height:28px;flex:none;overflow:visible}
+.bd-glyph{width:42px;height:35px;flex:none;overflow:visible}
 .bd-stage{overflow:hidden;position:relative}
 .bd-tool{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .bd-tool .btn.on{border-color:var(--ref);background:var(--ref-soft);color:var(--ref)}
@@ -4619,7 +4704,7 @@ body[data-mode="coach"] .top .tabs{display:none}
 .ch-daily-b.ok{background:var(--good-soft)}
 .ch-daily-b p{margin:0;max-width:90ch}.ch-daily-b b{color:var(--ink)}
 .ch-daily-b .tnum{font-size:12.5px;color:var(--muted);white-space:nowrap}
-/* ---------- DSA scene pieces (src/js/26d-dsa-scenes.js) ---------- */
+/* ---------- DSA scene pieces (src/js/20k-scenes.js) ---------- */
 .al-canvas{position:relative}
 .sc-token{position:absolute;z-index:5;pointer-events:none;display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 9px;border-radius:999px;background:var(--ref);color:#fff;font:600 13px var(--f-mono);box-shadow:0 6px 14px color-mix(in srgb,var(--ref) 30%,transparent);white-space:nowrap}
 .sc-token.out{background:var(--surface);color:var(--muted);border:1.5px dashed var(--line-2);box-shadow:none}
@@ -4726,9 +4811,16 @@ body[data-mode="coach"] .top .tabs{display:none}
    The Coach page's frame (.cx, .cx-bar, seg tabs) with the topic as the tabs; the question list follows .al-row,
    the answer cards are .ds-card, and the mock interview is the Coach's own room. */
 body[data-mode="interview"] .top .tabs{display:none}
+body[data-mode="practice"][data-prview="hub"] .top .tabs{display:none}
 .iq-in{max-width:960px;margin:0 auto}
 .iq-h{margin-bottom:18px}
 .iq-sw{display:inline-flex;margin-bottom:24px}
+.iq-drills{--k:#7C3AED;display:flex;align-items:center;gap:12px;max-width:620px;margin:-8px 0 24px;padding:12px 16px;border:1px solid color-mix(in srgb,var(--k) 25%,var(--line));border-radius:12px;background:linear-gradient(100deg,color-mix(in srgb,var(--k) 8%,var(--surface)),var(--surface) 70%);color:var(--ink);text-decoration:none;font-size:13.5px;transition:border-color .2s var(--ease),transform .2s var(--ease)}
+.iq-drills b{color:color-mix(in srgb,var(--k) 85%,var(--ink));font-size:14px}
+.iq-drills span{flex:1;color:var(--ink-2);line-height:1.45}
+.iq-drills .ico{flex:none;width:18px;height:18px;color:var(--k)}
+.iq-drills:hover,.iq-drills:focus-visible{border-color:var(--k);transform:translateX(2px)}
+:root[data-theme="dark"] .iq-drills b,:root[data-theme="dark"] .iq-drills .ico{color:color-mix(in srgb,var(--k) 55%,#fff)}
 .iq-tabs .sig{width:6px;height:6px;margin-left:6px}
 .iq-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-bottom:14px}
 .iq-tools .cx-chips2 button{display:inline-flex;align-items:center;gap:6px}
@@ -4904,3 +4996,136 @@ body[data-mode="interview"] .top .tabs{display:none}
 /* desktops: the step player can always be scrolled up to the top of its pane, so a shorter step does not pull the
    pane back down and shift Previous/Play/Next (sdReveal lines the board up with the top) */
 @media (min-width:981px){.sd-watchbody{min-height:calc(100vh - 16px)}}
+/* Side editor (10c-tryit.js): "try it" beside the lesson. Wide screens: a column on the right and the page makes room;
+   narrower: it slides over from the right; phones: a sheet from the bottom. */
+:root{--tryw:clamp(380px,36vw,600px)}
+.tryit{position:fixed;z-index:60;top:0;right:0;bottom:0;width:var(--tryw);display:flex;background:var(--surface);border-left:1px solid var(--line);box-shadow:-18px 0 40px rgba(15,17,21,.10);transform:translateX(12px);opacity:0;transition:transform .26s var(--ease),opacity .2s var(--ease)}
+.tryit.in{transform:none;opacity:1}
+:root[data-theme="dark"] .tryit{box-shadow:-18px 0 40px rgba(0,0,0,.5)}
+@media (min-width:1280px){body.tryit-open #app{padding-right:var(--tryw)}}
+.ty-in{display:flex;flex-direction:column;width:100%;min-height:0}
+.ty-h{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb,var(--ref) 7%,var(--surface)),var(--surface))}
+.ty-ht{flex:1;min-width:0}
+.ty-kick{display:block;font:500 12px var(--f-mono);color:var(--ref);letter-spacing:.02em;margin-bottom:4px}
+.ty-kick .lvl{font-size:11px}
+.ty-done{color:var(--good)}
+.ty-h h2{margin:0;font-size:19px;letter-spacing:-.01em;line-height:1.25}
+.ty-x{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2)}
+.ty-x:hover,.ty-x:focus-visible{background:var(--raised);color:var(--ink)}
+.ty-x .ico{width:18px;height:18px}
+.ty-body{flex:1;overflow:auto;padding:14px 18px 24px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+.ty-story p{margin:0 0 8px;color:var(--ink-2);line-height:1.55;font-size:14px}
+.ty-note{margin:0;color:var(--muted);font-size:13.5px}
+.ty-exs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ty-ex{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--canvas);min-width:0}
+.ty-exh{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.ty-ex pre{margin:2px 0 6px;font:12.5px/1.45 var(--f-mono);white-space:pre-wrap;word-break:break-word}
+.ty-ed{position:relative;display:flex;min-height:220px;max-height:46vh;border:1px solid var(--line-2);border-radius:12px;background:var(--code-bg);overflow:hidden;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.ty-ed:focus-within{border-color:var(--ref);box-shadow:0 0 0 3px color-mix(in srgb,var(--ref) 18%,transparent)}
+.ty-gut{margin:0;padding:12px 8px 12px 12px;font:13px/1.6 var(--f-mono);color:var(--muted);text-align:right;user-select:none;overflow:hidden;min-width:34px;border-right:1px solid var(--line)}
+.ty-ed textarea{flex:1;min-width:0;border:0;outline:0;resize:none;background:transparent;color:var(--ink);padding:12px;font:13px/1.6 var(--f-mono);tab-size:4;white-space:pre;overflow:auto}
+.ty-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ty-acts .btn .ico{width:15px;height:15px;margin-right:4px;vertical-align:-2px}
+.ty-acts .link-btn{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.ty-acts .link-btn .ico{width:15px;height:15px}
+.ty-st{font-size:13px;color:var(--muted)}
+.ty-outh{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:4px}
+.ty-out{margin:0;padding:10px 12px;border-radius:10px;background:var(--code-bg);border:1px solid var(--line);font:13px/1.55 var(--f-mono);white-space:pre-wrap;max-height:30vh;overflow:auto}
+.ty-res .t-got{margin-top:8px}
+@media (max-width:760px){
+  .tryit{top:auto;left:0;width:auto;height:min(88vh,calc(100dvh - 40px));border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(24px);box-shadow:0 -18px 40px rgba(15,17,21,.16)}
+  .ty-h{border-radius:18px 18px 0 0}
+  .ty-exs{grid-template-columns:1fr}
+  .ty-ed{min-height:180px;max-height:40vh}
+}
+@media (prefers-reduced-motion: reduce){.tryit{transition:none;transform:none}}
+
+/* ---------- fetching a part of the site (src/js/00c-loader.js, Phase 2 B2) ----------
+   A thin bar runs along the top while a track's bundle is on its way; the page underneath stays as it was. If the
+   fetch fails, a panel says so and offers "Try again" (progress is never touched). */
+body.lr-fetching::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;z-index:60;pointer-events:none;
+  background:linear-gradient(90deg,transparent 0,var(--ink) 40%,transparent 80%) 0 0/40% 100% no-repeat;animation:lr-fetch 1.1s linear infinite}
+@keyframes lr-fetch{from{background-position:-40% 0}to{background-position:140% 0}}
+@media (prefers-reduced-motion:reduce){body.lr-fetching::before{animation:none;background:var(--ink);opacity:.5}}
+body.lr-fetching{cursor:progress}
+.lr-retry{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:61;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;
+  max-width:min(560px,calc(100% - 32px));padding:14px 16px;border-radius:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line-2);box-shadow:var(--shadow-lg,0 12px 32px rgba(0,0,0,.18))}
+.lr-retry b{flex:1 1 100%;font-weight:600}
+.lr-retry span{flex:1 1 220px;color:var(--ink-2)}
+
+/* ---------- Subject colours and chapter progress rings (Phase 2, owner: every module richer, easier at a glance) ----------
+   Each subject keeps the colour it has on the Practice hub (07c-practice-hub.js). A chapter's number sits on a ring that
+   fills with the learner's progress (lrRing, 00-core.js); a finished chapter turns solid. Rows lift and tint on hover. */
+#dsa{--subj:#7C3AED} #sql{--subj:#0B87C9} #nosql{--subj:#15803D} #learnml{--subj:#C98A0B} #llms{--subj:#DB2777}
+.co-lang-py{--subj:#3D6BE0} .co-lang-java{--subj:#C2362B}
+:root[data-theme="dark"] #dsa{--subj:#A78BFA} :root[data-theme="dark"] #sql{--subj:#38BDF8} :root[data-theme="dark"] #nosql{--subj:#4ADE80}
+:root[data-theme="dark"] #learnml{--subj:#FBBF24} :root[data-theme="dark"] #llms{--subj:#F472B6}
+:root[data-theme="dark"] .co-lang-py{--subj:#7EA2FF} :root[data-theme="dark"] .co-lang-java{--subj:#FF7A6B}
+.lr-ring.tnum{--subj-c:var(--subj,var(--ref));position:relative;isolation:isolate;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
+  font:650 13px var(--f-mono);color:var(--subj-c);
+  background:conic-gradient(var(--subj-c) calc(var(--p,0) * 1turn),color-mix(in srgb,var(--subj-c) 18%,transparent) 0);
+  box-shadow:0 4px 12px color-mix(in srgb,var(--subj-c) 18%,transparent);transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.lr-ring::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:50%;background:color-mix(in srgb,var(--subj-c) 10%,var(--surface))}
+.lr-ring.tnum.full{color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--subj-c) 75%,#fff),var(--subj-c) 55%,color-mix(in srgb,var(--subj-c) 78%,#000))}
+.lr-ring.full::before{display:none}
+.ds-mh .lr-ring{justify-self:start}
+.ds-mod{transition:background .2s var(--ease)}
+.ds-mod:has(.lr-ring){border-left:3px solid transparent;margin-left:-3px}
+.ds-mod:has(.lr-ring):hover,.ds-mod.open:has(.lr-ring){background:color-mix(in srgb,var(--subj,var(--ref)) 5%,transparent);border-left-color:color-mix(in srgb,var(--subj,var(--ref)) 70%,transparent)}
+.ds-mh:hover .lr-ring,.ds-mh:focus-visible .lr-ring{transform:scale(1.08);box-shadow:0 6px 18px color-mix(in srgb,var(--subj-c) 34%,transparent)}
+.ds-mh:hover b{color:var(--subj,var(--ref))}
+#dsa .ds-bar i,#nosql .ds-bar i,#learnml .ds-bar i,#llms .ds-bar i,#sql .ds-bar i,#sql .db-mbar i{background:linear-gradient(90deg,color-mix(in srgb,var(--subj) 70%,#fff),var(--subj))}
+.co-ch .lr-ring.tnum{width:40px;height:40px;font-size:12.5px;flex:none}
+.co-ch{transition:transform .2s var(--ease),box-shadow .2s var(--ease),border-color .2s var(--ease)}
+.co-ch:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--subj,var(--ref)) 45%,var(--line));box-shadow:0 12px 28px color-mix(in srgb,var(--subj,var(--ref)) 16%,transparent)}
+.co-ch:hover .lr-ring{transform:scale(1.06)}
+@media (max-width:640px){.lr-ring.tnum{width:34px;height:34px;font-size:11.5px}.lr-ring::before{inset:3px}.co-ch .lr-ring{width:34px;height:34px}}
+@media (prefers-reduced-motion:reduce){.lr-ring,.co-ch,.ds-mod{transition:none}.co-ch:hover{transform:none}.ds-mh:hover .lr-ring{transform:none}}
+
+/* ---------- DSA page: live binary search beside the title (27-dsa.js dsHero*) ---------- */
+.ds-head.has-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,500px);gap:20px 48px;align-items:start;margin-bottom:8px}
+.ds-hero{--subj-c:var(--subj,var(--ref));margin:0;padding:16px 18px 14px;border:1px solid color-mix(in srgb,var(--subj-c) 24%,var(--line));border-radius:16px;
+  background:radial-gradient(120% 90% at 100% 0,color-mix(in srgb,var(--subj-c) 10%,transparent),transparent 60%),var(--surface);
+  box-shadow:0 14px 34px color-mix(in srgb,var(--subj-c) 12%,transparent)}
+.ds-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-2)}
+.ds-hero-live{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.ds-hero-live i{width:8px;height:8px;border-radius:50%;background:var(--subj-c);box-shadow:0 0 0 0 color-mix(in srgb,var(--subj-c) 60%,transparent);animation:ds-live 1.6s infinite}
+.ds-hero.paused .ds-hero-live i{animation:none;opacity:.5}
+@keyframes ds-live{70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.ds-hero-pp{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:3px 12px;font-size:12.5px;min-height:28px}
+.ds-hero-pp:hover{border-color:var(--subj-c);color:var(--subj-c)}
+.ds-hero-goal{margin:10px 0 12px;font-size:15px;color:var(--ink)}
+.ds-hero .ds-hero-goal b{color:var(--subj-c);font-size:17px}
+.ds-hero-row{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px}
+.ds-hero-row li{position:relative;display:grid;justify-items:center;gap:3px;transition:opacity .35s var(--ease),transform .35s var(--ease)}
+.ds-hero-row li b{display:grid;place-items:center;width:100%;aspect-ratio:1/1.15;border-radius:7px;font-size:12px;font-weight:600;color:var(--ink);
+  background:color-mix(in srgb,var(--subj-c) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--subj-c) 26%,var(--line));transition:background .35s var(--ease),color .35s var(--ease),box-shadow .35s var(--ease)}
+.ds-hero .ds-hero-row li small{font:500 10px var(--f-mono);color:var(--muted)}
+.ds-hero-row li.out{opacity:.22;transform:scale(.92)}
+.ds-hero-row li.mid b{background:var(--subj-c);color:#fff;border-color:var(--subj-c);box-shadow:0 6px 16px color-mix(in srgb,var(--subj-c) 45%,transparent);transform:translateY(-3px)}
+.ds-hero-row li.hit b{background:var(--good,#15803D);color:#fff;border-color:var(--good,#15803D);box-shadow:0 6px 18px color-mix(in srgb,var(--good,#15803D) 45%,transparent);transform:translateY(-3px)}
+.ds-hero-row li.lo::after,.ds-hero-row li.hi::after{position:absolute;top:-15px;font:600 10px var(--f-mono);color:var(--subj-c)}
+.ds-hero-row li.lo::after{content:"lo"} .ds-hero-row li.hi::after{content:"hi"} .ds-hero-row li.lo.hi::after{content:"lo hi"}
+.ds-hero-row{margin-top:18px}
+.ds-hero-say{min-height:1.5em;margin:12px 0 10px;font:500 13.5px var(--f-mono);color:var(--ink-2)}
+.ds-hero-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.ds-hero .ds-hero-foot b{color:var(--ink)}
+.ds-hero-go{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--subj-c);font-weight:600;border:0;background:transparent;padding:6px 0}
+.ds-hero-go .ico{width:16px;height:16px}
+@media (max-width:1023px){.ds-head.has-hero{grid-template-columns:1fr}.ds-hero{max-width:560px;margin-bottom:16px}}
+@media (max-width:480px){.ds-hero{padding:12px 12px 10px}.ds-hero-row{gap:2px}.ds-hero-row li b{font-size:10px;border-radius:5px}.ds-hero .ds-hero-row li small{display:none}.ds-hero-row li.lo::after,.ds-hero-row li.hi::after{font-size:9px;top:-13px}}
+@media (prefers-reduced-motion:reduce){.ds-hero-row li,.ds-hero-row li b{transition:none}.ds-hero-live i{animation:none}}
+.co-map[class*="co-lang-"] .co-topic:not(.done):not(.soon){border-color:color-mix(in srgb,var(--subj) 32%,var(--line))}
+.co-map[class*="co-lang-"] .co-topic:not(.done):not(.soon):hover{background:color-mix(in srgb,var(--subj) 10%,var(--surface));border-color:var(--subj)}
+.co-map[class*="co-lang-"] .co-kicker{color:var(--subj)}
+/* the narrowest phones (320 px) on the course pages: the Python/Java switch, search, profile and theme must all fit
+   (before: the search button squeezed to 2 px and the theme button hung 7 px off the screen) */
+.top .search-btn,.top .theme-btn{flex:none}
+.acct-short{display:none}
+@media (max-width:360px){
+  .top .tabs{margin-right:0}.top .tabs button{padding-left:6px;padding-right:6px;font-size:12.5px}
+  .top .search-btn{margin:0}
+  .acct .btn-primary{padding-left:10px;padding-right:10px}
+  .acct-long{display:none}.acct-short{display:inline}
+  .top{gap:4px}
+}

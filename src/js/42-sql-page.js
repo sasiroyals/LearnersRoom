@@ -71,7 +71,7 @@ function sqIndex(){
       const ids = l.concepts.filter(id=> SQL_CONCEPTS[id]); if(!ids.length) return '';
       const rows = sqRows(l); if(sq.q && !rows) return '';
       const open = sq.q || sq.open[l.n], d = ids.filter(sqDone).length;
-      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-sqlv="${l.n}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(l.n).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(l.title)}</b><span>${esc(l.blurb)}</span></span>
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-sqlv="${l.n}" aria-expanded="${!!open}">${lrRing('ds-mn', String(l.n).padStart(2, '0'), d, ids.length)}<span class="ds-mt"><b>${esc(l.title)}</b><span>${esc(l.blurb)}</span></span>
         <span class="ds-mc"><span class="tnum">${d}/${ids.length}</span> lessons<span class="db-mbar" aria-hidden="true"><i style="width:${Math.round(100*d/ids.length)}%"></i></span></span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
@@ -100,8 +100,8 @@ PAGES.sql = {
     SQL_ORDER.forEach(id=> add(SQL_CONCEPTS[id].title, 'SQL lesson · ' + sqLevelOf(id).title, ()=> sqOpen(id)));
   },
 };
-if(SQL_ORDER.length) lrTrack({ id:'sql', area:'databases', page:'sql', order:1, title:'SQL and Relational Databases',
-  blurb:'Real PostgreSQL in your browser: write queries, then watch rows join, indexes get searched and transactions keep out of each other\'s way.',
+/* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
+if(SQL_ORDER.length) lrTrack({ id:'sql',
   stats:()=> [[SQL_ORDER.length, 'lessons'], [SQL_DATASETS.length, 'practice databases']].concat(SQL_PROBLEMS.length ? [[SQL_PROBLEMS.length, 'problems']] : []),
   progress:()=>{ const d = SQL_ORDER.filter(sqDone).length; return d ? `${d} of ${SQL_ORDER.length} done` : ''; },
   pct:()=> SQL_ORDER.filter(sqDone).length / Math.max(1, SQL_ORDER.length),

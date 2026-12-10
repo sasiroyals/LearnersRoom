@@ -15,7 +15,7 @@
 //     the controls (unless the part's own words already say it), and the answer to a guess comes first there.
 // SD_ONLY=id,id limits the boards; SD_VP=390x844,... limits the screen sizes.
 const chromium = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=firefox or webkit: the same checks in that engine
-const { serve, context } = require('./lib/site.cjs');
+const { serve, context, loadAll } = require('./lib/site.cjs');
 
 const ALL = [[390, 844], [1280, 800]], FIRST = [[1920, 1080], [1440, 900], [768, 1024], [320, 568]];
 
@@ -31,6 +31,7 @@ const ALL = [[390, 844], [1280, 800]], FIRST = [[1920, 1080], [1440, 900], [768,
     page.on('pageerror', e => errors.push(vp + ' ' + String(e)));
     await page.goto(site.base + '/#/system-design/url-shortener');
     await page.waitForSelector('#sd-canvas .sd-svg');
+    await loadAll(page);   // heavy board fields (sd-c, ai-c) load on demand; this walk opens every board directly
     let ids = await page.evaluate(() => [...window.LR_SD.concepts(), ...window.LR_SD.problems()]);
     if (process.env.SD_ONLY) ids = ids.filter(i => process.env.SD_ONLY.split(',').includes(i));
     const t = tally[vp] = { boards: 0, steps: 0, minText: 99, moved: 0, heldOff: 0 };

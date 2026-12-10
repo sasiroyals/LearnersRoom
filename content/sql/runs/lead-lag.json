@@ -1,0 +1,167 @@
+{
+ "key": "c63276de0c718115",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>rows</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">day</span><span role=\"columnheader\">kwh</span><span role=\"columnheader\">day_before</span><span role=\"columnheader\">change</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">10.1</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4,
+     5
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "c": {
+     "rows": 6,
+     "parts": 1,
+     "done": 0,
+     "read": 0
+    },
+    "note": "<b>FROM meter</b>: 6 rows. The window columns start empty."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>all rows (one window)</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"all rows (one window)\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">day</span><span role=\"columnheader\">kwh</span><span role=\"columnheader\">day_before</span><span role=\"columnheader\">change</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">10.1</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "OVER (ORDER BY day)",
+    "c": {
+     "rows": 6,
+     "parts": 1,
+     "done": 0,
+     "read": 0
+    },
+    "note": "<b>OVER (ORDER BY day)</b>: with no PARTITION BY, all rows form one window, and ORDER BY day sorts each one. Unlike GROUP BY, every row stays: each one just gets a new value."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>all rows (one window)</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"all rows (one window)\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">day</span><span role=\"columnheader\">kwh</span><span role=\"columnheader\">day_before</span><span role=\"columnheader\">change</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\"null chg\">NULL</span><span role=\"cell\" class=\"null chg\">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">10.1</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 1",
+    "c": {
+     "rows": 6,
+     "parts": 1,
+     "done": 1,
+     "read": 0
+    },
+    "note": "Row 1 of the window: <code>lag(kwh)</code> looks 1 row back. There is no such row in this window, so the answer is <b>NULL</b>."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>all rows (one window)</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"all rows (one window)\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">day</span><span role=\"columnheader\">kwh</span><span role=\"columnheader\">day_before</span><span role=\"columnheader\">change</span></div>\n      <div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" chg\">8.2</span><span role=\"cell\" class=\" chg\">0.8</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">10.1</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 2",
+    "c": {
+     "rows": 6,
+     "parts": 1,
+     "done": 2,
+     "read": 1
+    },
+    "note": "Row 2 of the window: <code>lag(kwh)</code> looks 1 row back. That row has <code>kwh</code> = <b>8.2</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>all rows (one window)</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"all rows (one window)\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">day</span><span role=\"columnheader\">kwh</span><span role=\"columnheader\">day_before</span><span role=\"columnheader\">change</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\" \">0.8</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" chg\">9.0</span><span role=\"cell\" class=\" chg\">-1.6</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">10.1</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 3",
+    "c": {
+     "rows": 6,
+     "parts": 1,
+     "done": 3,
+     "read": 1
+    },
+    "note": "Row 3 of the window: <code>lag(kwh)</code> looks 1 row back. That row has <code>kwh</code> = <b>9.0</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>all rows (one window)</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"all rows (one window)\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">day</span><span role=\"columnheader\">kwh</span><span role=\"columnheader\">day_before</span><span role=\"columnheader\">change</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\" \">0.8</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" \">-1.6</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" chg\">7.4</span><span role=\"cell\" class=\" chg\">0.5</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">10.1</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 4",
+    "c": {
+     "rows": 6,
+     "parts": 1,
+     "done": 4,
+     "read": 1
+    },
+    "note": "Row 4 of the window: <code>lag(kwh)</code> looks 1 row back. That row has <code>kwh</code> = <b>7.4</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>all rows (one window)</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"all rows (one window)\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">day</span><span role=\"columnheader\">kwh</span><span role=\"columnheader\">day_before</span><span role=\"columnheader\">change</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\" \">0.8</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" \">-1.6</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" \">0.5</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" chg\">7.9</span><span role=\"cell\" class=\" chg\">3.4</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">10.1</span><span role=\"cell\" class=\" wait\">…</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 5",
+    "c": {
+     "rows": 6,
+     "parts": 1,
+     "done": 5,
+     "read": 1
+    },
+    "note": "Row 5 of the window: <code>lag(kwh)</code> looks 1 row back. That row has <code>kwh</code> = <b>7.9</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>all rows (one window)</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"all rows (one window)\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">day</span><span role=\"columnheader\">kwh</span><span role=\"columnheader\">day_before</span><span role=\"columnheader\">change</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\" \">0.8</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" \">-1.6</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" \">0.5</span></div><div class=\"sq-t-r frm\" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" \">3.4</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">10.1</span><span role=\"cell\" class=\" chg\">11.3</span><span role=\"cell\" class=\" chg\">-1.2</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 6",
+    "c": {
+     "rows": 6,
+     "parts": 1,
+     "done": 6,
+     "read": 1
+    },
+    "note": "Row 6 of the window: <code>lag(kwh)</code> looks 1 row back. That row has <code>kwh</code> = <b>11.3</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>6 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">day</span><span role=\"columnheader\">kwh</span><span role=\"columnheader\">day_before</span><span role=\"columnheader\">change</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" \">8.2</span><span role=\"cell\" class=\" \">0.8</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" \">9.0</span><span role=\"cell\" class=\" \">-1.6</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" \">7.4</span><span role=\"cell\" class=\" \">0.5</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" \">7.9</span><span role=\"cell\" class=\" \">3.4</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">10.1</span><span role=\"cell\" class=\" \">11.3</span><span role=\"cell\" class=\" \">-1.2</span></div>\n    </div></div></div></div>",
+    "lines": [
+     5
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"\">Window functions</li><li class=\"\">SELECT</li><li class=\"on\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "rows": 6,
+     "parts": 1,
+     "done": 6,
+     "read": 0
+    },
+    "note": "<b>ORDER BY day</b> puts the rows in their final order. Every input row is still here, each with its new value."
+   }
+  ],
+  "counters": [
+   [
+    "rows",
+    "Rows"
+   ],
+   [
+    "parts",
+    "Windows"
+   ],
+   [
+    "done",
+    "Values filled in"
+   ],
+   [
+    "read",
+    "Rows this value reads"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

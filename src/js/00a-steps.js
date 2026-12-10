@@ -24,7 +24,7 @@ function lrSteps(el, o){
   el.classList.add('lr-ctl', 'lr-steps');
   el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Steps');
   el.innerHTML = `<div class="lr-prog"><span class="lr-steps-t"${id('prog-t')}></span>`
-    + `<div class="lr-seg" role="slider" tabindex="0" aria-label="Jump to a step"></div></div>`
+    + `<div class="lr-seg" role="slider" tabindex="0" aria-label="Jump to a step" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="Loading the steps"></div></div>`   /* a slider needs its values from the start: a lesson still building its steps had none (axe aria-required-attr) */
     + `<button type="button" class="btn lr-icon" data-s="restart"${id('restart')} title="Back to the start" aria-label="Restart">${LR_STEP_ICON}</button>`
     + `<button type="button" class="btn" data-s="back"${id('bk')} title="Previous step (Left arrow)">Previous<span class="sd-wide"> step</span></button>`
     + `<button type="button" class="btn" data-s="play"${id('play')} title="Play every step">Play</button>`

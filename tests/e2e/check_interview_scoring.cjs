@@ -135,7 +135,7 @@ const trapOf = q => (q.trap || '').replace(/^Saying\s+(that\s+)?/i, '');
       ]
       ];
     const ctx = await context(browser, {}); const page = await ctx.newPage();
-    await page.goto(site.base + '/#/interview'); await page.waitForFunction(() => window.LR_COACH && window.LR_IQ);
+    await page.goto(site.base + '/#/interview'); await page.waitForFunction(() => window.LR_IQ); await page.evaluate(() => lrNeed('mock'));   // the scorer arrives with the mock interview
     const res = await page.evaluate(P => P.map(([id, t]) => { const q = window.LR_IQ.data.flatMap(x => x.q).find(x => x.id === id), J = window.LR_COACH.judge(id, t, q.q);
       return [id, J.cov.filter(Boolean).length, q.points.length, J.trap]; }), OWN);
     res.forEach(([id, n, of, trap]) => { console.log(`own words ${id}: ${n} of ${of} key points`); if (n / of < .75 || trap) bad.push(`own-words answer to ${id} earned only ${n} of ${of} key points${trap ? ' and was marked a mistake' : ''}`); });
@@ -149,7 +149,7 @@ const trapOf = q => (q.trap || '').replace(/^Saying\s+(that\s+)?/i, '');
   {
     const OWN = require('../interview/own_words.json').answers, ADV = require('../interview/adversarial.json'), FLOOR = require('../interview/own_words_floor.json').floor;
     const ctx = await context(browser, {}); const page = await ctx.newPage();
-    await page.goto(site.base + '/#/interview'); await page.waitForFunction(() => window.LR_COACH && window.LR_IQ);
+    await page.goto(site.base + '/#/interview'); await page.waitForFunction(() => window.LR_IQ); await page.evaluate(() => lrNeed('mock'));   // the scorer arrives with the mock interview
     const judge = list => page.evaluate(L => L.map(([id, t]) => { const q = window.LR_IQ.data.flatMap(x => x.q).find(x => x.id === id), J = window.LR_COACH.judge(id, t, q.q);
       return { id, n: J.cov.filter(Boolean).length, of: q.points.length, trap: J.trap, list: J.list, contra: J.contra.length, missed: q.points.filter((_, i) => !J.cov[i]), earned: q.points.filter((_, i) => J.cov[i]) }; }), list);
     const own = await judge(OWN), stuff = await judge(ADV.stuffing), contra = await judge(ADV.contradiction);

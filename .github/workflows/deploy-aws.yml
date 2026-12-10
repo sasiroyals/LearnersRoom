@@ -62,6 +62,7 @@ jobs:
           echo "dist=$(out DistributionId)"   >> "$GITHUB_OUTPUT"
           echo "url=$(out SiteURL)"           >> "$GITHUB_OUTPUT"
           echo "pre=$(out PrecompressedCopies)" >> "$GITHUB_OUTPUT"
+          echo "headers=$(out SecurityHeaders)" >> "$GITHUB_OUTPUT"
 
       - name: pre-compressed copies of the files CloudFront will not compress (LR2-PERF-001, LR2-PERF-002)
         run: |
@@ -81,7 +82,11 @@ jobs:
           # Vendor files sit in versioned folders (pglite-0.6.2/...): a new version is a new address, so a year, immutable.
           long="public, max-age=31536000, immutable"
           aws s3 sync assets/vendor "s3://$BUCKET/assets/vendor" --delete "${skip[@]}" \
-            --exclude "*.mjs" --exclude "*.wasm" --cache-control "$long"
+            --exclude "*.mjs" --exclude "*.wasm" --exclude "*.woff2" --cache-control "$long"
+          # the typefaces (geist-5.3.1/, geist-mono-5.3.1/): their own type, already compressed
+          aws s3 sync assets/vendor "s3://$BUCKET/assets/vendor" \
+            --exclude "*" --include "*.woff2" \
+            --content-type "font/woff2" --cache-control "$long"
           aws s3 sync assets/vendor "s3://$BUCKET/assets/vendor" \
             --exclude "*" --include "*.mjs" \
             --content-type "text/javascript; charset=utf-8" --cache-control "$long"
@@ -89,6 +94,14 @@ jobs:
           aws s3 sync assets/vendor "s3://$BUCKET/assets/vendor" \
             --exclude "*" --include "*.wasm" \
             --content-type "application/wasm" --cache-control "$long"
+          # Track bundles (build.py, Phase 2): named by their content hash, so a year, immutable. Never --delete here:
+          # a tab still running the previous page keeps fetching the bundles it names (old ones are pruned below).
+          aws s3 sync b "s3://$BUCKET/b" --exclude "*" --include "*.js" \
+            --content-type "text/javascript; charset=utf-8" --cache-control "$long"
+          # which bundles this deploy's page names, so the prune step keeps them
+          rec="deploys/$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA:-local}.txt"
+          ls b/*.js > deploy-record.txt
+          aws s3 cp deploy-record.txt "s3://$BUCKET/$rec" --content-type "text/plain" --cache-control "no-cache"
           # Brotli and gzip copies, uploaded before the page so a new page never points at a missing copy.
           for f in $(find . -name "*.br" -o -name "*.gz" | sed 's|^\./||'); do
             orig=${f%.*}; enc=$([ "${f##*.}" = br ] && echo br || echo gzip)
@@ -102,6 +115,26 @@ jobs:
           # The page itself: browsers always check for a newer copy.
           aws s3 cp index.html "s3://$BUCKET/index.html" \
             --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+
+      - name: search engines get robots.txt and the sitemap (LR-SEO-001; staging uploads its own "don't index")
+        env:
+          BUCKET: ${{ steps.stack.outputs.bucket }}
+        run: |
+          set -euo pipefail
+          aws s3 cp robots.txt "s3://$BUCKET/robots.txt" --content-type "text/plain; charset=utf-8" --cache-control "public, max-age=3600"
+          aws s3 cp sitemap.xml "s3://$BUCKET/sitemap.xml" --content-type "application/xml" --cache-control "public, max-age=3600"
+
+      - name: delete track bundles older than 30 days that none of the last 3 deploys names
+        env:
+          BUCKET: ${{ steps.stack.outputs.bucket }}
+        run: |
+          set -euo pipefail
+          mkdir -p records
+          aws s3 sync "s3://$BUCKET/deploys" records --exclude "*" --include "*.txt"
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix b/ --output json > objects.json
+          python tools/prune_bundles.py --objects objects.json --deploys records > prune.txt
+          while read -r key; do [ -n "$key" ] && aws s3 rm "s3://$BUCKET/$key"; done < prune.txt
+          echo "Old bundles deleted: $(wc -l < prune.txt)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: publish the account settings (Sign in with Google)
         env:
@@ -145,11 +178,56 @@ jobs:
           got=$(sha256sum live.html | cut -d' ' -f1)
           echo "local $want"; echo "live  $got"
           test "$want" = "$got"
-          # every asset answers 200
-          find assets -type f | while read -r f; do
+          # every asset and every bundle the page names answers 200
+          find assets b -type f | while read -r f; do
             curl -fsS -o /dev/null -w "%{http_code} %{content_type}  $f\n" "$URL/$f"
           done
+          # search engines get the robots file and the sitemap (both answered 403 before LR-SEO-001)
+          curl -fsS "$URL/robots.txt" | grep -q "^Sitemap: https://learners-room.com/sitemap.xml"
+          curl -fsS "$URL/sitemap.xml" | grep -q "<loc>https://learners-room.com/</loc>"
           echo "Live: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: a learner's first visit to every track works on the live site (Phase 2 B5 smoke check)
+        env:
+          URL: ${{ steps.stack.outputs.url }}
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node tools/smoke_live.cjs "$URL"
+
+      - name: the site sends its security headers and the report-only content policy (LR-SEC-003, B4)
+        env:
+          URL: ${{ steps.stack.outputs.url }}
+          HEADERS: ${{ steps.stack.outputs.headers }}
+        run: |
+          set -euo pipefail
+          curl -fsS -D head.txt -o page.html "$URL/"
+          has() { grep -qi "^$1:" head.txt || { echo "::error::missing header $1"; return 1; }; }
+          # these came with Managed-SecurityHeadersPolicy before Phase 2 and must never go away
+          has strict-transport-security; has x-content-type-options; has referrer-policy; has x-frame-options
+          if [ "$HEADERS" != "v2" ]; then
+            echo "::warning::The hosting stack does not send the Phase 2 headers yet. Update the learnersroom-hosting stack with infra/aws/learnersroom-hosting.yaml (see infra/aws/README.md)."
+            echo "Security headers: waiting for the hosting stack update" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          has content-security-policy-report-only; has permissions-policy; has cross-origin-opener-policy
+          grep -i "^x-frame-options:" head.txt | grep -qi deny
+          csp=$(grep -i "^content-security-policy-report-only:" head.txt | tr -d '\r')
+          echo "$csp" | grep -q "frame-ancestors 'none'"
+          if echo "$csp" | grep -Eq "report-(uri|to)"; then echo "::error::the policy names a report address; collecting reports needs the owner's approval"; exit 1; fi
+          # each boot script the live page carries is allowed by its hash (else the policy would report it)
+          python3 - "$csp" page.html <<'PY'
+          import base64, hashlib, re, sys
+          csp, page = sys.argv[1], open(sys.argv[2], encoding="utf-8").read()
+          for body in re.findall(r"<script>(.*?)</script>", page, re.S):
+              h = "'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'"
+              assert h in csp, "the content policy does not allow a boot script: " + h
+          PY
+          echo "Security headers: HSTS, nosniff, referrer, frame DENY, Permissions-Policy, COOP, CSP report-only" >> "$GITHUB_STEP_SUMMARY"
 
       - name: the page and the SQL engine data arrive compressed
         env:

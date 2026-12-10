@@ -12,7 +12,6 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const PORT = 8000 + Math.floor(Math.random() * 900), JPORT = PORT + 1000;
 const B = `http://127.0.0.1:${PORT}`, J = `http://127.0.0.1:${JPORT}`;
 const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test', session: '/api/v1/session', java: 'on' };
@@ -59,7 +58,7 @@ const WRONG = `class Solution {
   const bad = [], errors = [];
   try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
+    await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
     await ctx.route('https://lr.test/config/accounts.json', r => r.fulfill({ body: JSON.stringify(CFG), contentType: 'application/json' }));
     await ctx.route('https://auth.lr.test/**', r => relay(r, B));
     await ctx.route('https://lr.test/api/**', r => relay(r, B));   // CloudFront's /api/* behaviour: the sign-in session (LR-SEC-003)

@@ -1,0 +1,142 @@
+{
+ "key": "63310c8d85010a72",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>per_stop</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"per_stop\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"c:per_stop:0\"><span role=\"cell\" class=\" \">Market Sq</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"c:per_stop:1\"><span role=\"cell\" class=\" \">Library</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"c:per_stop:2\"><span role=\"cell\" class=\" \">Station</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "side": "<p class=\"sq-ord-n\">WITH runs first. Each named query becomes a temporary result that the main query reads like a table.</p>",
+    "label": "WITH per_stop",
+    "c": {},
+    "note": "<b>WITH per_stop AS ( … )</b>: PostgreSQL works out this query first and names the result <b>per_stop</b>: 3 rows. The main query can read it like a table."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>per_stop</span><small>3 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"per_stop\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,1)\"><span role=\"cell\" class=\" \">Market Sq</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,2)\"><span role=\"cell\" class=\" \">Library</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,3)\"><span role=\"cell\" class=\" \">Station</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r none\"><span>nothing yet</span></div>\n    </div></div></div></div>",
+    "lines": [
+     7,
+     8,
+     9
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM</li><li class=\"\">WHERE</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "note": "<b>FROM per_stop</b>: PostgreSQL starts from every row of the table, 3 of them, in the order they sit on disk.",
+    "c": {
+     "read": 3,
+     "kept": 0,
+     "out": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>per_stop</span><small>3 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"per_stop\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,2)\"><span role=\"cell\" class=\" \">Library</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,3)\"><span role=\"cell\" class=\" \">Station</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>WHERE</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>kept by WHERE</span><small>1 of 1 tested</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"kept by WHERE\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"r:(0,1)\"><span role=\"cell\" class=\" \">Market Sq</span><span role=\"cell\" class=\" \">3</span><em class=\"sq-tag good\">true</em></div>\n    </div></div></div></div>",
+    "lines": [
+     8,
+     9
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"on\">WHERE</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "WHERE buses >= 2",
+    "c": {
+     "read": 3,
+     "kept": 1,
+     "out": 0
+    },
+    "note": "Row 1: <code>buses = 3</code>, so <code>buses &gt;= 2</code> is <b>TRUE</b>. The row moves into the result."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>per_stop</span><small>3 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"per_stop\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,3)\"><span role=\"cell\" class=\" \">Station</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>WHERE</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>kept by WHERE</span><small>2 of 2 tested</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"kept by WHERE\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,1)\"><span role=\"cell\" class=\" \">Market Sq</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"r:(0,2)\"><span role=\"cell\" class=\" \">Library</span><span role=\"cell\" class=\" \">2</span><em class=\"sq-tag good\">true</em></div>\n    </div></div></div></div>",
+    "lines": [
+     8,
+     9
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"on\">WHERE</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "WHERE buses >= 2",
+    "c": {
+     "read": 3,
+     "kept": 2,
+     "out": 0
+    },
+    "note": "Row 2: <code>buses = 2</code>, so <code>buses &gt;= 2</code> is <b>TRUE</b>. The row moves into the result.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>per_stop</span><small>3 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"per_stop\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>WHERE</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>kept by WHERE</span><small>3 of 3 tested</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"kept by WHERE\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,1)\"><span role=\"cell\" class=\" \">Market Sq</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,2)\"><span role=\"cell\" class=\" \">Library</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"r:(0,3)\"><span role=\"cell\" class=\" \">Station</span><span role=\"cell\" class=\" \">2</span><em class=\"sq-tag good\">true</em></div>\n    </div></div></div></div>",
+    "lines": [
+     8,
+     9
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"on\">WHERE</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "WHERE buses >= 2",
+    "c": {
+     "read": 3,
+     "kept": 3,
+     "out": 0
+    },
+    "note": "Row 3: <code>buses = 2</code>, so <code>buses &gt;= 2</code> is <b>TRUE</b>. The row moves into the result.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>per_stop</span><small>3 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"per_stop\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>SELECT</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:(0,1)\"><span role=\"cell\" class=\" \">Market Sq</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:(0,2)\"><span role=\"cell\" class=\" \">Library</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:(0,3)\"><span role=\"cell\" class=\" \">Station</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div>",
+    "lines": [
+     6,
+     7,
+     8,
+     9
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">WHERE</li><li class=\"on\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "SELECT stop, buses",
+    "c": {
+     "read": 3,
+     "kept": 3,
+     "out": 0
+    },
+    "note": "<b>SELECT stop, buses</b>: only now does PostgreSQL work out the columns you asked for, for the 3 rows that are left."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,1)\"><span role=\"cell\" class=\" \">Market Sq</span><span role=\"cell\" class=\" \">3</span><em class=\"sq-tag \">stop Market Sq, buses 3</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,2)\"><span role=\"cell\" class=\" \">Library</span><span role=\"cell\" class=\" \">2</span><em class=\"sq-tag \">stop Library, buses 2</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:(0,3)\"><span role=\"cell\" class=\" \">Station</span><span role=\"cell\" class=\" \">2</span><em class=\"sq-tag \">stop Station, buses 2</em></div>\n    </div></div></div></div>",
+    "lines": [
+     9
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">WHERE</li><li class=\"\">SELECT</li><li class=\"on\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "ORDER BY buses DESC, stop",
+    "c": {
+     "read": 3,
+     "kept": 3,
+     "out": 3
+    },
+    "note": "<b>ORDER BY buses DESC, stop</b>: the rows slide into order. Without ORDER BY, SQL promises no order at all."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>3 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">stop</span><span role=\"columnheader\">buses</span></div>\n      <div class=\"sq-t-r done\" role=\"row\" data-k=\"r:(0,1)\"><span role=\"cell\" class=\" \">Market Sq</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:(0,2)\"><span role=\"cell\" class=\" \">Library</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:(0,3)\"><span role=\"cell\" class=\" \">Station</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div>",
+    "lines": [],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">WHERE</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "read": 3,
+     "kept": 3,
+     "out": 3
+    },
+    "note": "That is the answer PostgreSQL returns: 3 rows."
+   }
+  ],
+  "counters": [
+   [
+    "read",
+    "Rows read from the table"
+   ],
+   [
+    "kept",
+    "Rows that passed WHERE"
+   ],
+   [
+    "out",
+    "Rows in the result"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

@@ -28,15 +28,14 @@ const CO_BOOKS = {
      why:'A thorough reference for the language and its standard library.'}]
 };
 const CO_BOOKS_NOTE = 'Learners Room is an independent educational platform and is not affiliated with the authors or publishers of the recommended books. Our lessons, explanations, programs, pictures and simulations are written for Learners Room; book titles are mentioned only as suggestions for further reading.';
-const coLangName = lg => lg==='java' ? 'Java' : 'Python';
 function coFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 function coAll(lg){ return [].concat(...COURSE[lg].map(c=>c.lessons.map(l=>({l, c})))); }
 function coFind(id){ for(const lg of ['py','java']) for(const c of COURSE[lg]){ const l = c.lessons.find(l=>l.id===id); if(l) return {l, c, lg}; } return null; }
-function coDone(id){ return store.get('lr.course.done.'+id)==='1'; }
 function coStop(){ if(co.play){ clearInterval(co.play); co.play = null; } }
 
 /* ---------------- the course map ---------------- */
-function renderCourse(){
+function renderCourse(){ const r = courseDraw(); lrEmit('render:course'); return r; }
+function courseDraw(){
   coStop();
   const root = $('#course'); if(!root) return;
   if(co.view==='lesson' && co.id && coFind(co.id) && coFind(co.id).lg===lang) return coRenderLesson();
@@ -44,7 +43,7 @@ function renderCourse(){
   const lg = lang, books = CO_BOOKS[lg], all = coAll(lg), done = all.filter(x=>coDone(x.l.id)).length;
   const last = store.get('lr.course.last.'+lg), lastL = all.find(x=>x.l.id===last);
   const next = lastL && !coDone(lastL.l.id) ? lastL : (all.find(x=>!coDone(x.l.id)) || all[0]);
-  root.innerHTML = `<div class="co-map">
+  root.innerHTML = `<div class="co-map co-lang-${lg==='java' ? 'java' : 'py'}">
     <header class="co-map-head">
       <p class="co-kicker">${coLangName(lg)} course</p>
       <h1 class="co-h1">${lg==='py' ? 'Python, from your first line to professional code' : 'Java, from your first class to professional code'}</h1>
@@ -83,7 +82,7 @@ function coChapterCard(c){
   const byName = Object.create(null); c.lessons.forEach(l=>{ byName[l.name || l.title] = l; });
   const names = c.planned.slice(); c.lessons.forEach(l=>{ if(!names.includes(l.name || l.title)) names.push(l.name || l.title); });
   const built = c.lessons.length, doneN = c.lessons.filter(l=>coDone(l.id)).length;
-  return `<article class="co-ch" data-search="${esc((c.title+' '+c.about).toLowerCase())}"><div class="co-ch-head"><span class="co-ch-n">${esc(c.chapter)}</span><div><h3>${esc(c.title)}</h3><p class="co-ch-book">Further reading: ${esc(c.book)}</p></div>${built ? `<span class="co-ch-prog" title="Lessons done">${doneN}/${built}</span>` : ''}</div>
+  return `<article class="co-ch" data-search="${esc((c.title+' '+c.about).toLowerCase())}"><div class="co-ch-head">${lrRing('co-ch-n', c.chapter, doneN, built)}<div><h3>${esc(c.title)}</h3><p class="co-ch-book">Further reading: ${esc(c.book)}</p></div>${built ? `<span class="co-ch-prog" title="Lessons done">${doneN}/${built}</span>` : ''}</div>
     <p class="co-ch-about">${esc(c.about)}</p>
     <div class="co-topics">${names.map(nm=>{ const l = byName[nm];
       return l ? `<button type="button" class="co-topic${coDone(l.id)?' done':''}" data-lesson="${esc(l.id)}" data-search="${esc((nm+' '+l.title).toLowerCase())}" title="${esc(l.title)}">${coDone(l.id)?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>':''}${esc(nm)}</button>`
@@ -105,8 +104,13 @@ function coTrace(){ const {l} = coLesson(); return co.tryIdx>=0 ? l.try[co.tryId
 function coCode(){ const {l} = coLesson(); return co.tryIdx>=0 ? l.try[co.tryIdx].code : l.code; }
 
 function coRenderLesson(){
-  const {l, c, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id);
+  /* the lesson's recorded run, code and questions come with its chapter's bundle (build.py course_split) */
+  const f0 = coLesson();
+  if(f0.l._b && !lrHas(f0.l._b)){ const id = co.id; return lrWith(f0.l._b, ()=>{ if(mode==='lesson' && co.view==='lesson' && co.id===id) renderCourse(); }); }
+  const {l, c, lg} = f0, all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id);
   const prev = all[i-1], next = all[i+1];
+  /* the next chapter's lessons are fetched (not run) while this one is read, so Next stays instant */
+  if(next && next.l._b && !lrHas(next.l._b) && !(navigator.connection && navigator.connection.saveData)) lrPreload(next.l._b);
   const root = $('#course');
   root.innerHTML = `<div class="co-lesson">
     <div class="lr-subbar">
@@ -344,14 +348,14 @@ function coEnd(){
   if(C){
     h += `<div class="co-check"><div class="sd-ask-h">Check yourself: new code, same idea</div><pre class="co-check-code">${coHl(C.code.replace(/^\n/,''), lg)}</pre><p class="sd-ask-q">${coFmt(C.q)}</p><div class="sd-ask-opts">${C.options.map((o,j)=>`<button type="button" class="sd-opt-btn${co.check===j ? (j===C.answer?' ok':' no') : ''}" data-check="${j}">${coFmt(o)}</button>`).join('')}</div>${co.check!==null ? `<div class="sd-ask-res ${co.check===C.answer?'ok':'no'}">${coFmt(C.why[co.check])}</div>` : ''}</div>`;
   }
-  (typeof PROB_BY_REVIEW!=='undefined' && PROB_BY_REVIEW[l.id] || []).forEach(p=>{ h += `<div class="tl-prac co-prac"><span>Practice it: <b>${esc(p.title)}</b></span><button type="button" class="btn primary" data-pprob="${esc(p.id)}">Solve the problem</button></div>`; });
+  (typeof PROB_BY_REVIEW!=='undefined' && PROB_BY_REVIEW[l.id] || []).forEach(p=>{ h += `<div class="tl-prac co-prac"><span>Practice it: <b>${esc(p.title)}</b></span><button type="button" class="btn primary" data-pprob="${esc(p.id)}">Solve it here</button></div>`; });
   if(l.try && l.try.length) h += `<p class="co-trynote">Now change the program: pick a <b>Try</b> version above the code and run it again.</p>`;
   if(next) h += `<button type="button" class="btn-primary co-next-btn" id="co-next-end">Next lesson: ${esc(next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
   return h;
 }
 function coBindEnd(){
   document.querySelectorAll('#co-cap [data-check]').forEach(b=> b.onclick = ()=>{ co.check = +b.dataset.check; coCaption(co.k, coAskAt()); });
-  document.querySelectorAll('#co-cap [data-pprob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.pprob));
+  document.querySelectorAll('#co-cap [data-pprob]').forEach(b=> b.onclick = ()=> tryOpen({prob:b.dataset.pprob}));
   const nb = $('#co-next-end'); if(nb){ const {l, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id); nb.onclick = ()=> coOpen(all[i+1].l.id); }
 }
 

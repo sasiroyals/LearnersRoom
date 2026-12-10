@@ -22,6 +22,7 @@ const server = http.createServer((req, res) => {
 let fails = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
 
+const { loadAll } = require('./lib/site.cjs');
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const B = `http://127.0.0.1:${server.address().port}`;
@@ -146,6 +147,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   await page.goto(B + '/#/interview/sql/mock'); await page.reload(); await page.waitForSelector('.iq-row');
   ok(true, '#/interview/sql/mock falls back to the question list');
 
+  await loadAll(page);   // the split build loads each track on first use; the checks below call several tracks' code
   // 6. Tony indexes the SQL lessons and problems, and an SQL question about them finds them
   const tk = await page.evaluate(() => {
     const K = window.LR_TONY_KB, docs = K.ready().docs;

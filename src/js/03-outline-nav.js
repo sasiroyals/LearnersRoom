@@ -85,4 +85,3 @@ function openLesson(id){
   if(id==='alias'){ lessonId = 'alias'; $('#tl').hidden = true; $('#canvas').hidden = false; $('.lesson-title').textContent = lessonTitle('alias'); renderOutline(); go(0); }
   else { stopAnims(); renderOutline(); return openTL(id).then(renderOutline); }
 }
-let tt; function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true, 3600); }
