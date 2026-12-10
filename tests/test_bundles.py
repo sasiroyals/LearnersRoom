@@ -31,12 +31,20 @@ def site_data() -> dict:
     return json.loads(m.group(1))
 
 
+def more_data() -> dict:
+    """The second manifest (build.py: b/more.<hash>.js, named in the page): System Design's lesson slots and umbrellas."""
+    text = (ROOT / site_data()["more"]).read_text()
+    assert text.startswith("export default ") and text.endswith(";\n")
+    return json.loads(text[len("export default "):-2])
+
+
 def manifest() -> dict:
-    return site_data()["bundles"]
+    """every bundle the loader can fetch: the page's and the second manifest's"""
+    return {**site_data()["bundles"], **more_data()["bundles"]}
 
 
 def chunks() -> dict:
-    return site_data()["chunks"]
+    return {**site_data()["chunks"], **more_data()["chunks"]}
 
 
 def shell_src() -> str:
@@ -72,7 +80,10 @@ def test_every_file_in_the_manifest_is_the_file_it_names():
     assert M, "no bundles"
     for f, c in C.items():
         data = (ROOT / f).read_bytes()
-        assert re.fullmatch(r"b/([a-z0-9-]+|c)\.[A-Z0-9]{8}\.js", f), f"{f}: not an esbuild entry or chunk name"
+        if f == site_data()["more"]:
+            assert f == f"b/more.{hashlib.sha256(data).hexdigest()[:10]}.js" and c["imports"] == []
+        else:
+            assert re.fullmatch(r"b/([a-z0-9-]+|c)\.[A-Z0-9]{8}\.js", f), f"{f}: not an esbuild entry or chunk name"
         assert c["sri"] == "sha384-" + base64.b64encode(hashlib.sha384(data).digest()).decode(), f"{f}: SRI does not match"
         for i in c["imports"]:
             assert i in C, f"{f} imports {i}, which the manifest does not list"
@@ -80,6 +91,9 @@ def test_every_file_in_the_manifest_is_the_file_it_names():
         code = re.sub(r"//[^\n]*", "", data.decode())
         assert not re.search(r"(?<![\w.])import\(", code), f"{f}: a bundle never calls import(); only the loader does"
     for b, v in M.items():
+        if v["src"] is None:   # an umbrella: no code of its own, it brings its deps
+            assert v["files"] == [] and v["deps"] and v["pages"] == [], b
+            continue
         assert v["src"] == v["files"][0] and re.fullmatch(rf"b/{re.escape(b)}\.[A-Z0-9]{{8}}\.js", v["src"]), b
         assert set(v["files"]) == {v["src"]} | {i for f in v["files"] for i in C[f]["imports"]}, f"{b}: files is not the entry's import closure"
         assert v["bytes"] == sum((ROOT / f).stat().st_size for f in v["files"]), f"{b}: size in the manifest is wrong"
@@ -199,3 +213,23 @@ def test_a_course_lesson_brings_only_its_own_chapter():
     course = "".join((ROOT / f).read_text() for f in files_of(M, "course"))
     assert '"trace":' not in course and '"check":' in course
     assert all(sum(gz(ROOT / f) for f in files_of(M, b) - files_of(M, "course")) <= 20 * KB for b in chapters)
+
+
+def test_a_system_design_lesson_brings_only_its_own_chapters():
+    """Phase 2B (LR-PERF-001): each System Design lesson's chapters are a bundle of their own (build.py heavy_split),
+    so a problem page does not download all 42 problems; the umbrellas sd-p, ai-p, sd-c, ai-c still bring a whole deck
+    for the interview bank and Tony's quiz. The page itself carries none of their hashes (the second manifest does)."""
+    M, page, more = manifest(), site_data(), more_data()
+    decks = {"sd-p", "ai-p", "sd-c", "ai-c"}
+    assert decks <= set(more["bundles"]) and not decks & set(page["bundles"])
+    slots = {b: v for b, v in M.items() if re.fullmatch(r"(sd|ai)-[pc]-\d+", b)}
+    assert len(slots) >= 130 and set(slots) <= set(more["bundles"])
+    assert all(v["deps"] == ["sd"] for v in slots.values())
+    items = [v["item"] for v in slots.values()]
+    assert len(items) == len(set(items)), "two slots bring the same lesson"
+    for d in decks:
+        assert sorted(M[d]["deps"]) == sorted(b for b in slots if b.rsplit("-", 1)[0] == d)
+    assert not any(v["src"] in page["chunks"] for v in slots.values()), "a slot's hash is in the page"
+    base = files_of(M, "sd")
+    sizes = {v["item"]: sum(gz(ROOT / f) for f in files_of(M, b) - base) for b, v in slots.items()}
+    assert max(sizes.values()) <= 60 * KB, max(sizes.items(), key=lambda x: x[1])

@@ -9,7 +9,7 @@
    #/login and #/signup stay with 10-auth.js. The router listens to the page events (00-core.js), so nothing else needs to know about it. */
 import { LR_META } from './gen/meta.js';
 import { lrOn } from './00-core.js';
-import { lrMaybe, lrMod, lrRouteBundle, lrWith } from './00c-loader.js';
+import { lrMaybe, lrMod, lrPreloadItem, lrRouteBundle, lrWith } from './00c-loader.js';
 import { LR_ROUTES, PAGES, mode, setMode } from './00d-modes.js';
 import { metaLesson, metaSd } from './07d-meta.js';
 export let routing = false;
@@ -34,7 +34,7 @@ export function routeTidy(){ const h = routeNow(); if(h && h!=='#/' && h!==locat
 export function routeApply(h){
   const pm = h.match(/^#\/([a-z]+)(?:\/(.+))?$/);
   const need = lrRouteBundle(h);   /* 00c-loader.js */
-  if(need) return lrWith(need, ()=>{ routeApply(h); if(location.hash===h) routeTidy(); });
+  if(need){ lrPreloadItem(h); return lrWith(need, ()=>{ routeApply(h); if(location.hash===h) routeTidy(); }); }
   routing = true;
   try{
     let m = null;

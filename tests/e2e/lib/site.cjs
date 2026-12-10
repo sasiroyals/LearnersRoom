@@ -106,8 +106,8 @@ function fulfillSite(r) {
 async function routeSite(target, origin) {
   await target.route(origin.replace(/\/$/, '') + '/**', fulfillSite);
 }
-/* every bundle fetched, for suites that drive a track's functions directly rather than through its address */
-const loadAll = page => page.evaluate(() => LR_BUNDLES ? Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)) : null);
+/* every bundle fetched, for suites that drive a track's functions directly, those of the second manifest (Phase 2B: System Design's lesson bundles, 00c-loader.js lrMore) too */
+const loadAll = page => page.evaluate(() => LR_BUNDLES ? lrMore().then(() => Promise.all(Object.keys(LR_BUNDLES).map(lrNeed))) : null);
 /* in place of page.setContent(the one-file page): open the split site at https://lr.test/<hash> with every bundle */
 async function openSite(page, hash = '', opts = {}) {
   await routeSite(page, 'https://lr.test');

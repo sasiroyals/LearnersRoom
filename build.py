@@ -598,21 +598,29 @@ HEAVY = {"SD_PROBLEMS": ("walk", "sim", "arch", "play"), "SD_CONCEPTS": ("learn"
 HEAVY_BUNDLE = {("SD_PROBLEMS", False): "sd-p", ("SD_PROBLEMS", True): "ai-p", ("SD_CONCEPTS", False): "sd-c", ("SD_CONCEPTS", True): "ai-c"}
 
 
+HEAVY_SLOTS = 96   # bundle slots per deck and kind (Phase 2B: one per lesson; build() refuses a lesson beyond them)
+HEAVY_ITEMS: dict[str, str] = {}   # slot bundle -> the lesson id it brings (heavy_split fills it; build() writes it to the manifest)
+
+
 def heavy_split(name: str, chunk: str, var: str, added: bool) -> list[tuple[str, str]]:
     """One line `const SD_X = {...};` (or the AI deck's `Object.assign(SD_X, {...});`) as a light part, which marks the
-    heavy fields of each record with lrLight (00c-loader.js), and a heavy part, lrHeavy(SD_X, {...}), for its bundle."""
+    heavy fields of each record with lrLight (00c-loader.js), and one heavy part per record, lrHeavy(SD_X, {...}), for
+    its own bundle <deck>-<n> (Phase 2B: a lesson fetches only its own fields, not every lesson's of its deck; the
+    bundle <deck> still brings them all, for the pages that read every lesson)."""
     lines = chunk.splitlines(keepends=True)
     head, line = "".join(lines[:-1]), lines[-1]
     m = re.match(r"(?:const (\w+) = |Object\.assign\((\w+), )", line)
     value, _end = json.JSONDecoder().raw_decode(line, m.end())
     keys, bundle = HEAVY[var], HEAVY_BUNDLE[(var, added)]
+    if len(value) > HEAVY_SLOTS:
+        raise SystemExit(f"build.py: {var} has {len(value)} lessons, more than HEAVY_SLOTS ({HEAVY_SLOTS})")
     # the list pages say how many chapters a lesson has: that count stays with the list
     light = {k: {**{f: v for f, v in r.items() if f not in keys}, **({"chapters": len(r["sim"])} if "sim" in r else {})} for k, r in value.items()}
-    heavy = {k: {f: r[f] for f in keys if f in r} for k, r in value.items()}
-    ids = js_value(list(value))
     lead = f"Object.assign({var}, {js_value(light)});\n" if added else f"const {var} = {js_value(light)};\n"
-    return [(name, head + lead + f"lrLight({var}, {ids}, {js_value(list(keys))}, {json.dumps(bundle)});\n"),
-            (name + ".heavy", f"lrHeavy({var}, {js_value(heavy)});\n")]
+    HEAVY_ITEMS.update({f"{bundle}-{n}": k for n, k in enumerate(value)})
+    marks = "".join(f"lrLight({var}, {js_value([k])}, {js_value(list(keys))}, {json.dumps(f'{bundle}-{n}')});\n" for n, k in enumerate(value))
+    return [(name, head + lead + marks)] + [
+        (f"{name}.heavy.{n}", f"lrHeavy({var}, {js_value({k: {f: r[f] for f in keys if f in r}})});\n") for n, (k, r) in enumerate(value.items())]
 
 
 # The course: the chapter lists, Home, search and My Plan need each lesson's id, name, title and idea; the lesson page
@@ -733,10 +741,7 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     # each course chapter's lessons (course_split): fetched when one of its lessons opens
 ] + [(f"co-{lg}-{n}", rf"^10a-course\.0course_js\.heavy\.{lg}\.{n}$", ("course",)) for lg in ("py", "java") for n in range(COURSE_MAX_CHAPTERS)] + [
     ("course", r"^(0[1-9]-|07-practice|10a-|10c-|25-workspace|25z-)", ("pyrun",)),
-    ("sd-p", r"\.SD_PROBLEMS\.heavy$", ("sd",)),
-    ("ai-p", r"\.SD_PROBLEMS\+\.heavy$", ("sd",)),
-    ("sd-c", r"\.SD_CONCEPTS\.heavy$", ("sd",)),
-    ("ai-c", r"\.SD_CONCEPTS\+\.heavy$", ("sd",)),
+] + [(f"{deck}-{n}", rf"\.{var}{'\\+' if added else ''}\.heavy\.{n}$", ("sd",)) for (var, added), deck in HEAVY_BUNDLE.items() for n in range(HEAVY_SLOTS)] + [
     ("dsa", r"^(21-|26|27-|28)", ("kit",)),
     ("i150", r"^29", ("dsa", "pyrun")),
     ("sd", r"^(12|13-|20-|70-)", ("kit",)),
@@ -978,7 +983,7 @@ def gen_modules(ps: list[tuple[str, str]]) -> dict[str, str]:
     out["meta"] = ("/* the manifest and LR_META: the JSON block in index.html (build.py) */\n"
                    "const LR_DATA = JSON.parse(document.getElementById('lr-data').textContent);\n"
                    "export const LR_BUNDLES = LR_DATA.bundles || null, LR_CHUNKS = LR_DATA.chunks || null, LR_ASSETS = LR_DATA.assets || null,\n"
-                   "  LR_SHELL = LR_DATA.shell || null, LR_META = LR_DATA.meta, LR_RUN = LR_DATA.run || null;\n")
+                   "  LR_SHELL = LR_DATA.shell || null, LR_META = LR_DATA.meta, LR_RUN = LR_DATA.run || null, LR_MORE = LR_DATA.more || null;\n")
     return out
 
 
@@ -1128,13 +1133,31 @@ def build(single: bool = False) -> dict[str, str]:
         pages = sorted(set(re.findall(r"^PAGES\.(\w+)\s*=", own, re.M) + re.findall(r"^PAGES\[['\"](\w+)['\"]\]\s*=", own, re.M)))
         manifest[b] = {"src": src, "files": closure, "deps": [d for d in deps if d in tracks], "pages": pages,
                        "bytes": sum(len(files[p].encode()) for p in closure)}
+    # System Design's lessons: one slot bundle per lesson (heavy_split) and each deck's umbrella (sd-p, ai-p, sd-c,
+    # ai-c), which has no code of its own and brings every slot, for the pages that read every lesson (the interview
+    # bank, Tony's quiz). A slot names the lesson it brings. Their entries (and each slot's own file and hash) are not
+    # in the page: they are a second, checked manifest, b/more.<hash>.js, that the loader reads the first time one of
+    # them is asked for (00c-loader.js lrMore), so every page does not carry 138 hashes it rarely needs.
+    more_b: dict[str, dict] = {}
+    for deck in HEAVY_BUNDLE.values():
+        slots = [b for b in manifest if re.fullmatch(rf"{re.escape(deck)}-\d+", b)]
+        for b in slots:
+            more_b[b] = {**manifest.pop(b), "item": HEAVY_ITEMS[b]}
+        more_b[deck] = {"src": None, "files": [], "deps": slots, "pages": [],
+                        "bytes": sum(len(files[f].encode()) for f in {f for b in slots for f in more_b[b]["files"]})}
+    used = {f for M in manifest.values() for f in M["files"]}
+    more_c = {f: chunks.pop(f) for M in more_b.values() for f in M["files"] if f not in used and f in chunks}
+    more_js = "export default " + json.dumps({"bundles": more_b, "chunks": more_c}, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    more = f"{BUNDLE_DIR}/more.{hashlib.sha256(more_js.encode()).hexdigest()[:10]}.js"
+    files[more] = more_js
+    chunks[more] = {"sri": sri_of(more_js), "imports": []}
     shell_js = R["shell"]
     path = f"{BUNDLE_DIR}/shell.{hashlib.sha256(shell_js.encode()).hexdigest()[:10]}.js"
     files[path] = shell_js
     vchunks, vassets = vendor_manifest()
     run, run_info = run_files()
     files.update(run)
-    data = json.dumps({"bundles": manifest, "chunks": {**chunks, **vchunks}, "assets": vassets, "shell": path, "meta": meta_value(ps), "run": run_info}, ensure_ascii=False,
+    data = json.dumps({"bundles": manifest, "chunks": {**chunks, **vchunks}, "assets": vassets, "shell": path, "more": more, "meta": meta_value(ps), "run": run_info}, ensure_ascii=False,
                       separators=(",", ":")).replace("<", "\\u003c")
     page = page_shell("", css).replace("<script>\n\n</script>", f'<script type="application/json" id="lr-data">{data}</script>')
     if 'id="lr-data"' not in page:

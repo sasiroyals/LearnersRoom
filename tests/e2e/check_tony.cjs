@@ -65,7 +65,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   //     The index must match what the site's content gives today (build.py + tools/tony_index.cjs).
   if (await page.evaluate(() => !!LR_BUNDLES)) {
     const opened = await page.evaluate(() => [...lrLoaded].sort());
-    const extra = opened.filter(b => /^tony-t\d$/.test(b) || ['dsa', 'i150', 'sd-c', 'ai-c', 'sql', 'ml', 'nosql', 'llm', 'interview', 'build'].includes(b));
+    const extra = opened.filter(b => /^(tony-t\d|(sd|ai)-[pc]-\d+)$/.test(b) || ['dsa', 'i150', 'sd-c', 'ai-c', 'sql', 'ml', 'nosql', 'llm', 'interview', 'build'].includes(b));
     if (!opened.includes('tony-idx') || !opened.includes('tony')) bad.push('Tony opened without its index bundles: ' + opened.join(','));
     if (extra.length) bad.push('opening Tony fetched more than the index: ' + extra.join(','));
     // the answer, not the "Looking it up in the library" bubble (.cx-m.ai.live) shown while a passage shard loads
@@ -78,7 +78,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
     const shards = await page.evaluate(() => [...lrLoaded].filter(b => /^tony-t\d$/.test(b)));
     if (!shards.length || shards.length > 3) bad.push('one answer fetched ' + shards.length + ' passage shards (expected 1 to 3): ' + shards.join(','));
     console.log('lazy: opening Tony loaded ' + opened.join(',') + '; the first answer fetched ' + shards.join(','));
-    const fresh = await page.evaluate(async () => { await Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)); return { built: LR_TONY_IDX && LR_TONY_IDX.ver, now: window.LR_TONY_KB.export().ver }; });
+    const fresh = await page.evaluate(async () => { await lrMore(); await Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)); return { built: LR_TONY_IDX && LR_TONY_IDX.ver, now: window.LR_TONY_KB.export().ver }; });
     if (!fresh.built || fresh.built !== fresh.now) bad.push(`content/tony/index.json is stale (built ${fresh.built}, content now ${fresh.now}): run node tools/tony_index.cjs`);
   }
 

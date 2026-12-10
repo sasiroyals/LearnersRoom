@@ -25,17 +25,22 @@ const ROUTES = [
   ['#/learnml', 'learnml'], ['#/llms', 'llms'], ['#/credits', 'credits'], ['#/databases', 'databases'], ['#/coach', 'tony'],
 ];
 // bundles a route may fetch besides its page's bundle and that bundle's dependencies
-const EXTRA = { '#/dsa/150': ['i150'], '#/dsa/150/pair-for-target/solve': ['i150'], '#/system-design/url-shortener': ['sd-p'], '#/interview/py/mock': ['mock'], '#/databases': ['sql', 'nosql'], '#/coach': ['mock'] };
+const EXTRA = { '#/dsa/150': ['i150'], '#/dsa/150/pair-for-target/solve': ['i150'], '#/system-design/url-shortener': ['@url-shortener'], '#/interview/py/mock': ['mock'], '#/databases': ['sql', 'nosql'], '#/coach': ['mock'] };
 
-const manifest = JSON.parse(fs.readFileSync(path.join(site.ROOT, 'index.html'), 'utf8').match(/<script type="application\/json" id="lr-data">(.*?)<\/script>/s)[1]).bundles;
+const lrData = JSON.parse(fs.readFileSync(path.join(site.ROOT, 'index.html'), 'utf8').match(/<script type="application\/json" id="lr-data">(.*?)<\/script>/s)[1]);
+// Phase 2B: System Design's one bundle per lesson and the deck umbrellas are in a second manifest (b/more.<hash>.js)
+const more = JSON.parse(fs.readFileSync(path.join(site.ROOT, lrData.more), 'utf8').replace(/^export default /, '').replace(/;\n$/, ''));
+const manifest = { ...lrData.bundles, ...more.bundles };
+const slotOf = id => Object.keys(more.bundles).find(b => more.bundles[b].item === id);
+Object.values(EXTRA).forEach(l => l.forEach((b, i) => { if (b[0] === '@') l[i] = slotOf(b.slice(1)); }));
 const closure = (b, out = new Set()) => { if (!b || out.has(b)) return out; out.add(b); manifest[b].deps.forEach(d => closure(d, out)); return out; };
 const pageBundle = p => Object.keys(manifest).find(b => manifest[b].pages.includes(p));
 // Phase 2B: a bundle is an entry file plus the chunks it imports (shared with other bundles). Requests are file names;
 // a bundle counts as fetched when its entry file is, and a route may fetch only the files of the bundles it needs.
-const entryOf = Object.fromEntries(Object.entries(manifest).map(([b, M]) => [M.src.replace(/^b\//, ''), b]));
+const entryOf = Object.fromEntries(Object.entries(manifest).filter(([, M]) => M.src).map(([b, M]) => [M.src.replace(/^b\//, ''), b]));
 const bundlesIn = files => files.map(f => f.startsWith('shell.') ? 'shell' : entryOf[f]).filter(Boolean);
 const filesOf = bs => new Set([...bs].flatMap(b => b === 'shell' ? [] : manifest[b].files.map(f => f.replace(/^b\//, ''))));
-const notShell = files => files.filter(f => !f.startsWith('shell.'));
+const notShell = files => files.filter(f => !f.startsWith('shell.') && !f.startsWith('more.'));   // more.<hash>.js: the second manifest
 
 const bad = [];
 let checked = 0;
@@ -112,6 +117,31 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     await ctx.close();
   }
 
+  // 1c. a System Design lesson's deep link fetches the lesson's own bundle while the track is still downloading, not
+  // after it runs (Phase 2B). The lesson's bundle is named in the second manifest (more.<hash>.js), which the shell asks
+  // for with the track: the track's files are held three times as long as the rest, so a lesson bundle asked for only
+  // once the track has arrived shows up late.
+  {
+    const HOLD = 400, slot = slotOf('url-shortener'), times = {};
+    const { ctx, page, errs, fetched } = await open(browser, s, '#/system-design/url-shortener', async c => {
+      c.on('request', q => { const f = new URL(q.url()).pathname.split('/')[2] || ''; if (!(f in times)) times[f] = { ask: Date.now() }; });
+      c.on('requestfinished', q => { const f = new URL(q.url()).pathname.split('/')[2] || ''; if (times[f]) times[f].done = Date.now(); });
+      await c.route(/\/b\/(?!shell\.)/, async r => {
+        const f = new URL(r.request().url()).pathname.split('/')[2], b = entryOf[f];
+        await new Promise(ok => setTimeout(ok, b && closure('sd').has(b) && b !== slot ? 3 * HOLD : HOLD)); await r.fallback(); });
+    });
+    await settled(page);
+    await page.waitForSelector('#sd-back', { timeout: 20000 }).catch(() => bad.push('SD deep link: the lesson never opened'));
+    const sdf = manifest.sd.src.replace(/^b\//, ''), slf = manifest[slot].src.replace(/^b\//, '');
+    if (!times[slf] || !times[sdf]) bad.push(`SD deep link: did not fetch ${slot} and sd (fetched ${fetched.join(' ')})`);
+    else if (!(times[slf].ask < times[sdf].done)) bad.push(`SD deep link: ${slot} was asked for ${times[slf].ask - times[sdf].done} ms after the sd track arrived, not while it downloaded`);
+    const other = bundlesIn(fetched).filter(b => /^(sd|ai)-[pc]-\d+$/.test(b) && b !== slot);
+    if (other.length) bad.push(`SD deep link: fetched other lessons' bundles: ${other.join(' ')}`);
+    errs.forEach(e => bad.push('SD deep link: ' + e));
+    checked++;
+    await ctx.close();
+  }
+
   // 2a. a bundle that does not download: Try again, then the page
   {
     let block = true;
@@ -173,14 +203,14 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
   {
     let release;
     const gate = new Promise(r => { release = r; });
-    const { ctx, page, errs } = await open(browser, s, '#/system-design/concepts', async c => c.route(/\/b\/sd-c\./, async r => { await gate; r.continue(); }));
+    const { ctx, page, errs } = await open(browser, s, '#/system-design/concepts', async c => c.route(new RegExp('/b/' + slotOf('request-lifecycle') + '\\.'), async r => { await gate; r.continue(); }));
     await page.waitForSelector('.pset-row[data-sd]');
     await page.click('.pset-row[data-sd="request-lifecycle"]');
     await page.waitForTimeout(300);
     await page.click('[data-cat="problems"]');
     await page.waitForTimeout(300);
     release();
-    await page.waitForFunction(() => lrLoaded.has('sd-c'), null, { timeout: 15000 }).catch(() => bad.push('slow lesson bundle never arrived'));
+    await page.waitForFunction(b => lrLoaded.has(b), slotOf('request-lifecycle'), { timeout: 15000 }).catch(() => bad.push('slow lesson bundle never arrived'));
     await page.waitForTimeout(500);
     const st = await page.evaluate(() => ({ board: !!document.querySelector('#sd-back'), cat: (document.querySelector('[data-cat][aria-selected="true"]') || {}).dataset?.cat, hash: location.hash }));
     if (st.board || st.cat !== 'problems' || st.hash !== '#/system-design/problems') bad.push(`slow lesson bundle pulled the learner back into the lesson: board ${st.board}, list ${st.cat}, address ${st.hash}`);

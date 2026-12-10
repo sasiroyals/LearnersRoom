@@ -15,7 +15,7 @@
    lrMod(name)         that bundle's module namespace (it must have arrived: inside lrWith(name, ...) or after lrHas(name))
    lrMaybe(name)       the same, or an empty object while it has not arrived (for typeof checks)
    lrPageNeeds(page)   the bundle a page (PAGES.<page>) lives in, if it is not loaded yet */
-import { LR_ASSETS, LR_BUNDLES, LR_CHUNKS, LR_META, LR_SHELL } from './gen/meta.js';
+import { LR_ASSETS, LR_BUNDLES, LR_CHUNKS, LR_META, LR_MORE, LR_SHELL } from './gen/meta.js';
 import { lrEmit } from './00-core.js';
 export const lrLoaded = new Set(['shell']);
 export const lrLoading = {};
@@ -46,6 +46,22 @@ export function lrLessonBundle(id){
   for(const lg of Object.keys(LR_META.course)){ const k = LR_META.course[lg].findIndex(c=> c.lessons.some(l=> l[0]===id)); if(k >= 0) return LR_BUNDLES['co-' + lg + '-' + k] ? 'co-' + lg + '-' + k : null; }
   return null;
 }
+/* The second manifest (build.py: b/more.<hash>.js, its hash in the page): System Design's one bundle per lesson and
+   each deck's umbrella. Read, checked, the first time one of them is asked for; then they are bundles like the rest. */
+const lrItemOf = {};
+let lrMoreP = null;
+export function lrMore(){
+  if(!LR_MORE) return Promise.resolve();
+  return lrMoreP = lrMoreP || lrBlob(LR_MORE).then(u=> import(u)).then(ns=>{
+    Object.assign(LR_CHUNKS, ns.default.chunks); Object.assign(LR_BUNDLES, ns.default.bundles);
+    Object.entries(ns.default.bundles).forEach(([b, M])=>{ if(M.item) lrItemOf[M.item] = b; });
+  }).catch(e=>{ lrMoreP = null; throw e; });
+}
+/* a System Design lesson's address: fetch its own bundle with the track's (the bundle needs sd, so one wave) */
+export function lrPreloadItem(h){
+  const m = String(h).match(/^#\/(?:ai-)?system-design\/([\w-]+)/);
+  if(m && LR_MORE) lrMore().then(()=>{ const b = lrItemOf[m[1]]; if(b) lrPreload(b); }, ()=>{});
+}
 export function lrRouteBundle(h){
   const les = String(h).match(/^#\/learn\/(?:py|java)\/([\w-]+)/), lb = les && lrLessonBundle(les[1]);
   if(lb) return lrHas(lb) ? null : lb;
@@ -57,7 +73,7 @@ export function lrRouteBundle(h){
 export function lrPreload(b, seen){
   seen = seen || new Set();
   if(!LR_BUNDLES || seen.has(b) || lrHas(b)) return; seen.add(b);
-  const M = LR_BUNDLES[b]; if(!M) return;
+  const M = LR_BUNDLES[b]; if(!M){ if(LR_MORE) lrMore().then(()=>{ if(LR_BUNDLES[b]) lrPreload(b); }, ()=>{}); return; }
   M.deps.forEach(d=> lrPreload(d, seen));
   M.files.forEach(f=> lrFetch(f).catch(()=>{}));
 }
@@ -106,9 +122,10 @@ export function lrNeed(b){
   if(lrHas(b)) return Promise.resolve();
   if(lrLoading[b]) return lrLoading[b];
   const M = LR_BUNDLES[b];
-  if(!M) return Promise.reject(new Error('Unknown part of the site: ' + b));
+  if(!M) return lrMore().then(()=> LR_BUNDLES[b] ? lrNeed(b) : Promise.reject(new Error('Unknown part of the site: ' + b)));
   lrPreload(b);
-  return lrLoading[b] = Promise.all(M.deps.map(lrNeed)).then(()=> lrBlob(M.src)).then(u=> import(u)).then(ns=>{
+  /* an umbrella (build.py: sd-p, sd-c, ...) has no code of its own: it has arrived once every bundle it names has */
+  return lrLoading[b] = Promise.all(M.deps.map(lrNeed)).then(()=> M.src ? lrBlob(M.src).then(u=> import(u)) : LR_NONE).then(ns=>{
     lrNS[b] = ns; lrLoaded.add(b); lrExpose(ns);
   }).catch(e=>{ delete lrLoading[b]; lrEmit('bundle:fail', b); throw e; });
 }
@@ -159,4 +176,4 @@ export function lrHeavy(T, H){
   Object.entries(H).forEach(([id, f])=> Object.entries(f).forEach(([k, v])=> Object.defineProperty(T[id], k, {value: v, writable: true, enumerable: true, configurable: true})));
 }
 /* a deep link (#/learn/py/..., #/dsa/150/...) starts fetching its track now, while the rest of the shell runs */
-if(LR_BUNDLES){ const b = lrRouteBundle(location.hash); if(b) lrPreload(b); }
+if(LR_BUNDLES){ const b = lrRouteBundle(location.hash); if(b) lrPreload(b); lrPreloadItem(location.hash); }
