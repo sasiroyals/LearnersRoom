@@ -1588,7 +1588,15 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "idempotency",
   "network-security",
   "observability",
-  "slos"
+  "slos",
+  "autoscaling",
+  "containers",
+  "cost",
+  "deployments",
+  "kubernetes",
+  "multi-region",
+  "regions-zones",
+  "serverless"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {
