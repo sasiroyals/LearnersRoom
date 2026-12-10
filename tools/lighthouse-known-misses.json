@@ -1,4 +1,10 @@
 {
  "note": "Lighthouse budgets the site does not meet yet (tools/lighthouse_budget.cjs). Each entry: 'preset | page | check' -> the finding it belongs to and the measured median. Remove an entry when it is met; the CI job fails until it is removed. Budgets are never changed here.",
- "misses": {}
+ "misses": {
+  "mobile | lesson | lcp": "LR-PERF-001: median 3,977 ms [3,911-5,468] over 5 local runs (2026-12-10, 20a0f3e). The lesson text waits for the course bundle, which still carries the shared trace-lesson and practice data.",
+  "mobile | lesson | tbt": "LR-PERF-001: median 206 ms [139-1,347] over 5 local runs (2026-12-10). Sits on the 200 ms line, so CI may report it met on some runs: remove this entry when it is.",
+  "mobile | i150 | score": "LR-PERF-001: median 64 [58-72] over 5 local runs (2026-12-10). Important 150 needs the whole DSA bundle (316 KB br) plus its own (173 KB br).",
+  "mobile | i150 | lcp": "LR-PERF-001: median 5,874 ms [5,743-6,011] over 5 local runs (2026-12-10). Same cause: about 770 KB before the problem page can draw.",
+  "mobile | i150 | tbt": "LR-PERF-001: median 541 ms [322-872] over 5 local runs (2026-12-10). Parsing and starting the DSA and Important 150 bundles on a 4x slower CPU."
+ }
 }
