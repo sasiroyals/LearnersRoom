@@ -27,6 +27,6 @@ const { report } = require('./lib/cases.cjs');
   }
   await browser.close(); site.close();
   report(cases, checked);
-  if (bad.length) { console.log(bad.join('\n')); console.log(`visibility sweep (desktop): ${bad.length} problems`); process.exit(1); }
+  if (bad.length) { console.log(bad.join('\n')); console.log(`visibility sweep (desktop): ${bad.length} problems`); process.exitCode = 1; return; }   // not exit(): it would cut the case list off in a pipe
   console.log('visibility sweep (desktop): every module meets the target at 1440x900 and 1280x800');
 })().catch(e => { console.error(e); process.exit(1); });

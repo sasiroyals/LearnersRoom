@@ -67,6 +67,6 @@ const CONDITIONS = [
   if (process.env.AXE_OUT) fs.writeFileSync(process.env.AXE_OUT, JSON.stringify(all, null, 1));
   await browser.close(); site.close();
   report(cases, checked);
-  if (bad.length) { console.log(bad.join('\n')); console.log(`axe: ${bad.length} conditions with problems`); process.exit(1); }
+  if (bad.length) { console.log(bad.join('\n')); console.log(`axe: ${bad.length} conditions with problems`); process.exitCode = 1; return; }   // not exit(): it would cut the case list off in a pipe
   console.log('axe: no critical or serious violations on the key screens in desktop light, desktop dark and phone light');
 })().catch(e => { console.error(e); process.exit(1); });
