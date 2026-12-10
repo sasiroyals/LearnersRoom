@@ -1,0 +1,138 @@
+{
+ "key": "f767ac7fcea249e2",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane \" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span></p><p class=\"sq-lane-s\">no open transaction</p></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>accounts: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"accounts: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">owner</span><span role=\"columnheader\">balance</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "lines": [],
+    "label": "",
+    "c": {
+     "commit": 0,
+     "wait": 0,
+     "fail": 0
+    },
+    "note": "A moves 10 from Ada to Bo. At the same time, B moves 20 from Bo to Ada. They touch the same two rows in opposite orders."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane cur\" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in a transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>BEGIN</pre><p class=\"sq-stc-r\"><b>Done</b> BEGIN</p></div></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>accounts: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"accounts: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">owner</span><span role=\"columnheader\">balance</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "note": "A begins.",
+    "lines": [
+     1
+    ],
+    "label": "A: BEGIN",
+    "c": {
+     "commit": 0,
+     "wait": 0,
+     "fail": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane \" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in a transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>BEGIN</pre><p class=\"sq-stc-r\"><b>Done</b> BEGIN</p></div></div><div class=\"sq-lane cur\" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in a transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>BEGIN</pre><p class=\"sq-stc-r\"><b>Done</b> BEGIN</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>accounts: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"accounts: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">owner</span><span role=\"columnheader\">balance</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "note": "B begins.",
+    "lines": [
+     2
+    ],
+    "label": "B: BEGIN",
+    "c": {
+     "commit": 0,
+     "wait": 0,
+     "fail": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane cur\" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in tx 101</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE accounts SET balance = balance - 10 WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in a transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>BEGIN</pre><p class=\"sq-stc-r\"><b>Done</b> BEGIN</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>accounts: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"accounts: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">owner</span><span role=\"columnheader\">balance</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · open</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"mv2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">90</span><span role=\"cell\" class=\" \">tx 101 · open</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div>\n    </div></div></div></div></div></div>",
+    "note": "A takes 10 from Ada: A now holds row 1.",
+    "lines": [
+     3
+    ],
+    "label": "A: UPDATE accounts SET balance = balance - ",
+    "c": {
+     "commit": 0,
+     "wait": 0,
+     "fail": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane \" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in tx 101</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE accounts SET balance = balance - 10 WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div></div><div class=\"sq-lane cur\" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in tx 102</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE accounts SET balance = balance - 20 WHERE id = 2</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>accounts: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"accounts: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">owner</span><span role=\"columnheader\">balance</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · open</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 102 · open</span></div><div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">90</span><span role=\"cell\" class=\" \">tx 101 · open</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"mv3\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">80</span><span role=\"cell\" class=\" \">tx 102 · open</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div>\n    </div></div></div></div></div></div>",
+    "note": "B takes 20 from Bo: B now holds row 2.",
+    "lines": [
+     4
+    ],
+    "label": "B: UPDATE accounts SET balance = balance - ",
+    "c": {
+     "commit": 0,
+     "wait": 0,
+     "fail": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane wait\" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\"><b>waiting</b> for tx 102</p><div class=\"sq-stc \" data-k=\"stmt\"><pre>UPDATE accounts SET balance = balance + 10 WHERE id = 2</pre><p class=\"sq-stc-r\">waiting for tx 102</p></div></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in tx 102</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE accounts SET balance = balance - 20 WHERE id = 2</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>accounts: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"accounts: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">owner</span><span role=\"columnheader\">balance</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · open</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 102 · open</span></div><div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">90</span><span role=\"cell\" class=\" \">tx 101 · open</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div><div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv3\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">80</span><span role=\"cell\" class=\" \">tx 102 · open</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div>\n    </div></div></div></div></div></div>",
+    "note": "A wants to pay Bo, but row 2 is B&#39;s. A <b>waits</b> for B.",
+    "lines": [
+     5
+    ],
+    "label": "A: UPDATE accounts SET balance = balance + ",
+    "c": {
+     "commit": 0,
+     "wait": 1,
+     "fail": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane \" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in tx 101</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE accounts SET balance = balance + 10 WHERE id = 2</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div></div><div class=\"sq-lane bad\" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\"><b>failed</b>: only ROLLBACK is accepted</p><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>UPDATE accounts SET balance = balance + 20 WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Rejected</b> deadlock detected</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>accounts: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"accounts: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">owner</span><span role=\"columnheader\">balance</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · open</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · open</span></div><div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">90</span><span role=\"cell\" class=\" \">tx 101 · open</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"mv3\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">80</span><span role=\"cell\" class=\" \">tx 102 · rolled back</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"mv4\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">110</span><span role=\"cell\" class=\" \">tx 101 · open</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div>\n    </div></div></div></div></div></div>",
+    "note": "B wants to pay Ada, but row 1 is A&#39;s. B would wait for A, who waits for B: a cycle. PostgreSQL cancels B with <b>deadlock detected</b>. B&#39;s locks are released, so A wakes up and finishes its update.",
+    "lines": [
+     6
+    ],
+    "label": "B: UPDATE accounts SET balance = balance + ",
+    "c": {
+     "commit": 0,
+     "wait": 1,
+     "fail": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane \" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span><small>READ COMMITTED</small></p><p class=\"sq-lane-s\">in tx 101</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE accounts SET balance = balance + 10 WHERE id = 2</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div></div><div class=\"sq-lane cur\" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>ROLLBACK</pre><p class=\"sq-stc-r\"><b>Done</b> ROLLBACK</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>accounts: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"accounts: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">owner</span><span role=\"columnheader\">balance</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · open</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · open</span></div><div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">90</span><span role=\"cell\" class=\" \">tx 101 · open</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div><div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv3\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">80</span><span role=\"cell\" class=\" \">tx 102 · rolled back</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div><div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv4\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">110</span><span role=\"cell\" class=\" \">tx 101 · open</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div>\n    </div></div></div></div></div></div>",
+    "note": "B rolls back. Its app should retry the transfer.",
+    "lines": [
+     7
+    ],
+    "label": "B: ROLLBACK",
+    "c": {
+     "commit": 0,
+     "wait": 1,
+     "fail": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-lanes\"><div class=\"sq-lane cur\" data-k=\"laneA\"><p class=\"sq-lane-h\"><span>Session A</span></p><p class=\"sq-lane-s\">no open transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>COMMIT</pre><p class=\"sq-stc-r\"><b>Done</b> COMMIT</p></div></div><div class=\"sq-lane \" data-k=\"laneB\"><p class=\"sq-lane-h\"><span>Session B</span></p><p class=\"sq-lane-s\">no open transaction</p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>ROLLBACK</pre><p class=\"sq-stc-r\"><b>Done</b> ROLLBACK</p></div></div><div class=\"sq-lane-m\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>accounts: every version</span><small>shared by both sessions</small></p>\n    <div class=\"sq-t-g\" style=\"--n:5\" role=\"table\" aria-label=\"accounts: every version\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">owner</span><span role=\"columnheader\">balance</span><span role=\"columnheader\">made by</span><span role=\"columnheader\">ended by</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"mv0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · committed</span><em class=\"sq-tag bad\">old version</em></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"mv1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">100</span><span role=\"cell\" class=\" \">setup · committed</span><span role=\"cell\" class=\" \">tx 101 · committed</span><em class=\"sq-tag bad\">old version</em></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"mv2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ada</span><span role=\"cell\" class=\" \">90</span><span role=\"cell\" class=\" \">tx 101 · committed</span><span role=\"cell\" class=\" \">—</span></div><div class=\"sq-t-r dim\" role=\"row\" data-k=\"mv3\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">80</span><span role=\"cell\" class=\" \">tx 102 · rolled back</span><span role=\"cell\" class=\" \">—</span><em class=\"sq-tag bad\">not committed</em></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"mv4\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">110</span><span role=\"cell\" class=\" \">tx 101 · committed</span><span role=\"cell\" class=\" \">—</span></div>\n    </div></div></div></div></div></div>",
+    "note": "A commits: Ada 90, Bo 110. Had both sessions locked the lower id first, B would simply have waited.",
+    "lines": [
+     8
+    ],
+    "label": "A: COMMIT",
+    "c": {
+     "commit": 1,
+     "wait": 1,
+     "fail": 1
+    },
+    "side": "<p class=\"sq-ord-n\">Checked: replaying the committed transactions one after another on real PostgreSQL gives exactly this final table.</p>"
+   }
+  ],
+  "counters": [
+   [
+    "commit",
+    "Transactions committed"
+   ],
+   [
+    "wait",
+    "Times a session waited"
+   ],
+   [
+    "fail",
+    "Statements that failed"
+   ]
+  ],
+  "sideTitle": "What the sessions did"
+ }
+}

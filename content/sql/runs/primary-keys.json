@@ -1,0 +1,127 @@
+{
+ "key": "9b01b73558ab5225",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><p class=\"sq-none\">No tables yet.</p></div></div></div>",
+    "note": "The database starts empty.",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE TABLE members (\n  member_id  integer PRIMARY KEY,\n  name       text NOT NULL,\n  city       text\n)</pre><p class=\"sq-stc-r\"><b>Done</b> create table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>members</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"members\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>member_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">city</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "<code>CREATE TABLE</code> makes an empty table. <code>member_id integer PRIMARY KEY</code> tells PostgreSQL: every row needs a member_id, and no two rows may share one.",
+    "lines": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "label": "CREATE TABLE members (",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO members VALUES (1, &#39;Ines&#39;, &#39;Porto&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>members</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"members\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>member_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">city</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"members:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Porto</span></div>\n    </div></div></div></div></div>",
+    "note": "The first member arrives with key 1. The table was empty, so the key is free.",
+    "lines": [
+     6
+    ],
+    "label": "INSERT INTO members VALUES (1, 'Ines', 'Port",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO members VALUES (2, &#39;Ines&#39;, &#39;Lyon&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>members</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"members\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>member_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">city</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"members:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Porto</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"members:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Lyon</span></div>\n    </div></div></div></div></div>",
+    "note": "Another Ines, also from somewhere else. The name repeats, and that is fine: only <code>member_id</code> must be unique, and 2 is free.",
+    "lines": [
+     7
+    ],
+    "label": "INSERT INTO members VALUES (2, 'Ines', 'Lyon",
+    "c": {
+     "ok": 3,
+     "bad": 0,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>INSERT INTO members VALUES (2, &#39;Tomas&#39;, &#39;Brno&#39;)</pre><p class=\"sq-stc-r\"><b>Rejected</b> duplicate key value violates unique constraint &quot;members_pkey&quot;</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>members</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"members\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>member_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">city</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"members:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Porto</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"members:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Lyon</span></div><div class=\"sq-t-r ghost\" role=\"row\" data-k=\"ghost:members\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Tomas</span><span role=\"cell\" class=\" \">Brno</span><em class=\"sq-tag bad\">duplicate key</em></div>\n    </div></div></div></div></div>",
+    "note": "A different person tries to take key 2. PostgreSQL checks the key&#39;s index, finds 2 already there, and refuses the whole row.",
+    "why": "If two rows shared key 2, `WHERE member_id = 2` would no longer mean one person.",
+    "lines": [
+     8
+    ],
+    "label": "INSERT INTO members VALUES (2, 'Tomas', 'Brn",
+    "c": {
+     "ok": 3,
+     "bad": 1,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>INSERT INTO members (name, city) VALUES (&#39;Kofi&#39;, &#39;Accra&#39;)</pre><p class=\"sq-stc-r\"><b>Rejected</b> null value in column &quot;member_id&quot; of relation &quot;members&quot; violates not-null constraint</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>members</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"members\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>member_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">city</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"members:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Porto</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"members:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Lyon</span></div><div class=\"sq-t-r ghost\" role=\"row\" data-k=\"ghost:members\"><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">Kofi</span><span role=\"cell\" class=\" \">Accra</span><em class=\"sq-tag bad\">missing a required value</em></div>\n    </div></div></div></div></div>",
+    "note": "This row leaves out <code>member_id</code>. A primary key can never be NULL, so it is refused too.",
+    "lines": [
+     9
+    ],
+    "label": "INSERT INTO members (name, city) VALUES ('Ko",
+    "c": {
+     "ok": 3,
+     "bad": 2,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>UPDATE members SET city = &#39;Lisbon&#39; WHERE member_id = 1</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>members</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"members\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>member_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">city</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"members:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Porto</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"members:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Lyon</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     10
+    ],
+    "label": "UPDATE members SET city = 'Lisbon' WHERE mem",
+    "note": "To change exactly one member, name them by their key. <code>WHERE member_id = 1</code> can only ever match one row.",
+    "c": {
+     "ok": 3,
+     "bad": 2,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE members SET city = &#39;Lisbon&#39; WHERE member_id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>members</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"members\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>member_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">city</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"members:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" chg\">Lisbon</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"members:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">Lyon</span></div>\n    </div></div></div></div></div>",
+    "note": "Only the first Ines moves to Lisbon. The second Ines, with key 2, is untouched.",
+    "lines": [
+     10
+    ],
+    "label": "UPDATE members SET city = 'Lisbon' WHERE mem",
+    "c": {
+     "ok": 4,
+     "bad": 2,
+     "rows": 3
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

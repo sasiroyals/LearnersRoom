@@ -1,0 +1,79 @@
+{
+ "key": "f6899f5f6d593815",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>runners</span><small>7 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"runners\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>bib</span><span role=\"columnheader\">name</span><span role=\"columnheader\">club</span><span role=\"columnheader\">minutes</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:7\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">Asha</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\" \">41.20</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:12\"><span role=\"cell\" class=\" \">12</span><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">Fell</span><span role=\"cell\" class=\" \">38.75</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Cyd</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:21\"><span role=\"cell\" class=\" \">21</span><span role=\"cell\" class=\" \">Dag</span><span role=\"cell\" class=\" \">Wyn</span><span role=\"cell\" class=\" \">44.10</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:9\"><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" \">Esi</span><span role=\"cell\" class=\" \">Fell</span><span role=\"cell\" class=\" \">38.75</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:15\"><span role=\"cell\" class=\" \">15</span><span role=\"cell\" class=\" \">Finn</span><span role=\"cell\" class=\" \">Wyn</span><span role=\"cell\" class=\" \">40.05</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Gaia</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\" \">39.90</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">bib</span><span role=\"columnheader\">name</span><span role=\"columnheader\">club</span><span role=\"columnheader\">minutes</span></div>\n      <div class=\"sq-t-r none\"><span>nothing yet</span></div>\n    </div></div></div></div>",
+    "lines": [
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "note": "<b>FROM runners</b>: PostgreSQL starts from every row of the table, 7 of them, in the order they sit on disk.",
+    "c": {
+     "read": 7,
+     "kept": 0,
+     "out": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>runners</span><small>7 rows, in storage order</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"runners\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>bib</span><span role=\"columnheader\">name</span><span role=\"columnheader\">club</span><span role=\"columnheader\">minutes</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>SELECT</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">name</span><span role=\"columnheader\">club</span><span role=\"columnheader\">minutes</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:7\"><span role=\"cell\" class=\" \">Asha</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\" \">41.20</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:12\"><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">Fell</span><span role=\"cell\" class=\" \">38.75</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">Cyd</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:21\"><span role=\"cell\" class=\" \">Dag</span><span role=\"cell\" class=\" \">Wyn</span><span role=\"cell\" class=\" \">44.10</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:9\"><span role=\"cell\" class=\" \">Esi</span><span role=\"cell\" class=\" \">Fell</span><span role=\"cell\" class=\" \">38.75</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:15\"><span role=\"cell\" class=\" \">Finn</span><span role=\"cell\" class=\" \">Wyn</span><span role=\"cell\" class=\" \">40.05</span></div><div class=\"sq-t-r upd\" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">Gaia</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\" \">39.90</span></div>\n    </div></div></div></div>",
+    "lines": [
+     1,
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"on\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "SELECT name, club, minutes",
+    "c": {
+     "read": 7,
+     "kept": 7,
+     "out": 0
+    },
+    "note": "<b>SELECT name, club, minutes</b>: only now does PostgreSQL work out the columns you asked for, for the 7 rows that are left."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">name</span><span role=\"columnheader\">club</span><span role=\"columnheader\">minutes</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:12\"><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">Fell</span><span role=\"cell\" class=\" \">38.75</span><em class=\"sq-tag \">name Bo, minutes 38.75</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:9\"><span role=\"cell\" class=\" \">Esi</span><span role=\"cell\" class=\" \">Fell</span><span role=\"cell\" class=\" \">38.75</span><em class=\"sq-tag \">name Esi, minutes 38.75</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">Gaia</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\" \">39.90</span><em class=\"sq-tag \">name Gaia, minutes 39.90</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:15\"><span role=\"cell\" class=\" \">Finn</span><span role=\"cell\" class=\" \">Wyn</span><span role=\"cell\" class=\" \">40.05</span><em class=\"sq-tag \">name Finn, minutes 40.05</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:7\"><span role=\"cell\" class=\" \">Asha</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\" \">41.20</span><em class=\"sq-tag \">name Asha, minutes 41.20</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:21\"><span role=\"cell\" class=\" \">Dag</span><span role=\"cell\" class=\" \">Wyn</span><span role=\"cell\" class=\" \">44.10</span><em class=\"sq-tag \">name Dag, minutes 44.10</em></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">Cyd</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\"null \">NULL</span><em class=\"sq-tag \">name Cyd, minutes NULL</em></div>\n    </div></div></div></div>",
+    "lines": [
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">SELECT</li><li class=\"on\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "ORDER BY minutes ASC NULLS LAST, name",
+    "c": {
+     "read": 7,
+     "kept": 7,
+     "out": 7
+    },
+    "note": "<b>ORDER BY minutes ASC NULLS LAST, name</b>: rows slide into order, fastest first. Bo and Esi tie on 38.75, so name breaks the tie, and Cyd, with no time, goes last."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>7 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">name</span><span role=\"columnheader\">club</span><span role=\"columnheader\">minutes</span></div>\n      <div class=\"sq-t-r done\" role=\"row\" data-k=\"r:12\"><span role=\"cell\" class=\" \">Bo</span><span role=\"cell\" class=\" \">Fell</span><span role=\"cell\" class=\" \">38.75</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:9\"><span role=\"cell\" class=\" \">Esi</span><span role=\"cell\" class=\" \">Fell</span><span role=\"cell\" class=\" \">38.75</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:4\"><span role=\"cell\" class=\" \">Gaia</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\" \">39.90</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:15\"><span role=\"cell\" class=\" \">Finn</span><span role=\"cell\" class=\" \">Wyn</span><span role=\"cell\" class=\" \">40.05</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:7\"><span role=\"cell\" class=\" \">Asha</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\" \">41.20</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:21\"><span role=\"cell\" class=\" \">Dag</span><span role=\"cell\" class=\" \">Wyn</span><span role=\"cell\" class=\" \">44.10</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"r:3\"><span role=\"cell\" class=\" \">Cyd</span><span role=\"cell\" class=\" \">Harbour</span><span role=\"cell\" class=\"null \">NULL</span></div>\n    </div></div></div></div>",
+    "lines": [],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "read": 7,
+     "kept": 7,
+     "out": 7
+    },
+    "note": "That is the answer PostgreSQL returns: 7 rows."
+   }
+  ],
+  "counters": [
+   [
+    "read",
+    "Rows read from the table"
+   ],
+   [
+    "kept",
+    "Rows that passed WHERE"
+   ],
+   [
+    "out",
+    "Rows in the result"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

@@ -172,6 +172,7 @@
 /* ---------- lessons: the stage ---------- */
 .sq-badge{display:inline-flex;align-items:center;gap:6px;font:500 12px var(--f-mono);padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--ink-2)}
 .sq-badge i{width:7px;height:7px;border-radius:50%;background:var(--good)}
+.sq-badge.rec i{background:none;box-shadow:inset 0 0 0 1.5px var(--good)}
 .sq-badge.model{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
 .sq-form{display:grid;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
 .sq-form label{display:grid;gap:6px;font-size:13.5px;color:var(--ink-2)}

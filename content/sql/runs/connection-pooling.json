@@ -1,0 +1,99 @@
+{
+ "key": "7bc2dc1e7f47a644",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pool\" data-k=\"pool\"><p class=\"sq-pool-h\">no pool: every client opens its own connection (server limit 5) · tick 1</p>\n          <div class=\"sq-pool-g\" style=\"--w:1\"><div class=\"sq-pool-r\" data-k=\"cl0\"><span>client 1</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl1\"><span>client 2</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl2\"><span>client 3</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl3\"><span>client 4</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl4\"><span>client 5</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl5\"><span>client 6</span><span class=\"cells\"><i class=\"refused\" title=\"refused\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl6\"><span>client 7</span><span class=\"cells\"><i class=\"refused\" title=\"refused\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl7\"><span>client 8</span><span class=\"cells\"><i class=\"refused\" title=\"refused\"></i></span></div></div>\n          <p class=\"sq-pool-k\"><i class=\"open\"></i> opening a connection (3 ticks) <i class=\"run\"></i> query (1 tick) <i class=\"wait\"></i> waiting <i class=\"refused\"></i> refused</p></div></div></div>",
+    "lines": [],
+    "label": "no pool: tick 1",
+    "c": {
+     "opened": 5,
+     "refused": 3,
+     "ticks": 1
+    },
+    "note": "5 connections open at once; each one spends 3 ticks just connecting before a 1-tick query."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pool\" data-k=\"pool\"><p class=\"sq-pool-h\">no pool: every client opens its own connection (server limit 5) · tick 2</p>\n          <div class=\"sq-pool-g\" style=\"--w:2\"><div class=\"sq-pool-r\" data-k=\"cl0\"><span>client 1</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl1\"><span>client 2</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl2\"><span>client 3</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl3\"><span>client 4</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl4\"><span>client 5</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl5\"><span>client 6</span><span class=\"cells\"><i class=\"refused\" title=\"refused\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl6\"><span>client 7</span><span class=\"cells\"><i class=\"refused\" title=\"refused\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl7\"><span>client 8</span><span class=\"cells\"><i class=\"refused\" title=\"refused\"></i></span></div></div>\n          <p class=\"sq-pool-k\"><i class=\"open\"></i> opening a connection (3 ticks) <i class=\"run\"></i> query (1 tick) <i class=\"wait\"></i> waiting <i class=\"refused\"></i> refused</p></div></div></div>",
+    "lines": [],
+    "label": "no pool: tick 2",
+    "c": {
+     "opened": 5,
+     "refused": 3,
+     "ticks": 2
+    },
+    "note": "5 connections open at once; each one spends 3 ticks just connecting before a 1-tick query."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pool\" data-k=\"pool\"><p class=\"sq-pool-h\">no pool: every client opens its own connection (server limit 5) · tick 4</p>\n          <div class=\"sq-pool-g\" style=\"--w:4\"><div class=\"sq-pool-r\" data-k=\"cl0\"><span>client 1</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl1\"><span>client 2</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl2\"><span>client 3</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl3\"><span>client 4</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl4\"><span>client 5</span><span class=\"cells\"><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"open\" title=\"opening a connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl5\"><span>client 6</span><span class=\"cells\"><i class=\"refused\" title=\"refused\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl6\"><span>client 7</span><span class=\"cells\"><i class=\"refused\" title=\"refused\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl7\"><span>client 8</span><span class=\"cells\"><i class=\"refused\" title=\"refused\"></i></span></div></div>\n          <p class=\"sq-pool-k\"><i class=\"open\"></i> opening a connection (3 ticks) <i class=\"run\"></i> query (1 tick) <i class=\"wait\"></i> waiting <i class=\"refused\"></i> refused</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>each client gets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"each client gets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">name</span><span role=\"columnheader\">price</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"ans0\"><span role=\"cell\" class=\" \">toaster</span><span role=\"cell\" class=\" \">45</span></div>\n    </div></div></div></div>",
+    "lines": [],
+    "label": "no pool: tick 4",
+    "c": {
+     "opened": 5,
+     "refused": 3,
+     "ticks": 4
+    },
+    "note": "Without a pool, 5 connections were opened and <b>3 clients refused</b> (PostgreSQL says <code>sorry, too many clients already</code>). The last client finished at tick 4."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pool\" data-k=\"pool\"><p class=\"sq-pool-h\">with a pool of 3 open connections · tick 1</p>\n          <div class=\"sq-pool-g\" style=\"--w:1\"><div class=\"sq-pool-r\" data-k=\"cl0\"><span>client 1</span><span class=\"cells\"><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl1\"><span>client 2</span><span class=\"cells\"><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl2\"><span>client 3</span><span class=\"cells\"><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl3\"><span>client 4</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl4\"><span>client 5</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl5\"><span>client 6</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl6\"><span>client 7</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl7\"><span>client 8</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i></span></div></div>\n          <p class=\"sq-pool-k\"><i class=\"open\"></i> opening a connection (3 ticks) <i class=\"run\"></i> query (1 tick) <i class=\"wait\"></i> waiting <i class=\"refused\"></i> refused</p></div></div></div>",
+    "lines": [],
+    "label": "pool: tick 1",
+    "c": {
+     "opened": 3,
+     "refused": 0,
+     "ticks": 1
+    },
+    "note": "Tick 1: 3 of 3 pooled connections busy, 3 clients done; the others wait their turn."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pool\" data-k=\"pool\"><p class=\"sq-pool-h\">with a pool of 3 open connections · tick 2</p>\n          <div class=\"sq-pool-g\" style=\"--w:2\"><div class=\"sq-pool-r\" data-k=\"cl0\"><span>client 1</span><span class=\"cells\"><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl1\"><span>client 2</span><span class=\"cells\"><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl2\"><span>client 3</span><span class=\"cells\"><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl3\"><span>client 4</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl4\"><span>client 5</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl5\"><span>client 6</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl6\"><span>client 7</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"wait\" title=\"waiting for a free connection\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl7\"><span>client 8</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"wait\" title=\"waiting for a free connection\"></i></span></div></div>\n          <p class=\"sq-pool-k\"><i class=\"open\"></i> opening a connection (3 ticks) <i class=\"run\"></i> query (1 tick) <i class=\"wait\"></i> waiting <i class=\"refused\"></i> refused</p></div></div></div>",
+    "lines": [],
+    "label": "pool: tick 2",
+    "c": {
+     "opened": 3,
+     "refused": 0,
+     "ticks": 2
+    },
+    "note": "Tick 2: 3 of 3 pooled connections busy, 6 clients done; the others wait their turn."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pool\" data-k=\"pool\"><p class=\"sq-pool-h\">with a pool of 3 open connections · tick 3</p>\n          <div class=\"sq-pool-g\" style=\"--w:3\"><div class=\"sq-pool-r\" data-k=\"cl0\"><span>client 1</span><span class=\"cells\"><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl1\"><span>client 2</span><span class=\"cells\"><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl2\"><span>client 3</span><span class=\"cells\"><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl3\"><span>client 4</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl4\"><span>client 5</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl5\"><span>client 6</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl6\"><span>client 7</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div><div class=\"sq-pool-r\" data-k=\"cl7\"><span>client 8</span><span class=\"cells\"><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"wait\" title=\"waiting for a free connection\"></i><i class=\"run\" title=\"running the query\"></i></span></div></div>\n          <p class=\"sq-pool-k\"><i class=\"open\"></i> opening a connection (3 ticks) <i class=\"run\"></i> query (1 tick) <i class=\"wait\"></i> waiting <i class=\"refused\"></i> refused</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>each client gets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"each client gets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">name</span><span role=\"columnheader\">price</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"ans0\"><span role=\"cell\" class=\" \">toaster</span><span role=\"cell\" class=\" \">45</span></div>\n    </div></div></div></div>",
+    "lines": [],
+    "label": "pool: tick 3",
+    "c": {
+     "opened": 3,
+     "refused": 0,
+     "ticks": 3
+    },
+    "note": "With the pool, all 8 clients are served in <b>3 ticks</b> using only 3 connections, opened once. Clients queue for a moment instead of paying to connect."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:no pool\"><span class=\"l\">no pool</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">4 ticks</span></div><div class=\"sq-vbar win\" data-k=\"bar:pool\"><span class=\"l\">pool</span><span class=\"t\"><i style=\"width:75.0%\"></i></span><span class=\"v tnum\">3 ticks</span></div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>each client gets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"each client gets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">name</span><span role=\"columnheader\">price</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"ans0\"><span role=\"cell\" class=\" \">toaster</span><span role=\"cell\" class=\" \">45</span></div>\n    </div></div></div></div>",
+    "lines": [],
+    "label": "compare",
+    "c": {
+     "opened": 3,
+     "refused": 0,
+     "ticks": 3
+    },
+    "note": "Same 8 clients, same query. The pool finishes in 3 ticks with 3 connections; without it, 4 ticks, 5 connections opened and 3 refused."
+   }
+  ],
+  "counters": [
+   [
+    "opened",
+    "Connections opened"
+   ],
+   [
+    "refused",
+    "Clients refused"
+   ],
+   [
+    "ticks",
+    "Ticks so far"
+   ]
+  ],
+  "sideTitle": "Teaching model: model ticks, not milliseconds"
+ }
+}

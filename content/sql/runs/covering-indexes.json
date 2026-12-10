@@ -1,0 +1,77 @@
+{
+ "key": "b1b23fb32f232ec2",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE INDEX products_sku ON products (sku); VACUUM ANALYZE products;</pre><p class=\"sq-stc-r\"><b>Done</b> ran</p></div></div></div>",
+    "lines": [],
+    "label": "index on sku",
+    "c": {
+     "pages": 0,
+     "cost": 0,
+     "rows": 0
+    },
+    "note": "We build a plain B-tree index on <code>sku</code>. VACUUM then marks the table pages as visible to everyone."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Bitmap Heap Scan</b> on products</p>\n      <p class=\"m tnum\">61 rows (estimated 41) · 42 pages · cost 56.96</p><div class=\"kids\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Bitmap Index Scan</b> using products_sku</p>\n      <p class=\"m tnum\">61 rows (estimated 41) · 3 pages · cost 4.69</p></div></div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar win\" data-k=\"bar:index on sku\"><span class=\"l\">index on sku</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">42 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "index on sku: plan",
+    "c": {
+     "pages": 42,
+     "cost": 56.96,
+     "rows": 61
+    },
+    "note": "An index on <code>sku</code> finds the 61 rows quickly, but <code>name</code> lives only in the table. The rows were added in a shuffled order, so they sit on many different table pages, and PostgreSQL must read each one."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>DROP INDEX products_sku; CREATE INDEX products_sku_cov ON products (sku) INCLUDE (name); VACUUM ANALYZE products;</pre><p class=\"sq-stc-r\"><b>Done</b> ran</p></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:index on sku\"><span class=\"l\">index on sku</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">42 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "sku INCLUDE name",
+    "c": {
+     "pages": 42,
+     "cost": 56.96,
+     "rows": 61
+    },
+    "note": "We swap it for an index on <code>sku</code> that also carries <code>name</code> in its leaves (<code>INCLUDE (name)</code>)."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Index Only Scan</b> on products using products_sku_cov</p>\n      <p class=\"m tnum\">61 rows (estimated 41) · 4 pages · cost 5.1</p></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:index on sku\"><span class=\"l\">index on sku</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">42 pages</span></div><div class=\"sq-vbar win\" data-k=\"bar:sku INCLUDE name\"><span class=\"l\">sku INCLUDE name</span><span class=\"t\"><i style=\"width:9.5%\"></i></span><span class=\"v tnum\">4 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "sku INCLUDE name: plan",
+    "c": {
+     "pages": 4,
+     "cost": 5.1,
+     "rows": 61
+    },
+    "note": "Now the index leaves hold <code>name</code> too. PostgreSQL answers with an <b>Index Only Scan</b> and never touches the table&#39;s pages."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>every run, side by side</span></p>\n    <div class=\"sq-t-g\" style=\"--n:6\" role=\"table\" aria-label=\"every run, side by side\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">condition</span><span role=\"columnheader\">plan</span><span role=\"columnheader\">pages read</span><span role=\"columnheader\">est. cost</span><span role=\"columnheader\">rows</span><span role=\"columnheader\">time this run</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:index on sku\"><span role=\"cell\" class=\" \">index on sku</span><span role=\"cell\" class=\" \">Bitmap Heap Scan → Bitmap Index Scan</span><span role=\"cell\" class=\" \">42</span><span role=\"cell\" class=\" \">56.96</span><span role=\"cell\" class=\" \">61</span><span role=\"cell\" class=\" \">0.300 ms</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:sku INCLUDE name\"><span role=\"cell\" class=\" \">sku INCLUDE name</span><span role=\"cell\" class=\" \">Index Only Scan</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">5.1</span><span role=\"cell\" class=\" \">61</span><span role=\"cell\" class=\" \">0.200 ms</span></div>\n    </div></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:index on sku\"><span class=\"l\">index on sku</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">42 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:sku INCLUDE name\"><span class=\"l\">sku INCLUDE name</span><span class=\"t\"><i style=\"width:9.5%\"></i></span><span class=\"v tnum\">4 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "compare",
+    "c": {
+     "pages": 4,
+     "cost": 5.1,
+     "rows": 61
+    },
+    "note": "Same 61 rows. The covering index skips the table entirely, so it reads only index pages."
+   }
+  ],
+  "counters": [
+   [
+    "pages",
+    "Pages read"
+   ],
+   [
+    "cost",
+    "Estimated cost"
+   ],
+   [
+    "rows",
+    "Rows returned"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

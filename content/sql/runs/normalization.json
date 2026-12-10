@@ -1,0 +1,161 @@
+{
+ "key": "b158f8d4efa79331",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders_flat</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"orders_flat\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\">customer</span><span role=\"columnheader\">customer_email</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div></div></div></div>",
+    "note": "One table holds everything. Ines&#39;s email is typed out on three rows: the same fact, stored three times.",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>UPDATE orders_flat SET customer_email = &#39;ines@mail.test&#39; WHERE order_id = 1</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>orders_flat</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"orders_flat\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\">customer</span><span role=\"columnheader\">customer_email</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"orders_flat:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     1
+    ],
+    "label": "UPDATE orders_flat SET customer_email = 'ine",
+    "note": "Ines changes her email. The update only names order 1, so only that copy is lit.",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE orders_flat SET customer_email = &#39;ines@mail.test&#39; WHERE order_id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders_flat</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"orders_flat\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\">customer</span><span role=\"columnheader\">customer_email</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"orders_flat:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" chg\">ines@mail.test</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div></div></div></div>",
+    "note": "Order 1 now says <code>ines@mail.test</code>, but orders 3 and 4 still say <code>ines@post.test</code>. The table disagrees with itself: an <b>update anomaly</b>.",
+    "lines": [
+     1
+    ],
+    "label": "UPDATE orders_flat SET customer_email = 'ine",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT DISTINCT customer, customer_email FROM orders_flat ORDER BY customer</pre><p class=\"sq-stc-r\"><b>Done</b> 3 rows returned</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders_flat</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"orders_flat\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\">customer</span><span role=\"columnheader\">customer_email</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@mail.test</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>result</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">customer</span><span role=\"columnheader\">customer_email</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"res1:0\"><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res1:1\"><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res1:2\"><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span></div>\n    </div></div></div></div></div>",
+    "note": "Asking for Ines&#39;s email now gives two different answers. Nothing in the data says which one is true.",
+    "lines": [
+     2
+    ],
+    "label": "SELECT DISTINCT customer, customer_email FRO",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE TABLE customers (customer_id serial PRIMARY KEY, name text UNIQUE NOT NULL, email text NOT NULL)</pre><p class=\"sq-stc-r\"><b>Done</b> create table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders_flat</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"orders_flat\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\">customer</span><span role=\"columnheader\">customer_email</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@mail.test</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>customers</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"customers\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>customer_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "The fix: customers get their own table, with one row per customer.",
+    "lines": [
+     3
+    ],
+    "label": "CREATE TABLE customers (customer_id serial P",
+    "c": {
+     "ok": 3,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO customers (name, email) SELECT DISTINCT ON (customer) customer, customer_email FROM orders_flat ORDER BY customer, order_id DESC</pre><p class=\"sq-stc-r\"><b>Done</b> 2 rows inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders_flat</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"orders_flat\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\">customer</span><span role=\"columnheader\">customer_email</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@mail.test</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>customers</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"customers\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>customer_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"customers:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"customers:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span></div>\n    </div></div></div></div></div>",
+    "note": "Each customer is copied in once, keeping the newest email.",
+    "lines": [
+     4
+    ],
+    "label": "INSERT INTO customers (name, email) SELECT D",
+    "c": {
+     "ok": 4,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE TABLE orders (order_id integer PRIMARY KEY, customer_id integer NOT NULL REFERENCES customers, item text NOT NULL)</pre><p class=\"sq-stc-r\"><b>Done</b> create table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders_flat</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"orders_flat\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\">customer</span><span role=\"columnheader\">customer_email</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@mail.test</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>customers</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"customers\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>customer_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"customers:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"customers:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>customer_id</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "Orders get their own table too, holding a <code>customer_id</code> instead of the customer&#39;s name and email.",
+    "lines": [
+     5
+    ],
+    "label": "CREATE TABLE orders (order_id integer PRIMAR",
+    "c": {
+     "ok": 5,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO orders SELECT f.order_id, c.customer_id, f.item FROM orders_flat f JOIN customers c ON c.name = f.customer</pre><p class=\"sq-stc-r\"><b>Done</b> 4 rows inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders_flat</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"orders_flat\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\">customer</span><span role=\"columnheader\">customer_email</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@mail.test</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders_flat:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>customers</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"customers\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>customer_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"customers:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"customers:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>customer_id</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"orders:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;orders:1&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:2&quot;,&quot;to&quot;:&quot;customers:2&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:3&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:4&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1}]\"></template></div>",
+    "note": "Each order now points at its customer. The lines show the links.",
+    "lines": [
+     6
+    ],
+    "label": "INSERT INTO orders SELECT f.order_id, c.cust",
+    "c": {
+     "ok": 6,
+     "bad": 0,
+     "rows": 7
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>DROP TABLE orders_flat</pre><p class=\"sq-stc-r\"><b>Done</b> drop table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>customers</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"customers\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>customer_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"customers:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"customers:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>customer_id</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;orders:1&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:2&quot;,&quot;to&quot;:&quot;customers:2&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:3&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:4&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1}]\"></template></div>",
+    "note": "The old flat table is no longer needed.",
+    "lines": [
+     7
+    ],
+    "label": "DROP TABLE orders_flat",
+    "c": {
+     "ok": 7,
+     "bad": 0,
+     "rows": 7
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc \" data-k=\"stmt\"><pre>UPDATE customers SET email = &#39;ines@mail.test&#39; WHERE name = &#39;Ines&#39;</pre></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>customers</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"customers\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>customer_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"customers:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" \">ines@post.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"customers:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>customer_id</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;orders:1&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:2&quot;,&quot;to&quot;:&quot;customers:2&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:3&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:4&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1}]\"></template></div>",
+    "lines": [
+     8
+    ],
+    "label": "UPDATE customers SET email = 'ines@mail.test",
+    "note": "Changing Ines&#39;s email again now touches exactly one row.",
+    "c": {
+     "ok": 7,
+     "bad": 0,
+     "rows": 7
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE customers SET email = &#39;ines@mail.test&#39; WHERE name = &#39;Ines&#39;</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row updated</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>customers</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"customers\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>customer_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">email</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"customers:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Ines</span><span role=\"cell\" class=\" chg\">ines@mail.test</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"customers:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Ravi</span><span role=\"cell\" class=\" \">ravi@post.test</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>order_id</span><span role=\"columnheader\"><i class=\"sq-k fk\">FK</i>customer_id</span><span role=\"columnheader\">item</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kettle</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">lamp</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">mug</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"orders:4\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">teapot</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;orders:1&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:2&quot;,&quot;to&quot;:&quot;customers:2&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:3&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;orders:4&quot;,&quot;to&quot;:&quot;customers:1&quot;,&quot;col&quot;:1}]\"></template></div>",
+    "note": "One row changed, and all three of Ines&#39;s orders see the new email through the link. No copy can be left behind.",
+    "lines": [
+     8
+    ],
+    "label": "UPDATE customers SET email = 'ines@mail.test",
+    "c": {
+     "ok": 8,
+     "bad": 0,
+     "rows": 8
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

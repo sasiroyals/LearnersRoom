@@ -1,0 +1,66 @@
+{
+ "key": "fbfa760b2d9cf59c",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Bitmap Heap Scan</b> on tasks</p>\n      <p class=\"m tnum\">40 rows (estimated 40) · 28 pages · cost 32.19</p><div class=\"kids\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Bitmap Index Scan</b> using tasks_status</p>\n      <p class=\"m tnum\">40 rows (estimated 40) · 2 pages · cost 4.58</p></div></div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar win\" data-k=\"bar:blocked (1%)\"><span class=\"l\">blocked (1%)</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">28 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "blocked (1%): plan",
+    "c": {
+     "pages": 28,
+     "cost": 32.19,
+     "rows": 40
+    },
+    "note": "<code>blocked</code> is 1% of tasks. PostgreSQL uses the index and reads only the pages that hold those 40 rows."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Bitmap Heap Scan</b> on tasks</p>\n      <p class=\"m tnum\">360 rows (estimated 360) · 28 pages · cost 37.57</p><div class=\"kids\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Bitmap Index Scan</b> using tasks_status</p>\n      <p class=\"m tnum\">360 rows (estimated 360) · 2 pages · cost 6.98</p></div></div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:blocked (1%)\"><span class=\"l\">blocked (1%)</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">28 pages</span></div><div class=\"sq-vbar win\" data-k=\"bar:open (9%)\"><span class=\"l\">open (9%)</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">28 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "open (9%): plan",
+    "c": {
+     "pages": 28,
+     "cost": 37.57,
+     "rows": 360
+    },
+    "note": "<code>open</code> is 9%. Matching rows are on most pages, so the index saves less."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Seq Scan</b> on tasks</p>\n      <p class=\"m tnum\">3600 rows (estimated 3600) · 26 pages · cost 76</p></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:blocked (1%)\"><span class=\"l\">blocked (1%)</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">28 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:open (9%)\"><span class=\"l\">open (9%)</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">28 pages</span></div><div class=\"sq-vbar win\" data-k=\"bar:done (90%)\"><span class=\"l\">done (90%)</span><span class=\"t\"><i style=\"width:92.9%\"></i></span><span class=\"v tnum\">26 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "done (90%): plan",
+    "c": {
+     "pages": 26,
+     "cost": 76,
+     "rows": 3600
+    },
+    "note": "<code>done</code> is 90% of the table. The index would only add work, so PostgreSQL reads the table straight through."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>every run, side by side</span></p>\n    <div class=\"sq-t-g\" style=\"--n:6\" role=\"table\" aria-label=\"every run, side by side\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">condition</span><span role=\"columnheader\">plan</span><span role=\"columnheader\">pages read</span><span role=\"columnheader\">est. cost</span><span role=\"columnheader\">rows</span><span role=\"columnheader\">time this run</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:blocked (1%)\"><span role=\"cell\" class=\" \">blocked (1%)</span><span role=\"cell\" class=\" \">Bitmap Heap Scan → Bitmap Index Scan</span><span role=\"cell\" class=\" \">28</span><span role=\"cell\" class=\" \">32.19</span><span role=\"cell\" class=\" \">40</span><span role=\"cell\" class=\" \">0.200 ms</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:open (9%)\"><span role=\"cell\" class=\" \">open (9%)</span><span role=\"cell\" class=\" \">Bitmap Heap Scan → Bitmap Index Scan</span><span role=\"cell\" class=\" \">28</span><span role=\"cell\" class=\" \">37.57</span><span role=\"cell\" class=\" \">360</span><span role=\"cell\" class=\" \">0.600 ms</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:done (90%)\"><span role=\"cell\" class=\" \">done (90%)</span><span role=\"cell\" class=\" \">Seq Scan</span><span role=\"cell\" class=\" \">26</span><span role=\"cell\" class=\" \">76</span><span role=\"cell\" class=\" \">3600</span><span role=\"cell\" class=\" \">5.70 ms</span></div>\n    </div></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:blocked (1%)\"><span class=\"l\">blocked (1%)</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">28 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:open (9%)\"><span class=\"l\">open (9%)</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">28 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:done (90%)\"><span class=\"l\">done (90%)</span><span class=\"t\"><i style=\"width:92.9%\"></i></span><span class=\"v tnum\">26 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "compare",
+    "c": {
+     "pages": 26,
+     "cost": 76,
+     "rows": 3600
+    },
+    "note": "Same query shape, same index, three plans. The planner chose by how many rows it expected each value to match."
+   }
+  ],
+  "counters": [
+   [
+    "pages",
+    "Pages read"
+   ],
+   [
+    "cost",
+    "Estimated cost"
+   ],
+   [
+    "rows",
+    "Rows returned"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

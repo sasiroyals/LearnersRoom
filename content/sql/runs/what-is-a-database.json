@@ -1,0 +1,88 @@
+{
+ "key": "5dfcd5b31371cb08",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><p class=\"sq-none\">No tables yet.</p></div></div></div>",
+    "note": "An empty PostgreSQL database. Watch it do the three jobs every database does: <b>store</b> data, <b>protect</b> it with rules, and <b>answer</b> questions about it.",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE TABLE lamps (\n  lamp_id  integer PRIMARY KEY,\n  room     text NOT NULL,\n  watts    integer NOT NULL CHECK (watts &gt; 0)\n)</pre><p class=\"sq-stc-r\"><b>Done</b> create table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>lamps</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"lamps\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>lamp_id</span><span role=\"columnheader\">room</span><span role=\"columnheader\">watts</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "<b>Store.</b> First the database is told the shape of the data: a table of lamps, each with an id, a room and its watts, and a rule that watts must be above zero.",
+    "lines": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "label": "CREATE TABLE lamps (",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO lamps VALUES (1, &#39;kitchen&#39;, 9), (2, &#39;hall&#39;, 5), (3, &#39;kitchen&#39;, 12)</pre><p class=\"sq-stc-r\"><b>Done</b> 3 rows inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>lamps</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"lamps\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>lamp_id</span><span role=\"columnheader\">room</span><span role=\"columnheader\">watts</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"lamps:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kitchen</span><span role=\"cell\" class=\" \">9</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"lamps:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">hall</span><span role=\"cell\" class=\" \">5</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"lamps:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">kitchen</span><span role=\"cell\" class=\" \">12</span></div>\n    </div></div></div></div></div>",
+    "note": "Three lamps arrive in one statement. The database checks each against the rules, then stores them.",
+    "lines": [
+     6
+    ],
+    "label": "INSERT INTO lamps VALUES (1, 'kitchen', 9), ",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>INSERT INTO lamps VALUES (4, &#39;study&#39;, -40)</pre><p class=\"sq-stc-r\"><b>Rejected</b> new row for relation &quot;lamps&quot; violates check constraint &quot;lamps_watts_check&quot;</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>lamps</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"lamps\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>lamp_id</span><span role=\"columnheader\">room</span><span role=\"columnheader\">watts</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"lamps:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kitchen</span><span role=\"cell\" class=\" \">9</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"lamps:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">hall</span><span role=\"cell\" class=\" \">5</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"lamps:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">kitchen</span><span role=\"cell\" class=\" \">12</span></div><div class=\"sq-t-r ghost\" role=\"row\" data-k=\"ghost:lamps\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">study</span><span role=\"cell\" class=\" \">-40</span><em class=\"sq-tag bad\">breaks a CHECK rule</em></div>\n    </div></div></div></div></div>",
+    "note": "<b>Protect.</b> A lamp with minus 40 watts breaks the <code>CHECK</code> rule. The database refuses it, so the bad value never reaches the table.",
+    "why": "The rule lives in the database, so it protects the data whichever app, script or person sends the row.",
+    "lines": [
+     7
+    ],
+    "label": "INSERT INTO lamps VALUES (4, 'study', -40)",
+    "c": {
+     "ok": 2,
+     "bad": 1,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT room, sum(watts) AS total_watts FROM lamps GROUP BY room ORDER BY room</pre><p class=\"sq-stc-r\"><b>Done</b> 2 rows returned</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>lamps</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"lamps\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>lamp_id</span><span role=\"columnheader\">room</span><span role=\"columnheader\">watts</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"lamps:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">kitchen</span><span role=\"cell\" class=\" \">9</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"lamps:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">hall</span><span role=\"cell\" class=\" \">5</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"lamps:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">kitchen</span><span role=\"cell\" class=\" \">12</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>result</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">room</span><span role=\"columnheader\">total_watts</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"res3:0\"><span role=\"cell\" class=\" \">hall</span><span role=\"cell\" class=\" \">5</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res3:1\"><span role=\"cell\" class=\" \">kitchen</span><span role=\"cell\" class=\" \">21</span></div>\n    </div></div></div></div></div>",
+    "note": "<b>Answer.</b> A question in SQL: how many watts per room? The database works out the answer from the rows it holds.",
+    "lines": [
+     8
+    ],
+    "label": "SELECT room, sum(watts) AS total_watts FROM ",
+    "c": {
+     "ok": 3,
+     "bad": 1,
+     "rows": 3
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "key": "9b8260f24741ad96",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li class=\"none\">empty</li></ol></div><div class=\"sq-nodes\" style=\"--n:1\"><div class=\"sq-node primary \" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "lines": [],
+    "label": "",
+    "c": {
+     "log": 0,
+     "behind": 0,
+     "rows": 0
+    },
+    "note": "One server takes every read and write."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li class=\"none\">empty</li></ol><p class=\"sq-bk-n\">backup taken after change #0</p></div><div class=\"sq-nodes\" style=\"--n:1\"><div class=\"sq-node primary \" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "A full backup is taken with orders 1 and 2. The log starts empty after it.",
+    "lines": [
+     1
+    ],
+    "label": "backup: TAKE",
+    "c": {
+     "log": 0,
+     "behind": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"new\" title=\"INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)\">#1 INSERT INTO orders VALUES (3, &#39;ch…</li></ol><p class=\"sq-bk-n\">backup taken after change #0</p></div><div class=\"sq-nodes\" style=\"--n:1\"><div class=\"sq-node primary cur\" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row changed</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"primary:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "Order 3 arrives: log change #1.",
+    "lines": [
+     2
+    ],
+    "label": "primary: INSERT INTO orders VALUES (3, 'chair",
+    "c": {
+     "log": 1,
+     "behind": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"\" title=\"INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)\">#1 INSERT INTO orders VALUES (3, &#39;ch…</li><li data-k=\"wal:1\" class=\"new\" title=\"UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1\">#2 UPDATE orders SET status = &#39;shipp…</li></ol><p class=\"sq-bk-n\">backup taken after change #0</p></div><div class=\"sq-nodes\" style=\"--n:1\"><div class=\"sq-node primary cur\" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row changed</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r upd\" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "Order 1 ships: change #2.",
+    "lines": [
+     3
+    ],
+    "label": "primary: UPDATE orders SET status = 'shipped'",
+    "c": {
+     "log": 2,
+     "behind": 0,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"\" title=\"INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)\">#1 INSERT INTO orders VALUES (3, &#39;ch…</li><li data-k=\"wal:1\" class=\"\" title=\"UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1\">#2 UPDATE orders SET status = &#39;shipp…</li><li data-k=\"wal:2\" class=\"new\" title=\"DELETE FROM orders\">#3 DELETE FROM orders</li></ol><p class=\"sq-bk-n\">backup taken after change #0</p></div><div class=\"sq-nodes\" style=\"--n:1\"><div class=\"sq-node primary cur\" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>DELETE FROM orders</pre><p class=\"sq-stc-r\"><b>Done</b> 3 rows changed</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div></div>",
+    "note": "Someone runs <code>DELETE FROM orders</code> with no WHERE. Every order is gone, and that&#39;s change #3.",
+    "lines": [
+     4
+    ],
+    "label": "primary: DELETE FROM orders",
+    "c": {
+     "log": 3,
+     "behind": 0,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"\" title=\"INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)\">#1 INSERT INTO orders VALUES (3, &#39;ch…</li><li data-k=\"wal:1\" class=\"\" title=\"UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1\">#2 UPDATE orders SET status = &#39;shipp…</li><li data-k=\"wal:2\" class=\"\" title=\"DELETE FROM orders\">#3 DELETE FROM orders</li></ol><p class=\"sq-bk-n\">backup taken after change #0</p></div><div class=\"sq-nodes\" style=\"--n:1\"><div class=\"sq-node primary cur\" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>RESTORE UNTIL 2</pre><p class=\"sq-stc-r\"><b>Done</b> restore</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"primary:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "Recovery: rebuild from the backup, replay changes #1 and #2, and <b>stop before #3</b>.",
+    "lines": [
+     5
+    ],
+    "label": "primary: RESTORE UNTIL 2",
+    "c": {
+     "log": 3,
+     "behind": 0,
+     "rows": 5
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-wal\" data-k=\"wal\"><p>change log (stands in for the WAL)</p><ol><li data-k=\"wal:0\" class=\"\" title=\"INSERT INTO orders VALUES (3, &#39;chair&#39;, &#39;paid&#39;)\">#1 INSERT INTO orders VALUES (3, &#39;ch…</li><li data-k=\"wal:1\" class=\"\" title=\"UPDATE orders SET status = &#39;shipped&#39; WHERE id = 1\">#2 UPDATE orders SET status = &#39;shipp…</li><li data-k=\"wal:2\" class=\"\" title=\"DELETE FROM orders\">#3 DELETE FROM orders</li></ol><p class=\"sq-bk-n\">backup taken after change #0</p></div><div class=\"sq-nodes\" style=\"--n:1\"><div class=\"sq-node primary cur\" data-k=\"node:primary\"><p class=\"sq-node-h\"><b>primary</b><span>primary: takes writes</span></p><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT * FROM orders</pre><p class=\"sq-stc-r\"><b>Done</b> 3 rows</p></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>answer</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"answer\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"res:primary:0\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res:primary:1\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"res:primary:2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>orders</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"orders\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">id</span><span role=\"columnheader\">item</span><span role=\"columnheader\">status</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">lamp</span><span role=\"cell\" class=\" \">shipped</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">desk</span><span role=\"cell\" class=\" \">paid</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"primary:orders:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">chair</span><span role=\"cell\" class=\" \">paid</span></div>\n    </div></div></div></div></div></div>",
+    "note": "All three orders are back, with order 1 shipped. The database is exactly as it was a moment before the mistake.",
+    "lines": [
+     6
+    ],
+    "label": "primary: SELECT * FROM orders",
+    "c": {
+     "log": 3,
+     "behind": 0,
+     "rows": 5
+    }
+   }
+  ],
+  "counters": [
+   [
+    "log",
+    "Changes in the log"
+   ],
+   [
+    "behind",
+    "Most changes a replica is behind"
+   ],
+   [
+    "rows",
+    "Rows written or changed"
+   ]
+  ],
+  "sideTitle": "What the servers did"
+ }
+}

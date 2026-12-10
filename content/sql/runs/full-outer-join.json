@@ -1,0 +1,138 @@
+{
+ "key": "e424703a3ff63cee",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pair\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>pantry p</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"pantry p\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">qty</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,1)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,2)\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,3)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,4)\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>shopping_list s</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"shopping_list s\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">need</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"b:(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:(0,2)\"><span role=\"cell\" class=\" \">eggs</span><span role=\"cell\" class=\" \">12</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:(0,4)\"><span role=\"cell\" class=\" \">lemons</span><span role=\"cell\" class=\" \">4</span></div>\n    </div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>FULL JOIN</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>joined rows</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"joined rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">p.item</span><span role=\"columnheader\">p.qty</span><span role=\"columnheader\">s.item</span><span role=\"columnheader\">s.need</span></div>\n      <div class=\"sq-t-r none\"><span>nothing yet</span></div>\n    </div></div></div></div>",
+    "lines": [
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">SELECT</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "c": {
+     "a": 4,
+     "b": 4,
+     "cmp": 0,
+     "out": 0
+    },
+    "note": "<b>FULL JOIN</b>: PostgreSQL takes each row of <b>p</b> in turn and compares it with every row of <b>s</b>. A pair joins the result when <code>s.item = p.item</code> is TRUE."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pair\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>pantry p</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"pantry p\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">qty</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"a:(0,1)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,2)\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,3)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,4)\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>shopping_list s</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"shopping_list s\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">need</span></div>\n      <div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,2)\"><span role=\"cell\" class=\" \">eggs</span><span role=\"cell\" class=\" \">12</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"b:(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span><em class=\"sq-tag good\">match</em></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,4)\"><span role=\"cell\" class=\" \">lemons</span><span role=\"cell\" class=\" \">4</span></div>\n    </div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>FULL JOIN</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>joined rows</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"joined rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">p.item</span><span role=\"columnheader\">p.qty</span><span role=\"columnheader\">s.item</span><span role=\"columnheader\">s.need</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"j:(0,1)|(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div></div></div>",
+    "lines": [
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">SELECT</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 1 of p",
+    "c": {
+     "a": 4,
+     "b": 4,
+     "cmp": 4,
+     "out": 1
+    },
+    "note": "Row 1 of p (<code>p.item = rice</code>): 1 row of s makes the ON test TRUE, so one combined row joins the result."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pair\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>pantry p</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"pantry p\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">qty</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,1)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"a:(0,2)\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,3)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,4)\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>shopping_list s</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"shopping_list s\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">need</span></div>\n      <div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,2)\"><span role=\"cell\" class=\" \">eggs</span><span role=\"cell\" class=\" \">12</span></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,4)\"><span role=\"cell\" class=\" \">lemons</span><span role=\"cell\" class=\" \">4</span></div>\n    </div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>FULL JOIN</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>joined rows</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"joined rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">p.item</span><span role=\"columnheader\">p.qty</span><span role=\"columnheader\">s.item</span><span role=\"columnheader\">s.need</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,1)|(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"j:(0,2)|\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span><em class=\"sq-tag warn\">no match</em></div>\n    </div></div></div></div>",
+    "lines": [
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">SELECT</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 2 of p",
+    "c": {
+     "a": 4,
+     "b": 4,
+     "cmp": 8,
+     "out": 2
+    },
+    "note": "Row 2 of p (<code>p.item = lentils</code>): no row of s matches. FULL JOIN keeps it anyway, with NULL in every s column.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pair\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>pantry p</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"pantry p\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">qty</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,1)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,2)\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"a:(0,3)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,4)\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>shopping_list s</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"shopping_list s\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">need</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"b:(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span><em class=\"sq-tag good\">match</em></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,2)\"><span role=\"cell\" class=\" \">eggs</span><span role=\"cell\" class=\" \">12</span></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,4)\"><span role=\"cell\" class=\" \">lemons</span><span role=\"cell\" class=\" \">4</span></div>\n    </div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>FULL JOIN</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>joined rows</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"joined rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">p.item</span><span role=\"columnheader\">p.qty</span><span role=\"columnheader\">s.item</span><span role=\"columnheader\">s.need</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,1)|(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,2)|\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"j:(0,3)|(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div></div></div>",
+    "lines": [
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">SELECT</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 3 of p",
+    "c": {
+     "a": 4,
+     "b": 4,
+     "cmp": 12,
+     "out": 3
+    },
+    "note": "Row 3 of p (<code>p.item = oats</code>): 1 row of s makes the ON test TRUE, so one combined row joins the result.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pair\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>pantry p</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"pantry p\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">qty</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,1)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,2)\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,3)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"a:(0,4)\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>shopping_list s</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"shopping_list s\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">need</span></div>\n      <div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,2)\"><span role=\"cell\" class=\" \">eggs</span><span role=\"cell\" class=\" \">12</span></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,4)\"><span role=\"cell\" class=\" \">lemons</span><span role=\"cell\" class=\" \">4</span></div>\n    </div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>FULL JOIN</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>joined rows</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"joined rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">p.item</span><span role=\"columnheader\">p.qty</span><span role=\"columnheader\">s.item</span><span role=\"columnheader\">s.need</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,1)|(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,2)|\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,3)|(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"j:(0,4)|\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span><em class=\"sq-tag warn\">no match</em></div>\n    </div></div></div></div>",
+    "lines": [
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">SELECT</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 4 of p",
+    "c": {
+     "a": 4,
+     "b": 4,
+     "cmp": 16,
+     "out": 4
+    },
+    "note": "Row 4 of p (<code>p.item = honey</code>): no row of s matches. FULL JOIN keeps it anyway, with NULL in every s column.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pair\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>pantry p</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"pantry p\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">qty</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,1)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,2)\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,3)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,4)\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>shopping_list s</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"shopping_list s\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">need</span></div>\n      <div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"b:(0,2)\"><span role=\"cell\" class=\" \">eggs</span><span role=\"cell\" class=\" \">12</span><em class=\"sq-tag warn\">no match</em></div><div class=\"sq-t-r fail\" role=\"row\" data-k=\"b:(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"b:(0,4)\"><span role=\"cell\" class=\" \">lemons</span><span role=\"cell\" class=\" \">4</span><em class=\"sq-tag warn\">no match</em></div>\n    </div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>FULL JOIN</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>joined rows</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"joined rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">p.item</span><span role=\"columnheader\">p.qty</span><span role=\"columnheader\">s.item</span><span role=\"columnheader\">s.need</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,1)|(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,2)|\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,3)|(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"j:(0,4)|\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"j:|(0,2)\"><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">eggs</span><span role=\"cell\" class=\" \">12</span><em class=\"sq-tag warn\">no match</em></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"j:|(0,4)\"><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">lemons</span><span role=\"cell\" class=\" \">4</span><em class=\"sq-tag warn\">no match</em></div>\n    </div></div></div></div>",
+    "lines": [
+     2,
+     3
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">SELECT</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "unmatched rows of s",
+    "c": {
+     "a": 4,
+     "b": 4,
+     "cmp": 16,
+     "out": 6
+    },
+    "note": "FULL JOIN also keeps the 2 rows of s that no row of p matched, with NULL in every p column."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-pair\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>pantry p</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"pantry p\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">qty</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,1)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,2)\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,3)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"a:(0,4)\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>shopping_list s</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"shopping_list s\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>item</span><span role=\"columnheader\">need</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"b:(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:(0,2)\"><span role=\"cell\" class=\" \">eggs</span><span role=\"cell\" class=\" \">12</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"b:(0,4)\"><span role=\"cell\" class=\" \">lemons</span><span role=\"cell\" class=\" \">4</span></div>\n    </div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>result</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>6 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">in_pantry</span><span role=\"columnheader\">on_list</span><span role=\"columnheader\">qty</span><span role=\"columnheader\">need</span></div>\n      <div class=\"sq-t-r done\" role=\"row\" data-k=\"j:(0,1)|(0,3)\"><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">rice</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"j:(0,2)|\"><span role=\"cell\" class=\" \">lentils</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"j:(0,3)|(0,1)\"><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">oats</span><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"j:(0,4)|\"><span role=\"cell\" class=\" \">honey</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"j:|(0,2)\"><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">eggs</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">12</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"j:|(0,4)\"><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">lemons</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">4</span></div>\n    </div></div></div></div>",
+    "lines": [],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">SELECT</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "a": 4,
+     "b": 4,
+     "cmp": 16,
+     "out": 6
+    },
+    "note": "<b>SELECT p.item AS in_pantry, s.item AS on_list, p.qty, s.need</b> keeps the columns you asked for. PostgreSQL returns 6 rows."
+   }
+  ],
+  "counters": [
+   [
+    "a",
+    "Rows in p"
+   ],
+   [
+    "b",
+    "Rows in s"
+   ],
+   [
+    "cmp",
+    "Pairs compared"
+   ],
+   [
+    "out",
+    "Joined rows"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

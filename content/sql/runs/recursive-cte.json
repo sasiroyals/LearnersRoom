@@ -1,0 +1,191 @@
+{
+ "key": "90834d7fefb86eb4",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>starting rows</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"starting rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"r:0:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>tree so far</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"tree so far\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r none\"><span>nothing yet</span></div>\n    </div></div></div></div>",
+    "lines": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "side": "<p class=\"sq-ord-n\">A recursive query runs its starting part once, then runs the second part again and again on the rows the last round found (the working table), until a round finds nothing new.</p>",
+    "label": "starting query",
+    "c": {
+     "round": 0,
+     "fresh": 1,
+     "total": 0
+    },
+    "note": "The starting query runs once and returns 1 row. They are the first rows of <b>tree</b>, and the first working table."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>working table</span><small>round 0: 1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"working table\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"wr:0:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>recursive part</span></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>new in round 1</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"new in round 1\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"r:1:0\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"r:1:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>tree so far</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"tree so far\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:0:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "side": "<p class=\"sq-ord-n\">A recursive query runs its starting part once, then runs the second part again and again on the rows the last round found (the working table), until a round finds nothing new.</p>",
+    "label": "round 1",
+    "c": {
+     "round": 1,
+     "fresh": 2,
+     "total": 1
+    },
+    "note": "Round 1: the second part reads the 1 row found last round and finds 2 new rows."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>working table</span><small>round 1: 2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"working table\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"wr:1:0\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"wr:1:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>recursive part</span></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>new in round 2</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"new in round 2\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r none\"><span>not run yet</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>tree so far</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"tree so far\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:0:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:0\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "side": "<p class=\"sq-ord-n\">A recursive query runs its starting part once, then runs the second part again and again on the rows the last round found (the working table), until a round finds nothing new.</p>",
+    "label": "",
+    "c": {
+     "round": 1,
+     "fresh": 0,
+     "total": 3
+    },
+    "note": "They join <b>tree</b> (3 rows now) and become the working table for round 2."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>working table</span><small>round 1: 2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"working table\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"wr:1:0\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"wr:1:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>recursive part</span></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>new in round 2</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"new in round 2\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"r:2:0\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">holiday</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"r:2:1\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">scans</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"r:2:2\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">jazz</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>tree so far</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"tree so far\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:0:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:0\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "side": "<p class=\"sq-ord-n\">A recursive query runs its starting part once, then runs the second part again and again on the rows the last round found (the working table), until a round finds nothing new.</p>",
+    "label": "round 2",
+    "c": {
+     "round": 2,
+     "fresh": 3,
+     "total": 3
+    },
+    "note": "Round 2: the second part reads the 2 rows found last round and finds 3 new rows.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>working table</span><small>round 2: 3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"working table\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"wr:2:0\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">holiday</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"wr:2:1\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">scans</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"wr:2:2\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">jazz</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>recursive part</span></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>new in round 3</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"new in round 3\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r none\"><span>not run yet</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>tree so far</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"tree so far\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:0:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:0\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:0\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">holiday</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:1\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">scans</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:2\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">jazz</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "side": "<p class=\"sq-ord-n\">A recursive query runs its starting part once, then runs the second part again and again on the rows the last round found (the working table), until a round finds nothing new.</p>",
+    "label": "",
+    "c": {
+     "round": 2,
+     "fresh": 0,
+     "total": 6
+    },
+    "note": "They join <b>tree</b> (6 rows now) and become the working table for round 3."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>working table</span><small>round 2: 3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"working table\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"wr:2:0\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">holiday</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"wr:2:1\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">scans</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"wr:2:2\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">jazz</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>recursive part</span></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>new in round 3</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"new in round 3\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"r:3:0\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">beach</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>tree so far</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"tree so far\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:0:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:0\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:0\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">holiday</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:1\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">scans</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:2\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">jazz</span><span role=\"cell\" class=\" \">2</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "side": "<p class=\"sq-ord-n\">A recursive query runs its starting part once, then runs the second part again and again on the rows the last round found (the working table), until a round finds nothing new.</p>",
+    "label": "round 3",
+    "c": {
+     "round": 3,
+     "fresh": 1,
+     "total": 6
+    },
+    "note": "Round 3: the second part reads the 3 rows found last round and finds 1 new row.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>working table</span><small>round 3: 1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"working table\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"wr:3:0\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">beach</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>recursive part</span></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>new in round 4</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"new in round 4\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r none\"><span>not run yet</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>tree so far</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"tree so far\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:0:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:0\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:0\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">holiday</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:1\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">scans</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:2\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">jazz</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:3:0\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">beach</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "side": "<p class=\"sq-ord-n\">A recursive query runs its starting part once, then runs the second part again and again on the rows the last round found (the working table), until a round finds nothing new.</p>",
+    "label": "",
+    "c": {
+     "round": 3,
+     "fresh": 0,
+     "total": 7
+    },
+    "note": "They join <b>tree</b> (7 rows now) and become the working table for round 4."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>working table</span><small>round 3: 1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"working table\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"wr:3:0\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">beach</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>recursive part</span></div><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>new in round 4</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"new in round 4\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r none\"><span>no new rows</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>tree so far</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"tree so far\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"r:0:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:0\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:1:1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:0\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">holiday</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:1\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">scans</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:2:2\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">jazz</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"r:3:0\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">beach</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "side": "<p class=\"sq-ord-n\">A recursive query runs its starting part once, then runs the second part again and again on the rows the last round found (the working table), until a round finds nothing new.</p>",
+    "label": "round 4",
+    "c": {
+     "round": 4,
+     "fresh": 0,
+     "total": 7
+    },
+    "note": "Round 4: the second part reads the 1 row found last round and finds <b>nothing new</b>, so the recursion stops.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>tree</span><small>7 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"tree\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">folder_id</span><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"all:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"all:1\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"all:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"all:3\"><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">holiday</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"all:4\"><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">scans</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"all:5\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">jazz</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"all:6\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">beach</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>main query</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>7 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">name</span><span role=\"columnheader\">depth</span></div>\n      <div class=\"sq-t-r done\" role=\"row\" data-k=\"f:0\"><span role=\"cell\" class=\" \">home</span><span role=\"cell\" class=\" \">0</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"f:1\"><span role=\"cell\" class=\" \">music</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"f:2\"><span role=\"cell\" class=\" \">photos</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"f:3\"><span role=\"cell\" class=\" \">holiday</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"f:4\"><span role=\"cell\" class=\" \">jazz</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"f:5\"><span role=\"cell\" class=\" \">scans</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r done\" role=\"row\" data-k=\"f:6\"><span role=\"cell\" class=\" \">beach</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div></div></div>",
+    "lines": [
+     10,
+     11,
+     12
+    ],
+    "side": "<p class=\"sq-ord-n\">A recursive query runs its starting part once, then runs the second part again and again on the rows the last round found (the working table), until a round finds nothing new.</p>",
+    "label": "main query",
+    "c": {
+     "round": 4,
+     "fresh": 0,
+     "total": 7
+    },
+    "note": "The main query reads <b>tree</b> like a table: PostgreSQL returns 7 rows."
+   }
+  ],
+  "counters": [
+   [
+    "round",
+    "Round"
+   ],
+   [
+    "fresh",
+    "New rows this round"
+   ],
+   [
+    "total",
+    "Rows in tree"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

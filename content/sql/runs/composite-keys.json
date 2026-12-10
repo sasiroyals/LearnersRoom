@@ -1,0 +1,88 @@
+{
+ "key": "de0d700ba0bdb84e",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>students</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"students\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>student_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"students:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Asha</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Cyd</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>courses</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"courses\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>course_code</span><span role=\"columnheader\">title</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"courses:DB1\"><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">Databases</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"courses:ST2\"><span role=\"cell\" class=\" \">ST2</span><span role=\"cell\" class=\" \">Statistics</span></div>\n    </div></div></div></div></div>",
+    "note": "The database starts with <code>students</code> (3 rows), <code>courses</code> (2 rows).",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE TABLE enrolments (\n  student_id   integer REFERENCES students(student_id),\n  course_code  text REFERENCES courses(course_code),\n  grade        text,\n  PRIMARY KEY (student_id, course_code)\n)</pre><p class=\"sq-stc-r\"><b>Done</b> create table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>students</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"students\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>student_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"students:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Asha</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Cyd</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>courses</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"courses\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>course_code</span><span role=\"columnheader\">title</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"courses:DB1\"><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">Databases</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"courses:ST2\"><span role=\"cell\" class=\" \">ST2</span><span role=\"cell\" class=\" \">Statistics</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>enrolments</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"enrolments\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>student_id</span><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>course_code</span><span role=\"columnheader\">grade</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "<code>enrolments</code> links students to courses. Its key is the pair (student, course). Each part also points at its own table.",
+    "lines": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "label": "CREATE TABLE enrolments (",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO enrolments VALUES (1, &#39;DB1&#39;, &#39;A&#39;), (1, &#39;ST2&#39;, NULL), (2, &#39;DB1&#39;, &#39;B&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 3 rows inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>students</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"students\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>student_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"students:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Asha</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Cyd</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>courses</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"courses\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>course_code</span><span role=\"columnheader\">title</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"courses:DB1\"><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">Databases</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"courses:ST2\"><span role=\"cell\" class=\" \">ST2</span><span role=\"cell\" class=\" \">Statistics</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>enrolments</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"enrolments\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>student_id</span><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>course_code</span><span role=\"columnheader\">grade</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"enrolments:1|DB1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">A</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"enrolments:1|ST2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">ST2</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"enrolments:2|DB1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">B</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;enrolments:1|DB1&quot;,&quot;to&quot;:&quot;students:1&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:1|ST2&quot;,&quot;to&quot;:&quot;students:1&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:2|DB1&quot;,&quot;to&quot;:&quot;students:2&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:1|DB1&quot;,&quot;to&quot;:&quot;courses:DB1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;enrolments:1|ST2&quot;,&quot;to&quot;:&quot;courses:ST2&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;enrolments:2|DB1&quot;,&quot;to&quot;:&quot;courses:DB1&quot;,&quot;col&quot;:1}]\"></template></div>",
+    "note": "Three enrolments. Student 1 appears twice and DB1 appears twice, but no pair repeats. Follow the lines: each enrolment points at one student and one course.",
+    "lines": [
+     7
+    ],
+    "label": "INSERT INTO enrolments VALUES (1, 'DB1', 'A'",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>INSERT INTO enrolments VALUES (1, &#39;DB1&#39;, &#39;C&#39;)</pre><p class=\"sq-stc-r\"><b>Rejected</b> duplicate key value violates unique constraint &quot;enrolments_pkey&quot;</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>students</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"students\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>student_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"students:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Asha</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Cyd</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>courses</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"courses\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>course_code</span><span role=\"columnheader\">title</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"courses:DB1\"><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">Databases</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"courses:ST2\"><span role=\"cell\" class=\" \">ST2</span><span role=\"cell\" class=\" \">Statistics</span></div>\n    </div></div><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>enrolments</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"enrolments\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>student_id</span><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>course_code</span><span role=\"columnheader\">grade</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"enrolments:1|DB1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">A</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"enrolments:1|ST2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">ST2</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"enrolments:2|DB1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">B</span></div><div class=\"sq-t-r ghost\" role=\"row\" data-k=\"ghost:enrolments\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">C</span><em class=\"sq-tag bad\">duplicate key</em></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;enrolments:1|DB1&quot;,&quot;to&quot;:&quot;students:1&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:1|ST2&quot;,&quot;to&quot;:&quot;students:1&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:2|DB1&quot;,&quot;to&quot;:&quot;students:2&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:1|DB1&quot;,&quot;to&quot;:&quot;courses:DB1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;enrolments:1|ST2&quot;,&quot;to&quot;:&quot;courses:ST2&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;enrolments:2|DB1&quot;,&quot;to&quot;:&quot;courses:DB1&quot;,&quot;col&quot;:1}]\"></template></div>",
+    "note": "Student 1 in DB1 again. That exact pair already exists, so the row is refused, even though the grade is different.",
+    "lines": [
+     8
+    ],
+    "label": "INSERT INTO enrolments VALUES (1, 'DB1', 'C'",
+    "c": {
+     "ok": 2,
+     "bad": 1,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO enrolments VALUES (3, &#39;ST2&#39;, NULL)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>students</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"students\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>student_id</span><span role=\"columnheader\">name</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"students:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Asha</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Bo</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"students:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Cyd</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>courses</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"courses\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>course_code</span><span role=\"columnheader\">title</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"courses:DB1\"><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">Databases</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"courses:ST2\"><span role=\"cell\" class=\" \">ST2</span><span role=\"cell\" class=\" \">Statistics</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>enrolments</span><small>4 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:3\" role=\"table\" aria-label=\"enrolments\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>student_id</span><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>course_code</span><span role=\"columnheader\">grade</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"enrolments:1|DB1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">A</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"enrolments:1|ST2\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">ST2</span><span role=\"cell\" class=\"null \">NULL</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"enrolments:2|DB1\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">DB1</span><span role=\"cell\" class=\" \">B</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"enrolments:3|ST2\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">ST2</span><span role=\"cell\" class=\"null \">NULL</span></div>\n    </div></div></div></div><template class=\"sq-links\" data-links=\"[{&quot;from&quot;:&quot;enrolments:1|DB1&quot;,&quot;to&quot;:&quot;students:1&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:1|ST2&quot;,&quot;to&quot;:&quot;students:1&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:2|DB1&quot;,&quot;to&quot;:&quot;students:2&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:3|ST2&quot;,&quot;to&quot;:&quot;students:3&quot;,&quot;col&quot;:0},{&quot;from&quot;:&quot;enrolments:1|DB1&quot;,&quot;to&quot;:&quot;courses:DB1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;enrolments:1|ST2&quot;,&quot;to&quot;:&quot;courses:ST2&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;enrolments:2|DB1&quot;,&quot;to&quot;:&quot;courses:DB1&quot;,&quot;col&quot;:1},{&quot;from&quot;:&quot;enrolments:3|ST2&quot;,&quot;to&quot;:&quot;courses:ST2&quot;,&quot;col&quot;:1}]\"></template></div>",
+    "note": "Cyd joins Statistics: a new pair, accepted.",
+    "lines": [
+     9
+    ],
+    "label": "INSERT INTO enrolments VALUES (3, 'ST2', NUL",
+    "c": {
+     "ok": 3,
+     "bad": 1,
+     "rows": 4
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

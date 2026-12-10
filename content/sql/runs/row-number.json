@@ -1,0 +1,167 @@
+{
+ "key": "d775372b9a8efa26",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t src\" ><p class=\"sq-t-h\"><span>rows</span><small>6 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"rows\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">106</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">104</span><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">103</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">105</span><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div>",
+    "lines": [
+     3,
+     4
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"on\">FROM / JOIN</li><li class=\"\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "FROM",
+    "c": {
+     "rows": 6,
+     "parts": 2,
+     "done": 0,
+     "read": 0
+    },
+    "note": "<b>FROM queue</b>: 6 rows. The window column starts empty."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = parking</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = parking\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">106</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">104</span><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = passports</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = passports\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">103</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">105</span><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "OVER (PARTITION BY desk ORDER…)",
+    "c": {
+     "rows": 6,
+     "parts": 2,
+     "done": 0,
+     "read": 0
+    },
+    "note": "<b>OVER (PARTITION BY desk ORDER BY arrived)</b>: PARTITION BY splits the rows into 2 groups, and ORDER BY arrived sorts each one. Unlike GROUP BY, every row stays: each one just gets a new value."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = parking</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = parking\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" chg\">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">106</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">104</span><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = passports</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = passports\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">103</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">105</span><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 1 of desk = parking",
+    "c": {
+     "rows": 6,
+     "parts": 2,
+     "done": 1,
+     "read": 1
+    },
+    "note": "Row 1 of <code>desk = parking</code> in order of <code>arrived</code>, so <b>row_number</b> = <b>1</b>."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = parking</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = parking\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">106</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" chg\">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">104</span><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = passports</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = passports\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">103</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">105</span><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 2 of desk = parking",
+    "c": {
+     "rows": 6,
+     "parts": 2,
+     "done": 2,
+     "read": 1
+    },
+    "note": "Row 2 of <code>desk = parking</code> in order of <code>arrived</code>, so <b>row_number</b> = <b>2</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = parking</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = parking\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">106</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">104</span><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" chg\">3</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = passports</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = passports\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">103</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">105</span><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 3 of desk = parking",
+    "c": {
+     "rows": 6,
+     "parts": 2,
+     "done": 3,
+     "read": 1
+    },
+    "note": "Row 3 of <code>desk = parking</code> in order of <code>arrived</code>, so <b>row_number</b> = <b>3</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = parking</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = parking\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">106</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">104</span><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = passports</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = passports\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">103</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" chg\">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">105</span><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" wait\">…</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 1 of desk = passports",
+    "c": {
+     "rows": 6,
+     "parts": 2,
+     "done": 4,
+     "read": 1
+    },
+    "note": "Row 1 of <code>desk = passports</code> in order of <code>arrived</code>, so <b>row_number</b> = <b>1</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = parking</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = parking\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">106</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">104</span><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = passports</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = passports\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">103</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">105</span><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" chg\">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" wait\">…</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 2 of desk = passports",
+    "c": {
+     "rows": 6,
+     "parts": 2,
+     "done": 5,
+     "read": 1
+    },
+    "note": "Row 2 of <code>desk = passports</code> in order of <code>arrived</code>, so <b>row_number</b> = <b>2</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-bk\"><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = parking</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = parking\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">106</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">104</span><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div><div class=\"sq-t bucket\" ><p class=\"sq-t-h\"><span>desk = passports</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"desk = passports\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">103</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">105</span><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r cur\" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" chg\">3</span></div>\n    </div></div></div></div></div>",
+    "lines": [
+     2
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"on\">Window functions</li><li class=\"\">SELECT</li><li class=\"\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "row 3 of desk = passports",
+    "c": {
+     "rows": 6,
+     "parts": 2,
+     "done": 6,
+     "read": 1
+    },
+    "note": "Row 3 of <code>desk = passports</code> in order of <code>arrived</code>, so <b>row_number</b> = <b>3</b>.",
+    "why": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>6 rows returned</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">desk</span><span role=\"columnheader\">ticket</span><span role=\"columnheader\">arrived</span><span role=\"columnheader\">place</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"w:1\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">102</span><span role=\"cell\" class=\" \">4</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:2\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">106</span><span role=\"cell\" class=\" \">7</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:3\"><span role=\"cell\" class=\" \">parking</span><span role=\"cell\" class=\" \">104</span><span role=\"cell\" class=\" \">11</span><span role=\"cell\" class=\" \">3</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:4\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">103</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">1</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:5\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">105</span><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">2</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"w:6\"><span role=\"cell\" class=\" \">passports</span><span role=\"cell\" class=\" \">101</span><span role=\"cell\" class=\" \">9</span><span role=\"cell\" class=\" \">3</span></div>\n    </div></div></div></div>",
+    "lines": [
+     4
+    ],
+    "side": "<ol class=\"sq-ord\"><li class=\"\">FROM / JOIN</li><li class=\"\">Window functions</li><li class=\"\">SELECT</li><li class=\"on\">ORDER BY</li></ol><p class=\"sq-ord-n\">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>",
+    "label": "result",
+    "c": {
+     "rows": 6,
+     "parts": 2,
+     "done": 6,
+     "read": 0
+    },
+    "note": "<b>ORDER BY desk, place</b> puts the rows in their final order. Every input row is still here, each with its new value."
+   }
+  ],
+  "counters": [
+   [
+    "rows",
+    "Rows"
+   ],
+   [
+    "parts",
+    "Partitions"
+   ],
+   [
+    "done",
+    "Values filled in"
+   ],
+   [
+    "read",
+    "Rows this value reads"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

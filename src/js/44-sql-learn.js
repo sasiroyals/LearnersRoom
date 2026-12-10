@@ -8,7 +8,20 @@
    lessons) say so on the stage: they are a teaching model, not PostgreSQL.
 
    Rows carry data-k (their key), so dsMorph (27-dsa.js) glides a row from the source table into the result, into
-   its sorted place, or out of the table when it is deleted. */
+   its sorted place, or out of the table when it is deleted.
+
+   A lesson opens on a recorded run: the steps its builder made from the real engine when tools/record_sql_runs.cjs
+   ran it (content/sql/runs, one bundle per level, sql-r<n>). The engine (4.8 MB, about 190 MB of memory) is fetched
+   when the learner opens "Your SQL", started when they type, and every Run after that is live. A lesson whose saved
+   SQL is the learner's own, or that has no recorded run, runs live from the start. */
+const SQL_RUNS = {};   /* recorded runs by lesson id, filled by the sql-r<n> bundles */
+function lrSqlRuns(R){ Object.assign(SQL_RUNS, R); }
+/* the lesson's recorded run, or null when it has none (or a test asks for live runs: window.LR_SQL_LIVE) */
+function sqRecorded(C){
+  const n = SQL_RUN_AT[C.id];
+  if(n==null || window.LR_SQL_LIVE) return Promise.resolve(null);
+  return lrNeed('sql-r' + n).then(()=> SQL_RUNS[C.id] || null, e=>{ console.warn('The recorded run could not be fetched, so the lesson runs live:', e && e.message); return null; });
+}
 const SQ_GUIDE = [['takeaways', 'Takeaways'], ['test', 'Test yourself'], ['try', 'Try it']];
 const sqx = { player:null, ch:'takeaways', focus:false };
 function sqlLessonStop(){ if(sqx.player){ sqx.player.kill(); sqx.player = null; } }
@@ -88,7 +101,8 @@ const SQ_ORDER = [['from', 'FROM'], ['where', 'WHERE'], ['group', 'GROUP BY'], [
 
 /* ---------- the player ---------- */
 function sqPlayer(host, C){
-  const P = { C, sql:store.get('lr.sql.q.' + C.id) || C.sql, run:null, i:0, play:false, timer:0, alive:true, busy:false, err:'' };
+  const P = { C, sql:store.get('lr.sql.q.' + C.id) || C.sql, run:null, i:0, play:false, timer:0, alive:true, busy:false, err:'', recorded:false };
+  const canRecord = ()=> SQL_RUN_AT[C.id]!=null && !window.LR_SQL_LIVE;
   const q = s => host.querySelector(s);
   P.stop = ()=>{ clearTimeout(P.timer); P.play = false; };
   P.kill = ()=>{ P.stop(); P.alive = false; };
@@ -96,7 +110,7 @@ function sqPlayer(host, C){
     const model = C.engine==='model';
     host.innerHTML = `<div class="ds-ws sq-ws${dsCodeHidden() ? ' noside' : ''}">
       <section class="ds-stage" aria-label="${esc(C.title)} simulation">
-        <div class="ds-stage-top"><span class="sq-badge ${model ? 'model' : ''}" title="${model ? 'PostgreSQL in the browser has one connection, so this lesson uses a teaching model of two sessions. Its rules follow PostgreSQL\'s documented behaviour.' : 'Every row, error and number on this stage came back from PostgreSQL running in your browser'}">${model ? 'Teaching model' : '<i></i>Real PostgreSQL'}</span><span class="spacer"></span>
+        <div class="ds-stage-top"><span class="sq-badge ${model ? 'model' : ''}"></span><span class="spacer"></span>
           <button type="button" class="ds-tb" data-a="edit" aria-expanded="false">${DS_ICON.edit}<span>Your SQL</span></button>
           <button type="button" class="ds-tb" data-a="focus" aria-pressed="${sqx.focus}" title="Hide everything but the simulation (F)">${DS_ICON.focus}<span>Focus</span></button>
           <button type="button" class="ds-tb" data-a="code" aria-pressed="${!dsCodeHidden()}" title="Show or hide the SQL panel (C)">${DS_ICON.code}<span>SQL</span></button>
@@ -104,7 +118,7 @@ function sqPlayer(host, C){
         <form class="sq-form" hidden><label><span>${esc(C.edit_say || 'Change the SQL, then run it. The simulation is built again from what PostgreSQL does.')}</span><textarea class="sq-ed sm" spellcheck="false" autocomplete="off" autocapitalize="off" rows="${Math.min(12, P.sql.split('\n').length + 1)}">${esc(P.sql)}</textarea></label>
           <div class="al-fbtn"><button type="submit" class="btn-ink sm">Run</button><button type="button" class="btn sm" data-a="example">Back to the lesson's SQL</button></div></form>
         <p class="al-err ds-err" role="alert" hidden></p>
-        <div class="al-canvas ds-canvas sq-canvas"><p class="sq-boot"><i class="sq-spin" aria-hidden="true"></i>${model ? 'Preparing the model…' : 'Starting PostgreSQL in your browser…'}</p></div>
+        <div class="al-canvas ds-canvas sq-canvas"><p class="sq-boot"><i class="sq-spin" aria-hidden="true"></i>${model ? 'Preparing the model…' : P.sql===C.sql && canRecord() ? 'Loading the lesson…' : 'Starting PostgreSQL in your browser…'}</p></div>
         <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p></div></div>
         <div class="ds-ctl"></div>
       </section>
@@ -112,20 +126,36 @@ function sqPlayer(host, C){
         <section class="al-panel ds-codep" aria-label="SQL"><div class="ds-ltabs"><span class="sq-pt-h">The SQL</span><span class="spacer"></span><button type="button" class="ds-x" data-a="code" aria-label="Hide the SQL panel" title="Hide the SQL panel (C)">${DS_ICON.close}</button></div><pre class="al-code ds-code sq-code"></pre></section>
         <section class="al-panel" aria-label="What the database did"><div class="al-ph"><span id="sq-sideh">What the database did</span></div><dl class="ds-ctr sq-ctr"></dl><div class="sq-side-x"></div></section>
       </aside></div>`;
+    P.badge();
     sqObserve(q('.sq-canvas'));
     host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
     P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ if(!P.run) return; P.stop(); P.go(k - 1); },
       name:k=>{ const st = P.run && P.run.steps[k - 1]; return st && st.label || ''; } });
     q('.sq-form').onsubmit = e=>{ e.preventDefault(); P.load(q('.sq-form textarea').value, true); };
+    q('.sq-form textarea').addEventListener('input', ()=> P.warm(true));
     q('.sq-form textarea').onkeydown = e=>{ if((e.ctrlKey || e.metaKey) && e.key==='Enter'){ e.preventDefault(); P.load(e.target.value, true); } };
   };
+  /* what the badge says: a teaching model, a recorded run of PostgreSQL, or PostgreSQL running now */
+  P.badge = ()=>{
+    const b = q('.sq-badge'); if(!b) return;
+    const model = C.engine==='model';
+    b.classList.toggle('rec', P.recorded);
+    b.title = P.recorded ? (model ? 'Recorded from this lesson\'s teaching model of two sessions on PostgreSQL in the browser. Change the SQL and press Run to run it yourself.'
+        : 'Every row, error and number here was recorded from PostgreSQL running in a browser. Change the SQL and press Run to run it live in yours.')
+      : model ? 'PostgreSQL in the browser has one connection, so this lesson uses a teaching model of two sessions. Its rules follow PostgreSQL\'s documented behaviour.'
+      : 'Every row, error and number on this stage came back from PostgreSQL running in your browser';
+    b.innerHTML = model ? (P.recorded ? 'Teaching model · recorded run' : 'Teaching model') : P.recorded ? '<i></i>Recorded on real PostgreSQL' : '<i></i>Real PostgreSQL';
+  };
+  /* the engine: fetched when the learner opens "Your SQL", started when they type */
+  P.warm = start=>{ (start ? sqlLabDb() : sqlLib()).catch(e=> console.warn('The database engine could not be prepared yet:', e && e.message)); };
   P.load = async (sql, user)=>{
     if(P.busy) return; P.busy = true; P.stop();
     const err = q('.ds-err'); err.hidden = true;
     try{
-      const run = await SQL_SIMS[C.sim].build(C, sql);
+      const rec = !user && sql===C.sql && canRecord() ? await sqRecorded(C) : null;
+      const run = rec || await SQL_SIMS[C.sim].build(C, sql);
       if(!P.alive) return;
-      P.run = run; P.sql = sql; P.i = 0;
+      P.run = run; P.sql = sql; P.i = 0; P.recorded = !!rec; P.badge();
       if(user){ if(sql===C.sql) store.set('lr.sql.q.' + C.id, ''); else store.set('lr.sql.q.' + C.id, sql); }
       P.code(); P.counters(); P.go(0);
       if(user || (!dsReduce() && !P.started)){ P.started = true; P.start(); }
@@ -173,7 +203,7 @@ function sqPlayer(host, C){
     else if(a==='last'){ P.stop(); P.go(P.run.steps.length - 1); }
     else if(a==='restart'){ P.stop(); P.go(0); P.start(); }
     else if(a==='play'){ if(P.play){ P.stop(); P.sync(); } else P.start(); }
-    else if(a==='edit'){ const f = q('.sq-form'), b = q('[data-a="edit"]'); f.hidden = !f.hidden; b.setAttribute('aria-expanded', !f.hidden); if(!f.hidden) f.querySelector('textarea').focus(); }
+    else if(a==='edit'){ const f = q('.sq-form'), b = q('[data-a="edit"]'); f.hidden = !f.hidden; b.setAttribute('aria-expanded', !f.hidden); if(!f.hidden){ f.querySelector('textarea').focus(); P.warm(false); } }
     else if(a==='example'){ q('.sq-form textarea').value = C.sql; P.load(C.sql, true); }
     else if(a==='focus') sqFocus(!sqx.focus);
     else if(a==='code'){ const hide = !dsCodeHidden(); store.set('lr.dsa.code', hide ? 'hide' : 'show'); q('.ds-ws').classList.toggle('noside', hide); q('.ds-stage-top [data-a="code"]').setAttribute('aria-pressed', !hide); if(P.run) P.go(P.i); }

@@ -54,7 +54,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
     await page.waitForFunction(() => { const c = document.querySelector('#sq-player .lr-steps'); const e = document.querySelector('#sq-player .ds-err'); return (c && +c.dataset.n > 0) || (e && !e.hidden); }, null, { timeout: 60000 }).catch(() => {});
     const st = await page.evaluate(() => ({ err: (() => { const e = document.querySelector('#sq-player .ds-err'); return e && !e.hidden ? e.textContent : ''; })(), count: ((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#sq-player .lr-steps'))) }));
     const n = +(st.count.split('/')[1] || 0);
-    ok(!st.err && n >= 3, `${id}: ${n} steps built from real PostgreSQL in ${Date.now() - t0} ms${st.err ? ' — ' + st.err : ''}`);
+    ok(!st.err && n >= 3, `${id}: ${n} steps from real PostgreSQL (${await page.evaluate(() => sqx.player && sqx.player.recorded ? "recorded run" : "live")}) in ${Date.now() - t0} ms${st.err ? ' — ' + st.err : ''}`);
     if (!n) continue;
     await page.evaluate(() => document.querySelector('#sq-player .lr-seg').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
     await page.waitForTimeout(150);

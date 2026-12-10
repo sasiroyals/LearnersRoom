@@ -1,0 +1,77 @@
+{
+ "key": "d02d74e6ee5e373a",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Seq Scan</b> on sessions</p>\n      <p class=\"m tnum\">1 rows (estimated 1) · 29 pages · cost 66.5</p></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar win\" data-k=\"bar:no index\"><span class=\"l\">no index</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">29 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "no index: plan",
+    "c": {
+     "pages": 29,
+     "cost": 66.5,
+     "rows": 1
+    },
+    "note": "No index on <code>token</code>: a full scan reads every page and compares every token."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE INDEX sessions_token_hash ON sessions USING hash (token); ANALYZE sessions;</pre><p class=\"sq-stc-r\"><b>Done</b> ran</p></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:no index\"><span class=\"l\">no index</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">29 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "hash index",
+    "c": {
+     "pages": 29,
+     "cost": 66.5,
+     "rows": 1
+    },
+    "note": "We build a <b>hash index</b> on <code>token</code>: each token is turned into a number that says which bucket holds it."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Index Scan</b> on sessions using sessions_token_hash</p>\n      <p class=\"m tnum\">1 rows (estimated 1) · 2 pages · cost 8.02</p></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:no index\"><span class=\"l\">no index</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">29 pages</span></div><div class=\"sq-vbar win\" data-k=\"bar:hash index\"><span class=\"l\">hash index</span><span class=\"t\"><i style=\"width:6.9%\"></i></span><span class=\"v tnum\">2 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "hash index: plan",
+    "c": {
+     "pages": 2,
+     "cost": 8.02,
+     "rows": 1
+    },
+    "note": "With a hash index, PostgreSQL hashes the token, reads one bucket, and goes straight to the row."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-ptree\"><div class=\"sq-pnode  \"><p class=\"h\"><b>Aggregate</b></p>\n      <p class=\"m tnum\">1 rows (estimated 1) · 29 pages · cost 66.96</p><div class=\"kids\"><div class=\"sq-pnode lit \"><p class=\"h\"><b>Seq Scan</b> on sessions</p>\n      <p class=\"m tnum\">176 rows (estimated 179) · 29 pages · cost 66.5</p></div></div></div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>pages read</span></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:no index\"><span class=\"l\">no index</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">29 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:hash index\"><span class=\"l\">hash index</span><span class=\"t\"><i style=\"width:6.9%\"></i></span><span class=\"v tnum\">2 pages</span></div><div class=\"sq-vbar win\" data-k=\"bar:range, hash index\"><span class=\"l\">range, hash index</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">29 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "range, hash index: plan",
+    "c": {
+     "pages": 29,
+     "cost": 66.96,
+     "rows": 1
+    },
+    "note": "A range test on the same column: the hash index can&#39;t help, because hashes keep no order. Back to a full scan."
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>every run, side by side</span></p>\n    <div class=\"sq-t-g\" style=\"--n:6\" role=\"table\" aria-label=\"every run, side by side\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">condition</span><span role=\"columnheader\">plan</span><span role=\"columnheader\">pages read</span><span role=\"columnheader\">est. cost</span><span role=\"columnheader\">rows</span><span role=\"columnheader\">time this run</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:no index\"><span role=\"cell\" class=\" \">no index</span><span role=\"cell\" class=\" \">Seq Scan</span><span role=\"cell\" class=\" \">29</span><span role=\"cell\" class=\" \">66.5</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">0.300 ms</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:hash index\"><span role=\"cell\" class=\" \">hash index</span><span role=\"cell\" class=\" \">Index Scan</span><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">8.02</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">0.000 ms</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:range, hash index\"><span role=\"cell\" class=\" \">range, hash index</span><span role=\"cell\" class=\" \">Aggregate → Seq Scan</span><span role=\"cell\" class=\" \">29</span><span role=\"cell\" class=\" \">66.96</span><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">0.400 ms</span></div>\n    </div></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:no index\"><span class=\"l\">no index</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">29 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:hash index\"><span class=\"l\">hash index</span><span class=\"t\"><i style=\"width:6.9%\"></i></span><span class=\"v tnum\">2 pages</span></div><div class=\"sq-vbar \" data-k=\"bar:range, hash index\"><span class=\"l\">range, hash index</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">29 pages</span></div></div></div></div>",
+    "lines": [],
+    "label": "compare",
+    "c": {
+     "pages": 29,
+     "cost": 66.96,
+     "rows": 1
+    },
+    "note": "Equality with a hash index reads a handful of pages instead of the whole table, but the moment the question is a range, the hash index is useless."
+   }
+  ],
+  "counters": [
+   [
+    "pages",
+    "Pages read"
+   ],
+   [
+    "cost",
+    "Estimated cost"
+   ],
+   [
+    "rows",
+    "Rows returned"
+   ]
+  ],
+  "sideTitle": "What the database did"
+ }
+}

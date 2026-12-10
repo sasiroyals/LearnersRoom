@@ -1,0 +1,135 @@
+{
+ "key": "54c946f5461242aa",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><p class=\"sq-none\">No tables yet.</p></div></div></div>",
+    "note": "The database starts empty.",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE SCHEMA sales</pre><p class=\"sq-stc-r\"><b>Done</b> create schema</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><p class=\"sq-none\">No tables yet.</p></div></div></div>",
+    "note": "A schema called <code>sales</code>. It is empty for now.",
+    "lines": [
+     1
+    ],
+    "label": "CREATE SCHEMA sales",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE SCHEMA support</pre><p class=\"sq-stc-r\"><b>Done</b> create schema</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><p class=\"sq-none\">No tables yet.</p></div></div></div>",
+    "note": "And a second schema, <code>support</code>.",
+    "lines": [
+     2
+    ],
+    "label": "CREATE SCHEMA support",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE TABLE sales.tickets (ticket_id integer PRIMARY KEY, amount numeric(8,2) NOT NULL)</pre><p class=\"sq-stc-r\"><b>Done</b> create table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>sales.tickets</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"sales.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">amount</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "A <code>tickets</code> table inside <code>sales</code>.",
+    "lines": [
+     3
+    ],
+    "label": "CREATE TABLE sales.tickets (ticket_id intege",
+    "c": {
+     "ok": 3,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>CREATE TABLE support.tickets (ticket_id integer PRIMARY KEY, problem text NOT NULL)</pre><p class=\"sq-stc-r\"><b>Done</b> create table</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>sales.tickets</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"sales.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">amount</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>support.tickets</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"support.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">problem</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "Another table also called <code>tickets</code>, inside <code>support</code>. No clash: their full names differ.",
+    "lines": [
+     4
+    ],
+    "label": "CREATE TABLE support.tickets (ticket_id inte",
+    "c": {
+     "ok": 4,
+     "bad": 0,
+     "rows": 0
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO sales.tickets VALUES (1, 120.00), (2, 45.50)</pre><p class=\"sq-stc-r\"><b>Done</b> 2 rows inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>sales.tickets</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"sales.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">amount</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"sales.tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">120.00</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"sales.tickets:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">45.50</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>support.tickets</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"support.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">problem</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div></div></div></div>",
+    "note": "Rows go into <code>sales.tickets</code>, named in full.",
+    "lines": [
+     5
+    ],
+    "label": "INSERT INTO sales.tickets VALUES (1, 120.00)",
+    "c": {
+     "ok": 5,
+     "bad": 0,
+     "rows": 2
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO support.tickets VALUES (1, &#39;Login fails&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>sales.tickets</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"sales.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">amount</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"sales.tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">120.00</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"sales.tickets:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">45.50</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>support.tickets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"support.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">problem</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"support.tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Login fails</span></div>\n    </div></div></div></div></div>",
+    "note": "And one row into <code>support.tickets</code>.",
+    "lines": [
+     6
+    ],
+    "label": "INSERT INTO support.tickets VALUES (1, 'Logi",
+    "c": {
+     "ok": 6,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SET search_path TO support</pre><p class=\"sq-stc-r\"><b>Done</b> set</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>sales.tickets</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"sales.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">amount</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"sales.tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">120.00</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"sales.tickets:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">45.50</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>support.tickets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"support.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">problem</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"support.tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Login fails</span></div>\n    </div></div></div></div></div>",
+    "note": "Now unqualified names are looked up in <code>support</code> first.",
+    "lines": [
+     7
+    ],
+    "label": "SET search_path TO support",
+    "c": {
+     "ok": 7,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>SELECT * FROM tickets</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row returned</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>sales.tickets</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"sales.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">amount</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"sales.tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">120.00</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"sales.tickets:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">45.50</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>support.tickets</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"support.tickets\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>ticket_id</span><span role=\"columnheader\">problem</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"support.tickets:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Login fails</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>result</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>result</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"result\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">ticket_id</span><span role=\"columnheader\">problem</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"res7:0\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Login fails</span></div>\n    </div></div></div></div></div>",
+    "note": "So plain <code>tickets</code> means <code>support.tickets</code>: one row, the login problem.",
+    "lines": [
+     8
+    ],
+    "label": "SELECT * FROM tickets",
+    "c": {
+     "ok": 8,
+     "bad": 0,
+     "rows": 3
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

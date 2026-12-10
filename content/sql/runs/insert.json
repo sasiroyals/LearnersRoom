@@ -1,0 +1,84 @@
+{
+ "key": "9850a6cef03b731f",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>notes</span><small>0 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"notes\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>note_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\">pinned</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r none\"><span>no rows</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>archive</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"archive\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">title</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Old idea|2025-11-02#1\"><span role=\"cell\" class=\" \">Old idea</span><span role=\"cell\" class=\" \">2025-11-02</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Shopping list|2025-12-24#1\"><span role=\"cell\" class=\" \">Shopping list</span><span role=\"cell\" class=\" \">2025-12-24</span></div>\n    </div></div></div></div></div>",
+    "note": "The database starts with <code>notes</code> (0 rows), <code>archive</code> (2 rows).",
+    "c": {
+     "ok": 0,
+     "bad": 0,
+     "rows": 0
+    },
+    "label": ""
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO notes (title) VALUES (&#39;Call the plumber&#39;)</pre><p class=\"sq-stc-r\"><b>Done</b> 1 row inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>notes</span><small>1 row</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"notes\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>note_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\">pinned</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r new\" role=\"row\" data-k=\"notes:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Call the plumber</span><span role=\"cell\" class=\" \">false</span><span role=\"cell\" class=\" \">2026-05-01</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>archive</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"archive\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">title</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Old idea|2025-11-02#1\"><span role=\"cell\" class=\" \">Old idea</span><span role=\"cell\" class=\" \">2025-11-02</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Shopping list|2025-12-24#1\"><span role=\"cell\" class=\" \">Shopping list</span><span role=\"cell\" class=\" \">2025-12-24</span></div>\n    </div></div></div></div></div>",
+    "note": "Only the title is given. The identity column numbers the note, <code>pinned</code> takes its default <code>false</code>, and <code>created_on</code> its default date.",
+    "lines": [
+     1
+    ],
+    "label": "INSERT INTO notes (title) VALUES ('Call the ",
+    "c": {
+     "ok": 1,
+     "bad": 0,
+     "rows": 1
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO notes (title, pinned) VALUES (&#39;Exam dates&#39;, true), (&#39;Bike repair&#39;, false)</pre><p class=\"sq-stc-r\"><b>Done</b> 2 rows inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>notes</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"notes\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>note_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\">pinned</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"notes:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Call the plumber</span><span role=\"cell\" class=\" \">false</span><span role=\"cell\" class=\" \">2026-05-01</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"notes:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Exam dates</span><span role=\"cell\" class=\" \">true</span><span role=\"cell\" class=\" \">2026-05-01</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"notes:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Bike repair</span><span role=\"cell\" class=\" \">false</span><span role=\"cell\" class=\" \">2026-05-01</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>archive</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"archive\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">title</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Old idea|2025-11-02#1\"><span role=\"cell\" class=\" \">Old idea</span><span role=\"cell\" class=\" \">2025-11-02</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Shopping list|2025-12-24#1\"><span role=\"cell\" class=\" \">Shopping list</span><span role=\"cell\" class=\" \">2025-12-24</span></div>\n    </div></div></div></div></div>",
+    "note": "Two rows in one statement, each with a title and a pinned flag. The ids keep counting.",
+    "lines": [
+     2
+    ],
+    "label": "INSERT INTO notes (title, pinned) VALUES ('E",
+    "c": {
+     "ok": 2,
+     "bad": 0,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc bad\" data-k=\"stmt\"><pre>INSERT INTO notes (pinned) VALUES (true)</pre><p class=\"sq-stc-r\"><b>Rejected</b> null value in column &quot;title&quot; of relation &quot;notes&quot; violates not-null constraint</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t lit\" ><p class=\"sq-t-h\"><span>notes</span><small>3 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"notes\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>note_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\">pinned</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"notes:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Call the plumber</span><span role=\"cell\" class=\" \">false</span><span role=\"cell\" class=\" \">2026-05-01</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"notes:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Exam dates</span><span role=\"cell\" class=\" \">true</span><span role=\"cell\" class=\" \">2026-05-01</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"notes:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Bike repair</span><span role=\"cell\" class=\" \">false</span><span role=\"cell\" class=\" \">2026-05-01</span></div><div class=\"sq-t-r ghost\" role=\"row\" data-k=\"ghost:notes\"><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\"null \">NULL</span><span role=\"cell\" class=\" \">true</span><span role=\"cell\" class=\"null \">NULL</span><em class=\"sq-tag bad\">missing a required value</em></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>archive</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"archive\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">title</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Old idea|2025-11-02#1\"><span role=\"cell\" class=\" \">Old idea</span><span role=\"cell\" class=\" \">2025-11-02</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Shopping list|2025-12-24#1\"><span role=\"cell\" class=\" \">Shopping list</span><span role=\"cell\" class=\" \">2025-12-24</span></div>\n    </div></div></div></div></div>",
+    "note": "This row has no title, and <code>title</code> is NOT NULL. Refused, and the identity number it took is not given back.",
+    "why": "Identity numbers are handed out before the row is checked, so gaps in ids are normal and harmless.",
+    "lines": [
+     3
+    ],
+    "label": "INSERT INTO notes (pinned) VALUES (true)",
+    "c": {
+     "ok": 2,
+     "bad": 1,
+     "rows": 3
+    }
+   },
+   {
+    "view": "<div class=\"sq-stage \"><div class=\"sq-stc ok\" data-k=\"stmt\"><pre>INSERT INTO notes (title, created_on) SELECT title, created_on FROM archive RETURNING note_id, title</pre><p class=\"sq-stc-r\"><b>Done</b> 2 rows inserted</p></div><div class=\"sq-row\"><div class=\"sq-tbls\"><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>notes</span><small>5 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:4\" role=\"table\" aria-label=\"notes\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\"><i class=\"sq-k pk\">PK</i>note_id</span><span role=\"columnheader\">title</span><span role=\"columnheader\">pinned</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"notes:1\"><span role=\"cell\" class=\" \">1</span><span role=\"cell\" class=\" \">Call the plumber</span><span role=\"cell\" class=\" \">false</span><span role=\"cell\" class=\" \">2026-05-01</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"notes:2\"><span role=\"cell\" class=\" \">2</span><span role=\"cell\" class=\" \">Exam dates</span><span role=\"cell\" class=\" \">true</span><span role=\"cell\" class=\" \">2026-05-01</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"notes:3\"><span role=\"cell\" class=\" \">3</span><span role=\"cell\" class=\" \">Bike repair</span><span role=\"cell\" class=\" \">false</span><span role=\"cell\" class=\" \">2026-05-01</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"notes:5\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">Old idea</span><span role=\"cell\" class=\" \">false</span><span role=\"cell\" class=\" \">2025-11-02</span></div><div class=\"sq-t-r new\" role=\"row\" data-k=\"notes:6\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">Shopping list</span><span role=\"cell\" class=\" \">false</span><span role=\"cell\" class=\" \">2025-12-24</span></div>\n    </div></div><div class=\"sq-t \" ><p class=\"sq-t-h\"><span>archive</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"archive\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">title</span><span role=\"columnheader\">created_on</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Old idea|2025-11-02#1\"><span role=\"cell\" class=\" \">Old idea</span><span role=\"cell\" class=\" \">2025-11-02</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"archive~Shopping list|2025-12-24#1\"><span role=\"cell\" class=\" \">Shopping list</span><span role=\"cell\" class=\" \">2025-12-24</span></div>\n    </div></div><div class=\"sq-arw\" aria-hidden=\"true\"><svg viewBox=\"0 0 40 16\"><path d=\"M2 8h34M30 3l6 5-6 5\"/></svg><span>result</span></div><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>RETURNING</span><small>2 rows</small></p>\n    <div class=\"sq-t-g\" style=\"--n:2\" role=\"table\" aria-label=\"RETURNING\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">note_id</span><span role=\"columnheader\">title</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"ret3:0\"><span role=\"cell\" class=\" \">5</span><span role=\"cell\" class=\" \">Old idea</span></div><div class=\"sq-t-r \" role=\"row\" data-k=\"ret3:1\"><span role=\"cell\" class=\" \">6</span><span role=\"cell\" class=\" \">Shopping list</span></div>\n    </div></div></div></div></div>",
+    "note": "<code>INSERT … SELECT</code> copies every row of <code>archive</code> across. <code>RETURNING</code> reports the ids PostgreSQL gave them: note the gap left by the refused row.",
+    "lines": [
+     4
+    ],
+    "label": "INSERT INTO notes (title, created_on) SELECT",
+    "c": {
+     "ok": 3,
+     "bad": 1,
+     "rows": 5
+    }
+   }
+  ],
+  "counters": [
+   [
+    "ok",
+    "Statements accepted"
+   ],
+   [
+    "bad",
+    "Statements rejected"
+   ],
+   [
+    "rows",
+    "Rows written or removed"
+   ]
+  ]
+ }
+}

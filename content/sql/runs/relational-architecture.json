@@ -1,0 +1,125 @@
+{
+ "key": "9d28914f1ee3a8ec",
+ "run": {
+  "steps": [
+   {
+    "view": "<div class=\"sq-arch\"><div class=\"sq-ap on  \" data-ap=\"client\"><b>Your app</b><span>sends SQL text</span><i class=\"sq-pkt\" data-k=\"pkt\">SELECT</i></div><div class=\"sq-ap   \" data-ap=\"parser\"><b>Parser</b><span>checks the grammar</span></div><div class=\"sq-ap   \" data-ap=\"analyzer\"><b>Analyzer</b><span>looks up tables and columns</span></div><div class=\"sq-ap   \" data-ap=\"planner\"><b>Planner</b><span>chooses a plan</span></div><div class=\"sq-ap   \" data-ap=\"executor\"><b>Executor</b><span>runs the plan</span></div><div class=\"sq-ap   \" data-ap=\"buffers\"><b>Buffer cache</b><span>pages kept in memory</span></div><div class=\"sq-ap   \" data-ap=\"pages\"><b>Data pages</b><span>8 KB blocks on disk</span></div></div>",
+    "note": "Your app sends <code>SELECT title, year FROM books WHERE book_id = 1234</code> to the server as plain text. Nothing has been read yet.",
+    "label": "",
+    "c": {
+     "pages": 0,
+     "rows": 0,
+     "wal": 0
+    },
+    "lines": [
+     1
+    ]
+   },
+   {
+    "view": "<div class=\"sq-arch\"><div class=\"sq-ap  done \" data-ap=\"client\"><b>Your app</b><span>sends SQL text</span></div><div class=\"sq-ap on  \" data-ap=\"parser\"><b>Parser</b><span>checks the grammar</span><i class=\"sq-pkt\" data-k=\"pkt\">tree</i></div><div class=\"sq-ap   \" data-ap=\"analyzer\"><b>Analyzer</b><span>looks up tables and columns</span></div><div class=\"sq-ap   \" data-ap=\"planner\"><b>Planner</b><span>chooses a plan</span></div><div class=\"sq-ap   \" data-ap=\"executor\"><b>Executor</b><span>runs the plan</span></div><div class=\"sq-ap   \" data-ap=\"buffers\"><b>Buffer cache</b><span>pages kept in memory</span></div><div class=\"sq-ap   \" data-ap=\"pages\"><b>Data pages</b><span>8 KB blocks on disk</span></div></div>",
+    "note": "The parser checks the grammar and turns the text into a tree of parts: which statement, which tables, which conditions.",
+    "label": "parse",
+    "c": {
+     "pages": 0,
+     "rows": 0,
+     "wal": 0
+    },
+    "lines": [
+     1
+    ]
+   },
+   {
+    "view": "<div class=\"sq-arch\"><div class=\"sq-ap  done \" data-ap=\"client\"><b>Your app</b><span>sends SQL text</span></div><div class=\"sq-ap  done \" data-ap=\"parser\"><b>Parser</b><span>checks the grammar</span></div><div class=\"sq-ap on  \" data-ap=\"analyzer\"><b>Analyzer</b><span>looks up tables and columns</span><i class=\"sq-pkt\" data-k=\"pkt\">checked</i></div><div class=\"sq-ap   \" data-ap=\"planner\"><b>Planner</b><span>chooses a plan</span></div><div class=\"sq-ap   \" data-ap=\"executor\"><b>Executor</b><span>runs the plan</span></div><div class=\"sq-ap   \" data-ap=\"buffers\"><b>Buffer cache</b><span>pages kept in memory</span></div><div class=\"sq-ap   \" data-ap=\"pages\"><b>Data pages</b><span>8 KB blocks on disk</span></div></div>",
+    "note": "The analyzer looks up every table and column name in the catalog and checks the types fit.",
+    "label": "analyse",
+    "c": {
+     "pages": 0,
+     "rows": 0,
+     "wal": 0
+    },
+    "lines": [
+     1
+    ]
+   },
+   {
+    "view": "<div class=\"sq-arch\"><div class=\"sq-ap  done \" data-ap=\"client\"><b>Your app</b><span>sends SQL text</span></div><div class=\"sq-ap  done \" data-ap=\"parser\"><b>Parser</b><span>checks the grammar</span></div><div class=\"sq-ap  done \" data-ap=\"analyzer\"><b>Analyzer</b><span>looks up tables and columns</span></div><div class=\"sq-ap on  \" data-ap=\"planner\"><b>Planner</b><span>chooses a plan</span><i class=\"sq-pkt\" data-k=\"pkt\">plan</i><em>Index Scan</em></div><div class=\"sq-ap   \" data-ap=\"executor\"><b>Executor</b><span>runs the plan</span></div><div class=\"sq-ap   \" data-ap=\"buffers\"><b>Buffer cache</b><span>pages kept in memory</span></div><div class=\"sq-ap   \" data-ap=\"pages\"><b>Data pages</b><span>8 KB blocks on disk</span></div></div>",
+    "note": "The planner weighs the ways it could run this and picks the cheapest it can see: <b>Index Scan on books using books_pkey</b>, estimated cost 8.29.",
+    "label": "plan",
+    "c": {
+     "pages": 0,
+     "rows": 0,
+     "wal": 0
+    },
+    "lines": [
+     1
+    ]
+   },
+   {
+    "view": "<div class=\"sq-arch\"><div class=\"sq-ap  done \" data-ap=\"client\"><b>Your app</b><span>sends SQL text</span></div><div class=\"sq-ap  done \" data-ap=\"parser\"><b>Parser</b><span>checks the grammar</span></div><div class=\"sq-ap  done \" data-ap=\"analyzer\"><b>Analyzer</b><span>looks up tables and columns</span></div><div class=\"sq-ap  done \" data-ap=\"planner\"><b>Planner</b><span>chooses a plan</span></div><div class=\"sq-ap on  \" data-ap=\"executor\"><b>Executor</b><span>runs the plan</span><i class=\"sq-pkt\" data-k=\"pkt\">1 rows</i></div><div class=\"sq-ap   \" data-ap=\"buffers\"><b>Buffer cache</b><span>pages kept in memory</span></div><div class=\"sq-ap   \" data-ap=\"pages\"><b>Data pages</b><span>8 KB blocks on disk</span></div></div>",
+    "note": "The executor runs the plan step by step and produces 1 row in 0.300 ms.",
+    "label": "execute",
+    "c": {
+     "pages": 4,
+     "rows": 1,
+     "wal": 0
+    },
+    "lines": [
+     1
+    ]
+   },
+   {
+    "view": "<div class=\"sq-arch\"><div class=\"sq-ap  done \" data-ap=\"client\"><b>Your app</b><span>sends SQL text</span></div><div class=\"sq-ap  done \" data-ap=\"parser\"><b>Parser</b><span>checks the grammar</span></div><div class=\"sq-ap  done \" data-ap=\"analyzer\"><b>Analyzer</b><span>looks up tables and columns</span></div><div class=\"sq-ap  done \" data-ap=\"planner\"><b>Planner</b><span>chooses a plan</span></div><div class=\"sq-ap  done \" data-ap=\"executor\"><b>Executor</b><span>runs the plan</span></div><div class=\"sq-ap on  \" data-ap=\"buffers\"><b>Buffer cache</b><span>pages kept in memory</span><i class=\"sq-pkt\" data-k=\"pkt\">4 pages</i><em>4 hit · 0 read</em></div><div class=\"sq-ap   \" data-ap=\"pages\"><b>Data pages</b><span>8 KB blocks on disk</span></div></div>",
+    "note": "Every row lives on an 8 KB page. The executor asks the buffer cache for pages: it touched <b>4</b> pages, 4 already in memory.",
+    "label": "buffers",
+    "c": {
+     "pages": 4,
+     "rows": 1,
+     "wal": 0
+    },
+    "lines": [
+     1
+    ]
+   },
+   {
+    "view": "<div class=\"sq-arch\"><div class=\"sq-ap  done \" data-ap=\"client\"><b>Your app</b><span>sends SQL text</span></div><div class=\"sq-ap  done \" data-ap=\"parser\"><b>Parser</b><span>checks the grammar</span></div><div class=\"sq-ap  done \" data-ap=\"analyzer\"><b>Analyzer</b><span>looks up tables and columns</span></div><div class=\"sq-ap  done \" data-ap=\"planner\"><b>Planner</b><span>chooses a plan</span></div><div class=\"sq-ap  done \" data-ap=\"executor\"><b>Executor</b><span>runs the plan</span></div><div class=\"sq-ap  done \" data-ap=\"buffers\"><b>Buffer cache</b><span>pages kept in memory</span></div><div class=\"sq-ap on  \" data-ap=\"pages\"><b>Data pages</b><span>8 KB blocks on disk</span><i class=\"sq-pkt\" data-k=\"pkt\">page</i></div></div><div class=\"sq-pages\" role=\"img\" aria-label=\"14 pages of books, 1 holding matching rows\"><p>books: 14 pages of 8 KB</p><div><i class=\"\" title=\"page 0\"></i><i class=\"\" title=\"page 1\"></i><i class=\"\" title=\"page 2\"></i><i class=\"\" title=\"page 3\"></i><i class=\"\" title=\"page 4\"></i><i class=\"\" title=\"page 5\"></i><i class=\"\" title=\"page 6\"></i><i class=\"\" title=\"page 7\"></i><i class=\"hit\" title=\"page 8\"></i><i class=\"\" title=\"page 9\"></i><i class=\"\" title=\"page 10\"></i><i class=\"\" title=\"page 11\"></i><i class=\"\" title=\"page 12\"></i><i class=\"\" title=\"page 13\"></i></div></div>",
+    "note": "The pages themselves sit in the table's file. The matching rows are at <code>(8,59)</code>: each position is (page number, slot on that page). The lit squares below are the pages that hold them.",
+    "label": "pages",
+    "c": {
+     "pages": 4,
+     "rows": 1,
+     "wal": 0
+    },
+    "lines": [
+     1
+    ]
+   },
+   {
+    "view": "<div class=\"sq-arch\"><div class=\"sq-ap on done \" data-ap=\"client\"><b>Your app</b><span>sends SQL text</span><i class=\"sq-pkt\" data-k=\"pkt\">1 rows</i></div><div class=\"sq-ap  done \" data-ap=\"parser\"><b>Parser</b><span>checks the grammar</span></div><div class=\"sq-ap  done \" data-ap=\"analyzer\"><b>Analyzer</b><span>looks up tables and columns</span></div><div class=\"sq-ap  done \" data-ap=\"planner\"><b>Planner</b><span>chooses a plan</span></div><div class=\"sq-ap  done \" data-ap=\"executor\"><b>Executor</b><span>runs the plan</span></div><div class=\"sq-ap  done \" data-ap=\"buffers\"><b>Buffer cache</b><span>pages kept in memory</span></div><div class=\"sq-ap  done \" data-ap=\"pages\"><b>Data pages</b><span>8 KB blocks on disk</span></div></div>",
+    "note": "The rows travel back to your app: 1 row.",
+    "label": "reply",
+    "c": {
+     "pages": 4,
+     "rows": 1,
+     "wal": 0
+    },
+    "lines": [
+     1
+    ]
+   }
+  ],
+  "counters": [
+   [
+    "pages",
+    "Pages touched"
+   ],
+   [
+    "rows",
+    "Rows returned or changed"
+   ],
+   [
+    "wal",
+    "WAL bytes written"
+   ]
+  ]
+ }
+}
