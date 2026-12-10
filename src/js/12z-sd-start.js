@@ -1,6 +1,8 @@
 /* 12z-sd-start.js: System Design and AI System Design as a page of the site (00d-modes.js PAGES) and their addresses
    (16-router.js lrRoute). Both decks share the page: it shows System Design unless a caller asked for the AI deck
    (sdDeckNext, set just before setMode('design')). Runs when the System Design bundle arrives. */
+let sdDeckNext = null;   /* the deck the next draw shows: set just before setMode('design') (12-design.js sdOpen, 70-aisd-0-model.js aiOpenDeck) */
+function sdNextDeck(d){ sdDeckNext = d; }
 PAGES.design = {
   el:'#sd',
   keys: e=> sdKeys(e),

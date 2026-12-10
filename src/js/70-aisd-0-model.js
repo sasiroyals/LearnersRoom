@@ -95,7 +95,7 @@ const aiLessons = ()=> AI_CONCEPT_CATALOG.concat(AI_CATALOG).map(c=> c.id).filte
 /* opening an AI lesson counts it as opened (the only progress this module claims) */
 lrOn('sd:open', ()=>{
     if(sd.deck==='ai' && aiLessons().includes(sd.id)){ const s = aiSeen(); if(!s.includes(sd.id)){ s.push(sd.id); store.set(AI_SEEN_KEY, JSON.stringify(s)); } } });
-function aiOpenDeck(cat){ sdDeckNext = 'ai'; sd.cat = cat || 'concepts'; sd.view = 'list'; setMode('design'); }
+function aiOpenDeck(cat){ sdNextDeck('ai'); sd.cat = cat || 'concepts'; sd.view = 'list'; setMode('design'); }
 /* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
 if(AI_CONCEPT_CATALOG.length) lrTrack({ id:'ai-sd',
   stats:()=> [[AI_CONCEPT_CATALOG.length, 'concepts']].concat(AI_CATALOG.length ? [[AI_CATALOG.length, 'design problems']] : []),

@@ -8,6 +8,8 @@
      #/ai-system-design          AI concepts list          #/ai-system-design/problems, #/ai-system-design/<id>
    #/login and #/signup stay with 10-auth.js. The router listens to the page events (00-core.js), so nothing else needs to know about it. */
 let routing = false;
+/* run fn without rewriting the address (start-up draws the first page for the address the visitor came in with) */
+function routeQuiet(fn){ routing = true; try{ fn(); } finally { routing = false; } }
 function routeNow(){
   if(mode==='home') return '#/';
   const P = PAGES[mode]; if(!P) return null;

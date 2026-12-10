@@ -3,7 +3,7 @@
 function goHome(){ setMode('home'); }
 $('#brand-home').onclick = ()=>{ goHome(); const hm = $('#home'); if(hm) hm.scrollTop = 0; window.scrollTo(0,0); };
 function setLang(lg, animate=true){
-  lang = lg; store.set('cs.lang', lg);
+  langSet(lg);
   document.querySelectorAll('.tab[data-lang]').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.lang===lg); t.tabIndex = t.dataset.lang===lg?0:-1; });
   if(mode==='home') renderHome();
   lrEmit('lang', lg, animate);

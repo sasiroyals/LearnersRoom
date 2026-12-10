@@ -1,6 +1,7 @@
 /* 02-alias-lesson.js: The hand-built lesson: scene drawing, animation, explanation panel, code views and view tabs. */
 /* ---------------- state ---------------- */
 let step = 0;
+function setStep(i){ step = i; }
 const answers = {};
 let logOpen = false;
 let viewIdx = 0;

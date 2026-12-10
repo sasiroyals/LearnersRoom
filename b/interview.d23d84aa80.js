@@ -55,6 +55,7 @@ const cx = { busy:false, ctl:null, draft:'', ivSetup:{kind:'coding', level:'Medi
 const cxIvLive = ()=>{ const s = cxJ(CX_LIVE, null); if(!s) return null; return cx.ivChat && cx.ivChat.id===s.id ? cx.ivChat : s; };
 let cxTimerT = 0;
 function cxStopTimer(){ clearInterval(cxTimerT); cxTimerT = 0; }
+function cxStartTimer(tick){ cxStopTimer(); cxTimerT = setInterval(tick, 1000); }   /* one clock at a time: a second start stops the first */
 /* what a `see` reference opens, in the learner's words */
 const IQ_KIND = {lesson:'Lesson', dsa:'Simulation', i150:'Problem', problem:'Problem', build:'Build challenge', sql:'SQL lesson', sqlp:'SQL problem', nosql:'NoSQL lesson', nqp:'NoSQL problem'};
 /* question text may mark code with backticks */

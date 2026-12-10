@@ -552,7 +552,7 @@ setYouSub();
   }
   if(window.LR_MOVE_TOO_BIG){
     const h = window.LR_MOVE_TOO_BIG.replace('https://', '');
-    setTimeout(()=>{ toast(`Learners Room now lives at ${h}. Your progress is too large to move by link: use "Save progress to a file" here, then "Load progress from a file" on ${h}.`); clearTimeout(tt); tt = setTimeout(()=> $('#toast').hidden = true, 20000); }, 600);
+    setTimeout(()=>{ toast(`Learners Room now lives at ${h}. Your progress is too large to move by link: use "Save progress to a file" here, then "Load progress from a file" on ${h}.`, 20000); }, 600);
   }
 })();
 /* for the browser tests (tests/e2e/check_two_learners.cjs): who is signed in, the profiles, and the switch steps */

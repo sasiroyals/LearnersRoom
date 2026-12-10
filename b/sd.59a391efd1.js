@@ -269,7 +269,7 @@ function sdOpenNow(id, sim=0, cat){
   sd.view = 'prob'; sd.id = id; sd.sim = sim; arReset(); sdTopics(false);
   if(typeof OPS!=='undefined' && OPS[id]) sd.mode = 'op'; else if(sd.mode==='op') sd.mode = 'watch'; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
   store.set('lr.sd.last', id); lrMark('sd', id);
-  if(mode!=='design'){ sdDeckNext = sd.deck; setMode('design'); } else renderDesign();   /* opening one from anywhere shows the page */
+  if(mode!=='design'){ sdNextDeck(sd.deck); setMode('design'); } else renderDesign();   /* opening one from anywhere shows the page */
   const s = $('#sd'); if(s) s.scrollTop = 0;
 }
 
@@ -1818,6 +1818,8 @@ function chCtaBind(root){ (root || document).querySelectorAll('[data-chgo]').for
 /* 12z-sd-start.js: System Design and AI System Design as a page of the site (00d-modes.js PAGES) and their addresses
    (16-router.js lrRoute). Both decks share the page: it shows System Design unless a caller asked for the AI deck
    (sdDeckNext, set just before setMode('design')). Runs when the System Design bundle arrives. */
+let sdDeckNext = null;   /* the deck the next draw shows: set just before setMode('design') (12-design.js sdOpen, 70-aisd-0-model.js aiOpenDeck) */
+function sdNextDeck(d){ sdDeckNext = d; }
 PAGES.design = {
   el:'#sd',
   keys: e=> sdKeys(e),
@@ -2744,7 +2746,7 @@ const aiLessons = ()=> AI_CONCEPT_CATALOG.concat(AI_CATALOG).map(c=> c.id).filte
 /* opening an AI lesson counts it as opened (the only progress this module claims) */
 lrOn('sd:open', ()=>{
     if(sd.deck==='ai' && aiLessons().includes(sd.id)){ const s = aiSeen(); if(!s.includes(sd.id)){ s.push(sd.id); store.set(AI_SEEN_KEY, JSON.stringify(s)); } } });
-function aiOpenDeck(cat){ sdDeckNext = 'ai'; sd.cat = cat || 'concepts'; sd.view = 'list'; setMode('design'); }
+function aiOpenDeck(cat){ sdNextDeck('ai'); sd.cat = cat || 'concepts'; sd.view = 'list'; setMode('design'); }
 /* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
 if(AI_CONCEPT_CATALOG.length) lrTrack({ id:'ai-sd',
   stats:()=> [[AI_CONCEPT_CATALOG.length, 'concepts']].concat(AI_CATALOG.length ? [[AI_CATALOG.length, 'design problems']] : []),

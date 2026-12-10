@@ -347,11 +347,13 @@ if(LR_BUNDLES){ const b = lrRouteBundle(location.hash); if(b) lrPreload(b); }
 let mode = 'lesson';
 let lang = store.get('cs.lang');
 if(lang!=='py' && lang!=='java') lang = 'py';
+function modeNone(){ mode = ''; }   /* no page drawn yet: a deep link waits for its track (99-start.js) */
+function langSet(lg){ lang = lg; store.set('cs.lang', lg); }
 let running = [], paused = false, timers = [];
+function setPaused(v){ paused = v; }
 function stopAnims(){ running.forEach(a=>{ try{a.cancel();}catch(e){} }); running=[]; timers.forEach(clearTimeout); timers=[]; document.querySelectorAll('.chip-fly').forEach(n=>n.remove()); }
 /* PAGES[name] = {el:'#id', render(), stop(), home(), fromTab(), area(), tab, route() or hash(), open(rest), search(add)} */
 const PAGES = {};
-let sdDeckNext = null;
 /* addresses a bundle answers itself: lrRoute(pattern, go(match)), read by the router (16-router.js routeApply) */
 const LR_ROUTES = [];
 function lrRoute(re, go){ LR_ROUTES.push({re, go}); }   /* set just before setMode('design') to open the AI System Design deck */
@@ -393,7 +395,7 @@ document.querySelectorAll('.modes .tab').forEach(t=> t.onclick = ()=>{
 });
 
 /* 00e-ui.js: small helpers every page uses: the toast and the Python highlighter. */
-let tt; function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true, 3600); }
+let tt; function toast(msg, ms=3600){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true, ms); }
 /* Syntax colours in one pass, so a colour added for one token can never be matched again by the next rule. */
 const HL_RE = /(#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(import|from|public|class|static|void|new|print|return|def|for|while|in|if|elif|else|and|or|not|True|False|None|try|except|finally|with|as|lambda|yield|pass|break|continue|raise|global|nonlocal|is)\b|\b(\d+(?:\.\d+)?)\b/g;
 function hl(src){
@@ -1443,7 +1445,7 @@ setYouSub();
   }
   if(window.LR_MOVE_TOO_BIG){
     const h = window.LR_MOVE_TOO_BIG.replace('https://', '');
-    setTimeout(()=>{ toast(`Learners Room now lives at ${h}. Your progress is too large to move by link: use "Save progress to a file" here, then "Load progress from a file" on ${h}.`); clearTimeout(tt); tt = setTimeout(()=> $('#toast').hidden = true, 20000); }, 600);
+    setTimeout(()=>{ toast(`Learners Room now lives at ${h}. Your progress is too large to move by link: use "Save progress to a file" here, then "Load progress from a file" on ${h}.`, 20000); }, 600);
   }
 })();
 /* for the browser tests (tests/e2e/check_two_learners.cjs): who is signed in, the profiles, and the switch steps */
@@ -1554,7 +1556,7 @@ function flChart(flow, lg, st){
 function goHome(){ setMode('home'); }
 $('#brand-home').onclick = ()=>{ goHome(); const hm = $('#home'); if(hm) hm.scrollTop = 0; window.scrollTo(0,0); };
 function setLang(lg, animate=true){
-  lang = lg; store.set('cs.lang', lg);
+  langSet(lg);
   document.querySelectorAll('.tab[data-lang]').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.lang===lg); t.tabIndex = t.dataset.lang===lg?0:-1; });
   if(mode==='home') renderHome();
   lrEmit('lang', lg, animate);
@@ -1580,6 +1582,8 @@ lrDark.addEventListener('change', e=>{ const c = store.get('lr.theme'); if(c!=='
      #/ai-system-design          AI concepts list          #/ai-system-design/problems, #/ai-system-design/<id>
    #/login and #/signup stay with 10-auth.js. The router listens to the page events (00-core.js), so nothing else needs to know about it. */
 let routing = false;
+/* run fn without rewriting the address (start-up draws the first page for the address the visitor came in with) */
+function routeQuiet(fn){ routing = true; try{ fn(); } finally { routing = false; } }
 function routeNow(){
   if(mode==='home') return '#/';
   const P = PAGES[mode]; if(!P) return null;
@@ -3032,11 +3036,11 @@ document.querySelectorAll('[data-go="credits"]').forEach(b=> b.onclick = ()=>{ s
    "Try again". */
 const startHash = location.hash;
 const startDeep = !!(startHash && !/^#\/(login|signup)?$/.test(startHash) && lrRouteBundle(startHash));
-routing = true;      /* drawing the first page must not rewrite the address the visitor came in with */
-setLang(lang, false);
-if(startDeep){ mode = ''; lrOn('bundle:fail', ()=>{ if(!document.body.dataset.mode) modeDraw('home', ''); }); }
-else setMode('home');
-routing = false;
+routeQuiet(()=>{      /* drawing the first page must not rewrite the address the visitor came in with */
+  setLang(lang, false);
+  if(startDeep){ modeNone(); lrOn('bundle:fail', ()=>{ if(!document.body.dataset.mode) modeDraw('home', ''); }); }
+  else setMode('home');
+});
 setTheme(document.documentElement.dataset.theme==='dark' ? 'dark' : 'light');
 renderAcct();
 Auth.init();

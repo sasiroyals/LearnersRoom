@@ -501,7 +501,7 @@ function cxRenderRoom(v, L){
   form.onsubmit = e=>{ e.preventDefault(); const t = box.value.trim(); if(!t) return; cx.draft = ''; box.value = ''; grow(); cxIvSay(L, t); };
   ivLogPaint(L); ivStepLabel(L);
   const tick = ()=>{ const el = $('#cx-timer'); if(!el){ cxStopTimer(); return; } const s = cxIvElapsed(L); el.textContent = cxClock(s) + ' / ' + L.mins + ':00'; el.classList.toggle('over', s > L.mins*60); };
-  tick(); cxTimerT = setInterval(tick, 1000);
+  tick(); cxStartTimer(tick);
 }
 const cxRunLine = r => r.fail ? 'Could not run: ' + r.fail : r.load ? 'Did not load: ' + r.load : r.limit!=null ? `Test ${r.limit + 1} was stopped after ${IV_LIMIT/1000} s` : `${r.passed} of ${r.total} ${r.all ? 'tests' : 'examples'} pass`;
 async function cxIvRun(L, all){

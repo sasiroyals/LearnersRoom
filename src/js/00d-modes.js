@@ -5,11 +5,13 @@
 let mode = 'lesson';
 let lang = store.get('cs.lang');
 if(lang!=='py' && lang!=='java') lang = 'py';
+function modeNone(){ mode = ''; }   /* no page drawn yet: a deep link waits for its track (99-start.js) */
+function langSet(lg){ lang = lg; store.set('cs.lang', lg); }
 let running = [], paused = false, timers = [];
+function setPaused(v){ paused = v; }
 function stopAnims(){ running.forEach(a=>{ try{a.cancel();}catch(e){} }); running=[]; timers.forEach(clearTimeout); timers=[]; document.querySelectorAll('.chip-fly').forEach(n=>n.remove()); }
 /* PAGES[name] = {el:'#id', render(), stop(), home(), fromTab(), area(), tab, route() or hash(), open(rest), search(add)} */
 const PAGES = {};
-let sdDeckNext = null;
 /* addresses a bundle answers itself: lrRoute(pattern, go(match)), read by the router (16-router.js routeApply) */
 const LR_ROUTES = [];
 function lrRoute(re, go){ LR_ROUTES.push({re, go}); }   /* set just before setMode('design') to open the AI System Design deck */

@@ -204,6 +204,7 @@ const GUIDE = {
 /* 02-alias-lesson.js: The hand-built lesson: scene drawing, animation, explanation panel, code views and view tabs. */
 /* ---------------- state ---------------- */
 let step = 0;
+function setStep(i){ step = i; }
 const answers = {};
 let logOpen = false;
 let viewIdx = 0;
@@ -546,7 +547,7 @@ function render(animate){
   renderExplain(); renderCode(); renderDots();
   if(animate) playScene(s); else stopAnims();
 }
-function go(i, animate=true){ step = Math.max(0, Math.min(STEPS.length-1, i)); maxSeen = Math.max(maxSeen, step); render(animate); }
+function go(i, animate=true){ setStep(Math.max(0, Math.min(STEPS.length-1, i))); maxSeen = Math.max(maxSeen, step); render(animate); }
 function next(){
   if(!canAdvance()) return;
   if(step === STEPS.length-1){ finish(); return; }
@@ -555,7 +556,7 @@ function next(){
 function back(){ if(step>0) go(step-1, false); }
 function replay(){ if(paused) togglePause(); render(true); }
 function togglePause(){
-  paused = !paused;
+  setPaused(!paused);
   running.forEach(a=>{ try{ paused ? a.pause() : a.play(); }catch(e){} });
   $('#canvas').classList.toggle('paused', paused);
   const b = $('#b-pause'); if(b){ b.innerHTML = paused?ICON.play:ICON.pause; b.setAttribute('aria-label', (paused?'Resume':'Pause')+' animation'); }
@@ -577,7 +578,7 @@ function openLesson(id){
   lessonOpened = true;
   if(!ALL_LESSONS[lang].includes(id)) id = 'alias';
   store.set('cs.last.'+lang, id);
-  if(id==='alias'){ lessonId = 'alias'; $('#tl').hidden = true; $('#canvas').hidden = false; $('.lesson-title').textContent = lessonTitle('alias'); renderOutline(); go(0); }
+  if(id==='alias'){ setLessonId('alias'); $('#tl').hidden = true; $('#canvas').hidden = false; $('.lesson-title').textContent = lessonTitle('alias'); renderOutline(); go(0); }
   else { stopAnims(); renderOutline(); return openTL(id).then(renderOutline); }
 }
 
@@ -1299,6 +1300,7 @@ const BUILT = { py: Object.assign({'05': LISTS_ORDER}, PY_TOPIC_LESSONS), java: 
 function topicOf(lg, id){ const B = BUILT[lg]; return Object.keys(B).find(n=>B[n].includes(id)); }
 const tl = { id:null, trace:null, k:0, answers:{}, variant:0, cache:{} };
 let lessonId = 'alias';
+function setLessonId(id){ lessonId = id; }
 
 function tlCode(){ const L0 = TL_LESSONS[tl.id], v = L0.variants[tl.variant]; return v.from ? L0.code.replace(v.from, v.to) : L0.code; }
 function tlVariant(){ return TL_LESSONS[tl.id].variants[tl.variant]; }

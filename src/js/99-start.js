@@ -5,11 +5,11 @@
    "Try again". */
 const startHash = location.hash;
 const startDeep = !!(startHash && !/^#\/(login|signup)?$/.test(startHash) && lrRouteBundle(startHash));
-routing = true;      /* drawing the first page must not rewrite the address the visitor came in with */
-setLang(lang, false);
-if(startDeep){ mode = ''; lrOn('bundle:fail', ()=>{ if(!document.body.dataset.mode) modeDraw('home', ''); }); }
-else setMode('home');
-routing = false;
+routeQuiet(()=>{      /* drawing the first page must not rewrite the address the visitor came in with */
+  setLang(lang, false);
+  if(startDeep){ modeNone(); lrOn('bundle:fail', ()=>{ if(!document.body.dataset.mode) modeDraw('home', ''); }); }
+  else setMode('home');
+});
 setTheme(document.documentElement.dataset.theme==='dark' ? 'dark' : 'light');
 renderAcct();
 Auth.init();

@@ -3,6 +3,7 @@ const BUILT = { py: Object.assign({'05': LISTS_ORDER}, PY_TOPIC_LESSONS), java: 
 function topicOf(lg, id){ const B = BUILT[lg]; return Object.keys(B).find(n=>B[n].includes(id)); }
 const tl = { id:null, trace:null, k:0, answers:{}, variant:0, cache:{} };
 let lessonId = 'alias';
+function setLessonId(id){ lessonId = id; }
 
 function tlCode(){ const L0 = TL_LESSONS[tl.id], v = L0.variants[tl.variant]; return v.from ? L0.code.replace(v.from, v.to) : L0.code; }
 function tlVariant(){ return TL_LESSONS[tl.id].variants[tl.variant]; }
