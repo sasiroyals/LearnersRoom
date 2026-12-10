@@ -49,6 +49,12 @@ closely related fix, oldest first:
 | 215a25f | B9 | The Lighthouse budgets this build still misses, with their measured medians. | `tools/lighthouse-known-misses.json` |
 | 6df2ef3 | B1 engines | The Practice hub no longer downloads the Python engine (Skulpt) it does not use. | `check_practice_hub.cjs` fails before |
 | 515f837 | LR2-TEST-001 | `check_practice_hub` waits for the lesson itself (chapters load on demand). | 4 of 4 runs pass |
+| a83af1e | Owner's choice (SQL) | SQL lessons open on a run recorded from the real engine (78 lessons, one bundle per level); the engine is fetched on "Your SQL", started on typing, and every Run is live. | `check_sql_runs.cjs` (2 failed before), `tests/test_sql_runs.py` |
+| d0c64a8 | Owner's choice (accounts) | Google sign-in asks before a same-email profile on the browser joins the account. | `check_accounts` 10b/10c: 4 failed before; Chromium, Firefox, WebKit |
+| 2aa907d | CI | NoSQL vector oracle takes BM25 and rank fusion from the kit (moved there by the split). | `nosql-oracles` job |
+| 968aa81 | LR-PERF-001 | SQL lesson drawn once with its stage; the stage keeps its tallest step's height. | `check_sql_runs` phone layout shift 0.304 before, 0.004 after |
+| 39b6c71 | LR-SEC-003 | The SQL stage's step view recorded as a reviewed HTML write. | `check_html_sinks.cjs` |
+| 17571f7 | LR2-A11Y-001 | The step slider has values from the start (axe flapped on lessons still loading); SQL memory suite traces its steps on CI. | `check_sql_runs` slider check fails before; `check_axe` |
 
 ## Budgets (B12)
 
@@ -62,21 +68,21 @@ and after. Phone = Lighthouse's slow 4G with a 4x slower CPU. Full tables, range
 | DSA lesson | 27 → **71** | 62 → **99** |
 | System Design | 28 → 67 | 61 → **99** |
 | Important 150 problem | 29 → 64 | 64 → **98** |
-| SQL / NoSQL / ML / LLM lesson | 23 / 27 / 27 / 27 → 33 / **71** / **75** / 63 | 35 / 53 / 53 / 56 → 40 / **99** / **98** / **97** |
+| SQL / NoSQL / ML / LLM lesson | 23 / 27 / 27 / 27 → **71** / **71** / **75** / 63 | 35 / 53 / 53 / 56 → **99** / **99** / **98** / **97** |
 
 - Home: 267 KB with everything a usable Home needs (budget 350). Largest track with its needs: 594 KB gzip (budget 600).
 - Missed: phone LCP on every track page (4.0 to 6.2 s against 2.5), phone TBT on the track pages, phone score on
-  System Design, Important 150 and LLM. The SQL lesson is a runtime exception: it runs real PostgreSQL (4.8 MB) as it
-  opens. All are LR-PERF-001; the CI pages are listed in `tools/lighthouse-known-misses.json`.
+  System Design, Important 150 and LLM. The SQL lesson now opens on a recorded run (owner's choice): phone 33 → 71,
+  LCP 28 → 4.7 s, 4.8 MB → 505 KB, layout shift 0.003. All are LR-PERF-001; the CI pages are listed in `tools/lighthouse-known-misses.json`.
 - Phone first switch from Home (slow 4G): 1.5 to 2.4 s for most tracks; Important 150 3.3 s, System Design 3.2 s and
   LLM 3.6 s miss the 3 s goal. Second visits are under 0.2 s.
 
 ## Tests run locally
 
-- `python3 -m pytest`: 4,004 passed, 0 failed, 0 expected failures (the 350 KB Home test now passes and is unmarked).
+- `python3 -m pytest`: 4,008 passed, 0 failed, 0 expected failures (the 350 KB Home test now passes and is unmarked).
 - `infra/cdk`: 48 passed.
 - `node tests/e2e/run_all.cjs --csp` in Chromium (two shards): 68 of 68 suites as expected: 65 passed, 3 expected
-  failures tracked case by case (axe 222 cases; visibility sweep desktop 26, phone 7: Phase 3/4 findings). Content
+  failures tracked case by case (axe 221 cases; visibility sweep desktop 26, phone 7: Phase 3/4 findings). Content
   policy: 0 violations.
 - Firefox 155 and WebKit 26.6: `check_accounts`, `check_two_learners`, `check_sd_workspace`; all three engines:
   `check_decoding`, `check_session_engines`.
@@ -98,6 +104,9 @@ and after. Phone = Lighthouse's slow 4G with a 4x slower CPU. Full tables, range
 - ES modules (B3): not converted. Navigation events and the no-wrapping check are done. The owner chose one full
   conversion as its own next phase (`docs/phase2/module-lifecycle.md`).
 - `'unsafe-eval'` stays in the content policy for Skulpt until Skulpt runs in a worker (proposal, about 2 days).
+- `check_sql_memory` has never passed on GitHub's runner (it stopped after 30 minutes on PR 122; the tab crashes while
+  measuring on this PR) and passes locally (20 switches, one engine, no crash). The suite now prints each measuring step
+  on CI to find where it stops; no assertion changed.
 - Lab numbers only: no real phone, no field data (monitoring is off).
 - Interview own-words recall (103 of 150) and Tony's held-out top-1 (27 of 48) are unchanged from the closeout.
 
