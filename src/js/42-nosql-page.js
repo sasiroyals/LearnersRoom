@@ -19,7 +19,8 @@ import { routeSync } from './16-router.js';
 import { DS_ICON, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
 import { dbBump, dbMorph } from './39-db-fx.js';
 import { dbHero, dbMachine, dbThumb } from './39-db-look.js';
-import { NQ_ENGINES, NQ_SIMS, nqPackets, nqTry } from './41-nosql-0-kit.js';
+import { DB_CHAPTER, nqPackets, nqPlayer, nqTry } from './39-db-player.js';
+import { NQ_ENGINES, NQ_SIMS } from './41-nosql-0-kit.js';
 import { nqPlayRender } from './42a-nosql-play.js';
 import { nqOpenProblem, nqPracticeRender, nqRenderProblem } from './42b-nosql-practice.js';
 import { nqInterviewRender, nqOpenQuestion } from './42c-nosql-interview.js';
@@ -34,101 +35,6 @@ export const nqSave = (id, f)=>{ const p = nqP(id); f(p); p.at = Date.now(); sto
 export const nqDone = id => !!nqP(id).watched;
 export const NQ_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Practice', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
 
-/* ---------- the simulation player ---------- */
-export function nqDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(1300, Math.min(3600, 900 + n*24)); }
-export function nqPlayer(host, simId, o={}){
-  const S = (o.sims || NQ_SIMS)[simId];   /* another module (LLMs) passes its own registry and engine labels */
-  const P = {S, id:simId, p:{}, run:null, i:0, play:false, timer:0, alive:true, err:''};
-  S.controls.forEach(c=> P.p[c.k] = c.def);
-  Object.assign(P.p, o.p || {});
-  const q = s => host.querySelector(s);
-  P.compute = ()=>{ try{ P.run = S.run(P.p); P.err = ''; }catch(e){ P.err = e.message; P.run = {steps:[{note:'This input could not run: ' + esc(e.message), view:null}]}; }   /* show why, never the previous run's picture */ P.i = Math.min(P.i, P.run.steps.length - 1); };
-  P.stop = ()=>{ clearTimeout(P.timer); P.play = false; P.syncPlay(); };
-  P.kill = ()=>{ P.stop(); P.alive = false; };
-  P.start = ()=>{ if(!P.alive) return; if(P.i >= P.run.steps.length - 1) P.go(0, true); P.play = true; P.syncPlay(); P.tick(); };
-  P.tick = ()=>{ clearTimeout(P.timer); if(!P.play) return; P.timer = setTimeout(()=>{ if(!P.play || !P.alive) return; if(P.i < P.run.steps.length - 1){ P.go(P.i + 1); P.tick(); } else P.stop(); }, nqDwell(P.run.steps[P.i])); };
-  P.syncPlay = ()=>{ if(P.bar && P.run) P.bar.sync({k:P.i + 1, n:P.run.steps.length, playing:P.play}); };
-  /* change inputs and run again: the run restarts from the first step so the learner sees the whole story */
-  P.set = (patch, keepStep)=>{ Object.assign(P.p, patch); const was = P.i; P.compute(); P.drawControls(); if(keepStep) P.go(Math.min(was, P.run.steps.length - 1), true); else { P.go(0, true); if(!dsReduce()) P.start(); } if(o.onSet) o.onSet(P); };
-  P.go = (i, still)=>{
-    if(!P.alive) return;
-    const steps = P.run.steps; P.i = Math.max(0, Math.min(steps.length - 1, i)); const st = steps[P.i];
-    const cv = q('.nq-canvas');
-    let html = ''; try{ html = st.view==null ? `<p class="nq-err">${esc(P.err || 'Nothing to show.')}</p>` : S.draw(st.view, P.p); }catch(e){ html = `<p class="nq-err">${esc(e.message)}</p>`; }
-    if(still || dsReduce()){ cv.innerHTML = html; } else dbMorph(cv, html, 560);
-    if(!still) nqPackets(cv, st.view && st.view.msgs, 900);
-    q('.nq-what').innerHTML = st.note;
-    const why = q('.nq-why'); why.hidden = !st.why; why.innerHTML = st.why ? `<b>Why</b>${st.why}` : '';
-    P.syncPlay();
-    P.side(st);
-    if(o.onStep) o.onStep(P, st);
-    if(P.i===steps.length - 1 && o.onEnd) o.onEnd(P);
-  };
-  P.side = st=>{
-    const L = q('.nq-log'), M = q('.nq-met'), D = q('.nq-deep');
-    /* a simulation that sends no commands (a capacity model, a picture of the maths) shows no command panel */
-    const lp = L.closest('.al-panel'); if(lp) lp.hidden = !P.run.steps.some(x=> x.log && x.log.length);
-    const log = []; for(let j=0;j<=P.i;j++){ (P.run.steps[j].log || []).forEach(x=> log.push([x, j===P.i])); }
-    L.innerHTML = log.length ? log.slice(-14).map(([[cmd, out, tone], now])=> `<div class="nq-ll${now ? ' now' : ''}"><code class="nq-cmd">${esc(cmd)}</code>${out!=null && out!=='' ? `<pre class="nq-out${tone ? ' t-' + tone : ''}">${esc(out)}</pre>` : ''}</div>`).join('') : '<p class="nq-none">No commands yet.</p>';
-    L.scrollTop = L.scrollHeight;
-    const mp = M.closest('.al-panel'); if(mp) mp.hidden = !P.run.steps.some(x=> (x.metrics && x.metrics.length) || x.deep);
-    const mets = st.metrics || [];
-    M.innerHTML = mets.length ? mets.map(([k, v, tone])=> `<div class="${tone ? 't-' + tone : ''}"><dt>${esc(k)}</dt><dd class="tnum">${esc(v)}</dd></div>`).join('') : '<p class="nq-none">No numbers for this step.</p>';
-    dbBump(M);
-    D.hidden = !st.deep; D.innerHTML = st.deep ? `<div class="al-ph"><span>Under the hood</span></div><p>${st.deep}</p>` : '';
-  };
-  P.drawControls = ()=>{
-    const box = q('.nq-ctls'); if(!box) return;
-    box.innerHTML = S.controls.map(c=>{
-      const v = P.p[c.k];
-      if(c.type==='seg') return `<div class="nq-c"><span class="nq-cl">${esc(c.label)}</span><div class="seg nq-seg" role="radiogroup" aria-label="${esc(c.label)}">${c.opts.map(([x, t])=> `<button type="button" role="radio" data-c="${c.k}" data-v="${esc(x)}" aria-checked="${String(v)===String(x)}">${esc(t)}</button>`).join('')}</div></div>`;
-      if(c.type==='range') return `<label class="nq-c nq-cr"><span class="nq-cl">${esc(c.label)} <b class="tnum">${esc(c.fmt ? c.fmt(v) : v)}</b></span><input type="range" data-c="${c.k}" min="${c.min}" max="${c.max}" step="${c.step || 1}" value="${v}"></label>`;
-      if(c.type==='select') return `<label class="nq-c"><span class="nq-cl">${esc(c.label)}</span><select data-c="${c.k}">${c.opts.map(([x, t])=> `<option value="${esc(x)}"${String(v)===String(x) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-      return `<label class="nq-c nq-ct"><span class="nq-cl">${esc(c.label)}</span><span class="nq-ti"><input type="text" data-c="${c.k}" value="${esc(v)}" spellcheck="false" autocomplete="off"><button type="button" class="btn sm" data-run="${c.k}">Run</button></span></label>`;
-    }).join('') + `<button type="button" class="btn sm nq-reset" data-reset>Reset the inputs</button>`;
-    box.querySelector('[data-reset]').onclick = ()=> P.act('reset');
-    box.querySelectorAll('button[data-c]').forEach(b=> b.onclick = ()=>{ const c = S.controls.find(x=> x.k===b.dataset.c); const raw = b.dataset.v; P.set({[c.k]: typeof c.def==='number' ? +raw : raw}); });
-    box.querySelectorAll('input[type="range"]').forEach(r=>{ r.oninput = ()=>{ const c = S.controls.find(x=> x.k===r.dataset.c); r.previousElementSibling.querySelector('b').textContent = c.fmt ? c.fmt(+r.value) : r.value; }; r.onchange = ()=> P.set({[r.dataset.c]: +r.value}); });
-    box.querySelectorAll('select').forEach(s=> s.onchange = ()=> P.set({[s.dataset.c]: s.value}));
-    box.querySelectorAll('input[type="text"]').forEach(t=> t.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); P.set({[t.dataset.c]: t.value}); } });
-    box.querySelectorAll('[data-run]').forEach(b=> b.onclick = ()=>{ const t = box.querySelector(`input[data-c="${b.dataset.run}"]`); P.set({[t.dataset.c]: t.value}); });
-  };
-  P.render = ()=>{
-    const E = (o.engines || NQ_ENGINES)[S.engine];
-    host.innerHTML = `<div class="ds-ws nq-ws${o.compact ? ' compact' : ''}">
-      <section class="ds-stage nq-stage" aria-label="${esc(S.title)} simulation">
-        <div class="ds-stage-top"><span class="nq-model" tabindex="0" aria-describedby="nq-model-${esc(simId)}">${esc(E.name)}<span class="nq-model-tip" role="tooltip" id="nq-model-${esc(simId)}">${esc(E.real)}</span></span><span class="ds-inp">${esc(S.title)}</span><span class="spacer"></span>
-          ${S.controls.length ? `<button type="button" class="ds-tb" data-a="inputs" aria-expanded="${!o.compact}">${DS_ICON.edit}<span>Inputs</span></button>` : ''}
-          ${o.onFocus ? `<button type="button" class="ds-tb" data-a="focus" aria-pressed="${!!o.focused}" title="Hide everything but the simulation (F)">${DS_ICON.focus}<span>Focus</span></button>` : ''}
-          <button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button></div>
-        ${S.controls.length ? `<div class="nq-ctls"${o.compact ? ' hidden' : ''}></div>` : ''}
-        <div class="nq-canvas ds-canvas"></div>
-        <div class="ds-say"><div aria-live="polite"><p class="ds-what nq-what"></p><p class="ds-why nq-why" hidden></p></div></div>
-        <div class="ds-ctl"></div>
-      </section>
-      ${o.compact ? '' : `<aside class="ds-side nq-side" aria-label="Commands and execution">
-        <section class="al-panel"><div class="al-ph"><span>Commands and replies</span></div><div class="nq-log" tabindex="0" aria-label="Commands so far"></div></section>
-        <section class="al-panel"><div class="al-ph"><span>This step in numbers</span></div><dl class="ds-ctr nq-met"></dl><div class="nq-deep" hidden></div></section>
-      </aside>`}</div>`;
-    if(o.compact){ const side = document.createElement('div'); side.hidden = true; side.innerHTML = '<div class="nq-log"></div><dl class="nq-met"></dl><div class="nq-deep"></div>'; host.appendChild(side); }
-    host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a, b));
-    P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ P.stop(); P.go(k - 1, true); } });
-    P.drawControls(); P.syncPlay(); P.go(P.i, true);
-  };
-  P.act = (a, b)=>{
-    if(a==='play'){ if(P.play) P.stop(); else P.start(); }
-    else if(a==='fwd'){ P.stop(); P.go(P.i + 1); }
-    else if(a==='back'){ P.stop(); P.go(P.i - 1); }
-    else if(a==='first'){ P.stop(); P.go(0, true); }
-    else if(a==='last'){ P.stop(); P.go(P.run.steps.length - 1, true); }
-    else if(a==='reset'){ P.stop(); S.controls.forEach(c=> P.p[c.k] = c.def); Object.assign(P.p, o.p || {}); P.compute(); P.drawControls(); P.go(0, true); if(!dsReduce()) P.start(); }
-    else if(a==='inputs'){ const box = q('.nq-ctls'); box.hidden = !box.hidden; b.setAttribute('aria-expanded', !box.hidden); }
-    else if(a==='focus'){ if(o.onFocus) o.onFocus(); }
-    else if(a==='full'){ const st = q('.nq-stage'); if(document.fullscreenElement) document.exitFullscreen(); else if(st.requestFullscreen) st.requestFullscreen().catch(()=>{}); }
-  };
-  P.compute(); P.render();
-  return P;
-}
 document.addEventListener('keydown', e=>{
   const P = nq.player; if(!P || !P.alive || mode!=='nosql' || !document.querySelector('#nosql .nq-stage')) return;
   if(e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"],.cm-editor')) return;
@@ -226,7 +132,7 @@ export function nqFocus(on){ nq.focus = on; const les = $('#nosql .nq-lesson'); 
 export function nqCentre(L){
   if(nq.player) nq.player.kill();
   const host = $('#nq-player');
-  nq.player = nqPlayer(host, L.sim, {focused:nq.focus, onFocus:()=> nqFocus(!nq.focus),
+  nq.player = nqPlayer(host, L.sim, {sims:NQ_SIMS, engines:NQ_ENGINES, focused:nq.focus, onFocus:()=> nqFocus(!nq.focus),
     onStep:(P, st)=>{ const el = $('#nq-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
     onEnd:()=>{ if(!nqP(L.id).watched) nqSave(L.id, p=>{ p.watched = 1; }); }});
   if(!dsReduce()) nq.player.start();
@@ -247,16 +153,8 @@ export function nqGuide(L){
   T.forEach((t, i)=> t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); e.stopPropagation(); go(T[(i + d + T.length) % T.length].dataset.ch); box.querySelector('#nq-gt-' + nq.ch).focus(); });
   NQ_CHAPTER[nq.ch](L, box.querySelector('#nq-chbody'));
 }
-export const nqPara = s => String(s).split(/\n\s*\n/).map(x=> `<p>${esc(x.trim())}</p>`).join('');
 export const NQ_CHAPTER = {
-  story(L, el){
-    const n = (i, t)=> `<span class="ds-kick"><span class="ds-sn tnum">${i}</span>${t}</span>`;
-    el.innerHTML = `<div class="ds-read ds-story">
-      <section class="ds-card ds-q1">${n(1, 'The problem')}<p class="ds-lead">${esc(L.problem)}</p></section>
-      <section class="ds-card ds-limit">${n(2, 'Why this exists')}${nqPara(L.why)}</section>
-      <section class="ds-card">${n(3, 'The idea')}${nqPara(L.idea)}</section>
-      <section class="ds-card">${n(4, 'What to watch in the simulation')}<ul class="ds-goals">${L.watch.map(w=> `<li>${esc(w)}</li>`).join('')}</ul></section></div>`;
-  },
+  story: DB_CHAPTER.story,
   try(L, el){
     el.innerHTML = `<div class="ds-read"><section class="ds-card"><span class="ds-kick">Change the inputs and watch what changes</span><p class="ds-note">Each button sets the simulation's inputs and plays it again from the start.</p>
       <ol class="nq-tries">${L.tries.map((x, i)=> `<li><p>${esc(x.say)}</p><button type="button" class="btn sm" data-try="${i}">${DS_ICON.play}Try it</button>${x.see ? `<p class="nq-see"><b>What you should see.</b> ${esc(x.see)}</p>` : ''}</li>`).join('')}</ol></section>
@@ -267,12 +165,7 @@ export const NQ_CHAPTER = {
     el.innerHTML = `<div class="ds-read">${L.real.map(r=> `<section class="ds-card"><span class="ds-kick">${esc(r.title)}</span>${r.note ? `<p>${esc(r.note)}</p>` : ''}<pre class="nq-code"><code>${esc(r.code)}</code></pre><p class="nq-lang">${esc(r.lang)}</p></section>`).join('')}
       <p class="ds-note">This is the syntax you would type against the real product. The simulation runs the same operations on its model, labelled above the stage.</p></div>`;
   },
-  trade(L, el){
-    el.innerHTML = `<div class="ds-read"><section class="ds-card ds-cheat"><span class="ds-kick">What it costs and when to use it</span><dl>
-      <div><dt>Use it when</dt><dd>${esc(L.use)}</dd></div><div><dt>Avoid it when</dt><dd>${esc(L.avoid)}</dd></div>
-      <div><dt>Trade-offs</dt><dd><ul>${L.costs.map(x=> `<li>${esc(x)}</li>`).join('')}</ul></dd></div>
-      <div><dt>Common mistakes</dt><dd><ul>${L.mistakes.map(x=> `<li>${esc(x)}</li>`).join('')}</ul></dd></div></dl></section></div>`;
-  },
+  trade: DB_CHAPTER.trade,
   test(L, el){
     const st = nq.quiz && nq.quiz.id===L.id ? nq.quiz : (nq.quiz = {id:L.id, ans:{}});
     const probs = (NQ.problems || []).filter(p=> (p.lessons || []).includes(L.id));

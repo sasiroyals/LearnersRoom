@@ -2,7 +2,7 @@
 
 /* ---------- 1. Natural language processing: text is not numbers yet ---------- */
 import { esc } from './00-core.js';
-import { nqBars, nqFmt } from './41-nosql-0-kit.js';
+import { nqBars, nqFmt } from './39-db-player.js';
 import { LM, LM_BOS, LM_BPE_MAX, LM_CTX, LM_D, LM_IX, LM_POS, LM_V, LM_W, lmAdd, lmBpe, lmBpeDecode, lmBpeEncode, lmBytes, lmDot, lmLen, lmMap, lmNearest, lmNext, lmPrompt, lmTokText, lmWords } from './60-llm-0-engine.js';
 import { LM_SIMS, LM_WORD_OPTS, lmCheck, lmChip, lmF, lmHeat, lmOdds, lmPc, lmRow, lmSafe, lmScatter, lmTone, lmVec } from './60-llm-1-kit.js';
 LM_SIMS['nlp'] = {

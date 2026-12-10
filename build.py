@@ -755,7 +755,7 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     ("sql", r"^(41-sql|42-sql|4[3-9]-|50-)", ("dbfx", "iq-sql")),
 ] + [(f"sql-r{n}", rf"^sql\.runs\.{n}$", ("sql",)) for n in range(1, SQL_RUN_SLOTS + 1)] + [
     ("ml", r"^52-", ("dbfx", "iq-ml", "pyrun")),
-    ("llm", r"^6", ("dbfx", "nosql", "iq-llm")),
+    ("llm", r"^6", ("dbfx", "iq-llm")),   # the step player it shares with NoSQL is in dbfx (39-db-player.js)
 ]
 
 

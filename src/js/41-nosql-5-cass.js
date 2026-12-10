@@ -6,8 +6,9 @@
 
    Pictures: node columns whose partitions and rows are chips (data-k, so a row glides to its new node when a node
    joins, and from the memtable into a new SSTable when it is flushed), and a token ring drawn as coloured arcs. */
+import { nqEsc, nqFmt } from './39-db-player.js';
 import { NqLsm, nqMurmur3, nqQuorumSim, nqRand, nqRebalance, nqRing } from './40-nosql-3-dist.js';
-import { NQ_SIMS, nqEsc, nqFmt, nqStage } from './41-nosql-0-kit.js';
+import { NQ_SIMS, nqStage } from './41-nosql-0-kit.js';
 import { mgChip, mgFlow } from './41-nosql-2-mongo.js';
 import { rdSp } from './41-nosql-4-redis.js';
 

@@ -3,12 +3,13 @@
 
 /* ---------- 1. Why NoSQL exists: one server against many ---------- */
 import { esc } from './00-core.js';
+import { nqEsc, nqFmt, nqTry } from './39-db-player.js';
 import { NqCollection, nqBson, nqClone, nqGet, nqParse, nqShow } from './40-nosql-0-doc.js';
 import { NqRedis, nqRShow, nqRSplit } from './40-nosql-1-redis.js';
 import { NqTable, nqFnv } from './40-nosql-2-dynamo.js';
 import { nqLeaderSim, nqMurmur3, nqQuorumSim, nqRand, nqRing } from './40-nosql-3-dist.js';
 import { NQ_METRIC, NqGraph, nqBucket, nqDeltaOfDelta, nqKnn, nqSeries } from './40-nosql-4-vector.js';
-import { NQ_SIMS, nqDocCard, nqEsc, nqFmt, nqStage, nqTable, nqTry } from './41-nosql-0-kit.js';
+import { NQ_SIMS, nqDocCard, nqStage, nqTable } from './41-nosql-0-kit.js';
 export const NQ_CAP = 10000;  /* assumption: writes a second one database server can take */
 export function nqQueueMs(load, cap){ const r = load / cap; return r >= 1 ? null : 1 / (1 - r); }   /* 1 ms of work, waiting grows as 1/(1-utilisation) */
 NQ_SIMS['why-nosql'] = {

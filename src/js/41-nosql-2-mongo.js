@@ -8,9 +8,10 @@
 
 /* ---------- the shop data every lesson shares ---------- */
 import { esc } from './00-core.js';
+import { nqEsc, nqFmt, nqTry } from './39-db-player.js';
 import { NqCollection, nqAggregate, nqBound, nqBson, nqCanon, nqClone, nqEq, nqExpr, nqGet, nqMatch, nqParse, nqPreds, nqProject, nqShow, nqSort, nqValidate } from './40-nosql-0-doc.js';
 import { nqLeaderSim, nqMurmur3, nqRand, nqTokenFrac } from './40-nosql-3-dist.js';
-import { NQ_SIMS, nqDocCard, nqEsc, nqFmt, nqStage, nqTry } from './41-nosql-0-kit.js';
+import { NQ_SIMS, nqDocCard, nqStage } from './41-nosql-0-kit.js';
 export const MG_PRODUCTS = [
   {_id:1, name:'Basil', cat:'herb', price:4, stock:25, tags:['kitchen', 'pet-safe'], ratings:[{user:'ana', stars:5}, {user:'ben', stars:3}]},
   {_id:2, name:'Fern', cat:'plant', price:18, stock:0, tags:['indoor', 'pet-safe'], ratings:[{user:'ben', stars:4}]},

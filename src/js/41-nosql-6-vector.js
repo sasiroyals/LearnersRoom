@@ -7,8 +7,9 @@
    2-D and 8-D point clouds (so index behaviour shows at scale). Real embedding models output hundreds of numbers;
    every scene says which kind it draws. Nothing here is a vector database product. */
 import { nqBm25, nqRrf, nqWords } from './20k-kit.js';
+import { nqEsc } from './39-db-player.js';
 import { NqHnsw, nqCloud, nqCos, nqDot, nqEuc, nqIvf, nqKmeans, nqKnn, nqRecall } from './40-nosql-4-vector.js';
-import { NQ_SIMS, nqEsc } from './41-nosql-0-kit.js';
+import { NQ_SIMS } from './41-nosql-0-kit.js';
 import { mgFlow } from './41-nosql-2-mongo.js';
 import { rdSp } from './41-nosql-4-redis.js';
 

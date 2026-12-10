@@ -7,9 +7,10 @@
    keyed by their primary key, so a returned item flies out of its partition and an overwritten one changes in place. */
 
 /* ---------- the shop's orders every lesson shares: partition key customer, sort key placed (date#orderId) ---------- */
+import { nqEsc, nqFmt } from './39-db-player.js';
 import { NqTable, nqDdbClone, nqDdbCmp, nqDdbSize, nqFnv } from './40-nosql-2-dynamo.js';
 import { nqRand } from './40-nosql-3-dist.js';
-import { NQ_SIMS, nqEsc, nqFmt } from './41-nosql-0-kit.js';
+import { NQ_SIMS } from './41-nosql-0-kit.js';
 import { mgFlow } from './41-nosql-2-mongo.js';
 export const DD_ORDERS = [
   {customer:'ana', placed:'2025-01-14#o101', total:40, status:'shipped'},

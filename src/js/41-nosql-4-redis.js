@@ -6,8 +6,9 @@
    The picture is the keyspace: one card per key, drawn by type (a string's value, a list's cells, a set's members, a
    hash's fields, a sorted set's ranking) with its time to live. Elements carry data-k, so a pushed item slides in,
    a popped one falls away and a sorted set re-ranks itself as scores change. */
+import { nqEsc, nqTry } from './39-db-player.js';
 import { NQ_R_CMDS, NQ_R_OVERHEAD, NqRedis, nqKeySlot, nqRScore, nqRShow, nqRSplit, nqZsorted } from './40-nosql-1-redis.js';
-import { NQ_SIMS, nqEsc, nqTry } from './41-nosql-0-kit.js';
+import { NQ_SIMS } from './41-nosql-0-kit.js';
 import { mgChip } from './41-nosql-2-mongo.js';
 
 export const rdSp = (x, k)=> `<span class="dd-v${k ? ' k' : ''}">${nqEsc(x)}</span>`;

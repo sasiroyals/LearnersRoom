@@ -12,6 +12,7 @@
    data-node so messages (ember packets) can travel between them. */
 import { esc } from './00-core.js';
 import { dsReduce } from './20k-kit.js';
+import { nqEsc } from './39-db-player.js';
 export const NQ_SIMS = {};
 /* what computes each simulation, said plainly on the stage */
 export const NQ_ENGINES = {
@@ -24,7 +25,6 @@ export const NQ_ENGINES = {
   ts:{name:'Time-series model', real:'Real bucketing, downsampling and encoding on a seeded series of readings.'},
   calc:{name:'Capacity model', real:'Arithmetic from stated assumptions (shown below the stage). Not a benchmark.'},
 };
-export const nqEsc = s => esc(String(s));
 export const nqPct = (x, W)=> (100*x/W).toFixed(3) + '%';
 
 /* ---------- machines on a stage (positions in stage units; the stage scales with its box) ---------- */
@@ -76,32 +76,7 @@ export function nqTable(cols, rows, o={}){
   return `<table class="nq-tab${o.cls ? ' ' + o.cls : ''}">${o.cap ? `<caption>${o.cap}</caption>` : ''}<thead><tr>${cols.map(([, t])=> `<th scope="col">${nqEsc(t)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r=> `<tr${r._k ? ` data-k="${nqEsc(r._k)}"` : ''} class="${r._c || ''}">${cols.map(([k])=> `<td>${r[k]===undefined ? '<span class="nq-null">–</span>' : nqEsc(r[k])}</td>`).join('')}</tr>`).join('')}${!rows.length ? `<tr><td colspan="${cols.length}" class="nq-empty">${o.empty || 'no rows'}</td></tr>` : ''}</tbody></table>`;
 }
-/* a bar per thing: [{label, v, max, tone, k}] */
-export function nqBars(items, o={}){
-  const max = o.max || Math.max(1, ...items.map(x=> x.v));
-  return `<div class="nq-bars${o.cls ? ' ' + o.cls : ''}">${items.map(x=> `<div class="nq-bar${x.tone ? ' t-' + x.tone : ''}"${x.k ? ` data-k="${nqEsc(x.k)}"` : ''}><span class="nq-bl">${x.label}</span><span class="nq-bt"><i style="width:${Math.min(100, 100*x.v/max).toFixed(2)}%"></i>${o.limit ? `<b class="nq-lim" style="left:${Math.min(100, 100*o.limit/max).toFixed(2)}%"></b>` : ''}</span><span class="nq-bv tnum">${x.show!=null ? x.show : x.v}</span></div>`).join('')}</div>`;
-}
 export const nqChip = (t, tone)=> `<span class="nq-chip${tone ? ' t-' + tone : ''}">${t}</span>`;
-export const nqFmt = n => typeof n==='number' ? (Math.abs(n) >= 1000 ? n.toLocaleString('en-US', {maximumFractionDigits:0}) : String(Math.round(n*100)/100)) : String(n);
 
-/* ---------- messages: ember packets that travel between machines after a step is drawn ---------- */
-export function nqPackets(el, msgs, ms){
-  if(!msgs || !msgs.length || dsReduce()) return;
-  const sc = el.querySelector('.nq-sc'); if(!sc) return;
-  const box = sc.getBoundingClientRect(); if(!box.width) return;
-  const pos = id => { const n = sc.querySelector(`[data-node="${CSS.escape(id)}"]`); if(!n) return null; const r = n.getBoundingClientRect(); return [r.left - box.left + r.width/2, r.top - box.top + r.height/2]; };
-  msgs.forEach((m, i)=>{
-    const a = pos(m.from), b = pos(m.to); if(!a || !b) return;
-    const p = document.createElement('div'); p.className = 'nq-pk k-' + (m.kind || 'msg'); p.innerHTML = m.label ? `<span>${nqEsc(m.label)}</span>` : '';
-    p.style.left = a[0] + 'px'; p.style.top = a[1] + 'px'; sc.appendChild(p);
-    const lost = m.kind==='lost';
-    const end = lost ? [a[0] + (b[0] - a[0])*.55, a[1] + (b[1] - a[1])*.55] : b;
-    const dur = (ms || 900) * (m.slow || 1), delay = i*Math.min(140, 600/msgs.length);
-    const anim = p.animate([{transform:'translate(-50%,-50%) scale(.6)', opacity:0}, {opacity:1, offset:.12}, {transform:`translate(calc(-50% + ${end[0] - a[0]}px), calc(-50% + ${end[1] - a[1]}px)) scale(1)`, opacity: lost ? 0 : 1, offset:.92}, {transform:`translate(calc(-50% + ${end[0] - a[0]}px), calc(-50% + ${end[1] - a[1]}px)) scale(${lost ? 1.6 : .4})`, opacity:0}], {duration:dur, delay, easing:'cubic-bezier(.45,0,.25,1)', fill:'both'});
-    /* the machine a message reaches gives a small jolt as it arrives; a lost one never arrives */
-    anim.onfinish = ()=>{ p.remove(); if(lost) return; const t = sc.querySelector(`[data-node="${CSS.escape(m.to)}"]`); if(t) t.animate([{boxShadow:'0 0 0 0 var(--ref-soft)'}, {boxShadow:'0 0 0 7px var(--ref-soft)', offset:.4}, {boxShadow:'var(--shadow-sm)'}], {duration:480, easing:'ease-out'}); };
-  });
-}
 
 /* ---------- input parsing helpers shared by the simulations ---------- */
-export function nqTry(f, fallback){ try{ return f(); }catch(e){ return fallback===undefined ? {err:e.message} : fallback; } }

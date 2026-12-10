@@ -12,8 +12,7 @@ import { lrAreaBack, lrTrack } from './07a-catalog.js';
 import { routeSync } from './16-router.js';
 import { DS_ICON, dsMorph, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
 import { dbHero, dbThumb } from './39-db-look.js';
-import { nqTry } from './41-nosql-0-kit.js';
-import { NQ_CHAPTER, nqPlayer } from './42-nosql-page.js';
+import { DB_CHAPTER, nqPlayer, nqTry } from './39-db-player.js';
 import { LM, LMM, LM_CTX, LM_V, lmBpe, lmBpeEncode, lmDraw, lmFilter, lmForward, lmMap, lmNext, lmPrompt, lmRng, lmWords } from './60-llm-0-engine.js';
 import { LM_ENGINES, LM_SIMS, lmChip, lmOdds, lmSafe, lmTone } from './60-llm-1-kit.js';
 import { LLM_INTERVIEW } from './gen/interview.LLM_INTERVIEW.js';
@@ -148,7 +147,7 @@ export function lmGuide(L){
   LM_CHAPTER[lmS.ch](L, box.querySelector('#lm-chbody'));
 }
 export const LM_CHAPTER = {
-  story: NQ_CHAPTER.story,
+  story: DB_CHAPTER.story,
   try(L, el){
     el.innerHTML = `<div class="ds-read"><section class="ds-card"><span class="ds-kick">Change the inputs and watch what changes</span><p class="ds-note">Each button sets the simulation's inputs and plays it again from the start.</p>
       <ol class="nq-tries">${L.tries.map((x, i)=> `<li><p>${esc(x.say)}</p><button type="button" class="btn sm" data-try="${i}">${DS_ICON.play}Try it</button>${x.see ? `<p class="nq-see"><b>What you should see.</b> ${esc(x.see)}</p>` : ''}</li>`).join('')}</ol></section>
@@ -159,7 +158,7 @@ export const LM_CHAPTER = {
     el.innerHTML = `<div class="ds-read">${L.real.map(r=> `<section class="ds-card"><span class="ds-kick">${esc(r.title)}</span>${r.note ? `<p>${esc(r.note)}</p>` : ''}<pre class="nq-code"><code>${esc(r.code)}</code></pre><p class="nq-lang">${esc(r.lang)}</p></section>`).join('')}
       <p class="ds-note">This is code you would write with real libraries. The simulation runs the same idea on the teaching model or tokenizer named above the stage.</p></div>`;
   },
-  trade: NQ_CHAPTER.trade,
+  trade: DB_CHAPTER.trade,
   test(L, el){
     const st = lmS.quiz && lmS.quiz.id===L.id ? lmS.quiz : (lmS.quiz = {id:L.id, ans:{}});
     el.innerHTML = `<div class="ds-read"><section class="ds-card"><span class="ds-kick">Questions (optional)</span><ol class="ds-quiz">${L.quiz.map((x, i)=>{ const a = st.ans[i];

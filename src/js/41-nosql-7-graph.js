@@ -4,9 +4,10 @@
 
    The data are small invented graphs (people, films, roads, shops, accounts, web pages) so every node can be drawn.
    Queries are shown in Cypher because it reads like the picture; nothing here runs a real graph database product. */
+import { nqEsc } from './39-db-player.js';
 import { nqMurmur3 } from './40-nosql-3-dist.js';
 import { NqGraph } from './40-nosql-4-vector.js';
-import { NQ_SIMS, nqEsc } from './41-nosql-0-kit.js';
+import { NQ_SIMS } from './41-nosql-0-kit.js';
 
 export const GR_F = n => n.toFixed(1);
 /* a graph scene: o = {H, pos:{id:[x, y]}, nodes:[{id, t, cls, badge}], edges:[{a, b, t, cls, k}], svg, legend, below, cls}.
