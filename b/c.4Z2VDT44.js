@@ -1651,7 +1651,14 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "fraud-check",
   "id-generator",
   "inference-router",
-  "inventory-hold"
+  "inventory-hold",
+  "job-scheduler",
+  "leaderboard",
+  "local-reviews",
+  "metrics",
+  "news-feed",
+  "notifications",
+  "online-exam"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {

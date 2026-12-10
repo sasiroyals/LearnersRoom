@@ -28,7 +28,7 @@ import {
   sdFit,
   sdFmt,
   sdProb
-} from "./c.K5XHXOX2.js";
+} from "./c.4Z2VDT44.js";
 import "./c.YFEUQ3I2.js";
 import "./c.726DNYLB.js";
 import {
@@ -5958,6 +5958,424 @@ OPLAB["inventory-hold"] = {
     }
   },
   via: { observe: [["rps", 3e4]], experiment: [["servers", "pages", 8], ["servers", "checkout", 3], ["servers", "holds", 2]], challenge: [["rps", 1e5], ["servers", "pages", 24], ["servers", "stock", 2], ["servers", "checkout", 8], ["servers", "holds", 5], ["servers", "sweeper", 2]] }
+};
+OPLAB["job-scheduler"] = {
+  live: true,
+  scene: "The job scheduler at month end",
+  start(S) {
+    S.rps = 1e3;
+  },
+  beats: {
+    problem: { h: "Every invoice job is due at once", body: [
+      "Developers create jobs through the job API. The scheduler finds jobs that are due and puts them on the ready queue; workers take them, run them (each run takes a while, so a worker finishes only about **300** a second), and record the result in the jobs database.",
+      "At the end of the month every billing and report job comes due. Job runs climb from **1,000** to **3,000** a second."
+    ] },
+    observe: {
+      h: "Midnight, month end",
+      body: ["Drag the traffic to **3,000** a second and look at the worker pools."],
+      goalText: "3,000 a second and worker pool 1 past 100%.",
+      goal: (S, M) => opAt(S, 3e3) && M.util.w1 > 1,
+      won: "Both worker pools are at over 200%: the scheduler and queue are fine, the work itself is the bottleneck."
+    },
+    experiment: {
+      h: "Drain the queue",
+      body: ["Add workers to both pools until 3,000 a second has under **1%** errors and a p95 under **400 ms**."],
+      goalText: "3,000 a second, under 1% errors, p95 under 400 ms.",
+      goal: (S, M) => opAt(S, 3e3) && M.err < 0.01 && M.p95 < 400,
+      won: "Six workers per pool. With five each it already works, but at 90% busy jobs wait twice as long."
+    },
+    concept: {
+      h: "Due, ready, running, done",
+      body: ["A scheduler moves each job through states, and each state has one owner."],
+      list: [
+        "**Due:** the scheduler scans an index of next-run times and moves due jobs to the ready queue.",
+        "**Ready:** the queue hands each job to one worker with a lease (a visibility timeout).",
+        "**Running:** the worker heartbeats; if it dies, the lease expires and the job is retried.",
+        "**Done:** the result is recorded, and recurring jobs get their next run time. Jobs must be idempotent because a retry can run them twice."
+      ]
+    },
+    why: {
+      h: "Why the queue separates scheduling from running",
+      body: ["The scheduler only decides what is due; workers decide how fast it runs. If workers fall behind, jobs wait in the queue instead of being lost or scheduled twice."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Pool 1: <b>${S.n.w1}</b> workers (${Math.round((M.util.w1 || 0) * 100)}%), pool 2: <b>${S.n.w2}</b> (${Math.round((M.util.w2 || 0) * 100)}%). Jobs database ${Math.round((M.util.db || 0) * 100)}% on ${S.n.db}. p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "Year-end close",
+      body: ["Year-end close doubles the month-end peak: **6,000** runs a second. Keep errors under **1%** and the p95 under **500 ms** for under **$5,000** a month."],
+      goalText: "6,000 a second, under 1% errors, p95 under 500 ms, under $5,000 a month.",
+      goal: (S, M) => opAt(S, 6e3) && M.err < 0.01 && M.p95 < 500 && M.cost < 5e3,
+      won: "Eleven workers per pool and a second jobs-database node: every run writes its result, so the database grows with the work."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "A worker crashes halfway through a job. What happens?", o: ["The job is lost", "Its lease expires and another worker runs it again", "The scheduler stops"], a: 1, why: "Leases with heartbeats make crashed work visible again for a retry." },
+      { q: "Why must jobs be idempotent?", o: ["A retried job may run twice", "Queues reorder jobs", "Idempotent jobs are faster"], a: 0, why: "At-least-once execution means a job can run more than once; idempotency makes that safe." },
+      { q: "Workers are all busy at month end. What happens to due jobs?", o: ["They are dropped", "They wait in the ready queue until a worker is free", "The scheduler runs them itself"], a: 1, why: "The queue buffers due work; you add workers to drain it faster." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Separate deciding what is due from running it: a scheduler fills a ready queue, leased workers run idempotent jobs, and worker pools are sized for the peak of work, not the number of jobs."],
+      say: "Jobs are stored with a next-run time indexed for due scans. A scheduler, made highly available with leader election, enqueues due jobs; workers pull with a lease and heartbeat, so a crashed run is retried, which means jobs must be idempotent. Results update the job record and compute the next run. I scale worker pools from job duration times peak rate."
+    }
+  },
+  via: { observe: [["rps", 3e3]], experiment: [["servers", "w1", 6], ["servers", "w2", 6]], challenge: [["rps", 6e3], ["servers", "db", 2], ["servers", "w1", 11], ["servers", "w2", 11]] }
+};
+OPLAB["leaderboard"] = {
+  live: true,
+  scene: "A game's leaderboard during the world final",
+  start(S) {
+    S.rps = 5e3;
+  },
+  beats: {
+    problem: { h: "Millions refreshing their rank", body: [
+      "The score service posts scores to one primary leaderboard (a sorted set in memory) and reads ranks from a replica. Score events also go to a history writer and the score history database.",
+      "Tonight is the world final. Requests grow from **5,000** to **40,000** a second, about three reads for every write."
+    ] },
+    observe: {
+      h: "The final starts",
+      body: ["Drag the traffic to **40,000** a second and find the first part to fail."],
+      goalText: "40,000 a second and the score service past 100%.",
+      goal: (S, M) => opAt(S, 4e4) && M.util.score > 1,
+      won: "The score service is at 250% and the gateway at 190%; the in-memory boards are barely warm."
+    },
+    experiment: {
+      h: "Keep the ranks live",
+      body: ["Scale until 40,000 a second has under **1%** errors and a p95 under **100 ms**. The history writer needs a hand too."],
+      goalText: "40,000 a second, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 4e4) && M.err < 0.01 && M.p95 < 100,
+      won: "Stateless services scaled; the boards did not need to. A sorted set answers a rank in microseconds."
+    },
+    concept: {
+      h: "A sorted set and its limits",
+      body: ["A live leaderboard is usually a sorted set keyed by score."],
+      list: [
+        "**Write:** add or update a player's score: O(log n).",
+        "**Read:** top 10, or my rank and the players around me: O(log n).",
+        "**One primary:** all writes go to one board, so writes cannot be spread by adding servers; reads can go to replicas.",
+        "**Beyond one board:** split by region, league or time window, and merge top lists when needed."
+      ]
+    },
+    why: {
+      h: "Why replicas help reads only",
+      body: ["A replica copies the primary's writes and answers reads, so read capacity grows with replicas. Write capacity stays that of one primary."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second. Primary board gets <b>${opN0(M.load.board || 0)}</b> writes a second (${Math.round((M.util.board || 0) * 100)}%), replicas <b>${opN0(M.load.replica || 0)}</b> reads (${Math.round((M.util.replica || 0) * 100)}% on ${S.n.replica}).</p>`
+    },
+    challenge: {
+      h: "The final round",
+      body: ["In the last round traffic hits **200,000** a second. Keep errors under **1%** for under **$12,000** a month. Watch the primary board, which cannot have a second server."],
+      goalText: "200,000 a second, under 1% errors, under $12,000 a month.",
+      goal: (S, M) => opAt(S, 2e5) && M.err < 0.01 && M.cost < 12e3,
+      won: "Replicas took the reads; the primary is at about 60% with 50,000 writes a second. Double again and the board would need splitting."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why can you not just add servers to the primary board?", o: ["All writes must go through one ordered set", "It is too expensive", "Replicas forbid it"], a: 0, why: "A single sorted set has one writer; you split the board to spread writes." },
+      { q: "Players mostly read their own rank. What scales those reads?", o: ["More replicas", "A bigger primary", "Fewer score events"], a: 0, why: "Replicas answer reads from a copy of the board." },
+      { q: "How would you rank 500 million players with more writes than one board takes?", o: ["One bigger sorted set", "Split boards (by region or score band) and merge the top lists", "Store ranks in the history database"], a: 1, why: "Partitioning spreads writes; a merge step builds a global top list." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Use an in-memory sorted set for live ranks, scale reads with replicas and stateless services, write history asynchronously, and split the board when one primary cannot take the writes."],
+      say: "Scores go to a Redis sorted set: ZADD to update, ZREVRANK and ZREVRANGE for rank and neighbours, all O(log n). Reads hit replicas, the score service is stateless, and score history is written asynchronously from a queue. A single primary caps write throughput, so at larger scale I partition boards by region or score range and merge top-k lists."
+    }
+  },
+  via: { observe: [["rps", 4e4]], experiment: [["servers", "gw", 3], ["servers", "score", 7], ["servers", "writer", 2]], challenge: [["rps", 2e5], ["servers", "gw", 12], ["servers", "score", 32], ["servers", "replica", 3], ["servers", "writer", 7], ["servers", "history", 4]] }
+};
+OPLAB["local-reviews"] = {
+  live: true,
+  scene: "A places-and-reviews site during restaurant week",
+  start(S) {
+    S.rps = 2e3;
+  },
+  beats: {
+    problem: { h: "Everyone looking for dinner nearby", body: [
+      'Nearly every request is "places near me": the search service looks up places in a geographic index in the places database. A few requests write reviews. There is one database.',
+      "Restaurant week begins, with a national TV advert at 6 p.m. Searches go from **2,000** to **6,000** a second."
+    ] },
+    observe: {
+      h: "6 p.m.",
+      body: ["Drag the traffic to **6,000** a second and find the limit."],
+      goalText: "6,000 a second and the places database past 100%.",
+      goal: (S, M) => opAt(S, 6e3) && M.util.db > 1,
+      won: "The single database is at 150%: every nearby search is a geographic query on it."
+    },
+    experiment: {
+      h: "Dinner for everyone",
+      body: ["Scale until 6,000 a second has under **1%** errors and a p95 under **120 ms**. Database servers here are read replicas."],
+      goalText: "6,000 a second, under 1% errors, p95 under 120 ms.",
+      goal: (S, M) => opAt(S, 6e3) && M.err < 0.01 && M.p95 < 120,
+      won: "A read replica and a third search server: places change rarely, so replicas serve searches well."
+    },
+    concept: {
+      h: "Finding what is near",
+      body: ["Nearby search needs an index that knows about distance."],
+      list: [
+        "**Geohash or S2 cells:** the map is cut into cells with IDs; nearby places share a prefix, so a search reads a few cells.",
+        "**Quadtree:** cells split where places are dense, so a city centre has small cells and the countryside large ones.",
+        "**Read-heavy:** places change rarely, reviews are appended; replicas and caches of popular cells carry the load."
+      ]
+    },
+    why: {
+      h: "Why replicas fit this problem",
+      body: ["Searches only read, and a place that changed a few seconds ago can be shown slightly stale. So copies of the database can answer most of the traffic."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second. Search service ${Math.round((M.util.search || 0) * 100)}% on ${S.n.search}; places database <b>${Math.round((M.util.db || 0) * 100)}%</b> on <b>${S.n.db}</b> server${S.n.db === 1 ? "" : "s"}. p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "The site goes national",
+      body: ["After the advert the site launches in every city: **20,000** a second. Keep errors under **1%** and the p95 under **150 ms** for under **$7,000** a month."],
+      goalText: "20,000 a second, under 1% errors, p95 under 150 ms, under $7,000 a month.",
+      goal: (S, M) => opAt(S, 2e4) && M.err < 0.01 && M.p95 < 150 && M.cost < 7e3,
+      won: "Database replicas are most of the bill; caching the busiest city cells would be the next saving."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: 'Why does a geohash make "near me" queries cheap?', o: ["Nearby places share a prefix, so the search reads a few cells", "It sorts places by rating", "It stores every distance"], a: 0, why: "A prefix range on the cell ID finds neighbours without scanning everything." },
+      { q: "A search near a cell edge misses a place across the line. The fix?", o: ["Search the neighbouring cells too", "Make cells smaller", "Use one huge cell"], a: 0, why: "Querying the cell and its neighbours covers places just across a border." },
+      { q: "Why are read replicas a good fit here?", o: ["Searches only read and can be slightly stale", "Reviews need strong consistency", "Replicas are faster at writing"], a: 0, why: "Read-heavy, change-tolerant traffic is exactly what replicas serve well." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Index places by cell (geohash, S2 or quadtree), search the cell and its neighbours, and serve the read-heavy traffic from replicas and caches."],
+      say: "Places are indexed by geohash or S2 cell, so a nearby query reads the user's cell plus its neighbours and ranks by distance and rating. The workload is read-heavy and tolerates a little staleness, so searches go to read replicas and popular cells are cached; reviews are appended and update aggregates asynchronously."
+    }
+  },
+  via: { observe: [["rps", 6e3]], experiment: [["servers", "search", 3], ["servers", "db", 2]], challenge: [["rps", 2e4], ["servers", "gw", 2], ["servers", "search", 8], ["servers", "db", 6]] }
+};
+OPLAB["metrics"] = {
+  live: true,
+  scene: "The monitoring system during someone else's outage",
+  start(S) {
+    S.rps = 1e4;
+  },
+  beats: {
+    problem: { h: "The worst time to go blind", body: [
+      "Agents on every server send batches of metric points to the ingest service; they go through the metrics stream into the time-series database. Alert rules read the stream; engineers query dashboards through the query service, which is slow per request.",
+      "A big customer has an outage. Their agents send more points, auto-scaling adds servers that add agents, and every engineer opens dashboards: traffic triples from **10,000** to **30,000** a second."
+    ] },
+    observe: {
+      h: "Everyone opens dashboards",
+      body: ["Drag the traffic to **30,000** a second and look at ingest, storage and queries."],
+      goalText: "30,000 a second and the time-series database past 100%.",
+      goal: (S, M) => opAt(S, 3e4) && M.util.tsdb > 1,
+      won: "Ingest, the time-series database and the query service are all over at once: monitoring is busiest exactly when something is wrong."
+    },
+    experiment: {
+      h: "Keep seeing",
+      body: ["Scale until 30,000 a second has under **1%** errors and a p95 under **250 ms**."],
+      goalText: "30,000 a second, under 1% errors, p95 under 250 ms.",
+      goal: (S, M) => opAt(S, 3e4) && M.err < 0.01 && M.p95 < 250,
+      won: "Ingest, storage and queries each grew; the stream and the alert evaluator kept up on their own."
+    },
+    concept: {
+      h: "Write-heavy and time-shaped",
+      body: ["Metrics storage is shaped by time."],
+      list: [
+        "**Batches in, stream in the middle:** agents batch points; the stream absorbs bursts so the database writes steadily.",
+        "**Time-series database:** points stored per series in time blocks, compressed well (often under 2 bytes a point).",
+        "**Downsampling and retention:** raw points for days, 1-minute rollups for months, 1-hour rollups for years.",
+        "**Alerts from the stream:** rules evaluate as data arrives, so alerts do not wait on dashboard queries."
+      ]
+    },
+    why: {
+      h: "Why alerts read the stream",
+      body: ["If alert rules queried the database, they would compete with every engineer's dashboard during an incident. Reading the stream keeps alerting independent of query load."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Ingest ${Math.round((M.util.ingest || 0) * 100)}% on ${S.n.ingest}, time-series database <b>${Math.round((M.util.tsdb || 0) * 100)}%</b> on ${S.n.tsdb}, query service <b>${Math.round((M.util.query || 0) * 100)}%</b> on ${S.n.query}, alert evaluator ${Math.round((M.util.alert || 0) * 100)}%.</p>`
+    },
+    challenge: {
+      h: "A server dies mid-incident",
+      body: ["At 30,000 a second, **kill a server** and keep errors under **1%**. Find out which tier the test hits, and make sure it had a spare."],
+      goalText: "30,000 a second, a server killed, under 1% errors.",
+      goal: (S, M) => opAt(S, 3e4) && S.killed && M.err < 0.01,
+      won: "With a spare in the busiest tier the incident dashboards keep loading: monitoring must be the most reliable thing you run."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why put a stream between ingest and the database?", o: ["To absorb bursts so writes stay steady and nothing is dropped", "To make queries faster", "Agents require it"], a: 0, why: "The stream buffers spikes; the database consumes at its own pace." },
+      { q: "How do you keep years of metrics affordable?", o: ["Keep every raw point forever", "Downsample to rollups and expire raw data", "Store only alerts"], a: 1, why: "Rollups keep the shape of old data at a tiny fraction of the points." },
+      { q: "Why evaluate alert rules on the stream, not by querying the database?", o: ["So alerting does not compete with dashboard load during incidents", "The database cannot do maths", "Streams are more accurate"], a: 0, why: "Alerting must keep working when everyone is querying." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Batch and stream metric points into a compressed time-series store with rollups and retention, evaluate alerts on the stream, and scale for the incident peak, when monitoring is most needed."],
+      say: "Agents batch points to stateless ingest, which writes to a partitioned log like Kafka keyed by series. Consumers write to a time-series store with compressed blocks, rollups and tiered retention; alert evaluators consume the stream directly. Queries go through a separate service with caching. I size for incident peaks, because that is when load and importance both spike."
+    }
+  },
+  via: { observe: [["rps", 3e4]], experiment: [["servers", "ingest", 4], ["servers", "tsdb", 3], ["servers", "query", 2]], challenge: [["servers", "query", 3], ["kill"]] }
+};
+OPLAB["news-feed"] = {
+  live: true,
+  scene: "A social feed the evening a celebrity posts",
+  start(S) {
+    S.rps = 5e3;
+  },
+  beats: {
+    problem: { h: "One post, fifty million feeds", body: [
+      "Nine in ten requests open a feed: the feed service reads the precomputed feed from the feed cache (95% hits) and loads posts from the posts store. One in ten is a new post: fan-out workers copy it into each follower's cached feed, which is slow work.",
+      "Tonight a celebrity posts during a live show. Traffic climbs from **5,000** to **20,000** a second."
+    ] },
+    observe: {
+      h: "The post goes out",
+      body: ["Drag the traffic to **20,000** a second and watch both sides: reading and fan-out."],
+      goalText: "20,000 a second and the fan-out workers past 100%.",
+      goal: (S, M) => opAt(S, 2e4) && M.util.workers > 1,
+      won: "The fan-out workers are at 250% and the feed service at 180%: writing into feeds is as heavy as reading them."
+    },
+    experiment: {
+      h: "Feeds keep loading",
+      body: ["Scale until 20,000 a second has under **1%** errors and a p95 under **200 ms**."],
+      goalText: "20,000 a second, under 1% errors, p95 under 200 ms.",
+      goal: (S, M) => opAt(S, 2e4) && M.err < 0.01 && M.p95 < 200,
+      won: "Five feed servers and seven fan-out workers; the posts store stays calm behind a 95% hit rate."
+    },
+    concept: {
+      h: "Push, pull, or both",
+      body: ["A feed can be built when a post is written or when it is read."],
+      table: [
+        ["Fan-out on write (push)", "Copy each post into followers' feeds now. Reads are cheap; a celebrity post means millions of writes."],
+        ["Fan-out on read (pull)", "Build the feed when it is opened. Writes are cheap; every read gathers many posts."],
+        ["Hybrid", "Push for most accounts; for celebrities, merge their posts in at read time."]
+      ]
+    },
+    why: {
+      h: "Why the feed cache matters",
+      body: ["Opening a feed reads one precomputed list from the cache, then fetches the posts in it. Without the cache, every open has to gather and rank posts from the store."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second, feed cache <b>${S.cache ? "on" : "off"}</b>. Feed service ${Math.round((M.util.feed || 0) * 100)}% on ${S.n.feed}, fan-out workers <b>${Math.round((M.util.workers || 0) * 100)}%</b> on ${S.n.workers}, posts store <b>${opN0(M.load.posts || 0)}</b> reads a second (${Math.round((M.util.posts || 0) * 100)}%).</p>`
+    },
+    challenge: {
+      h: "The feed cache restarts",
+      body: ["A bad config restarts the feed cache at 20,000 a second. Turn the **feed cache off** and keep errors under **1%** by giving the posts store enough servers."],
+      goalText: "Feed cache off, 20,000 a second, under 1% errors.",
+      goal: (S, M) => !S.cache && opAt(S, 2e4) && M.err < 0.01,
+      won: "The posts store needed more than twice the servers: plan the cache's failure, and warm a new cache before switching traffic to it."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why is a celebrity post a problem for fan-out on write?", o: ["It must be copied into millions of feeds at once", "Celebrity posts are larger", "It cannot be cached"], a: 0, why: "One post times millions of followers is millions of writes." },
+      { q: "What does the hybrid approach do for celebrities?", o: ["Never shows their posts", "Merges their posts into feeds at read time instead of pushing them", "Pushes them twice"], a: 1, why: "Pulling the few heavy accounts at read time avoids the huge fan-out." },
+      { q: "The feed cache is lost. What takes the load?", o: ["Nothing changes", "The posts store gets every feed read", "The fan-out workers"], a: 1, why: "Every open must rebuild from the store until the cache warms." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Precompute feeds by fan-out on write for most accounts, pull celebrities at read time, serve feeds from a cache, and size the posts store for the day that cache is cold."],
+      say: "I use a hybrid feed: fan-out on write into per-user feed lists in a cache for normal accounts, and for accounts with huge followings I merge their recent posts at read time. Fan-out runs asynchronously from a queue with workers. Reads hit the feed cache and hydrate post IDs from the posts store, which I size for a cache failure."
+    }
+  },
+  via: { observe: [["rps", 2e4]], experiment: [["servers", "feed", 5], ["servers", "workers", 7]], challenge: [["cache", false], ["servers", "posts", 5]] }
+};
+OPLAB["notifications"] = {
+  live: true,
+  scene: "The notification platform on election night",
+  start(S) {
+    S.rps = 2e3;
+  },
+  beats: {
+    problem: { h: "Results are in", body: [
+      "Every team sends notifications through one platform. The notification service reads the user's preferences and puts each message on the push queue or the email queue; push senders and email senders hand them to the push platforms and the email provider.",
+      "On election night the news team sends results to everyone who opted in. Requests go from **2,000** to **10,000** a second."
+    ] },
+    observe: {
+      h: "The first result",
+      body: ["Drag the traffic to **10,000** a second. Find the senders that cannot keep up."],
+      goalText: "10,000 a second and the push senders past 100%.",
+      goal: (S, M) => opAt(S, 1e4) && M.util.w_push > 1,
+      won: "Push senders at about 140%, email senders at nearly 190%, and the notification service at its limit."
+    },
+    experiment: {
+      h: "Every phone hears it",
+      body: ["Scale until 10,000 a second has under **1%** errors."],
+      goalText: "10,000 a second with under 1% errors.",
+      goal: (S, M) => opAt(S, 1e4) && M.err < 0.01,
+      won: "Each channel scaled on its own: separate queues per channel mean slow email never delays a push."
+    },
+    concept: {
+      h: "Fan out by channel",
+      body: ["A notification platform separates deciding from delivering."],
+      list: [
+        "**Preferences first:** opted out, quiet hours, preferred channel. Checked before anything is queued.",
+        "**A queue per channel:** push, email and SMS drain at their own speed.",
+        "**Senders respect provider limits:** each platform allows only so many messages a second.",
+        "**Idempotency key:** a retried request with the same key is not sent twice; priorities let a security code jump ahead of a newsletter."
+      ]
+    },
+    why: {
+      h: "Why channels have their own queues",
+      body: ["Email providers accept mail more slowly than push platforms. If they shared one queue, a newsletter backlog would delay every two-factor code."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Notification service ${Math.round((M.util.api || 0) * 100)}% on ${S.n.api}; push senders <b>${Math.round((M.util.w_push || 0) * 100)}%</b> on ${S.n.w_push}; email senders <b>${Math.round((M.util.w_email || 0) * 100)}%</b> on ${S.n.w_email}.</p>`
+    },
+    challenge: {
+      h: "The final result",
+      body: ["When the final result is called, **30,000** a second. Keep errors under **1%** for under **$5,500** a month."],
+      goalText: "30,000 a second, under 1% errors, under $5,500 a month.",
+      goal: (S, M) => opAt(S, 3e4) && M.err < 0.01 && M.cost < 5500,
+      won: "Email senders became the biggest group: they are slowest per message, so they need the most copies."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why check preferences before queuing a message?", o: ["To respect opt-outs and quiet hours, and avoid queuing work that will be thrown away", "Queues need them", "To make senders faster"], a: 0, why: "Filtering early saves work and respects the user." },
+      { q: "A service retries a request after a timeout. How is a double notification avoided?", o: ["An idempotency key on the request", "Sending slower", "A bigger queue"], a: 0, why: "The platform remembers the key and ignores the repeat." },
+      { q: "Why does a newsletter backlog not delay a login code?", o: ["Separate queues and priorities per channel and type", "Login codes are smaller", "Newsletters are sent at night"], a: 0, why: "Isolation and priority keep urgent messages flowing." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Check preferences first, queue per channel with priorities, send within each provider's limits, and make requests idempotent so retries never double-notify."],
+      say: "The notification service validates, applies preferences, deduplicates by idempotency key and enqueues per channel and priority. Channel workers send to APNs, FCM or the email provider within their rate limits, retry with backoff and record delivery status. Channels scale independently, and urgent messages like OTPs get their own high-priority queue."
+    }
+  },
+  via: { observe: [["rps", 1e4]], experiment: [["servers", "api", 3], ["servers", "w_push", 4], ["servers", "w_email", 5]], challenge: [["rps", 3e4], ["servers", "api", 8], ["servers", "w_push", 10], ["servers", "w_email", 14]] }
+};
+OPLAB["online-exam"] = {
+  live: true,
+  scene: "Exam morning, 9:00 a.m.",
+  start(S) {
+    S.rps = 8e3;
+  },
+  beats: {
+    problem: { h: "No student may lose an answer", body: [
+      "Students' browsers autosave answers every few seconds through the exam service into the answer store, load questions from the exam papers cache, and get the app files from a CDN. Submissions go through a queue to the markers.",
+      "At 9:00 a.m. a national exam starts. Traffic is already **8,000** a second and will reach **12,000** as the last students join."
+    ] },
+    observe: {
+      h: "The last students join",
+      body: ["Drag the traffic to **12,000** a second."],
+      goalText: "12,000 a second and the exam service past 100%.",
+      goal: (S, M) => opAt(S, 12e3) && M.util.exam > 1,
+      won: "The exam service is at about 120%: every dropped autosave is an answer a student may lose."
+    },
+    experiment: {
+      h: "Save every answer",
+      body: ["Scale until 12,000 a second has under **1%** errors and a p95 under **100 ms**."],
+      goalText: "12,000 a second, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 12e3) && M.err < 0.01 && M.p95 < 100,
+      won: "Five exam servers. The answer store holds at about 70%; the questions come from the cache."
+    },
+    concept: {
+      h: "A known, fixed peak",
+      body: ["Exams are the most predictable peak there is, and the least forgiving."],
+      list: [
+        "**Pre-scale:** the start time is known, so capacity is added before 9:00, not by autoscaling after it.",
+        "**Autosave is idempotent:** each save carries the question and a version, so a retry or a late save never overwrites a newer answer.",
+        "**Local copy:** the browser keeps answers locally and resends if the network drops.",
+        "**Marking is asynchronous:** submissions queue for markers; nobody needs the score within a second."
+      ]
+    },
+    why: {
+      h: "Why autosaves dominate",
+      body: ["Each student saves every few seconds for the whole exam, while questions load once. So the write path is the load, and it must never drop."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Exam service <b>${Math.round((M.util.exam || 0) * 100)}%</b> on ${S.n.exam}, answer store <b>${Math.round((M.util.answers || 0) * 100)}%</b> on ${S.n.answers}, markers ${Math.round((M.util.grader || 0) * 100)}%.</p>`
+    },
+    challenge: {
+      h: "A server fails at 9:20",
+      body: ["At 12,000 a second, **kill a server** and keep errors under **1%** and the p95 under **100 ms**. Plan the spare before the exam, not after."],
+      goalText: "12,000 a second, a server killed, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 12e3) && S.killed && M.err < 0.01 && M.p95 < 100,
+      won: "One spare exam server, and the students never noticed. Their browsers would have resent unsaved answers anyway."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why pre-scale instead of autoscaling for an exam?", o: ["The peak time is known and autoscaling reacts minutes too late", "Autoscaling costs more", "Exams have no peak"], a: 0, why: "A known start time lets you add capacity before the rush." },
+      { q: "A late, retried autosave arrives after a newer one. What prevents it overwriting?", o: ["A version number on each save", "The CDN", "The marking queue"], a: 0, why: "The store keeps the highest version and ignores older ones." },
+      { q: "Why is marking done through a queue?", o: ["Scores are not needed instantly, so marking can run at its own pace", "Markers are faster that way", "Queues are required by law"], a: 0, why: "Asynchronous marking keeps the exam path light." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Pre-scale for a known peak, make autosaves idempotent and versioned with a local copy in the browser, serve questions from a cache, and mark asynchronously."],
+      say: "Exam start is a scheduled spike, so I pre-scale the exam service and answer store with N + 1 before it begins. Autosaves are small idempotent writes keyed by student and question with a version, and the client keeps a local copy and retries. Papers come from a cache, static files from a CDN, and submissions are marked asynchronously from a queue."
+    }
+  },
+  via: { observe: [["rps", 12e3]], experiment: [["servers", "exam", 5]], challenge: [["servers", "exam", 6], ["kill"]] }
 };
 
 // src/js/15z-live-c.js
