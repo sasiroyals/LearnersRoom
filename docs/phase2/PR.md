@@ -95,8 +95,8 @@ and after. Phone = Lighthouse's slow 4G with a 4x slower CPU. Full tables, range
 - Budgets still missed are listed above with their real numbers and in `tools/lighthouse-known-misses.json`. They are
   all on track pages whose bundle is still one piece (DSA and Important 150 above all); the course shows the fix
   (chapters on demand).
-- ES modules (B3): not converted. Navigation events and the no-wrapping check are done; the staged plan waits for
-  the owner (`docs/phase2/module-lifecycle.md`).
+- ES modules (B3): not converted. Navigation events and the no-wrapping check are done. The owner chose one full
+  conversion as its own next phase (`docs/phase2/module-lifecycle.md`).
 - `'unsafe-eval'` stays in the content policy for Skulpt until Skulpt runs in a worker (proposal, about 2 days).
 - Google sign-in merges a same-email profile on that browser without asking (Phase 1 behaviour): proposal to ask first.
 - Lab numbers only: no real phone, no field data (monitoring is off).

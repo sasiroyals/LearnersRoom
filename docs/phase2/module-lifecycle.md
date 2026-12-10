@@ -80,7 +80,7 @@ the learner's own and runs only in their own browser.
   - Tested in `infra/cdk/tests/test_api.py`: a legitimate 300-key batch sync passes, a second one in the same minute is limited, and other learners are not affected. The clock fix was folded into this PR.
   - Gap: concurrent calls are not tested. The counter is a DynamoDB atomic add, so they should count correctly, but no test proves it.
 
-## ES modules: staged plan (B3, waits for the owner)
+## ES modules (B3): owner chose one full conversion in the next phase
 
 The brief asks for each track as an ES module with explicit imports. This branch stops one step short, as the brief
 allows when converting everything would put the phase at risk:
@@ -92,7 +92,11 @@ allows when converting everything would put the phase at risk:
   bundles rely on that (a bundle's functions become globals the shell calls through `PAGES` and `lrRoute`).
   Converting means naming every cross-file use as an import, which touches every file again right after the split.
 
-Proposal, one track per later PR, suites green after each:
+Owner decision (10 December 2026): convert everything at once, as its own phase after this PR, not one track
+per PR. The staged proposal below is kept for the record; the track order still serves as the conversion and
+testing order inside that phase.
+
+Staged proposal (not chosen), one track per later PR, suites green after each:
 1. NoSQL first (the most self-contained: its own engine, page and question bank). `build.py` emits it as
    `<script type="module">`; it imports the shared helpers it uses from a `kit` module and registers itself.
 2. Measure: size, first switch time and the suites. Stop if anything regresses.
