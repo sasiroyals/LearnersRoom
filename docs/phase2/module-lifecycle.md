@@ -79,3 +79,24 @@ the learner's own and runs only in their own browser.
 - Per-learner rate limits:
   - Tested in `infra/cdk/tests/test_api.py`: a legitimate 300-key batch sync passes, a second one in the same minute is limited, and other learners are not affected. The clock fix was folded into this PR.
   - Gap: concurrent calls are not tested. The counter is a DynamoDB atomic add, so they should count correctly, but no test proves it.
+
+## ES modules: staged plan (B3, waits for the owner)
+
+The brief asks for each track as an ES module with explicit imports. This branch stops one step short, as the brief
+allows when converting everything would put the phase at risk:
+
+- Done: navigation is one event (`mode:leave`, `mode`), no file wraps or reassigns another file's function, and no
+  name is declared twice (`tools/check_modules.cjs`, in CI). Each track is its own bundle that registers its pages
+  and addresses, and `check_modules --bundles` refuses a call into a bundle that has not been fetched.
+- Not done: `import`/`export`. The 168 source files share one global scope with 2,934 top-level names, and the
+  bundles rely on that (a bundle's functions become globals the shell calls through `PAGES` and `lrRoute`).
+  Converting means naming every cross-file use as an import, which touches every file again right after the split.
+
+Proposal, one track per later PR, suites green after each:
+1. NoSQL first (the most self-contained: its own engine, page and question bank). `build.py` emits it as
+   `<script type="module">`; it imports the shared helpers it uses from a `kit` module and registers itself.
+2. Measure: size, first switch time and the suites. Stop if anything regresses.
+3. Then SQL, ML, LLM, System Design, DSA/Important 150, the course and the shell, in that order.
+
+The other option is to convert everything now in this PR, which delays it by several days and repeats the
+whole verification.

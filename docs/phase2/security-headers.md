@@ -36,7 +36,7 @@ Result: with the policy below, opening 27 sections and running Skulpt, Pyodide a
 
 ```
 default-src 'self';
-script-src 'self' 'sha256-JPVD…' 'sha256-jsmh…' blob: 'wasm-unsafe-eval' 'unsafe-eval';
+script-src 'self' 'sha256-JPVD…' 'sha256-zG1N…' blob: 'wasm-unsafe-eval' 'unsafe-eval';
 style-src 'self' 'unsafe-inline'; font-src 'self';
 img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self';
 frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
