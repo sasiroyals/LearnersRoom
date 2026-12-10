@@ -1,6 +1,5 @@
 # Phase 2: architecture, speed and the owner's add-ons (audit Phase 2, B2-B13)
 
-Prepared locally. Not pushed and not opened: it waits for the owner's go.
 
 **Merging this PR to `main` deploys production.** `deploy-aws.yml` runs on `workflow_run` after the `main` checks pass,
 so a merge is a release. Merge only after the release gates below. This PR also carries the CI fix (eed0d63) that the
@@ -46,6 +45,7 @@ closely related fix, oldest first:
 | 420cef5 | SD in Firefox | Long part names squeezed on the `<text>`: Firefox ignores `textLength` on a `<tspan>` and drew them past the board's edge. | `BROWSER=firefox check_sd_workspace` 30 problems before (closeout build too), 0 after; CI step |
 | 5cd2a6e | LR2-TEST-001 | Deep-link order check holds each bundle 400 ms, so CPU load can't read as sequential loading. | fails on the build before e8b9459, passes now |
 | d394e72 | B3 | ES-module staged plan for the owner; current theme-script hash in the docs. | `docs/phase2/module-lifecycle.md` |
+| aab2316 | B3 | Owner chose one full ES-module conversion as the next phase. | `docs/phase2/module-lifecycle.md` |
 | 215a25f | B9 | The Lighthouse budgets this build still misses, with their measured medians. | `tools/lighthouse-known-misses.json` |
 | 6df2ef3 | B1 engines | The Practice hub no longer downloads the Python engine (Skulpt) it does not use. | `check_practice_hub.cjs` fails before |
 | 515f837 | LR2-TEST-001 | `check_practice_hub` waits for the lesson itself (chapters load on demand). | 4 of 4 runs pass |
