@@ -2297,7 +2297,7 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 /* foundation labs (15f): model notes, packets on the wire, the queueing curve */
 .lx-note{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
 /* the DSA lessons also use .lx-note (centred, mono); inside a concept lab it is the stated model, in body text */
-#lab-main .lx-note{margin:14px 0 0;font:12.5px/1.5 var(--f-body);text-align:left}
+#lab-main .lx-note,#op-rig .lx-note{margin:14px 0 0;font:12.5px/1.5 var(--f-body);text-align:left}
 #lab-main .lx-bars+.lx-bars,#lab-main .lx-tiles+.lx-bars{margin-top:14px}
 .lx-pk{margin-bottom:14px}
 .lx-pkrow{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}

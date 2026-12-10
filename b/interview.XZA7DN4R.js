@@ -35,7 +35,7 @@ import {
   iqTopic,
   iqWireHead,
   renderInterview
-} from "./c.YJOHPXP6.js";
+} from "./c.67GC5O6J.js";
 import "./c.MYMF6FYF.js";
 import "./c.ERDPVABR.js";
 import "./c.YAR7P6A5.js";

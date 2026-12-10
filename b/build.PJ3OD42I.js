@@ -1,9 +1,9 @@
 import {
   sdOpen
-} from "./c.N7ZRNYN5.js";
+} from "./c.XCR26GKZ.js";
 import {
   SD_CONCEPTS
-} from "./c.YFEUQ3I2.js";
+} from "./c.LGY22OTO.js";
 import {
   SD_PROBLEMS
 } from "./c.726DNYLB.js";

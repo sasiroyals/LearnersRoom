@@ -1,6 +1,6 @@
 import {
   LR_TONY_IDX
-} from "./c.ZSD7LQQ7.js";
+} from "./c.2HIDPKJC.js";
 import {
   tkExpand,
   tkStem,

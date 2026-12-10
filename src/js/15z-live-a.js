@@ -5,11 +5,11 @@
 import { OPLAB, opAt, opLiveMs as ms, opN0 as n0 } from './15y-oplab.js';
 
 OPLAB['url-shortener'] = {
-  live: true, scene: 'lr.example on the day a link goes viral',
+  live: true, scene: 'The short-link service on the day a link goes viral',
   start(S){ S.rps = 2000; },
   beats: {
     problem: {h: 'One link, forty million followers', body: [
-      'A creator with forty million followers posts an **lr.example** short link. Within minutes redirects climb from **2,000** to about **15,000** a second.',
+      'A creator with forty million followers posts one of our **short links**. Within minutes redirects climb from **2,000** to about **15,000** a second.',
       'Ninety-nine of every hundred requests are redirects: read a short code, look up the long URL, answer with a 301. One in a hundred creates a new link. The redirect service has two servers; the URL cache sits in front of the database and answers about nine lookups in ten.',
       'Your job tonight: keep every redirect fast while the link spreads, and know what happens if the cache goes away.']},
     observe: {h: 'Find the first part to break', body: ['Drag the traffic to about **15,000** a second and watch which part turns red first. It is not the database.'],

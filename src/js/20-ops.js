@@ -18,7 +18,7 @@ export const OPS = {};
    OPLAB, loaded when the tab opens), so this list lets the page show the tab before that. tests/test_sd_modes.py keeps
    it equal to OPLAB's keys. */
 export const OP_LABS = new Set(['dns', 'client-server', 'inside-a-server', 'networking', 'request-lifecycle', 'transport',
-  'api-styles', 'http-apis', 'http-versions', 'proxies', 'sync-async', 'capacity', 'connection-pooling', 'latency',
+  'handshakes', 'api-styles', 'http-apis', 'http-versions', 'proxies', 'sync-async', 'capacity', 'connection-pooling', 'latency',
   'rate-limiting', 'bloom-filters', 'consistent-hashing', 'databases', 'geospatial', 'indexing', 'object-storage', 'resharding', 'search', 'transactions', 'unique-ids',
   'cap', 'consistency-models', 'distributed-locks', 'distributed-transactions', 'raft', 'saga', 'service-discovery',
   'backpressure', 'delivery-guarantees', 'job-scheduling', 'outbox-cdc', 'pubsub', 'realtime', 'request-journeys', 'stream-processing',

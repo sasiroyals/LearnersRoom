@@ -263,3 +263,46 @@ OPLAB.latency = {
   },
   via: {observe: [['seg', 'dau', 1e8]], experiment: [['seg', 'size', 5e6]], challenge: [['range', 'acts', 3]]},
 };
+
+/* ---------- Handshakes and connection management ---------- */
+OPLAB.handshakes = {
+  lab: 'handshake', scene: 'Checkout is slow for shoppers in a far region',
+  start(S){ Object.assign(S, {rtt: 150, loss: .01, proto: 'tls12', ka: 'off', tix: 'off', zr: 'off', term: 'origin', pool: 0, hops: 4, who: 'cold'}); },
+  beats: {
+    problem: {h: 'Slow checkout, far away', body: [
+      'The shop opened in a new region. Phones there are **150 ms** (one round trip) from the servers, and the mobile network loses about **1%** of packets.',
+      'Their checkout page takes about **800 ms** to show its first byte, while the app spends only 120 ms building it. Everything runs on **TCP + TLS 1.2**, ends TLS at the origin, and opens a new connection for every request. Product wants returning shoppers under **300 ms** and first visits under **500 ms**, with no risk to payments.']},
+    observe: {h: 'Stop shaking hands for every request', body: [
+      'Turn **keep-alive** on and look at the **next request** of the visit (POST /pay).'],
+      goalText: 'Make the next request reuse the open connection, with no setup at all.',
+      goal: (S, M)=> S.who==='next' && M.reused, won: 'One handshake per visit instead of one per request. But the first request of every visit still pays for all of it.'},
+    experiment: {h: 'Shake hands near the shopper', body: [
+      'Some office networks block UDP, so those shoppers stay on **TCP + TLS 1.3**. Move where TLS ends to an **edge near users** and give the edge enough **pooled connections** to the origin.'],
+      goalText: 'On TCP + TLS 1.3, get a first visit under 500 ms.',
+      goal: (S, M)=> S.proto==='tls13' && M.cold < 500, won: 'The handshakes now cross 10 ms, not 150 ms, and the long link only carries requests on connections that are already open.'},
+    concept: {h: 'Where the round trips go', body: [
+      'Every connection setup costs round trips, and far from the servers a round trip costs more than the work.'],
+      list: ['TCP: 1 round trip. TLS 1.2: 2 more, TLS 1.3: 1 more, QUIC: transport and TLS together in 1.',
+        'A session ticket resumes a session; with 0-RTT the first request rides in the first flight.',
+        'Keep-alive and pools reuse connections, so most requests pay no setup at all.',
+        'Ending TLS at an edge makes the handshakes short; pooled connections carry requests across the long link.',
+        '0-RTT early data can be replayed: only safe, idempotent requests may use it.']},
+    why: {h: 'Why a returning shopper is still slow', body: [
+      'A ticket lets a returning shopper skip the certificate exchange, but over TCP it still waits for the TCP handshake, and without early data the request waits for the TLS round trip too.'],
+      live: (S, M)=> `<p>Now: first visit <b>${n0(M.cold)} ms</b>, returning visitor <b>${n0(M.back)} ms</b>, next request <b>${n0(M.next)} ms</b>; the origin does <b>${n0(M.originHs)}</b> handshakes a second; replay test: <b>${M.replay ? 'charged twice' : 'charged once'}</b>.</p>`},
+    challenge: {h: 'Fast for returning shoppers, safe for payments', body: [
+      'Get a **returning visitor under 300 ms** and a **first visit under 500 ms**, at 150 ms away. Try **HTTP/3**, **session tickets** and **0-RTT**.',
+      'Careful: the replay test copies a shopper\'s first flight and sends it again. It must still charge the card **once**.'],
+      goalText: 'Returning visitor under 300 ms, first visit under 500 ms, replay test charges once.',
+      goal: (S, M)=> S.rtt===150 && M.back < 300 && M.cold < 500 && !M.replay,
+      won: 'QUIC resumes with the request in its first packet, and 0-RTT is limited to GET, so a replayed POST /pay gets 425 Too Early.'},
+    test: {h: 'Test yourself', quiz: [
+      {q: 'How many round trips before the first byte on a cold TCP + TLS 1.2 connection?', o: ['2', '3', '4'], a: 2},
+      {q: 'Why must POST /pay not be sent as 0-RTT early data?', o: ['It is too large', 'Early data can be replayed, so the payment could be charged twice', 'QUIC cannot carry POST requests'], a: 1},
+      {q: 'TLS ends at the edge, but first visits are still slow and the origin does hundreds of handshakes a second. What is missing?', o: ['A bigger certificate', 'Enough pooled connections from the edge to the origin', 'A faster database'], a: 1},
+      {q: 'What does keep-alive save?', o: ['The handshakes for every later request on the same connection', 'The server\'s work', 'DNS lookups'], a: 0}]},
+    takeaway: {h: 'Takeaway', body: ['Count round trips, then remove them: reuse connections, resume sessions, shake hands near the user, pool the long haul, and allow 0-RTT only where a replay is harmless.'],
+      say: 'For a far region I end TLS 1.3 or QUIC at an edge near users, keep connections alive and pool the edge-to-origin connections, so most requests pay one short round trip. Returning visitors resume with 0-RTT, but only for idempotent GETs; anything that changes state gets 425 Too Early and waits for the full handshake.'},
+  },
+  via: {observe: [['seg', 'ka', 'on'], ['seg', 'who', 'next']], experiment: [['seg', 'proto', 'tls13'], ['seg', 'term', 'edge'], ['seg', 'pool', 200]], challenge: [['seg', 'proto', 'h3'], ['seg', 'tix', 'on'], ['seg', 'zr', 'get']]},
+};

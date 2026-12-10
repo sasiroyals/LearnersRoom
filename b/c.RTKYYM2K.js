@@ -1,6 +1,6 @@
 import {
   SD_CONCEPTS
-} from "./c.YFEUQ3I2.js";
+} from "./c.LGY22OTO.js";
 
 // src/js/gen/design.SD_CONCEPTS.ai.js
 import { lrLight } from "lr-shell";

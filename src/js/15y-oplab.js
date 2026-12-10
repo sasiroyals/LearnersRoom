@@ -63,7 +63,8 @@ export function opFromLab(sc){
     model: [L.note || 'The numbers come from the same model as this chapter\'s Run it yourself lab.'],
     init(){ const S = L.init(); if(sc.start) sc.start(S); return S; },
     solve(S){ const M = L.model(S); return {M, nums: L.nums(S, M), say: sdFmt(L.say(S, M)), series: sc.chart ? sc.chart.of(S, M) : 0}; },
-    paint(S, R, el){ el.innerHTML = L.view(S, R.M); },
+    /* the lab's stated model is already under "How this model works", so the copy at the end of the picture goes */
+    paint(S, R, el){ el.innerHTML = L.note ? L.view(S, R.M).replace(`<p class="lx-note">${sdFmt(L.note)}</p>`, '') : L.view(S, R.M); },
     ctl(el, S, redraw, update){
       el.classList.add('lab-ctl');
       el.innerHTML = L.controls(S);

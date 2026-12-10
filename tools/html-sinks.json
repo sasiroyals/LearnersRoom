@@ -185,12 +185,13 @@
    "S.serve.bits": 1,
    "S.serve.tp": 1,
    "ec": 1,
-   "h": 2,
+   "h": 1,
    "i": 1,
    "n": 1,
    "pc": 1,
    "pl.cache": 1,
    "pl.n[pl.sel]": 1,
+   "plDiagram('Click a part to add or remove servers.')": 1,
    "plFmt(S.cap)": 2,
    "plFmt(m.cost)": 1,
    "plFmt(m.load[pl.sel]||0)": 1,
@@ -218,6 +219,16 @@
    "sdFmt(L.say(S, M))": 1,
    "sdFmt(g.text)": 1,
    "sdFmt(g.win)": 1
+  },
+  "15y-oplab.js": {
+   "L.controls(S)": 1,
+   "L.view(S, R.M)": 1,
+   "L.view(S, R.M).replace(`<p class=\"lx-note\">${sdFmt(L.note)}</p>`, '')": 1,
+   "S.cache": 1,
+   "box": 1,
+   "plDiagram('Click a part to add or remove its servers.')": 1,
+   "plFmt(S.rps)": 1,
+   "plUnslider(S.rps)": 1
   },
   "17-rig.js": {
    "Array.from({length:7}, (_, i)=>`<rect class=\"${i<k?'k':'sc'}\" x=\"${-24+i*6.4}\" y=\"-8\" width=\"5\" height=\"16\" rx=\"1.2\"/>`)": 1,

@@ -68,11 +68,12 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
     const extra = opened.filter(b => /^tony-t\d$/.test(b) || ['dsa', 'i150', 'sd-c', 'ai-c', 'sql', 'ml', 'nosql', 'llm', 'interview', 'build'].includes(b));
     if (!opened.includes('tony-idx') || !opened.includes('tony')) bad.push('Tony opened without its index bundles: ' + opened.join(','));
     if (extra.length) bad.push('opening Tony fetched more than the index: ' + extra.join(','));
-    const nA = await page.locator('.cx-m.ai').count();
+    // the answer, not the "Looking it up in the library" bubble (.cx-m.ai.live) shown while a passage shard loads
+    const nA = await page.locator('.cx-m.ai:not(.live)').count();
     await page.fill('#cx-text', 'time complexity of merge sort');
     await page.press('#cx-text', 'Enter');
-    await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length === n, nA + 1);
-    const said = await page.locator('.cx-m.ai').last().innerText();
+    await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai:not(.live)').length === n, nA + 1);
+    const said = await page.locator('.cx-m.ai:not(.live)').last().innerText();
     if (!/O\(n log n\)/.test(said)) bad.push('asked straight after opening, the merge sort answer had no O(n log n): ' + said.slice(0, 160));
     const shards = await page.evaluate(() => [...lrLoaded].filter(b => /^tony-t\d$/.test(b)));
     if (!shards.length || shards.length > 3) bad.push('one answer fetched ' + shards.length + ' passage shards (expected 1 to 3): ' + shards.join(','));

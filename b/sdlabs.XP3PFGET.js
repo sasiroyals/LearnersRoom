@@ -28,8 +28,8 @@ import {
   sdFit,
   sdFmt,
   sdProb
-} from "./c.N7ZRNYN5.js";
-import "./c.YFEUQ3I2.js";
+} from "./c.XCR26GKZ.js";
+import "./c.LGY22OTO.js";
 import "./c.726DNYLB.js";
 import {
   nqBm25,
@@ -4940,8 +4940,138 @@ Object.assign(LABS, {
   }
 });
 
-// src/js/15y-oplab.js
+// src/js/15q-labs-hand.js
 import { esc as esc13 } from "lr-shell";
+var HS_EDGE = 10;
+var HS_WORK = 120;
+var HS_RPS = 500;
+var HS_VISITS = 100;
+var HS_NEW = 0.4;
+var HS_RTO = 1e3;
+var HS_FULL_CPU = 1.5;
+var HS_RES_CPU = 0.2;
+var HS_HOP_COLD = 5;
+var HS_HOP_WARM = 0.5;
+var HS_IDLE = 80;
+var HS_NAME = { tls12: "TCP + TLS 1.2", tls13: "TCP + TLS 1.3", h3: "QUIC (HTTP/3)" };
+function hsVisit(S, who) {
+  const post = who === "next", reused = post && S.ka === "on";
+  const resumed = !reused && who !== "cold" && S.tix === "on";
+  const zeroOk = resumed && S.proto !== "tls12" && (S.zr === "all" || S.zr === "get" && !post);
+  const c = S.term === "edge" ? HS_EDGE : S.rtt;
+  let tcp = 0, tls = 0, label;
+  if (reused) {
+    label = "Kept-alive connection: no setup";
+  } else if (S.proto === "h3") {
+    tls = zeroOk ? 0 : 1;
+    label = zeroOk ? "QUIC resumed: request in the first packet (0-RTT)" : resumed ? "QUIC resumed with a ticket" : "QUIC + TLS 1.3 handshake";
+  } else {
+    tcp = 1;
+    if (S.proto === "tls12") {
+      tls = resumed ? 1 : 2;
+      label = resumed ? "TLS 1.2 resumed (1 round trip)" : "TLS 1.2 handshake (2 round trips)";
+    } else {
+      tls = zeroOk ? 0 : 1;
+      label = zeroOk ? "TLS 1.3 resumed: request rides along (0-RTT)" : resumed ? "TLS 1.3 resumed with a ticket" : "TLS 1.3 handshake";
+    }
+  }
+  const setup = tcp + tls;
+  const need = Math.ceil(HS_RPS * (S.rtt + HS_WORK) / 1e3);
+  const miss = S.term === "edge" ? Math.max(0, 1 - S.pool / need) : 0;
+  const origin = S.term === "edge" ? S.rtt + miss * 2 * S.rtt : 0;
+  const hops = S.hops * (S.pool > 0 ? HS_HOP_WARM : HS_HOP_COLD);
+  const lossMs = (2 * setup + miss * 4) * S.loss * HS_RTO;
+  const ttfb = tcp * c + tls * c + lossMs + c + origin + hops + HS_WORK;
+  return {
+    setup,
+    tcp,
+    tls,
+    label,
+    c,
+    miss,
+    need,
+    origin,
+    hops,
+    lossMs,
+    ttfb,
+    reused,
+    resumed,
+    zeroOk,
+    rts: setup + 1 + (S.term === "edge" ? 1 + miss * 2 : 0)
+  };
+}
+Object.assign(LABS, {
+  /* ---------- Handshakes and connection management ---------- */
+  handshake: {
+    intro: "Shoppers in a far region open **checkout**. Choose the protocol, whether connections are kept alive and resumed, whether 0-RTT is allowed, where TLS ends and how many connections are pooled, then compare a **first visit**, a **returning visitor** and the **next request** (POST /pay). A replay test copies the shopper's first flight and sends it again.",
+    note: `Model: TCP needs 1 round trip; TLS 1.2 adds 2 (1 when resumed), TLS 1.3 adds 1 (0 with 0-RTT early data); QUIC sets up transport and TLS 1.3 in 1 (0 with 0-RTT). The request and first byte take 1 more. 0-RTT needs a ticket (resumption on) and TLS 1.3 or QUIC. With TLS at the edge the phone is ${HS_EDGE} ms (round trip) from it, and the edge crosses the long link once per request; ${HS_RPS} requests a second need about requests × (round trip + ${HS_WORK} ms) ÷ 1,000 pooled connections, and a request that finds none idle opens one (2 long round trips). The app works ${HS_WORK} ms. Each internal mTLS hop costs ${HS_HOP_COLD} ms with a new handshake, ${HS_HOP_WARM} ms on a pooled connection. A lost handshake packet waits about 1 s for TCP's or QUIC's first retransmission timer. Server side: ${HS_VISITS} visits a second of 5 requests each, ${HS_NEW * 100}% first visits; a full handshake costs about ${HS_FULL_CPU} ms of CPU, a resumed one ${HS_RES_CPU} ms; a kept-alive visit holds its connection about ${HS_IDLE} s (20 s of use and a 60 s idle timeout).`,
+    init: () => ({ rtt: 150, loss: 0.01, proto: "tls12", ka: "off", tix: "off", zr: "off", term: "origin", pool: 0, hops: 4, who: "cold" }),
+    controls: (S) => labSeg("who", "Whose request", [["cold", "First visit"], ["back", "Returning visitor"], ["next", "Next request: POST /pay"]], S.who) + labSeg("proto", "Protocol", [["tls12", "TCP + TLS 1.2"], ["tls13", "TCP + TLS 1.3"], ["h3", "QUIC (HTTP/3)"]], S.proto) + labSeg("ka", "Keep-alive", [["off", "Off"], ["on", "On"]], S.ka) + labSeg("tix", "Session resumption (tickets)", [["off", "Off"], ["on", "On"]], S.tix) + labSeg("zr", "0-RTT early data", [["off", "Off"], ["get", "GET only"], ["all", "All requests"]], S.zr) + labSeg("term", "Where TLS ends", [["origin", "At the origin"], ["edge", "At an edge near users"]], S.term) + labSeg("pool", "Pooled connections behind TLS", [[0, "None"], [20, "20"], [200, "200"]], S.pool) + labSeg("hops", "mTLS hops inside", [[0, "0"], [2, "2"], [4, "4"]], S.hops) + labSeg("rtt", "Round trip to the servers", [[10, "10 ms"], [50, "50 ms"], [150, "150 ms"], [300, "300 ms"]], S.rtt) + labSeg("loss", "Packets lost", [[0, "0%"], [0.01, "1%"], [0.03, "3%"]], S.loss),
+    model(S) {
+      const v = hsVisit(S, S.who), cold = hsVisit(S, "cold"), back = hsVisit(S, "back"), next = hsVisit(S, "next");
+      const perVisit = S.ka === "on" ? 1 : 5, hs = HS_VISITS * perVisit;
+      const full = S.tix === "on" ? HS_VISITS * HS_NEW : hs, res = hs - full;
+      const cpu = (full * HS_FULL_CPU + res * HS_RES_CPU) / 1e3;
+      const originHs = S.term === "edge" ? HS_RPS * cold.miss : hs;
+      const originCpu = S.term === "edge" ? originHs * HS_FULL_CPU / 1e3 : cpu;
+      const open = S.ka === "on" ? HS_VISITS * HS_IDLE : Math.round(HS_RPS * v.ttfb / 1e3);
+      const zeroOn = S.zr !== "off" && S.tix === "on" && S.proto !== "tls12";
+      const replay = S.zr === "all" && zeroOn;
+      return { ...v, cold: cold.ttfb, back: back.ttfb, next: next.ttfb, hs, full, cpu, originHs, originCpu, open, zeroOn, replay };
+    },
+    view(S, M) {
+      const rows = [];
+      if (M.tcp) rows.push(["TCP handshake (SYN, SYN-ACK, ACK)", M.c, "wf-net"]);
+      rows.push([M.label, M.tls * M.c, "wf-net"]);
+      if (M.lossMs >= 1) rows.push(["Lost handshake packets (expected wait)", M.lossMs, "wf-dev"]);
+      rows.push([S.term === "edge" ? "Request to the edge and first byte back" : "Request and first byte back", M.c, "wf-net"]);
+      if (S.term === "edge") {
+        if (M.miss > 0) rows.push([`Edge opens a new connection to the origin (${Math.round(M.miss * 100)}% of requests)`, M.miss * 2 * S.rtt, "wf-net"]);
+        rows.push(["Edge to origin and back, on a pooled connection", S.rtt, "wf-net"]);
+      }
+      if (S.hops) rows.push([`${S.hops} mTLS hops inside (${S.pool > 0 ? "pooled" : "new handshakes"})`, M.hops, "wf-dc"]);
+      rows.push(["Checkout work in the app", HS_WORK, "wf-mem"]);
+      let t = 0;
+      const max = Math.max(M.ttfb, 300);
+      const g = rows.map(([n, ms, c]) => {
+        const r = `<div class="lg-row${ms ? "" : " skip"}"><span class="lg-name">${esc13(n)}</span><span class="lg-track"><i class="${c}" style="left:${t / max * 100}%;width:${Math.max(ms / max * 100, ms ? 0.6 : 0)}%"></i><b style="left:${Math.min((t + ms) / max * 100, 78)}%">${ms ? labMs(ms) : "0 ms"}</b></span></div>`;
+        t += ms;
+        return r;
+      }).join("");
+      const who = { cold: "a first visit", back: "a returning visitor", next: "the next request (POST /pay)" }[S.who];
+      const rule = M.replay ? "POST /pay rode in 0-RTT early data; the copy looks exactly like the original" : M.zeroOn ? "early data only for GET; the copied POST /pay gets 425 Too Early" : "no early data accepted; the copy fails the handshake";
+      const test = labSheet([["A copied first flight with POST /pay, sent again", rule, M.replay ? "charged twice" : "charged once", M.replay ? "lx-warn" : "lx-key"]], "Replay test");
+      return `<div class="lx-h">First byte for ${esc13(who)}, ${esc13(HS_NAME[S.proto])}</div><div class="lab-gantt">${g}</div>` + labBars([
+        ["Handshakes a second at the origin", M.originHs, 500, M.originHs > 100 ? "bad" : "good", Math.round(M.originHs).toLocaleString("en"), S.term === "edge" ? "the edge does the rest" : "every client handshake lands here"],
+        ["CPU on handshakes at the origin", M.originCpu, 1, M.originCpu > 0.3 ? "bad" : "good", Math.round(M.originCpu * 100) / 100 + " cores", "full ≈ 1.5 ms, resumed ≈ 0.2 ms"],
+        ["Open client connections", M.open, 1e4, "ref", M.open.toLocaleString("en"), S.ka === "on" ? "kept alive: memory, not handshakes" : "one per request in flight"]
+      ], "Load on the servers") + test + labNote(this.note);
+    },
+    nums: (S, M) => [
+      ["First byte", labMs(M.ttfb), M.ttfb < 300 ? "good" : M.ttfb > 500 ? "bad" : ""],
+      ["Set-up round trips", String(M.setup), M.setup ? "" : "good"],
+      ["First visit", labMs(M.cold), M.cold < 500 ? "good" : "bad"],
+      ["Returning visitor", labMs(M.back), M.back < 300 ? "good" : "bad"],
+      ["Replay test", M.replay ? "charged twice" : "charged once", M.replay ? "bad" : "good"]
+    ],
+    say(S, M) {
+      if (M.replay) return "Fast, but **unsafe**: with 0-RTT on for every request, a copied first flight carrying POST /pay is charged again. Allow early data for **GET only**.";
+      if (S.zr !== "off" && !M.zeroOn) return S.proto === "tls12" ? "0-RTT needs **TLS 1.3 or QUIC**; TLS 1.2 has no early data." : "0-RTT needs a **session ticket** from an earlier visit: turn resumption on.";
+      if (M.reused) return `The next request reuses the open connection: **no setup at all**, just ${labMs(M.c)} for the request${S.term === "edge" ? " and the trip to the origin" : ""}.`;
+      if (S.term === "edge" && M.miss > 0) return `TLS ends near users, but ${Math.round(M.miss * 100)}% of requests find no idle pooled connection, so the edge shakes hands across the long link (${labMs(2 * S.rtt)}). About **${M.need}** pooled connections are needed.`;
+      if (S.proto === "tls12" && !M.resumed) return `TCP and TLS 1.2 spend **3 round trips** (${labMs(3 * M.c)}) before the request leaves. TLS 1.3 saves one, QUIC two.`;
+      return `${M.setup} set-up round trip${M.setup === 1 ? "" : "s"} of ${labMs(M.c)}; the first byte arrives after ${labMs(M.ttfb)}.`;
+    },
+    goals: [
+      { text: "Make the **next request** on the page pay **no setup at all**.", test: (S, M) => S.who === "next" && M.reused, win: "Keep-alive: one handshake per visit, not one per request." },
+      { text: "At **150 ms** away, end TLS at the edge with **no new handshakes to the origin**.", test: (S, M) => S.rtt === 150 && S.term === "edge" && M.originHs === 0, win: "The long link only carries requests on connections that are already open." },
+      { text: "At **150 ms** away, get a returning visitor under **300 ms** while the replay test charges **once**.", test: (S, M) => S.rtt === 150 && M.back < 300 && !M.replay, win: "0-RTT for GET only: the speed of early data without replayed payments." }
+    ]
+  }
+});
+
+// src/js/15y-oplab.js
+import { esc as esc14 } from "lr-shell";
 var OPLAB = {};
 var opN0 = (v) => Math.round(v).toLocaleString("en");
 var opMs = (v) => v >= 6e4 ? (v / 6e4).toFixed(1) + " min" : v >= 1e3 ? (v / 1e3).toFixed(1) + " s" : (v < 10 ? v.toFixed(1) : opN0(v)) + " ms";
@@ -4983,8 +5113,9 @@ function opFromLab(sc) {
       const M = L.model(S);
       return { M, nums: L.nums(S, M), say: sdFmt(L.say(S, M)), series: sc.chart ? sc.chart.of(S, M) : 0 };
     },
+    /* the lab's stated model is already under "How this model works", so the copy at the end of the picture goes */
     paint(S, R, el) {
-      el.innerHTML = L.view(S, R.M);
+      el.innerHTML = L.note ? L.view(S, R.M).replace(`<p class="lx-note">${sdFmt(L.note)}</p>`, "") : L.view(S, R.M);
     },
     ctl(el, S, redraw, update) {
       el.classList.add("lab-ctl");
@@ -5075,13 +5206,13 @@ function opFromLive(sc) {
       let box = '<p class="sd-mini">Click a part on the diagram to add or remove its servers.</p>';
       if (S.sel) {
         const n = N[S.sel], P = plSet(S.sel), c = S.n[S.sel], u = m.util[S.sel];
-        box = `<div class="pl-sel"><div><b>${esc13(n.label)}</b> <span class="sd-mini">${esc13(n.tools || "")}</span></div>
-          <div class="pl-sel-row"><button type="button" class="btn" data-live="minus" ${c ? "" : "disabled"}>Remove a server</button><span class="pl-count" data-live-count="${esc13(S.sel)}"><b>${c}</b> server${c === 1 ? "" : "s"}</span><button type="button" class="btn" data-live="plus" ${c >= P.max ? "disabled" : ""}>Add a server</button></div>${P.max < 40 && c >= P.max ? `<p class="sd-mini">There can only be ${P.max === 1 ? "one" : P.max} of these. Adding servers cannot fix it.</p>` : ""}
+        box = `<div class="pl-sel"><div><b>${esc14(n.label)}</b> <span class="sd-mini">${esc14(n.tools || "")}</span></div>
+          <div class="pl-sel-row"><button type="button" class="btn" data-live="minus" ${c ? "" : "disabled"}>Remove a server</button><span class="pl-count" data-live-count="${esc14(S.sel)}"><b>${c}</b> server${c === 1 ? "" : "s"}</span><button type="button" class="btn" data-live="plus" ${c >= P.max ? "disabled" : ""}>Add a server</button></div>${P.max < 40 && c >= P.max ? `<p class="sd-mini">There can only be ${P.max === 1 ? "one" : P.max} of these. Adding servers cannot fix it.</p>` : ""}
           <p class="sd-mini">Each server handles about <b>${plFmt(P.cap)}</b> requests a second and adds about <b>${Math.round(P.ms)} ms</b> when not busy, for about $${plFmt(P.cost)} a month. It gets <b>${plFmt(m.load[S.sel] || 0)}</b> a second now${isFinite(u) && u > 0 ? `, so it is <b>${Math.round(u * 100)}%</b> busy` : ""}.</p></div>`;
       }
       el.innerHTML = `<div class="pl-ctl">
           <label class="pl-rps"><span>Traffic</span><input type="range" id="pl-rps" min="0" max="1000" value="${plUnslider(S.rps)}" aria-label="Requests per second"><b id="pl-rps-v">${plFmt(S.rps)} requests a second</b></label>
-          <div class="pl-btns">${cached() ? `<button type="button" class="btn${S.cache ? "" : " off"}" data-live="cache" aria-pressed="${S.cache}">${esc13(plCacheLabel())}: ${S.cache ? "on" : "off"}</button>` : ""}<button type="button" class="btn" data-live="kill" title="Kill one server on the busiest path">Kill a server</button><button type="button" class="btn" data-live="reset">Start again</button></div>
+          <div class="pl-btns">${cached() ? `<button type="button" class="btn${S.cache ? "" : " off"}" data-live="cache" aria-pressed="${S.cache}">${esc14(plCacheLabel())}: ${S.cache ? "on" : "off"}</button>` : ""}<button type="button" class="btn" data-live="kill" title="Kill one server on the busiest path">Kill a server</button><button type="button" class="btn" data-live="reset">Start again</button></div>
         </div><div class="pl-box">${box}</div>`;
       el.querySelector("#pl-rps").oninput = (e) => {
         S.rps = plSlider(+e.target.value);
@@ -5124,13 +5255,13 @@ function opFromLive(sc) {
 // src/js/15z-live-a.js
 OPLAB["url-shortener"] = {
   live: true,
-  scene: "lr.example on the day a link goes viral",
+  scene: "The short-link service on the day a link goes viral",
   start(S) {
     S.rps = 2e3;
   },
   beats: {
     problem: { h: "One link, forty million followers", body: [
-      "A creator with forty million followers posts an **lr.example** short link. Within minutes redirects climb from **2,000** to about **15,000** a second.",
+      "A creator with forty million followers posts one of our **short links**. Within minutes redirects climb from **2,000** to about **15,000** a second.",
       "Ninety-nine of every hundred requests are redirects: read a short code, look up the long URL, answer with a 301. One in a hundred creates a new link. The redirect service has two servers; the URL cache sits in front of the database and answers about nine lookups in ten.",
       "Your job tonight: keep every redirect fast while the link spreads, and know what happens if the cache goes away."
     ] },
@@ -12628,6 +12759,79 @@ OPLAB.latency = {
     }
   },
   via: { observe: [["seg", "dau", 1e8]], experiment: [["seg", "size", 5e6]], challenge: [["range", "acts", 3]] }
+};
+OPLAB.handshakes = {
+  lab: "handshake",
+  scene: "Checkout is slow for shoppers in a far region",
+  start(S) {
+    Object.assign(S, { rtt: 150, loss: 0.01, proto: "tls12", ka: "off", tix: "off", zr: "off", term: "origin", pool: 0, hops: 4, who: "cold" });
+  },
+  beats: {
+    problem: { h: "Slow checkout, far away", body: [
+      "The shop opened in a new region. Phones there are **150 ms** (one round trip) from the servers, and the mobile network loses about **1%** of packets.",
+      "Their checkout page takes about **800 ms** to show its first byte, while the app spends only 120 ms building it. Everything runs on **TCP + TLS 1.2**, ends TLS at the origin, and opens a new connection for every request. Product wants returning shoppers under **300 ms** and first visits under **500 ms**, with no risk to payments."
+    ] },
+    observe: {
+      h: "Stop shaking hands for every request",
+      body: [
+        "Turn **keep-alive** on and look at the **next request** of the visit (POST /pay)."
+      ],
+      goalText: "Make the next request reuse the open connection, with no setup at all.",
+      goal: (S, M) => S.who === "next" && M.reused,
+      won: "One handshake per visit instead of one per request. But the first request of every visit still pays for all of it."
+    },
+    experiment: {
+      h: "Shake hands near the shopper",
+      body: [
+        "Some office networks block UDP, so those shoppers stay on **TCP + TLS 1.3**. Move where TLS ends to an **edge near users** and give the edge enough **pooled connections** to the origin."
+      ],
+      goalText: "On TCP + TLS 1.3, get a first visit under 500 ms.",
+      goal: (S, M) => S.proto === "tls13" && M.cold < 500,
+      won: "The handshakes now cross 10 ms, not 150 ms, and the long link only carries requests on connections that are already open."
+    },
+    concept: {
+      h: "Where the round trips go",
+      body: [
+        "Every connection setup costs round trips, and far from the servers a round trip costs more than the work."
+      ],
+      list: [
+        "TCP: 1 round trip. TLS 1.2: 2 more, TLS 1.3: 1 more, QUIC: transport and TLS together in 1.",
+        "A session ticket resumes a session; with 0-RTT the first request rides in the first flight.",
+        "Keep-alive and pools reuse connections, so most requests pay no setup at all.",
+        "Ending TLS at an edge makes the handshakes short; pooled connections carry requests across the long link.",
+        "0-RTT early data can be replayed: only safe, idempotent requests may use it."
+      ]
+    },
+    why: {
+      h: "Why a returning shopper is still slow",
+      body: [
+        "A ticket lets a returning shopper skip the certificate exchange, but over TCP it still waits for the TCP handshake, and without early data the request waits for the TLS round trip too."
+      ],
+      live: (S, M) => `<p>Now: first visit <b>${opN0(M.cold)} ms</b>, returning visitor <b>${opN0(M.back)} ms</b>, next request <b>${opN0(M.next)} ms</b>; the origin does <b>${opN0(M.originHs)}</b> handshakes a second; replay test: <b>${M.replay ? "charged twice" : "charged once"}</b>.</p>`
+    },
+    challenge: {
+      h: "Fast for returning shoppers, safe for payments",
+      body: [
+        "Get a **returning visitor under 300 ms** and a **first visit under 500 ms**, at 150 ms away. Try **HTTP/3**, **session tickets** and **0-RTT**.",
+        "Careful: the replay test copies a shopper's first flight and sends it again. It must still charge the card **once**."
+      ],
+      goalText: "Returning visitor under 300 ms, first visit under 500 ms, replay test charges once.",
+      goal: (S, M) => S.rtt === 150 && M.back < 300 && M.cold < 500 && !M.replay,
+      won: "QUIC resumes with the request in its first packet, and 0-RTT is limited to GET, so a replayed POST /pay gets 425 Too Early."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "How many round trips before the first byte on a cold TCP + TLS 1.2 connection?", o: ["2", "3", "4"], a: 2 },
+      { q: "Why must POST /pay not be sent as 0-RTT early data?", o: ["It is too large", "Early data can be replayed, so the payment could be charged twice", "QUIC cannot carry POST requests"], a: 1 },
+      { q: "TLS ends at the edge, but first visits are still slow and the origin does hundreds of handshakes a second. What is missing?", o: ["A bigger certificate", "Enough pooled connections from the edge to the origin", "A faster database"], a: 1 },
+      { q: "What does keep-alive save?", o: ["The handshakes for every later request on the same connection", "The server's work", "DNS lookups"], a: 0 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Count round trips, then remove them: reuse connections, resume sessions, shake hands near the user, pool the long haul, and allow 0-RTT only where a replay is harmless."],
+      say: "For a far region I end TLS 1.3 or QUIC at an edge near users, keep connections alive and pool the edge-to-origin connections, so most requests pay one short round trip. Returning visitors resume with 0-RTT, but only for idempotent GETs; anything that changes state gets 425 Too Early and waits for the full handshake."
+    }
+  },
+  via: { observe: [["seg", "ka", "on"], ["seg", "who", "next"]], experiment: [["seg", "proto", "tls13"], ["seg", "term", "edge"], ["seg", "pool", 200]], challenge: [["seg", "proto", "h3"], ["seg", "tix", "on"], ["seg", "zr", "get"]] }
 };
 export {
   AI_AG,
