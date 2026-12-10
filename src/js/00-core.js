@@ -20,3 +20,10 @@ function lrOn(ev, fn){ (LR_ON[ev] = LR_ON[ev] || []).push(fn); }
 function lrEmit(ev, ...a){ (LR_ON[ev] || []).forEach(f=> f(...a)); }
 /* text into HTML, in element content or in an attribute quoted with " or ' (LR-SEC-006: the apostrophe too) */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* A chapter's number on a ring that fills with the learner's progress, in the subject's colour (--subj): DSA, SQL,
+   NoSQL, ML, LLM chapter lists and the Python/Java course cards. Owner ask (Phase 2): every module richer and easier
+   to read at a glance. `cls` is the list's own class (ds-mn, co-ch-n). */
+function lrRing(cls, label, done, total){
+  const p = total ? Math.min(1, done / total) : 0;
+  return `<span class="${cls} lr-ring tnum${total && done >= total ? ' full' : ''}" style="--p:${p.toFixed(3)}"${total ? ` title="${done} of ${total} done"` : ''}>${esc(label)}</span>`;
+}

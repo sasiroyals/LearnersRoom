@@ -173,7 +173,64 @@ document.addEventListener('keydown', e=>{
 });
 
 /* ---------- the page ---------- */
-function dsStop(){ if(typeof srStop==='function') srStop(); [ds.player, ds.mini, ...(ds.race || [])].forEach(P=>{ if(P && P.kill) P.kill(); }); ds.player = ds.mini = null; }
+/* ---------- the live hero on the DSA page (owner: every module richer; DSA had no live picture at the top) ----------
+   Binary search really runs on sixteen sorted numbers: each check compares the middle with the target and the half
+   that cannot hold it fades. A new target every round; pauses off screen, when the tab is hidden, on the Pause button,
+   and starts paused when the learner prefers reduced motion. Clicking "Watch the lesson" opens the binary search lesson. */
+const DS_HERO_A = [3, 7, 9, 12, 15, 18, 21, 24, 28, 31, 34, 37, 41, 45, 48, 52];
+const DS_HERO_T = [37, 9, 45, 21, 52, 28, 3];
+const dsHero = {timer:null, round:0, steps:[], i:0, paused:false, seen:true, io:null};
+function dsHeroSteps(a, t){
+  const out = []; let lo = 0, hi = a.length - 1;
+  while(lo <= hi){
+    const mid = (lo + hi) >> 1, v = a[mid];
+    if(v===t){ out.push({lo, hi, mid, found:true, say:`a[${mid}] = ${v}: found ${t}`}); return out; }
+    out.push({lo, hi, mid, say: v < t ? `a[${mid}] = ${v} < ${t}: drop the left half` : `a[${mid}] = ${v} > ${t}: drop the right half`});
+    if(v < t) lo = mid + 1; else hi = mid - 1;
+  }
+  out.push({lo, hi, mid:-1, say:`${t} is not in the list`}); return out;
+}
+function dsHeroHtml(){
+  return `<figure class="ds-hero" aria-label="Live: binary search">
+    <figcaption class="ds-hero-top"><span class="ds-hero-live"><i aria-hidden="true"></i>Live: binary search</span><button type="button" class="ds-hero-pp" aria-pressed="false">Pause</button></figcaption>
+    <p class="ds-hero-goal">Find <b class="tnum">37</b> in 16 sorted numbers</p>
+    <ol class="ds-hero-row" aria-hidden="true">${DS_HERO_A.map((v, i)=> `<li data-i="${i}"><b class="tnum">${v}</b><small class="tnum">${i}</small></li>`).join('')}</ol>
+    <p class="ds-hero-say" aria-live="off"></p>
+    <div class="ds-hero-foot"><span class="ds-hero-n"><b class="tnum">0</b> <span>checks</span> · at most <b class="tnum">${Math.ceil(Math.log2(DS_HERO_A.length + 1))}</b> for 16 numbers</span><button type="button" class="ds-hero-go" data-les="binary-search">Watch the lesson ${DS_ICON.next}</button></div></figure>`;
+}
+function dsHeroDraw(el){
+  const st = dsHero.steps[dsHero.i], t = DS_HERO_T[dsHero.round % DS_HERO_T.length]; if(!st) return;
+  el.querySelector('.ds-hero-goal b').textContent = t;
+  el.querySelectorAll('.ds-hero-row li').forEach(li=>{
+    const i = +li.dataset.i;
+    li.className = (i < st.lo || i > st.hi ? 'out' : '') + (i===st.mid ? (st.found ? ' hit' : ' mid') : '') + (i===st.lo ? ' lo' : '') + (i===st.hi ? ' hi' : '');
+  });
+  el.querySelector('.ds-hero-say').textContent = st.say;
+  el.querySelector('.ds-hero-n b').textContent = dsHero.i + 1;
+  el.querySelector('.ds-hero-n span').textContent = dsHero.i ? 'checks' : 'check';
+}
+function dsHeroTick(el){
+  if(!el.isConnected){ dsHeroStop(); return; }
+  if(dsHero.paused || !dsHero.seen || document.hidden) return;
+  if(dsHero.i < dsHero.steps.length - 1) dsHero.i++;
+  else { dsHero.round++; dsHero.steps = dsHeroSteps(DS_HERO_A, DS_HERO_T[dsHero.round % DS_HERO_T.length]); dsHero.i = 0; }
+  dsHeroDraw(el);
+}
+function dsHeroStop(){ clearInterval(dsHero.timer); dsHero.timer = null; if(dsHero.io){ dsHero.io.disconnect(); dsHero.io = null; } }
+function dsHeroStart(el){
+  dsHeroStop(); if(!el) return;
+  dsHero.steps = dsHeroSteps(DS_HERO_A, DS_HERO_T[dsHero.round % DS_HERO_T.length]); dsHero.i = 0;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches && !dsHero.chose) dsHero.paused = true;
+  const pp = el.querySelector('.ds-hero-pp');
+  const label = ()=>{ pp.textContent = dsHero.paused ? 'Play' : 'Pause'; pp.setAttribute('aria-pressed', dsHero.paused); el.classList.toggle('paused', dsHero.paused); };
+  pp.onclick = ()=>{ dsHero.paused = !dsHero.paused; dsHero.chose = true; label(); };
+  el.querySelector('.ds-hero-go').onclick = ()=> dsOpen('binary-search');
+  label(); dsHeroDraw(el);
+  if('IntersectionObserver' in window){ dsHero.io = new IntersectionObserver(es=>{ dsHero.seen = es[0].isIntersecting; }); dsHero.io.observe(el); }
+  dsHero.timer = setInterval(()=> dsHeroTick(el), 1300);
+}
+lrOn('mode:leave', (to, was)=>{ if(was==='dsa') dsHeroStop(); });
+function dsStop(){ dsHeroStop(); if(typeof srStop==='function') srStop(); [ds.player, ds.mini, ...(ds.race || [])].forEach(P=>{ if(P && P.kill) P.kill(); }); ds.player = ds.mini = null; }
 function dsTabs(){
   return `<nav class="ds-tabs" role="tablist" aria-label="DSA sections">${[['learn', 'All Algorithms', DS_ICON.learn], ['150', 'Important 150', DS_ICON.code], ['play', 'Algorithm Playground', DS_ICON.flask]].map(([k, t, i])=>
     `<button type="button" role="tab" class="ds-tab" data-tab="${k}" aria-selected="${ds.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>`;
@@ -191,8 +248,10 @@ function renderDsa(){
   if(ds.tab==='learn') body = dsIndex();
   else if(ds.tab==='150') body = DS_EXT.i150.render();
   else body = '<div id="dsp-root"></div>';
-  box.innerHTML = `<div class="ds-in"><header class="ds-head"><h1>Data structures and algorithms</h1>
-    <p class="ds-lede">Watch each algorithm work on your own input, step by step, before you read a line of code. Then change the input, count the work, and practise.</p></header>${dsTabs()}<div class="ds-body">${body}</div></div>`;
+  const hero = ds.tab==='learn' && DS_LES['binary-search'];
+  box.innerHTML = `<div class="ds-in"><header class="ds-head${hero ? ' has-hero' : ''}"><div><h1>Data structures and algorithms</h1>
+    <p class="ds-lede">Watch each algorithm work on your own input, step by step, before you read a line of code. Then change the input, count the work, and practise.</p></div>${hero ? dsHeroHtml() : ''}</header>${dsTabs()}<div class="ds-body">${body}</div></div>`;
+  if(hero) dsHeroStart(box.querySelector('.ds-hero'));
   box.querySelectorAll('[data-tab]').forEach(b=> b.onclick = ()=> dsGo(b.dataset.tab));
   dsTabKeys(box);
   if(ds.tab==='learn') dsWireIndex(box);
@@ -240,7 +299,7 @@ function dsIndex(){
       const rows = dsTopicRows(m), les = [...new Set(m.topic.map(t=> t.lesson).filter(Boolean))], done = les.filter(dsDone).length;
       if(ds.q && !rows) return '';
       const open = ds.q || ds.open[m.id];
-      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${m.id}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(m.n).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(m.title)}</b><span>${esc(m.blurb)}</span>${m.needs.length ? `<small>Builds on ${m.needs.map(x=> esc(DSA_CURRICULUM.find(y=> y.id===x).title)).join(', ')}</small>` : ''}</span>
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${m.id}" aria-expanded="${!!open}">${lrRing('ds-mn', String(m.n).padStart(2, '0'), done, les.length)}<span class="ds-mt"><b>${esc(m.title)}</b><span>${esc(m.blurb)}</span>${m.needs.length ? `<small>Builds on ${m.needs.map(x=> esc(DSA_CURRICULUM.find(y=> y.id===x).title)).join(', ')}</small>` : ''}</span>
         <span class="ds-mc">${les.length ? `<span class="tnum">${done}/${les.length}</span> lessons` : 'later update'}</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }

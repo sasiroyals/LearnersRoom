@@ -71,7 +71,7 @@ function sqIndex(){
       const ids = l.concepts.filter(id=> SQL_CONCEPTS[id]); if(!ids.length) return '';
       const rows = sqRows(l); if(sq.q && !rows) return '';
       const open = sq.q || sq.open[l.n], d = ids.filter(sqDone).length;
-      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-sqlv="${l.n}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(l.n).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(l.title)}</b><span>${esc(l.blurb)}</span></span>
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-sqlv="${l.n}" aria-expanded="${!!open}">${lrRing('ds-mn', String(l.n).padStart(2, '0'), d, ids.length)}<span class="ds-mt"><b>${esc(l.title)}</b><span>${esc(l.blurb)}</span></span>
         <span class="ds-mc"><span class="tnum">${d}/${ids.length}</span> lessons<span class="db-mbar" aria-hidden="true"><i style="width:${Math.round(100*d/ids.length)}%"></i></span></span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }

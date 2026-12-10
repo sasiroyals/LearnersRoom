@@ -432,7 +432,7 @@ function renderAcct(){
   const u = Auth.user, el = $('#acct');
   if(!u){
     el.innerHTML = Auth.cloud ? '<span class="acct-tier" title="You are learning as a guest">Guest</span><button class="link-btn" data-go="login">Log in</button><button class="btn-primary sm" data-go="signup">Sign up</button>'
-      : (Auth.profiles.length ? '<button class="link-btn" data-go="login">Profiles</button>' : '') + '<button class="btn-primary sm" data-go="signup">Add profile</button>';
+      : (Auth.profiles.length ? '<button class="link-btn" data-go="login">Profiles</button>' : '') + '<button class="btn-primary sm" data-go="signup" aria-label="Add profile"><span class="acct-long">Add profile</span><span class="acct-short" aria-hidden="true">Profile</span></button>';
   } else {
     const ini = profIni(u.name || u.email);
     el.innerHTML = `<button class="avatar" id="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.name)}">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(ini)}</button>

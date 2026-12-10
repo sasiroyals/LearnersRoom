@@ -60,7 +60,7 @@ function lmIndex(){
     <ol class="ds-mods">${LM.tracks.map((t, i)=>{
       const rows = lmRows(t); if(lmS.q && !rows) return '';
       const open = lmS.q || lmS.open[t.id] || (lmS.open[t.id]===undefined && i===0), done = t.lessons.filter(lmDone).length;
-      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-lmmod="${t.id}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(i + 1).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-lmmod="${t.id}" aria-expanded="${!!open}">${lrRing('ds-mn', String(i + 1).padStart(2, '0'), done, t.lessons.length)}<span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
         <span class="ds-mc"><span class="tnum">${done}/${t.lessons.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }

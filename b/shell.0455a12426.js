@@ -24,6 +24,13 @@ function lrOn(ev, fn){ (LR_ON[ev] = LR_ON[ev] || []).push(fn); }
 function lrEmit(ev, ...a){ (LR_ON[ev] || []).forEach(f=> f(...a)); }
 /* text into HTML, in element content or in an attribute quoted with " or ' (LR-SEC-006: the apostrophe too) */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* A chapter's number on a ring that fills with the learner's progress, in the subject's colour (--subj): DSA, SQL,
+   NoSQL, ML, LLM chapter lists and the Python/Java course cards. Owner ask (Phase 2): every module richer and easier
+   to read at a glance. `cls` is the list's own class (ds-mn, co-ch-n). */
+function lrRing(cls, label, done, total){
+  const p = total ? Math.min(1, done / total) : 0;
+  return `<span class="${cls} lr-ring tnum${total && done >= total ? ' full' : ''}" style="--p:${p.toFixed(3)}"${total ? ` title="${done} of ${total} done"` : ''}>${esc(label)}</span>`;
+}
 
 /* 00a-steps.js: the one step-by-step player every module uses (System Design, Python and Java lessons, DSA,
    Important 150, SQL, NoSQL and anything new).
@@ -1231,7 +1238,7 @@ function renderAcct(){
   const u = Auth.user, el = $('#acct');
   if(!u){
     el.innerHTML = Auth.cloud ? '<span class="acct-tier" title="You are learning as a guest">Guest</span><button class="link-btn" data-go="login">Log in</button><button class="btn-primary sm" data-go="signup">Sign up</button>'
-      : (Auth.profiles.length ? '<button class="link-btn" data-go="login">Profiles</button>' : '') + '<button class="btn-primary sm" data-go="signup">Add profile</button>';
+      : (Auth.profiles.length ? '<button class="link-btn" data-go="login">Profiles</button>' : '') + '<button class="btn-primary sm" data-go="signup" aria-label="Add profile"><span class="acct-long">Add profile</span><span class="acct-short" aria-hidden="true">Profile</span></button>';
   } else {
     const ini = profIni(u.name || u.email);
     el.innerHTML = `<button class="avatar" id="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.name)}">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(ini)}</button>

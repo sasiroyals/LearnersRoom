@@ -1841,7 +1841,7 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .co-level-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:12px}
 .co-level-head h2{margin:0;font:500 24px var(--f-serif);letter-spacing:-.01em}
 .co-level-head p{margin:0;color:var(--muted)}
-.co-chapters{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.co-chapters{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px}
 .co-ch{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:16px;box-shadow:0 4px 0 var(--grid)}
 .co-ch-head{display:flex;gap:12px;align-items:flex-start}
 .co-ch-n{font:500 13px var(--f-mono);color:var(--ref);background:var(--ref-soft);border-radius:8px;padding:4px 8px;flex:none}
@@ -5031,3 +5031,80 @@ body.lr-fetching{cursor:progress}
   max-width:min(560px,calc(100% - 32px));padding:14px 16px;border-radius:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line-2);box-shadow:var(--shadow-lg,0 12px 32px rgba(0,0,0,.18))}
 .lr-retry b{flex:1 1 100%;font-weight:600}
 .lr-retry span{flex:1 1 220px;color:var(--ink-2)}
+
+/* ---------- Subject colours and chapter progress rings (Phase 2, owner: every module richer, easier at a glance) ----------
+   Each subject keeps the colour it has on the Practice hub (07c-practice-hub.js). A chapter's number sits on a ring that
+   fills with the learner's progress (lrRing, 00-core.js); a finished chapter turns solid. Rows lift and tint on hover. */
+#dsa{--subj:#7C3AED} #sql{--subj:#0B87C9} #nosql{--subj:#15803D} #learnml{--subj:#C98A0B} #llms{--subj:#DB2777}
+.co-lang-py{--subj:#3D6BE0} .co-lang-java{--subj:#C2362B}
+:root[data-theme="dark"] #dsa{--subj:#A78BFA} :root[data-theme="dark"] #sql{--subj:#38BDF8} :root[data-theme="dark"] #nosql{--subj:#4ADE80}
+:root[data-theme="dark"] #learnml{--subj:#FBBF24} :root[data-theme="dark"] #llms{--subj:#F472B6}
+:root[data-theme="dark"] .co-lang-py{--subj:#7EA2FF} :root[data-theme="dark"] .co-lang-java{--subj:#FF7A6B}
+.lr-ring.tnum{--subj-c:var(--subj,var(--ref));position:relative;isolation:isolate;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
+  font:650 13px var(--f-mono);color:var(--subj-c);
+  background:conic-gradient(var(--subj-c) calc(var(--p,0) * 1turn),color-mix(in srgb,var(--subj-c) 18%,transparent) 0);
+  box-shadow:0 4px 12px color-mix(in srgb,var(--subj-c) 18%,transparent);transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.lr-ring::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:50%;background:color-mix(in srgb,var(--subj-c) 10%,var(--surface))}
+.lr-ring.tnum.full{color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--subj-c) 75%,#fff),var(--subj-c) 55%,color-mix(in srgb,var(--subj-c) 78%,#000))}
+.lr-ring.full::before{display:none}
+.ds-mh .lr-ring{justify-self:start}
+.ds-mod{transition:background .2s var(--ease)}
+.ds-mod:has(.lr-ring){border-left:3px solid transparent;margin-left:-3px}
+.ds-mod:has(.lr-ring):hover,.ds-mod.open:has(.lr-ring){background:color-mix(in srgb,var(--subj,var(--ref)) 5%,transparent);border-left-color:color-mix(in srgb,var(--subj,var(--ref)) 70%,transparent)}
+.ds-mh:hover .lr-ring,.ds-mh:focus-visible .lr-ring{transform:scale(1.08);box-shadow:0 6px 18px color-mix(in srgb,var(--subj-c) 34%,transparent)}
+.ds-mh:hover b{color:var(--subj,var(--ref))}
+#dsa .ds-bar i,#nosql .ds-bar i,#learnml .ds-bar i,#llms .ds-bar i,#sql .ds-bar i,#sql .db-mbar i{background:linear-gradient(90deg,color-mix(in srgb,var(--subj) 70%,#fff),var(--subj))}
+.co-ch .lr-ring.tnum{width:40px;height:40px;font-size:12.5px;flex:none}
+.co-ch{transition:transform .2s var(--ease),box-shadow .2s var(--ease),border-color .2s var(--ease)}
+.co-ch:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--subj,var(--ref)) 45%,var(--line));box-shadow:0 12px 28px color-mix(in srgb,var(--subj,var(--ref)) 16%,transparent)}
+.co-ch:hover .lr-ring{transform:scale(1.06)}
+@media (max-width:640px){.lr-ring.tnum{width:34px;height:34px;font-size:11.5px}.lr-ring::before{inset:3px}.co-ch .lr-ring{width:34px;height:34px}}
+@media (prefers-reduced-motion:reduce){.lr-ring,.co-ch,.ds-mod{transition:none}.co-ch:hover{transform:none}.ds-mh:hover .lr-ring{transform:none}}
+
+/* ---------- DSA page: live binary search beside the title (27-dsa.js dsHero*) ---------- */
+.ds-head.has-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,500px);gap:20px 48px;align-items:start;margin-bottom:8px}
+.ds-hero{--subj-c:var(--subj,var(--ref));margin:0;padding:16px 18px 14px;border:1px solid color-mix(in srgb,var(--subj-c) 24%,var(--line));border-radius:16px;
+  background:radial-gradient(120% 90% at 100% 0,color-mix(in srgb,var(--subj-c) 10%,transparent),transparent 60%),var(--surface);
+  box-shadow:0 14px 34px color-mix(in srgb,var(--subj-c) 12%,transparent)}
+.ds-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-2)}
+.ds-hero-live{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.ds-hero-live i{width:8px;height:8px;border-radius:50%;background:var(--subj-c);box-shadow:0 0 0 0 color-mix(in srgb,var(--subj-c) 60%,transparent);animation:ds-live 1.6s infinite}
+.ds-hero.paused .ds-hero-live i{animation:none;opacity:.5}
+@keyframes ds-live{70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.ds-hero-pp{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:3px 12px;font-size:12.5px;min-height:28px}
+.ds-hero-pp:hover{border-color:var(--subj-c);color:var(--subj-c)}
+.ds-hero-goal{margin:10px 0 12px;font-size:15px;color:var(--ink)}
+.ds-hero .ds-hero-goal b{color:var(--subj-c);font-size:17px}
+.ds-hero-row{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px}
+.ds-hero-row li{position:relative;display:grid;justify-items:center;gap:3px;transition:opacity .35s var(--ease),transform .35s var(--ease)}
+.ds-hero-row li b{display:grid;place-items:center;width:100%;aspect-ratio:1/1.15;border-radius:7px;font-size:12px;font-weight:600;color:var(--ink);
+  background:color-mix(in srgb,var(--subj-c) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--subj-c) 26%,var(--line));transition:background .35s var(--ease),color .35s var(--ease),box-shadow .35s var(--ease)}
+.ds-hero .ds-hero-row li small{font:500 10px var(--f-mono);color:var(--muted)}
+.ds-hero-row li.out{opacity:.22;transform:scale(.92)}
+.ds-hero-row li.mid b{background:var(--subj-c);color:#fff;border-color:var(--subj-c);box-shadow:0 6px 16px color-mix(in srgb,var(--subj-c) 45%,transparent);transform:translateY(-3px)}
+.ds-hero-row li.hit b{background:var(--good,#15803D);color:#fff;border-color:var(--good,#15803D);box-shadow:0 6px 18px color-mix(in srgb,var(--good,#15803D) 45%,transparent);transform:translateY(-3px)}
+.ds-hero-row li.lo::after,.ds-hero-row li.hi::after{position:absolute;top:-15px;font:600 10px var(--f-mono);color:var(--subj-c)}
+.ds-hero-row li.lo::after{content:"lo"} .ds-hero-row li.hi::after{content:"hi"} .ds-hero-row li.lo.hi::after{content:"lo hi"}
+.ds-hero-row{margin-top:18px}
+.ds-hero-say{min-height:1.5em;margin:12px 0 10px;font:500 13.5px var(--f-mono);color:var(--ink-2)}
+.ds-hero-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.ds-hero .ds-hero-foot b{color:var(--ink)}
+.ds-hero-go{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--subj-c);font-weight:600;border:0;background:transparent;padding:6px 0}
+.ds-hero-go .ico{width:16px;height:16px}
+@media (max-width:1023px){.ds-head.has-hero{grid-template-columns:1fr}.ds-hero{max-width:560px}}
+@media (max-width:480px){.ds-hero{padding:12px 12px 10px}.ds-hero-row{gap:2px}.ds-hero-row li b{font-size:10px;border-radius:5px}.ds-hero .ds-hero-row li small{display:none}.ds-hero-row li.lo::after,.ds-hero-row li.hi::after{font-size:9px;top:-13px}}
+@media (prefers-reduced-motion:reduce){.ds-hero-row li,.ds-hero-row li b{transition:none}.ds-hero-live i{animation:none}}
+.co-map[class*="co-lang-"] .co-topic:not(.done):not(.soon){border-color:color-mix(in srgb,var(--subj) 32%,var(--line))}
+.co-map[class*="co-lang-"] .co-topic:not(.done):not(.soon):hover{background:color-mix(in srgb,var(--subj) 10%,var(--surface));border-color:var(--subj)}
+.co-map[class*="co-lang-"] .co-kicker{color:var(--subj)}
+/* the narrowest phones (320 px) on the course pages: the Python/Java switch, search, profile and theme must all fit
+   (before: the search button squeezed to 2 px and the theme button hung 7 px off the screen) */
+.top .search-btn,.top .theme-btn{flex:none}
+.acct-short{display:none}
+@media (max-width:360px){
+  .top .tabs{margin-right:0}.top .tabs button{padding-left:6px;padding-right:6px;font-size:12.5px}
+  .top .search-btn{margin:0}
+  .acct .btn-primary{padding-left:10px;padding-right:10px}
+  .acct-long{display:none}.acct-short{display:inline}
+  .top{gap:4px}
+}
