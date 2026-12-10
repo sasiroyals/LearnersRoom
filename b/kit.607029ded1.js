@@ -81,7 +81,7 @@ function nqBm25(docs, query, k1, b){
     return {i, s, parts}; });
 }
 function nqRrf(lists, k){ k = k || 60; const sc = new Map(); lists.forEach(L=> L.forEach((id, r)=> sc.set(id, (sc.get(id) || 0) + 1/(k + r + 1)))); return [...sc.entries()].map(([id, s])=> ({id, s})).sort((a, b)=> b.s - a.s || (a.id < b.id ? -1 : 1)); }
-
+if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {nqWords, nqBm25, nqRrf});   /* tests/nosql/vector.test.cjs */
 
 /* 20k-scenes.js (bundle "kit"): scene pieces shared by the DSA simulations and the morph helper. Each is a small renderer that takes plain data
    and returns HTML for a stage, like alCells. Keys (data-k) let dsMorph glide items from one step to the next.

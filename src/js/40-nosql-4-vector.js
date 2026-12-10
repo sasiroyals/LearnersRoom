@@ -219,4 +219,4 @@ function nqBucket(points, sizeSec, fn){
 /* delta-of-delta encoding of timestamps (the idea behind Gorilla-style compression): regular readings shrink to zeros */
 function nqDeltaOfDelta(ts){ const d = ts.map((t, i)=> i ? t - ts[i - 1] : t); return d.map((x, i)=> i < 2 ? x : x - d[i - 1]); }
 
-if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {nqDot, nqCos, nqEuc, nqKnn, nqCloud, NqHnsw, nqRecall, nqKmeans, nqIvf, nqBm25, nqRrf, NqGraph, nqSeries, nqBucket, nqDeltaOfDelta, NQ_METRIC});
+if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {nqDot, nqCos, nqEuc, nqKnn, nqCloud, NqHnsw, nqRecall, nqKmeans, nqIvf, NqGraph, nqSeries, nqBucket, nqDeltaOfDelta, NQ_METRIC});
