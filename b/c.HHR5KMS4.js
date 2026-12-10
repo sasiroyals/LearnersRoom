@@ -1577,7 +1577,18 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "pubsub",
   "realtime",
   "request-journeys",
-  "stream-processing"
+  "stream-processing",
+  "cqrs",
+  "event-sourcing",
+  "multi-tenancy",
+  "auth-sessions",
+  "authorization",
+  "disaster-recovery",
+  "fault-tolerance",
+  "idempotency",
+  "network-security",
+  "observability",
+  "slos"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {

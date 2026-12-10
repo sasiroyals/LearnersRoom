@@ -21,7 +21,8 @@ export const OP_LABS = new Set(['dns', 'client-server', 'inside-a-server', 'netw
   'api-styles', 'http-apis', 'http-versions', 'proxies', 'sync-async', 'capacity', 'connection-pooling', 'latency',
   'rate-limiting', 'bloom-filters', 'consistent-hashing', 'databases', 'geospatial', 'indexing', 'object-storage', 'resharding', 'search', 'transactions', 'unique-ids',
   'cap', 'consistency-models', 'distributed-locks', 'distributed-transactions', 'raft', 'saga', 'service-discovery',
-  'backpressure', 'delivery-guarantees', 'job-scheduling', 'outbox-cdc', 'pubsub', 'realtime', 'request-journeys', 'stream-processing']);
+  'backpressure', 'delivery-guarantees', 'job-scheduling', 'outbox-cdc', 'pubsub', 'realtime', 'request-journeys', 'stream-processing',
+  'cqrs', 'event-sourcing', 'multi-tenancy', 'auth-sessions', 'authorization', 'disaster-recovery', 'fault-tolerance', 'idempotency', 'network-security', 'observability', 'slos']);
 export const op = { id:null, L:null, S:null, beat:0, timer:0, R:null, hist:[], held:0, quiz:{}, layoutKey:'' };
 export function opSave(patch){ const s = Object.assign(opSaved(op.id), patch); store.set(opKey(op.id), JSON.stringify(s)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
 export function opStop(){ if(op.timer){ clearInterval(op.timer); op.timer = 0; } if(op.R){ Rig.stop(op.R); op.R = null; } }
