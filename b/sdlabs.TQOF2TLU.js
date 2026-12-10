@@ -13,7 +13,7 @@ import {
   aiVector,
   opStart,
   sdFmt
-} from "./c.N6H3JWFT.js";
+} from "./c.BRZ5LAU4.js";
 import "./c.YFEUQ3I2.js";
 import "./c.726DNYLB.js";
 import {
@@ -4997,6 +4997,448 @@ function opFromLab(sc) {
   };
 }
 
+// src/js/15z-ops-async.js
+OPLAB.backpressure = {
+  lab: "shed",
+  scene: "A one-minute traffic spike turned into twelve minutes of errors",
+  start() {
+  },
+  beats: {
+    problem: { h: "Busy, but nothing gets done", body: [
+      "The order service finishes **1,000 requests a second**. A TV advert brought 1.5 times that for one minute. The service queued everything; every request waited longer than the **1 s** clients wait, so almost nothing succeeded, and it kept failing long after the spike ended.",
+      "The next campaign may bring **3×**. Decide what the service does with work it cannot finish in time."
+    ] },
+    observe: {
+      h: "Replay the advert",
+      body: ["Set the spike to **1.5×** with an unbounded queue."],
+      goalText: "At 1.5× overload, queue everything and see goodput fall below 10%.",
+      goal: (S, M) => S.over === 1.5 && S.how === "none" && M.good < 0.1,
+      won: "The server works flat out on requests whose clients already gave up."
+    },
+    experiment: {
+      h: "A bounded queue",
+      body: ["Give the service a **bounded queue** that rejects work it cannot start soon."],
+      goalText: "At 1.5×, keep every wait under 1 s and the queue under 1,000.",
+      goal: (S, M) => S.over === 1.5 && M.maxWait < 1 && M.queued < 1e3,
+      won: "Rejecting the excess fast keeps the rest inside their deadline: goodput jumps."
+    },
+    concept: {
+      h: "Shed early, shed the right work",
+      body: ["When arrivals exceed capacity, something must be dropped. Dropping early and on purpose beats timing out everything."],
+      list: ["Bounded queues: reject when full, with 429 or 503 and Retry-After.", "Deadlines: skip work whose client has already given up.", "Priorities: keep checkout, shed browsing and recommendations first.", "Backpressure: tell callers to slow down instead of buffering forever."]
+    },
+    why: {
+      h: "Why an unbounded queue is worse than errors",
+      body: ["Every queued request makes the next one wait longer. Past the client timeout, everything served is wasted work, and the backlog takes minutes to drain after the spike."],
+      live: (S, M) => `<p>Now: ${S.over}× load with <b>${{ none: "an unbounded queue", bounded: "a bounded queue", deadline: "deadlines", prio: "priorities" }[S.how]}</b>: goodput <b>${Math.round(M.good * 100)}%</b>, longest wait <b>${opMs(M.maxWait * 1e3)}</b>, queue ${opN0(M.queued)}${M.critOk != null ? `, checkout served <b>${Math.round(M.critOk * 100)}%</b>` : ""}.</p>`
+    },
+    challenge: {
+      h: "The 3× campaign",
+      body: ["At **3×** overload, still serve **every** checkout request with no wait over **1 s**."],
+      goalText: "At 3×: every checkout served, longest wait under 1 s.",
+      goal: (S, M) => S.over === 3 && M.critOk === 1 && M.maxWait < 1,
+      won: "Priorities: checkout goes first, browsing is shed. Revenue survives the spike."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Clients time out after 1 s and the queue makes requests wait 5 s. What is the goodput?", o: ["High", "Close to zero", "Exactly 50%"], a: 1 },
+      { q: "What should an overloaded service return for shed requests?", o: ["200 with empty data", "429 or 503 with Retry-After", "Nothing, just hang"], a: 1 },
+      { q: "At 3× overload, what keeps checkout working?", o: ["A bigger queue", "Shedding lower-priority traffic first", "Longer timeouts"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Bound queues, drop work past its deadline and shed low-priority traffic first, so overload costs some requests instead of all of them."],
+      say: "Under overload I keep queues bounded, reject early with 429/503, drop requests past their deadline, and prioritise checkout over browsing so the critical path survives."
+    }
+  },
+  via: { observe: [["seg", "over", 1.5]], experiment: [["seg", "how", "bounded"]], challenge: [["seg", "over", 3], ["seg", "how", "prio"]] }
+};
+OPLAB["delivery-guarantees"] = {
+  lab: "delivery",
+  scene: "Lost orders on Monday, double charges on Tuesday",
+  start(S) {
+    S.ack = "before";
+  },
+  beats: {
+    problem: { h: "Two bugs, one cause", body: [
+      "A consumer reads order events and charges cards. It acknowledges each event **as soon as it reads it**. On Monday a crash lost about 50 orders a day. On Tuesday a developer moved the acknowledgement and customers started getting **charged twice**.",
+      "A third team also wants to spread events across consumers at random for speed. Get to: nothing lost, nothing applied twice, never in the wrong order."
+    ] },
+    observe: {
+      h: "Acknowledge after processing",
+      body: ["Move the acknowledgement to **after** processing, as Tuesday's fix did."],
+      goalText: "Acknowledge after processing: lose nothing, but see duplicates.",
+      goal: (S, M) => S.ack === "after" && M.lost === 0 && M.dup > 0,
+      won: "A crash after processing but before the ack makes the log deliver the event again: at-least-once."
+    },
+    experiment: {
+      h: "Random partitions",
+      body: ["Spread events across consumers **at random** instead of by order ID."],
+      goalText: "With random partitioning, see events for one order applied out of order.",
+      goal: (S, M) => S.part === "random" && M.swapped > 0,
+      won: '"cancelled" can now be processed before "paid" for the same order.'
+    },
+    concept: {
+      h: "At most, at least, effectively once",
+      body: ["Networks and crashes mean a consumer cannot both never lose and never repeat an event on its own. It picks at-least-once and makes repeats harmless."],
+      list: ["Ack before processing: at most once (may lose).", "Ack after processing: at least once (may repeat).", "Deduplicate by event ID, or make the effect idempotent: effectively once.", "Order per key: partition by order ID, or check a version number and ignore older events."]
+    },
+    why: {
+      h: 'Why "exactly once" is built, not given',
+      body: ["The crash can come between the charge and the acknowledgement, and no protocol can tell which. Storing processed event IDs in the same transaction as the effect makes a repeat a no-op."],
+      live: (S, M) => `<p>Now: <b>${M.name}</b>; per day: lost <b>${opN0(M.lost)}</b>, applied twice <b>${opN0(M.dup)}</b>, out of order <b>${opN0(M.swapped)}</b>, wrong final state <b>${opN0(M.wrong)}</b>.</p>`
+    },
+    challenge: {
+      h: "Correct, with random spreading",
+      body: ["Keep events spread at **random** and still: lose **nothing**, apply **nothing twice**, and end every order in the **right state**."],
+      goalText: "Random partitions: no lost events, no duplicates, no wrong final state.",
+      goal: (S, M) => S.part === "random" && M.lost === 0 && M.dup === 0 && M.wrong === 0,
+      won: "Deduplication by event ID plus a version check: order does not matter any more."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "A consumer acks before processing and then crashes. What happens to the event?", o: ["Redelivered", "Lost", "Duplicated"], a: 1 },
+      { q: "How do you make at-least-once delivery safe for charges?", o: ["Ack earlier", "Deduplicate by event ID or idempotency key", "Use more partitions"], a: 1 },
+      { q: "How do you keep one order's events in order on Kafka?", o: ["Partition by order ID", "Random partitions", "One consumer per event"], a: 0 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Acknowledge after processing, make processing idempotent (dedupe or versions), and partition by the key whose order matters."],
+      say: "Consumers are at-least-once: they ack after committing, store processed event IDs in the same transaction to skip repeats, and events are keyed by order ID so each order stays in sequence."
+    }
+  },
+  via: { observe: [["seg", "ack", "after"]], experiment: [["seg", "part", "random"]], challenge: [["seg", "dedupe", true], ["seg", "version", true]] }
+};
+OPLAB["job-scheduling"] = {
+  lab: "sched",
+  scene: "Missed invoices and a midnight stampede",
+  start() {
+  },
+  beats: {
+    problem: { h: "Cron on one machine", body: [
+      "The hourly **billing** job runs from cron on one machine. When that machine is down (patching, crashes, about 4 hours a month), invoices are not sent. At midnight the same machine also starts **10,000** users' nightly reports at once and the database falls over.",
+      "Three machines are available. Billing must run exactly once every hour, and reports must start gently."
+    ] },
+    observe: {
+      h: "Cron everywhere",
+      body: ["Run cron on **every** machine so a dead one does not matter."],
+      goalText: "Run the job on every machine and count duplicate runs.",
+      goal: (S, M) => S.how === "every" && M.dup > 0,
+      won: "Nothing missed, but customers are billed two or three times an hour."
+    },
+    experiment: {
+      h: "Take a lock first",
+      body: ["Let every machine try, but run only if it takes a **lock** (a lease) for that hour."],
+      goalText: "Never miss and never double-run the billing job.",
+      goal: (S, M) => !M.missed && !M.dup,
+      won: "One machine wins the lock each hour; if it is down another wins."
+    },
+    concept: {
+      h: "Schedulers that survive machines",
+      body: ["A scheduled job needs three things: someone to trigger it, exactly one runner, and a spread so many jobs do not start at once."],
+      list: ["Leader election or a lock per run gives exactly one trigger.", "A job queue hands each job to one worker and retries failures.", "Make jobs idempotent anyway: the run id should make a repeat harmless.", "Jitter spreads per-user jobs over a window instead of one second."]
+    },
+    why: {
+      h: "Why midnight hurts",
+      body: ['10,000 reports scheduled "at 00:00" all start in the same second. Spreading them over an hour is under 3 a second, which the database barely notices.'],
+      live: (S, M) => `<p>Now: <b>${{ one: "cron on one machine", every: "cron on every machine", lock: "cron + a lock", queue: "a job queue" }[S.how]}</b>, jitter <b>${S.jitter ? "on" : "off"}</b>: missed ${M.missed}, duplicates ${opN0(M.dup)} a month, reports start at <b>${opN0(M.peak)}</b> a second at peak.</p>`
+    },
+    challenge: {
+      h: "Billing and reports, both calm",
+      body: ["Billing never missed and never doubled, **and** the nightly reports starting at under **10** a second."],
+      goalText: "No missed or duplicate billing runs, reports start under 10 a second.",
+      goal: (S, M) => !M.missed && !M.dup && M.peak < 10,
+      won: "Exactly one runner per job, and jitter spreads the reports out."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Cron on three machines with no coordination: what goes wrong?", o: ["Jobs run up to three times", "Jobs never run", "Nothing"], a: 0 },
+      { q: "What does jitter do for 10,000 nightly jobs?", o: ["Runs them faster", "Spreads their start times", "Deduplicates them"], a: 1 },
+      { q: "Why make the billing job idempotent even with a lock?", o: ["Locks can expire mid-run, so a repeat must be harmless", "It is faster", "Cron requires it"], a: 0 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Trigger with a lock or a job queue so each run happens once, make jobs idempotent, and add jitter to anything scheduled per user."],
+      say: "A scheduler with leader election enqueues each run once with a run ID; workers pull from a queue, jobs are idempotent by run ID, and per-user jobs get random jitter across the window."
+    }
+  },
+  via: { observe: [["seg", "how", "every"]], experiment: [["seg", "how", "lock"]], challenge: [["seg", "jitter", true]] }
+};
+OPLAB["outbox-cdc"] = {
+  lab: "outbox",
+  scene: "The warehouse hears about orders late, and the poller loads the database",
+  start() {
+  },
+  beats: {
+    problem: { h: "Half a second late, a query every second", body: [
+      'Orders write an **outbox** row in the same transaction, and a relay polls the outbox table every second and publishes to the broker. The warehouse wants events within **100 ms**, and the database team wants the polling and "mark as sent" writes gone.',
+      "Black Friday will bring **4,000** orders a second. Pick how outbox rows reach the broker."
+    ] },
+    observe: {
+      h: "Poll faster",
+      body: ["Poll every **100 ms**."],
+      goalText: "Poll every 100 ms: lag within 100 ms, but 10 queries a second even when idle.",
+      goal: (S, M) => S.how === "poll" && S.every === 100 && M.lag <= 100 && M.queries >= 10,
+      won: "Faster, but the database now answers ten polling queries a second forever."
+    },
+    experiment: {
+      h: "More relays for Black Friday",
+      body: ["Raise to **4,000** orders a second and run **3** relays."],
+      goalText: "With several relays, see events for one order published out of order.",
+      goal: (S, M) => S.relays === 3 && M.reorder,
+      won: 'Two relays pick up "paid" and "cancelled" for the same order and race to the broker.'
+    },
+    concept: {
+      h: "Outbox plus a reader",
+      body: ["The outbox makes the event part of the same transaction as the data, so it is never lost. Something must still move it to the broker."],
+      list: ["Polling relay: simple; adds queries, mark-as-sent writes, and half an interval of lag.", "CDC (Debezium, DMS): reads the database's write-ahead log in commit order, no polling.", "CDC keeps per-row order and needs log retention while the reader is down.", "Never publish directly after commit (a dual write): a crash in between loses the event."]
+    },
+    why: {
+      h: "Why CDC keeps order",
+      body: ["The write-ahead log is already in commit order. One reader streams it, so events for one order leave in the order the database committed them."],
+      live: (S, M) => `<p>Now: <b>${S.how === "cdc" ? "CDC" : `polling every ${opMs(S.every)}`}</b>, ${S.relays} relay${S.relays === 1 ? "" : "s"}, ${opN0(S.rate)} orders a second: lag <b>${opMs(M.lag)}</b>, ${opN0(M.queries)} polling queries a second, order per order <b>${M.reorder ? "broken" : "kept"}</b>.</p>`
+    },
+    challenge: {
+      h: "Fast, quiet and ordered",
+      body: ["At 4,000 orders a second: events within **100 ms**, **no** polling queries, and every order's events in order."],
+      goalText: "Lag at most 100 ms, no polling queries, order kept.",
+      goal: (S, M) => S.rate >= 4e3 && M.lag <= 100 && M.queries === 0 && !M.reorder,
+      won: "CDC on the outbox: the database only writes; the log reader publishes in commit order."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why write the event to an outbox table in the same transaction?", o: ["Faster commits", "The event is saved if and only if the order is", "Brokers need it"], a: 1 },
+      { q: "What does CDC read?", o: ["The outbox by polling", "The database's write-ahead log", "Application logs"], a: 1 },
+      { q: "The CDC reader is down for 6 hours. What must the database do?", o: ["Nothing", "Keep the log since the reader's position, which takes disk", "Stop writes"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Use a transactional outbox; read it with CDC for low lag, no polling and per-key order, and monitor how much log the reader holds back."],
+      say: "Orders write an outbox row in the same transaction; Debezium tails the WAL and publishes to Kafka keyed by order ID, so events are never lost, arrive in commit order, and the database is not polled."
+    }
+  },
+  via: { observe: [["seg", "every", 100]], experiment: [["seg", "rate", 4e3], ["seg", "relays", 3]], challenge: [["seg", "how", "cdc"]] }
+};
+OPLAB.pubsub = {
+  lab: "stream",
+  scene: "The analytics dashboard is twenty minutes behind on a sale day",
+  start() {
+  },
+  beats: {
+    problem: { h: "Every service reads every order", body: [
+      "An **orders** topic with **4 partitions** gets **3,000** events a second. Email, analytics and stock each read every event as their own consumer group. Analytics handles 300 a second per consumer and is falling further behind every second.",
+      "A fraud check is about to join, and the next sale brings **4,500** a second. Make every group keep up."
+    ] },
+    observe: {
+      h: "More consumers",
+      body: ["Give analytics **8** consumers."],
+      goalText: "Give a group more consumers than partitions and see some sit idle.",
+      goal: (S, M) => S.c.analytics > S.parts && M.idle > 0,
+      won: "Only one consumer per partition reads in a group: the extra four have nothing to do."
+    },
+    experiment: {
+      h: "More partitions",
+      body: ["Raise the topic to **12** partitions and give analytics **12** consumers."],
+      goalText: "Give analytics enough partitions and consumers to read at least as fast as events arrive.",
+      goal: (S, M) => S.rate >= 3e3 && M.G.some((g) => g.k === "analytics" && g.ok && g.idle === 0),
+      won: "Twelve partitions, twelve readers: 3,600 a second, more than arrives, so the backlog shrinks."
+    },
+    concept: {
+      h: "Partitions, groups and lag",
+      body: ["A topic is split into partitions. Each consumer group reads every event; inside a group each partition goes to one consumer."],
+      list: ["A group's speed = min(consumers, partitions) × speed per consumer.", "Partitions cap parallelism, so plan them for future peaks.", "Lag = events written but not yet read by a group: the number to alert on.", "A new group reads the same events without changing the producer; groups can replay from older offsets."]
+    },
+    why: {
+      h: "Why one group lags and others do not",
+      body: ["Each group reads at its own pace with its own offsets. Email can be current while analytics is minutes behind; neither slows the producer."],
+      live: (S, M) => `<p>Now: ${S.parts} partitions, <b>${opN0(S.rate)}</b> events a second. ${M.G.map((g) => `${g.name}: ${g.active} reading${g.idle ? ` (${g.idle} idle)` : ""}, ${opN0(g.cap)}/s, lag ${opN0(g.lag)}`).join("; ")}.</p>`
+    },
+    challenge: {
+      h: "Sale day with fraud checks",
+      body: ["Add the **fraud check** service, raise traffic to **4,500** a second, and give every group enough partitions and consumers to read faster than events arrive."],
+      goalText: "Fraud check added, 4,500 a second or more, every group reading at least as fast as events arrive.",
+      goal: (S, M) => S.fraud && S.rate >= 4500 && M.G.length >= 4 && M.G.every((g) => g.ok),
+      won: "Sixteen partitions give every group room to scale; the producer never changed."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "A topic has 4 partitions and a group has 8 consumers. How many read?", o: ["8", "4", "1"], a: 1 },
+      { q: "How does a new service start reading the orders topic?", o: ["Change the producer", "Join as a new consumer group", "Copy the topic"], a: 1 },
+      { q: "What metric tells you a group is falling behind?", o: ["Consumer lag", "Partition count", "Broker CPU"], a: 0 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Size partitions for the peak parallelism any group will need, scale each group up to that, and alert on lag per group."],
+      say: "Each downstream service is its own consumer group on the orders topic; partitions are sized for the slowest group at peak, consumers scale up to the partition count, and we alert on consumer lag."
+    }
+  },
+  via: {
+    observe: [["seg", "c_analytics", 8]],
+    experiment: [["seg", "parts", 12], ["seg", "c_analytics", 12]],
+    challenge: [["act", "fraud"], ["seg", "parts", 16], ["seg", "c_analytics", 16], ["seg", "c_email", 8], ["seg", "c_stock", 8], ["seg", "c_fraud", 8], ["range", "rate", 4500]]
+  }
+};
+OPLAB.realtime = {
+  lab: "realtime",
+  scene: "Live scores for a million fans, and chat on the same app",
+  start(S) {
+    S.users = 1e6;
+  },
+  beats: {
+    problem: { h: "Two and a half seconds behind", body: [
+      "During a final, **1 million** fans watch live scores. The app polls every **5 s**, so a goal shows up about 2.5 s late on average, and the API takes 200,000 polling requests a second.",
+      "Product wants goals on screen within **100 ms**, and next season adds **fan chat**. Choose how updates reach the browser."
+    ] },
+    observe: {
+      h: "Poll faster",
+      body: ["Poll every **1 s**."],
+      goalText: "Poll every second with 1 million users and see over 500,000 requests a second.",
+      goal: (S, M) => S.how === "poll" && S.every === 1 && S.users === 1e6 && M.req > 5e5,
+      won: 'Five times the load, still half a second late, and most replies say "nothing new".'
+    },
+    experiment: {
+      h: "Let the server push",
+      body: ["Use **server-sent events**: one long HTTP response the server writes to when the score changes."],
+      goalText: "Get live scores to 1 million users within 100 ms over plain HTTP.",
+      goal: (S, M) => S.app === "scores" && S.users === 1e6 && (S.how === "sse" || S.how === "long") && M.delay <= 100,
+      won: "Updates arrive as they happen; the cost is a million open connections."
+    },
+    concept: {
+      h: "Poll, long poll, SSE, WebSocket",
+      body: ["The question is who starts each message, and what is held open."],
+      list: ["Polling: simple; delay is about half the interval; most requests are empty.", "Long polling: the server holds a request until there is news.", "SSE: one HTTP response streams server-to-client updates; reconnects built in.", "WebSocket: one connection, messages both ways.", "Open connections need servers sized for connections, not requests."]
+    },
+    why: {
+      h: "Why chat wants a WebSocket",
+      body: ["Scores only flow from server to fan, which SSE does well. Chat sends both ways; a WebSocket carries both directions on one connection instead of a stream plus a POST per message."],
+      live: (S, M) => `<p>Now: <b>${S.app}</b> for ${opN0(S.users)} users with <b>${{ poll: `polling every ${S.every} s`, long: "long polling", sse: "server-sent events", ws: "WebSockets" }[S.how]}</b>: delay <b>${opMs(M.delay)}</b>, ${opN0(M.req)} requests a second, ${opN0(M.conns)} connections held open, ${M.servers} servers.</p>`
+    },
+    challenge: {
+      h: "Fan chat",
+      body: ["Switch the app to **chat** for **1 million** users and deliver messages **both ways** within **100 ms** on one connection."],
+      goalText: "Chat, 1 million users, WebSocket, delay at most 100 ms.",
+      goal: (S, M) => S.app === "chat" && S.users === 1e6 && S.how === "ws" && M.delay <= 100,
+      won: "One connection per fan carries messages in both directions as they happen."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Polling every 5 s: average delay before a user sees a change?", o: ["About 2.5 s", "About 5 ms", "About 10 s"], a: 0 },
+      { q: "Which suits server-to-client updates only, over plain HTTP?", o: ["Server-sent events", "UDP", "Cron"], a: 0 },
+      { q: "What do a million WebSocket users cost most?", o: ["CPU per request", "Open connections and memory per connection", "DNS lookups"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Push instead of poll when delay matters: SSE for one-way updates, WebSockets for two-way, and size servers by open connections."],
+      say: "Scores go out over SSE behind a fan-out service; chat uses WebSockets through a gateway tier sized for concurrent connections, with pub/sub between gateway nodes."
+    }
+  },
+  via: { observe: [["seg", "every", 1]], experiment: [["seg", "how", "sse"]], challenge: [["seg", "app", "chat"], ["seg", "how", "ws"]] }
+};
+OPLAB["request-journeys"] = {
+  lab: "journey",
+  scene: "The payment provider slows down on the busiest evening",
+  start(S) {
+    S.j = "failed";
+    S.prov = "ok";
+  },
+  beats: {
+    problem: { h: "Checkout waits on someone else", body: [
+      "Every checkout calls an external **payment provider**. Normally it answers in a few hundred milliseconds. On busy evenings about **20%** of its calls hang, and our checkout has no timeout, no retries and no idempotency key.",
+      "Follow one payment through the journey and make checkout behave when the provider struggles: almost everyone paid, nobody waiting forever, nobody charged twice."
+    ] },
+    observe: {
+      h: "The provider slows down",
+      body: ["Set the provider to **slow**."],
+      goalText: "With a slow provider and no timeout, see the worst payment wait over 10 s.",
+      goal: (S, M) => S.j === "failed" && S.prov === "slow" && S.to === 0 && M.worst > 1e4,
+      won: "Without a timeout a hung call holds the customer, and a worker, until the provider gives up."
+    },
+    experiment: {
+      h: "Timeouts and retries",
+      body: ["Add a **1 s** timeout and **2** retries."],
+      goalText: "With retries but no idempotency key, see customers charged twice.",
+      goal: (S, M) => S.j === "failed" && S.retry > 0 && !S.key && M.dupes > 0,
+      won: "A timed-out call may still have charged the card; the retry charges it again."
+    },
+    concept: {
+      h: "Calling something that can fail",
+      body: ["Every remote call needs a time limit, a retry policy and a way to make retries safe."],
+      list: ["Timeout: shorter than the user will wait; leaves room for a retry.", "Retries with backoff: only for timeouts and 5xx.", "Idempotency key: the provider returns the first result for a repeated key.", "Circuit breaker: when the provider is down, fail fast instead of piling up waits."]
+    },
+    why: {
+      h: 'Why a timeout is not a "no"',
+      body: ['A timeout means "I do not know". The charge may have gone through. Only an idempotency key lets the retry ask "do this once" rather than "do this again".'],
+      live: (S, M) => `<p>Now: provider <b>${S.prov}</b>, timeout <b>${S.to ? opMs(S.to) : "none"}</b>, ${S.retry} retr${S.retry === 1 ? "y" : "ies"}, key <b>${S.key ? "on" : "off"}</b>, breaker <b>${S.breaker ? "on" : "off"}</b>: <b>${(M.ok * 100).toFixed(1)}%</b> paid, worst wait ${opMs(M.worst)}, ${opN0(M.dupes)} double charges.</p>`
+    },
+    challenge: {
+      h: "A bad evening, handled",
+      body: ["With the provider **slow**: get **99%** of payments through, keep the worst wait under **5 s**, and charge **nobody** twice."],
+      goalText: "Slow provider: over 99% paid, worst wait under 5 s, no double charges.",
+      goal: (S, M) => S.j === "failed" && S.prov === "slow" && M.ok > 0.99 && M.worst < 5e3 && M.dupes === 0,
+      won: "Timeout, retries with backoff and an idempotency key: the retry is safe."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "A payment call times out. What do you know?", o: ["It failed", "Nothing: it may or may not have charged", "It succeeded"], a: 1 },
+      { q: "What makes retrying a payment safe?", o: ["A longer timeout", "An idempotency key", "More servers"], a: 1 },
+      { q: "The provider is fully down. What stops checkout piling up?", o: ["More retries", "A circuit breaker that fails fast", "No timeout"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Every external call gets a timeout, bounded retries with backoff, an idempotency key and a circuit breaker."],
+      say: "Calls to the payment provider have a 1 s timeout, two retries with jittered backoff and an idempotency key per checkout, behind a circuit breaker that fails fast when the provider is down."
+    }
+  },
+  via: { observe: [["seg", "prov", "slow"]], experiment: [["seg", "to", 1e3], ["seg", "retry", 2]], challenge: [["seg", "key", true]] }
+};
+OPLAB["stream-processing"] = {
+  lab: "window",
+  scene: "Advertisers dispute the per-minute click counts on their bills",
+  start() {
+  },
+  beats: {
+    problem: { h: "The bill does not match the phones", body: [
+      "Ad clicks are counted in 10-second windows and billed. The counter groups clicks by when they **arrive**. Clicks from phones on trains arrive 5 to 25 s late, and offline phones up to 100 s late, so advertisers' own logs disagree with our bills.",
+      "Finance needs every window right in the end. The live dashboard needs first numbers within **10 seconds**."
+    ] },
+    observe: {
+      h: "Count by when it happened",
+      body: ["Group clicks by the time they **happened**, with a **0 s** watermark, and drop late clicks."],
+      goalText: "Group by event time with a 0 s watermark and see late clicks dropped.",
+      goal: (S, M) => S.basis === "event" && S.wm === 0 && S.late === "drop" && M.dropped > 0,
+      won: "Event time puts clicks in the right window, but closing it at once throws late ones away."
+    },
+    experiment: {
+      h: "Wait for stragglers",
+      body: ["Set the watermark to **2 minutes**."],
+      goalText: "Get every window right in the first result, and see the delay it costs.",
+      goal: (S, M) => S.basis === "event" && M.rightFirst === M.N && M.delay > 60,
+      won: "Right first time, but the dashboard is two minutes behind."
+    },
+    concept: {
+      h: "Event time, watermarks and late data",
+      body: ['Count by when things happened. A watermark says "I believe all events up to time t have arrived"; a window closes when the watermark passes its end.'],
+      list: ["Arrival time is easy but wrong when events are delayed.", "A short watermark gives fast results that miss stragglers.", "A long watermark gives right results late.", "Allowed lateness: emit early, then send corrections when late events arrive."]
+    },
+    why: {
+      h: "Why you cannot have both for free",
+      body: ["Some clicks arrive 100 s late. Any result sooner than that either misses them or must be corrected later. Corrections let the dashboard be fast and the bill be right."],
+      live: (S, M) => `<p>Now: by <b>${S.basis === "event" ? "event time" : "arrival time"}</b>${S.basis === "event" ? `, watermark ${S.wm} s, late clicks ${S.late === "drop" ? "dropped" : "corrected"}` : ""}: right at first <b>${M.rightFirst} of ${M.N}</b>, right after corrections <b>${M.rightFinal} of ${M.N}</b>, first result after <b>${opMs(M.delay * 1e3)}</b>, ${M.dropped} dropped.</p>`
+    },
+    challenge: {
+      h: "Fast dashboard, correct bill",
+      body: ["Get **every** window right in the end, with first results within **10 seconds**."],
+      goalText: "Every window right after corrections, first results within 10 s.",
+      goal: (S, M) => S.basis === "event" && M.rightFinal === M.N && M.delay <= 10,
+      won: "A short watermark for the dashboard and corrections for late clicks keep the bill exact."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why is counting by arrival time wrong for mobile clicks?", o: ["Phones send fake times", "Late clicks land in the wrong window", "It is slower"], a: 1 },
+      { q: "What does a longer watermark trade?", o: ["Accuracy for speed", "Speed of first results for accuracy", "Nothing"], a: 1 },
+      { q: "How do you get fast and correct?", o: ["Drop late events", "Emit early, then send corrections for late events", "Count twice"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Window by event time, pick a watermark for the latency you need, and allow late updates so the final numbers are right."],
+      say: "In Flink I window clicks by event time with a short bounded-out-of-orderness watermark for the live view and allowed lateness that emits corrections, so billing totals are exact."
+    }
+  },
+  via: { observe: [["seg", "basis", "event"]], experiment: [["seg", "wm", 120]], challenge: [["seg", "wm", 5], ["seg", "late", "update"]] }
+};
+
 // src/js/15z-ops-data.js
 OPLAB["rate-limiting"] = {
   lab: "rate",
@@ -5598,6 +6040,389 @@ OPLAB["unique-ids"] = {
     }
   },
   via: { observe: [["seg", "rate", 1e6]], experiment: [["seg", "how", "local"], ["seg", "servers", 64]], challenge: [["seg", "how", "snow"]] }
+};
+
+// src/js/15z-ops-dist.js
+OPLAB.cap = {
+  lab: "cap",
+  scene: "The transatlantic link fails during a festival ticket sale",
+  start(S) {
+    S.mode = "cp";
+  },
+  beats: {
+    problem: { h: "London and New York disagree", body: [
+      "Festival tickets are sold from two data centres, **London** and **New York**, that copy every sale to each other. During the sale the link between them drops for twenty minutes.",
+      "The business must decide, before it happens again: refuse sales in one city (stay consistent), or keep selling in both (stay available) and fix the count afterwards. Try both."
+    ] },
+    observe: {
+      h: "Cut the link in CP",
+      body: ["The system is **CP**. Press **Cut the link**, then try to **sell one in New York**."],
+      goalText: "In CP, cut the link and see New York refuse a request.",
+      goal: (S) => S.mode === "cp" && S.part && S.refused > 0,
+      won: "New York cannot confirm with London, so it refuses rather than risk a wrong count."
+    },
+    experiment: {
+      h: "Now stay available",
+      body: ["Switch to **AP**. Sell one in **London**, then **read in New York**."],
+      goalText: "In AP during the cut, read an out-of-date count in New York.",
+      goal: (S) => S.mode === "ap" && S.part && S.stale > 0,
+      won: "New York answers, but with a count that misses London's sale."
+    },
+    concept: {
+      h: "CAP: during a partition, pick one",
+      body: ["When the network splits, a replicated system either refuses some requests (consistent) or answers them with possibly stale data (available). Without a partition you can have both; the cost then is latency."],
+      list: ["CP: correct or nothing (bank balances, seat inventory with no overbooking).", "AP: always answers, repairs later (likes, carts, view counts).", "PACELC: even without partitions, consistency costs latency (waiting for the other side).", "Most systems choose per operation, not per database."]
+    },
+    why: {
+      h: "Why AP needs a repair plan",
+      body: ["If both cities keep selling while cut off, both may sell the same last ticket. When the link returns, the copies conflict, and the system needs a rule: merge, last write wins, or apologise to someone."],
+      live: (S) => `<p>Now: <b>${S.mode.toUpperCase()}</b>, link <b>${S.part ? "cut" : "up"}</b>. London shows <b>${S.a}</b>, New York <b>${S.b}</b>; ${S.stale} stale read${S.stale === 1 ? "" : "s"}, ${S.refused} refused.</p>`
+    },
+    challenge: {
+      h: "Sell in both, then repair",
+      body: ["Stay in **AP**: sell in **New York** too while the link is cut, then **repair the link** and see what must be reconciled."],
+      goalText: "In AP, sell in both cities while cut, then repair and see the conflict.",
+      goal: (S) => S.mode === "ap" && S.conflict && !S.part,
+      won: "Both cities sold from the same count. AP kept sales flowing; the business must now decide who gets the ticket."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "During a partition, a CP system will?", o: ["Answer with stale data", "Refuse some requests", "Lose data"], a: 1 },
+      { q: "Which suits AP best?", o: ["Account balances", "Counting likes on a post", "Selling the last seat"], a: 1 },
+      { q: "Without any partition, what does strong consistency across regions still cost?", o: ["Nothing", "Latency: waiting for the other copy", "Storage"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Decide per operation what happens during a partition: refuse (CP) where a wrong answer costs money, answer and reconcile (AP) where availability matters more."],
+      say: "For ticket inventory I would be CP: a region that cannot reach the leader refuses to sell. For browsing and carts I would be AP and reconcile after the partition heals."
+    }
+  },
+  via: { observe: [["act", "cut"], ["act", "sellB"]], experiment: [["seg", "mode", "ap"], ["act", "sellA"], ["act", "readB"]], challenge: [["act", "sellB"], ["act", "heal"]] }
+};
+OPLAB["consistency-models"] = {
+  lab: "consist",
+  scene: '"I changed my name and it changed back": profile support tickets',
+  start() {
+  },
+  beats: {
+    problem: { h: "The name that comes back", body: [
+      "Asha saves a new display name, the page reloads, and her **old name** shows. Reload again and the new one is there. Support gets these tickets every day.",
+      "Profile reads go to any of three copies: one leader and two followers that copy it about **100 ms** later. Fixing it by sending every read to the leader would triple the leader's load. Find a cheaper promise that is enough."
+    ] },
+    observe: {
+      h: "Read from the leader",
+      body: ["Send **every read to the leader** and look at the promises and the leader's share of reads."],
+      goalText: "Read everything from the leader: Asha always sees her change, and the leader takes every read.",
+      goal: (S, M) => S.read === "leader" && M.ryw && M.leader >= 0.99,
+      won: "Correct, but the followers now do nothing for reads."
+    },
+    experiment: {
+      h: "Sticky reads, slow followers",
+      body: ["Copying sometimes lags **1 s**. Pin each user to one copy (**sticky**) and look at both promises."],
+      goalText: "At a 1 s lag with sticky reads: refresh never goes back in time, but read-your-writes still fails.",
+      goal: (S, M) => S.read === "sticky" && S.lag === 1e3 && !M.back && !M.ryw,
+      won: "Sticky stops time going backwards between refreshes; it does not make your own change visible sooner."
+    },
+    concept: {
+      h: 'Promises weaker than "always fresh"',
+      body: ["Consistency models are promises about what a read may return. Weaker promises are cheaper and often enough for one user's experience."],
+      list: ["Eventual: copies agree some time later.", "Monotonic reads: you never see older data than you already saw (sticky copies).", "Read your writes: you always see your own changes (route by your last write position).", "Strong (linearizable): every read sees the latest write; costs synchronous copying."]
+    },
+    why: {
+      h: 'Why "read your writes" can be cheap',
+      body: ["Only the writer needs the leader, and only until followers catch up. Remember the log position of the user's last write; any copy at least that far along can answer."],
+      live: (S, M) => `<p>Now: reads go <b>${S.read}</b>, lag ${opMs(S.lag)}: read-your-writes <b>${M.ryw ? "holds" : "fails"}</b>, going back in time <b>${M.back ? "possible" : "never"}</b>, leader takes <b>${Math.round(M.leader * 100)}%</b> of reads, writes confirmed in ${opMs(M.write)}.</p>`
+    },
+    challenge: {
+      h: "Fix the tickets cheaply",
+      body: ["At a **1 s** lag, guarantee Asha always sees her own change, never goes back in time, and the leader handles under **half** the reads."],
+      goalText: "1 s lag: read-your-writes holds, no going back, leader under 50% of reads.",
+      goal: (S, M) => S.lag === 1e3 && M.ryw && !M.back && M.leader < 0.5,
+      won: "Session reads: each user carries the position of their last write; most reads still hit followers."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "A user saves and then sees the old value. Which promise is missing?", o: ["Read your writes", "Durability", "Partition tolerance"], a: 0 },
+      { q: "What do sticky sessions to one replica give you?", o: ["Monotonic reads", "Strong consistency", "Faster writes"], a: 0 },
+      { q: "What does synchronous copying across regions cost?", o: ["Nothing", "Every write waits for a cross-region round trip", "Reads become stale"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Pick the weakest promise the experience needs: usually read-your-writes plus monotonic reads, not strong consistency everywhere."],
+      say: "I give users read-your-writes by tracking their last write's log position (or reading from the leader for a short window after a write), and keep other reads on followers."
+    }
+  },
+  via: { observe: [["seg", "read", "leader"]], experiment: [["seg", "lag", 1e3], ["seg", "read", "sticky"]], challenge: [["seg", "read", "session"]] }
+};
+OPLAB["distributed-locks"] = {
+  lab: "lease",
+  scene: "A garbage-collection pause sold the last seat twice",
+  start(S) {
+    S.what = "ok";
+  },
+  beats: {
+    problem: { h: "Seat F12", body: [
+      "Two booking servers compete for the last seat on a flight. They take a lock with a **10 s lease** in a lock service before writing the sale. It has worked for months.",
+      "Then server A froze for 20 s in a garbage-collection pause while holding the lock. Two passengers got seat F12. Find out how, and make it safe."
+    ] },
+    observe: {
+      h: "Freeze A for 20 s",
+      body: ["Make A **pause 20 s** while it holds the lock, with no fencing."],
+      goalText: "Freeze A longer than its lease and sell F12 twice.",
+      goal: (S, M) => S.what === "pause20" && M.sold > 1,
+      won: "A's lease expired, B took the lock and sold, then A woke up still believing it held the lock."
+    },
+    experiment: {
+      h: "Just make the lease longer?",
+      body: ["Try a **30 s** lease, and this time let A **crash** instead of pausing."],
+      goalText: "With a 30 s lease, crash A and see B wait over 25 s.",
+      goal: (S, M) => S.ttl === 30 && S.what === "crash" && M.bWait > 25,
+      won: "A long lease only moves the problem: after a crash nobody can sell until it runs out."
+    },
+    concept: {
+      h: "Leases and fencing tokens",
+      body: ["A lease is a lock that expires, so a crashed holder cannot block forever. Because a paused holder may not know it expired, the resource itself must reject stale holders."],
+      list: ["Each lock grant carries a fencing token that always increases.", "The database stores the highest token seen and refuses writes with a lower one.", "Short leases recover fast after crashes; fencing keeps them safe after pauses.", "Clocks and pauses mean a client can never be sure it still holds a lease."]
+    },
+    why: {
+      h: "Why the database must check",
+      body: ["Only the database sees both writes in order. If B wrote with token 34, A's late write with token 33 is clearly stale and can be refused, whatever A believes."],
+      live: (S, M) => `<p>Now: ${S.ttl} s lease, A <b>${{ ok: "works normally", pause8: "pauses 8 s", pause20: "pauses 20 s", crash: "crashes" }[S.what]}</b>, fencing <b>${S.fence}</b>: sold <b>${M.sold}</b> time${M.sold === 1 ? "" : "s"}, ${M.refused} stale write${M.refused === 1 ? "" : "s"} refused, B waited ${M.bWait.toFixed(1)} s.</p>`
+    },
+    challenge: {
+      h: "Safe and quick",
+      body: ["A may still pause **20 s**. Sell F12 **exactly once** and keep B's wait under **5 s**."],
+      goalText: "A pauses 20 s: sold once, B waits under 5 s.",
+      goal: (S, M) => S.what === "pause20" && M.sold === 1 && M.bWait < 5,
+      won: "A short lease for fast recovery, fencing tokens for safety."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why can a lease holder not trust that it still holds the lock?", o: ["Leases are random", "It may have paused past the expiry without noticing", "The lock service lies"], a: 1 },
+      { q: "Who checks a fencing token?", o: ["The client", "The resource being written (database or storage)", "DNS"], a: 1 },
+      { q: "What does a very long lease cost?", o: ["Nothing", "Long waits after the holder crashes", "More double sales"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Use leases so crashes recover, and fencing tokens checked by the resource so pauses cannot cause double writes."],
+      say: "I take a lease from etcd or ZooKeeper, pass its increasing revision as a fencing token on every write, and the database rejects writes with a token older than the last one it saw."
+    }
+  },
+  via: { observe: [["seg", "what", "pause20"]], experiment: [["seg", "ttl", 30], ["seg", "what", "crash"]], challenge: [["seg", "what", "pause20"], ["seg", "ttl", 5], ["seg", "fence", "on"]] }
+};
+OPLAB["distributed-transactions"] = {
+  lab: "twopc",
+  scene: "A coordinator crash froze customer accounts for five minutes",
+  start(S) {
+    S.recover = 300;
+  },
+  beats: {
+    problem: { h: "Locked accounts", body: [
+      'A transfer updates three databases (accounts, ledger and fees) with **two-phase commit**. Last night the coordinator crashed right after all three voted "yes". For five minutes the affected accounts could not be read or changed.',
+      "Find out why, and decide how to keep 2PC from freezing accounts, or whether to use it at all."
+    ] },
+    observe: {
+      h: "Crash the coordinator",
+      body: ["Make the **coordinator** die after everyone voted yes."],
+      goalText: "Crash the coordinator after the votes and see locks held for minutes.",
+      goal: (S, M) => S.crash === "coord" && M.locks >= 300,
+      won: "Prepared participants may neither commit nor abort alone: they hold their locks until the coordinator returns."
+    },
+    experiment: {
+      h: "A participant fails first",
+      body: ["Now make a **participant** fail **before** it prepares."],
+      goalText: "Make a participant fail before preparing and see a clean abort.",
+      goal: (S, M) => S.crash === "participant" && M.outcome === "aborted",
+      won: "Nobody had promised anything yet, so the coordinator aborts and locks are released at once."
+    },
+    concept: {
+      h: "Two-phase commit",
+      body: ["Phase one: every participant prepares (writes everything durably, holds locks) and votes. Phase two: the coordinator decides and tells all of them."],
+      list: ["All or nothing across databases.", "Blocking: after voting yes, a participant must wait for the decision.", "Every participant and the coordinator must be up: availability multiplies.", "Costs extra round trips and disk writes per transaction.", "Run the coordinator's decision log on a replicated store so it recovers in seconds."]
+    },
+    why: {
+      h: "Why more databases hurt",
+      body: ["A transaction needs every participant up at the same time. Three at 99.9% give about 99.6%; five give about 99.4%."],
+      live: (S, M) => `<p>Now: ${S.parts} databases, failure <b>${S.crash}</b>: outcome <b>${M.outcome}</b>, locks held <b>${opMs(M.locks * 1e3)}</b>, availability <b>${(M.up * 100).toFixed(1)}%</b>.</p>`
+    },
+    challenge: {
+      h: "Survive a coordinator crash",
+      body: ["With the coordinator crashing after the votes, keep locks held for at most **1 minute**, and transfers at least **99.6%** available."],
+      goalText: "Coordinator crash: locks at most 60 s, availability at least 99.6%.",
+      goal: (S, M) => S.crash === "coord" && M.locks <= 60 && M.up >= 0.996,
+      won: "A coordinator that recovers in seconds (a replicated decision log) and no more participants than needed."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why does 2PC block when the coordinator dies after the votes?", o: ["Participants are slow", "Prepared participants promised to follow the decision and cannot guess it", "The network is down"], a: 1 },
+      { q: "What happens to availability as more databases join a 2PC?", o: ["It goes up", "It goes down, because all must be up", "No change"], a: 1 },
+      { q: "A common alternative across services?", o: ["A saga with compensations", "A bigger coordinator", "Retries"], a: 0 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Use 2PC only inside a system you control with few participants and a highly available coordinator; across services prefer sagas."],
+      say: "Two-phase commit gives atomicity across databases but blocks on coordinator failure and multiplies availability, so between services I would use a saga, and keep 2PC for a few databases with a replicated coordinator."
+    }
+  },
+  via: { observe: [["seg", "crash", "coord"]], experiment: [["seg", "crash", "participant"]], challenge: [["seg", "crash", "coord"], ["seg", "recover", 30]] }
+};
+OPLAB.raft = {
+  lab: "raft",
+  scene: "Sizing the configuration store the whole platform depends on",
+  start() {
+  },
+  beats: {
+    problem: { h: "If etcd stops, deploys stop", body: [
+      "Every service reads its configuration and feature flags from a Raft cluster (like etcd). If it cannot accept writes, deploys and failovers stop.",
+      'It runs **5** servers across zones. A proposal says 4 servers would be "safer and cheaper", another wants to survive **3** failures. Test each with the real majority rules.'
+    ] },
+    observe: {
+      h: "Two servers down",
+      body: ["With **5** servers, take **2** down."],
+      goalText: "With 5 servers and 2 down, keep accepting writes.",
+      goal: (S, M) => S.n === 5 && S.down === 2 && M.can,
+      won: "Three of five is still a majority: elections and commits continue."
+    },
+    experiment: {
+      h: "Four servers?",
+      body: ["Try **4** servers with the same **2** down."],
+      goalText: "With 4 servers and 2 down, see the cluster stop accepting writes.",
+      goal: (S, M) => S.n === 4 && S.down === 2 && !M.can,
+      won: "A majority of 4 is 3. Four servers survive only one failure, the same as three."
+    },
+    concept: {
+      h: "Majorities",
+      body: ["Raft elects a leader and commits a write only with a majority, ⌊n/2⌋ + 1. Two majorities always overlap, so two leaders can never both commit."],
+      list: ["Failures tolerated = n − majority: 3→1, 4→1, 5→2, 7→3.", "Odd sizes: an even size adds a server without adding tolerance.", "A minority side of a partition cannot commit, even with the old leader.", "Commit time = time to reach the nearest majority, so spreading far adds latency."]
+    },
+    why: {
+      h: "Why the old leader cannot commit alone",
+      body: ["If the network splits, the old leader on the smaller side cannot reach a majority. The larger side elects a new leader and continues; the old leader's writes never commit."],
+      live: (S, M) => `<p>Now: <b>${S.n}</b> servers, ${S.down} down, majority <b>${M.maj}</b>, survives <b>${M.tol}</b> failure${M.tol === 1 ? "" : "s"}: writes <b>${M.can ? "accepted" : "stopped"}</b>${M.can ? `, commit in ${opMs(M.commit)}` : ""}.</p>`
+    },
+    challenge: {
+      h: "Survive three failures",
+      body: ["Keep accepting writes with **3** servers down, and commits under **10 ms**."],
+      goalText: "3 servers down, writes accepted, commit under 10 ms.",
+      goal: (S, M) => S.down >= 3 && M.can && M.commit < 10,
+      won: "Seven servers in nearby zones: majority 4, three may fail."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "How many failures does a 5-server Raft cluster survive?", o: ["1", "2", "4"], a: 1 },
+      { q: "Why is a 4-server cluster no better than 3 at failures?", o: ["Majority of 4 is 3, so it still survives only 1", "Raft needs prime numbers", "It is better"], a: 0 },
+      { q: "Spreading the 5 servers across far regions mainly costs?", o: ["Safety", "Commit latency", "Disk space"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Run 3, 5 or 7 servers: tolerance is n − majority. Spread them across zones, and expect commit latency to follow the distance to the majority."],
+      say: "A five-node etcd across three zones survives two failures; I keep sizes odd because the majority grows with every second server, and I keep members close enough that a majority round trip is a few milliseconds."
+    }
+  },
+  via: { observe: [["seg", "down", 2]], experiment: [["seg", "n", 4]], challenge: [["seg", "n", 7], ["seg", "down", 3]] }
+};
+OPLAB.saga = {
+  lab: "saga",
+  scene: "Courier failures leave food orders half-made and customers confused",
+  start() {
+  },
+  beats: {
+    problem: { h: "A paid order with no courier", body: [
+      "A food order goes through four services: **stock** reserves the dishes, **payment** charges the card, **courier** books a rider, and **email** confirms. Each has its own database, so there is no single transaction.",
+      'When no courier is free, customers have been charged with no delivery, or received "confirmed" followed by "sorry, cancelled". Make failures clean.'
+    ] },
+    observe: {
+      h: "No compensations",
+      body: ["Turn compensations **off** and make the **card** step fail."],
+      goalText: "Fail at the card step with no compensations and see what stays half-done.",
+      goal: (S, M) => S.fail === "pay" && !S.comp && M.stuck.length > 0,
+      won: "The order and the reserved stock stay behind: nobody undoes the steps that succeeded."
+    },
+    experiment: {
+      h: "Compensate, in the old order",
+      body: ["Turn compensations **on** and make the **courier** step fail."],
+      goalText: "With compensations, fail at the courier step and see the customer get two contradicting emails.",
+      goal: (S, M) => S.fail === "courier" && S.comp && M.apology,
+      won: "Stock is released and the card refunded, but the confirmation email already went out and cannot be unsent."
+    },
+    concept: {
+      h: "Sagas",
+      body: ["A saga is a sequence of local transactions. If a step fails, it runs compensating actions for the earlier steps in reverse order."],
+      list: ["Compensations are new actions (refund, release), not rollbacks.", "Some steps cannot be undone (an email, a shipped parcel): put them last.", "The pivot is the step after which the saga only goes forward.", "Orchestration: one coordinator sends commands. Choreography: services react to events."]
+    },
+    why: {
+      h: "Why order matters",
+      body: ["Anything the customer sees cannot be taken back cleanly. If the risky, retryable steps (stock, payment, courier) all succeed before the email, a failure never reaches the customer as a contradiction."],
+      live: (S, M) => `<p>Now: steps in <b>${S.seq === "pivot" ? "pivot order" : "the original order"}</b>, failing at <b>${S.fail}</b>, compensations <b>${S.comp ? "on" : "off"}</b>: ${M.stuck.length ? `left half-done: <b>${M.stuck.join(", ")}</b>` : "nothing left half-done"}, ${M.apology ? "<b>an apology email was needed</b>" : "no confusing email"}.</p>`
+    },
+    challenge: {
+      h: "Clean failures",
+      body: ["With the **courier** step failing, end with everything undone and **no** email the customer has to be sorry about."],
+      goalText: "Courier fails: nothing left half-done, no apology email.",
+      goal: (S, M) => S.fail === "courier" && S.comp && !M.apology && !M.stuck.length,
+      won: "Book the courier before confirming: the email is sent only once nothing can fail any more."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "What undoes a card charge in a saga?", o: ["A database rollback", "A refund as a new action", "Nothing"], a: 1 },
+      { q: "Where should steps that cannot be undone go?", o: ["First", "After the pivot, at the end", "In parallel"], a: 1 },
+      { q: "Orchestration vs choreography: which has one place that knows the whole flow?", o: ["Orchestration", "Choreography", "Neither"], a: 0 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Model cross-service work as a saga: compensations for every step that can be undone, and steps that cannot be undone placed after the pivot."],
+      say: "Checkout is an orchestrated saga: reserve stock, charge, book courier, then confirm; each step has a compensation, and the email comes after the pivot so the customer never sees a contradiction."
+    }
+  },
+  via: { observe: [["seg", "comp", false], ["seg", "fail", "pay"]], experiment: [["seg", "comp", true], ["seg", "fail", "courier"]], challenge: [["seg", "seq", "pivot"]] }
+};
+OPLAB["service-discovery"] = {
+  lab: "discovery",
+  scene: "Each crashed instance costs thousands of failed orders",
+  start() {
+  },
+  beats: {
+    problem: { h: "12,000 errors per crash", body: [
+      "The orders service runs **10 instances** behind DNS with health checks and a **60 s** TTL. When one crashes, callers keep sending it traffic for about a minute: **12,000** failed requests each time.",
+      "Instances now crash or get replaced several times a day during deploys. Get the number of user-visible failures to zero."
+    ] },
+    observe: {
+      h: "A shorter TTL",
+      body: ["Lower the DNS TTL to **5 s**."],
+      goalText: "With a 5 s TTL, see the stale window shrink but failures remain.",
+      goal: (S, M) => S.how === "dns" && S.ttl === 5 && M.failed > 0 && M.window < 60,
+      won: "Shorter, but health checks still take time to notice, and some clients ignore short TTLs."
+    },
+    experiment: {
+      h: "A registry with heartbeats",
+      body: ["Use a **service registry** that instances heartbeat into every **1 s**."],
+      goalText: "With a registry and 1 s heartbeats, stop using the dead instance within 5 s.",
+      goal: (S, M) => S.how === "registry" && S.hb === 1 && M.window < 5,
+      won: "Missing heartbeats remove the instance in seconds, and callers watch the registry for changes."
+    },
+    concept: {
+      h: "How callers find instances",
+      body: ['Discovery is how a caller turns "orders service" into a healthy instance address, and how fast it learns that one died.'],
+      list: ["Static list: someone edits it; minutes to hours.", "DNS: simple, but caches and TTLs delay changes.", "Registry (Consul, Eureka, Kubernetes endpoints): heartbeats and watches.", "Service mesh: a sidecar proxy sees failures on the first error and retries elsewhere.", "Retries on another instance hide the remaining window, if the request is safe to retry."]
+    },
+    why: {
+      h: "Why failures need two fixes",
+      body: ["Detection is never instant, so some calls reach the dead instance. Shrinking the window lowers how many; retrying those calls on a healthy instance makes users never see them."],
+      live: (S, M) => `<p>Now: <b>${S.how}</b>${S.how === "dns" ? `, TTL ${S.ttl} s` : ""}${S.how === "registry" ? `, heartbeat ${S.hb} s` : ""}, retries <b>${S.retry ? "on" : "off"}</b>: dead instance used for <b>${opMs(M.window * 1e3)}</b>, <b>${opN0(M.failed)}</b> failed calls per crash.</p>`
+    },
+    challenge: {
+      h: "Zero failures, under a second",
+      body: ["When an instance crashes, **no** user request may fail, and the dead instance must stop getting traffic within **1 second**."],
+      goalText: "No failed calls, dead instance dropped within 1 s.",
+      goal: (S, M) => M.failed === 0 && M.window < 1,
+      won: "The mesh drops the instance on its first error, and a retry sends that one request elsewhere."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why is DNS slow to drop a dead instance?", o: ["DNS is slow to query", "Clients cache answers for the TTL, after health checks notice", "DNS cannot hold IPs"], a: 1 },
+      { q: "What does a service mesh sidecar add?", o: ["A database", "Per-request load balancing, outlier ejection and retries", "DNS records"], a: 1 },
+      { q: "When is it safe to retry a failed call on another instance?", o: ["Always", "When the request is idempotent or carries an idempotency key", "Never"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Detect dead instances fast (heartbeats or a mesh) and retry safe requests elsewhere, so users never see an instance dying."],
+      say: "Callers resolve instances from the registry or a mesh sidecar, which ejects an instance on consecutive errors and retries idempotent calls on another, so a crash costs no user-facing errors."
+    }
+  },
+  via: { observe: [["seg", "ttl", 5]], experiment: [["seg", "how", "registry"], ["seg", "hb", 1]], challenge: [["seg", "how", "mesh"], ["seg", "retry", true]] }
 };
 
 // src/js/15z-ops-found.js

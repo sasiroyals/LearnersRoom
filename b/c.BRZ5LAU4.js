@@ -1562,7 +1562,22 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "resharding",
   "search",
   "transactions",
-  "unique-ids"
+  "unique-ids",
+  "cap",
+  "consistency-models",
+  "distributed-locks",
+  "distributed-transactions",
+  "raft",
+  "saga",
+  "service-discovery",
+  "backpressure",
+  "delivery-guarantees",
+  "job-scheduling",
+  "outbox-cdc",
+  "pubsub",
+  "realtime",
+  "request-journeys",
+  "stream-processing"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {
