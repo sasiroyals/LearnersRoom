@@ -72,6 +72,20 @@ const LR_PAGE_INFO = {
 };
 const LR_IQ_NAMES = {py:'Python', java:'Java', dsa:'DSA', sd:'System Design', sql:'SQL', nosql:'NoSQL', ml:'Machine Learning', llm:'LLMs', aisd:'AI System Design'};
 /* [title parts, description] for an address */
+/* titles of things that live in a track's bundle (interview questions, practice problems): known once the bundle has
+   loaded, which it has by the time the page shows them; until then the section's own title stands */
+const lrQTitle = s=> { s = String(s || '').replace(/[`*_]/g, '').trim(); return s.length > 72 ? s.slice(0, 70).replace(/\s+\S*$/, '') + '…' : s; };
+function lrLoadedTitle(kind, id){
+  if(!id) return '';
+  try{
+    if(kind==='iq') return typeof IQ_BY!=='undefined' && IQ_BY[id] ? lrQTitle(IQ_BY[id].q) : '';
+    if(kind==='sql') return typeof SQL_PROBLEMS!=='undefined' ? ((SQL_PROBLEMS.find(x=> x.id===id) || {}).title || '') : '';
+    if(kind==='nosql') return typeof NQ!=='undefined' ? (((NQ.problems || []).find(x=> x.id===id) || {}).title || '') : '';
+    if(kind==='ml') return typeof MLD!=='undefined' ? (([...(MLD.challenges || []), ...(MLD.code || [])].find(x=> x.id===id) || {}).title || '') : '';
+  }catch(e){}
+  return '';
+}
+const LR_I150_MODE = {solve:'Solve', visualize:'Visualize my code', optimal:'Best solution'};
 function lrTitleOf(h){
   const M = LR_META, T = M.titles, p = String(h || '').replace(/^#\/?/, '').split('/').map(decodeURIComponent), lg = p[1]==='java' ? 'Java' : 'Python';
   const info = k=> LR_PAGE_INFO[k] || [k, LR_DESC];
@@ -83,15 +97,15 @@ function lrTitleOf(h){
       const it = p[1] && metaSd(p[1]), top = p[0]==='ai-system-design' ? 'AI System Design' : 'System Design';
       return [[p[1]==='evolution' ? 'From one server to millions of users' : p[1]==='concepts' ? 'Concepts' : p[1]==='problems' ? 'Interview problems' : it && it.title, top], info('design')[1]]; }
     case 'dsa': {
-      if(p[1]==='150') return [[p[2] && M.i150[p[2]], 'Important 150', 'DSA'], 'The Important 150 interview problems: understand the problem, solve it, run real tests, then watch your own code run.'];
+      if(p[1]==='150') return [[p[2] && M.i150[p[2]], p[2] && LR_I150_MODE[p[3]], 'Important 150', 'DSA'], 'The Important 150 interview problems: understand the problem, solve it, run real tests, then watch your own code run.'];
       if(p[1]==='play') return [['Algorithm Playground', 'DSA'], info('dsa')[1]];
       return [[p[1]==='learn' && p[2] && M.dsa[p[2]], 'DSA'], info('dsa')[1]]; }
     case 'build': return [[p[1]==='c' && p[2] && T.build[p[2]], p[1]==='challenges' ? 'Challenges' : p[1]==='daily' ? 'Daily fix' : '', 'Architecture Playground', 'System Design'], info('build')[1]];
-    case 'interview': return [[LR_IQ_NAMES[p[1]] || 'Questions', p[2]==='mock' ? 'Mock interview' : '', 'Interview'], info('interview')[1]];
+    case 'interview': return [[p[2]!=='mock' && lrLoadedTitle('iq', p[2]), LR_IQ_NAMES[p[1]] || 'Questions', p[2]==='mock' ? 'Mock interview' : '', 'Interview'], info('interview')[1]];
     case 'drills': return [['Drills', 'Interview'], info('drills')[1]];
-    case 'sql': return [[p[1]==='learn' && p[2] && T.sql[p[2]], p[1] && p[1]!=='learn' ? p[1][0].toUpperCase() + p[1].slice(1) : '', 'SQL', 'Databases'], info('sql')[1]];
-    case 'nosql': return [[T.nosql[p[1]] || (p[1] ? p[1][0].toUpperCase() + p[1].slice(1) : ''), 'NoSQL', 'Databases'], info('nosql')[1]];
-    case 'learnml': return [[T.ml[p[1]] || (p[1] ? p[1][0].toUpperCase() + p[1].slice(1) : ''), 'Machine Learning', 'AI'], info('learnml')[1]];
+    case 'sql': return [[p[1]==='learn' && p[2] && T.sql[p[2]], p[1]==='practice' && lrLoadedTitle('sql', p[2]), p[1] && p[1]!=='learn' ? p[1][0].toUpperCase() + p[1].slice(1) : '', 'SQL', 'Databases'], info('sql')[1]];
+    case 'nosql': return [[p[1]==='practice' && lrLoadedTitle('nosql', p[2]), T.nosql[p[1]] || (p[1] ? p[1][0].toUpperCase() + p[1].slice(1) : ''), 'NoSQL', 'Databases'], info('nosql')[1]];
+    case 'learnml': return [[p[1]==='practice' && lrLoadedTitle('ml', p[2]), T.ml[p[1]] || (p[1] ? p[1][0].toUpperCase() + p[1].slice(1) : ''), 'Machine Learning', 'AI'], info('learnml')[1]];
     case 'llms': return [[T.llm[p[1]] || (p[1] ? p[1][0].toUpperCase() + p[1].slice(1) : ''), 'LLMs and AI Engineering', 'AI'], info('llms')[1]];
     case 'login': return [['Sign in'], LR_DESC];
     case 'signup': return [['Add a profile'], LR_DESC];

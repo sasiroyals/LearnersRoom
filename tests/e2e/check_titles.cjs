@@ -28,6 +28,12 @@ const CASES = [
   ['#/learnml', /^Machine Learning · AI · Learners Room$/],
   ['#/llms', /^LLMs and AI Engineering · AI · Learners Room$/],
   ['#/credits', /^Credits · Learners Room$/],
+  // things inside a track's bundle get their own title too (the crawl found 743 questions and 186 problems sharing one)
+  ['#/interview/py/pyq-list-tuple', /^When would you choose a tuple over a list\? · Python · Interview · Learners Room$/],
+  ['#/sql/practice/e01-pune-customers', /^Customers in Pune · Practice · SQL · Databases · Learners Room$/],
+  ['#/nosql/practice/nq-e01-cheap-herbs', /^Herbs under 5 · Practice · NoSQL · Databases · Learners Room$/],
+  ['#/learnml/practice/circles-logistic', /^Bend a straight line into a circle · Practice · Machine Learning · AI · Learners Room$/],
+  ['#/dsa/150/best-trade/solve', /^.+ · Solve · Important 150 · DSA · Learners Room$/],
 ];
 (async () => {
   const s = await site.serve();
