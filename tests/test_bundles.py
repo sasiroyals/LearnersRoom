@@ -221,21 +221,22 @@ def test_a_course_lesson_brings_only_its_own_chapter():
 
 
 def test_a_lesson_brings_only_its_own_text():
-    """Phase 2B (LR-PERF-001): each System Design lesson's chapters, each DSA lesson's page text and each Important 150
-    problem's text, solutions and help are a bundle of their own (build.py heavy_split), so a lesson page does not
-    download all its deck's lessons; the umbrellas (sd-p, ai-p, sd-c, ai-c, dsa-l, i150-p) still bring a whole deck
+    """Phase 2B (LR-PERF-001): each System Design lesson's chapters, each DSA lesson's page text, each Important 150
+    problem's text, solutions and help and each Architecture Playground challenge's brief, tests and reference are a
+    bundle of their own (build.py heavy_split), so a lesson page does not
+    download all its deck's lessons; the umbrellas (sd-p, ai-p, sd-c, ai-c, dsa-l, i150-p, ch) still bring a whole deck
     for the interview bank, the mock interview and Tony. The page itself carries none of their hashes (each family's
     second manifest does)."""
     M, page, more = manifest(), site_data(), more_data()
     fam = page["more"]["decks"]
-    assert fam == {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150"}
+    assert fam == {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150", "ch": "build"}
     assert set(fam) <= set(more["bundles"]) and not set(fam) & set(page["bundles"])
-    slots = {b: v for b, v in M.items() if re.fullmatch(r"((sd|ai)-[pc]|dsa-l|i150-p)-\d+", b)}
+    slots = {b: v for b, v in M.items() if re.fullmatch(r"((sd|ai)-[pc]|dsa-l|i150-p|ch)-\d+", b)}
     assert set(slots) <= set(more["bundles"]) and not set(slots) & set(page["bundles"])
     deck = lambda b: b.rsplit("-", 1)[0]
     assert all(v["deps"] == [fam[deck(b)]] for b, v in slots.items())
     count = lambda d: sum(1 for b in slots if deck(b) == d)
-    assert count("sd-p") + count("ai-p") + count("sd-c") + count("ai-c") >= 130 and count("dsa-l") >= 120 and count("i150-p") == 150
+    assert count("sd-p") + count("ai-p") + count("sd-c") + count("ai-c") >= 130 and count("dsa-l") >= 120 and count("i150-p") == 150 and count("ch") >= 60
     items = [v["item"] for v in slots.values()]
     assert len(items) == len(set(items)), "two slots bring the same lesson"
     assert all(v["item"].startswith(fam[deck(b)] + ":") for b, v in slots.items())
@@ -245,3 +246,19 @@ def test_a_lesson_brings_only_its_own_text():
     for b, v in slots.items():
         own = sum(gz(ROOT / f) for f in files_of(M, b) - files_of(M, fam[deck(b)]))
         assert own <= 60 * KB, (b, v["item"], own)
+
+
+def test_a_track_stylesheet_travels_with_its_track_in_its_old_place():
+    """Phase 2B (LR-PERF-001): NoSQL's, ML's and LLMs' stylesheets are not in every page's first response; the page keeps
+    an empty <style id="lr-css-<name>"> where each was, in the same order, and the bundle that draws with it fills it."""
+    import build
+    page = (ROOT / "index.html").read_text()
+    order = [p.stem for p in build.css_files()]
+    places = re.findall(r'<style id="lr-css-([\w-]+)"></style>', page)
+    assert places == [n for n in order if n + ".css" in build.TRACK_CSS]
+    M = manifest()
+    for f, b in build.TRACK_CSS.items():
+        css = (ROOT / "src" / "css" / f).read_text()
+        assert css[:200] not in page, f"{f} is still inline"
+        probe = [ln for ln in css.splitlines() if len(ln) > 60 and not re.search(r'["\'\\]', ln)][:3]   # lines esbuild keeps as they are
+        assert probe and all(any(ln in (ROOT / x).read_text() for x in M[b]["files"]) for ln in probe), f"{f} is not in {b}"

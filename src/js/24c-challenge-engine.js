@@ -22,7 +22,7 @@
      collector), reach:<kind> (requests a second arriving at parts of that kind), stream_lag (seconds the slowest
      stream processor's results can be behind: its window). */
 import { RIG_KINDS, RIG_TIMEOUT, RigModel, rigFmt, rigTopo } from './17-rig.js';
-import { CH_DATA } from './gen/challenges.js';
+import { CH_DATA } from './gen/challenges.CH_DATA.js';
 
 export const CH_COMPUTE = ['web', 'app', 'worker'];
 export const CH_STORE = ['sql', 'nosql', 'blob'];

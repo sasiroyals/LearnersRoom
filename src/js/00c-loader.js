@@ -61,7 +61,7 @@ export function lrMore(fam){
   }).catch(e=>{ delete lrMoreP[fam]; throw e; });
 }
 /* a lesson's address: fetch its own bundle with the track's (the bundle needs the track, so one wave) */
-const LR_ITEM_ROUTES = [[/^#\/(?:ai-)?system-design\/([\w-]+)/, 'sd'], [/^#\/dsa\/learn\/([\w-]+)/, 'dsa'], [/^#\/dsa\/150\/([\w-]+)/, 'i150']];
+const LR_ITEM_ROUTES = [[/^#\/(?:ai-)?system-design\/([\w-]+)/, 'sd'], [/^#\/dsa\/learn\/([\w-]+)/, 'dsa'], [/^#\/dsa\/150\/([\w-]+)/, 'i150'], [/^#\/build\/c\/([\w-]+)/, 'build']];
 export function lrPreloadItem(h){
   if(!LR_MORE) return;
   for(const [re, fam] of LR_ITEM_ROUTES){
@@ -179,6 +179,9 @@ export function lrLight(T, ids, keys, bundle){
       get(){ console.error(`lr: ${id}.${k} read before the ${bundle} bundle arrived`, new Error().stack); return undefined; }}));
   });
 }
+/* a track's own stylesheet (build.py TRACK_CSS): its bundle fills the empty <style> the page keeps in its place, so
+   the cascade order is the one the page always had. The one-file page has every sheet inline already. */
+export function lrStyle(name, css){ const el = document.getElementById('lr-css-' + name); if(el && !el.textContent) el.textContent = css; }
 export function lrHeavy(T, H){
   Object.entries(H).forEach(([id, f])=> Object.entries(f).forEach(([k, v])=> Object.defineProperty(T[id], k, {value: v, writable: true, enumerable: true, configurable: true})));
 }

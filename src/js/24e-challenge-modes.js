@@ -11,6 +11,7 @@
    (finished ones); lr.build.ivlog = finished interviews for My Plan; lr.build.daily = {date: record};
    lr.build.daily.d = today's fix canvas. */
 import { $, RM, esc, store } from './00-core.js';
+import { lrHas, lrWith } from './00c-loader.js';
 import { mode, setMode } from './00d-modes.js';
 import { pd, toast } from './00e-ui.js';
 import { CH_DAILY_D, CH_DAILY_KEY, CH_IVLOG, chDailyLog, chJSON, chKey, chP } from './07d-meta.js';
@@ -19,7 +20,7 @@ import { rigFmt } from './17-rig.js';
 import { bd, bdClean, bdStop, renderBuild } from './24-build.js';
 import { CH_SCEN, chChecks, chEvaluate, chFmt, chFmtTarget, chRun, chScens } from './24c-challenge-engine.js';
 import { CH_BY, CH_TICK, chBrief, chBriefBind, chDesign, chPaintRes, chPlayStop, chReset, chSetP, chSig, chStart } from './24d-challenges.js';
-import { CH_DATA } from './gen/challenges.js';
+import { CH_DATA } from './gen/challenges.CH_DATA.js';
 
 export const CH_IV_RUNS = 3;
 
@@ -167,6 +168,7 @@ export function chDailyStreak(){
 }
 export function chDailyOpen(){
   const T = pd.today(), pick = chDailyPick(T), C = CH_BY[pick.id]; if(!C) return;
+  if(C._b && !lrHas(C._b)) return lrWith(C._b, chDailyOpen);   /* the challenge's own bundle first (chOpen) */
   if(bd.ch && bd.daily && bd.daily.date===T && mode==='build') return;
   bdStop(); chReset(); bd.chIvRep = null;
   bd.ch = C; bd.daily = pick; bd.chMode = 'guided'; bd.view = 'ch'; bd.chTab = 'problem'; bd.B = chLoadB(C);

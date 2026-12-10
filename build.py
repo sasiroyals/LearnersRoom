@@ -590,7 +590,7 @@ GENERATED = {  # source file -> the generated part placed just before it (named 
 }
 
 
-SPLIT_PARTS = {"interview_js", "design_js", "dsa_js", "i150_js"}   # generated parts whose values go to different bundles (see BUNDLES)
+SPLIT_PARTS = {"interview_js", "design_js", "dsa_js", "i150_js", "challenges_js"}   # generated parts whose values go to different bundles (see BUNDLES)
 # System Design's content: the list pages need each concept's and problem's title, summary and diagram; the lesson
 # itself (learn, walk, sim, arch, play) is two thirds of the bytes. Those fields go to their own bundles, one per
 # deck and kind, fetched when a lesson opens (12-design.js sdOpen). In the single-file build they follow at once.
@@ -598,13 +598,16 @@ HEAVY = {"SD_PROBLEMS": ("walk", "sim", "arch", "play"), "SD_CONCEPTS": ("learn"
          # Phase 2B: a DSA lesson's page text and an Important 150 problem's text, solutions and help (the lists,
          # search, My Plan and the simulations' links need only the rest)
          "DSA_LESSONS": ("cheat", "quiz", "why", "predict", "cost", "how", "pitfall", "idea", "analogy", "need", "goals", "limit", "what", "problem", "natural"),
+         # an Architecture Playground challenge's brief tabs, traffic, tests and reference design (the library lists,
+         # filters and searches by the rest; the daily challenge picks from "bad")
+         "CH_DATA": ("reference", "check", "alt", "hints", "traffic", "functional", "nonfunctional", "limits"),
          "I150": ("help", "java", "py", "tests", "hints", "steps", "start_java", "idea", "mistakes", "start_py", "natural", "spec", "rules", "why")}
 HEAVY_BUNDLE = {("SD_PROBLEMS", False): "sd-p", ("SD_PROBLEMS", True): "ai-p", ("SD_CONCEPTS", False): "sd-c", ("SD_CONCEPTS", True): "ai-c",
-                ("DSA_LESSONS", False): "dsa-l", ("I150", False): "i150-p"}
+                ("DSA_LESSONS", False): "dsa-l", ("I150", False): "i150-p", ("CH_DATA", False): "ch"}
 # each deck's family: its slots and umbrella are listed in the family's second manifest (b/more-<family>.<hash>.js),
 # its slots need the family's track, and a lesson's address (00c-loader.js lrPreloadItem) names its item as
 # "<family>:<id>"
-HEAVY_FAMILY = {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150"}
+HEAVY_FAMILY = {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150", "ch": "build"}
 
 
 HEAVY_SLOTS = 160   # bundle slots per deck (Phase 2B: one per lesson; build() refuses a lesson beyond them)
@@ -727,7 +730,7 @@ def parts() -> list[tuple[str, str]]:
                 out.append((f"{path.stem}.0{kind}", text))
         out.append((path.name, path.read_text()))
     # last: in the one-file page they run after 33-tony-kb.js and 44-sql-learn.js have defined lrTonyText and lrSqlRuns
-    return out + tony_parts() + sql_run_parts()
+    return out + tony_parts() + sql_run_parts() + css_parts()
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -771,12 +774,12 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     ("tony-idx", r"^tony\.index$", ()),
     ("tony", r"^3[346]-", ("kit", "tony-idx")),
 ] + [(f"tony-t{k}", rf"^tony\.text\.{k}$", ("tony",)) for k in range(TONY_SHARDS)] + [
-    ("dbfx", r"^39-", ("kit",)),
+    ("dbfx", r"^(39-|css\.nosql$)", ("kit",)),
     ("nosql", r"^(40-|41-nosql|42-nosql|42a|42b|42c)", ("dbfx", "iq-nosql")),
     ("sql", r"^(41-sql|42-sql|4[3-9]-|50-)", ("dbfx", "iq-sql")),
 ] + [(f"sql-r{n}", rf"^sql\.runs\.{n}$", ("sql",)) for n in range(1, SQL_RUN_SLOTS + 1)] + [
-    ("ml", r"^52-", ("dbfx", "iq-ml", "pyrun")),
-    ("llm", r"^6", ("dbfx", "iq-llm")),   # the step player it shares with NoSQL is in dbfx (39-db-player.js)
+    ("ml", r"^(52-|css\.ml$)", ("dbfx", "iq-ml", "pyrun")),
+    ("llm", r"^(6|css\.llm$)", ("dbfx", "iq-llm")),   # the step player it shares with NoSQL is in dbfx (39-db-player.js)
 ]
 
 
@@ -801,9 +804,37 @@ def page_shell(js: str, css: str) -> str:
     return page
 
 
-def all_css() -> str:
+# Phase 2B (LR-PERF-001): stylesheets only one family of tracks draws with travel in that family's bundle instead of
+# every page's first response (99 KB of the 583 KB of CSS each page parsed before it could paint). The page keeps an
+# empty <style id="lr-css-<name>"> where the sheet used to be, so the cascade order is the same; the bundle fills it
+# when it runs, before it draws anything (00c-loader.js lrStyle). Only sheets whose every selector names the
+# family's own classes (nosql.css's are used by NoSQL, LLMs, ML and their shared dbfx, which all of them need):
+# sql.css also styles DSA's step text and db-look.css the shell's track cards, so they stay on every page.
+TRACK_CSS = {"nosql.css": "dbfx", "ml.css": "ml", "llm.css": "llm"}
+
+
+def css_files() -> list[Path]:
     # app.css first, then any further stylesheets (such as dsa-lessons.css) in name order
-    return "\n".join(p.read_text() for p in [SRC / "css" / "app.css", *sorted(x for x in (SRC / "css").glob("*.css") if x.name != "app.css")])
+    return [SRC / "css" / "app.css", *sorted(x for x in (SRC / "css").glob("*.css") if x.name != "app.css")]
+
+
+def all_css(split: bool = False) -> str:
+    """Every stylesheet in order (the one-file page); split=True: a track's own sheet (TRACK_CSS) is an empty
+    <style id="lr-css-<name>"> in its place, its text in its bundle (css_parts)."""
+    out = []
+    for p in css_files():
+        if split and p.name in TRACK_CSS:
+            out.append(f'</style>\n<style id="lr-css-{p.stem}"></style>\n<style>')
+        else:
+            out.append(p.read_text())
+    return "\n".join(out)
+
+
+def css_parts() -> list[tuple[str, str]]:
+    """Each TRACK_CSS sheet as a part of its bundle: it fills its place in the page when the bundle runs. In the
+    one-file page the sheets are inline already and lrStyle finds no empty place to fill."""
+    return [(f"css.{p.stem}", f"lrStyle({json.dumps(p.stem)}, {json.dumps(p.read_text(), ensure_ascii=False)});\n")
+            for p in css_files() if p.name in TRACK_CSS]
 
 
 def data_values(text: str) -> dict:
@@ -1186,7 +1217,10 @@ def build(single: bool = False) -> dict[str, str]:
     files.update(run)
     data = json.dumps({"bundles": manifest, "chunks": {**chunks, **vchunks}, "assets": vassets, "shell": path, "more": more, "meta": meta_value(ps), "run": run_info}, ensure_ascii=False,
                       separators=(",", ":")).replace("<", "\\u003c")
-    page = page_shell("", css).replace("<script>\n\n</script>", f'<script type="application/json" id="lr-data">{data}</script>')
+    bad_css = {f: b for f, b in TRACK_CSS.items() if bundle_of(f"css.{Path(f).stem}") != b}
+    if bad_css:
+        raise SystemExit(f"build.py: TRACK_CSS and BUNDLES disagree on {bad_css}")
+    page = page_shell("", all_css(split=True)).replace("<script>\n\n</script>", f'<script type="application/json" id="lr-data">{data}</script>')
     if 'id="lr-data"' not in page:
         raise SystemExit("src/index.html: the app script must be exactly <script>\\n/*@JS@*/\\n</script>")
     # the shell module goes before the inline stylesheet, so the browser starts fetching it with the first bytes (a

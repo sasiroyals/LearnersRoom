@@ -8,6 +8,7 @@
    Storage (synced, in the progress file): lr.build.ch.<id>.d = the learner's design, lr.build.ch.<id>.p = progress. */
 import { $, RM, esc, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
+import { lrHas, lrWith } from './00c-loader.js';
 import { mode, setMode } from './00d-modes.js';
 import { pd, toast } from './00e-ui.js';
 import { tnAskAbout } from './00f-late.js';
@@ -20,7 +21,7 @@ import { CH_SCEN, CH_UNSUPPORTED, chBlame, chChecks, chClone, chDeadEnds, chEval
 import { CH_IV_RUNS, chDailyBanner, chDailyCard, chDailyOpen, chDailyRecord, chGuideBind, chIvKeep, chIvReport, chLoadB, chModeBar, chModeBind, chPath } from './24e-challenge-modes.js';
 import { SD_PROBLEMS } from './gen/design.SD_PROBLEMS.js';
 import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
-import { CH_DATA } from './gen/challenges.js';
+import { CH_DATA } from './gen/challenges.CH_DATA.js';
 
 export const CH_BY = {}; CH_DATA.forEach(C=> CH_BY[C.id] = C);
 /* library filters (CH_DATA is already in difficulty order). view: 'all' (grouped by difficulty) or 'co' (grouped by the company candidates reported it at).
@@ -66,6 +67,8 @@ export function chReset(){ bd.undo = []; bd.redo = []; bd.sel = null; bd.esel = 
 export function chStart(C){ return {nodes:[{id:'users', kind:'client', x:90, y:280, label:'Users'}], edges:[], rps:C.traffic.rps, reads:C.traffic.reads}; }
 export function chOpen(id){
   const C = CH_BY[id]; if(!C) return;
+  /* its brief, traffic, tests and reference arrive in its own bundle (build.py heavy_split, ch-<n>): fetched first */
+  if(C._b && !lrHas(C._b)) return lrWith(C._b, ()=> chOpen(id));
   if(bd.ch && bd.ch.id===id && !bd.daily && mode==='build'){ return; }
   bdStop(); chReset(); bd.chIvRep = null; bd.daily = null;
   /* an interview that is still running reopens in interview mode, with its clock */

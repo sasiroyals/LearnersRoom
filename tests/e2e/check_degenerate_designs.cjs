@@ -23,6 +23,7 @@ const { serve, context } = require('./lib/site.cjs');
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(site.base + '/#/build');
   await page.waitForFunction(() => window.LR_CH_ENGINE && window.LR_CH_ENGINE.data.length);
+  await page.evaluate(() => lrNeed('ch'));   // every challenge's tests and reference (Phase 2B: one bundle per challenge, ch brings them all)
   const r = await page.evaluate(() => {
     const E = window.LR_CH_ENGINE, users = { id: 'users', kind: 'client', x: 90, y: 280 };
     const designs = {

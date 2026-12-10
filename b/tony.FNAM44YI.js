@@ -218,8 +218,8 @@ var TN_NEEDS = {
   learn: ["course", "dsa"],
   suggest: ["course", "dsa"],
   code: ["i150", "i150-p"],
-  design: ["build"],
-  attach: ["i150", "i150-p", "build"],
+  design: ["build", "ch"],
+  attach: ["i150", "i150-p", "build", "ch"],
   plan: ["course", "dsa", "i150", "sd", "plan"],
   interview: ["interview"]
 };

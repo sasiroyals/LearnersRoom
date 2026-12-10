@@ -238,6 +238,7 @@ __export(entry_shell_exports, {
   lrStart: () => lrStart,
   lrSteps: () => lrSteps,
   lrStorageErr: () => lrStorageErr,
+  lrStyle: () => lrStyle,
   lrSwitch: () => lrSwitch,
   lrTierOf: () => lrTierOf,
   lrTitle: () => lrTitle,
@@ -751,7 +752,7 @@ function lrMore(fam) {
     throw e;
   });
 }
-var LR_ITEM_ROUTES = [[/^#\/(?:ai-)?system-design\/([\w-]+)/, "sd"], [/^#\/dsa\/learn\/([\w-]+)/, "dsa"], [/^#\/dsa\/150\/([\w-]+)/, "i150"]];
+var LR_ITEM_ROUTES = [[/^#\/(?:ai-)?system-design\/([\w-]+)/, "sd"], [/^#\/dsa\/learn\/([\w-]+)/, "dsa"], [/^#\/dsa\/150\/([\w-]+)/, "i150"], [/^#\/build\/c\/([\w-]+)/, "build"]];
 function lrPreloadItem(h) {
   if (!LR_MORE) return;
   for (const [re, fam] of LR_ITEM_ROUTES) {
@@ -906,6 +907,10 @@ function lrLight(T, ids, keys, bundle) {
       }
     }));
   });
+}
+function lrStyle(name, css) {
+  const el = document.getElementById("lr-css-" + name);
+  if (el && !el.textContent) el.textContent = css;
 }
 function lrHeavy(T, H) {
   Object.entries(H).forEach(([id, f]) => Object.entries(f).forEach(([k, v]) => Object.defineProperty(T[id], k, { value: v, writable: true, enumerable: true, configurable: true })));
@@ -5352,6 +5357,7 @@ export {
   lrStart,
   lrSteps,
   lrStorageErr,
+  lrStyle,
   lrSwitch,
   lrTierOf,
   lrTitle,
