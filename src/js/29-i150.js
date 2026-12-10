@@ -3,7 +3,7 @@
    solution passes every test before the site is built. They are grouped by their main idea, Easy to Hard.
 
    Python answers are judged for real, in the browser: Pyodide (CPython compiled to WebAssembly) runs in a Web Worker
-   with the same harness (src/judge/harness.py, as I150_HARNESS) that checks the reference solutions. Each test gets a
+   of the sandboxed runner frame (04r-runframe.js; never in this page) with the same harness (src/judge/harness.py, as I150_HARNESS) that checks the reference solutions. Each test gets a
    time limit; an answer that runs past it, or that the learner stops, ends the worker, and the result says so. The
    tests check answers, not speed, and they ship with the page, so they are not hidden. Java answers run on our Java
    runner (infra/java-runner) for logged-in learners, once the accounts stack switches it on ("java": "on" in
@@ -18,6 +18,7 @@ import { tnAskAbout } from './00f-late.js';
 import { dsDone, ivP, ivSolved } from './07d-meta.js';
 import { Auth, openAuth } from './10-auth.js';
 import { routeSync } from './16-router.js';
+import { pyJudgeSend, pyJudgeStart, pyJudgeStop } from './04r-runframe.js';
 import { DS_ICON, dsNarrow } from './20k-kit.js';
 import { DS_EXT, DS_LES, ds, dsGo, dsModOf, dsOpen, renderDsa } from './27-dsa.js';
 import { iw, iwCost, iwPanel } from './29a-i150-watch.js';
@@ -43,13 +44,6 @@ export const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':
     const live = JSON.parse(store.get('lr.cx.live') || 'null'); if(live && live.kind==='coding' && !I150_BY[live.ref]) store.set('lr.cx.live', 'null');
   }catch(e){}
 })();
-/* Pyodide is served from our own site (owner's choice, Phase 2 B4): the npm package pyodide@0.29.5's runtime files, byte
-   for byte (tools/sri.py checks every copy against npm). The worker is a blob, so it needs the full address. */
-export const IV_PYO = new URL('assets/vendor/pyodide-0.29.5/', location.href).href;
-/* pyodide.js runs only if it matches the npm package pyodide@0.29.5 (LR-SEC-003, tools/sri.py). A worker cannot give
-   importScripts an integrity value, so the worker fetches the file, checks its SHA-384 itself, and only then runs it.
-   Pyodide then loads its own WebAssembly and standard library from the same versioned folder on our site. */
-export const IV_PYO_SRI = 'sha384-VR47TfKeAmT7vMej7bwOVg0tHTQLLGMSIpsXtFMCZG5OpKZSIXoSLtGY//qHcxc6';
 export const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
 export const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all
 export const iv = { id:null, topic:'all', level:'all', q:'', guide:'problem', lang: store.get('lr.i150.lang')==='java' ? 'java' : 'py', res:{}, busy:false, testOpen:false };
@@ -58,55 +52,18 @@ export function ivSave(id, f){ const p = ivP(id); f(p); p.last = Date.now(); sto
 export const ivDraftKey = (id, lg)=> 'lr.i150.code.' + id + '.' + lg;
 export const ivCode = (p, lg)=>{ const d = store.get(ivDraftKey(p.id, lg)); return d!=null ? d : lg==='java' ? p.start_java : p.start_py; };
 
-/* ---------- the judge: Pyodide in a worker ---------- */
-export function ivWorkerMain(){
-  let py = null, H = null;
-  self.onmessage = async e=>{
-    const m = e.data;
-    if(m.type==='init'){
-      try{
-        const body = await (await fetch(m.base + 'pyodide.js', {mode:'cors', credentials:'omit'})).arrayBuffer();
-        const got = 'sha384-' + btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-384', body))));
-        if(got !== m.sri) throw new Error('the downloaded Python runner is not the expected file, so it was not run');
-        importScripts(URL.createObjectURL(new Blob([body], {type:'text/javascript'})));
-        py = await loadPyodide({indexURL: m.base});
-        py.FS.mkdirTree('/judge'); py.FS.writeFile('/judge/harness.py', m.harness);
-        py.runPython('import sys\nsys.path.insert(0, "/judge")\nimport harness');
-        H = py.pyimport('harness');
-        postMessage({type:'ready', version: py.version});
-      }catch(err){ postMessage({type:'fail', msg: String(err && err.message || err)}); }
-    } else if(m.type==='run'){
-      try{
-        const out = H.run_json(m.code, m.spec, m.tests, r=> postMessage({type:'one', id:m.id, r: JSON.parse(r)}));
-        postMessage({type:'done', id:m.id, out: JSON.parse(out)});
-      }catch(err){ postMessage({type:'done', id:m.id, out:{load: String(err && err.message || err), results:[]}}); }
-    } else if(m.type==='trace' || m.type==='measure'){
-      try{
-        const out = m.type==='trace' ? H.trace_json(m.code, m.spec, m.args, m.expect) : H.measure_json(m.code, m.spec, m.tests);
-        postMessage({type:'done', id:m.id, out: JSON.parse(out)});
-      }catch(err){ postMessage({type:'done', id:m.id, out:{load: String(err && err.message || err)}}); }
-    }
-  };
-}
-export const ivJ = { w:null, ready:null, seq:0, version:'' };
+/* ---------- the judge: Pyodide in a worker of the sandboxed runner frame (04r-runframe.js) ----------
+   The page checks Pyodide's files (SHA-384) and hands them to the frame; the learner's code never runs in this page. */
+/* w is true once the judge is ready (the pages say "Running…" instead of "Starting Python…") */
+export const ivJ = { w:null, ready:null, version:'', cancel:null };
 export function ivWorker(){
   if(ivJ.ready) return ivJ.ready;
-  ivJ.ready = new Promise((ok, no)=>{
-    let w;
-    try{ w = new Worker(URL.createObjectURL(new Blob(['(' + ivWorkerMain.toString() + ')()'], {type:'text/javascript'}))); }
-    catch(e){ ivJ.ready = null; no(new Error('This browser cannot start a background worker.')); return; }
-    const t = setTimeout(()=>{ w.terminate(); ivJ.ready = null; no(new Error('Python took too long to download. Check your connection and try again.')); }, 120000);
-    w.onmessage = e=>{ const m = e.data;
-      if(m.type==='ready'){ clearTimeout(t); ivJ.w = w; ivJ.version = m.version; ok(w); }
-      else if(m.type==='fail'){ clearTimeout(t); w.terminate(); ivJ.ready = null; no(new Error('Python could not start: ' + m.msg)); } };
-    w.onerror = e=>{ clearTimeout(t); w.terminate(); ivJ.ready = null; no(new Error('Python could not start' + (e && e.message ? ': ' + e.message : '.'))); };
-    w.postMessage({type:'init', base:IV_PYO, sri:IV_PYO_SRI, harness:I150_HARNESS});
-  });
+  ivJ.ready = pyJudgeStart(I150_HARNESS).then(v=>{ ivJ.w = true; ivJ.version = v; }, e=>{ ivJ.ready = null; ivJ.w = null; throw e; });
   return ivJ.ready;
 }
-export function ivKill(){ if(ivJ.w) ivJ.w.terminate(); ivJ.w = null; ivJ.ready = null; }
+export function ivKill(){ pyJudgeStop(); ivJ.w = null; ivJ.ready = null; }
 /* the Stop button: end the running job at once. The worker is thrown away (Python cannot be interrupted from outside),
-   so the next run starts a fresh one; the download is cached by the browser. */
+   so the next run starts a fresh one; the files are already checked and in the frame. */
 export function ivStop(){ if(ivJ.cancel) ivJ.cancel(); }
 /* run code against tests; onOne(result) after each test. Resolves {results, load?, line?, limit?} */
 /* one job at a time: a run, a recording and a count never share the worker, so one time limit cannot stop another's job */
@@ -114,17 +71,16 @@ export let ivChain = Promise.resolve();
 export function ivSerial(f){ const r = ivChain.then(f, f); ivChain = r.catch(()=>{}); return r; }
 export function ivJudge(p, code, tests, onOne){ return ivSerial(()=> ivJudge1(p, code, tests, onOne)); }
 export async function ivJudge1(p, code, tests, onOne){
-  const w = await ivWorker(), id = ++ivJ.seq;
+  await ivWorker();
   return new Promise(ok=>{
     const got = [];
-    let timer = 0;
-    const arm = ()=>{ clearTimeout(timer); timer = setTimeout(()=>{ w.onmessage = null; ivJ.cancel = null; ivKill(); ok({results:got, limit:got.length}); }, IV_LIMIT); };
-    ivJ.cancel = ()=>{ clearTimeout(timer); w.onmessage = null; ivJ.cancel = null; ivKill(); ok({results:got, cancelled:true}); };
-    w.onmessage = e=>{ const m = e.data; if(m.id!==id) return;
-      if(m.type==='one'){ got.push(m.r); if(onOne) onOne(m.r); arm(); }
-      else if(m.type==='done'){ clearTimeout(timer); w.onmessage = null; ivJ.cancel = null; ok(m.out); } };
+    let timer = 0, over = false;
+    const end = v=>{ if(over) return; over = true; clearTimeout(timer); ivJ.cancel = null; ok(v); };
+    const arm = ()=>{ clearTimeout(timer); timer = setTimeout(()=>{ ivKill(); end({results:got, limit:got.length}); }, IV_LIMIT); };
+    ivJ.cancel = ()=>{ ivKill(); end({results:got, cancelled:true}); };
+    const job = pyJudgeSend({type:'run', code, spec: JSON.stringify(p.spec), tests: JSON.stringify(tests)}, r=>{ if(over) return; got.push(r); if(onOne) onOne(r); arm(); });
     arm();
-    w.postMessage({type:'run', id, code, spec: JSON.stringify(p.spec), tests: JSON.stringify(tests)});
+    job.done.then(out=> end(out || {results:got, cancelled:true}));
   });
 }
 
@@ -132,12 +88,13 @@ export async function ivJudge1(p, code, tests, onOne){
    harness's answer, or {limit:true} when the code ran past the time limit and the worker had to be stopped. */
 export function ivAsk(msg, ms){ return ivSerial(()=> ivAsk1(msg, ms)); }
 export async function ivAsk1(msg, ms){
-  const w = await ivWorker(), id = ++ivJ.seq;
+  await ivWorker();
   return new Promise(ok=>{
-    const timer = setTimeout(()=>{ w.onmessage = null; ivJ.cancel = null; ivKill(); ok({limit:true}); }, ms);
-    ivJ.cancel = ()=>{ clearTimeout(timer); w.onmessage = null; ivJ.cancel = null; ivKill(); ok({cancelled:true}); };
-    w.onmessage = e=>{ const m = e.data; if(m.id!==id || m.type!=='done') return; clearTimeout(timer); w.onmessage = null; ivJ.cancel = null; ok(m.out); };
-    w.postMessage(Object.assign({id}, msg));
+    let over = false;
+    const end = v=>{ if(over) return; over = true; clearTimeout(timer); ivJ.cancel = null; ok(v); };
+    const timer = setTimeout(()=>{ ivKill(); end({limit:true}); }, ms);
+    ivJ.cancel = ()=>{ ivKill(); end({cancelled:true}); };
+    pyJudgeSend(msg).done.then(out=> end(out || {cancelled:true}));
   });
 }
 

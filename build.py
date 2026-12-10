@@ -727,7 +727,9 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     ("iq-ml", r"\.ML_INTERVIEW$", ()),
     ("iq-aisd", r"\.AISD_INTERVIEW$", ()),
     ("kit", r"^20k-|\.SD_GLOSSARY$", ()),   # the glossary: System Design shows it, Tony and the interview answer checks read it
-    ("pyrun", r"^04-tracer", ()),   # running Python in the page (Skulpt): the course, Practice and the ML code exercises
+    # learners' Python (the course, Practice, the ML code exercises, the Important 150 judge): the page side of the
+    # sandboxed runner frame (04r-runframe.js) and what the pages call (04-tracer.js); Python itself runs in the frame
+    ("pyrun", r"^04(-tracer|r-)", ()),
     # each course chapter's lessons (course_split): fetched when one of its lessons opens
 ] + [(f"co-{lg}-{n}", rf"^10a-course\.0course_js\.heavy\.{lg}\.{n}$", ("course",)) for lg in ("py", "java") for n in range(COURSE_MAX_CHAPTERS)] + [
     ("course", r"^(0[1-9]-|07-practice|10a-|10c-|25-workspace|25z-)", ("pyrun",)),
@@ -736,7 +738,7 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     ("sd-c", r"\.SD_CONCEPTS\.heavy$", ("sd",)),
     ("ai-c", r"\.SD_CONCEPTS\+\.heavy$", ("sd",)),
     ("dsa", r"^(21-|26|27-|28)", ("kit",)),
-    ("i150", r"^29", ("dsa",)),
+    ("i150", r"^29", ("dsa", "pyrun")),
     ("sd", r"^(12|13-|20-|70-)", ("kit",)),
     ("sdlabs", r"^15", ("sd", "kit")),
     ("build", r"^24", ("sd",)),
@@ -976,7 +978,7 @@ def gen_modules(ps: list[tuple[str, str]]) -> dict[str, str]:
     out["meta"] = ("/* the manifest and LR_META: the JSON block in index.html (build.py) */\n"
                    "const LR_DATA = JSON.parse(document.getElementById('lr-data').textContent);\n"
                    "export const LR_BUNDLES = LR_DATA.bundles || null, LR_CHUNKS = LR_DATA.chunks || null, LR_ASSETS = LR_DATA.assets || null,\n"
-                   "  LR_SHELL = LR_DATA.shell || null, LR_META = LR_DATA.meta;\n")
+                   "  LR_SHELL = LR_DATA.shell || null, LR_META = LR_DATA.meta, LR_RUN = LR_DATA.run || null;\n")
     return out
 
 
@@ -1036,6 +1038,27 @@ VENDOR_ASSETS = ["assets/vendor/pglite-0.6.2/pglite.wasm", "assets/vendor/pglite
                  "assets/vendor/pglite-0.6.2/pglite.data", "assets/vendor/pglite-0.6.2/pageinspect.tar.gz"]
 
 
+# The runner frame for learners' Python (Phase 2B): src/run/frame.html with src/run/boot.js inline (its content policy
+# allows that one script by hash), and src/run/engine.js, which the page checks and hands to the frame. Both are named
+# by a hash of their text, so a page and the frame it opens always belong to the same build.
+RUN_DIR = "assets/run"
+
+
+def run_files() -> tuple[dict[str, str], dict]:
+    boot = (ROOT / "src" / "run" / "boot.js").read_text()
+    engine = (ROOT / "src" / "run" / "engine.js").read_text()
+    if "</script" in boot.lower():
+        raise SystemExit("src/run/boot.js contains </script")
+    h = "'sha256-" + base64.b64encode(hashlib.sha256(boot.encode()).digest()).decode() + "'"
+    page = (ROOT / "src" / "run" / "frame.html").read_text()
+    if page.count("/*@BOOT@*/") != 1 or page.count("'@BOOT_HASH@'") != 1:
+        raise SystemExit("src/run/frame.html must hold <script>/*@BOOT@*/</script> and '@BOOT_HASH@' once each")
+    page = page.replace("'@BOOT_HASH@'", h).replace("/*@BOOT@*/", boot)
+    short = lambda s: hashlib.sha256(s.encode()).hexdigest()[:10]
+    frame, eng = f"{RUN_DIR}/frame.{short(page)}.html", f"{RUN_DIR}/engine.{short(engine)}.js"
+    return {frame: page, eng: engine}, {"frame": frame, "engine": eng, "sri": sri_of(engine)}
+
+
 def vendor_manifest() -> tuple[dict, dict]:
     """({path: {sri, imports, specs}} for every ES module of VENDOR_MODULES, {path: sri} for VENDOR_ASSETS)."""
     import posixpath
@@ -1074,9 +1097,10 @@ def build(single: bool = False) -> dict[str, str]:
         js = esbuild({"mode": "single", "entry": "src/js/gen/entry.single.js"})["single"]
         if "</script" in js.lower():
             raise SystemExit("build.py --single: the code contains </script, which would end the inline script")
-        data = json.dumps({"meta": meta_value(ps)}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+        run, run_info = run_files()
+        data = json.dumps({"meta": meta_value(ps), "run": run_info}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
         page = page_shell(js, css).replace("<script>\n", f'<script type="application/json" id="lr-data">{data}</script>\n<script>\n', 1)
-        return {"index.html": page}
+        return {"index.html": page, **run}
     shell_files = [f"src/js/{n}" if is_hand(n) else f"src/js/gen/{gen_name(n)}.js" for n in groups["shell"]] + ["src/js/gen/meta.js"]
     tracks = {b: f"src/js/gen/entry.{b}.js" for b, _p, _d in BUNDLES if b != "shell" and groups[b]}
     R = esbuild({"mode": "split", "shell": "src/js/gen/entry.shell.js", "shellFiles": shell_files, "tracks": tracks})
@@ -1108,7 +1132,9 @@ def build(single: bool = False) -> dict[str, str]:
     path = f"{BUNDLE_DIR}/shell.{hashlib.sha256(shell_js.encode()).hexdigest()[:10]}.js"
     files[path] = shell_js
     vchunks, vassets = vendor_manifest()
-    data = json.dumps({"bundles": manifest, "chunks": {**chunks, **vchunks}, "assets": vassets, "shell": path, "meta": meta_value(ps)}, ensure_ascii=False,
+    run, run_info = run_files()
+    files.update(run)
+    data = json.dumps({"bundles": manifest, "chunks": {**chunks, **vchunks}, "assets": vassets, "shell": path, "meta": meta_value(ps), "run": run_info}, ensure_ascii=False,
                       separators=(",", ":")).replace("<", "\\u003c")
     page = page_shell("", css).replace("<script>\n\n</script>", f'<script type="application/json" id="lr-data">{data}</script>')
     if 'id="lr-data"' not in page:
@@ -1145,6 +1171,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.stdout.write(files["index.html"])
         return
     old = sorted(str(p.relative_to(ROOT)) for p in (ROOT / BUNDLE_DIR).glob("*.js")) if (ROOT / BUNDLE_DIR).exists() else []
+    old += sorted(str(p.relative_to(ROOT)) for p in (ROOT / RUN_DIR).glob("*.*")) if (ROOT / RUN_DIR).exists() else []
     if args.check:
         stale = [f for f, t in files.items() if not (ROOT / f).exists() or (ROOT / f).read_text() != t]
         extra = [f for f in old if f not in files]

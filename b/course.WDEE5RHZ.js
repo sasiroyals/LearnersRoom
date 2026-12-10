@@ -234,11 +234,12 @@ import {
   wsSetFocus,
   wsSync,
   wsToggleNotes
-} from "./c.CV5VX4KK.js";
+} from "./c.KXSYCCME.js";
 import {
   loadSkulpt,
   pr
-} from "./c.Q4DWN76B.js";
+} from "./c.SFLOBNXF.js";
+import "./c.RPUAZKBY.js";
 import {
   COURSE,
   COURSE_WORDS,

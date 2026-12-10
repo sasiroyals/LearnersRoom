@@ -1,10 +1,6 @@
-/* 04-tracer.js: Python runner: loads Skulpt, rewrites unsupported syntax, and records a snapshot of every line (frames, objects, output). */
-/* Skulpt is served from our own site (owner's choice, Phase 2 B4): the exact files of the npm package skulpt@1.2.0 */
-import { SHIMS } from './gen/shims.js';   /* the Python shim files in src/shims (build.py writes it) */
-export const SK_URLS = ['assets/vendor/skulpt-1.2.0/skulpt.min.js','assets/vendor/skulpt-1.2.0/skulpt-stdlib.js'];
-/* Subresource Integrity (LR-SEC-003): the browser runs these files only if they are byte for byte the ones in the npm
-   package skulpt@1.2.0 (tools/sri.py computes and checks these; CI compares the copies in assets/vendor with npm) */
-export const SK_SRI = ['sha384-xKdsXwmsmIOznHB5nMknv/xlle/iCeNcEabalNUx5oSJIBHdxM1Qfnb50Y/w1zRU', 'sha384-b3ccRbwiT8uaTe6Waa6GHLF96Yp3wDxTEVKf885pMqeZUqj4hG2zY3rwMD7WmX1g'];
+/* 04-tracer.js: what the pages call to run learners' Python (the runner itself is in the sandboxed frame: 04r-runframe.js,
+   src/run/engine.js), the examples, and plain-English help for errors. */
+import { pyReady, pyRun, pyStart, pyTrace } from './04r-runframe.js';
 export const EXAMPLES = {
   py: [
     {id:'alias', t:'Two names, one list', c:"a = [1, 2]\nb = a\nb.append(3)\nprint(a)\n"},
@@ -23,183 +19,18 @@ export const EXAMPLES = {
 };
 export const pr = { trace:null, i:0, editing:true, sel:{py:null, java:null}, code:{}, busy:false, loaded:null, lib:'problems', watching:false, results:null };
 
-export function loadSkulpt(){
-  if(window.Sk && Sk.builtinFiles) return Promise.resolve();
-  if(pr.loaded) return pr.loaded;
-  const one = (src, sri)=> new Promise((res, rej)=>{ const s=document.createElement('script'); s.src=src; s.integrity=sri; s.crossOrigin='anonymous'; s.onload=res; s.onerror=()=>rej(new Error('Could not load the Python runner. Check your connection and try again.')); document.head.appendChild(s); });
-  pr.loaded = one(SK_URLS[0], SK_SRI[0]).then(()=>one(SK_URLS[1], SK_SRI[1])).catch(e=>{ pr.loaded=null; throw e; });
-  return pr.loaded;
-}
-
-/* ---------- tracing ---------- */
-export const PRIM = new Set(['int','float','str','bool','NoneType','complex','lng']);
-export function reprOf(v){ try{ const r = Sk.misceval.objectRepr(v); return typeof r==='string' ? r : (r && r.v) || String(r); }catch(e){ return '?'; } }
+/* Python runs in the sandboxed runner frame (04r-runframe.js, src/run/engine.js), never in this page. */
+const PY_LOAD = e=>{ const x = new Error('Could not load the Python runner. ' + (e && e.message || e)); x.cause = e; throw x; };
+/* start the runner early (a lesson or exercise that will run Python opened) */
+export function loadSkulpt(){ return pyStart().catch(PY_LOAD); }
+/* true once the runner is up: the pages say "Running…" instead of "Loading the Python runner…" */
+export const pyIsReady = ()=> pyReady();
 export function short(s, n=22){ return s.length>n ? s.slice(0,n-1)+'…' : s; }
-
-/* rewrite class-body annotations (x: int = 0) into plain attributes the dataclass shim can read; keeps line numbers */
-export function prepCode(code){
-  let n = 0; const stack = []; // [indent, isClass]
-  return code.split('\n').map(l=>{
-    if(!l.trim() || /^\s*#/.test(l)) return l;
-    const ind = l.match(/^\s*/)[0].length;
-    while(stack.length && stack[stack.length-1][0] >= ind) stack.pop();
-    const inClass = stack.length && stack[stack.length-1][1];
-    if(/:\s*(#.*)?$/.test(l)) stack.push([ind, /^\s*class\s/.test(l)]);
-    if(!inClass) return l;
-    const m = l.match(/^(\s+)([A-Za-z_]\w*)\s*:\s*([A-Za-z_][\w\[\], .|]*?)\s*(?:=\s*(.+))?$/);
-    if(!m || /^(else|try|finally|except|elif|if|for|while|with|def|class|return|lambda)$/.test(m[2])) return l;
-    n++; return `${m[1]}_dc_${String(n).padStart(3,'0')}_${m[2]} = ${m[4]!==undefined ? m[4] : "'__DC_MISSING__'"}`;
-  }).join('\n');
-}
-export async function tracePy(code, inputs){
-  await loadSkulpt();
-  const src = code.split('\n');
-  const sigs = {}, imported = new Set();
-  src.forEach(l=>{ const m = l.match(/^\s*from\s+\S+\s+import\s+(.+)$/); if(m) m[1].split(',').forEach(x=>imported.add(x.trim().split(/\s+as\s+/).pop())); const m2 = l.match(/^\s*import\s+(.+)$/); if(m2) m2[1].split(',').forEach(x=>imported.add(x.trim().split(/\s+as\s+/).pop())); });
-  src.forEach(l=>{ const m = l.match(/^\s*def\s+(\w+)\s*\(([^)]*)\)/); if(m) sigs[m[1]] = m[1]+'('+m[2].replace(/\bself\b,?\s*/,'')+')'; });
-  const ids = new Map(), kindN = {};
-  const idOf = (v, fixed) => { if(!ids.has(v)){ const k = v.tp$name; kindN[k]=(kindN[k]||0)+1; ids.set(v,{id:ids.size+1, label: fixed || (k+' #'+kindN[k])}); } return ids.get(v); };
-  const isUserClass = v => v instanceof Sk.builtin.type && v.prototype && Object.prototype.hasOwnProperty.call(v.prototype,'__module__') && v.prototype.__module__ && v.prototype.__module__.v === '__main__';
-  const SHOW_DUNDER = new Set(['__init__','__str__','__repr__','__eq__','__add__','__len__','__lt__','__hash__','__iter__','__next__','__call__','__getitem__','__new__']);
-  const steps = []; let out = ''; const inq = inputs.slice();
-  const isInstance = v => v && v.$d instanceof Sk.builtin.dict && !(v instanceof Sk.builtin.module) && !(v instanceof Sk.builtin.type) && !(v instanceof Sk.builtin.func);
-  function val(v, heap){
-    if(v === undefined || v === null) return null;
-    const tn = v.tp$name;
-    if(PRIM.has(tn)) return {p:short(reprOf(v),28), t:tn};
-    if(v instanceof Sk.builtin.func) return {p:'function '+(sigs[v.$name]||((v.$name||'?')+'()')), fn:1};
-    if(isUserClass(v)){
-      const nm = v.prototype.tp$name, info = idOf(v, 'class '+nm);
-      if(!heap[info.id]){
-        const o = heap[info.id] = {id:info.id, label:info.label, kind:'class', name:nm, entries:[]};
-        Object.keys(v.prototype).forEach(k=>{
-          if(k.startsWith('tp$') || k.startsWith('sk$') || k[0]==='$' || k==='__module__' || k==='__doc__' || k==='__dict__' || k==='__weakref__' || k==='__abstractmethods__') return;
-          if(k.startsWith('__') && !SHOW_DUNDER.has(k)) return;
-          const x = v.prototype[k];
-          if(x instanceof Sk.builtin.func) o.entries.push([k+'()', {p:x.__isabstractmethod__ || (x.$d && x.$d.mp$lookup && x.$d.mp$lookup(new Sk.builtin.str('__isabstractmethod__'))) ? 'abstract' : 'method', fn:1}]);
-          else if(x && x.tp$name==='property') o.entries.push([k, {p:'property', fn:1}]);
-          else if(x && (x.tp$name==='classmethod' || x.tp$name==='staticmethod')) o.entries.push([k+'()', {p:x.tp$name, fn:1}]);
-          else { const vv = val(x, heap); if(vv) o.entries.push([k, vv]); }
-        });
-        const baseT = v.prototype.tp$base;
-        if(baseT && isUserClass(baseT)) o.base = val(baseT, heap);
-      }
-      return {r:info.id};
-    }
-    if(v instanceof Sk.builtin.type) return {p:'class '+(v.prototype && v.prototype.tp$name || reprOf(v)), fn:1};
-    if(v instanceof Sk.builtin.module) return null;
-    if(tn==='list'||tn==='tuple'||tn==='dict'||tn==='set'||isInstance(v)){
-      const info = idOf(v);
-      if(!heap[info.id]){
-        const o = heap[info.id] = {id:info.id, label:info.label, kind: isInstance(v) && !(tn in {list:1,tuple:1,dict:1,set:1}) ? 'obj' : tn};
-        if(tn==='list'||tn==='tuple') o.items = v.v.map(x=>val(x,heap));
-        else if(tn==='set') o.items = Sk.misceval.arrayFromIterable(v).map(x=>val(x,heap));
-        else if(tn==='dict') o.entries = v.$items().map(([k,x])=>[short(reprOf(k),14), val(x,heap)]);
-        else { o.cname = tn; o.entries = v.$d.$items().map(([k,x])=>[String(k.v), val(x,heap)]).filter(e=>e[1]); const ct = v.ob$type; if(ct && isUserClass(ct)) o.cls = val(ct, heap); }
-      }
-      return {r:info.id};
-    }
-    if(tn==='builtin_function_or_method' || tn==='method') return null;
-    return {p:short(reprOf(v),28), t:tn};
-  }
-  function frameName(line){
-    for(let l=line-1; l>=0; l--){ const m = src[l] && src[l].match(/^(\s*)def\s+(\w+)/); if(m && (src[line-1]||'').search(/\S/) > m[1].length){
-      for(let c=l-1; c>=0; c--){ const cm = src[c] && src[c].match(/^(\s*)class\s+(\w+)/); if(cm && cm[1].length < m[1].length) return cm[2]+'.'+m[2]; if(src[c] && src[c].trim() && src[c].search(/\S/) < m[1].length && !cm) break; }
-      return m[2]; } }
-    return 'function';
-  }
-  function snap(chain, extra){
-    const heap = {}, frames = [];
-    chain.forEach((x, k)=>{
-      if(k===0){
-        const vars = [];
-        Object.keys(x.$gbl||{}).forEach(n=>{ if(n.startsWith('__') || imported.has(n)) return; const vv = val(x.$gbl[n], heap); if(vv) vars.push([n.replace(/_\$rw\$$/,''), vv]); });
-        frames.push({name:'Main program', vars, line:x.$lineno});
-      } else {
-        const vars = [];
-        Object.keys(x.$tmps||{}).forEach(n=>{ if(n[0]==='$') return; const raw = x.$tmps[n]; if(raw===undefined) return; const vv = val(raw, heap); if(vv) vars.push([n.replace(/_\$rw\$$/,''), vv]); });
-        const nm = frameName(x.$lineno);
-        frames.push({name:nm+'()', fn:nm, vars, line:x.$lineno});
-      }
-    });
-    return Object.assign({frames, heap, out, line: chain.length ? chain[chain.length-1].$lineno : null}, extra||{});
-  }
-  Sk.configure({
-    output: t=>{ out += t; },
-    read: f=>{ if(SHIMS[f]) return SHIMS[f]; if(Sk.builtinFiles && Sk.builtinFiles.files[f]!==undefined) return Sk.builtinFiles.files[f]; throw new Error('Module not found: '+f); },
-    __future__: Sk.python3, debugging: true, breakpoints: ()=>true,
-    inputfun: p=>{ const v = inq.length ? inq.shift() : ''; out += (p||'') + v + '\n'; return v; },
-    inputfunTakesPrompt: true
-  });
-  if(!Sk.__origOpen) Sk.__origOpen = Sk.builtins.open;
-  Sk.builtins.open = Sk.__origOpen;
-  if(/\bopen\(/.test(code)){
-    try{
-      try{ Sk.sysmodules.mp$del_subscript(new Sk.builtin.str('memfs')); }catch(e){}
-      await Sk.misceval.asyncToPromise(()=>Sk.importModule('memfs', false, true), {'Sk.debug': s=>new Promise(r=>r(s.resume()))});
-      const mf = Sk.sysmodules.mp$subscript(new Sk.builtin.str('memfs'));
-      Sk.builtins.open = mf.$d.open;
-    }catch(e){ console.warn('memfs', e); }
-  }
-  let lastChain = [], limitHit = false;
-  try{
-    await Sk.misceval.asyncToPromise(()=>Sk.importMainWithBody('<stdin>', false, prepCode(code), true), {
-      'Sk.debug': s=>{
-        const chain = []; let c = s; let foreign = false;
-        while(c){ if(c.$lineno!==undefined){ if(c.$filename && !/^<stdin>/.test(c.$filename)) foreign = true; else chain.push(c); } c = c.child; }
-        if(foreign || !chain.length) return new Promise(res=>res(s.resume()));
-        lastChain = chain;
-        steps.push(snap(chain));
-        if(steps.length >= 600){ limitHit = true; return Promise.reject(new Error('STEP_LIMIT')); }
-        return new Promise(res=>res(s.resume()));
-      }
-    });
-    const main = Sk.sysmodules.mp$subscript(new Sk.builtin.str('__main__'));
-    steps.push(snap([{ $gbl: main.$d, $lineno: null }], {done:true, line:null}));
-  }catch(e){
-    if(limitHit){ steps.push(Object.assign(snap(lastChain), {error:'Stopped after 600 steps. A loop may never end, or the program is long. Try smaller input.', line: steps[steps.length-1].line})); }
-    else {
-      let msg = e && e.toString ? e.toString() : String(e), line = null;
-      if(e && e.traceback && e.traceback.length){ const tb = e.traceback.filter(t=>!t.filename || /^<stdin>/.test(t.filename)); line = (tb.length ? tb[tb.length-1] : e.traceback[e.traceback.length-1]).lineno; }
-      msg = msg.replace(/ on line \d+$/, '');
-      const base = steps.length ? steps[steps.length-1] : {frames:[], heap:{}, out:''};
-      steps.push(Object.assign({}, base, {out, error: msg, line: line || base.line, errorType: e && e.tp$name}));
-    }
-  }
-  return {steps, src};
-}
-
+/* record a program line by line: {steps, src}; each step holds the frames, the objects, the output so far and the line */
+export async function tracePy(code, inputs){ await loadSkulpt(); return pyTrace(code, inputs); }
 /* Run code once at full speed (no tracing), for checking practice problems.
-   Returns {out, error, errorType, line}. A time limit stops endless loops. */
-export async function runPy(code){
-  await loadSkulpt();
-  let out = '';
-  Sk.configure({
-    output: t=>{ out += t; },
-    read: f=>{ if(SHIMS[f]) return SHIMS[f]; if(Sk.builtinFiles && Sk.builtinFiles.files[f]!==undefined) return Sk.builtinFiles.files[f]; throw new Error('Module not found: '+f); },
-    __future__: Sk.python3, debugging: false, execLimit: 4000, yieldLimit: 200,
-    inputfun: ()=>'', inputfunTakesPrompt: true
-  });
-  if(!Sk.__origOpen) Sk.__origOpen = Sk.builtins.open;
-  Sk.builtins.open = Sk.__origOpen;
-  if(/\bopen\(/.test(code)){
-    try{
-      try{ Sk.sysmodules.mp$del_subscript(new Sk.builtin.str('memfs')); }catch(e){}
-      await Sk.misceval.asyncToPromise(()=>Sk.importModule('memfs', false, true));
-      Sk.builtins.open = Sk.sysmodules.mp$subscript(new Sk.builtin.str('memfs')).$d.open;
-    }catch(e){ console.warn('memfs', e); }
-  }
-  try{
-    await Sk.misceval.asyncToPromise(()=>Sk.importMainWithBody('<stdin>', false, prepCode(code), true));
-    return {out};
-  }catch(e){
-    let line = null, lines = [];
-    if(e && e.traceback && e.traceback.length){ const tb = e.traceback.filter(t=>!t.filename || /^<stdin>/.test(t.filename)); if(tb.length) line = tb[tb.length-1].lineno; lines = tb.map(t=> t.lineno); }
-    const tp = e && e.tp$name;
-    const msg = tp==='TimeLimitError' ? 'Took too long. A loop may never end.' : String(e && e.toString ? e.toString() : e).replace(/ on line \d+$/, '');
-    return {out, error: msg, errorType: tp || 'Error', line, lines};  /* lines: the traceback, innermost first */
-  }
-}
+   Returns {out, error, errorType, line, lines}. A time limit stops endless loops. */
+export async function runPy(code){ await loadSkulpt(); return pyRun(code); }
 
 /* Plain-English help for the errors students hit most. Returns text, or '' when there is none.
    `code` is the program that ran, used to spot a function whose body is still `pass`. */
@@ -238,6 +69,7 @@ export function explainError(type, msg, code){
     if(/not iterable/.test(msg)) return 'A for loop or unpacking needs a list, string, range or similar. This value cannot be looped over.';
     if(/not callable/.test(msg)) return 'Something that is not a function was called with ( ). A name may have been reused for a value.';
   }
+  if(type==='MemoryError') return 'The program tried to make more values than the Python in your browser can hold. Use smaller numbers or fewer items, and check that every loop ends.';
   if(type==='TimeLimitError' || /too long|600 steps/.test(msg)) return 'A loop may never end. Check that the loop condition eventually becomes False, for example that a counter changes each time.';
   return '';
 }

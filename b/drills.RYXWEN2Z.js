@@ -3,11 +3,12 @@ import {
   curProblem,
   openProblem,
   renderPractice
-} from "./c.CV5VX4KK.js";
+} from "./c.KXSYCCME.js";
 import {
   pr,
   runPy
-} from "./c.Q4DWN76B.js";
+} from "./c.SFLOBNXF.js";
+import "./c.RPUAZKBY.js";
 import "./c.AWUVI5OV.js";
 
 // src/js/22-drills.js

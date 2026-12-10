@@ -1,6 +1,7 @@
 // Phase 2 B4 (LR-SEC-003): the live site's report-only content policy (infra/aws/learnersroom-hosting.yaml) reports
-// nothing while every section opens and every engine runs: Skulpt (Python in lessons and practice), Pyodide (the
-// Important 150 judge, in a worker), PGlite (SQL), and the ML and LLM pages. Any violation fails the suite.
+// nothing while every section opens and every engine runs: Skulpt (Python in lessons and practice) and Pyodide (the
+// Important 150 judge), both in the sandboxed runner frame since Phase 2B (so the page's policy has no 'unsafe-eval'),
+// PGlite (SQL), and the ML and LLM pages. Any violation fails the suite.
 // LR_CSP=1 makes every suite send the policy (run_all.cjs --csp); this one runs it on purpose.
 process.env.LR_CSP = '1';
 process.env.LR_CSP_LOG = process.env.LR_CSP_LOG || `/tmp/lr-csp-${process.pid}.log`;

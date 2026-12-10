@@ -199,9 +199,25 @@ Resources:
                 OriginSSLProtocols: [TLSv1.2]
             - !Ref AWS::NoValue
         # the sign-in session (infra/cdk/lambda/session): never cached; cookies, Origin and the body go through
-        CacheBehaviors: !If
-          - HasAccountsApi
-          - - PathPattern: /api/*
+        CacheBehaviors:
+          # the runner frame for learners' Python (Phase 2B): the site's own page may frame it, and it is sandboxed
+          # even when opened on its own (RunFrameHeaders)
+          - PathPattern: /assets/run/*
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
+            ResponseHeadersPolicyId: !Ref RunFrameHeaders
+            FunctionAssociations: !If
+              - HasDomain
+              - - EventType: viewer-request
+                  FunctionARN: !GetAtt WwwRedirectFunction.FunctionMetadata.FunctionARN
+              - !Ref AWS::NoValue
+          - !If
+            - HasAccountsApi
+            - PathPattern: /api/*
               TargetOriginId: accounts-api
               ViewerProtocolPolicy: https-only
               AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
@@ -210,7 +226,7 @@ Resources:
               CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
               OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
               ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
-          - !Ref AWS::NoValue
+            - !Ref AWS::NoValue
         WebACLId: !If [HasWaf, !GetAtt SiteWaf.Arn, !Ref AWS::NoValue]
         DefaultCacheBehavior:
           TargetOriginId: site-bucket
@@ -233,8 +249,9 @@ Resources:
   # Enforcing it needs the owner's approval after a week of clean reports. What the policy allows and why:
   #   script-src: the shell's code and track bundles (self, with SRI), the two small boot scripts in index.html by
   #     hash (tests/test_headers.py keeps these in step with the build), Skulpt and Pyodide from assets/vendor (our
-  #     own copies of the npm files, owner's choice; SRI / hash-checked), blob: for the Python worker, 'wasm-unsafe-eval' for Pyodide and PGlite, and 'unsafe-eval' ONLY because
-  #     Skulpt turns learners' Python into JavaScript at run time (isolating Skulpt in a worker would drop it).
+  #     own copies of the npm files, owner's choice; SRI / hash-checked), blob: for the checked track bundles, and
+  #     'wasm-unsafe-eval' for PGlite. No 'unsafe-eval' since Phase 2B: learners' Python (Skulpt, Pyodide) runs only in the
+  #     sandboxed runner frame under /assets/run/, which has its own headers (RunFrameHeaders below).
   #   style-src 'unsafe-inline': screens set about 180 style="" attributes (positions and colours of simulations).
   #   connect-src: the site and the accounts API when it is switched on. No third-party host at all.
   SiteHeaders:
@@ -257,12 +274,42 @@ Resources:
               Override: true
               Value: !If
                 - HasAccountsApi
-                - !Sub "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://${AccountsApiDomain}"
-                - "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self'"
+                - !Sub "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://${AccountsApiDomain}"
+                - "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self'"
             - Header: Permissions-Policy
               Override: true
               Value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
             - Header: Cross-Origin-Opener-Policy
+              Override: true
+              Value: same-origin
+
+  # ---------- the runner frame's headers (Phase 2B, the Python sandbox gate) ----------
+  # assets/run/frame.<hash>.html runs learners' Python. The page frames it with <iframe sandbox="allow-scripts">; these
+  # headers keep that true even if the file is opened on its own: "sandbox allow-scripts" gives it an opaque origin (no
+  # cookies, storage or access to the site), only the site's own pages may frame it (frame-ancestors 'self',
+  # X-Frame-Options SAMEORIGIN), and it has no network but blob: addresses. The page inside pins its one inline
+  # script by hash in a second, stricter policy of its own (src/run/frame.html), which the browser applies as well.
+  # ENFORCED, not report-only: nothing the frame needs is outside it (tests/e2e/check_sandbox.cjs serves these headers).
+  RunFrameHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "learnersroom-runframe-headers-${AWS::AccountId}"
+        Comment: Learners Room Python runner frame (sandboxed, no network)
+        SecurityHeadersConfig:
+          StrictTransportSecurity: { AccessControlMaxAgeSec: 31536000, IncludeSubdomains: false, Preload: false, Override: true }
+          ContentTypeOptions: { Override: true }
+          FrameOptions: { FrameOption: SAMEORIGIN, Override: true }
+          ReferrerPolicy: { ReferrerPolicy: no-referrer, Override: true }
+        CustomHeadersConfig:
+          Items:
+            - Header: Content-Security-Policy
+              Override: true
+              Value: "sandbox allow-scripts; frame-ancestors 'self'; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob:; base-uri 'none'; form-action 'none'"
+            - Header: Permissions-Policy
+              Override: true
+              Value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
+            - Header: Cross-Origin-Resource-Policy
               Override: true
               Value: same-origin
 

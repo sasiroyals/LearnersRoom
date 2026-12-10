@@ -181,9 +181,11 @@ def test_build_is_deterministic():
 
 def test_single_build_is_one_page_with_no_bundles():
     page = subprocess.run([sys.executable, "build.py", "--single", "--stdout"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    # no manifest: the JSON block holds only LR_META, so gen/meta.js gives LR_BUNDLES = null and nothing is fetched
+    # no manifest: the JSON block holds only LR_META and the Python runner frame's address (Phase 2B), so gen/meta.js
+    # gives LR_BUNDLES = null and nothing is fetched
     data = json.loads(re.search(r'<script type="application/json" id="lr-data">(.*?)</script>', page, re.S).group(1))
-    assert list(data) == ["meta"]
+    assert list(data) == ["meta", "run"]
+    assert data["run"]["frame"].startswith("assets/run/frame.") and data["run"]["sri"].startswith("sha384-")
     assert 'src="b/' not in page and 'type="module"' not in page and "lrRegister(" in page
 
 

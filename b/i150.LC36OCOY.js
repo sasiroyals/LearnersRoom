@@ -19,6 +19,11 @@ import {
   dsNarrow,
   dsReduce
 } from "./c.HA7CIJDO.js";
+import {
+  pyJudgeSend,
+  pyJudgeStart,
+  pyJudgeStop
+} from "./c.RPUAZKBY.js";
 
 // src/js/gen/i150.js
 var I150_TOPICS = [{ "id": "arrays", "title": "Arrays", "count": 6 }, { "id": "strings", "title": "Strings", "count": 7 }, { "id": "hash-maps", "title": "Hash Maps and Sets", "count": 9 }, { "id": "two-pointers", "title": "Two Pointers", "count": 12 }, { "id": "sliding-window", "title": "Sliding Window", "count": 4 }, { "id": "prefix-sum", "title": "Prefix Sum", "count": 1 }, { "id": "matrix", "title": "Matrix", "count": 5 }, { "id": "intervals", "title": "Intervals", "count": 4 }, { "id": "stack", "title": "Stack", "count": 6 }, { "id": "linked-lists", "title": "Linked Lists", "count": 13 }, { "id": "binary-search", "title": "Binary Search", "count": 8 }, { "id": "trees", "title": "Trees", "count": 23 }, { "id": "graphs", "title": "Graphs", "count": 9 }, { "id": "tries", "title": "Tries", "count": 3 }, { "id": "heaps", "title": "Heaps", "count": 5 }, { "id": "backtracking", "title": "Backtracking", "count": 8 }, { "id": "greedy", "title": "Greedy", "count": 4 }, { "id": "dp", "title": "Dynamic Programming", "count": 15 }, { "id": "bits", "title": "Bit Manipulation", "count": 5 }, { "id": "math", "title": "Math", "count": 3 }];
@@ -1893,8 +1898,6 @@ var I150_RETIRED = { "running-total": "last-word-length", "squeeze-runs": "one-o
   } catch (e) {
   }
 })();
-var IV_PYO = new URL("assets/vendor/pyodide-0.29.5/", location.href).href;
-var IV_PYO_SRI = "sha384-VR47TfKeAmT7vMej7bwOVg0tHTQLLGMSIpsXtFMCZG5OpKZSIXoSLtGY//qHcxc6";
 var IV_LIMIT = 5e3;
 var IV_EXAMPLES = 3;
 var iv = { id: null, topic: "all", level: "all", q: "", guide: "problem", lang: store2.get("lr.i150.lang") === "java" ? "java" : "py", res: {}, busy: false, testOpen: false };
@@ -1909,85 +1912,21 @@ var ivCode = (p, lg) => {
   const d = store2.get(ivDraftKey(p.id, lg));
   return d != null ? d : lg === "java" ? p.start_java : p.start_py;
 };
-function ivWorkerMain() {
-  let py = null, H = null;
-  self.onmessage = async (e) => {
-    const m = e.data;
-    if (m.type === "init") {
-      try {
-        const body = await (await fetch(m.base + "pyodide.js", { mode: "cors", credentials: "omit" })).arrayBuffer();
-        const got = "sha384-" + btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-384", body))));
-        if (got !== m.sri) throw new Error("the downloaded Python runner is not the expected file, so it was not run");
-        importScripts(URL.createObjectURL(new Blob([body], { type: "text/javascript" })));
-        py = await loadPyodide({ indexURL: m.base });
-        py.FS.mkdirTree("/judge");
-        py.FS.writeFile("/judge/harness.py", m.harness);
-        py.runPython('import sys\nsys.path.insert(0, "/judge")\nimport harness');
-        H = py.pyimport("harness");
-        postMessage({ type: "ready", version: py.version });
-      } catch (err) {
-        postMessage({ type: "fail", msg: String(err && err.message || err) });
-      }
-    } else if (m.type === "run") {
-      try {
-        const out = H.run_json(m.code, m.spec, m.tests, (r) => postMessage({ type: "one", id: m.id, r: JSON.parse(r) }));
-        postMessage({ type: "done", id: m.id, out: JSON.parse(out) });
-      } catch (err) {
-        postMessage({ type: "done", id: m.id, out: { load: String(err && err.message || err), results: [] } });
-      }
-    } else if (m.type === "trace" || m.type === "measure") {
-      try {
-        const out = m.type === "trace" ? H.trace_json(m.code, m.spec, m.args, m.expect) : H.measure_json(m.code, m.spec, m.tests);
-        postMessage({ type: "done", id: m.id, out: JSON.parse(out) });
-      } catch (err) {
-        postMessage({ type: "done", id: m.id, out: { load: String(err && err.message || err) } });
-      }
-    }
-  };
-}
-var ivJ = { w: null, ready: null, seq: 0, version: "" };
+var ivJ = { w: null, ready: null, version: "", cancel: null };
 function ivWorker() {
   if (ivJ.ready) return ivJ.ready;
-  ivJ.ready = new Promise((ok, no) => {
-    let w;
-    try {
-      w = new Worker(URL.createObjectURL(new Blob(["(" + ivWorkerMain.toString() + ")()"], { type: "text/javascript" })));
-    } catch (e) {
-      ivJ.ready = null;
-      no(new Error("This browser cannot start a background worker."));
-      return;
-    }
-    const t = setTimeout(() => {
-      w.terminate();
-      ivJ.ready = null;
-      no(new Error("Python took too long to download. Check your connection and try again."));
-    }, 12e4);
-    w.onmessage = (e) => {
-      const m = e.data;
-      if (m.type === "ready") {
-        clearTimeout(t);
-        ivJ.w = w;
-        ivJ.version = m.version;
-        ok(w);
-      } else if (m.type === "fail") {
-        clearTimeout(t);
-        w.terminate();
-        ivJ.ready = null;
-        no(new Error("Python could not start: " + m.msg));
-      }
-    };
-    w.onerror = (e) => {
-      clearTimeout(t);
-      w.terminate();
-      ivJ.ready = null;
-      no(new Error("Python could not start" + (e && e.message ? ": " + e.message : ".")));
-    };
-    w.postMessage({ type: "init", base: IV_PYO, sri: IV_PYO_SRI, harness: I150_HARNESS });
+  ivJ.ready = pyJudgeStart(I150_HARNESS).then((v) => {
+    ivJ.w = true;
+    ivJ.version = v;
+  }, (e) => {
+    ivJ.ready = null;
+    ivJ.w = null;
+    throw e;
   });
   return ivJ.ready;
 }
 function ivKill() {
-  if (ivJ.w) ivJ.w.terminate();
+  pyJudgeStop();
   ivJ.w = null;
   ivJ.ready = null;
 }
@@ -2005,72 +1944,61 @@ function ivJudge(p, code, tests, onOne) {
   return ivSerial(() => ivJudge1(p, code, tests, onOne));
 }
 async function ivJudge1(p, code, tests, onOne) {
-  const w = await ivWorker(), id = ++ivJ.seq;
+  await ivWorker();
   return new Promise((ok) => {
     const got = [];
-    let timer = 0;
+    let timer = 0, over = false;
+    const end = (v) => {
+      if (over) return;
+      over = true;
+      clearTimeout(timer);
+      ivJ.cancel = null;
+      ok(v);
+    };
     const arm = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        w.onmessage = null;
-        ivJ.cancel = null;
         ivKill();
-        ok({ results: got, limit: got.length });
+        end({ results: got, limit: got.length });
       }, IV_LIMIT);
     };
     ivJ.cancel = () => {
-      clearTimeout(timer);
-      w.onmessage = null;
-      ivJ.cancel = null;
       ivKill();
-      ok({ results: got, cancelled: true });
+      end({ results: got, cancelled: true });
     };
-    w.onmessage = (e) => {
-      const m = e.data;
-      if (m.id !== id) return;
-      if (m.type === "one") {
-        got.push(m.r);
-        if (onOne) onOne(m.r);
-        arm();
-      } else if (m.type === "done") {
-        clearTimeout(timer);
-        w.onmessage = null;
-        ivJ.cancel = null;
-        ok(m.out);
-      }
-    };
+    const job = pyJudgeSend({ type: "run", code, spec: JSON.stringify(p.spec), tests: JSON.stringify(tests) }, (r) => {
+      if (over) return;
+      got.push(r);
+      if (onOne) onOne(r);
+      arm();
+    });
     arm();
-    w.postMessage({ type: "run", id, code, spec: JSON.stringify(p.spec), tests: JSON.stringify(tests) });
+    job.done.then((out) => end(out || { results: got, cancelled: true }));
   });
 }
 function ivAsk(msg, ms) {
   return ivSerial(() => ivAsk1(msg, ms));
 }
 async function ivAsk1(msg, ms) {
-  const w = await ivWorker(), id = ++ivJ.seq;
+  await ivWorker();
   return new Promise((ok) => {
-    const timer = setTimeout(() => {
-      w.onmessage = null;
+    let over = false;
+    const end = (v) => {
+      if (over) return;
+      over = true;
+      clearTimeout(timer);
       ivJ.cancel = null;
+      ok(v);
+    };
+    const timer = setTimeout(() => {
       ivKill();
-      ok({ limit: true });
+      end({ limit: true });
     }, ms);
     ivJ.cancel = () => {
-      clearTimeout(timer);
-      w.onmessage = null;
-      ivJ.cancel = null;
       ivKill();
-      ok({ cancelled: true });
+      end({ cancelled: true });
     };
-    w.onmessage = (e) => {
-      const m = e.data;
-      if (m.id !== id || m.type !== "done") return;
-      clearTimeout(timer);
-      w.onmessage = null;
-      ivJ.cancel = null;
-      ok(m.out);
-    };
-    w.postMessage(Object.assign({ id }, msg));
+    pyJudgeSend(msg).done.then((out) => end(out || { cancelled: true }));
   });
 }
 function ivSplit(t) {
@@ -3052,8 +2980,6 @@ export {
   IV_LIMIT,
   IV_MODES,
   IV_OPT,
-  IV_PYO,
-  IV_PYO_SRI,
   IV_ROUTE,
   IV_TOPIC,
   IW_IDX,
@@ -3147,7 +3073,6 @@ export {
   ivWireDebug,
   ivWireTest,
   ivWorker,
-  ivWorkerMain,
   iw,
   iwArgs,
   iwBranch,

@@ -9,7 +9,7 @@
 import { $, esc, lrOn, store } from './00-core.js';
 import { lang } from './00d-modes.js';
 import { toast } from './00e-ui.js';
-import { explainError, loadSkulpt, runPy } from './04-tracer.js';
+import { explainError, loadSkulpt, pyIsReady, runPy } from './04-tracer.js';
 import { PROB_BY_ID, draftKey, exIn, exOut, isOutProb, openProblem, prJudge, prOpenCode, testItem } from './07-practice.js';
 import { isSolved, solvedKey } from './07d-meta.js';
 import { Auth } from './10-auth.js';
@@ -86,7 +86,7 @@ export function tyRender(){
 }
 export async function tyRun(){
   if(ty.busy) return; ty.busy = true;
-  const st = $('#ty-st'); st.textContent = window.Sk ? 'Running…' : 'Loading the Python runner…';
+  const st = $('#ty-st'); st.textContent = pyIsReady() ? 'Running…' : 'Loading the Python runner…';
   try{ const r = await runPy(ty.code); ty.out = r; }
   catch(e){ ty.out = {out:'', error: e.message || String(e), errorType:'Error'}; }
   ty.busy = false; if(!ty.open) return;
@@ -96,7 +96,7 @@ export async function tyJudge(kind){
   const p = ty.prob; if(!p || ty.busy) return; ty.busy = true;
   const st = $('#ty-st'), btns = ['#ty-run', '#ty-submit'].map(s=> $(s));
   btns.forEach(b=> b.disabled = true);
-  st.textContent = window.Sk ? (kind==='run' ? 'Running the examples…' : 'Checking every test…') : 'Loading the Python runner…';
+  st.textContent = pyIsReady() ? (kind==='run' ? 'Running the examples…' : 'Checking every test…') : 'Loading the Python runner…';
   let J = null;
   try{ J = await prJudge(p, ty.code, kind); }catch(e){ st.textContent = e.message || String(e); }
   ty.busy = false; if(!ty.open) return;

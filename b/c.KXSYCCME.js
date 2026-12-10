@@ -3,11 +3,12 @@ import {
   explainError,
   loadSkulpt,
   pr,
+  pyIsReady,
   runPy,
   short,
   tracePy,
   unfinishedFns
-} from "./c.Q4DWN76B.js";
+} from "./c.SFLOBNXF.js";
 import {
   COURSE,
   COURSE_WORDS
@@ -3402,7 +3403,7 @@ async function prStart(runAll, solution) {
   if (pr.busy || lang4 === "java") return;
   const p = curProblem();
   pr.busy = true;
-  $7("#pr-status").textContent = window.Sk ? "Running…" : "Loading the Python runner…";
+  $7("#pr-status").textContent = pyIsReady() ? "Running…" : "Loading the Python runner…";
   const inputs = $7("#pr-input").value.split(",").map((s) => s.trim()).filter((s) => s.length);
   try {
     const prog = debugProgram(p, solution ? p.solution : $7("#pr-code").value);
@@ -3469,7 +3470,7 @@ async function prRunTests(kind) {
   pr.busy = true;
   const btns = [$7("#pr-test"), $7("#pr-submit")];
   btns.forEach((b) => b.disabled = true);
-  $7("#pr-status").textContent = window.Sk ? kind === "run" ? "Running the examples…" : "Checking every test…" : "Loading the Python runner…";
+  $7("#pr-status").textContent = pyIsReady() ? kind === "run" ? "Running the examples…" : "Checking every test…" : "Loading the Python runner…";
   const code = $7("#pr-code").value;
   let J = { idx: [], items: [] };
   try {
@@ -3489,7 +3490,7 @@ async function prRunTests(kind) {
       if (typeof Auth2 !== "undefined" && Auth2.save) Auth2.save();
     }
   }
-  if ($7("#pr-status").textContent.startsWith(window.Sk ? kind === "run" ? "Running" : "Checking" : "Loading")) $7("#pr-status").textContent = "";
+  if ($7("#pr-status").textContent.startsWith(pyIsReady() ? kind === "run" ? "Running" : "Checking" : "Loading")) $7("#pr-status").textContent = "";
   btns.forEach((b) => b.disabled = false);
   pr.busy = false;
   renderConsole();
@@ -3723,7 +3724,7 @@ async function tyRun() {
   if (ty.busy) return;
   ty.busy = true;
   const st = $8("#ty-st");
-  st.textContent = window.Sk ? "Running…" : "Loading the Python runner…";
+  st.textContent = pyIsReady() ? "Running…" : "Loading the Python runner…";
   try {
     const r = await runPy(ty.code);
     ty.out = r;
@@ -3741,7 +3742,7 @@ async function tyJudge(kind) {
   ty.busy = true;
   const st = $8("#ty-st"), btns = ["#ty-run", "#ty-submit"].map((s) => $8(s));
   btns.forEach((b) => b.disabled = true);
-  st.textContent = window.Sk ? kind === "run" ? "Running the examples…" : "Checking every test…" : "Loading the Python runner…";
+  st.textContent = pyIsReady() ? kind === "run" ? "Running the examples…" : "Checking every test…" : "Loading the Python runner…";
   let J = null;
   try {
     J = await prJudge(p, ty.code, kind);

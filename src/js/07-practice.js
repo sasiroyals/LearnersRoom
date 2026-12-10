@@ -7,7 +7,7 @@ import { hl, toast } from './00e-ui.js';
 import { alOpen } from './00f-late.js';
 import { L } from './01-alias-content.js';
 import { inTopicOrder } from './03-outline-nav.js';
-import { EXAMPLES, explainError, pr, runPy, tracePy, unfinishedFns } from './04-tracer.js';
+import { EXAMPLES, explainError, pr, pyIsReady, runPy, tracePy, unfinishedFns } from './04-tracer.js';
 import { code$, explainStep } from './05-explain.js';
 import { renderMem } from './06-memory-view.js';
 import { renderPracticeHub } from './07c-practice-hub.js';
@@ -283,7 +283,7 @@ export function debugProgram(p, code){
 export async function prStart(runAll, solution){
   if(pr.busy || lang==='java') return;
   const p = curProblem();
-  pr.busy = true; $('#pr-status').textContent = window.Sk ? 'Running…' : 'Loading the Python runner…';
+  pr.busy = true; $('#pr-status').textContent = pyIsReady() ? 'Running…' : 'Loading the Python runner…';
   const inputs = $('#pr-input').value.split(',').map(s=>s.trim()).filter(s=>s.length);
   try{
     const prog = debugProgram(p, solution ? p.solution : $('#pr-code').value);
@@ -346,7 +346,7 @@ export async function prRunTests(kind){
   const p = curProblem(); if(!p || pr.busy) return;
   kind = kind || 'submit';
   pr.busy = true; const btns = [$('#pr-test'), $('#pr-submit')]; btns.forEach(b=> b.disabled = true);
-  $('#pr-status').textContent = window.Sk ? (kind==='run' ? 'Running the examples…' : 'Checking every test…') : 'Loading the Python runner…';
+  $('#pr-status').textContent = pyIsReady() ? (kind==='run' ? 'Running the examples…' : 'Checking every test…') : 'Loading the Python runner…';
   const code = $('#pr-code').value;
   let J = {idx:[], items:[]};
   try{ J = await prJudge(p, code, kind); }catch(e){ $('#pr-status').textContent = e.message || String(e); }
@@ -355,7 +355,7 @@ export async function prRunTests(kind){
   pr.results = {kind, idx, items, pass, total: idx.length};
   const wasSolved = isSolved(p.id);
   if(kind==='submit' && pass===p.tests.length && items.length===p.tests.length){ store.set(solvedKey(p.id), '1'); if(pr.interview && pr.interview.id===p.id && typeof lrMaybe('drills').ivEnd==='function') lrMod('drills').ivEnd(true); if(!wasSolved){ toast('Solved: ' + p.title); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); } }
-  if($('#pr-status').textContent.startsWith(window.Sk ? (kind==='run' ? 'Running' : 'Checking') : 'Loading')) $('#pr-status').textContent = '';
+  if($('#pr-status').textContent.startsWith(pyIsReady() ? (kind==='run' ? 'Running' : 'Checking') : 'Loading')) $('#pr-status').textContent = '';
   btns.forEach(b=> b.disabled = false); pr.busy = false;
   renderConsole(); renderDesc();
 }

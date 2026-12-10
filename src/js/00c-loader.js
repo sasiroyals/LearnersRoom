@@ -66,7 +66,7 @@ const lrB64 = buf=> btoa(String.fromCharCode(...new Uint8Array(buf)));
 /* a file's bytes once their SHA-384 is the one build.py recorded. A .gz file has two: its own bytes and its unpacked
    bytes, because the deploy stores every *.gz with Content-Encoding: gzip (deploy-aws.yml), so the browser unpacks it
    on the way in; both hashes are build.py's, so either is ours. */
-async function lrGet(p, sri){
+export async function lrGet(p, sri){
   if(!(window.crypto && crypto.subtle)) throw new Error('This browser cannot check ' + p + ' before using it (no crypto.subtle: the page must be served over https)');
   const r = await fetch(p, {credentials: 'same-origin'});
   if(!r.ok) throw new Error('Could not load ' + p + ' (' + r.status + ')');

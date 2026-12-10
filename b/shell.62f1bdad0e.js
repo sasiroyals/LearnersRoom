@@ -46,6 +46,7 @@ __export(entry_shell_exports, {
   LR_PAGE_INFO: () => LR_PAGE_INFO,
   LR_ROUTES: () => LR_ROUTES,
   LR_ROUTE_OF: () => LR_ROUTE_OF,
+  LR_RUN: () => LR_RUN,
   LR_SESSION: () => LR_SESSION,
   LR_SHELL: () => LR_SHELL,
   LR_STEP_ICON: () => LR_STEP_ICON,
@@ -185,6 +186,7 @@ __export(entry_shell_exports, {
   lrExpose: () => lrExpose,
   lrFetch: () => lrFetch,
   lrFinishSwitch: () => lrFinishSwitch,
+  lrGet: () => lrGet,
   lrGo: () => lrGo,
   lrHas: () => lrHas,
   lrHasFullAccess: () => lrHasFullAccess,
@@ -331,6 +333,7 @@ var LR_CHUNKS = LR_DATA.chunks || null;
 var LR_ASSETS = LR_DATA.assets || null;
 var LR_SHELL = LR_DATA.shell || null;
 var LR_META = LR_DATA.meta;
+var LR_RUN = LR_DATA.run || null;
 
 // src/js/00-core.js
 var RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -5109,6 +5112,7 @@ export {
   LR_PAGE_INFO,
   LR_ROUTES,
   LR_ROUTE_OF,
+  LR_RUN,
   LR_SESSION,
   LR_SHELL,
   LR_STEP_ICON,
@@ -5248,6 +5252,7 @@ export {
   lrExpose,
   lrFetch,
   lrFinishSwitch,
+  lrGet,
   lrGo,
   lrHas,
   lrHasFullAccess,

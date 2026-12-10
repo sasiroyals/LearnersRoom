@@ -8,7 +8,7 @@
 import { esc, store } from './00-core.js';
 import { mode, setMode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
-import { explainError, runPy } from './04-tracer.js';
+import { explainError, pyIsReady, runPy } from './04-tracer.js';
 import { Auth } from './10-auth.js';
 import { routeSync } from './16-router.js';
 import { DS_ICON } from './20k-kit.js';
@@ -139,7 +139,7 @@ export function mlCxOpenView(host, c){
 }
 export function mlCxOutHtml(c){
   const R = mlcx.res;
-  if(mlcx.busy) return `<p class="mlcx-wait">${window.Sk ? 'Running your code…' : 'Loading the Python runner…'}</p>`;
+  if(mlcx.busy) return `<p class="mlcx-wait">${pyIsReady() ? 'Running your code…' : 'Loading the Python runner…'}</p>`;
   if(!R || R.id!==c.id) return '<p class="mlcx-wait">Run examples tries the two examples. Submit runs every test and marks the exercise solved when all pass.</p>';
   if(R.fail) return `<div class="sqp-v bad" role="status"><b>Could not run.</b> ${esc(R.fail)}</div>`;
   const pass = R.items.filter(x=> x.ok).length, all = R.items.length;
