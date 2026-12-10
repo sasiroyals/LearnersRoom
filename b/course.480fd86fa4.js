@@ -2524,7 +2524,8 @@ PAGES.lesson = {
 PAGES.practice = {
   el:'#practice',
   keys: practiceKeys,
-  render(){ renderPractice(); loadSkulpt().catch(()=>{}); },
+  /* Python's engine warms up where Python code is about to run (the list, a problem, the editor), not on the hub */
+  render(){ renderPractice(); if(pr.view!=='hub' && lang==='py') loadSkulpt().catch(()=>{}); },
   home(){ pr.view = 'hub'; renderPractice(); },
   fromTab(){ pr.view = 'hub'; },
   hash(){
