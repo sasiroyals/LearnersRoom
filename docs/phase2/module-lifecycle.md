@@ -64,9 +64,9 @@ the learner's own and runs only in their own browser.
   - A stale tab cannot write after a switch (Phase 1 write guard, `check_two_learners`, `check_profile_migration`).
   - No delayed write crosses profiles in the tests: sync, judge results and SQL progress.
 - **Local profiles are conveniences, not security boundaries.** Anyone using the browser can open them; the login page says so.
-- **Google account linking: finding.** When a learner signs in with Google, a profile on that browser saved with the same email is merged into the account automatically (`10-auth.js`, an approved Phase 1 migration).
+- **Google account linking: asks first (owner's choice, 2026-12-10).** When a learner signs in with Google and a profile on that browser was made with the same email (an old browser-only account), its work no longer joins the account silently (the Phase 1 behaviour).
   - Matching an email is not proof of ownership. Old browser-only accounts were created with whatever email someone typed.
-  - Anyone on a shared browser could already move any profile into their account explicitly, so this grants no new power. The real problem is that the merge happens silently. Proposal: ask first ("A profile on this browser uses this email: move its work into your account?"). This is an owner decision because it changes approved behaviour. Recorded for the decision list.
+  - After that sign-in the page asks once: "Move it into my account" joins its work and removes the profile; "Keep it separate" leaves the profile and its work on this browser, and the Log in page still offers to move it (`10-auth.js` askSameEmail, `tests/e2e/check_accounts.cjs` 10b/10c).
 
 ## Session API review (accounts not active)
 

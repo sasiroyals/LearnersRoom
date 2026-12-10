@@ -911,7 +911,7 @@ const Auth = (()=>{
      through CloudFront) trades the one-time code for tokens and keeps the refresh token in an HttpOnly cookie.
      The page holds the 1-hour access and id tokens in memory only, and asks the session for fresh ones when they run
      out or the page loads. lr.cloud.who keeps who is signed in (name, email, picture; no token) for the header. */
-  const WHO = 'lr.cloud.who', META = 'lr.cloud.sync', FLOW = 'lr.cloud.flow';
+  const WHO = 'lr.cloud.who', META = 'lr.cloud.sync', FLOW = 'lr.cloud.flow', ASK = 'lr.cloud.ask';
   let tok = null;   /* {access, exp}: memory only */
   /* before LR-SEC-003 the tokens, refresh token included, sat in localStorage under lr.cloud.auth: remove them
      (the learner signs in again once; their progress is in the account and in this browser) */
@@ -1056,14 +1056,13 @@ const Auth = (()=>{
     catch(e){ await session('end').catch(()=>{}); drop(WHO); drop(META); tok = null; user = null; throw localErr('Signed in, but your saved progress could not be read, so nothing was changed. Please try again in a minute.'); }
     /* a profile of this device being moved to Google sign-in (moveOld) is in the plain keys: its work joins the account,
        and the profile, now empty, leaves the list. Otherwise this account's own box on this browser comes back: what
-       stayed here at its last sign-out (Tony's conversations), and an old browser-only account with the same email. */
+       stayed here at its last sign-out (Tony's conversations). An old browser-only account made with the same email
+       is NOT joined here: a matching email does not show it is this learner's, so the page asks first (askSameEmail). */
     const s = lrRaw(LR_SESSION);
     if(s){ const all = users(); delete all[s]; store.set(LS_USERS, JSON.stringify(all)); lrSetSession(''); }
     else {
-      const join = (box, here)=> combine(here, box);
-      lrRestore('g.' + user.uid, join);
-      /* a profile made on this browser with the same email: its work is now the account's, so it leaves the list */
-      if(lrRestore(user.email, join) || users()[user.email]){ const all = users(); if(all[user.email]){ delete all[user.email]; store.set(LS_USERS, JSON.stringify(all)); } }
+      lrRestore('g.' + user.uid, (box, here)=> combine(here, box));
+      if(user.email && users()[user.email]) try{ sessionStorage.setItem(ASK, user.email); }catch(e){}
     }
     const local = progressKeys(), dirty = {};
     let seen = 0;
@@ -1181,6 +1180,22 @@ const Auth = (()=>{
       if(!users()[id]) throw localErr('That profile is no longer on this browser.');
       if(lrRaw(LS_SESSION)!==id) lrSwitch(id);
       return this.google();
+    },
+    /* an old browser-only account on this browser made with the signed-in account's email. Its work joins the account
+       only when the learner says so (owner's choice, 2026-12-10: before, it joined silently at sign-in). */
+    get sameEmail(){ return cfg && user && user.email && users()[user.email] ? {id:user.email, name:nameOf(user.email)} : null; },
+    /* asked once, after the sign-in that found it; the Log in page keeps offering it (Move to Google) until then */
+    takeAsk(){ let a = null; try{ a = sessionStorage.getItem(ASK); sessionStorage.removeItem(ASK); }catch(e){} return a && this.sameEmail && this.sameEmail.id===a ? this.sameEmail : null; },
+    async joinSameEmail(){
+      const p = this.sameEmail; if(!p) throw localErr('That profile is no longer on this browser.');
+      const before = progressKeys();
+      lrRestore(p.id, (box, here)=> combine(here, box));
+      const all = users(); delete all[p.id]; store.set(LS_USERS, JSON.stringify(all));
+      const after = progressKeys(), m = meta(); let n = 0;
+      Object.keys(after).forEach(k=>{ if(after[k]!==before[k]){ m.dirty[k] = 1; n++; } });
+      setMeta(m);
+      await push();
+      return n;
     },
     /* a new profile; a guest adding one keeps the work done as a guest (keep), anyone else's work is parked first */
     addProfile(name, keep){
@@ -1315,8 +1330,27 @@ function afterAuth(r, id, kept){
 }
 
 /* start the page again after the learner changes, so nothing from the previous learner stays on screen; the message waits in sessionStorage */
-function authReload(msg){ try{ sessionStorage.setItem('lr.flash', msg); }catch(e){} location.reload(); }
-function authFlash(){ let m = null; try{ m = sessionStorage.getItem('lr.flash'); sessionStorage.removeItem('lr.flash'); }catch(e){} if(m) toast(m); }
+let authLeaving = false;   /* the page is starting again: a question asked now would vanish with it */
+function authReload(msg){ authLeaving = true; try{ sessionStorage.setItem('lr.flash', msg); }catch(e){} location.reload(); }
+function authFlash(){ let m = null; try{ m = sessionStorage.getItem('lr.flash'); sessionStorage.removeItem('lr.flash'); }catch(e){} if(m) toast(m); if(Auth.ready) Auth.ready.then(askSameEmail, ()=>{}); }
+/* after Google sign-in: a profile on this browser was made with the same email. Ask before its work joins the account. */
+function askSameEmail(){
+  if(authLeaving) return;
+  const p = Auth.takeAsk(); if(!p) return;
+  const d = document.createElement('div');
+  d.id = 'lr-ask'; d.className = 'lr-retry lr-ask'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-labelledby', 'lr-ask-h'); d.setAttribute('aria-describedby', 'lr-ask-t');
+  d.innerHTML = `<b id="lr-ask-h">Move ${esc(p.name)}’s profile into your account?</b><span id="lr-ask-t">A profile on this browser was made with ${esc(Auth.user.email)}. Move its progress into your Google account only if it is yours. Otherwise it stays here as a separate profile.</span>`
+    + '<button type="button" class="btn primary" data-a="join">Move it into my account</button><button type="button" class="btn" data-a="keep">Keep it separate</button>';
+  const close = ()=> d.remove();
+  d.querySelector('[data-a="keep"]').onclick = ()=>{ close(); toast('The profile stays on this browser. You can move it later from the Log in page.'); };
+  d.querySelector('[data-a="join"]').onclick = async e=>{
+    const b = e.currentTarget; b.disabled = true;
+    try{ const n = await Auth.joinSameEmail(); close(); authReload(n ? `${p.name}’s progress is now in your account.` : `${p.name}’s profile had no progress to move; it has been removed from this browser.`); }
+    catch(err){ b.disabled = false; toast(err.friendly || 'Could not move the profile. Please try again.'); }
+  };
+  document.body.appendChild(d);
+  d.querySelector('[data-a="join"]').focus({preventScroll:true});
+}
 
 /* ---------------- account menu in the header ---------------- */
 function renderAcct(){

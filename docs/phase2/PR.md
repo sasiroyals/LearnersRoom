@@ -98,7 +98,6 @@ and after. Phone = Lighthouse's slow 4G with a 4x slower CPU. Full tables, range
 - ES modules (B3): not converted. Navigation events and the no-wrapping check are done. The owner chose one full
   conversion as its own next phase (`docs/phase2/module-lifecycle.md`).
 - `'unsafe-eval'` stays in the content policy for Skulpt until Skulpt runs in a worker (proposal, about 2 days).
-- Google sign-in merges a same-email profile on that browser without asking (Phase 1 behaviour): proposal to ask first.
 - Lab numbers only: no real phone, no field data (monitoring is off).
 - Interview own-words recall (103 of 150) and Tony's held-out top-1 (27 of 48) are unchanged from the closeout.
 

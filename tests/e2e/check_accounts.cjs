@@ -11,7 +11,8 @@
 //   7. log out saves, revokes the sign-in, clears the page and goes through Cognito's logout,
 //   8. a cancelled Google sign-in and an out-of-date sign-in link say so and change nothing,
 //   9. an expired sign-in turns the learner back into a guest and keeps their progress in the browser,
-//  10. an account made on this browser before moves into the Google account with its progress,
+//  10. an account made on this browser before moves into the Google account with its progress; one made with the
+//      same email as the Google account moves only after the learner says yes (10b), or stays separate (10c),
 //  11. Full Access shows once the server says so (the payment webhook writes it; nothing in the browser can).
 const chromium = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=firefox or webkit: the same checks in that engine
 const { spawn } = require('child_process');
@@ -200,9 +201,12 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
       if (Object.keys(await p.evaluate(() => JSON.parse(localStorage.getItem('lr.users') || '{}'))).length) bad.push('the moved profile is still listed on this browser');
       if ((await inAccount(p))['cs.trophy.py.loops'] !== '1') bad.push('the old browser account\'s progress did not move into the Google account');
       // 10b. storage from the real d0f4f8b build (tests/fixtures/d0f4f8b-storage/google-email.json): an old password
-      // account, logged out, whose email is the Google account that now signs in with Continue with Google
-      {
-        const F = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'd0f4f8b-storage', 'google-email.json'), 'utf8')).localStorage;
+      // account, logged out, whose email is the Google account that now signs in with Continue with Google. A matching
+      // email does not show the profile is this learner's, so the page asks before its work joins the account (owner's
+      // choice, 2026-12-10; it used to join silently). "Move it into my account" moves it; 10c: "Keep it separate" keeps it.
+      const F = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'd0f4f8b-storage', 'google-email.json'), 'utf8')).localStorage;
+      const old = JSON.parse(F['lr.users'])['ben.k@gmail.com'];
+      const seeded = async sub => {
         const c2 = await browser.newContext({ viewport: { width: 1440, height: 860 } });
         await c2.route('https://lr.test/**', r => new URL(r.request().url()).pathname === '/seed' ? r.fulfill({ body: '<!doctype html>', contentType: 'text/html' }) : require('./lib/site.cjs').fulfillSite(r));
         await c2.route('https://lr.test/config/accounts.json', r => r.fulfill({ body: JSON.stringify(CFG), contentType: 'application/json' }));
@@ -210,15 +214,41 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
         await c2.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
         const q = await c2.newPage(); watch(q);
         await q.goto('https://lr.test/seed'); await q.evaluate(s => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, v)), F);
-        await next({ next: { sub: 'g-benk', email: 'ben.k@gmail.com', name: 'Ben K' } });
+        await next({ next: { sub, email: 'ben.k@gmail.com', name: 'Ben K' } });
         await q.goto('https://lr.test/#/login'); await google(q); await signedIn(q);
-        const st = await q.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])));
-        const old = JSON.parse(F['lr.users'])['ben.k@gmail.com'];
-        if (Object.values(st).some(v => v.includes(old.hash) || v.includes(old.salt))) bad.push('10b: the old password hash or salt is still in the browser after signing in with Google');
-        if (JSON.parse(st['lr.users'] || '{}')['ben.k@gmail.com']) bad.push('10b: the old account is still listed as a profile on this browser after its work moved into the Google account with the same email');
-        if (st['lr.acct.ben.k@gmail.com']) bad.push('10b: the old account\'s parked work is still in its box');
-        const acc = await inAccount(q);
-        if (acc['cs.trophy.py.loops'] !== '1' || acc['lr.notes.trie'] !== 'ben note') bad.push('10b: the old account\'s work did not reach the Google account: ' + JSON.stringify(acc));
+        return { c2, q, st: () => q.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))) };
+      };
+      {
+        const { c2, q, st } = await seeded('g-benk');
+        const asked = await q.waitForSelector('#lr-ask', { timeout: 10000 }).then(() => true, () => false);
+        if (!asked) bad.push('10b: signing in with Google does not ask before moving the profile made with the same email');
+        else if (!/ben\.k@gmail\.com/.test(await q.textContent('#lr-ask'))) bad.push('10b: the question does not name the email the profile was made with');
+        let acc = await inAccount(q), s1 = await st();
+        if (acc['lr.notes.trie'] === 'ben note' || acc['cs.trophy.py.loops'] === '1') bad.push('10b: the same-email profile\'s work reached the Google account before the learner said yes');
+        if (!JSON.parse(s1['lr.users'] || '{}')['ben.k@gmail.com']) bad.push('10b: the same-email profile left this browser before the learner said yes');
+        if (Object.values(s1).some(v => v.includes(old.hash) || v.includes(old.salt))) bad.push('10b: the old password hash or salt is still in the browser after signing in with Google');
+        if (asked) {
+          await Promise.all([q.waitForNavigation(), q.click('#lr-ask [data-a="join"]')]); await signedIn(q);
+          const s2 = await st();
+          if (JSON.parse(s2['lr.users'] || '{}')['ben.k@gmail.com']) bad.push('10b: the old account is still listed as a profile on this browser after its work moved into the Google account');
+          if (s2['lr.acct.ben.k@gmail.com']) bad.push('10b: the old account\'s parked work is still in its box');
+          acc = await inAccount(q);
+          if (acc['cs.trophy.py.loops'] !== '1' || acc['lr.notes.trie'] !== 'ben note') bad.push('10b: after yes, the old account\'s work did not reach the Google account: ' + JSON.stringify(acc));
+          if (!/now in your account/.test(await toastText(q))) bad.push('10b: moving the profile does not say so');
+          if (await q.isVisible('#lr-ask')) bad.push('10b: the question comes back after it was answered');
+        }
+        await c2.close();
+      }
+      {   // 10c. "Keep it separate": nothing moves, the profile stays and can still be moved from the Log in page
+        const { c2, q, st } = await seeded('g-benk-other');
+        if (await q.waitForSelector('#lr-ask', { timeout: 10000 }).then(() => true, () => false)) {
+          await q.click('#lr-ask [data-a="keep"]');
+          const s3 = await st(), acc = await inAccount(q);
+          if (!JSON.parse(s3['lr.users'] || '{}')['ben.k@gmail.com'] || !s3['lr.acct.ben.k@gmail.com']) bad.push('10c: "Keep it separate" removed the profile or its work from this browser');
+          if (acc['lr.notes.trie'] === 'ben note') bad.push('10c: "Keep it separate" still moved the work into the account');
+          await q.reload(); await signedIn(q); await q.waitForTimeout(800);
+          if (await q.isVisible('#lr-ask')) bad.push('10c: the question is asked again on every page load');
+        } else bad.push('10c: no question after signing in');
         await c2.close();
       }
       // 11. Full Access comes only from the server
