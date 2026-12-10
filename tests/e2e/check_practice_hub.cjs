@@ -31,8 +31,12 @@ print(json.dumps(out))`], { cwd: ROOT }).toString());
   const cardText = id => card(id).locator('.ph-n').innerText();
 
   // 1. the hub
+  const engine = []; page.on('request', q => { if (/\/assets\/vendor\/(skulpt|pyodide|pglite)/.test(q.url())) engine.push(q.url().split('/').pop()); });
   await page.goto(base + '/#/practice');
   await page.waitForSelector('.ph-grid');
+  await page.waitForTimeout(1500);
+  // the hub runs no code, so it starts no engine (B1: engines load only when a screen runs code)
+  if (engine.length) bad.push(`the Practice hub downloaded a code engine it does not use: ${engine.join(' ')}`);
   const ids = await page.$$eval('[data-ph]', a => a.map(x => x.dataset.ph));
   const want = ['py', 'i150', 'sql', 'nosql', 'ml', 'llm', 'sd'];
   if (JSON.stringify(ids) !== JSON.stringify(want)) bad.push(`hub subjects ${JSON.stringify(ids)}, wanted ${JSON.stringify(want)}`);
@@ -87,7 +91,8 @@ print(json.dumps(out))`], { cwd: ROOT }).toString());
   // 5. a lesson's problem in the side editor
   const P = PROBS.find(p => !p.review.startsWith('dsa:') && p.id !== PROBS[0].id);
   await page.goto(base + '/#/learn/py/' + P.review);
-  await page.waitForFunction(() => window.LR_COURSE);
+  // the lesson is drawn once its chapter's bundle has arrived (course chapters on demand), not when the course code is in
+  await page.waitForFunction(id => window.LR_COURSE && co.view === 'lesson' && co.id === id && coLesson(), P.review);
   await page.evaluate(() => window.LR_COURSE.go(window.LR_COURSE.trace().length));
   const lessonHash = await page.evaluate(() => location.hash);
   const btn = page.locator(`#co-cap [data-pprob="${P.id}"]`);
@@ -137,7 +142,7 @@ print(json.dumps(out))`], { cwd: ROOT }).toString());
   for (const [w, h] of [[768, 1024], [390, 844]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(base + '/#/learn/py/' + P.review);
-    await page.waitForFunction(() => window.LR_COURSE);
+    await page.waitForFunction(id => window.LR_COURSE && co.view === 'lesson' && co.id === id && coLesson(), P.review);
     await page.evaluate(() => window.LR_COURSE.go(window.LR_COURSE.trace().length));
     await page.locator(`#co-cap [data-pprob="${P.id}"]`).click(); await page.waitForSelector('#tryit.in');
     await page.waitForTimeout(350);
