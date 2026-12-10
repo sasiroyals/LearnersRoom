@@ -28,7 +28,7 @@ import {
   sdFit,
   sdFmt,
   sdProb
-} from "./c.4Z2VDT44.js";
+} from "./c.ZOPC67FD.js";
 import "./c.YFEUQ3I2.js";
 import "./c.726DNYLB.js";
 import {
@@ -6376,6 +6376,425 @@ OPLAB["online-exam"] = {
     }
   },
   via: { observe: [["rps", 12e3]], experiment: [["servers", "exam", 5]], challenge: [["servers", "exam", 6], ["kill"]] }
+};
+OPLAB["payments"] = {
+  live: true,
+  scene: "A payment service on Cyber Monday",
+  start(S) {
+    S.rps = 1e3;
+  },
+  beats: {
+    problem: { h: "Every charge must happen exactly once", body: [
+      "Online shops call the payment service to charge cards. For each charge it saves the payment, asks the card network (slow: hundreds of milliseconds), writes double-entry rows to the ledger, and tells the shop by webhook.",
+      "On Cyber Monday charges climb from **1,000** to **5,000** a second. A charge that fails because we were busy is a lost sale for a shop."
+    ] },
+    observe: {
+      h: "The sales open",
+      body: ["Drag the traffic to **5,000** a second."],
+      goalText: "5,000 a second and the payment service past 100%.",
+      goal: (S, M) => opAt(S, 5e3) && M.util.api > 1,
+      won: "The payment service is at 125%: shops are seeing failed charges, and some of those customers will not try again."
+    },
+    experiment: {
+      h: "Charge every card",
+      body: ["Scale until 5,000 a second has under **1%** errors and a p95 under **450 ms**. Most of the p95 is the card network, which you cannot speed up."],
+      goalText: "5,000 a second, under 1% errors, p95 under 450 ms.",
+      goal: (S, M) => opAt(S, 5e3) && M.err < 0.01 && M.p95 < 450,
+      won: "Four payment servers. The p95 stays around 400 ms because the card network sets it."
+    },
+    concept: {
+      h: "Exactly once, on purpose",
+      body: ["Payments are built so retries are safe and money always balances."],
+      list: [
+        "**Idempotency key:** the shop sends a key with each charge; a retry with the same key returns the first result instead of charging again.",
+        "**State machine:** created, authorised, captured, refunded; each step recorded before the next.",
+        "**Double-entry ledger:** every movement is two rows that sum to zero, never updated, only appended.",
+        "**Reconciliation:** a daily job compares our ledger with the card network's files and flags any difference."
+      ]
+    },
+    why: {
+      h: "Why the card network sets the pace",
+      body: ["The payment service mostly waits on the card network. Adding servers raises how many charges can wait at once; it does not make each wait shorter."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second. Payment service <b>${Math.round((M.util.api || 0) * 100)}%</b> on ${S.n.api}, payments database ${Math.round((M.util.db || 0) * 100)}%, ledger ${Math.round((M.util.ledger || 0) * 100)}%, webhook sender ${Math.round((M.util.hooks || 0) * 100)}%. p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "Two big shops at once",
+      body: ["Two large shops run their sales at the same time: **10,000** a second. Keep errors under **1%** for under **$4,000** a month. The payments database and the webhook sender reach their limits too."],
+      goalText: "10,000 a second, under 1% errors, under $4,000 a month.",
+      goal: (S, M) => opAt(S, 1e4) && M.err < 0.01 && M.cost < 4e3,
+      won: "More payment servers, a second database node and a second webhook sender: each part on the money path sized to its share."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "A shop's request times out and it retries the charge. What stops a double charge?", o: ["The idempotency key returns the first result", "The card network notices", "A bigger database"], a: 0, why: "The same key maps to the same payment, so the retry is answered, not executed." },
+      { q: "Why is the ledger append-only with two rows per movement?", o: ["So every change is traceable and the books always sum to zero", "Appends are faster than updates", "Card networks require it"], a: 0, why: "Double entry makes errors visible and history immutable." },
+      { q: "Why do more payment servers not lower the p95 here?", o: ["The card network's response time dominates it", "Servers are too slow", "Webhooks are synchronous"], a: 0, why: "More servers raise concurrency, but each charge still waits on the network." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Make charges idempotent, model payments as a state machine, record money in an append-only double-entry ledger, reconcile daily, and size servers for concurrency while the card network sets latency."],
+      say: "Every charge carries an idempotency key, stored with the result so retries are answered without re-charging. Payments move through a recorded state machine; money is recorded in an append-only double-entry ledger, and webhooks are sent asynchronously with retries. Daily reconciliation against the processor's settlement files catches drift. Throughput scales with servers; latency is set by the card network."
+    }
+  },
+  via: { observe: [["rps", 5e3]], experiment: [["servers", "api", 4]], challenge: [["rps", 1e4], ["servers", "api", 6], ["servers", "db", 2], ["servers", "hooks", 2]] }
+};
+OPLAB["photo-sharing"] = {
+  live: true,
+  scene: "A photo app the night of a solar eclipse",
+  start(S) {
+    S.rps = 2e4;
+  },
+  beats: {
+    problem: { h: "Everyone posts the eclipse", body: [
+      "Phones load photos through the CDN, which serves 97% of them from nearby edges; the rest come from photo storage. Opening the feed goes through the feed service and feed cache; posting uploads a photo to storage, then records it through the post service.",
+      "Tonight there is a solar eclipse. Requests climb from **20,000** to **80,000** a second."
+    ] },
+    observe: {
+      h: "Totality",
+      body: ["Drag the traffic to **80,000** a second. The photos themselves are fine; something else is not."],
+      goalText: "80,000 a second and the feed service past 100%.",
+      goal: (S, M) => opAt(S, 8e4) && M.util.feed > 1,
+      won: "The feed service is at 220% and posting at 120%, while photo storage, behind the CDN, sits at about 20%."
+    },
+    experiment: {
+      h: "Feeds and posts flowing",
+      body: ["Scale until 80,000 a second has under **1%** errors and a p95 under **150 ms**."],
+      goalText: "80,000 a second, under 1% errors, p95 under 150 ms.",
+      goal: (S, M) => opAt(S, 8e4) && M.err < 0.01 && M.p95 < 150,
+      won: "Six feed servers and two post servers. The heaviest traffic, the photos, needed nothing: the CDN carries it."
+    },
+    concept: {
+      h: "Bytes at the edge, metadata in the middle",
+      body: ["Photo apps split huge, unchanging bytes from small, changing metadata."],
+      list: [
+        "**Upload directly to storage:** the phone uploads to object storage with a signed URL; the post service only records the photo's ID.",
+        "**Several sizes:** a background job makes thumbnails and screen sizes, so phones never download the original.",
+        "**CDN for photos:** a photo never changes, so it can be cached at the edge for a long time.",
+        "**Feed from a cache:** the feed is a list of photo IDs, filled in by fan-out."
+      ]
+    },
+    why: {
+      h: "Why photos never change",
+      body: ["A photo's URL includes its ID, and an edited photo gets a new ID. So the CDN can keep a copy for months without ever being wrong."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second, CDN <b>${S.cache ? "on" : "off"}</b>. Photo storage gets <b>${opN0(M.load.store || 0)}</b> requests a second (${Math.round((M.util.store || 0) * 100)}% on ${S.n.store}); feed service ${Math.round((M.util.feed || 0) * 100)}% on ${S.n.feed}.</p>`
+    },
+    challenge: {
+      h: "The CDN contract lapses",
+      body: ["The CDN goes down for an hour during the eclipse. Turn the **CDN off** and keep 80,000 a second under **1%** errors by giving photo storage enough capacity."],
+      goalText: "CDN off, 80,000 a second, under 1% errors.",
+      goal: (S, M) => !S.cache && opAt(S, 8e4) && M.err < 0.01,
+      won: "Storage had to handle every photo itself: four times the storage capacity, and a much higher p95, for one hour without the edge."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why does the phone upload the photo straight to storage?", o: ["So the post service does not carry megabytes of bytes", "Storage is cheaper to call", "The CDN requires it"], a: 0, why: "Signed URLs move bytes directly; services handle only small metadata." },
+      { q: "Why can a CDN cache a photo for months?", o: ["Photos never change; an edit creates a new ID", "CDNs ignore updates", "Months is the CDN default"], a: 0, why: "Immutable content cannot go stale." },
+      { q: "Why make several sizes of each photo?", o: ["So phones download only the size they display", "To keep backups", "For the feed cache"], a: 0, why: "Thumbnails and screen sizes save bandwidth and load faster." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Upload bytes directly to object storage, make immutable sizes, serve them from a CDN, keep metadata and feeds in services and caches, and plan for the edge being unavailable."],
+      say: "Clients upload directly to object storage with pre-signed URLs; a worker generates resized variants and the post service records metadata. Photos are immutable and content-addressed, so the CDN caches them with long TTLs and the origin only sees misses. Feeds are lists of IDs in a cache built by fan-out. Storage is sized for a CDN failure."
+    }
+  },
+  via: { observe: [["rps", 8e4]], experiment: [["servers", "feed", 6], ["servers", "post", 2]], challenge: [["cache", false], ["servers", "store", 4]] }
+};
+OPLAB["product-search"] = {
+  live: true,
+  scene: "A shop's search on the first day of a sale",
+  start(S) {
+    S.rps = 3e3;
+  },
+  beats: {
+    problem: { h: "Shoppers search, the index sweats", body: [
+      "Shoppers' queries go to the search service, which checks the query cache (about 40% of queries repeat) and otherwise asks the search index shards. A steady trickle of catalogue changes flows through the change feed to the indexers.",
+      "The sale starts at noon. Searches jump from **3,000** to **10,000** a second."
+    ] },
+    observe: {
+      h: "Noon",
+      body: ["Drag the traffic to **10,000** a second."],
+      goalText: "10,000 a second and the search index past 100%.",
+      goal: (S, M) => opAt(S, 1e4) && M.util.index > 1,
+      won: "The index shards are at 155% and the search service at 158%; queries that miss the cache are expensive."
+    },
+    experiment: {
+      h: "Fast results",
+      body: ["Scale until 10,000 a second has under **1%** errors and a p95 under **200 ms**. Index servers here are replicas of all the shards."],
+      goalText: "10,000 a second, under 1% errors, p95 under 200 ms.",
+      goal: (S, M) => opAt(S, 1e4) && M.err < 0.01 && M.p95 < 200,
+      won: "Four search servers and four index replicas: each replica can answer any query."
+    },
+    concept: {
+      h: "Shards for size, replicas for traffic",
+      body: ["A search index grows in two directions."],
+      list: [
+        "**Shards:** the catalogue is split so each shard holds part of the products; a query asks every shard and merges the top results.",
+        "**Replicas:** copies of each shard answer more queries a second.",
+        "**Near-real-time updates:** catalogue changes are indexed within seconds from the change feed; a price shown may be checked again at checkout.",
+        '**Query cache:** popular queries ("tv", "shoes") repeat a lot; caching their first page saves the index.'
+      ]
+    },
+    why: {
+      h: "Why replicas, not shards, fix traffic",
+      body: ["More shards make each one smaller and each query fan out wider; more replicas spread queries. Traffic is a replica problem, catalogue size is a shard problem."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} searches a second; query cache <b>${S.cache ? "on" : "off"}</b>. The index gets <b>${opN0(M.load.index || 0)}</b> queries a second on ${S.n.index} replicas (${Math.round((M.util.index || 0) * 100)}%). p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "The biggest sale of the year",
+      body: ["On the biggest sale day searches reach **30,000** a second. Keep errors under **1%** and the p95 under **250 ms** for under **$10,000** a month."],
+      goalText: "30,000 a second, under 1% errors, p95 under 250 ms, under $10,000 a month.",
+      goal: (S, M) => opAt(S, 3e4) && M.err < 0.01 && M.p95 < 250 && M.cost < 1e4,
+      won: "About a dozen search servers and eleven index replicas. Raising the cache hit rate would be cheaper than any of them."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Searches double. What do you add?", o: ["Index replicas", "More shards", "More indexers"], a: 0, why: "Replicas spread query traffic; shards spread data." },
+      { q: "The catalogue grows to ten times the products. What do you add?", o: ["More shards", "A bigger query cache", "More search servers only"], a: 0, why: "Shards keep each part of the index a manageable size." },
+      { q: "A price changed a second ago but search shows the old one. Is that acceptable?", o: ["Yes, if checkout uses the real price; the index is near real time", "No, search must lock the catalogue", "Only on weekends"], a: 0, why: "Search is eventually consistent; the authoritative price is checked at checkout." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Shard the index for size, replicate it for traffic, cache popular queries, and keep it fresh from a change feed while checkout reads the source of truth."],
+      say: "Products are indexed into an inverted index split into shards, each with replicas. Queries scatter to shards, gather and rank the top results, with a cache for popular queries. Catalogue changes flow through CDC to indexers in near real time. I scale replicas for QPS and shards for corpus size, and checkout always re-reads price and stock from the catalogue."
+    }
+  },
+  via: { observe: [["rps", 1e4]], experiment: [["servers", "api", 4], ["servers", "index", 4]], challenge: [["rps", 3e4], ["servers", "api", 12], ["servers", "index", 11]] }
+};
+OPLAB["rate-limiter"] = {
+  live: true,
+  scene: "An API's rate limiter during a launch",
+  start(S) {
+    S.rps = 1e4;
+  },
+  beats: {
+    problem: { h: "Protect the API, not just count", body: [
+      'Every request asks the counter store "may this client go?" before it reaches the API. About 15% of requests come from clients over their limit and get a 429 at once; the rest go to the API servers and the app database.',
+      "A product launch quadruples traffic from **10,000** to **40,000** a second."
+    ] },
+    observe: {
+      h: "Launch",
+      body: ["Drag the traffic to **40,000** a second. Is the limiter the problem?"],
+      goalText: "40,000 a second, API servers past 100%, counter store below it.",
+      goal: (S, M) => opAt(S, 4e4) && M.util.api > 1 && M.util.redis < 1,
+      won: "The API and database are overloaded; the counter store is at 40%. A per-client limit does not cap the total."
+    },
+    experiment: {
+      h: "Serve the allowed traffic",
+      body: ["Scale until 40,000 a second has under **1%** errors and a p95 under **100 ms**."],
+      goalText: "40,000 a second, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 4e4) && M.err < 0.01 && M.p95 < 100,
+      won: "API servers and database nodes grew; the limiter only needed its existing gateways and one counter store."
+    },
+    concept: {
+      h: "Counting fairly and cheaply",
+      body: ["Rate limiters trade accuracy, memory and speed."],
+      table: [
+        ["Token bucket", "Each client has tokens that refill at a set rate; a request spends one. Allows short bursts."],
+        ["Sliding window", "Counts requests in the last N seconds, smoothly; more accurate, a bit more memory."],
+        ["Where to count", "A shared counter store (one atomic increment per request) is exact; local counters synced every second are cheaper but allow a small overshoot."]
+      ]
+    },
+    why: {
+      h: "Why rejected requests are cheap",
+      body: ["A 429 is decided at the gateway with one counter check, so abusive traffic never reaches the API or the database. The cost of saying no is tiny."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Counter store <b>${opN0(M.load.redis || 0)}</b> checks a second (${Math.round((M.util.redis || 0) * 100)}%), API ${Math.round((M.util.api || 0) * 100)}% on ${S.n.api}, database ${Math.round((M.util.db || 0) * 100)}% on ${S.n.db}.</p>`
+    },
+    challenge: {
+      h: "Three times bigger",
+      body: ["A year later traffic is **120,000** a second. Keep errors under **1%** for under **$16,000** a month. The counter store needs a second node."],
+      goalText: "120,000 a second, under 1% errors, under $16,000 a month.",
+      goal: (S, M) => opAt(S, 12e4) && M.err < 0.01 && M.cost < 16e3,
+      won: "Counters sharded across two nodes by client ID; each client's counter still lives in one place."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Every client is under its limit, yet the API is overloaded. Why?", o: ["Per-client limits do not cap total traffic", "The limiter is broken", "The counter store is too slow"], a: 0, why: "Many well-behaved clients can still add up to more than capacity: you also need a global limit or more servers." },
+      { q: "Why shard the counter store by client ID?", o: ["So each client's counter lives on one node and increments stay atomic", "To make 429s faster", "To store fewer clients"], a: 0, why: "One node per client keeps counting exact without coordination." },
+      { q: "Which algorithm allows a short burst above the average rate?", o: ["Token bucket", "Fixed window with no carry-over", "None"], a: 0, why: "Saved-up tokens let a client burst up to the bucket size." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Count per client at the edge with a token bucket or sliding window in a fast shared store, reject cheaply, shard counters by client, and remember a per-client limit is not a capacity plan."],
+      say: "Gateways check a token bucket per client in Redis with an atomic Lua script, sharded by client ID, and return 429 with a Retry-After when it is empty. Rules come from config and are cached. For lower latency I can keep local buckets synced every second and accept a small overshoot. Per-client limits protect fairness; total capacity still needs autoscaling or a global limit."
+    }
+  },
+  via: { observe: [["rps", 4e4]], experiment: [["servers", "api", 11], ["servers", "db", 5]], challenge: [["rps", 12e4], ["servers", "gw", 6], ["servers", "redis", 2], ["servers", "api", 30], ["servers", "db", 12]] }
+};
+OPLAB["ride-hailing"] = {
+  live: true,
+  scene: "A ride app on New Year's Eve",
+  start(S) {
+    S.rps = 2e4;
+  },
+  beats: {
+    problem: { h: "Every driver, every four seconds", body: [
+      "Drivers' apps report their location every few seconds to the location service, which writes it to the driver-locations index. Riders asking for a ride go to the ride service and matching service, which searches nearby drivers and locks one with a short-lived lock while the offer is out.",
+      "On New Year's Eve every driver logs on and riders pour out at midnight: requests double from **20,000** to **40,000** a second."
+    ] },
+    observe: {
+      h: "Every driver logs on",
+      body: ["Drag the traffic to **40,000** a second."],
+      goalText: "40,000 a second and the location service past 100%.",
+      goal: (S, M) => opAt(S, 4e4) && M.util.loc > 1,
+      won: "The location service is at 190%. Location updates, not ride requests, are 95% of the traffic."
+    },
+    experiment: {
+      h: "Keep the map fresh",
+      body: ["Scale until 40,000 a second has under **1%** errors and a p95 under **100 ms**. Matching needs room too."],
+      goalText: "40,000 a second, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 4e4) && M.err < 0.01 && M.p95 < 100,
+      won: "Five location servers and a second matching server. The in-memory index of driver locations is barely busy."
+    },
+    concept: {
+      h: "Locations in memory, cells on the map",
+      body: ['Matching needs "drivers near this point, right now".'],
+      list: [
+        "**Latest position only:** each update overwrites the driver's previous one in an in-memory geo index; history goes to cheaper storage.",
+        "**Cells:** the map is cut into cells (geohash, H3); finding nearby drivers reads the rider's cell and its neighbours.",
+        "**Lock while offering:** a driver gets a short lock so two riders are not offered the same driver.",
+        "**Partition by city:** cities are independent, so each region runs its own location and matching shards."
+      ]
+    },
+    why: {
+      h: "Why location writes are cheap",
+      body: ["Each update replaces one small record in memory; losing one is harmless because another arrives in four seconds. So they never touch a durable database."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Location service <b>${Math.round((M.util.loc || 0) * 100)}%</b> on ${S.n.loc}, driver-locations index ${Math.round((M.util.geo || 0) * 100)}%, matching ${Math.round((M.util.match || 0) * 100)}% on ${S.n.match}. p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "Midnight",
+      body: ["At midnight requests reach **100,000** a second. Keep errors under **1%** and the p95 under **100 ms**."],
+      goalText: "100,000 a second, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 1e5) && M.err < 0.01 && M.p95 < 100,
+      won: "A dozen location servers, two index nodes and a handful of matching servers; in a real system each city would be its own shard."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why keep only each driver's latest location in the fast index?", o: ["Matching needs only where drivers are now; a lost update is replaced in seconds", "Old locations are illegal to store", "The index cannot hold two"], a: 0, why: "Overwrites keep the index small and fast." },
+      { q: "Why lock a driver while an offer is out?", o: ["So two riders are not offered the same driver", "To stop location updates", "To save battery"], a: 0, why: "A short-lived lock prevents double booking." },
+      { q: "What is the natural way to partition this system?", o: ["By city or region", "By rider name", "By time of day"], a: 0, why: "Rides never cross cities, so regions are independent shards." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Keep latest driver positions in an in-memory geo index updated by a scalable location tier, match by searching nearby cells, lock drivers while offering, and partition by city."],
+      say: "Driver apps send locations every few seconds to a stateless location service that overwrites the latest position in an in-memory geo index keyed by cell, for example Redis GEO or H3 cells, partitioned by city. Matching queries the rider's cell and neighbours, ranks by ETA, and takes a short TTL lock on the chosen driver before offering. Ride state lives in a durable database."
+    }
+  },
+  via: { observe: [["rps", 4e4]], experiment: [["servers", "loc", 5], ["servers", "match", 2]], challenge: [["rps", 1e5], ["servers", "gw", 5], ["servers", "loc", 12], ["servers", "geo", 2], ["servers", "ride", 3], ["servers", "match", 4]] }
+};
+OPLAB["ticket-booking"] = {
+  live: true,
+  scene: "A stadium tour goes on sale at 10:00",
+  start(S) {
+    S.rps = 2e3;
+  },
+  beats: {
+    problem: { h: "Sixty thousand seats, two million fans", body: [
+      "Fans view the event page and search; some hold seats (a short hold in a fast store) and pay. The tickets database records views of availability and every sale.",
+      "At 10:00 the tour goes on sale. Traffic jumps from **2,000** to **30,000** a second within seconds."
+    ] },
+    observe: {
+      h: "10:00:00",
+      body: ["Drag the traffic to **30,000** a second."],
+      goalText: "30,000 a second with the event service and tickets database past 100%.",
+      goal: (S, M) => opAt(S, 3e4) && M.util.event > 1 && M.util.db > 1,
+      won: "Everything is red, and the tickets database is at nearly 500%: every page view reads it."
+    },
+    experiment: {
+      h: "Serve the rush",
+      body: ["Scale until 30,000 a second has under **1%** errors."],
+      goalText: "30,000 a second with under 1% errors.",
+      goal: (S, M) => opAt(S, 3e4) && M.err < 0.01,
+      won: "About nine event servers and six database nodes: capacity for a peak that lasts twenty minutes."
+    },
+    concept: {
+      h: "A waiting room in front",
+      body: ["On-sale peaks are short and enormous, so the usual answer is not to serve them all at once."],
+      list: [
+        "**Waiting room:** fans join a queue and are let in at a rate the booking path can handle; their place is fair and visible.",
+        "**Seat holds:** a seat is held for a few minutes in a fast store with an expiry, so it cannot be sold twice while someone pays.",
+        "**Cached event pages:** the page and the seat map are cached; only the hold checks live availability.",
+        "**Booking is the only strict step:** the hold and the sale are transactional; everything else can be slightly stale."
+      ]
+    },
+    why: {
+      h: "Why a waiting room is cheaper",
+      body: ["Without one, you pay for the first minute's peak all month. With one, the booking path is sized for a steady rate and fans wait in a cheap queue instead of failing."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Event service ${Math.round((M.util.event || 0) * 100)}% on ${S.n.event}, tickets database <b>${Math.round((M.util.db || 0) * 100)}%</b> on ${S.n.db}, booking ${Math.round((M.util.book || 0) * 100)}%. Cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "What serving everyone costs",
+      body: ["Without a waiting room the first minute reaches **100,000** a second. Serve it with under **1%** errors for under **$26,000** a month, and compare that bill with the waiting room above."],
+      goalText: "100,000 a second, under 1% errors, under $26,000 a month.",
+      goal: (S, M) => opAt(S, 1e5) && M.err < 0.01 && M.cost < 26e3,
+      won: "About three times the servers of the 30,000 setup, for one minute of traffic: that bill is why ticket sites use waiting rooms."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why hold a seat with an expiry?", o: ["So it cannot be sold twice while the fan pays, and returns if they do not", "To make the page faster", "Because payments are slow"], a: 0, why: "A time-limited hold gives one fan the seat without locking it forever." },
+      { q: "What does a waiting room change?", o: ["It admits fans at the rate the booking path can handle", "It sells seats faster", "It removes the need for holds"], a: 0, why: "It turns a spike into a steady flow." },
+      { q: "Which step must be strictly consistent?", o: ["The hold and the sale", "The event description", "Search results"], a: 0, why: "Only the seat assignment must never double-sell; the rest can be cached." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Cache everything that can be stale, make only the hold and sale strict, hold seats with expiries, and put a fair waiting room in front of short, huge peaks instead of buying capacity for them."],
+      say: "Event pages and seat maps are cached; a virtual waiting room admits users at a controlled rate. Selecting a seat creates a hold with a TTL using an atomic conditional write, so a seat cannot be held twice; payment converts the hold into a ticket in a transaction, and expired holds are released. Capacity is sized for the admitted rate, not the raw on-sale spike."
+    }
+  },
+  via: { observe: [["rps", 3e4]], experiment: [["servers", "event", 9], ["servers", "db", 6], ["servers", "search", 2], ["servers", "book", 2]], challenge: [["rps", 1e5], ["servers", "gw", 6], ["servers", "event", 27], ["servers", "db", 19], ["servers", "search", 6], ["servers", "book", 6]] }
+};
+OPLAB["top-k"] = {
+  live: true,
+  scene: "Trending videos during a cup final",
+  start(S) {
+    S.rps = 2e4;
+  },
+  beats: {
+    problem: { h: "Count every view, show the top 100", body: [
+      "Video players send a view event each time someone watches; the events go through the view stream to stream counters that add them up in memory per time window. A few requests read the trending top-100 lists from the top-K cache.",
+      "A cup final ends with a stunning goal and every highlight clip is played at once: view events jump from **20,000** to **80,000** a second."
+    ] },
+    observe: {
+      h: "The goal",
+      body: ["Drag the traffic to **80,000** a second."],
+      goalText: "80,000 a second and the stream counters past 100%.",
+      goal: (S, M) => opAt(S, 8e4) && M.util.counter > 1,
+      won: "The counters are at 155%, the stream at 130% and the gateways at 100%. The trending page itself is fine."
+    },
+    experiment: {
+      h: "Count it all",
+      body: ["Scale until 80,000 a second has under **1%** errors and a p95 under **100 ms**."],
+      goalText: "80,000 a second, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 8e4) && M.err < 0.01 && M.p95 < 100,
+      won: "More stream partitions and counters, keyed by video, so each video's count lives on one counter."
+    },
+    concept: {
+      h: "Approximate counts, exact enough",
+      body: ["Counting every view of every video exactly in real time is expensive; trending does not need it."],
+      list: [
+        "**Partition by video:** each counter owns some videos and keeps their counts for the current window.",
+        "**Count-min sketch:** a small table of counters that over-estimates a little but fits millions of videos in memory.",
+        "**Heap of top K:** each counter keeps its local top list; a merge step builds the global top 100.",
+        "**Windows:** counts per minute, rolled into hours and days; exact totals come later from batch jobs."
+      ]
+    },
+    why: {
+      h: "Why reads are cheap",
+      body: ["The top 100 is computed once per window and cached. Millions of readers share one small list."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. View stream ${Math.round((M.util.stream || 0) * 100)}% on ${S.n.stream}, stream counters <b>${Math.round((M.util.counter || 0) * 100)}%</b> on ${S.n.counter}, top-K service ${Math.round((M.util.query || 0) * 100)}%.</p>`
+    },
+    challenge: {
+      h: "Final whistle",
+      body: ["At the final whistle view events reach **200,000** a second. Keep errors under **1%** for under **$4,500** a month."],
+      goalText: "200,000 a second, under 1% errors, under $4,500 a month.",
+      goal: (S, M) => opAt(S, 2e5) && M.err < 0.01 && M.cost < 4500,
+      won: "Ten counters and four stream partitions: approximate in-memory counting keeps even this cheap."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why partition view events by video ID?", o: ["So each video's count lives in one counter without coordination", "To spread readers", "Videos are big"], a: 0, why: "Keying sends every view of a video to the same counter." },
+      { q: "What does a count-min sketch trade away?", o: ["A little accuracy (it may over-count) for very little memory", "Speed", "The ability to count"], a: 0, why: "Collisions can only add, so estimates are slightly high but bounded." },
+      { q: "How is a global top 100 built from many counters?", o: ["Each keeps a local top list and a merge step combines them", "One counter counts everything", "Readers count on demand"], a: 0, why: "Local heaps merged at the end give the global top K." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Partition events by key, count in memory per window (approximately if needed), keep local top lists, merge them, and cache the result for readers."],
+      say: "View events go to a stream partitioned by video ID. Stream processors keep windowed counts, using a count-min sketch when the key space is huge, and a min-heap of local top K. A merge job combines partitions into the global top K per window and writes it to a cache readers hit. Exact counts are recomputed in batch for billing or analytics."
+    }
+  },
+  via: { observe: [["rps", 8e4]], experiment: [["servers", "gw", 3], ["servers", "stream", 2], ["servers", "counter", 4]], challenge: [["rps", 2e5], ["servers", "gw", 6], ["servers", "stream", 4], ["servers", "counter", 10], ["servers", "query", 2]] }
 };
 
 // src/js/15z-live-c.js

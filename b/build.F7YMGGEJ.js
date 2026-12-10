@@ -1,6 +1,6 @@
 import {
   sdOpen
-} from "./c.4Z2VDT44.js";
+} from "./c.ZOPC67FD.js";
 import {
   SD_CONCEPTS
 } from "./c.YFEUQ3I2.js";
