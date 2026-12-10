@@ -117,10 +117,22 @@ def test_home_loads_no_bundle_and_fits_its_budget():
     assert gz(ROOT / "index.html") + gz(ROOT / shell_src()) <= HOME_BUDGET
 
 
-# Pages that read every other track: Tony (answers about any lesson from its library of every track). It breaks the
-# 600 KB budget today; strict, so fixing it fails here
-# until it leaves this list.
-OVER_BUDGET = {"tony"}
+# Pages allowed over the 600 KB budget, strict xfail (a fix fails here until the page leaves the list). Empty since
+# Tony's library is built ahead of time (content/tony/index.json): Tony opens with the search index only, the passage
+# text comes in shards tony-t0..7 and the tracks only when a quiz, plan or problem needs them.
+OVER_BUDGET: set = set()
+
+
+def test_tony_opens_without_its_passage_text_or_the_tracks():
+    M = manifest()
+    b = next(b for b, v in M.items() if "tony" in v["pages"])
+    c = set(closure(M, b))
+    assert "tony-idx" in c
+    assert not {x for x in c if x.startswith("tony-t")}, "the passage text must stay out of Tony's first download"
+    assert not c & {"course", "dsa", "i150", "sd-c", "ai-c", "sql", "ml", "interview", "build", "plan"}
+    shards = sorted(x for x in M if x.startswith("tony-t"))
+    assert shards == [f"tony-t{k}" for k in range(8)]
+    assert all(sum(gz(ROOT / M[y]["src"]) for y in closure(M, s) if y not in c) <= 100 * KB for s in shards)
 
 
 @pytest.mark.parametrize("page", sorted({p for v in manifest().values() for p in v["pages"]}))

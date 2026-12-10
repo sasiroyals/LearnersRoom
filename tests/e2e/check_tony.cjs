@@ -60,6 +60,27 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (await page.evaluate(() => localStorage.getItem('lr.ai.key') || localStorage.getItem('lr.tony.cache'))) bad.push('an old API key or model cache was left in the browser');
   if (await page.evaluate(() => !!(window.LR_TONY_LLM || window.LR_TONY_EVAL))) bad.push('the model hooks are still on the page');
 
+  // 1b. Phase 2 (LR-PERF-001): Tony opens with only its prebuilt search index; the passage text comes in 8 shards
+  //     fetched when an answer quotes them, and the tracks only when a quiz, plan or problem needs them.
+  //     The index must match what the site's content gives today (build.py + tools/tony_index.cjs).
+  if (await page.evaluate(() => !!LR_BUNDLES)) {
+    const opened = await page.evaluate(() => [...lrLoaded].sort());
+    const extra = opened.filter(b => /^tony-t\d$/.test(b) || ['dsa', 'i150', 'sd-c', 'ai-c', 'sql', 'ml', 'nosql', 'llm', 'interview', 'build'].includes(b));
+    if (!opened.includes('tony-idx') || !opened.includes('tony')) bad.push('Tony opened without its index bundles: ' + opened.join(','));
+    if (extra.length) bad.push('opening Tony fetched more than the index: ' + extra.join(','));
+    const nA = await page.locator('.cx-m.ai').count();
+    await page.fill('#cx-text', 'time complexity of merge sort');
+    await page.press('#cx-text', 'Enter');
+    await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length === n, nA + 1);
+    const said = await page.locator('.cx-m.ai').last().innerText();
+    if (!/O\(n log n\)/.test(said)) bad.push('asked straight after opening, the merge sort answer had no O(n log n): ' + said.slice(0, 160));
+    const shards = await page.evaluate(() => [...lrLoaded].filter(b => /^tony-t\d$/.test(b)));
+    if (!shards.length || shards.length > 3) bad.push('one answer fetched ' + shards.length + ' passage shards (expected 1 to 3): ' + shards.join(','));
+    console.log('lazy: opening Tony loaded ' + opened.join(',') + '; the first answer fetched ' + shards.join(','));
+    const fresh = await page.evaluate(async () => { await Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)); return { built: LR_TONY_IDX && LR_TONY_IDX.ver, now: window.LR_TONY_KB.export().ver }; });
+    if (!fresh.built || fresh.built !== fresh.now) bad.push(`content/tony/index.json is stale (built ${fresh.built}, content now ${fresh.now}): run node tools/tony_index.cjs`);
+  }
+
   // 2. search quality on the labelled questions, and the locks preview
   const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'tony', 'retrieval.json'), 'utf8'));
   const ev = await page.evaluate(cases => cases.map(c => ({ q: c.q, expect: c.expect, got: window.LR_TONY_KB.search(c.q, { k: 3 }).map(h => h.doc.ref) })), R.cases);

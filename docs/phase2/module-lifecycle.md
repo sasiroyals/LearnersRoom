@@ -12,7 +12,7 @@
 | build, sdlabs | Architecture Playground, SD labs | sd (+kit) | 178 / 152 |
 | sql, nosql, ml, llm | their pages | dbfx + own interview bank (+pyrun for ML, +nosql for LLM) | 180 / 284 / 234 / 226 |
 | interview, mock, drills, plan | Interview, mock interview, drills, My Plan | question banks / interview / course / none | 82 / 22 / 17 / 13 |
-| tony | Tony | 13 bundles (its library is built from every track) | 22 (+2.1 MB of deps: the one budget miss) |
+| tony, tony-idx, tony-t0..7 | Tony | kit + its prebuilt search index; passage text in 8 shards on demand; a track only when a quiz, plan or problem needs it | 22 + 325 (index) = 364 with kit; shards 81 to 89 each |
 | kit, pyrun, dbfx, iq-* | shared helpers, Python runner glue, database look, question banks | none | 7 to 40 |
 
 Heavy runtimes are files of their own, loaded only when used:
@@ -39,6 +39,7 @@ Heavy runtimes are files of their own, loaded only when used:
 - **LR_META.** The shell carries ids and titles only, so Home, hubs, search and Practice counts work before any bundle: course chapters, DSA and I150 titles, SD catalog, practice ids, titles, free items.
   - Its numbers come from the same generated data the bundles carry (`check_bundles` compares them).
   - Home does not load solutions, the search corpus or Tony's library.
+- **Tony's library is built ahead of time.** `tools/tony_index.cjs` exports the library the site builds from every track (`tkExport`) to `content/tony/index.json`; `build.py` turns it into `tony-idx` (terms, passage list, term weights) and 8 text shards. Tony searches the index at once and fetches the passages an answer quotes (`tkWithText`). Before, opening Tony downloaded every track (2.1 MB gzip). `check_tony` fails when the index no longer matches the content (rerun the tool after content changes).
 - **Heavy SD fields.** Solutions, deep dives and long text move to `sd-p`/`sd-c`/`ai-p`/`ai-c` (`lrLight`/`lrHeavy`), so the SD catalog opens without them.
 - **Stable ids are unchanged.** Hints, cross-module links (`cxRef`), My Plan tasks and progress keys all use them.
 - **Not yet split.** Course and DSA bundles still carry every lesson's recorded trace. Splitting traces per chapter is the next step if those budgets tighten.

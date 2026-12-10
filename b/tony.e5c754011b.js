@@ -101,8 +101,8 @@ function tkCollect(){
   return out;
 }
 
-function tkBuild(){
-  const docs = tkCollect();
+/* word weights for search: title words x3, text x1, module x0.5, the first 80 code words x0.3 (BM25 below) */
+function tkIndex(docs){
   const df = new Map(), lens = [];
   const tf = docs.map(d=>{
     const m = new Map();
@@ -117,13 +117,75 @@ function tkBuild(){
     return m;
   });
   const avg = lens.reduce((a, b)=> a + b, 0) / Math.max(1, lens.length);
-  TK.docs = docs; TK.idx = {tf, df, lens, avg, N:docs.length};
+  return {tf, df, lens, avg, N:docs.length};
+}
+function tkBuild(){
+  const docs = tkCollect();
+  TK.docs = docs; TK.idx = tkIndex(docs);
   TK.ver = tkHash(docs.map(d=> d.ver).join(''));
   TK.cat = CATALOG.length;
 }
-/* rebuild when a catalog module registers after the first search */
-function tkReady(){ if(!TK.docs || TK.cat!==CATALOG.length) tkBuild(); return TK; }
 
+/* ---------- the library built ahead of time (Phase 2) ----------
+   Collecting the passages needs every track's data, so Tony used to bring every track (2.1 MB). Now
+   tools/tony_index.cjs runs tkExport() once on the built site and writes content/tony/index.json; build.py ships the
+   search part as the small "tony-idx" bundle (LR_TONY_IDX) and the passage text as "tony-t<n>" bundles, fetched only
+   when an answer quotes a passage from them (tkWithText). Weights are stored x10 (exact: they are sums of 3, 1, 0.5
+   and 0.3). ver covers everything, so check_tony can tell when the file no longer matches the lessons. */
+function tkExport(){
+  const docs = tkCollect(), I = tkIndex(docs);
+  const terms = [...I.df.keys()].sort((a, b)=> I.df.get(b) - I.df.get(a) || (a < b ? -1 : 1)), at = new Map(terms.map((w, i)=> [w, i]));
+  const tf = I.tf.map(m=>{ let last = 0; return [...m].map(([w, v])=> [at.get(w), Math.round(v * 10)]).sort((a, b)=> a[0] - b[0])
+    .map(([t, v])=>{ const s = (t - last).toString(36) + (v===10 ? '' : '*' + v.toString(36)); last = t; return s; }).join(' '); });
+  const out = {terms, docs:docs.map(d=> [d.kind, d.id, d.sec, d.title, d.area, d.module, d.level, d.tier, d.spoiler ? 1 : 0, d.open ? 1 : 0]), tf, text:docs.map(d=> d.code ? [d.text, d.code] : [d.text]), extra:TK.extra};
+  out.ver = tkHash(JSON.stringify(out));
+  return out;
+}
+const TK_TEXT = [];   /* passage text by doc number, filled by the tony-t<n> bundles (lrTonyText) */
+function lrTonyText(start, rows){ rows.forEach((r, j)=>{ TK_TEXT[start + j] = r; const d = TK.docs && TK.docs[start + j]; if(d && TK.fromIdx){ d.text = r[0]; d.code = r[1] || ''; } }); }
+function tkFromIdx(X){
+  const docs = X.docs.map(([kind, id, sec, title, area, module, level, tier, spoiler, open], i)=>{
+    const d = {key:`${kind}/${id}#${sec}`, ref:`${kind}/${id}`, kind, id, sec, title, area, module, level, tier, spoiler:!!spoiler, open:open ? true : null, n:i};
+    if(TK_TEXT[i]){ d.text = TK_TEXT[i][0]; d.code = TK_TEXT[i][1] || ''; }
+    return d;
+  });
+  const df = new Map(), lens = [];
+  const tf = X.tf.map((row, i)=>{
+    const m = new Map(); let t = 0, len = 0;
+    if(row) row.split(' ').forEach(x=>{ const [a, b] = x.split('*'); t += parseInt(a, 36); const v = (b ? parseInt(b, 36) : 10) / 10; m.set(X.terms[t], v); len += v; });
+    m.forEach((v, w)=> df.set(w, (df.get(w) || 0) + 1));
+    docs[i].tt = [...new Set(tkTokens(docs[i].title))];
+    lens.push(len);
+    return m;
+  });
+  TK.docs = docs; TK.idx = {tf, df, lens, avg:lens.reduce((a, b)=> a + b, 0) / Math.max(1, lens.length), N:docs.length};
+  TK.ver = X.ver; TK.extra = X.extra; TK.fromIdx = true; TK.cat = -1;
+}
+/* the text bundle that holds passage n */
+const tkShardOf = n=> { const S = LR_TONY_IDX.shards; let k = 0; while(k + 1 < S.length && S[k + 1] <= n) k++; return 'tony-t' + k; };
+/* A passage's text and code. Not here yet: the passage's text bundle is noted in TK.want and '' is returned, so
+   tkWithText can fetch what was missing and ask again. Same for a track's own data (tkNeedB). */
+function tkText(d){ if(d.text===undefined){ (TK.want = TK.want || new Set()).add(tkShardOf(d.n)); return ''; } return d.text; }
+function tkCode(d){ return d.text===undefined ? (tkText(d), '') : d.code || ''; }
+function tkNeedB(b){ if(lrHas(b)) return true; (TK.want = TK.want || new Set()).add(b); return false; }
+/* run an answer, fetch what it found missing, run it again (at most twice): answers stay plain functions */
+async function tkWithText(fn, onWait){
+  for(let i = 0; i < 3; i++){
+    TK.want = new Set();
+    const r = fn();
+    if(!TK.want.size) return r;
+    if(onWait) onWait();
+    await Promise.all([...TK.want].map(lrNeed));
+  }
+  TK.want = new Set();
+  return fn();
+}
+/* rebuild when a catalog module registers after the first search (no index built ahead: the one-file page in tests) */
+function tkReady(){
+  if(typeof LR_TONY_IDX!=='undefined' && LR_TONY_IDX){ if(!TK.docs) tkFromIdx(LR_TONY_IDX); return TK; }
+  if(!TK.docs || TK.cat!==CATALOG.length) tkBuild();
+  return TK;
+}
 /* search: [{doc, score}] best first. opts: {k, kinds, areas, ref, spoilers (default true), refs: one passage per ref} */
 function tkSearch(q, opts={}){
   tkReady();
@@ -207,16 +269,27 @@ function tkOf(ref){ tkReady(); return TK.docs.filter(d=> d.ref===ref && lrCanSee
 /* what a source opens, its label, and whether it still exists (Tony never links an address that is not real) */
 function tkOpen(ref){
   const [kind, ...rest] = ref.split('/'), id = rest.join('/');
-  if(kind==='iq' && IQ_BY[id]) return {t:IQ_BY[id].q.replace(/`/g, ''), go:()=>{ iq.topic = IQ_BY[id].topic; setMode('interview'); iqOpen(id); }};
+  if(kind==='iq'){
+    if(typeof IQ_BY!=='undefined' && IQ_BY[id]) return {t:IQ_BY[id].q.replace(/`/g, ''), go:()=>{ iq.topic = IQ_BY[id].topic; setMode('interview'); iqOpen(id); }};
+    /* the interview bank is not loaded: the passage's title, and the question opens once its bundle is here */
+    const d = TK.docs && TK.docs.find(x=> x.ref===ref);
+    return d ? {t:d.title, go:()=> lrWith('interview', ()=>{ if(IQ_BY[id]){ iq.topic = IQ_BY[id].topic; setMode('interview'); iqOpen(id); } })} : null;
+  }
   if(kind==='term') return null;
   if(kind==='track'){ const tid = id.split(':')[0], d = TK.docs && TK.docs.find(x=> x.ref===ref), t = CATALOG.find(x=> x.id===tid); if(!t) return null;
-    return {t:d ? d.title : t.title, go:()=>{ if(d && typeof d.open==='function') d.open(); else lrOpenTrack(tid); }}; }
+    return {t:d ? d.title : t.title, go:()=>{ if(d && typeof d.open==='function') return d.open(); if(d && d.open) return tkOpenTrackItem(t, id); lrOpenTrack(tid); }}; }
   return cxRef(kind, id);
+}
+/* a catalog passage that opens a place inside its track: load the track, then ask it (kb()) where that is */
+function tkOpenTrackItem(t, id){
+  const go = ()=>{ let items = []; try{ items = t.kb() || []; }catch(e){}
+    const x = items.find(x=> t.id + ':' + x.id===id); if(x && typeof x.open==='function') x.open(); else lrOpenTrack(t.id); };
+  const b = LR_BUNDLES && t.bundle; return b ? lrWith(b, go) : (typeof t.kb==='function' ? go() : lrOpenTrack(t.id));
 }
 const TK_KIND_PRIOR = {iq:0.8, problem:0.8, i150:0.85, build:0.95};
 const TK_KIND_NAME = {lesson:'Lesson', problem:'Practice problem', dsa:'DSA lesson with simulation', i150:'Important 150', sd:'System Design', build:'Playground challenge', iq:'Interview question', term:'Glossary', track:'Lesson'};
 
-window.LR_TONY_KB = { search: tkSearch, covered: tkCovered, floor: TK_FLOOR, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version(){ return tkReady().ver; }, get size(){ return tkReady().docs.length; } };
+window.LR_TONY_KB = { export: tkExport, withText: tkWithText, search: tkSearch, covered: tkCovered, floor: TK_FLOOR, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version(){ return tkReady().ver; }, get size(){ return tkReady().docs.length; } };
 
 /* 34-tony-brain.js: how Tony decides what to do with a message.
 
@@ -258,7 +331,7 @@ const tbShort = t=> t.trim().split(/\s+/).length <= 9;
 
 /* ---------- 2/5. answers from the library ---------- */
 function tbExcerpt(d, max=420){
-  const t = d.text.length > max ? d.text.slice(0, max).replace(/\s+\S*$/, '') + '…' : d.text;
+  const x = tkText(d), t = x.length > max ? x.slice(0, max).replace(/\s+\S*$/, '') + '…' : x;   /* tkText: the text may still be on its way (33-tony-kb.js) */
   return t;
 }
 /* a library answer: the best passages, verbatim, each with its source. Spoilers stay out. */
@@ -268,7 +341,7 @@ function tbLibrary(q, opts={}){
   const hits = tkSearch(q, Object.assign({k:3, spoilers:false, secBoost:{idea:1.5, term:1.3, how:1.1, cost:0.7, check:0.7, mistakes:0.8}}, opts));
   if(!tkCovered(hits[0])) return {kind:'none', near:tkSearch(q, {k:6}).filter(h=> h.cover >= 0.34 && tkOpen(h.doc.ref)).slice(0, 3).map(h=> ({ref:h.doc.ref, title:tkOpen(h.doc.ref).t, module:h.doc.module}))};
   const top = hits[0].score, keep = hits.filter(h=> h.score >= top * 0.55 && tkCovered(h)).slice(0, 3);
-  return {kind:'library', parts:keep.map(h=> ({ref:h.doc.ref, title:h.doc.title, module:h.doc.module, sec:h.doc.sec, text:tbExcerpt(h.doc), code:h.doc.sec==='idea' && h.doc.kind==='lesson' ? h.doc.code : '', term:h.doc.kind==='term'})), conf:top};
+  return {kind:'library', parts:keep.map(h=> ({ref:h.doc.ref, title:h.doc.title, module:h.doc.module, sec:h.doc.sec, text:tbExcerpt(h.doc), code:h.doc.sec==='idea' && h.doc.kind==='lesson' ? tkCode(h.doc) : '', term:h.doc.kind==='term'})), conf:top};
 }
 /* complexity: the lessons and problems carry derived costs; quote one only when its title names what was asked
    ("merge sort" -> "Divide and conquer: merge sort"), a lesson before a problem. Otherwise there is no figure to
@@ -288,7 +361,7 @@ function tbComplexity(q){
     .sort((x, y)=> x.extra - y.extra || (x.h.doc.kind==='dsa' ? 0 : 1) - (y.h.doc.kind==='dsa' ? 0 : 1) || y.h.score - x.h.score);
   if(!named.length) return null;
   const h = named[0].h, d = h.doc;
-  if(d.kind==='i150'){ const p = I150_BY[d.id]; return {kind:'library', parts:[{ref:d.ref, title:p.title, module:d.module, sec:'cost', text:`The site's best approach runs in ${p.time} time and ${p.space} space.` + (p.help && p.help.time_why ? ' ' + p.help.time_why : '') + (p.help && p.help.brute_time ? ` The first idea most people try is ${p.help.brute_time}.` : '')}], conf:h.score}; }
+  if(d.kind==='i150'){ if(!tkNeedB('i150')) return null; const p = I150_BY[d.id]; return {kind:'library', parts:[{ref:d.ref, title:p.title, module:d.module, sec:'cost', text:`The site's best approach runs in ${p.time} time and ${p.space} space.` + (p.help && p.help.time_why ? ' ' + p.help.time_why : '') + (p.help && p.help.brute_time ? ` The first idea most people try is ${p.help.brute_time}.` : '')}], conf:h.score}; }
   return {kind:'library', parts:[{ref:d.ref, title:d.title, module:d.module, sec:'cost', text:tbExcerpt(d, 600)}], conf:h.score};
 }
 /* open: find the one thing the learner named */
@@ -378,6 +451,18 @@ function tnCur(){ if(!tn.chat) tn.chat = tnNew(); return tn.chat; }
 function tnSay(c, m){ c.msgs.push(Object.assign({role:'tony', at:Date.now()}, m)); if(c.msgs.some(x=> x.role==='user') || c.attach) tnSave(c); tnPaint(); }
 
 /* ---------- the page ---------- */
+/* Tony no longer brings every track with it (33-tony-kb.js builds its library ahead of time). The actions that read
+   a track's own data (quiz questions, the plan, your Important 150 code, your designs) fetch those tracks first. */
+const TN_QUIZ_B = ['course', 'dsa', 'sd-c', 'ai-c', 'sql', 'ml', 'interview'];   /* every question the site already grades (tbQuizPool), shown with iqT */
+const TN_NEEDS = {quiz:TN_QUIZ_B, learn:['course', 'dsa'], suggest:['course', 'dsa'], code:['i150'], design:['build'],
+  attach:['i150', 'build'], plan:['course', 'dsa', 'i150', 'sd', 'plan'], interview:['interview']};
+const tnMissing = k=> (TN_NEEDS[k] || []).some(b=> !lrHas(b));
+const tnNeed = k=> Promise.all((TN_NEEDS[k] || []).filter(b=> !lrHas(b)).map(lrNeed));
+const tnLooking = ()=> tnPaint({status:'Looking it up in the library'});
+function tnWith(k, go){
+  tnPaint({status:'Opening the lessons'});
+  return tnNeed(k).then(go, e=>{ console.warn(e); tnPaint(); lrRetryShow(()=> tnWith(k, go)); });
+}
 function renderTony(){
   const box = $('#coach'); if(!box) return;
   if(tn.view==='settings') return tnRenderSettings(box);
@@ -408,8 +493,9 @@ function tnAttachChip(c){
 }
 function tnAtt(a){
   if(!a) return null;
-  if(a.kind==='i150' && I150_BY[a.id]) return {title:I150_BY[a.id].title, what:'your code and its test runs'};
-  if(a.kind==='build' && CH_BY[a.id]) return {title:CH_BY[a.id].title, what:'your design and the simulator\'s results'};
+  /* titles from LR_META until the problem's or design's own bundle is here */
+  if(a.kind==='i150'){ const t = typeof I150_BY!=='undefined' && I150_BY[a.id] ? I150_BY[a.id].title : LR_META.i150[a.id]; if(t) return {title:t, what:'your code and its test runs'}; }
+  if(a.kind==='build'){ const t = typeof CH_BY!=='undefined' && CH_BY[a.id] ? CH_BY[a.id].title : LR_META.titles.build[a.id]; if(t) return {title:t, what:'your design and the simulator\'s results'}; }
   const o = a.ref ? tkOpen(a.ref) : null; if(o) return {title:o.t, what:'this lesson'};
   return null;
 }
@@ -464,6 +550,7 @@ function tnWelcome(){
 function tnPaint(pending){
   const log = $('#cx-log'); if(!log || mode!=='tony') return;
   const c = tnCur();
+  if(c.msgs.some(m=> m.card && m.card.type==='quiz') && tnMissing('quiz') && !tnPaint.wait){ tnPaint.wait = 1; return tnNeed('quiz').then(()=>{ tnPaint.wait = 0; tnPaint(pending); }, ()=>{ tnPaint.wait = 0; }); }
   const nb = $('#tn-new'), hb = $('#tn-hist'); if(nb) nb.hidden = !c.msgs.length; if(hb) hb.hidden = !tnChats().length;
   let html = c.msgs.length ? c.msgs.map(tnMsgHtml).join('') : tnWelcome();
   if(pending!=null) html += `<div class="cx-m ai live">${tnFace}<div class="cx-b md">${pending.prov ? tnProv(pending) : ''}${pending.text ? cxMd(pending.text) : `<span class="cx-think" aria-label="Thinking"><i></i><i></i><i></i></span>${pending.status ? `<span class="tn-load">${esc(pending.status)}</span>` : ''}`}</div></div>`;
@@ -483,11 +570,11 @@ function tnAct(a){
   if(a.do==='ref'){ const o = tkOpen(a.ref); if(o) o.go(); }
   else if(a.do==='send') tnSend(a.text);
   else if(a.do==='settings') tnOpenSettings();
-  else if(a.do==='interview'){ if(a.topic) iq.topic = a.topic; setMode('interview'); iqGoTopic(iq.topic, 'mock'); }
+  else if(a.do==='interview') lrWith('interview', ()=>{ if(a.topic) iq.topic = a.topic; setMode('interview'); iqGoTopic(iq.topic, 'mock'); });
   else if(a.do==='attach'){ const c = tnCur(); c.attach = {kind:a.kind, id:a.id}; c.mode = a.kind==='i150' ? 'code' : 'design'; renderTony(); tnAfterAttach(c); }
   else if(a.do==='run') tnRun();
   else if(a.do==='hint') tnHint();
-  else if(a.do==='optimal'){ if(I150_BY[a.id]) ivOpen(a.id, 'optimal'); }
+  else if(a.do==='optimal') lrWith('i150', ()=>{ if(I150_BY[a.id]) ivOpen(a.id, 'optimal'); });
   else if(a.do==='quiz') tnQuiz(a.topic || '');
   else if(a.do==='teach') tnTeach(a.topic);
   else if(a.do==='plan') tnPlan();
@@ -501,8 +588,10 @@ function tnStart(k){
   if(k==='learn') return tnLearnStart(c);
   if(k==='code') return tnCodeStart(c);
   if(k==='design') return tnDesignStart(c);
+  if(k==='quiz' && tnMissing('suggest')) return tnWith('suggest', ()=> tnStart(k));
   if(k==='quiz') return tnSay(c, {text:'Which topic should I test you on? Pick one, or type any topic.', card:{type:'actions', quiet:1, items:tnTopicSuggest().map(t=> ({label:t, do:'quiz', topic:t})).concat([{label:'Anything I have studied', do:'quiz', topic:''}])}});
   if(k==='plan') return tnPlan();
+  if(k==='interview' && tnMissing('interview')) return tnWith('interview', ()=> tnStart(k));
   if(k==='interview') return tnSay(c, {text:'Interviews run on the Interview page: pick a topic, then **Mock interview**. I play the interviewer there, one question at a time, and keep the feedback for the end.', card:{type:'actions', items:IQ_TOPICS.map(t=> ({label:t.label + ' interview', do:'interview', topic:t.key}))}});
 }
 /* topics this learner has touched, for suggestions; falls back to the first lessons */
@@ -515,6 +604,7 @@ function tnTopicSuggest(){
   return out;
 }
 function tnLearnStart(c){
+  if(tnMissing('learn')) return tnWith('learn', ()=> tnLearnStart(c));
   const next = [];
   const dn = DS_ORDER.find(id=> !dsDone(id) && lrCanSee('dsa', id)); if(dn) next.push(DS_LES[dn].title);
   ['py', 'java'].forEach(lg=>{ const n = coAll(lg).find(x=> !coDone(x.l.id)); if(n) next.push(n.l.name || n.l.title); });
@@ -522,6 +612,7 @@ function tnLearnStart(c){
 }
 /* teach: the library's own explanation, the simulation, a check question */
 async function tnTeach(topic){
+  if(tnMissing('quiz')) return tnWith('quiz', ()=> tnTeach(topic));
   const c = tnCur();
   c.msgs.push({role:'user', text:'Teach me: ' + topic}); if(!c.title) c.title = 'Learn ' + topic;
   const hits = tkSearch(topic, {k:6, spoilers:false, kinds:['dsa', 'lesson', 'sd', 'track']});
@@ -530,16 +621,20 @@ async function tnTeach(topic){
   const idea = passes.find(d=> d.sec==='idea') || main, how = passes.find(d=> d.sec==='how');
   const acts = [{label: main.kind==='dsa' ? 'Watch the simulation' : main.kind==='sd' ? 'Open the lab' : 'Open the lesson', do:'ref', ref:main.ref}];
   if(tbQuizPick(main.title, 1).length) acts.push({label:'Check my understanding', do:'quiz', topic:main.title});
-  tnSay(c, {prov:'library', card:{type:'library', parts:[{ref:main.ref, title:main.title, module:main.module, text:tbExcerpt(idea, 700), code:main.kind==='lesson' ? main.code : ''}].concat(how ? [{ref:main.ref, title:main.title, module:main.module, text:tbExcerpt(how, 700), term:false}] : [])}});
+  /* the passages' text may still be on its way (33-tony-kb.js tkWithText) */
+  const parts = await tkWithText(()=> [{ref:main.ref, title:main.title, module:main.module, text:tbExcerpt(idea, 700), code:main.kind==='lesson' ? tkCode(main) : ''}].concat(how ? [{ref:main.ref, title:main.title, module:main.module, text:tbExcerpt(how, 700), term:false}] : []), tnLooking);
+  tnSay(c, {prov:'library', card:{type:'library', parts}});
   tnSay(c, {card:{type:'actions', items:acts}});
 }
 /* coding mentor */
 function tnCodeStart(c){
+  if(tnMissing('code')) return tnWith('code', ()=> tnCodeStart(c));
   const recent = I150.map(p=> ({p, s:ivP(p.id)})).filter(x=> (x.s.tries || x.s.code) && lrCanSee('i150', x.p.id)).sort((a, b)=> (b.s.last || 0) - (a.s.last || 0)).slice(0, 4);
   if(!recent.length) return tnSay(c, {text:'Open a problem in the **Important 150** and press **Ask Tony** on it, and I will see your code and your test runs. Or pick one to start with:', card:{type:'pick', items:I150.filter(p=> p.level==='Easy' && lrCanSee('i150', p.id)).slice(0, 4).map(p=> ({title:p.title, sub:'Easy · ' + p.pattern, act:{do:'attach', kind:'i150', id:p.id}}))}});
   tnSay(c, {text:'Which problem are we working on?', card:{type:'pick', items:recent.map(x=> ({title:x.p.title, sub:`${x.p.level} · ${x.s.solved ? 'solved' : x.s.tries ? x.s.tries + ' submissions' : 'started'}`, act:{do:'attach', kind:'i150', id:x.p.id}}))}});
 }
 function tnDesignStart(c){
+  if(tnMissing('design')) return tnWith('design', ()=> tnDesignStart(c));
   const mine = CH_DATA.map(C=> ({C, p:chP(C.id), d:chJSON(chKey(C.id, 'd'), null)})).filter(x=> x.d && x.d.nodes && x.d.nodes.length > 1 && lrCanSee('build', x.C.id)).sort((a, b)=> (b.p.runs || 0) - (a.p.runs || 0)).slice(0, 4);
   if(!mine.length) return tnSay(c, {text:'I review designs you build in the **Architecture Playground**: the simulator runs them under real traffic and failures, and I read its results. You have no saved design yet. Start a challenge, then press **Ask Tony** on it.', card:{type:'actions', items:CH_DATA.filter(C=> lrCanSee('build', C.id)).slice(0, 2).map(C=> ({label:C.title, do:'ref', ref:'build/' + C.id}))}});
   tnSay(c, {text:'Which design should I review?', card:{type:'pick', items:mine.map(x=> ({title:x.C.title, sub:`${x.d.nodes.length} parts · ${x.p.solved ? 'passed' : x.p.runs ? 'best ' + (x.p.best || 0) + '/' + (x.p.total || '?') + ' tests' : 'not run yet'}`, act:{do:'attach', kind:'build', id:x.C.id}}))}});
@@ -547,6 +642,7 @@ function tnDesignStart(c){
 const tnClip = (v, n)=> String(v==null ? '' : v).slice(0, n);
 function tnFailOf(r){ return {code:tnClip(r.code, 8000), lang:r.lang==='java' ? 'java' : 'py', input:tnClip(r.input, 400), expected:tnClip(r.expected, 400), actual:tnClip(r.actual, 400), error:tnClip(r.error, 300), step:tnClip(r.step, 200)}; }
 function tnAfterAttach(c){
+  if(tnMissing('attach')) return tnWith('attach', ()=> tnAfterAttach(c));
   if(c.attach.kind==='i150'){
     const p = I150_BY[c.attach.id];
     tnSay(c, {text:`I can see **${p.title}**, your current code and your test runs. What do you need?`, card:{type:'actions', quiet:1, items:[{label:'Run my code on the tests', do:'run'}, {label:'Give me one hint', do:'hint'}, {label:'Common mistakes here', do:'mistakes'}, {label:'What complexity to aim for', do:'aim'}, {label:'Open the problem', do:'ref', ref:'i150/' + p.id}]}});
@@ -554,6 +650,7 @@ function tnAfterAttach(c){
 }
 /* the real judge, on the learner's saved code */
 async function tnRun(){
+  if(tnMissing('code')) return tnWith('code', ()=> tnRun());
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150' || tn.runBusy) return;
   const p = I150_BY[c.attach.id], lg = store.get('lr.i150.lang')==='java' ? 'java' : 'py';
   if(lg==='java') return tnSay(c, {text:'Your current answer is in Java. Java does not run in the browser on this site, so only Python answers can be checked against the tests. I can still review the code.'});
@@ -569,11 +666,13 @@ async function tnRun(){
 }
 /* the problem's own list of known mistakes: the usual reasons a submission fails */
 function tnMistakes(typed){
+  if(tnMissing('code')) return tnWith('code', ()=> tnMistakes(typed));
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
   const p = I150_BY[c.attach.id]; if(!typed) c.msgs.push({role:'user', text:'What are the common mistakes here?'});
   tnSay(c, {prov:'library', text:`The usual reasons an answer to **${p.title}** fails:\n\n${p.mistakes.map(m=> '- ' + m).join('\n')}\n\nCheck your code against each one, starting with the failing input.`, card:{type:'actions', quiet:1, items:[{label:'Give me one hint', do:'hint'}, {label:'Run my code', do:'run'}]}});
 }
 function tnAim(typed){
+  if(tnMissing('code')) return tnWith('code', ()=> tnAim(typed));
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
   const p = I150_BY[c.attach.id]; if(!typed) c.msgs.push({role:'user', text:'What complexity should I aim for?'});
   tnSay(c, {prov:'library', text:`Aim for **${p.time}** time and **${p.space}** extra space. A first attempt usually looks like this: ${p.natural}`, card:{type:'actions', quiet:1, items:[{label:'Give me one hint', do:'hint'}, {label:'Watch the idea run', do:'ref', ref:'dsa/' + p.lesson}].filter(x=> x.do!=='ref' || (p.lesson && tkOpen('dsa/' + p.lesson)))}});
@@ -581,6 +680,7 @@ function tnAim(typed){
 /* the problem page's own hint ladder (ivRungs), one rung at a time, on the same counter as the page: a hint taken
    here is shown there too, and the other way round (LR2-FUNC-004) */
 function tnHint(typed){
+  if(tnMissing('code')) return tnWith('code', ()=> tnHint(typed));
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
   const p = I150_BY[c.attach.id], R = ivRungs(p), n = Math.min(ivP(p.id).stuck || 0, R.length);
   if(!typed) c.msgs.push({role:'user', text:'Give me one hint.'});
@@ -595,6 +695,7 @@ function tnHint(typed){
 /* "just give me the solution": the site keeps it in one place, Understand Optimal, which opens once the problem is
    solved or every hint has been taken; Tony points there instead of repeating the mistakes list */
 function tnSolution(){
+  if(tnMissing('code')) return tnWith('code', ()=> tnSolution());
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
   const p = I150_BY[c.attach.id], R = ivRungs(p), n = Math.min(ivP(p.id).stuck || 0, R.length), open = ivCanSee(p);
   tnSay(c, {text:open ? `The full solution to **${p.title}** is in **Understand Optimal**: the idea, a live run, the code and what it costs.`
@@ -602,6 +703,7 @@ function tnSolution(){
     card:{type:'actions', quiet:1, items:[{label:open ? 'Open Understand Optimal' : 'Open the problem at Understand Optimal', do:'optimal', id:p.id}].concat(n < R.length ? [{label:'Give me the next hint', do:'hint'}] : [])}});
 }
 function tnDesignReview(c){
+  if(tnMissing('design')) return tnWith('design', ()=> tnDesignReview(c));
   const {C, D, E} = cxDesignEval(c.attach.id); if(!C) return;
   if(!E) return tnSay(c, {text:`Your design for **${C.title}** has nothing beyond Users yet. Build it in the playground, then ask me again.`, card:{type:'actions', items:[{label:'Open the challenge', do:'ref', ref:'build/' + C.id}]}});
   tnSay(c, {prov:'tool', tool:`The simulator ran your design: ${E.passed} of ${E.total} tests pass`, card:{type:'design', checks:E.checks.map(x=> ({pass:x.pass, label:x.label, measured:chFmt(x.metric, x.measured), target:chFmtTarget(x)}))}});
@@ -625,11 +727,12 @@ async function tnSend(text){
   if(c.attach && c.attach.kind==='i150' && intent==='complexity') return tnAim(true);
   if(c.attach && c.attach.kind==='i150' && (intent==='review-code' || /\b(fail|fails|failing|wrong|bug|error|broken|why)\b/i.test(text))) return tnMistakes(true);
   if(c.attach && c.attach.kind==='build' && (intent==='review-design' || /\b(fail|wrong|review|bottleneck|why)\b/i.test(text))) return tnDesignReview(c);
-  if(intent==='complexity' && !c.attach){ const a = tbComplexity(text); if(a) return tnLibraryAnswer(c, text, a); }
+  if(intent==='complexity' && !c.attach){ const a = await tkWithText(()=> tbComplexity(text), tnLooking); if(a) return tnLibraryAnswer(c, text, a); }
   if(intent==='review-code' && !c.attach) return tnCodeStart(c);
   if(intent==='review-design' && !c.attach) return tnDesignStart(c);
-  const a = tbLibrary(text);
+  const a = await tkWithText(()=> tbLibrary(text), tnLooking);
   if(a.kind==='library') return tnLibraryAnswer(c, text, a);
+  if(!a.near.length && tnMissing('suggest')) await tnNeed('suggest');
   /* not covered (LR2-FUNC-003): say so, quote nothing, and offer the nearest things the site does have */
   if(a.near.length) return tnSay(c, {text:'I did not find that in the Learners Room library, so I will not guess at an answer. The nearest things the site has:', card:{type:'open', items:a.near}});
   return tnSay(c, {text:'I did not find that in the Learners Room library. Try other words for it, or pick a topic:', card:{type:'actions', quiet:1, items:tnTopicSuggest().map(t=> ({label:t, do:'teach', topic:t}))}});
@@ -638,6 +741,7 @@ function tnLibraryAnswer(c, q, a){
   tnSay(c, {prov:'library', card:{type:'library', parts:a.parts}});
 }
 function tnQuiz(topic, typed){
+  if(tnMissing('quiz')) return tnWith('quiz', ()=> tnQuiz(topic, typed));
   const c = tnCur(); c.mode = 'quiz';
   if(!typed) c.msgs.push({role:'user', text:'Test my knowledge' + (topic ? ': ' + topic : '')});
   const qs = tbQuizPick(topic, 5);
@@ -684,6 +788,7 @@ function tnPlanBuild(){
   return {at:Date.now(), mins, tasks:plan};
 }
 function tnPlan(typed){
+  if(tnMissing('plan')) return tnWith('plan', ()=> tnPlan(typed));
   const c = tnCur(); c.mode = 'plan'; if(!typed) c.msgs.push({role:'user', text:'Make my learning plan.'});
   const P = tnPlanBuild();
   if(!P.tasks.length) return tnSay(c, {text:'I could not find unfinished content in your plan topics. Set your topics in My Plan, then ask again.', card:{type:'actions', items:[{label:'Open My Plan', do:'send', text:'open my plan'}]}});
@@ -695,8 +800,8 @@ function tnPlanHtml(m, i){
     <div class="tn-acts">${m.card.added ? '<span class="cx-mini">Added to the front of My Plan.</span>' : PL ? `<button type="button" class="btn-ink sm" data-padd="${i}">Add to My Plan</button><span class="cx-mini">Nothing changes in your plan until you press this.</span>` : `<button type="button" class="btn-ink sm" data-psetup="1">Set up My Plan first</button>`}</div>`;
 }
 function tnWirePlan(log, c){
-  log.querySelectorAll('[data-padd]').forEach(b=> b.onclick = ()=>{ const m = c.msgs[+b.dataset.padd]; const n = cxAddToPlan(m.card.plan.tasks, 'Tony, ' + pd.fmt(pd.today(), {day:'numeric', month:'short'})); m.card.added = true; tnSave(c); tnPaint(); toast(n ? `Added ${n} task${n > 1 ? 's' : ''} to the front of My Plan.` : 'They were already in My Plan; they are at the front now.'); });
-  log.querySelectorAll('[data-psetup]').forEach(b=> b.onclick = ()=>{ plS.draft = plDraft(); plS.step = 0; plS.view = 'setup'; setMode('plan'); });
+  log.querySelectorAll('[data-padd]').forEach(b=> b.onclick = ()=> lrWith('plan', ()=>{ const m = c.msgs[+b.dataset.padd]; const n = cxAddToPlan(m.card.plan.tasks, 'Tony, ' + pd.fmt(pd.today(), {day:'numeric', month:'short'})); m.card.added = true; tnSave(c); tnPaint(); toast(n ? `Added ${n} task${n > 1 ? 's' : ''} to the front of My Plan.` : 'They were already in My Plan; they are at the front now.'); }));
+  log.querySelectorAll('[data-psetup]').forEach(b=> b.onclick = ()=> lrWith('plan', ()=>{ plS.draft = plDraft(); plS.step = 0; plS.view = 'setup'; setMode('plan'); }));
 }
 
 /* ---------- settings ---------- */
@@ -721,7 +826,7 @@ function tnAskAbout(kind, id, run){
   const f = kind==='i150' && run && typeof run==='object' ? tnFailOf(run) : null;
   if(f) tn.chat.failed = f;
   setMode('tony'); routeSync();
-  if(f){ const c = tn.chat; tnSay(c, {text:`I can see your failed run on **${I150_BY[id] ? I150_BY[id].title : id}**: input \`${f.input}\`, expected \`${f.expected}\`, ${f.error ? 'error \`' + f.error + '\`' : 'got \`' + f.actual + '\`'}${f.step ? `, first different at ${f.step}` : ''}. What do you think happens on that input?`, card:{type:'actions', quiet:1, items:[{label:'Common mistakes here', do:'mistakes'}, {label:'Give me one hint', do:'hint'}, {label:'Open the problem', do:'ref', ref:'i150/' + id}]}}); }
+  if(f){ const c = tn.chat; tnSay(c, {text:`I can see your failed run on **${typeof I150_BY!=='undefined' && I150_BY[id] ? I150_BY[id].title : LR_META.i150[id] || id}**: input \`${f.input}\`, expected \`${f.expected}\`, ${f.error ? 'error \`' + f.error + '\`' : 'got \`' + f.actual + '\`'}${f.step ? `, first different at ${f.step}` : ''}. What do you think happens on that input?`, card:{type:'actions', quiet:1, items:[{label:'Common mistakes here', do:'mistakes'}, {label:'Give me one hint', do:'hint'}, {label:'Open the problem', do:'ref', ref:'i150/' + id}]}}); }
   else if(!old) tnAfterAttach(tn.chat);
   const ta = $('#cx-text'); if(ta) ta.focus();
 }
