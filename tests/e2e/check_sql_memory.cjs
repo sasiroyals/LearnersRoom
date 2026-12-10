@@ -2,7 +2,9 @@
 // A "switch" = one of: Playground on another dataset (#/sql/play/<ds>, query its first table), or a Practice problem
 // judged with its reference answer (the shared lab database is wiped and set up for that problem).
 // After each switch: forced GC, then JS heap used, total WebAssembly memory, number of WebAssembly.Memory objects
-// (one per PGlite instance), DOM nodes. Options: LOWMEM=1 (Chromium low-end device mode, 512 MB JS heap cap), TABS=n,
+// (one per PGlite instance), DOM nodes. The memories are counted through weak references to every WebAssembly.Memory
+// the page creates or gets from an instance (an init script): the earlier count, CDP Runtime.queryObjects, walks the
+// whole heap and crashed the tab on GitHub's runner every time (PR 122, PR 123), while it passed locally. Options: LOWMEM=1 (Chromium low-end device mode, 512 MB JS heap cap), TABS=n,
 // ROWS=1 prints every measurement. Passes when no tab crashed or failed a switch, no more than one engine was alive
 // (each holds about 190 MB of WebAssembly memory; the Playground and the lab used to keep one each), WebAssembly memory
 // did not change after warm-up, and the median JS heap of the last five switches is within 2 MB of the first five.
@@ -15,6 +17,18 @@ const N = +(process.env.SWITCHES || 20), WARM = 4, TABS = +(process.env.TABS || 
   const browser = await chromium.launch({ args });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  // every WebAssembly.Memory the page makes (new WebAssembly.Memory) or receives from an instance's exports, held weakly,
+  // so after a forced GC the live ones are exactly the engines still reachable
+  await ctx.addInitScript(() => {
+    const refs = window.__lrMems = [], seen = new WeakSet(), W = WebAssembly;
+    const note = m => { if (m instanceof W.Memory && !seen.has(m)) { seen.add(m); refs.push(new WeakRef(m)); } };
+    const scan = i => { try { Object.values(i.exports).forEach(note); } catch (e) {} };
+    W.Memory = new Proxy(W.Memory, { construct(t, a, n) { const m = Reflect.construct(t, a, n); note(m); return m; } });
+    W.Instance = new Proxy(W.Instance, { construct(t, a, n) { const i = Reflect.construct(t, a, n); scan(i); return i; } });
+    const inst = W.instantiate, stream = W.instantiateStreaming;
+    W.instantiate = function (...a) { return inst.apply(this, a).then(r => { scan(r.instance || r); return r; }); };
+    if (stream) W.instantiateStreaming = function (...a) { return stream.apply(this, a).then(r => { scan(r.instance); return r; }); };
+  });
   const tabs = [];
   for (let t = 0; t < TABS; t++) {
     const page = await ctx.newPage(); const crashed = { v: false }; page.on('crash', () => { crashed.v = true; if (process.env.CI || process.env.SQLMEM_TRACE) console.log(`  tab ${t + 1} crashed at ${new Date().toISOString()}`); });
@@ -33,12 +47,9 @@ const N = +(process.env.SWITCHES || 20), WARM = 4, TABS = +(process.env.TABS || 
     await page.waitForTimeout(+(process.env.SETTLE || 3000));   // closing the Playground's engine saves to IndexedDB first
     say('collect garbage'); await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
     say('metrics'); const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]));
-    // the query's result array would keep every engine it saw alive, so it goes in an object group released at once
-    say('query WebAssembly memories'); const proto = await cdp.send('Runtime.evaluate', { expression: 'WebAssembly.Memory.prototype', objectGroup: 'lrmem' });
-    const objs = await cdp.send('Runtime.queryObjects', { prototypeObjectId: proto.result.objectId, objectGroup: 'lrmem' });
-    say('sum them'); const w = await cdp.send('Runtime.callFunctionOn', { objectId: objs.objects.objectId, functionDeclaration: 'function(){ return JSON.stringify([this.length, this.reduce((a, m) => a + m.buffer.byteLength, 0)]); }', returnByValue: true });
-    await cdp.send('Runtime.releaseObjectGroup', { objectGroup: 'lrmem' }); say('done');
-    const [mems, wasm] = JSON.parse(w.result.value);
+    say('count WebAssembly memories');
+    const [mems, wasm] = await page.evaluate(() => { const live = window.__lrMems.map(r => r.deref()).filter(Boolean); return [live.length, live.reduce((a, m) => a + m.buffer.byteLength, 0)]; });
+    say('done');
     const eng = await page.evaluate(() => window.LR_SQL.engines ? window.LR_SQL.engines().join('+') : '');
     return { eng, heap: +(m.JSHeapUsedSize / 1048576).toFixed(1), wasm: +(wasm / 1048576).toFixed(1), mems, nodes: m.Nodes, docs: m.Documents };
   };
