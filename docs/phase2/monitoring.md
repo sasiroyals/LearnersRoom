@@ -36,7 +36,7 @@ The report never carries:
 
 Visitors are sampled at the configured rate (10% suggested).
 
-## First-party endpoint vs CloudWatch RUM (owner chooses)
+## First-party endpoint vs CloudWatch RUM (owner chose first-party, 2026-12-10)
 
 | | First-party: `/api/rum` → a Lambda that keeps only aggregates | Amazon CloudWatch RUM |
 |---|---|---|
@@ -48,6 +48,21 @@ Visitors are sampled at the configured rate (10% suggested).
 
 Recommendation: first-party. It keeps the "no tracking" promise easy to state, stores only aggregates and costs
 cents. RUM is the quicker start if dashboards matter more than minimal data.
+
+**Chosen: first-party (decision card, 2026-12-10). Built, switched off:**
+
+- `infra/cdk/lambda/rum/handler.py`: `POST /api/v1/rum` on the accounts API, reached through CloudFront `/api/*`
+  (its origin request policy, Managed-AllViewerExceptHostHeader, passes `CloudFront-Viewer-Country`). It refuses
+  anything that is not exactly the report `00g-monitor.js` sends (400, nothing counted) and adds the rest to one
+  DynamoDB item per day, route template, device class, country and build: a count, fixed histogram buckets for LCP,
+  INP, TTFB and CLS, and a count per error kind, file, line and name. The report, the IP address and the headers are
+  dropped. Counters expire after 13 months. `summarise()` turns counters into p50/p75/p95.
+- `infra/cdk/learnersroom_backend/stack.py`: the table, the function (128 MB, 3 s, at most 5 at once, may only
+  `UpdateItem` its own table) and the route exist only with `"monitor": "on"` in `cdk.json`.
+- Tests: `infra/cdk/tests/test_rum.py` (shape, refusals, no identifiers stored, percentiles) and `test_stack.py`
+  (off by default; when on: no sign-in needed, the limits, the one permission).
+- To switch on, after the privacy notice and the owner's go: set `"monitor": "on"`, deploy the accounts stack, then
+  commit `config/monitor.json` with `{"endpoint": "/api/v1/rum", "sample": 0.1}`.
 
 ## Minimisation, retention, access
 

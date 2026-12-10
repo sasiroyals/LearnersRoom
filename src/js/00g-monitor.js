@@ -1,8 +1,9 @@
 /* 00g-monitor.js: real-visitor timings and errors (Phase 2 B5, finding LR2-OPS-001). PREPARED, SWITCHED OFF.
 
    Off unless config/monitor.json exists in the repository (build.py copies it into LR_META.monitor); nothing writes it.
-   Off means off: no observer, no listener, no request. Switching it on needs two owner decisions first: which tool
-   receives the data, and a privacy notice that covers it (docs/phase2/monitoring.md).
+   Off means off: no observer, no listener, no request. The owner chose our own endpoint (/api/v1/rum,
+   infra/cdk/lambda/rum, also off); switching on still needs a privacy notice and the owner's go
+   (docs/phase2/monitoring.md).
 
    When on, one small report per page view is sent when the page is hidden, to the configured address:
      {v, r, d, b, m: {lcp, cls, inp, ttfb}, e: [{k, s, l, x}]}
