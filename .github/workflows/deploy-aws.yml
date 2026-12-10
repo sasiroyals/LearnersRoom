@@ -107,6 +107,9 @@ jobs:
             esac
             aws s3 cp "$f" "s3://$BUCKET/$f" --content-type "$type" --content-encoding "$enc" --cache-control "$cache"
           done
+          # Search engines: what to crawl and the one address that is its own document (LR-SEO-001)
+          aws s3 cp robots.txt "s3://$BUCKET/robots.txt" --content-type "text/plain; charset=utf-8" --cache-control "public, max-age=3600"
+          aws s3 cp sitemap.xml "s3://$BUCKET/sitemap.xml" --content-type "application/xml" --cache-control "public, max-age=3600"
           # The page itself: browsers always check for a newer copy.
           aws s3 cp index.html "s3://$BUCKET/index.html" \
             --content-type "text/html; charset=utf-8" --cache-control "no-cache"
@@ -169,6 +172,9 @@ jobs:
           find assets b -type f | while read -r f; do
             curl -fsS -o /dev/null -w "%{http_code} %{content_type}  $f\n" "$URL/$f"
           done
+          # search engines get the robots file and the sitemap (both answered 403 before LR-SEO-001)
+          curl -fsS "$URL/robots.txt" | grep -q "^Sitemap: https://learners-room.com/sitemap.xml"
+          curl -fsS "$URL/sitemap.xml" | grep -q "<loc>https://learners-room.com/</loc>"
           echo "Live: $URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: the page and the SQL engine data arrive compressed
