@@ -1596,7 +1596,20 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "kubernetes",
   "multi-region",
   "regions-zones",
-  "serverless"
+  "serverless",
+  "ai-capacity",
+  "streaming-tokens",
+  "tokens-cost",
+  "admission-control",
+  "ai-fallbacks",
+  "lora-adapters",
+  "model-routing",
+  "ai-agents",
+  "ai-evals",
+  "ai-observability",
+  "guardrails",
+  "ml-platforms",
+  "ai-cost"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {

@@ -188,7 +188,7 @@ OPLAB.capacity = {
     concept: {h: 'Utilisation and the queue', body: ['Waiting time explodes as utilisation nears 100%, long before the workers are "full".'],
       list: ['Utilisation ρ = arrival rate × work time ÷ workers.', 'Little\'s law: requests in the system L = arrival rate × time in the system.', 'Near ρ = 1 small traffic increases cause huge queues.', 'Plan for ρ around 70 to 80% to keep the tail short.']},
     why: {h: 'Why 94% busy was already too much', body: ['Arrivals are random. At high utilisation, bursts find every worker busy and wait for one to free up; the time a search spends queueing becomes most of its p95.'],
-      live: (S, M)=> `<p>Now: <b>${S.c}</b> workers, utilisation <b>${Math.round(M.rho*100)}%</b>, p95 <b>${M.p95==null ? 'unbounded' : n0(M.p95*1000)+' ms'}</b>, about <b>${M.L==null || !isFinite(M.L) ? 'ever more' : M.L.toFixed(1)}</b> searches in the system.</p>`},
+      live: (S, M)=> `<p>Now: <b>${S.c}</b> workers, utilisation <b>${Math.round(M.rho*100)}%</b>, p95 <b>${M.p95 < Infinity ? n0(M.p95*1000)+' ms' : 'unbounded'}</b>, about <b>${M.L==null || !isFinite(M.L) ? 'ever more' : M.L.toFixed(1)}</b> searches in the system.</p>`},
     challenge: {h: 'Busy season, on a budget', body: ['Serve **250 searches a second** with p95 under **160 ms**, using no more than **16** workers.'],
       goalText: '250 a second, p95 under 160 ms, at most 16 workers.',
       goal: (S, M)=> S.rate >= 250 && S.c <= 16 && M.rho < 1 && M.p95 < .16, won: 'Sized from the formula: 16 workers at 78% keeps the tail tight.'},
