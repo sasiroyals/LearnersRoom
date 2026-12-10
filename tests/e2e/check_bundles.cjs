@@ -87,14 +87,20 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
   // 1b. a deep link asks for its track and everything that track needs at once, not one after another
   {
     const seen = [];
-    const { ctx, page, errs } = await open(browser, s, '#/dsa/150/pair-for-target', async c => c.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) seen.push({ b: u.pathname.split('/')[2].split('.')[0], t: Date.now(), req: q }); }));
+    // Every bundle answers 400 ms late, so "one after another" (each asked for when the one before arrived) shows as
+    // 400 ms gaps between the requests, however busy the machine is. Against a local server that answers at once, a
+    // few ms of browser scheduling on a loaded CPU could look the same as fetching in sequence.
+    const HOLD = 400;
+    const { ctx, page, errs } = await open(browser, s, '#/dsa/150/pair-for-target', async c => {
+      c.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) seen.push({ b: u.pathname.split('/')[2].split('.')[0], t: Date.now() }); });
+      await c.route(/\/b\/(?!shell\.)/, async r => { await new Promise(ok => setTimeout(ok, HOLD)); await r.fallback(); });
+    });
     await settled(page);
     const need = await page.evaluate(() => { const out = [], add = b => { if (b === 'shell' || out.includes(b)) return; LR_BUNDLES[b].deps.forEach(add); out.push(b); }; add('i150'); return out; });
-    const asked = seen.filter(x => need.includes(x.b));
-    const ends = await Promise.all(asked.map(async x => { const r = await x.req.response(); const t = r && x.req.timing(); return t ? t.startTime + t.responseEnd : Infinity; }));
-    const firstEnd = Math.min(...ends), starts = asked.map(x => x.req.timing().startTime);
-    if (asked.length !== need.length) bad.push(`deep link: asked for ${asked.map(x => x.b).join(' ')}, needs ${need.join(' ')}`);
-    else if (Math.max(...starts) > firstEnd) bad.push(`deep link: ${need.join(' ')} were fetched one after another, not together`);
+    const first = new Map(); seen.forEach(x => { if (need.includes(x.b) && !first.has(x.b)) first.set(x.b, x.t); });
+    const starts = [...first.values()], spread = Math.max(...starts) - Math.min(...starts);
+    if (first.size !== need.length) bad.push(`deep link: asked for ${[...first.keys()].join(' ')}, needs ${need.join(' ')}`);
+    else if (spread >= HOLD * 0.75) bad.push(`deep link: ${need.join(' ')} were fetched one after another, not together (first to last request ${spread} ms, each answer held ${HOLD} ms)`);
     errs.forEach(e => bad.push('deep link: ' + e));
     checked++;
     await ctx.close();
