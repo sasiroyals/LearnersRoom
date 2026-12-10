@@ -12,7 +12,7 @@
 import { LR_META } from './gen/meta.js';
 import { $, esc, lrMark, lrOn, lrRing, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
-import { lrWith } from './00c-loader.js';
+import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, lang, mode, setMode } from './00d-modes.js';
 import { dsHl } from './00e-ui.js';
 import { ivOpen, tryOpen } from './00f-late.js';
@@ -24,7 +24,8 @@ import { AL_EV, AL_OPS, alFind, alJava, alParse, alProgram, alTrace } from './21
 import { DS_LABS } from './26b-dsa-bigo.js';
 import { dsp, dspOpen, dspRender } from './28-dsa-play.js';
 import { SR_SORTS, srStop } from './28a-dsa-sortrace.js';
-import { DSA_CURRICULUM, DSA_LESSONS } from './gen/dsa.js';
+import { DSA_CURRICULUM } from './gen/dsa.DSA_CURRICULUM.js';
+import { DSA_LESSONS } from './gen/dsa.DSA_LESSONS.js';
 export const DS_LES = {}; DSA_LESSONS.forEach(L=> DS_LES[L.id] = L);
 export const DS_ORDER = []; DSA_CURRICULUM.forEach(m=> m.topic.forEach(t=>{ if(t.lesson && !DS_ORDER.includes(t.lesson)) DS_ORDER.push(t.lesson); }));
 export const dsModOf = id => DSA_CURRICULUM.find(m=> m.topic.some(t=> t.lesson===id));
@@ -258,7 +259,12 @@ export function renderDsa(){
   const box = $('#dsa'); if(!box) return;
   if(ds.tab==='150' && !DS_EXT.i150) return lrWith('i150', renderDsa);
   dsStop();
-  if(ds.tab==='learn' && ds.id && DS_LES[ds.id]) return dsRenderLesson();
+  if(ds.tab==='learn' && ds.id && DS_LES[ds.id]){
+    /* a lesson's page text arrives in its own bundle (build.py heavy_split, dsa-l-<n>): fetched first */
+    const b = DS_LES[ds.id]._b, id = ds.id;
+    if(b && !lrHas(b)) return lrWith(b, ()=>{ if(mode==='dsa' && ds.tab==='learn' && ds.id===id) renderDsa(); });
+    return dsRenderLesson();
+  }
   if(ds.tab==='150' && DS_EXT.i150.problem()) return;
   let body = '';
   if(ds.tab==='learn') body = dsIndex();

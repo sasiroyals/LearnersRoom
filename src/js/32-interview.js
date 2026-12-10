@@ -219,7 +219,7 @@ export function iqCheck(Q){
 /* the room and its scorecard are in the mock bundle (30-coach.js, 31-interviewer.js) and the tracks it asks about */
 /* what a mock interview of each kind fetches when it starts (or when a running one is drawn again): the coding round
    judges an Important 150 problem, the design round reads the problem's requirements and trade-offs */
-export const IV_NEEDS = {coding:['i150'], system:['sd-p', 'ai-p']};
+export const IV_NEEDS = {coding:['i150', 'i150-p'], system:['sd-p', 'ai-p']};   /* i150-p, sd-p, ai-p: every problem's text (build.py heavy_split umbrellas) */
 export function iqRenderMock(v){
   const live = cxIvLive();
   lrWith(['mock', ...(live && IV_NEEDS[live.kind] || [])], ()=>{

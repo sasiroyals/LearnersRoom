@@ -52,6 +52,20 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (await page.locator('.ix-rows li').count() < 1) bad.push('search found nothing for "balloon"');
   await page.fill('#ix-q', '');
 
+  // 0. Phase 2B: a problem's text, tests and help arrive in its own bundle (build.py heavy_split, i150-p-<n>) when
+  //    the problem opens; opening one fetches only that one
+  {
+    await page.evaluate(() => window.LR_I150.open('where-it-goes'));
+    await page.waitForSelector('.ix-doc', { timeout: 15000 }).catch(() => bad.push('a problem did not open with its own bundle'));
+    const got = await page.evaluate(() => [...lrLoaded].filter(b => /^i150-p/.test(b)));
+    const want = await page.evaluate(() => window.LR_I150.problems.find(p => p.id === 'where-it-goes')._b);
+    if (got.length !== 1 || got[0] !== want) bad.push(`opening one problem loaded ${got.join(' ') || 'no problem bundle'}, not just ${want}`);
+    await page.evaluate(() => { location.hash = '#/dsa/150'; });
+    await page.waitForSelector('.ix-rows');
+  }
+  // every problem's text, for the checks that read all 150 (the umbrella brings every problem's bundle)
+  await page.evaluate(() => lrNeed('i150-p'));
+
   // 1. every reference solution, judged in the browser
   const t0 = Date.now();
   const all = await page.evaluate(async () => {

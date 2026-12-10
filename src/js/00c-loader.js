@@ -46,21 +46,28 @@ export function lrLessonBundle(id){
   for(const lg of Object.keys(LR_META.course)){ const k = LR_META.course[lg].findIndex(c=> c.lessons.some(l=> l[0]===id)); if(k >= 0) return LR_BUNDLES['co-' + lg + '-' + k] ? 'co-' + lg + '-' + k : null; }
   return null;
 }
-/* The second manifest (build.py: b/more.<hash>.js, its hash in the page): System Design's one bundle per lesson and
-   each deck's umbrella. Read, checked, the first time one of them is asked for; then they are bundles like the rest. */
-const lrItemOf = {};
-let lrMoreP = null;
-export function lrMore(){
+/* The second manifests (build.py: b/more-<family>.<hash>.js, their hashes in the page): one bundle per lesson of
+   System Design, DSA and Important 150 and each deck's umbrella. A family's is read, checked, the first time one of its
+   bundles is asked for; then they are bundles like the rest. lrMore() with no family reads them all (tests). */
+const lrItemOf = {}, lrMoreP = {};
+const lrFamOf = b=> LR_MORE && (LR_MORE.decks[b] || LR_MORE.decks[String(b).replace(/-\d+$/, '')]);
+export function lrMore(fam){
   if(!LR_MORE) return Promise.resolve();
-  return lrMoreP = lrMoreP || lrBlob(LR_MORE).then(u=> import(u)).then(ns=>{
+  if(!fam) return Promise.all(Object.keys(LR_MORE.files).map(lrMore));
+  const p = LR_MORE.files[fam]; if(!p) return Promise.resolve();
+  return lrMoreP[fam] = lrMoreP[fam] || lrBlob(p).then(u=> import(u)).then(ns=>{
     Object.assign(LR_CHUNKS, ns.default.chunks); Object.assign(LR_BUNDLES, ns.default.bundles);
     Object.entries(ns.default.bundles).forEach(([b, M])=>{ if(M.item) lrItemOf[M.item] = b; });
-  }).catch(e=>{ lrMoreP = null; throw e; });
+  }).catch(e=>{ delete lrMoreP[fam]; throw e; });
 }
-/* a System Design lesson's address: fetch its own bundle with the track's (the bundle needs sd, so one wave) */
+/* a lesson's address: fetch its own bundle with the track's (the bundle needs the track, so one wave) */
+const LR_ITEM_ROUTES = [[/^#\/(?:ai-)?system-design\/([\w-]+)/, 'sd'], [/^#\/dsa\/learn\/([\w-]+)/, 'dsa'], [/^#\/dsa\/150\/([\w-]+)/, 'i150']];
 export function lrPreloadItem(h){
-  const m = String(h).match(/^#\/(?:ai-)?system-design\/([\w-]+)/);
-  if(m && LR_MORE) lrMore().then(()=>{ const b = lrItemOf[m[1]]; if(b) lrPreload(b); }, ()=>{});
+  if(!LR_MORE) return;
+  for(const [re, fam] of LR_ITEM_ROUTES){
+    const m = String(h).match(re);
+    if(m){ lrMore(fam).then(()=>{ const b = lrItemOf[fam + ':' + m[1]]; if(b) lrPreload(b); }, ()=>{}); return; }
+  }
 }
 export function lrRouteBundle(h){
   const les = String(h).match(/^#\/learn\/(?:py|java)\/([\w-]+)/), lb = les && lrLessonBundle(les[1]);
@@ -73,7 +80,7 @@ export function lrRouteBundle(h){
 export function lrPreload(b, seen){
   seen = seen || new Set();
   if(!LR_BUNDLES || seen.has(b) || lrHas(b)) return; seen.add(b);
-  const M = LR_BUNDLES[b]; if(!M){ if(LR_MORE) lrMore().then(()=>{ if(LR_BUNDLES[b]) lrPreload(b); }, ()=>{}); return; }
+  const M = LR_BUNDLES[b]; if(!M){ if(lrFamOf(b)) lrMore(lrFamOf(b)).then(()=>{ if(LR_BUNDLES[b]) lrPreload(b); }, ()=>{}); return; }
   M.deps.forEach(d=> lrPreload(d, seen));
   M.files.forEach(f=> lrFetch(f).catch(()=>{}));
 }
@@ -122,7 +129,7 @@ export function lrNeed(b){
   if(lrHas(b)) return Promise.resolve();
   if(lrLoading[b]) return lrLoading[b];
   const M = LR_BUNDLES[b];
-  if(!M) return lrMore().then(()=> LR_BUNDLES[b] ? lrNeed(b) : Promise.reject(new Error('Unknown part of the site: ' + b)));
+  if(!M) return lrMore(lrFamOf(b) || '-').then(()=> LR_BUNDLES[b] ? lrNeed(b) : Promise.reject(new Error('Unknown part of the site: ' + b)));
   lrPreload(b);
   /* an umbrella (build.py: sd-p, sd-c, ...) has no code of its own: it has arrived once every bundle it names has */
   return lrLoading[b] = Promise.all(M.deps.map(lrNeed)).then(()=> M.src ? lrBlob(M.src).then(u=> import(u)) : LR_NONE).then(ns=>{

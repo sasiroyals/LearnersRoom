@@ -47,6 +47,7 @@ const ROUTES = ['#/', '#/learn/py', '#/learn/py/py-alias', '#/learn/java', '#/pr
   await run('pyodide', async () => {
     await lrNeed('i150');
     const p = I150[0];
+    await lrNeed(p._b);   // the problem's own bundle brings its answer and tests (Phase 2B)
     const r = await ivJudge(p, p.py, p.tests.slice(0, 2));
     return JSON.stringify(r).slice(0, 60);
   });

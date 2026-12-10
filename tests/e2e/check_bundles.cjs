@@ -25,13 +25,14 @@ const ROUTES = [
   ['#/learnml', 'learnml'], ['#/llms', 'llms'], ['#/credits', 'credits'], ['#/databases', 'databases'], ['#/coach', 'tony'],
 ];
 // bundles a route may fetch besides its page's bundle and that bundle's dependencies
-const EXTRA = { '#/dsa/150': ['i150'], '#/dsa/150/pair-for-target/solve': ['i150'], '#/system-design/url-shortener': ['@url-shortener'], '#/interview/py/mock': ['mock'], '#/databases': ['sql', 'nosql'], '#/coach': ['mock'] };
+const EXTRA = { '#/dsa/150': ['i150'], '#/dsa/150/pair-for-target/solve': ['i150', '@i150:pair-for-target'], '#/system-design/url-shortener': ['@url-shortener'], '#/interview/py/mock': ['mock'], '#/databases': ['sql', 'nosql'], '#/coach': ['mock'] };
 
 const lrData = JSON.parse(fs.readFileSync(path.join(site.ROOT, 'index.html'), 'utf8').match(/<script type="application\/json" id="lr-data">(.*?)<\/script>/s)[1]);
-// Phase 2B: System Design's one bundle per lesson and the deck umbrellas are in a second manifest (b/more.<hash>.js)
-const more = JSON.parse(fs.readFileSync(path.join(site.ROOT, lrData.more), 'utf8').replace(/^export default /, '').replace(/;\n$/, ''));
+// Phase 2B: the one bundle per lesson (System Design, DSA, Important 150) and the deck umbrellas are in second manifests (b/more-<family>.<hash>.js)
+const more = { bundles: {} };
+Object.values(lrData.more.files).forEach(f => Object.assign(more.bundles, JSON.parse(fs.readFileSync(path.join(site.ROOT, f), 'utf8').replace(/^export default /, '').replace(/;\n$/, '')).bundles));
 const manifest = { ...lrData.bundles, ...more.bundles };
-const slotOf = id => Object.keys(more.bundles).find(b => more.bundles[b].item === id);
+const slotOf = id => Object.keys(more.bundles).find(b => more.bundles[b].item === (id.includes(':') ? id : 'sd:' + id));
 Object.values(EXTRA).forEach(l => l.forEach((b, i) => { if (b[0] === '@') l[i] = slotOf(b.slice(1)); }));
 const closure = (b, out = new Set()) => { if (!b || out.has(b)) return out; out.add(b); manifest[b].deps.forEach(d => closure(d, out)); return out; };
 const pageBundle = p => Object.keys(manifest).find(b => manifest[b].pages.includes(p));
@@ -40,7 +41,7 @@ const pageBundle = p => Object.keys(manifest).find(b => manifest[b].pages.includ
 const entryOf = Object.fromEntries(Object.entries(manifest).filter(([, M]) => M.src).map(([b, M]) => [M.src.replace(/^b\//, ''), b]));
 const bundlesIn = files => files.map(f => f.startsWith('shell.') ? 'shell' : entryOf[f]).filter(Boolean);
 const filesOf = bs => new Set([...bs].flatMap(b => b === 'shell' ? [] : manifest[b].files.map(f => f.replace(/^b\//, ''))));
-const notShell = files => files.filter(f => !f.startsWith('shell.') && !f.startsWith('more.'));   // more.<hash>.js: the second manifest
+const notShell = files => files.filter(f => !f.startsWith('shell.') && !f.startsWith('more-'));   // more-<family>.<hash>.js: the second manifests
 
 const bad = [];
 let checked = 0;

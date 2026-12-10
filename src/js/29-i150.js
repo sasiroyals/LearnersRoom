@@ -12,6 +12,7 @@
    A problem page has four modes (see "one problem" below). Progress lives in localStorage (lr.i150.<id>, drafts in
    lr.i150.code.<id>.<lang>). */
 import { $, esc, lrEmit, lrMark, lrOn, store } from './00-core.js';
+import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { dsHl } from './00e-ui.js';
 import { tnAskAbout } from './00f-late.js';
@@ -23,7 +24,10 @@ import { DS_ICON, dsNarrow } from './20k-kit.js';
 import { DS_EXT, DS_LES, ds, dsGo, dsModOf, dsOpen, renderDsa } from './27-dsa.js';
 import { iw, iwCost, iwPanel } from './29a-i150-watch.js';
 import { ih, ihCompare, ihKill } from './29b-i150-help.js';
-import { I150, I150_HARNESS, I150_TAGS, I150_TOPICS } from './gen/i150.js';
+import { I150 } from './gen/i150.I150.js';
+import { I150_HARNESS } from './gen/i150.I150_HARNESS.js';
+import { I150_TAGS } from './gen/i150.I150_TAGS.js';
+import { I150_TOPICS } from './gen/i150.I150_TOPICS.js';
 export const I150_BY = {}; I150.forEach((p, i)=>{ p.n = i + 1; I150_BY[p.id] = p; });
 export const IV_TOPIC = {}; I150_TOPICS.forEach(t=> IV_TOPIC[t.id] = t);
 /* Problems retired on 2026-12-07 (twice: when the set moved to the problems interviews ask most, then when 15 were
@@ -686,7 +690,10 @@ lrOn('i150:problem', ()=>{
 
 /* the Important 150 tab of the DSA page (27-dsa.js renderDsa, PAGES.dsa) */
 DS_EXT.i150 = {
-  problem(){ if(!(iv.id && I150_BY[iv.id])) return false; ivRenderProblem(); return true; },
+  /* a problem's text, tests and help arrive in its own bundle (build.py heavy_split, i150-p-<n>): fetched first */
+  problem(){ if(!(iv.id && I150_BY[iv.id])) return false; const b = I150_BY[iv.id]._b, id = iv.id;
+    if(b && !lrHas(b)){ lrWith(b, ()=>{ if(mode==='dsa' && ds.tab==='150' && iv.id===id) ivRenderProblem(); }); return true; }
+    ivRenderProblem(); return true; },
   render: ()=> ivRender(),
   wire: box=> ivWire(box),
   route: ()=> iv.id ? '/' + iv.id + (IV_ROUTE[iv.mode] ? '/' + IV_ROUTE[iv.mode] : '') : '',

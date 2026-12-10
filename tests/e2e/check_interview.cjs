@@ -105,7 +105,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
 
   // 4. Check my key points, by term matching. First: every point the interviewer listens for can be matched at all
   //    when it is said word for word (a point with no usable terms could never be credited)
-  await page.evaluate(() => Promise.all([lrNeed('mock'), lrNeed('i150')]));   // the scorer and the coding problems (test hooks below)
+  await page.evaluate(() => Promise.all([lrNeed('mock'), lrNeed('i150'), lrNeed('i150-p')]));   // the scorer and the coding problems with their text (i150-p brings every problem's bundle, as the coding interview does)
   const unmatchable = await page.evaluate(() => {
     const C = window.LR_COACH, out = [];
     window.LR_IQ.data.forEach(t => t.q.forEach(q => q.points.forEach(p => { if (!C.covers(p, p)) out.push(q.id + ': ' + p); })));

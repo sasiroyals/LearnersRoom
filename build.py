@@ -590,37 +590,51 @@ GENERATED = {  # source file -> the generated part placed just before it (named 
 }
 
 
-SPLIT_PARTS = {"interview_js", "design_js"}   # generated parts whose values go to different bundles (see BUNDLES)
+SPLIT_PARTS = {"interview_js", "design_js", "dsa_js", "i150_js"}   # generated parts whose values go to different bundles (see BUNDLES)
 # System Design's content: the list pages need each concept's and problem's title, summary and diagram; the lesson
 # itself (learn, walk, sim, arch, play) is two thirds of the bytes. Those fields go to their own bundles, one per
 # deck and kind, fetched when a lesson opens (12-design.js sdOpen). In the single-file build they follow at once.
-HEAVY = {"SD_PROBLEMS": ("walk", "sim", "arch", "play"), "SD_CONCEPTS": ("learn", "sim", "play")}
-HEAVY_BUNDLE = {("SD_PROBLEMS", False): "sd-p", ("SD_PROBLEMS", True): "ai-p", ("SD_CONCEPTS", False): "sd-c", ("SD_CONCEPTS", True): "ai-c"}
+HEAVY = {"SD_PROBLEMS": ("walk", "sim", "arch", "play"), "SD_CONCEPTS": ("learn", "sim", "play"),
+         # Phase 2B: a DSA lesson's page text and an Important 150 problem's text, solutions and help (the lists,
+         # search, My Plan and the simulations' links need only the rest)
+         "DSA_LESSONS": ("cheat", "quiz", "why", "predict", "cost", "how", "pitfall", "idea", "analogy", "need", "goals", "limit", "what", "problem", "natural"),
+         "I150": ("help", "java", "py", "tests", "hints", "steps", "start_java", "idea", "mistakes", "start_py", "natural", "spec", "rules", "why")}
+HEAVY_BUNDLE = {("SD_PROBLEMS", False): "sd-p", ("SD_PROBLEMS", True): "ai-p", ("SD_CONCEPTS", False): "sd-c", ("SD_CONCEPTS", True): "ai-c",
+                ("DSA_LESSONS", False): "dsa-l", ("I150", False): "i150-p"}
+# each deck's family: its slots and umbrella are listed in the family's second manifest (b/more-<family>.<hash>.js),
+# its slots need the family's track, and a lesson's address (00c-loader.js lrPreloadItem) names its item as
+# "<family>:<id>"
+HEAVY_FAMILY = {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150"}
 
 
-HEAVY_SLOTS = 96   # bundle slots per deck and kind (Phase 2B: one per lesson; build() refuses a lesson beyond them)
-HEAVY_ITEMS: dict[str, str] = {}   # slot bundle -> the lesson id it brings (heavy_split fills it; build() writes it to the manifest)
+HEAVY_SLOTS = 160   # bundle slots per deck (Phase 2B: one per lesson; build() refuses a lesson beyond them)
+HEAVY_ITEMS: dict[str, str] = {}   # slot bundle -> "<family>:<id>" of the lesson it brings (heavy_split fills it; build() writes it to the manifest)
 
 
 def heavy_split(name: str, chunk: str, var: str, added: bool) -> list[tuple[str, str]]:
-    """One line `const SD_X = {...};` (or the AI deck's `Object.assign(SD_X, {...});`) as a light part, which marks the
-    heavy fields of each record with lrLight (00c-loader.js), and one heavy part per record, lrHeavy(SD_X, {...}), for
-    its own bundle <deck>-<n> (Phase 2B: a lesson fetches only its own fields, not every lesson's of its deck; the
-    bundle <deck> still brings them all, for the pages that read every lesson)."""
+    """One line `const X = {...};` or `const X = [...];` (or the AI deck's `Object.assign(SD_X, {...});`) as a light
+    part, which marks the heavy fields of each record with lrLight (00c-loader.js), and one heavy part per record,
+    lrHeavy(X, {...}), for its own bundle <deck>-<n> (Phase 2B: a lesson fetches only its own fields, not every
+    lesson's of its deck; the umbrella <deck> still brings them all, for the pages that read every lesson). A list's
+    records are marked by their place in it."""
     lines = chunk.splitlines(keepends=True)
     head, line = "".join(lines[:-1]), lines[-1]
     m = re.match(r"(?:const (\w+) = |Object\.assign\((\w+), )", line)
     value, _end = json.JSONDecoder().raw_decode(line, m.end())
     keys, bundle = HEAVY[var], HEAVY_BUNDLE[(var, added)]
+    fam = HEAVY_FAMILY[bundle]
     if len(value) > HEAVY_SLOTS:
         raise SystemExit(f"build.py: {var} has {len(value)} lessons, more than HEAVY_SLOTS ({HEAVY_SLOTS})")
-    # the list pages say how many chapters a lesson has: that count stays with the list
-    light = {k: {**{f: v for f, v in r.items() if f not in keys}, **({"chapters": len(r["sim"])} if "sim" in r else {})} for k, r in value.items()}
+    recs = list(enumerate(value)) if isinstance(value, list) else list(value.items())   # (key, record)
+    # the SD list pages say how many chapters a lesson has: that count stays with the list
+    def thin(r):
+        return {**{f: v for f, v in r.items() if f not in keys}, **({"chapters": len(r["sim"])} if var.startswith("SD_") and "sim" in r else {})}
+    light = [thin(r) for r in value] if isinstance(value, list) else {k: thin(r) for k, r in recs}
     lead = f"Object.assign({var}, {js_value(light)});\n" if added else f"const {var} = {js_value(light)};\n"
-    HEAVY_ITEMS.update({f"{bundle}-{n}": k for n, k in enumerate(value)})
-    marks = "".join(f"lrLight({var}, {js_value([k])}, {js_value(list(keys))}, {json.dumps(f'{bundle}-{n}')});\n" for n, k in enumerate(value))
+    HEAVY_ITEMS.update({f"{bundle}-{n}": f"{fam}:{r['id'] if isinstance(value, list) else k}" for n, (k, r) in enumerate(recs)})
+    marks = "".join(f"lrLight({var}, {js_value([k])}, {js_value(list(keys))}, {json.dumps(f'{bundle}-{n}')});\n" for n, (k, _r) in enumerate(recs))
     return [(name, head + lead + marks)] + [
-        (f"{name}.heavy.{n}", f"lrHeavy({var}, {js_value({k: {f: r[f] for f in keys if f in r}})});\n") for n, (k, r) in enumerate(value.items())]
+        (f"{name}.heavy.{n}", f"lrHeavy({var}, {js_value({str(k): {f: r[f] for f in keys if f in r}})});\n") for n, (k, r) in enumerate(recs)]
 
 
 # The course: the chapter lists, Home, search and My Plan need each lesson's id, name, title and idea; the lesson page
@@ -741,7 +755,7 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     # each course chapter's lessons (course_split): fetched when one of its lessons opens
 ] + [(f"co-{lg}-{n}", rf"^10a-course\.0course_js\.heavy\.{lg}\.{n}$", ("course",)) for lg in ("py", "java") for n in range(COURSE_MAX_CHAPTERS)] + [
     ("course", r"^(0[1-9]-|07-practice|10a-|10c-|25-workspace|25z-)", ("pyrun",)),
-] + [(f"{deck}-{n}", rf"\.{var}{'\\+' if added else ''}\.heavy\.{n}$", ("sd",)) for (var, added), deck in HEAVY_BUNDLE.items() for n in range(HEAVY_SLOTS)] + [
+] + [(f"{deck}-{n}", rf"\.{var}{'\\+' if added else ''}\.heavy\.{n}$", (HEAVY_FAMILY[deck],)) for (var, added), deck in HEAVY_BUNDLE.items() for n in range(HEAVY_SLOTS)] + [
     ("dsa", r"^(21-|26|27-|28)", ("kit",)),
     ("i150", r"^29", ("dsa", "pyrun")),
     ("sd", r"^(12|13-|20-|70-)", ("kit",)),
@@ -766,9 +780,14 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
 ]
 
 
+_BUNDLE_RES: list = []
+
+
 def bundle_of(name: str) -> str:
-    for b, pattern, _deps in BUNDLES:
-        if re.search(pattern, name):
+    if not _BUNDLE_RES:   # compiled once: there are over a thousand patterns, more than re's own cache holds
+        _BUNDLE_RES.extend((b, re.compile(pattern)) for b, pattern, _deps in BUNDLES)
+    for b, rx in _BUNDLE_RES:
+        if rx.search(name):
             return b
     raise SystemExit(f"build.py: {name} is in no bundle")
 
@@ -804,9 +823,10 @@ def data_values(text: str) -> dict:
             by_id = {l["id"]: l for chs in out["COURSE"].values() for c in chs for l in c["lessons"]}
             for rid, fields in value.items():
                 by_id[rid].update(fields)
-        else:   # the fields heavy_split() moved out of each record, put back
+        else:   # the fields heavy_split() moved out of each record (a list's by its place), put back
+            T = out[m.group(3)]
             for rid, fields in value.items():
-                out[m.group(3)][rid].update(fields)
+                T[int(rid) if isinstance(T, list) else rid].update(fields)
     return out
 
 
@@ -1133,24 +1153,31 @@ def build(single: bool = False) -> dict[str, str]:
         pages = sorted(set(re.findall(r"^PAGES\.(\w+)\s*=", own, re.M) + re.findall(r"^PAGES\[['\"](\w+)['\"]\]\s*=", own, re.M)))
         manifest[b] = {"src": src, "files": closure, "deps": [d for d in deps if d in tracks], "pages": pages,
                        "bytes": sum(len(files[p].encode()) for p in closure)}
-    # System Design's lessons: one slot bundle per lesson (heavy_split) and each deck's umbrella (sd-p, ai-p, sd-c,
-    # ai-c), which has no code of its own and brings every slot, for the pages that read every lesson (the interview
-    # bank, Tony's quiz). A slot names the lesson it brings. Their entries (and each slot's own file and hash) are not
-    # in the page: they are a second, checked manifest, b/more.<hash>.js, that the loader reads the first time one of
-    # them is asked for (00c-loader.js lrMore), so every page does not carry 138 hashes it rarely needs.
-    more_b: dict[str, dict] = {}
-    for deck in HEAVY_BUNDLE.values():
+    # Lessons with a bundle each (heavy_split: System Design, DSA, Important 150) and each deck's umbrella (sd-p,
+    # ai-p, sd-c, ai-c, dsa-l, i150-p), which has no code of its own and brings every slot, for the pages that read
+    # every lesson (the interview bank, Tony's quiz). A slot names the lesson it brings. Their entries (and each slot's
+    # own file and hash) are not in the page: each family has a second, checked manifest, b/more-<family>.<hash>.js,
+    # that the loader reads the first time one of them is asked for (00c-loader.js lrMore), so every page does not
+    # carry 400 hashes it rarely needs.
+    more_b: dict[str, dict[str, dict]] = {}   # family -> its slots and umbrellas
+    for deck, fam in HEAVY_FAMILY.items():
         slots = [b for b in manifest if re.fullmatch(rf"{re.escape(deck)}-\d+", b)]
+        if not slots:
+            continue
+        F = more_b.setdefault(fam, {})
         for b in slots:
-            more_b[b] = {**manifest.pop(b), "item": HEAVY_ITEMS[b]}
-        more_b[deck] = {"src": None, "files": [], "deps": slots, "pages": [],
-                        "bytes": sum(len(files[f].encode()) for f in {f for b in slots for f in more_b[b]["files"]})}
+            F[b] = {**manifest.pop(b), "item": HEAVY_ITEMS[b]}
+        F[deck] = {"src": None, "files": [], "deps": slots, "pages": [],
+                   "bytes": sum(len(files[f].encode()) for f in {f for b in slots for f in F[b]["files"]})}
     used = {f for M in manifest.values() for f in M["files"]}
-    more_c = {f: chunks.pop(f) for M in more_b.values() for f in M["files"] if f not in used and f in chunks}
-    more_js = "export default " + json.dumps({"bundles": more_b, "chunks": more_c}, ensure_ascii=False, separators=(",", ":")) + ";\n"
-    more = f"{BUNDLE_DIR}/more.{hashlib.sha256(more_js.encode()).hexdigest()[:10]}.js"
-    files[more] = more_js
-    chunks[more] = {"sri": sri_of(more_js), "imports": []}
+    more = {"files": {}, "decks": {d: f for d, f in HEAVY_FAMILY.items() if f in more_b}}
+    for fam, F in more_b.items():
+        C = {f: chunks.pop(f) for M in F.values() for f in M["files"] if f not in used and f in chunks}
+        text = "export default " + json.dumps({"bundles": F, "chunks": C}, ensure_ascii=False, separators=(",", ":")) + ";\n"
+        f = f"{BUNDLE_DIR}/more-{fam}.{hashlib.sha256(text.encode()).hexdigest()[:10]}.js"
+        files[f] = text
+        chunks[f] = {"sri": sri_of(text), "imports": []}
+        more["files"][fam] = f
     shell_js = R["shell"]
     path = f"{BUNDLE_DIR}/shell.{hashlib.sha256(shell_js.encode()).hexdigest()[:10]}.js"
     files[path] = shell_js

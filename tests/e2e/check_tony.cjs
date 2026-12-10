@@ -65,7 +65,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   //     The index must match what the site's content gives today (build.py + tools/tony_index.cjs).
   if (await page.evaluate(() => !!LR_BUNDLES)) {
     const opened = await page.evaluate(() => [...lrLoaded].sort());
-    const extra = opened.filter(b => /^(tony-t\d|(sd|ai)-[pc]-\d+)$/.test(b) || ['dsa', 'i150', 'sd-c', 'ai-c', 'sql', 'ml', 'nosql', 'llm', 'interview', 'build'].includes(b));
+    const extra = opened.filter(b => /^(tony-t\d|(sd|ai)-[pc]-\d+|dsa-l(-\d+)?|i150-p(-\d+)?)$/.test(b) || ['dsa', 'i150', 'sd-c', 'ai-c', 'sql', 'ml', 'nosql', 'llm', 'interview', 'build'].includes(b));
     if (!opened.includes('tony-idx') || !opened.includes('tony')) bad.push('Tony opened without its index bundles: ' + opened.join(','));
     if (extra.length) bad.push('opening Tony fetched more than the index: ' + extra.join(','));
     // the answer, not the "Looking it up in the library" bubble (.cx-m.ai.live) shown while a passage shard loads

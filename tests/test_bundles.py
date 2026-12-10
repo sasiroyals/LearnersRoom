@@ -32,10 +32,15 @@ def site_data() -> dict:
 
 
 def more_data() -> dict:
-    """The second manifest (build.py: b/more.<hash>.js, named in the page): System Design's lesson slots and umbrellas."""
-    text = (ROOT / site_data()["more"]).read_text()
-    assert text.startswith("export default ") and text.endswith(";\n")
-    return json.loads(text[len("export default "):-2])
+    """The second manifests (build.py: b/more-<family>.<hash>.js, named in the page): the lesson slots and umbrellas of
+    System Design, DSA and Important 150, merged."""
+    out: dict = {"bundles": {}, "chunks": {}}
+    for f in site_data()["more"]["files"].values():
+        text = (ROOT / f).read_text()
+        assert text.startswith("export default ") and text.endswith(";\n")
+        d = json.loads(text[len("export default "):-2])
+        out["bundles"].update(d["bundles"]); out["chunks"].update(d["chunks"])
+    return out
 
 
 def manifest() -> dict:
@@ -80,8 +85,8 @@ def test_every_file_in_the_manifest_is_the_file_it_names():
     assert M, "no bundles"
     for f, c in C.items():
         data = (ROOT / f).read_bytes()
-        if f == site_data()["more"]:
-            assert f == f"b/more.{hashlib.sha256(data).hexdigest()[:10]}.js" and c["imports"] == []
+        if f in site_data()["more"]["files"].values():
+            assert re.fullmatch(rf"b/more-[a-z0-9]+\.{hashlib.sha256(data).hexdigest()[:10]}\.js", f) and c["imports"] == []
         else:
             assert re.fullmatch(r"b/([a-z0-9-]+|c)\.[A-Z0-9]{8}\.js", f), f"{f}: not an esbuild entry or chunk name"
         assert c["sri"] == "sha384-" + base64.b64encode(hashlib.sha384(data).digest()).decode(), f"{f}: SRI does not match"
@@ -215,21 +220,28 @@ def test_a_course_lesson_brings_only_its_own_chapter():
     assert all(sum(gz(ROOT / f) for f in files_of(M, b) - files_of(M, "course")) <= 20 * KB for b in chapters)
 
 
-def test_a_system_design_lesson_brings_only_its_own_chapters():
-    """Phase 2B (LR-PERF-001): each System Design lesson's chapters are a bundle of their own (build.py heavy_split),
-    so a problem page does not download all 42 problems; the umbrellas sd-p, ai-p, sd-c, ai-c still bring a whole deck
-    for the interview bank and Tony's quiz. The page itself carries none of their hashes (the second manifest does)."""
+def test_a_lesson_brings_only_its_own_text():
+    """Phase 2B (LR-PERF-001): each System Design lesson's chapters, each DSA lesson's page text and each Important 150
+    problem's text, solutions and help are a bundle of their own (build.py heavy_split), so a lesson page does not
+    download all its deck's lessons; the umbrellas (sd-p, ai-p, sd-c, ai-c, dsa-l, i150-p) still bring a whole deck
+    for the interview bank, the mock interview and Tony. The page itself carries none of their hashes (each family's
+    second manifest does)."""
     M, page, more = manifest(), site_data(), more_data()
-    decks = {"sd-p", "ai-p", "sd-c", "ai-c"}
-    assert decks <= set(more["bundles"]) and not decks & set(page["bundles"])
-    slots = {b: v for b, v in M.items() if re.fullmatch(r"(sd|ai)-[pc]-\d+", b)}
-    assert len(slots) >= 130 and set(slots) <= set(more["bundles"])
-    assert all(v["deps"] == ["sd"] for v in slots.values())
+    fam = page["more"]["decks"]
+    assert fam == {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150"}
+    assert set(fam) <= set(more["bundles"]) and not set(fam) & set(page["bundles"])
+    slots = {b: v for b, v in M.items() if re.fullmatch(r"((sd|ai)-[pc]|dsa-l|i150-p)-\d+", b)}
+    assert set(slots) <= set(more["bundles"]) and not set(slots) & set(page["bundles"])
+    deck = lambda b: b.rsplit("-", 1)[0]
+    assert all(v["deps"] == [fam[deck(b)]] for b, v in slots.items())
+    count = lambda d: sum(1 for b in slots if deck(b) == d)
+    assert count("sd-p") + count("ai-p") + count("sd-c") + count("ai-c") >= 130 and count("dsa-l") >= 120 and count("i150-p") == 150
     items = [v["item"] for v in slots.values()]
     assert len(items) == len(set(items)), "two slots bring the same lesson"
-    for d in decks:
-        assert sorted(M[d]["deps"]) == sorted(b for b in slots if b.rsplit("-", 1)[0] == d)
+    assert all(v["item"].startswith(fam[deck(b)] + ":") for b, v in slots.items())
+    for d in fam:
+        assert sorted(M[d]["deps"]) == sorted(b for b in slots if deck(b) == d)
     assert not any(v["src"] in page["chunks"] for v in slots.values()), "a slot's hash is in the page"
-    base = files_of(M, "sd")
-    sizes = {v["item"]: sum(gz(ROOT / f) for f in files_of(M, b) - base) for b, v in slots.items()}
-    assert max(sizes.values()) <= 60 * KB, max(sizes.items(), key=lambda x: x[1])
+    for b, v in slots.items():
+        own = sum(gz(ROOT / f) for f in files_of(M, b) - files_of(M, fam[deck(b)]))
+        assert own <= 60 * KB, (b, v["item"], own)

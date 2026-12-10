@@ -10,7 +10,8 @@
 //      the same way, never run;
 //   4. the shell changed: the browser refuses it (Subresource Integrity), so no code of ours runs at all;
 //   5. PGlite's own module, one of its chunks that another imports, and its wasm, changed: the SQL engine refuses to
-//      start and says so.
+//      start and says so;
+//   6. a lesson's own bundle, and the second manifest (b/more-<family>.<hash>.js) that names it, changed: refused.
 // Worker code (the Important 150 judge) is covered by check_sri.cjs (the worker checks pyodide.js itself).
 const { chromium, firefox, webkit } = require('playwright');
 const fs = require('fs');
@@ -93,6 +94,22 @@ async function engine(type) {
     if (!s.tampered && !s.loader) ok(`${name}: a changed shell is refused by the browser (no code of ours ran)`);
     else fail(`${name}: changed shell ${JSON.stringify(s)}`);
   });
+
+  // 6. Phase 2B: a lesson's own bundle (System Design url-shortener) and the second manifest that names it and its
+  //    hash: either changed is refused, "Try again" shows instead of the lesson, and the added code never runs
+  const moreSd = D.more.files.sd;
+  const moreJ = JSON.parse(fs.readFileSync(path.join(ROOT, moreSd), 'utf8').replace(/^export default /, '').replace(/;\n$/, ''));
+  const slot = Object.values(moreJ.bundles).find(M => M.item === 'sd:url-shortener');
+  for (const [what, file] of [['the second manifest (more-sd)', moreSd], ['a System Design lesson\'s own bundle', slot && slot.src]]) {
+    if (!file) { fail(`${what}: not found`); continue; }
+    await run({ [file]: 'append' }, async page => {
+      await page.goto('https://lr.test/#/system-design/url-shortener');
+      await page.waitForFunction(() => document.getElementById('lr-retry') || document.querySelector('#sd-back'), null, { timeout: 60000 }).catch(() => {});
+      const s = await page.evaluate(() => ({ retry: !!document.getElementById('lr-retry'), lesson: !!document.querySelector('#sd-back'), tampered: globalThis.__lrTampered || 0 }));
+      if (s.retry && !s.lesson && !s.tampered) ok(`${name}: ${what} changed (${file}) is refused with "Try again", and its code never ran`);
+      else fail(`${name}: ${what} changed (${file}): ${JSON.stringify(s)}`);
+    });
+  }
 
   // 5. PGlite's module, then its wasm: the SQL engine refuses to start
   for (const [what, file, how] of [['PGlite\'s module', PG + 'index.js', 'append'], ['a PGlite chunk that another of its chunks imports', pgDeep, 'append'],
