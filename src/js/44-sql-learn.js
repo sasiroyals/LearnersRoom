@@ -26,7 +26,12 @@ const SQ_GUIDE = [['takeaways', 'Takeaways'], ['test', 'Test yourself'], ['try',
 const sqx = { player:null, ch:'takeaways', focus:false };
 function sqlLessonStop(){ if(sqx.player){ sqx.player.kill(); sqx.player = null; } }
 function sqlRenderLesson(){
-  const C = SQL_CONCEPTS[sq.id], lv = sqLevelOf(C.id), k = SQL_ORDER.indexOf(C.id), box = $('#sql');
+  const C0 = SQL_CONCEPTS[sq.id], n = SQL_RUN_AT[C0.id];
+  /* the recorded run's bundle comes first, so the lesson is drawn once, with its stage: drawing a loading line that
+     the stage then pushes down moved the caption and controls (layout shift 0.26 on a phone, B12) */
+  if(n!=null && !window.LR_SQL_LIVE && !store.get('lr.sql.q.' + C0.id) && !lrHas('sql-r' + n))
+    return lrWith('sql-r' + n, ()=>{ if(sq.tab==='learn' && sq.id===C0.id) sqlRenderLesson(); });
+  const C = C0, lv = sqLevelOf(C.id), k = SQL_ORDER.indexOf(C.id), box = $('#sql');
   sqSave(C.id, ()=>{});
   lrMark('sql', C.id);
   box.innerHTML = `<div class="ds-lesson sq-lesson${sqx.focus ? ' focus' : ''}">
@@ -155,7 +160,7 @@ function sqPlayer(host, C){
       const rec = !user && sql===C.sql && canRecord() ? await sqRecorded(C) : null;
       const run = rec || await SQL_SIMS[C.sim].build(C, sql);
       if(!P.alive) return;
-      P.run = run; P.sql = sql; P.i = 0; P.recorded = !!rec; P.badge();
+      P.run = run; P.sql = sql; P.i = 0; P.recorded = !!rec; P.badge(); P.fit();
       if(user){ if(sql===C.sql) store.set('lr.sql.q.' + C.id, ''); else store.set('lr.sql.q.' + C.id, sql); }
       P.code(); P.counters(); P.go(0);
       if(user || (!dsReduce() && !P.started)){ P.started = true; P.start(); }
@@ -165,12 +170,26 @@ function sqPlayer(host, C){
       if(!P.run){ q('.sq-canvas').innerHTML = `<p class="sq-boot bad">${esc(e && e.message || e)}</p>`; if(!user && sql!==C.sql){ store.set('lr.sql.q.' + C.id, ''); P.busy = false; return P.load(C.sql); } }
     } finally { P.busy = false; }
   };
+  /* the stage keeps the height of its tallest step, measured before the first one is drawn, so the caption and the
+     controls under it stay put while the steps play (each step's tables are a different height) */
+  P.fit = ()=>{
+    const cv = q('.sq-canvas'); if(!cv || !P.run || !cv.clientWidth) return;
+    const probe = document.createElement('div');
+    probe.className = cv.className; probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;min-height:0;width:${cv.clientWidth}px`;
+    cv.parentNode.appendChild(probe);
+    let h = 0;
+    P.run.steps.forEach(st=>{ probe.innerHTML = st.view; h = Math.max(h, probe.offsetHeight); });
+    probe.remove();
+    cv.style.minHeight = Math.ceil(h) + 'px'; P.fitW = cv.clientWidth;
+  };
   P.code = ()=>{ q('.sq-code').innerHTML = P.sql.split('\n').map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${sqHl(t) || ' '}</span></div>`).join(''); };
   P.counters = ()=>{ const head = $('#sq-sideh'); if(head) head.textContent = P.run.sideTitle || 'What the database did';
     q('.sq-ctr').innerHTML = P.run.counters.map(([k, t])=> `<div data-ck="${k}"><dt>${esc(t)}</dt><dd class="tnum" data-c="${k}">0</dd></div>`).join(''); };
   P.go = i=>{
     if(!P.alive || !P.run) return;
     const S = P.run.steps; P.i = Math.max(0, Math.min(S.length - 1, i));
+    { const cv = q('.sq-canvas'); if(cv && cv.clientWidth && cv.clientWidth!==P.fitW) P.fit(); }
     const st = S[P.i], prev = S[P.i - 1], last = P.i===S.length - 1;
     dbMorph(q('.sq-canvas'), st.view);
     q('.ds-what').innerHTML = st.note;

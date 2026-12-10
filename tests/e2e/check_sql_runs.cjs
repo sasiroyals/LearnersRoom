@@ -3,7 +3,10 @@
 // 1. Opening a lesson fetches no engine file (assets/vendor/pglite-*), shows the recorded run and says so on the badge.
 // 2. Opening "Your SQL" fetches the engine; typing starts it; Run builds the run live and the badge says so.
 // 3. A lesson whose saved SQL is the learner's own runs live at open.
-// 4. Every recorded run is what the engine builds today: each lesson run live (window.LR_SQL_LIVE) equals its recorded
+// 4. On a phone, with motion on (the steps play by themselves), the stage does not push the caption and controls
+//    around, on a slow phone too: layout shift with no input under 0.1 over the first 10 s (B12 measured 0.26 when the stage arrived late
+//    and again at each step).
+// 5. Every recorded run is what the engine builds today: each lesson run live (window.LR_SQL_LIVE) equals its recorded
 //    run with numbers masked (transaction ids and timings come from the run that made them). RUNS=0 skips this part.
 const { chromium } = require('playwright');
 const { serve, context } = require('./lib/site.cjs');
@@ -46,6 +49,22 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) fai
     ok(await page2.evaluate(() => !sqx.player.recorded && /LIMIT 2/.test(sqx.player.sql)) && engine2.length > 0, "a lesson with the learner's own SQL runs live at open");
     ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
     await ctx.close();
+
+    {
+      const cx = await browser.newContext({ viewport: { width: 412, height: 823 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+      await cx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
+      await cx.addInitScript(() => { window.__cls = []; new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput) window.__cls.push([Math.round(performance.now()), e.value, e.sources.map(x => x.node && (x.node.className || x.node.nodeName)).join(' ')]); })).observe({ type: 'layout-shift', buffered: true }); });
+      // a slow phone: the recorded run's bundle arrives 800 ms after the lesson's code, and the CPU runs 4x slower
+      await cx.route(/\/b\/sql-r\d/, async r => { await new Promise(ok => setTimeout(ok, 800)); return r.fallback(); });
+      const pg = await cx.newPage();
+      const cdp = await cx.newCDPSession(pg); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await pg.goto(site.base + '/#/sql/learn/aggregates');
+      await pg.waitForFunction(() => typeof sqx !== 'undefined' && sqx.player && sqx.player.run, null, { timeout: 60000 });
+      await pg.waitForTimeout(10000);
+      const sh = await pg.evaluate(() => ({ sum: window.__cls.reduce((a, e) => a + e[1], 0), list: window.__cls.slice(0, 6), step: sqx.player.i }));
+      ok(sh.step > 0 && sh.sum < 0.1, `phone, steps playing: layout shift ${sh.sum.toFixed(3)} by step ${sh.step + 1}` + (sh.sum >= 0.1 ? ' ' + JSON.stringify(sh.list) : ''));
+      await cx.close();
+    }
 
     if (process.env.RUNS !== '0') {
       const fs = require('fs'), path = require('path');

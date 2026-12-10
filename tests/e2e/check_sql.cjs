@@ -51,7 +51,8 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   for (const id of expected.filter(x => !only || only.includes(x))) {
     await page.evaluate(i => { location.hash = '#/sql/learn/' + i; }, id);
     const t0 = Date.now();
-    await page.waitForFunction(() => { const c = document.querySelector('#sq-player .lr-steps'); const e = document.querySelector('#sq-player .ds-err'); return (c && +c.dataset.n > 0) || (e && !e.hidden); }, null, { timeout: 60000 }).catch(() => {});
+    // the lesson is drawn once its recorded run's bundle is here (first lesson of a level): wait for this lesson's player
+    await page.waitForFunction(i => { if (typeof sqx === 'undefined' || !sqx.player || sqx.player.C.id !== i) return false; const c = document.querySelector('#sq-player .lr-steps'); const e = document.querySelector('#sq-player .ds-err'); return (c && +c.dataset.n > 0) || (e && !e.hidden); }, id, { timeout: 60000 }).catch(() => {});
     const st = await page.evaluate(() => ({ err: (() => { const e = document.querySelector('#sq-player .ds-err'); return e && !e.hidden ? e.textContent : ''; })(), count: ((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#sq-player .lr-steps'))) }));
     const n = +(st.count.split('/')[1] || 0);
     ok(!st.err && n >= 3, `${id}: ${n} steps from real PostgreSQL (${await page.evaluate(() => sqx.player && sqx.player.recorded ? "recorded run" : "live")}) in ${Date.now() - t0} ms${st.err ? ' — ' + st.err : ''}`);
