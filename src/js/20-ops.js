@@ -17,7 +17,7 @@ export const OPS = {};
 /* chapters whose Operate it runs on their own Run it yourself lab: the guided scenario is in the labs bundle (15y-oplab.js
    OPLAB, loaded when the tab opens), so this list lets the page show the tab before that. tests/test_sd_modes.py keeps
    it equal to OPLAB's keys. */
-export const OP_LABS = new Set(['dns']);
+export const OP_LABS = new Set(['dns', 'client-server', 'inside-a-server', 'networking', 'request-lifecycle', 'transport']);
 export const op = { id:null, L:null, S:null, beat:0, timer:0, R:null, hist:[], held:0, quiz:{}, layoutKey:'' };
 export function opSave(patch){ const s = Object.assign(opSaved(op.id), patch); store.set(opKey(op.id), JSON.stringify(s)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
 export function opStop(){ if(op.timer){ clearInterval(op.timer); op.timer = 0; } if(op.R){ Rig.stop(op.R); op.R = null; } }

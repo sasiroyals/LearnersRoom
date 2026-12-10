@@ -42,8 +42,9 @@ const fails = [], ok = m => console.log('ok   ' + m), fail = (key, m) => { fails
     const w0 = await page.evaluate(() => window.LR_SD.state().k);
     await page.evaluate(() => window.LR_SD.go(1));
     await page.waitForTimeout(150);
-    const w1 = await page.evaluate(() => window.LR_SD.state().k);
-    if (w1 === w0) fail(key + '|watch', `Next did not move the step (${w0})`);
+    // a step may first ask the learner to predict what happens (sd.pending): that counts as Next responding
+    const w1 = await page.evaluate(() => ({ k: window.LR_SD.state().k, asked: sd.pending > 0 && !!document.querySelector('#sd .sd-ask, #sd [data-ans], #sd .sd-q') }));
+    if (w1.k === w0 && !w1.asked) fail(key + '|watch', `Next did not move the step or ask its question (${w0})`);
 
     // 3. Operate it
     if (order.includes('op')) {
