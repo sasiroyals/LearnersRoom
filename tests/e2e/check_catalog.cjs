@@ -39,6 +39,8 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   });
   ok(await page.isVisible('.modes .tab[data-mode="databases"]'), 'Databases tab appears once a track registers');
   const n = await page.evaluate(() => LR_CATALOG.all().length);
+  // Home draws its track list a task after the first paint (renderHome's later queue), so wait for it.
+  await page.waitForSelector('#home-tr-test-fixture', { timeout: 3000 }).catch(() => {});
   ok(await page.isVisible('#home-tr-test-fixture'), 'home track list includes the registered track');
   const head = await page.textContent('#h-tracks-h');
   ok(head.startsWith(['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n - 1]), `home heading counts tracks: "${head}"`);
