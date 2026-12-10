@@ -256,6 +256,7 @@ __export(entry_shell_exports, {
   nqOpenProblem: () => nqOpenProblem,
   nqTryCode: () => nqTryCode,
   opKey: () => opKey,
+  opLabStart: () => opLabStart,
   opSaved: () => opSaved,
   openAuth: () => openAuth,
   openProblem: () => openProblem,
@@ -1033,6 +1034,7 @@ var tryOpen = lrLate("course", "tryOpen");
 var sdOpen = lrLate("sd", "sdOpen");
 var evOpen = lrLate("sd", "evOpen");
 var labStart = lrLate("sdlabs", "labStart");
+var opLabStart = lrLate("sdlabs", "opLabStart");
 var dsOpen = lrLate("dsa", "dsOpen");
 var alOpen = lrLate("dsa", "alOpen");
 var dsGo = lrLate("dsa", "dsGo");
@@ -5317,6 +5319,7 @@ export {
   nqOpenProblem,
   nqTryCode,
   opKey,
+  opLabStart,
   opSaved,
   openAuth,
   openProblem,

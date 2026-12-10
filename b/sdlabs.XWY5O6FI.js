@@ -2,6 +2,7 @@ import {
   AI_GPUS,
   AI_LORA_SLOW,
   AI_MODELS,
+  OPS,
   aiEmbed,
   aiFmt,
   aiGuard,
@@ -10,8 +11,9 @@ import {
   aiRerank,
   aiServe,
   aiVector,
+  opStart,
   sdFmt
-} from "./c.HKPOOLLI.js";
+} from "./c.7HOIRUED.js";
 import "./c.YFEUQ3I2.js";
 import "./c.726DNYLB.js";
 import {
@@ -4922,6 +4924,144 @@ Object.assign(LABS, {
     ]
   }
 });
+
+// src/js/15y-oplab.js
+var OPLAB = {};
+function opLabStart(id) {
+  const sc = OPLAB[id];
+  if (!sc) return;
+  if (!OPS[id]) OPS[id] = opFromLab(sc);
+  opStart(id);
+}
+function opFromLab(sc) {
+  const L = LABS[sc.lab];
+  if (!L) throw new Error("Operate it: no lab " + sc.lab);
+  const wrap = (B) => {
+    const o = Object.assign({}, B);
+    if (B.goal) o.goal = (S, R) => B.goal(S, R.M);
+    if (B.need) o.need = (S, R) => B.need(S, R.M);
+    if (B.live) o.live = (S, R) => B.live(S, R.M);
+    if (B.enter) o.enter = (S) => B.enter(S);
+    return o;
+  };
+  const beats = {};
+  for (const k of Object.keys(sc.beats)) beats[k] = wrap(sc.beats[k]);
+  const step = L.dt || 100;
+  return {
+    lab: sc.lab,
+    scene: sc.scene,
+    model: [L.note || "The numbers come from the same model as this chapter's Run it yourself lab."],
+    init() {
+      const S = L.init();
+      if (sc.start) sc.start(S);
+      return S;
+    },
+    solve(S) {
+      const M = L.model(S);
+      return { M, nums: L.nums(S, M), say: sdFmt(L.say(S, M)), series: sc.chart ? sc.chart.of(S, M) : 0 };
+    },
+    paint(S, R, el) {
+      el.innerHTML = L.view(S, R.M);
+    },
+    ctl(el, S, redraw, update) {
+      el.classList.add("lab-ctl");
+      el.innerHTML = L.controls(S);
+      el.querySelectorAll("[data-lab]").forEach((b) => b.onclick = () => {
+        S[b.dataset.lab] = JSON.parse(b.dataset.v);
+        if (L.changed) L.changed(S, b.dataset.lab);
+        redraw();
+      });
+      el.querySelectorAll("[data-lab-act]").forEach((b) => b.onclick = () => {
+        L.act[b.dataset.labAct](S);
+        redraw();
+      });
+      el.querySelectorAll("[data-lab-range]").forEach((r) => r.oninput = () => {
+        S[r.dataset.labRange] = +r.value;
+        const o = el.querySelector(`[data-lab-out="${r.dataset.labRange}"]`);
+        if (o) o.textContent = L.fmt[r.dataset.labRange](+r.value);
+        update();
+      });
+    },
+    /* the Operate clock ticks every 250 ms; a lab that moves on its own advances in its own steps */
+    tick: L.tick ? (S, dt) => {
+      S._acc = (S._acc || 0) + dt * 1e3;
+      while (S._acc >= step) {
+        L.tick(S);
+        S._acc -= step;
+      }
+    } : null,
+    chart: sc.chart || null,
+    beats
+  };
+}
+
+// src/js/15z-ops-found.js
+OPLAB.dns = {
+  lab: "dns",
+  scene: "Saturday: moving shop.example.com to a new data centre",
+  start(S) {
+    S.ttl = 86400;
+  },
+  beats: {
+    problem: { h: "The lease ends at 18:00", body: [
+      "The shop's old data centre closes on Saturday at 18:00. The plan on the wall says: point **shop.example.com** at the new server at 09:00, switch the old one off at 10:00.",
+      "Nobody has looked at the DNS record in years. Its TTL is **1 day**. Before anyone flips a switch, find out what that TTL does to the plan."
+    ] },
+    observe: {
+      h: "Change the record and watch",
+      body: [
+        "Press **Change the record now** with the TTL as it is. Watch the dots: each one is a group of users, and the clock shows time since the change."
+      ],
+      goalText: "Start the move with the 1-day TTL and see most users still sent to the old server.",
+      goal: (S, M) => S.phase === "moving" && S.ttl === 86400 && M.old > 0.5,
+      won: "Resolvers cached the old address for a day, so the change reaches them only as their copies expire."
+    },
+    experiment: {
+      h: "Try a shorter TTL",
+      body: [
+        "Pick a **5 minute** TTL and run the move again. Compare how long it takes until every user is on the new server.",
+        "Notice the cost on the numbers: with a short TTL more lookups miss the cache, so the average lookup and the queries to our DNS go up."
+      ],
+      goalText: "Finish a whole move with a TTL of 5 minutes or less.",
+      goal: (S) => S.phase === "done" && S.ttl <= 300,
+      won: "Everyone followed within one TTL."
+    },
+    concept: {
+      h: "TTL: how long others may trust the answer",
+      body: [
+        "A TTL tells every resolver how long it may reuse the answer without asking again. A change only reaches a user once their cached copy expires."
+      ],
+      list: ["A change takes up to **one TTL** to reach everyone.", "Lowering the TTL only helps once the **old** TTL has run out, so lower it a day ahead.", "Keep the old server answering for **one full TTL** after the change.", "Raise the TTL again afterwards: long TTLs make lookups fast and cheap."]
+    },
+    why: {
+      h: "Why the old server must stay up",
+      body: [
+        "Until a resolver's copy expires it keeps sending users to the old address. Switching that server off early turns those users' requests into errors, not into visits to the new server."
+      ],
+      live: (S, M) => `<p>Right now: TTL <b>${S.ttl >= 3600 ? Math.round(S.ttl / 3600) + " h" : Math.round(S.ttl / 60) + " min"}</b>, <b>${Math.round(M.old * 100)}%</b> of users still on the old address, average lookup <b>${M.avg.toFixed(1)} ms</b>.</p>`
+    },
+    challenge: {
+      h: "Run Saturday safely",
+      body: [
+        "Do the real move: a TTL of **10 minutes or less**, change the record, wait until everyone has followed, then switch the old server off. Not one request may fail."
+      ],
+      goalText: "Finish the move, switch the old server off, zero failed requests, TTL at most 10 minutes.",
+      goal: (S) => S.phase === "done" && !S.oldOn && S.failed === 0 && S.ttl <= 600,
+      won: "Moved with no errors."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "The record's TTL is 1 day. You lower it to 5 minutes at 09:00 and change the address at 09:05. When can you be sure everyone follows?", o: ["By 09:10", "Only after the old 1-day copies expire, around 09:00 the next day", "Immediately"], a: 1 },
+      { q: "Why not keep a 30 second TTL forever?", o: ["Browsers ignore short TTLs", "Most lookups miss the cache: slower for users and more load on our DNS", "It breaks HTTPS"], a: 1 },
+      { q: "When is it safe to switch the old server off?", o: ["Right after changing the record", "One full TTL after the change", "When the new server is warm"], a: 1 }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Plan DNS moves around the TTL: lower it a full TTL ahead, change, wait a TTL, then switch off and raise it again."],
+      say: "Before a planned move I lower the TTL at least one old TTL ahead, change the record, keep the old server up for one TTL, and raise the TTL again afterwards."
+    }
+  },
+  via: { observe: [["act", "move"]], experiment: [["seg", "ttl", 300], ["act", "move"], ["wait", 8e3]], challenge: [["seg", "ttl", 300], ["act", "move"], ["wait", 8e3], ["act", "off"]] }
+};
 export {
   AI_AG,
   AI_AG_PAY,
@@ -4961,6 +5101,7 @@ export {
   LAB_SLOTS,
   LAB_SLOW,
   MONTH_MIN,
+  OPLAB,
   aiAgent,
   aiBatch,
   aiChunk,
@@ -5029,6 +5170,8 @@ export {
   labStart,
   labStop,
   labTiles,
+  opFromLab,
+  opLabStart,
   pbInt,
   pbMsg,
   pbStr,

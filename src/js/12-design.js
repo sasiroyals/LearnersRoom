@@ -7,7 +7,7 @@ import { $, RM, esc, lrEmit, lrMark, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
 import { lrHas, lrMaybe, lrMod, lrWith } from './00c-loader.js';
 import { mode, setMode } from './00d-modes.js';
-import { drStart, labStart, lmOpen, mlOpen, nqOpen, sqOpen } from './00f-late.js';
+import { drStart, labStart, lmOpen, mlOpen, nqOpen, opLabStart, sqOpen } from './00f-late.js';
 import { SD_KIND, SD_RIG } from './12-parts.js';
 import { ar, arDraw, arOpen, arReset, arSeq, arShow, arStop } from './12a-arch.js';
 import { sdDrawerHtml, sdTopics, sdUI, sdWireFocus } from './12b-focus.js';
@@ -17,7 +17,7 @@ import { chCtaBind, chLessonCta } from './12y-sd-build-cta.js';
 import { sdNextDeck } from './12z-sd-start.js';
 import { plStart, plStop } from './13-play.js';
 import { RIG_GLYPH, RIG_KINDS } from './17-rig.js';
-import { OPS, opStart, opStop } from './20-ops.js';
+import { OPS, OP_LABS, opStart, opStop } from './20-ops.js';
 import { SD_GLOSSARY } from './gen/design.SD_GLOSSARY.js';
 import { SD_CATALOG } from './gen/design.SD_CATALOG.js';
 import { SD_PROBLEMS } from './gen/design.SD_PROBLEMS.js';
@@ -259,14 +259,14 @@ export function sdOpenNow(id, sim=0, cat){
   sd.deck = sdDeckOf(id);
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
   sd.view = 'prob'; sd.id = id; sd.sim = sim; arReset(); sdTopics(false);
-  if(typeof OPS!=='undefined' && OPS[id]) sd.mode = 'op'; else if(sd.mode==='op') sd.mode = 'watch'; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
+  sd.mode = 'watch'; sd.k = 0;   /* every lesson opens on Watch it step by step: understand it, then Operate it, then Run it yourself (owner, 10 Dec) */ sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
   store.set('lr.sd.last', id); lrMark('sd', id);
   if(mode!=='design'){ sdNextDeck(sd.deck); setMode('design'); } else renderDesign();   /* opening one from anywhere shows the page */
   const s = $('#sd'); if(s) s.scrollTop = 0;
 }
 
 export function sdRenderProb(){
-  const P = sdProb(), root = $('#sd'), hasOp = typeof OPS!=='undefined' && !!OPS[sd.id];
+  const P = sdProb(), root = $('#sd'), hasOp = typeof OPS!=='undefined' && (!!OPS[sd.id] || OP_LABS.has(sd.id));
   if(sd.mode==='op' && !hasOp) sd.mode = 'watch';
   root.className = 'sd view-prob' + (sd.mode==='op' ? ' sd-opmode' : '');
   const isC = sdIsC(), ready = sdCatalog().filter(c=>sdStore()[c.id]);
@@ -291,7 +291,7 @@ export function sdRenderProb(){
   ${sdDrawerHtml(ri, ready, isC)}
   <section class="sd-sim" aria-label="Simulation">
     <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><p class="sd-meta">${facts}</p><p class="sd-sum">${sdFmt(P.summary)}</p></div>
-    ${P.play || P.lab || hasOp ? `<div class="sd-mode" role="tablist" aria-label="Mode">${hasOp ? `<button role="tab" data-mode="op" aria-selected="${sd.mode==='op'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Operate it</button>` : ''}<button role="tab" data-mode="watch" aria-selected="${sd.mode==='watch'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
+    ${P.play || P.lab || hasOp ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode==='watch'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button>${hasOp ? `<button role="tab" data-mode="op" aria-selected="${sd.mode==='op'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Operate it</button>` : ''}<button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
     ${P.play && P.lab ? `<div class="seg-tabs sd-run" role="tablist" aria-label="Run it yourself" ${sd.mode==='play' ? '' : 'hidden'}><button role="tab" data-run="live" aria-selected="${sd.run!=='lab'}"><span class="sd-live-dot" aria-hidden="true"></span>Live traffic</button><button role="tab" data-run="lab" aria-selected="${sd.run==='lab'}">Experiment</button></div>` : ''}
     <div id="sd-playground" class="sd-playground" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? '' : 'hidden'}></div>
     <div class="sd-watch-wrap" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? 'hidden' : ''}>
@@ -328,7 +328,7 @@ export function sdRenderProb(){
   });
   root.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=>{ sd.mode = b.dataset.mode; sdStop(); sdRenderProb(); });
   sdGo(sd.k, false);
-  if(sd.mode==='op') opStart(sd.id);
+  if(sd.mode==='op'){ if(OPS[sd.id]) opStart(sd.id); else opLabStart(sd.id); }
   else if(sd.mode==='play'){ if(P.lab && (!P.play || sd.run==='lab')) labStart(P.lab); else if(P.play) plStart(); }
   root.querySelectorAll('[data-run]').forEach(b=> b.onclick = ()=>{ sd.run = b.dataset.run; sdStop(); sdRenderProb(); });
   sdRenderWalk();

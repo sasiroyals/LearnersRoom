@@ -13,6 +13,7 @@ export const tryOpen = lrLate('course', 'tryOpen');
 export const sdOpen = lrLate('sd', 'sdOpen');
 export const evOpen = lrLate('sd', 'evOpen');
 export const labStart = lrLate('sdlabs', 'labStart');
+export const opLabStart = lrLate('sdlabs', 'opLabStart');
 export const dsOpen = lrLate('dsa', 'dsOpen');
 export const alOpen = lrLate('dsa', 'alOpen');
 export const dsGo = lrLate('dsa', 'dsGo');

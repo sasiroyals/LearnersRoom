@@ -14,6 +14,10 @@ import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
 
 export const OP_BEATS = [['problem','The problem'],['observe','Observe'],['experiment','Experiment'],['concept','The concept'],['why','Why it works'],['challenge','Challenge'],['test','Test yourself'],['takeaway','Takeaway']];
 export const OPS = {};
+/* chapters whose Operate it runs on their own Run it yourself lab: the guided scenario is in the labs bundle (15y-oplab.js
+   OPLAB, loaded when the tab opens), so this list lets the page show the tab before that. tests/test_sd_modes.py keeps
+   it equal to OPLAB's keys. */
+export const OP_LABS = new Set(['dns']);
 export const op = { id:null, L:null, S:null, beat:0, timer:0, R:null, hist:[], held:0, quiz:{}, layoutKey:'' };
 export function opSave(patch){ const s = Object.assign(opSaved(op.id), patch); store.set(opKey(op.id), JSON.stringify(s)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
 export function opStop(){ if(op.timer){ clearInterval(op.timer); op.timer = 0; } if(op.R){ Rig.stop(op.R); op.R = null; } }
@@ -38,7 +42,7 @@ export function opStart(id){
     <div class="op-main">
       <div class="op-card" id="op-card">
         <div class="op-card-h"><span class="op-card-t"><span class="live" aria-hidden="true"></span>${esc(L.scene)}</span><span class="op-clock" id="op-clock"></span></div>
-        <div class="op-rig" id="op-rig"></div>
+        ${L.paint ? `<div class="lab lab-k-${esc(L.lab)} op-lab"><div class="lab-board"><div class="lab-main" id="op-rig"></div></div></div>` : '<div class="op-rig" id="op-rig"></div>'}
         <div class="op-ctl" id="op-ctl"></div>
         <dl class="op-nums" id="op-nums"></dl>
         <div class="op-extra" id="op-extra"></div>
@@ -56,6 +60,7 @@ export function opStart(id){
 }
 /* the layout can change (servers added, shards added), so the rig is rebuilt when its shape changes */
 export function opDraw(){
+  if(op.L.paint) return;   /* a chapter whose Operate it runs on its own lab draws the lab's picture (15y-oplab.js) */
   const lay = op.L.layout(op.S), key = lay.nodes.map(n=>n.id+':'+n.x+':'+n.y+':'+Math.min(3,n.n||1)).join('|');
   if(op.R && key===op.layoutKey){ op.R.o.nodes = lay.nodes; op.R.o.edges = lay.edges; return; }
   op.layoutKey = key;
@@ -66,6 +71,7 @@ export function opDraw(){
 export function opUnlocked(k){ const i = OP_BEATS.findIndex(b=>b[0]===k); const sv = opSaved(op.id); return op.beat >= i || (sv.done && true); }
 export function opControls(){
   const L = op.L, S = op.S, el = $('#op-ctl'); if(!el) return;
+  if(L.ctl) return L.ctl(el, S, ()=>{ opControls(); opUpdate(); }, ()=> opUpdate());
   const vis = L.controls.filter(c=> opUnlocked(c.at || 'problem'));
   el.innerHTML = vis.map(c=>{
     if(c.type==='range'){ const v = c.get ? c.get(S) : S[c.key];
@@ -87,7 +93,8 @@ export function opControls(){
 export function opTick(){
   if(!document.getElementById('op')) return opStop();
   if(document.hidden) return;
-  const S = op.S; S.t = (S.t||0) + .25;
+  const S = op.S;
+  if(!op.L.paint) S.t = (S.t||0) + .25;   /* a lab keeps its own clock in its state (the DNS lab's S.t is time since the change) */
   if(op.L.tick) op.L.tick(S, .25);
   opUpdate(true);
 }
@@ -96,8 +103,8 @@ export function opUpdate(fromTick){
   opDraw();
   const M = L.solve(S);
   op.M = M;
-  Rig.paint(op.R, M.rig);
-  $('#op-clock').textContent = 't = ' + Math.floor(S.t||0) + ' s';
+  if(L.paint) L.paint(S, M, $('#op-rig')); else Rig.paint(op.R, M.rig);
+  $('#op-clock').textContent = L.paint ? '' : 't = ' + Math.floor(S.t||0) + ' s';
   $('#op-nums').innerHTML = M.nums.map(([t,v,c])=>`<div class="${c||''}"><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join('');
   if(fromTick){ op.hist.push(M.series); if(op.hist.length > 160) op.hist.shift(); }
   $('#op-extra').innerHTML = (M.extra || '') + opChart(L.chart, op.hist);

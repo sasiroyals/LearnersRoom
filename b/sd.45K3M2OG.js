@@ -41,6 +41,7 @@ import {
   OP_DB_MODEL,
   OP_DB_NUMS,
   OP_K,
+  OP_LABS,
   OP_ZIPF,
   PL_CAP,
   PL_COST,
@@ -302,7 +303,7 @@ import {
   sdWireFocus,
   sdWords,
   sdWrap
-} from "./c.HKPOOLLI.js";
+} from "./c.7HOIRUED.js";
 import {
   SD_CONCEPTS
 } from "./c.YFEUQ3I2.js";
@@ -353,6 +354,7 @@ export {
   OP_DB_MODEL,
   OP_DB_NUMS,
   OP_K,
+  OP_LABS,
   OP_ZIPF,
   PL_CAP,
   PL_COST,
