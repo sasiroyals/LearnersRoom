@@ -1665,7 +1665,21 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "rate-limiter",
   "ride-hailing",
   "ticket-booking",
-  "top-k"
+  "top-k",
+  "video-streaming",
+  "warehouse-tracking",
+  "web-crawler",
+  "webhooks",
+  "code-assistant",
+  "content-moderation",
+  "doc-indexing",
+  "eval-platform",
+  "finetuned-models",
+  "meeting-transcription",
+  "rag-chat",
+  "rec-feed",
+  "semantic-search",
+  "support-agent"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {

@@ -28,7 +28,7 @@ import {
   sdFit,
   sdFmt,
   sdProb
-} from "./c.ZOPC67FD.js";
+} from "./c.N7ZRNYN5.js";
 import "./c.YFEUQ3I2.js";
 import "./c.726DNYLB.js";
 import {
@@ -6795,6 +6795,850 @@ OPLAB["top-k"] = {
     }
   },
   via: { observe: [["rps", 8e4]], experiment: [["servers", "gw", 3], ["servers", "stream", 2], ["servers", "counter", 4]], challenge: [["rps", 2e5], ["servers", "gw", 6], ["servers", "stream", 4], ["servers", "counter", 10], ["servers", "query", 2]] }
+};
+OPLAB["video-streaming"] = {
+  live: true,
+  scene: "A video site on the night of a world premiere",
+  start(S) {
+    S.rps = 2e4;
+  },
+  beats: {
+    problem: { h: "Two-second segments, millions of players", body: [
+      "A player fetches the next few seconds of video at a time. The CDN serves 98% of those segments from near the viewer; the rest come from video segment storage. A few requests open video pages or start uploads through the video service and the metadata database.",
+      "Tonight a film has its world premiere online. Requests climb from **20,000** to **100,000** a second."
+    ] },
+    observe: {
+      h: "Doors open",
+      body: ["Drag the traffic to **100,000** a second. The video itself is not the problem."],
+      goalText: "100,000 a second and the video service past 100%.",
+      goal: (S, M) => opAt(S, 1e5) && M.util.video > 1,
+      won: "The video service, which only serves pages and upload starts, is at 250%, while the CDN carries almost all the bytes easily."
+    },
+    experiment: {
+      h: "Everyone gets in",
+      body: ["Scale until 100,000 a second has under **1%** errors and a p95 under **100 ms**."],
+      goalText: "100,000 a second, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 1e5) && M.err < 0.01 && M.p95 < 100,
+      won: "Four video servers. The segment storage behind the CDN sees only 2% of segment requests."
+    },
+    concept: {
+      h: "Transcode once, stream in pieces",
+      body: ["Video streaming does its heavy work before anyone watches."],
+      list: [
+        "**Upload and transcode:** an upload is queued; transcoders make several qualities and cut each into short segments.",
+        "**Adaptive bitrate:** a playlist lists the qualities; the player picks a higher or lower one for each segment as the network changes.",
+        "**CDN for segments:** segments never change, so edges cache them; popular titles can be pushed to edges before a premiere.",
+        "**Metadata separately:** titles, views and comments live in the video service and its database."
+      ]
+    },
+    why: {
+      h: "Why a premiere is easy for the CDN",
+      body: ["Everyone watches the same segments at about the same time, so the edge hit rate is very high: one fetch from storage serves thousands of viewers."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second, CDN <b>${S.cache ? "on" : "off"}</b>. Segment storage gets <b>${opN0(M.load.processed || 0)}</b> requests a second (${Math.round((M.util.processed || 0) * 100)}%), video service ${Math.round((M.util.video || 0) * 100)}% on ${S.n.video}.</p>`
+    },
+    challenge: {
+      h: "The credits roll",
+      body: ["As the film ends, viewers flood the comments and the next title: **200,000** a second. Keep errors under **1%** and the p95 under **120 ms** for under **$7,500** a month."],
+      goalText: "200,000 a second, under 1% errors, p95 under 120 ms, under $7,500 a month.",
+      goal: (S, M) => opAt(S, 2e5) && M.err < 0.01 && M.p95 < 120 && M.cost < 7500,
+      won: "Seven video servers and a second metadata node; the CDN contract is still the biggest line on the bill."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why cut video into short segments?", o: ["So players can switch quality between segments and caches can store them", "To save disk space", "Because uploads are short"], a: 0, why: "Segments make adaptive bitrate and edge caching possible." },
+      { q: "The viewer's network slows down. What does the player do?", o: ["Stops", "Asks for the next segments at a lower quality", "Reloads the page"], a: 1, why: "Adaptive bitrate picks the quality per segment." },
+      { q: "Why is a premiere friendly to a CDN?", o: ["Everyone requests the same segments, so hit rates are very high", "Premieres are short", "Premieres are lower quality"], a: 0, why: "Shared popularity means one origin fetch serves many viewers." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Transcode uploads into several qualities of short, immutable segments, stream them through a CDN with adaptive bitrate, and keep the metadata path scaled separately."],
+      say: "Uploads go to object storage and a queue; transcoders produce an HLS or DASH ladder of bitrates cut into a few seconds per segment. Players fetch a manifest and segments from a CDN, switching bitrate per segment. Segments are immutable, so edges cache them, and for big releases we pre-warm edges. Video pages and metadata are a separate, ordinary web service."
+    }
+  },
+  via: { observe: [["rps", 1e5]], experiment: [["servers", "video", 4]], challenge: [["rps", 2e5], ["servers", "video", 7], ["servers", "db", 2]] }
+};
+OPLAB["warehouse-tracking"] = {
+  live: true,
+  scene: "A warehouse network on peak shipping day",
+  start(S) {
+    S.rps = 6e3;
+  },
+  beats: {
+    problem: { h: "Where is every parcel, right now?", body: [
+      "Handheld scanners send a scan every time a parcel moves. Scans go through the scan intake into the scan stream; state builders update each parcel's live state and write the scan history. Floor dashboards and customers ask the tracking API where parcels are.",
+      "It is peak shipping day: scans go from **6,000** to **15,000** a second as every shift starts."
+    ] },
+    observe: {
+      h: "Shift start",
+      body: ["Drag the traffic to **15,000** a second."],
+      goalText: "15,000 a second and the state builders past 100%.",
+      goal: (S, M) => opAt(S, 15e3) && M.util.builder > 1,
+      won: "The state builders are at over 170%: scans pile up in the stream and the dashboards fall behind the floor."
+    },
+    experiment: {
+      h: "Live state again",
+      body: ["Add state builders until 15,000 a second has under **1%** errors and a p95 under **60 ms**."],
+      goalText: "15,000 a second, under 1% errors, p95 under 60 ms.",
+      goal: (S, M) => opAt(S, 15e3) && M.err < 0.01 && M.p95 < 60,
+      won: "Five builders, each owning a set of parcels by partition, so one parcel's scans are applied in order."
+    },
+    concept: {
+      h: "Events in, state out",
+      body: ["Tracking is event sourcing in miniature."],
+      list: [
+        '**Scans are events:** append-only facts ("parcel 123 at dock 4, 10:02").',
+        "**Partition by parcel:** all scans for a parcel go to one partition, so they are applied in order.",
+        "**Live state:** builders fold events into the current state, kept in memory for fast questions.",
+        "**History:** every scan is stored for disputes and analytics; the live state can be rebuilt from it."
+      ]
+    },
+    why: {
+      h: "Why the stream keeps order",
+      body: ['Within a partition the stream keeps events in order, so a parcel is never shown "delivered" before "out for delivery", even with many builders.'],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Scan intake ${Math.round((M.util.intake || 0) * 100)}%, state builders <b>${Math.round((M.util.builder || 0) * 100)}%</b> on ${S.n.builder}, scan history ${Math.round((M.util.history || 0) * 100)}%, tracking API <b>${Math.round((M.util.api || 0) * 100)}%</b> on ${S.n.api}.</p>`
+    },
+    challenge: {
+      h: "Peak-day chaos drill",
+      body: ["Operations runs a chaos drill at 15,000 a second: **kill a server** and keep errors under **1%**. The drill picks a busy service; think about which one has no spare."],
+      goalText: "15,000 a second, a server killed, under 1% errors.",
+      goal: (S, M) => opAt(S, 15e3) && S.killed && M.err < 0.01,
+      won: "The drill hit the tracking API, the one part with a single server: every floor dashboard depends on it."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why partition scans by parcel ID?", o: ["So one parcel's scans are applied in order by one builder", "To make scanners faster", "To use less storage"], a: 0, why: "Ordering is per partition, and parcel is the unit that must stay ordered." },
+      { q: "The live state store is lost. How is it rebuilt?", o: ["It cannot be", "By replaying scan history into fresh state", "From the dashboards"], a: 1, why: "State is derived from events, so replaying them restores it." },
+      { q: "State builders fall behind for a minute. What happens to scans?", o: ["They are dropped", "They wait in the stream and are applied when builders catch up", "Scanners stop"], a: 1, why: "The stream buffers events; only freshness suffers." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Treat scans as events in a stream partitioned by parcel, fold them into live state for fast questions, keep the full history to rebuild from, and give every part a spare."],
+      say: "Scanners publish events to a stream partitioned by parcel ID. Stateless consumers fold them into a current-state store keyed by parcel and append to a history store; ordering per parcel comes from the partition. The tracking API reads the current state. If the state store is lost, I rebuild it by replaying history; if consumers lag, only freshness suffers."
+    }
+  },
+  via: { observe: [["rps", 15e3]], experiment: [["servers", "builder", 5]], challenge: [["servers", "api", 2], ["kill"]] }
+};
+OPLAB["web-crawler"] = {
+  live: true,
+  scene: "A search engine's crawler doubling its reach",
+  start(S) {
+    S.rps = 3e3;
+  },
+  beats: {
+    problem: { h: "Refresh the web every week", body: [
+      "The crawler takes URLs from the frontier, checks DNS and robots.txt, fetches each page (slow: each fetcher handles about **1,000** operations a second), queues it for parsing, stores it, and checks every new link against what it has seen. The slider counts all those operations together.",
+      "The search team wants the whole index refreshed weekly instead of monthly: operations must go from **3,000** to **10,000** a second."
+    ] },
+    observe: {
+      h: "Turn up the crawl",
+      body: ["Drag the traffic to **10,000** a second."],
+      goalText: "10,000 a second and the fetchers past 100%.",
+      goal: (S, M) => opAt(S, 1e4) && M.util.crawler > 1,
+      won: "Fetchers at 175% and parsers at 115%: waiting on other people's websites is the slow part."
+    },
+    experiment: {
+      h: "Crawl at the new pace",
+      body: ["Scale until 10,000 a second has under **1%** errors."],
+      goalText: "10,000 a second with under 1% errors.",
+      goal: (S, M) => opAt(S, 1e4) && M.err < 0.01,
+      won: 'Nine fetchers and six parsers; the URL metadata store still has room for the "seen it?" checks.'
+    },
+    concept: {
+      h: "A polite, deduplicating loop",
+      body: ["A crawler is a loop with three hard parts."],
+      list: [
+        "**Frontier with politeness:** one queue per website, so no site gets more than a few requests a second; robots.txt rules are cached.",
+        "**Seen-URL check:** a fast set (often a Bloom filter in front of a store) stops the crawler fetching the same page again.",
+        "**Content dedupe:** a hash of each page catches the same content under different URLs.",
+        "**Priorities:** important or fast-changing pages are refreshed more often."
+      ]
+    },
+    why: {
+      h: "Why fetchers dominate",
+      body: ["Each fetch waits on a remote server, often hundreds of milliseconds, so a fetcher spends most of its time waiting. You add fetchers (or concurrency per fetcher) to keep the network busy."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} operations a second. Fetchers <b>${Math.round((M.util.crawler || 0) * 100)}%</b> on ${S.n.crawler}, parsers ${Math.round((M.util.parser || 0) * 100)}% on ${S.n.parser}, URL metadata ${Math.round((M.util.seen || 0) * 100)}%. Cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "Daily news crawl",
+      body: ["News sites must be refreshed daily too: **20,000** operations a second. Keep errors under **1%** for under **$5,000** a month."],
+      goalText: "20,000 a second, under 1% errors, under $5,000 a month.",
+      goal: (S, M) => opAt(S, 2e4) && M.err < 0.01 && M.cost < 5e3,
+      won: "About seventeen fetchers and eleven parsers, sized to the load and no more."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why keep one queue per website in the frontier?", o: ["To limit how fast we hit any one site", "To sort URLs alphabetically", "Websites require it"], a: 0, why: "Per-host queues enforce politeness." },
+      { q: "What does a Bloom filter do for a crawler?", o: ["Quickly says a URL was probably seen, so it is not fetched again", "Compresses pages", "Parses HTML"], a: 0, why: "A small, fast set check avoids refetching known URLs." },
+      { q: "Two URLs return the same article. How is that caught?", o: ["A hash of the page content", "The DNS cache", "robots.txt"], a: 0, why: "Content fingerprints detect duplicates under different addresses." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Crawl with a per-site polite frontier, cache DNS and robots rules, deduplicate URLs and content, prioritise what changes, and scale fetchers for waiting, not computing."],
+      say: "The frontier holds per-host queues with politeness delays and priorities. Fetchers resolve DNS from a cache, respect cached robots.txt, fetch with high concurrency and hand pages to a parse queue. Parsers store pages, extract links, and check them against a Bloom filter backed by URL metadata before adding them to the frontier; content hashes catch duplicates."
+    }
+  },
+  via: { observe: [["rps", 1e4]], experiment: [["servers", "crawler", 9], ["servers", "parser", 6]], challenge: [["rps", 2e4], ["servers", "crawler", 17], ["servers", "parser", 11]] }
+};
+OPLAB["webhooks"] = {
+  live: true,
+  scene: "Webhook delivery on a commerce platform's busiest day",
+  start(S) {
+    S.rps = 2e3;
+  },
+  beats: {
+    problem: { h: "Our events, their slow servers", body: [
+      "Every order event goes into the event log; dispatchers send it to each customer endpoint that subscribed. Customer servers are slow and sometimes down, so each dispatcher handles only about **800** deliveries a second, failures go to a retry queue, and every attempt is recorded for the developer dashboard.",
+      "It is the busiest shopping day of the year. Deliveries climb from **2,000** to **6,000** a second."
+    ] },
+    observe: {
+      h: "The orders flood in",
+      body: ["Drag the traffic to **6,000** a second."],
+      goalText: "6,000 a second and the dispatchers past 100%.",
+      goal: (S, M) => opAt(S, 6e3) && M.util.disp > 1,
+      won: "Dispatchers are at about 240%: they spend their time waiting on customers' servers."
+    },
+    experiment: {
+      h: "Deliver everything",
+      body: ["Scale until 6,000 a second has under **1%** errors and a p95 under **250 ms**. The order service that produces the events needs a hand as well."],
+      goalText: "6,000 a second, under 1% errors, p95 under 250 ms.",
+      goal: (S, M) => opAt(S, 6e3) && M.err < 0.01 && M.p95 < 250,
+      won: "Ten dispatchers and a second order server."
+    },
+    concept: {
+      h: "At least once, with backoff",
+      body: ["Webhooks are delivered to systems you do not control."],
+      list: [
+        "**At least once:** a delivery is retried until the endpoint answers 2xx; receivers dedupe by event ID.",
+        "**Exponential backoff:** retries wait longer each time (seconds, minutes, hours) and stop after a day or so.",
+        "**Isolation per endpoint:** one slow or dead endpoint gets its own queue and concurrency limit, so it cannot slow deliveries to everyone else.",
+        "**Signatures:** each request is signed so the receiver knows it came from us."
+      ]
+    },
+    why: {
+      h: "Why one bad endpoint must not block the rest",
+      body: ["If dispatchers wait on a dead endpoint, they are not delivering to healthy ones. Per-endpoint limits and short timeouts keep a single failure local."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Dispatchers <b>${Math.round((M.util.disp || 0) * 100)}%</b> on ${S.n.disp}, retry queue ${opN0(M.load.retry || 0)} a second, delivery attempts store ${Math.round((M.util.attempts || 0) * 100)}%. p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "A partner integrates",
+      body: ["A marketplace partner subscribes to every event: **12,000** deliveries a second. Keep errors under **1%** for under **$4,300** a month."],
+      goalText: "12,000 a second, under 1% errors, under $4,300 a month.",
+      goal: (S, M) => opAt(S, 12e3) && M.err < 0.01 && M.cost < 4300,
+      won: "About eighteen dispatchers and four order servers: waiting on others is what the dispatchers are paid for."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "An endpoint returned 200 but we timed out and retried. What should the receiver do?", o: ["Process it twice", "Ignore the duplicate by event ID", "Return an error"], a: 1, why: "At-least-once delivery means receivers must be idempotent." },
+      { q: "Why use exponential backoff for retries?", o: ["To give a struggling endpoint time to recover without hammering it", "To deliver faster", "Because queues require it"], a: 0, why: "Growing delays reduce load on a failing receiver." },
+      { q: "One customer's endpoint is down for an hour. What protects everyone else?", o: ["Per-endpoint queues and concurrency limits", "A bigger event log", "Fewer dispatchers"], a: 0, why: "Isolation keeps one failure from consuming all dispatchers." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Deliver at least once with signed requests, retry with exponential backoff, isolate each endpoint, record every attempt, and size dispatchers for waiting on other people's servers."],
+      say: "Events are appended to a log; dispatchers fan them out per subscription with signed requests, short timeouts and per-endpoint concurrency limits. Failures go to a retry queue with exponential backoff and a dead-letter after about a day. Every attempt is recorded for the developer dashboard, and receivers dedupe by event ID because delivery is at least once."
+    }
+  },
+  via: { observe: [["rps", 6e3]], experiment: [["servers", "orders", 2], ["servers", "disp", 10]], challenge: [["rps", 12e3], ["servers", "orders", 4], ["servers", "disp", 18]] }
+};
+
+// src/js/15z-live-ai.js
+OPLAB["code-assistant"] = {
+  live: true,
+  scene: "A code completion fleet when a big company signs up",
+  start(S) {
+    S.rps = 1e3;
+  },
+  beats: {
+    problem: { h: "A suggestion on every keystroke pause", body: [
+      "The editor plugin asks for a completion whenever a developer pauses. Completions run on a **1B** model on H100s, in batches, reusing most of each prompt from the previous request; a small share of traffic is chat on an **8B** model, which is far more expensive per request.",
+      "A company with 30,000 developers signs up on Monday. Requests go from **1,000** to **5,000** a second. A completion that arrives after the developer has typed on is worthless."
+    ] },
+    observe: {
+      h: "Monday morning",
+      body: ["Drag the traffic to **5,000** a second. Compare the completion servers with the chat model."],
+      goalText: "5,000 a second and the completion servers past 100%.",
+      goal: (S, M) => opAt(S, 5e3) && M.util.gpu > 1,
+      won: "Completion servers at 155%, and the chat model at over 200% although it is only 3% of requests: an 8B answer costs about 20 times a 1B completion."
+    },
+    experiment: {
+      h: "Fast suggestions again",
+      body: ["Scale both GPU pools until 5,000 a second has under **1%** errors and a p95 under **700 ms**."],
+      goalText: "5,000 a second, under 1% errors, p95 under 700 ms.",
+      goal: (S, M) => opAt(S, 5e3) && M.err < 0.01 && M.p95 < 700,
+      won: "About 16 completion servers and 11 chat copies: the 3% of chat costs nearly as much as all the completions."
+    },
+    concept: {
+      h: "Small, fast and mostly cached",
+      body: ["Code completion is shaped by latency."],
+      list: [
+        "**Small model:** a 1B model answers in a few milliseconds per token; a bigger one would arrive after the developer moved on.",
+        "**Prefix reuse:** most of the prompt (the file around the cursor) is the same as the last request, so its KV cache is reused and only new tokens are processed.",
+        "**Cancel on keystroke:** a new keystroke cancels the in-flight request, so servers do not finish answers nobody will see.",
+        "**Chat on a bigger model:** rarer, slower, and much more expensive per request."
+      ]
+    },
+    why: {
+      h: "Why the small share costs so much",
+      body: ["Capacity per GPU falls sharply with model size and output length. The chat model writes hundreds of tokens with an 8B model, so each request uses far more GPU time than a 40-token completion."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. Completion servers <b>${S.n.gpu}</b> (${Math.round((M.util.gpu || 0) * 100)}%), chat model <b>${S.n.big}</b> copies (${Math.round((M.util.big || 0) * 100)}%). p95 ${opLiveMs(M.p95)}, cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "Company-wide rollout",
+      body: ["The rollout reaches every team: **10,000** a second. Keep errors under **1%** and the p95 under **800 ms** for under **$260,000** a month."],
+      goalText: "10,000 a second, under 1% errors, p95 under 800 ms, under $260,000 a month.",
+      goal: (S, M) => opAt(S, 1e4) && M.err < 0.01 && M.p95 < 800 && M.cost < 26e4,
+      won: "About 30 completion servers and 21 chat copies. Routing simple chat questions to the small model would be the next saving."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why use a small model for completions?", o: ["A suggestion must arrive before the developer types on", "Small models are more accurate", "Large models cannot complete code"], a: 0, why: "Latency decides whether a completion is useful at all." },
+      { q: "What does prefix reuse save?", o: ["Reprocessing the unchanged part of the prompt", "Network bandwidth only", "Disk space"], a: 0, why: "The KV cache of the shared prefix is kept, so only new tokens are computed." },
+      { q: "Why cancel requests on a new keystroke?", o: ["So servers stop working on answers nobody will see", "To save the user's battery", "Because the gateway requires it"], a: 0, why: "Cancelled work frees GPU time for the request that matters." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Serve completions with a small model, reuse prompt prefixes, cancel stale requests, keep chat on a separate pool, and watch the expensive small share."],
+      say: "Completions use a small model with batching and prefix caching keyed by the file context, behind a gateway that cancels in-flight requests on new keystrokes and debounces. Chat runs on a separate larger-model pool. I size each pool from per-server throughput at our prompt and output lengths, watch p95 against a tight budget, and look at routing easy chat to the small model to cut cost."
+    }
+  },
+  via: { observe: [["rps", 5e3]], experiment: [["servers", "gpu", 16], ["servers", "big", 11]], challenge: [["rps", 1e4], ["servers", "gpu", 30], ["servers", "big", 21]] }
+};
+OPLAB["content-moderation"] = {
+  live: true,
+  scene: "A moderation pipeline during breaking news",
+  start(S) {
+    S.rps = 600;
+  },
+  beats: {
+    problem: { h: "Every post checked, most in milliseconds", body: [
+      "Every post passes a fast classifier. About 98% are clearly fine and stored at once; 2% are borderline and go through a queue to a policy model (an 8B LLM that reads the post against the rules); a tenth of those go to human reviewers.",
+      "Breaking news: posts jump from **600** to **3,000** a second."
+    ] },
+    observe: {
+      h: "The news breaks",
+      body: ["Drag the traffic to **3,000** a second. Watch the policy model, which sees only 2% of posts."],
+      goalText: "3,000 a second and the policy model past 100%.",
+      goal: (S, M) => opAt(S, 3e3) && M.util.llm > 1,
+      won: "The policy model is at 180% on just 2% of posts, and the classifier at 130%: an LLM on every post would be impossible."
+    },
+    experiment: {
+      h: "Check everything",
+      body: ["Scale until 3,000 a second has under **1%** errors."],
+      goalText: "3,000 a second with under 1% errors.",
+      goal: (S, M) => opAt(S, 3e3) && M.err < 0.01,
+      won: "Two classifiers, three policy-model GPUs and a second posting server: the cheap filter keeps the expensive model small."
+    },
+    concept: {
+      h: "A cascade of checks",
+      body: ["Moderation is a cascade: cheap checks first, expensive ones only when needed."],
+      list: [
+        "**Fast classifier:** small and cheap, on every post; decides the clear cases either way.",
+        "**Policy model:** an LLM with the written rules, only for borderline posts; slower, explains its decision.",
+        "**Humans:** a review queue for the hardest cases and appeals; their decisions become training data.",
+        '**Thresholds:** where "borderline" starts sets the cost and the error rate together.'
+      ]
+    },
+    why: {
+      h: "Why the threshold is a cost dial",
+      body: ["If 4% instead of 2% were borderline, the policy model would need twice the GPUs. Tuning the classifier's thresholds is a capacity decision as much as a quality one."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} posts a second. Classifier ${Math.round((M.util.cls || 0) * 100)}% on ${S.n.cls}, policy model <b>${opN0(M.load.llm || 0)}</b> posts a second on <b>${S.n.llm}</b> GPU${S.n.llm === 1 ? "" : "s"} (${Math.round((M.util.llm || 0) * 100)}%), review tool ${opN0(M.load.review || 0)} a second. Cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "The election",
+      body: ["On election night posts reach **6,000** a second. Keep errors under **1%** for under **$30,000** a month."],
+      goalText: "6,000 a second, under 1% errors, under $30,000 a month.",
+      goal: (S, M) => opAt(S, 6e3) && M.err < 0.01 && M.cost < 3e4,
+      won: "Four classifiers and five policy GPUs: the cascade keeps the bill proportional to the hard cases."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why not send every post to the LLM?", o: ["It would need about fifty times the GPUs", "LLMs cannot read posts", "The classifier is more accurate"], a: 0, why: "The cascade sends only the borderline 2% to the expensive model." },
+      { q: "You lower the threshold so 4% of posts are borderline. What happens?", o: ["The policy model needs about twice the GPUs", "Nothing", "The classifier gets faster"], a: 0, why: "Its load is proportional to the borderline share." },
+      { q: "What happens to human reviewers' decisions?", o: ["They are used to improve the models", "They are discarded", "They replace the rules"], a: 0, why: "Reviewed cases are the best training and evaluation data." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Moderate with a cascade: a cheap classifier on everything, an LLM on the borderline, humans on the hardest, and thresholds set with both quality and capacity in mind."],
+      say: "A lightweight classifier scores every post inline and auto-decides the confident cases. Borderline posts go through a queue to an LLM prompted with the policy, which decides or escalates to human review; reviewer decisions feed back into training and evaluation. The borderline threshold is tuned for precision, recall and GPU cost together."
+    }
+  },
+  via: { observe: [["rps", 3e3]], experiment: [["servers", "api", 2], ["servers", "cls", 2], ["servers", "llm", 3]], challenge: [["rps", 6e3], ["servers", "api", 3], ["servers", "cls", 4], ["servers", "db", 2], ["servers", "llm", 5]] }
+};
+OPLAB["doc-indexing"] = {
+  live: true,
+  scene: "Enterprise search over two billion chunks",
+  start(S) {
+    S.rps = 2e3;
+  },
+  beats: {
+    problem: { h: "A new customer with a lot of documents", body: [
+      "Each search embeds the query, searches one copy of the 26-shard vector index (about 2 billion chunks), then fetches the chunks' text and access rules from chunk metadata. In the background, a change feed keeps the index fresh.",
+      "A large customer goes live: searches jump from **2,000** to **20,000** a second."
+    ] },
+    observe: {
+      h: "Go-live",
+      body: ["Drag the traffic to **20,000** a second."],
+      goalText: "20,000 a second and the vector index past 100%.",
+      goal: (S, M) => opAt(S, 2e4) && M.util.vec > 1,
+      won: "Every part is over, the search API worst at nearly 700%. The vector index, at 113%, is the one that is expensive to grow."
+    },
+    experiment: {
+      h: "Search for everyone",
+      body: ["Scale until 20,000 a second has under **1%** errors and a p95 under **150 ms**. A vector index server here is a whole copy of all 26 shards."],
+      goalText: "20,000 a second, under 1% errors, p95 under 150 ms.",
+      goal: (S, M) => opAt(S, 2e4) && M.err < 0.01 && M.p95 < 150,
+      won: "Two index copies (52 machines), two encoders, nine API servers and seven metadata nodes."
+    },
+    concept: {
+      h: "Shards for size, copies for traffic",
+      body: ["A billion-scale vector index grows in two directions, like a text search index."],
+      list: [
+        "**Shards:** 2 billion 384-dimension vectors do not fit on one machine, so the index is split; a query asks every shard and merges.",
+        "**Copies:** each full copy of all shards serves a share of the queries.",
+        "**Compression:** 8-bit vectors cut memory four times, at a small cost in recall.",
+        "**Access rules at query time:** results are filtered by what this user may see, so the metadata lookup is on every search."
+      ]
+    },
+    why: {
+      h: "Why the index is the expensive part",
+      body: ["A copy is 26 machines with the vectors in memory. Adding query capacity means adding a whole copy, so the index decides the bill."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} searches a second. Vector index <b>${S.n.vec}</b> cop${S.n.vec === 1 ? "y" : "ies"} (${Math.round((M.util.vec || 0) * 100)}%), embedding fleet ${Math.round((M.util.embed || 0) * 100)}% on ${S.n.embed}, metadata ${Math.round((M.util.meta || 0) * 100)}% on ${S.n.meta}. Cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "A second large customer",
+      body: ["Another customer joins: **40,000** searches a second. Keep errors under **1%** for under **$40,000** a month."],
+      goalText: "40,000 a second, under 1% errors, under $40,000 a month.",
+      goal: (S, M) => opAt(S, 4e4) && M.err < 0.01 && M.cost < 4e4,
+      won: "Three index copies and the rest sized to their share: index copies are most of the bill."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Searches double. What do you add to the vector index?", o: ["Another full copy of the shards", "More shards", "Bigger vectors"], a: 0, why: "Copies add query capacity; shards hold more vectors." },
+      { q: "Why store 8-bit vectors?", o: ["Four times less memory for a small recall cost", "They are more accurate", "Embeddings require it"], a: 0, why: "Quantization shrinks memory, which is the index's main cost." },
+      { q: "Why look up access rules on every search?", o: ["So users only see chunks they are allowed to", "To rank results", "To refresh the index"], a: 0, why: "Permission filtering happens at query time." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Shard the vector index for size, add copies for traffic, compress vectors to cut memory, and filter by access rules at query time."],
+      say: "Documents are chunked and embedded by a pipeline fed from a change stream. The index is an ANN index sharded across machines, with 8-bit quantization, and replicated for QPS. A query is embedded, fanned out to all shards of one replica, merged, then filtered by ACLs from chunk metadata. I size replicas from per-copy QPS, and memory from vector count times bytes per vector."
+    }
+  },
+  via: { observe: [["rps", 2e4]], experiment: [["servers", "api", 9], ["servers", "embed", 2], ["servers", "vec", 2], ["servers", "meta", 7]], challenge: [["rps", 4e4], ["servers", "api", 16], ["servers", "embed", 4], ["servers", "vec", 3], ["servers", "meta", 12]] }
+};
+OPLAB["eval-platform"] = {
+  live: true,
+  scene: "The nightly evaluation sweep before a release",
+  start(S) {
+    S.rps = 100;
+    S.n.cand = 3;
+    S.n.judge = 3;
+  },
+  beats: {
+    problem: { h: "Five candidates, one night", body: [
+      "Every night the eval service runs each candidate model on its test sets: half the model calls are candidates answering, half are a grader model scoring the answers. Results feed the release gate, which decides whether a candidate may take a share of customer traffic.",
+      "Tonight five teams want their candidates checked before Friday's release. The sweep must run at **300** model calls a second instead of **100** to finish by morning."
+    ] },
+    observe: {
+      h: "Start the big sweep",
+      body: ["Drag the traffic to **300** a second."],
+      goalText: "300 a second and the graders past 100%.",
+      goal: (S, M) => opAt(S, 300) && M.util.judge > 1,
+      won: "Graders at about 240%: grading an answer with a large model costs more than producing it."
+    },
+    experiment: {
+      h: "Finish by morning",
+      body: ["Add candidate and grader GPUs until 300 a second has under **1%** errors."],
+      goalText: "300 a second with under 1% errors.",
+      goal: (S, M) => opAt(S, 300) && M.err < 0.01,
+      won: "Eight candidate GPUs and nine graders: about $86,000 a month if they ran all the time, which is why sweeps run on spare night capacity."
+    },
+    concept: {
+      h: "Evaluate before you release",
+      body: ['An evaluation platform turns "is the new model better?" into numbers.'],
+      list: [
+        "**Frozen test sets:** fixed questions with expected answers or rubrics, never used for training.",
+        "**Graders:** exact checks where possible, a strong model with a rubric where not; graders are checked against human ratings.",
+        "**Release gate:** a candidate must beat the current model on quality and not regress on safety, cost or latency.",
+        "**Canary:** after the gate, a small share of real traffic, watched before a full rollout."
+      ]
+    },
+    why: {
+      h: "Why grading is the bottleneck",
+      body: ["A grader reads the question, the answer and the rubric, then writes a judgement: longer prompts than the candidate, on a bigger model."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} model calls a second. Candidates <b>${S.n.cand}</b> GPUs (${Math.round((M.util.cand || 0) * 100)}%), graders <b>${S.n.judge}</b> (${Math.round((M.util.judge || 0) * 100)}%). Cost if always on <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "Release week",
+      body: ["In release week the sweep runs at **500** a second. Keep errors under **1%** for under **$135,000** a month."],
+      goalText: "500 a second, under 1% errors, under $135,000 a month.",
+      goal: (S, M) => opAt(S, 500) && M.err < 0.01 && M.cost < 135e3,
+      won: "Twelve candidate GPUs and fourteen graders. Caching grades for unchanged answers would cut the grader bill the most."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why must test sets never be used for training?", o: ["A model trained on them would score well without being better", "They are too small", "Graders cannot read them"], a: 0, why: "Leaked test data inflates scores and hides regressions." },
+      { q: "How do you trust an LLM grader?", o: ["Check its scores against human ratings on a sample", "Use the biggest model", "Grade twice"], a: 0, why: "Agreement with human judgement is what makes a grader usable." },
+      { q: "A candidate passes the gate. What next?", o: ["Full rollout at once", "A canary on a small share of real traffic", "Retrain it"], a: 1, why: "Real traffic can reveal what test sets missed." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Gate releases on frozen test sets graded by checked graders, run sweeps on spare capacity, and confirm with a canary before full rollout."],
+      say: "Each candidate runs against versioned, frozen eval sets; answers are scored by deterministic checks or an LLM judge calibrated against human labels. Results go to a release gate that compares quality, safety, latency and cost with the production model, then a canary on a small traffic split. Sweeps are batch jobs scheduled on idle GPU capacity, and grader results are cached for unchanged answers."
+    }
+  },
+  via: { observe: [["rps", 300]], experiment: [["servers", "cand", 8], ["servers", "judge", 9]], challenge: [["rps", 500], ["servers", "cand", 12], ["servers", "judge", 14]] }
+};
+OPLAB["finetuned-models"] = {
+  live: true,
+  scene: "Five hundred fine-tuned models on shared GPUs",
+  start(S) {
+    S.rps = 100;
+  },
+  beats: {
+    problem: { h: "Every customer wants their own model", body: [
+      "Five hundred customers each have a small fine-tuned adapter on top of one 8B base model. Each shared GPU server holds the base model and 200 hot adapters, and mixes requests for different adapters in one batch (at about 10% cost). Fine-tune jobs go through a training queue and an evaluation gate before an adapter is registered.",
+      "A customer's app goes viral: requests climb from **100** to **250** a second."
+    ] },
+    observe: {
+      h: "The viral app",
+      body: ["Drag the traffic to **250** a second."],
+      goalText: "250 a second and the shared GPU servers past 100%.",
+      goal: (S, M) => opAt(S, 250) && M.util.gpu > 1,
+      won: "The shared servers are at about 165%. Because adapters share servers, one customer's spike is everyone's problem until you add capacity."
+    },
+    experiment: {
+      h: "Room for everyone",
+      body: ["Add shared GPU servers until 250 a second has under **1%** errors and a p95 under **500 ms**."],
+      goalText: "250 a second, under 1% errors, p95 under 500 ms.",
+      goal: (S, M) => opAt(S, 250) && M.err < 0.01 && M.p95 < 500,
+      won: "About thirteen shared servers. Dedicated servers for each of 500 customers would need hundreds."
+    },
+    concept: {
+      h: "One base, many adapters",
+      body: ["Low-rank adapters make per-customer models cheap to serve."],
+      list: [
+        "**Adapter:** a small set of weights (tens of MB) added to the frozen base model.",
+        "**Shared serving:** one server holds the base once and many adapters; a batch can mix adapters.",
+        "**Hot and cold:** popular adapters stay in GPU memory; others load from the adapter store in milliseconds when needed.",
+        "**Fairness:** per-customer limits stop one spike from starving the other 499."
+      ]
+    },
+    why: {
+      h: "Why sharing wins",
+      body: ["Most customers are quiet most of the time. Shared servers serve the sum of their traffic, not the sum of their peaks."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second on <b>${S.n.gpu}</b> shared servers (${Math.round((M.util.gpu || 0) * 100)}%). p95 ${opLiveMs(M.p95)}, cost <b>$${opN0(M.cost)}</b> a month, about $${opN0(M.cost / 500)} per customer.</p>`
+    },
+    challenge: {
+      h: "Two more big customers",
+      body: ["Two more large customers move their traffic over: **400** a second. Keep errors under **1%** and the p95 under **700 ms** for under **$100,000** a month."],
+      goalText: "400 a second, under 1% errors, p95 under 700 ms, under $100,000 a month.",
+      goal: (S, M) => opAt(S, 400) && M.err < 0.01 && M.p95 < 700 && M.cost < 1e5,
+      won: "About nineteen shared servers for 500 customers."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why can one GPU serve many customers' fine-tuned models?", o: ["Each adds only a small adapter to one shared base model", "GPUs have unlimited memory", "Fine-tuning does not change the model"], a: 0, why: "The base is loaded once; adapters are small." },
+      { q: "A quiet customer's adapter is not in GPU memory. What happens on their request?", o: ["It fails", "It is loaded from the adapter store, adding a little latency", "The base model answers instead"], a: 1, why: "Cold adapters are fetched on demand." },
+      { q: "One customer spikes. What protects the others?", o: ["Per-customer rate limits and fair scheduling", "Bigger adapters", "Removing the evaluation gate"], a: 0, why: "Limits keep shared capacity fair." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Serve many fine-tuned models as adapters on a shared base, keep hot adapters resident and load cold ones on demand, gate new adapters with evals, and protect customers from each other with limits."],
+      say: "Customers fine-tune LoRA adapters through a training queue and an eval gate, and adapters are registered and stored centrally. Serving uses shared GPU servers with the base model loaded once and a pool of hot adapters, batching mixed-adapter requests; cold adapters load on demand. Per-tenant rate limits keep it fair, and the fleet is sized for aggregate traffic."
+    }
+  },
+  via: { observe: [["rps", 250]], experiment: [["servers", "gpu", 13]], challenge: [["rps", 400], ["servers", "gpu", 19]] }
+};
+OPLAB["meeting-transcription"] = {
+  live: true,
+  scene: "Live captions on Monday at 9 a.m.",
+  start(S) {
+    S.rps = 5e3;
+  },
+  beats: {
+    problem: { h: "Every meeting starts at nine", body: [
+      "Each captioned meeting sends one second of audio a second through the media gateway to the speech model (each L4 GPU handles about 50 streams) and the transcript store. When a meeting ends, a summary job goes through a queue to an LLM.",
+      "Monday at 9 a.m.: captioned meetings go from **5,000** to **8,000** at once."
+    ] },
+    observe: {
+      h: "9:00 a.m.",
+      body: ["Drag the traffic to **8,000** a second."],
+      goalText: "8,000 a second and the speech model past 100%.",
+      goal: (S, M) => opAt(S, 8e3) && M.util.asr > 1,
+      won: "The speech model is at about 130%: captions stop for one meeting in four."
+    },
+    experiment: {
+      h: "Captions for everyone",
+      body: ["Add speech GPUs (and summary capacity, which is close to its limit) until 8,000 a second has under **1%** errors and a p95 under **5 s**."],
+      goalText: "8,000 a second, under 1% errors, p95 under 5 s.",
+      goal: (S, M) => opAt(S, 8e3) && M.err < 0.01 && M.p95 < 5e3,
+      won: "About 180 speech GPUs and a third summary GPU: streaming speech scales with meetings, summaries with meetings ending."
+    },
+    concept: {
+      h: "Streams now, summaries later",
+      body: ["Two very different AI workloads share this system."],
+      list: [
+        "**Streaming speech:** one long-lived stream per meeting; a GPU holds a fixed number of streams, so capacity is counted in concurrent meetings.",
+        "**Partial and final text:** captions appear as partial words and are corrected when a sentence ends.",
+        "**Summaries as batch:** when a meeting ends, a job is queued; nobody needs it within a second, so the LLM runs at full batches.",
+        "**Storage:** transcripts are written in chunks and kept with the meeting."
+      ]
+    },
+    why: {
+      h: "Why 9 a.m. is predictable",
+      body: ["Meetings start on the hour, so speech capacity can be scaled up at 8:55 instead of reacting at 9:01. Summaries peak on the half hour, as meetings end."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} audio chunks a second. Speech model <b>${S.n.asr}</b> GPUs (${Math.round((M.util.asr || 0) * 100)}%), transcript store ${Math.round((M.util.tstore || 0) * 100)}%, summary model ${Math.round((M.util.llm || 0) * 100)}% on ${S.n.llm}. Cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "Company all-hands",
+      body: ["A company all-hands adds thousands of captioned rooms: **10,000** a second. Keep errors under **1%** and the p95 under **5 s** for under **$150,000** a month. The transcript store reaches its limit too."],
+      goalText: "10,000 a second, under 1% errors, p95 under 5 s, under $150,000 a month.",
+      goal: (S, M) => opAt(S, 1e4) && M.err < 0.01 && M.p95 < 5e3 && M.cost < 15e4,
+      won: "About 225 speech GPUs and a third transcript-store node."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "How is speech capacity counted?", o: ["In concurrent streams per GPU", "In words per day", "In meetings per month"], a: 0, why: "Each live meeting holds a stream for its whole length." },
+      { q: "Why run summaries through a queue?", o: ["They are not urgent, so they can run in efficient batches", "Queues improve accuracy", "The speech model needs them"], a: 0, why: "Batch work tolerates delay and uses GPUs better." },
+      { q: "Meetings start on the hour. What should autoscaling do?", o: ["Scale up a few minutes before", "Wait for errors", "Scale down"], a: 0, why: "A predictable peak is best met ahead of time." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Count streaming speech in concurrent streams, scale it ahead of the hour, store transcripts as they come, and run summaries as queued batch work."],
+      say: "Clients stream audio through a media gateway to GPU speech workers, each holding a fixed number of concurrent streams, returning partial then final captions and appending transcript segments to storage. When a meeting ends, a job goes to a queue and an LLM produces the summary in batches. Speech capacity is pre-scaled before the top of the hour."
+    }
+  },
+  via: { observe: [["rps", 8e3]], experiment: [["servers", "asr", 178], ["servers", "llm", 3]], challenge: [["rps", 1e4], ["servers", "asr", 225], ["servers", "tstore", 3]] }
+};
+OPLAB["rag-chat"] = {
+  live: true,
+  scene: "The company assistant on launch day",
+  start(S) {
+    S.rps = 100;
+  },
+  beats: {
+    problem: { h: "Fifty thousand employees, one launch email", body: [
+      "Each question is embedded, searched in the vector store, reranked (a cross-encoder reads the top candidates against the question) and answered by an 8B model using the best passages. Document changes flow in through a queue.",
+      "The launch email went out and **100** questions a second arrive, ten times the pilot. The generator has three GPUs, the reranker three. Answers are failing."
+    ] },
+    observe: {
+      h: "Is it the LLM?",
+      body: ["Everyone blames the language model. Click the **Generator** and add GPUs until it is under 100% busy, and watch the errors."],
+      goalText: "Generator under 100%, reranker still over it.",
+      goal: (S, M) => opAt(S, 100) && M.util.gpu < 1 && M.util.rerank > 1,
+      won: "The generator is fine now, yet most answers still fail: the reranker is at about 500%."
+    },
+    experiment: {
+      h: "Fix the real bottleneck",
+      body: ["Add reranker servers until 100 a second has under **1%** errors and a p95 under **2 s**."],
+      goalText: "100 a second, under 1% errors, p95 under 2 s.",
+      goal: (S, M) => opAt(S, 100) && M.err < 0.01 && M.p95 < 2e3,
+      won: "About nineteen reranker servers: reading 50 candidates per question with a cross-encoder is heavy work."
+    },
+    concept: {
+      h: "The RAG pipeline",
+      body: ["Retrieval-augmented generation has four stages, and each has a cost."],
+      list: [
+        "**Embed:** turn the question into a vector. Cheap.",
+        "**Retrieve:** find the nearest chunks in the vector store (often plus keyword search). Cheap per query.",
+        "**Rerank:** score each candidate against the question with a cross-encoder. Cost grows with the number of candidates.",
+        "**Generate:** the LLM writes the answer from the top passages. Cost grows with prompt and answer length."
+      ]
+    },
+    why: {
+      h: "Why reranking can dominate",
+      body: ["The reranker processes every candidate passage with the question, so 50 candidates are 50 small model runs per question. Fewer candidates, or a smaller reranker, cut it directly."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} questions a second. Reranker <b>${S.n.rerank}</b> servers (${Math.round((M.util.rerank || 0) * 100)}%), generator <b>${S.n.gpu}</b> GPUs (${Math.round((M.util.gpu || 0) * 100)}%), vector store ${Math.round((M.util.vector || 0) * 100)}%. p95 ${opLiveMs(M.p95)}, cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "The second office joins",
+      body: ["Another region adopts it: **200** questions a second. Keep errors under **1%** and the p95 under **2.5 s** for under **$125,000** a month."],
+      goalText: "200 a second, under 1% errors, p95 under 2.5 s, under $125,000 a month.",
+      goal: (S, M) => opAt(S, 200) && M.err < 0.01 && M.p95 < 2500 && M.cost < 125e3,
+      won: "About 36 reranker servers and 20 generator GPUs. Reranking 20 candidates instead of 50 would be the cheapest next step."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Answers are failing. Adding generator GPUs does not help. What should you check?", o: ["Each stage's utilisation, especially the reranker", "The email that announced it", "The embedding dimensions"], a: 0, why: "The bottleneck can be any stage; measure each." },
+      { q: "How do you cut reranker cost the most?", o: ["Rerank fewer candidates or use a smaller cross-encoder", "Use a bigger generator", "Embed twice"], a: 0, why: "Reranker work is candidates times model size." },
+      { q: "Why rerank at all?", o: ["Vector search finds similar text; a cross-encoder judges relevance to the question more precisely", "To make answers longer", "Because embeddings are slow"], a: 0, why: "Better top passages mean better, shorter prompts." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["A RAG system is a pipeline: measure every stage, because the bottleneck is often retrieval or reranking, not the LLM; tune candidate counts as a cost lever."],
+      say: "The pipeline embeds the query, retrieves candidates with hybrid vector and keyword search, reranks the top N with a cross-encoder and generates an answer with citations from the top passages. Ingestion runs from a change queue. I size each stage separately: the reranker scales with N candidates per query, the generator with prompt and output tokens, and N is the main quality-versus-cost lever."
+    }
+  },
+  via: { observe: [["servers", "gpu", 10]], experiment: [["servers", "rerank", 19], ["servers", "gpu", 11]], challenge: [["rps", 200], ["servers", "rerank", 36], ["servers", "gpu", 20]] }
+};
+OPLAB["rec-feed"] = {
+  live: true,
+  scene: "A video recommendation feed on a holiday evening",
+  start(S) {
+    S.rps = 2300;
+  },
+  beats: {
+    problem: { h: "Rank five hundred videos per feed", body: [
+      "Each feed load reads the viewer's features, searches the candidate index for about 500 similar videos, and the ranking model scores all of them to pick the top few. Watch events flow back to update features and train the next model.",
+      "It is a holiday evening: feed loads climb from **2,300** to **4,000** a second."
+    ] },
+    observe: {
+      h: "After dinner",
+      body: ["Drag the traffic to **4,000** a second."],
+      goalText: "4,000 a second and the ranking model past 100%.",
+      goal: (S, M) => opAt(S, 4e3) && M.util.ranker > 1,
+      won: "The ranking model is at about 130%: scoring 500 candidates per feed load is most of the work."
+    },
+    experiment: {
+      h: "Smooth scrolling",
+      body: ["Add ranking servers until 4,000 a second has under **1%** errors and a p95 under **250 ms**."],
+      goalText: "4,000 a second, under 1% errors, p95 under 250 ms.",
+      goal: (S, M) => opAt(S, 4e3) && M.err < 0.01 && M.p95 < 250,
+      won: "About fifty ranking servers. The candidate index and feature store barely moved."
+    },
+    concept: {
+      h: "Retrieve, then rank",
+      body: ["Recommendation runs in two stages because the catalogue is huge."],
+      list: [
+        "**Candidate retrieval:** a fast approximate search (embeddings) narrows millions of videos to hundreds.",
+        "**Ranking:** a heavier model scores each candidate with many features: watch history, freshness, the video's stats.",
+        "**Features:** precomputed and kept fresh from watch events by a stream processor.",
+        "**Feedback loop:** what people watch trains the next models."
+      ]
+    },
+    why: {
+      h: "Why ranking dominates",
+      body: ["Retrieval is one index search per feed; ranking is 500 model scores per feed. Fewer candidates or a lighter first-pass ranker cut cost directly."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} feed loads a second, about ${opN0(S.rps * 500)} candidate scores a second. Ranking model <b>${S.n.ranker}</b> servers (${Math.round((M.util.ranker || 0) * 100)}%), candidate index ${Math.round((M.util.ann || 0) * 100)}%. p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "New Year's Day",
+      body: ["On New Year's Day feed loads reach **8,000** a second. Keep errors under **1%** for under **$12,500** a month."],
+      goalText: "8,000 a second, under 1% errors, under $12,500 a month.",
+      goal: (S, M) => opAt(S, 8e3) && M.err < 0.01 && M.cost < 12500,
+      won: "About 95 ranking servers and four feed servers; a cheaper pre-ranker that trims 500 candidates to 100 would halve the ranking fleet."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why not score every video in the catalogue for each feed?", o: ["There are millions; retrieval narrows them to hundreds first", "The ranker cannot read old videos", "Viewers prefer random videos"], a: 0, why: "Two stages make the heavy model affordable." },
+      { q: "The ranking fleet is too expensive. A good lever is…", o: ["Fewer candidates or a light pre-ranker before the heavy model", "A bigger candidate index", "Removing features"], a: 0, why: "Cost scales with candidates scored." },
+      { q: "How do features stay fresh?", o: ["A stream processor updates them from watch events", "They are recomputed yearly", "The ranker computes them on the fly"], a: 0, why: 'Streaming keeps "what you just watched" in the features.' }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Retrieve candidates cheaply, rank them with a heavier model, keep features fresh from events, and size the ranking fleet by candidates scored per second."],
+      say: "A two-stage recommender: candidate generation with an ANN index over embeddings returns a few hundred items, then a ranking model scores them with features from a feature store fed by streaming watch events. Ranking dominates compute, so I size it by feed QPS times candidates, and use a light pre-ranker or fewer candidates to control cost. Watch events also feed training."
+    }
+  },
+  via: { observe: [["rps", 4e3]], experiment: [["servers", "ranker", 50]], challenge: [["rps", 8e3], ["servers", "api", 4], ["servers", "ranker", 95]] }
+};
+OPLAB["semantic-search"] = {
+  live: true,
+  scene: "Semantic product search on the evening of a sale",
+  start(S) {
+    S.rps = 1e3;
+  },
+  beats: {
+    problem: { h: '"Something warm for a winter wedding"', body: [
+      "Each search checks the results cache (half of searches repeat). Misses run keyword search and vector search, then a small cross-encoder reranks the top 20 candidates. Catalogue changes flow through a change stream into the index.",
+      "The winter sale opens at 7 p.m.: searches triple from **1,000** to **3,000** a second."
+    ] },
+    observe: {
+      h: "7 p.m.",
+      body: ["Drag the traffic to **3,000** a second."],
+      goalText: "3,000 a second and the reranker past 100%.",
+      goal: (S, M) => opAt(S, 3e3) && M.util.rerank > 1,
+      won: "The reranker is at over 200%; the keyword and vector indexes are under half busy."
+    },
+    experiment: {
+      h: "Relevant and fast",
+      body: ["Add reranker servers until 3,000 a second has under **1%** errors and a p95 under **200 ms**."],
+      goalText: "3,000 a second, under 1% errors, p95 under 200 ms.",
+      goal: (S, M) => opAt(S, 3e3) && M.err < 0.01 && M.p95 < 200,
+      won: "About eleven reranker servers, with the results cache answering half the searches."
+    },
+    concept: {
+      h: "Hybrid search with a reranker",
+      body: ["Semantic search combines two kinds of matching and a final judge."],
+      list: [
+        "**Keyword search:** exact words, brands, sizes; precise but literal.",
+        '**Vector search:** meaning; finds "warm wool coat" for "something warm".',
+        "**Fusion:** both result lists are merged (for example by reciprocal rank).",
+        "**Reranker:** a cross-encoder reads each candidate with the query and orders the final list."
+      ]
+    },
+    why: {
+      h: "Why the cache halves the bill",
+      body: ["A cached query skips every stage. With a 50% hit rate, every stage behind it sees half the traffic."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} searches a second, results cache <b>${S.cache ? "on" : "off"}</b>. Reranker <b>${S.n.rerank}</b> servers (${Math.round((M.util.rerank || 0) * 100)}%), keyword index ${Math.round((M.util.search || 0) * 100)}%, vector index ${Math.round((M.util.vector || 0) * 100)}%. p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "Black Friday",
+      body: ["On Black Friday searches reach **10,000** a second. Keep errors under **1%** and the p95 under **300 ms** for under **$25,000** a month."],
+      goalText: "10,000 a second, under 1% errors, p95 under 300 ms, under $25,000 a month.",
+      goal: (S, M) => opAt(S, 1e4) && M.err < 0.01 && M.p95 < 300 && M.cost < 25e3,
+      won: "About 34 reranker servers and two of everything else: reranking is most of the cost of semantic search."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why combine keyword and vector search?", o: ["Keywords catch exact terms, vectors catch meaning", "One is a backup", "Vectors cannot find products"], a: 0, why: "Hybrid retrieval covers both precise and fuzzy queries." },
+      { q: "What does the reranker read?", o: ["The query and each candidate together", "Only the query", "Only product titles"], a: 0, why: "A cross-encoder scores query and document jointly, which is accurate but costly." },
+      { q: "The cache hit rate drops from 50% to 25%. What happens to the reranker's load?", o: ["It rises by half", "It halves", "Nothing"], a: 0, why: "Misses go from 50% to 75% of searches." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Cache repeated searches, retrieve with keywords and vectors together, rerank a small top list, and size the reranker: it is where semantic search spends."],
+      say: "Queries first hit a results cache; misses run BM25 and vector retrieval in parallel, fuse with reciprocal rank fusion and rerank the top 20 with a small cross-encoder. Catalogue changes stream into both indexes through CDC. The reranker dominates cost, so I control it with candidate count and cache hit rate."
+    }
+  },
+  via: { observe: [["rps", 3e3]], experiment: [["servers", "rerank", 11]], challenge: [["rps", 1e4], ["servers", "api", 4], ["servers", "search", 2], ["servers", "embed", 2], ["servers", "vector", 2], ["servers", "rerank", 34]] }
+};
+OPLAB["support-agent"] = {
+  live: true,
+  scene: "A support agent with tools on Black Friday",
+  start(S) {
+    S.rps = 170;
+  },
+  beats: {
+    problem: { h: "An agent that can issue refunds", body: [
+      "Each customer conversation is about ten events: one message checked by the input guardrail, five model calls, two lookups in the orders and policy APIs, a refund through the payments API and an email. The model calls run on 8B GPU servers.",
+      "On Black Friday events climb from **170** to **400** a second."
+    ] },
+    observe: {
+      h: "The doors open",
+      body: ["Drag the traffic to **400** a second."],
+      goalText: "400 a second and the model past 100%.",
+      goal: (S, M) => opAt(S, 400) && M.util.gpu > 1,
+      won: "The model servers are at about 180%: every step of the agent waits on a model call, so conversations stall."
+    },
+    experiment: {
+      h: "Answer every customer",
+      body: ["Add model servers until 400 a second has under **1%** errors and a p95 under **1.5 s**."],
+      goalText: "400 a second, under 1% errors, p95 under 1.5 s.",
+      goal: (S, M) => opAt(S, 400) && M.err < 0.01 && M.p95 < 1500,
+      won: "About nineteen model servers: five model calls per conversation make the model the agent's engine and its bill."
+    },
+    concept: {
+      h: "An agent is a loop with tools",
+      body: ["A support agent plans, calls tools, reads the results and decides again."],
+      list: [
+        "**Guardrail first:** check the customer's message for abuse and prompt injection before the model reads it.",
+        "**Tools with limits:** lookups are free to call; a refund has a maximum amount and is logged.",
+        "**Step budget:** a cap on model calls per conversation stops loops.",
+        "**Hand-off:** anything outside policy goes to a human with the conversation so far."
+      ]
+    },
+    why: {
+      h: "Why the model is the engine",
+      body: ["Every turn of the loop is a model call reading a growing prompt. Fewer, smarter steps (or a smaller model for simple steps) cut both latency and cost."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} events a second. Model servers <b>${S.n.gpu}</b> (${Math.round((M.util.gpu || 0) * 100)}%), agent service ${Math.round((M.util.agent || 0) * 100)}% on ${S.n.agent}, orders and policy APIs ${Math.round((M.util.orders || 0) * 100)}% on ${S.n.orders}. Cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "Chaos drill on the tools",
+      body: ["At 400 a second, a chaos drill **kills a server** in one of the services the agent depends on. Keep errors under **1%**: every tool the agent calls needs a spare, not only the model."],
+      goalText: "400 a second, a server killed, under 1% errors.",
+      goal: (S, M) => opAt(S, 400) && S.killed && M.err < 0.01,
+      won: "With spares for the agent service and the orders API, the drill passes; a single tool server would have broken every lookup."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why check the customer's message before the model reads it?", o: ["To block abuse and prompt injection that could make the agent misuse tools", "To make answers shorter", "The model requires it"], a: 0, why: "A guardrail in front protects tools from manipulated instructions." },
+      { q: "The agent loops, calling the same tool again and again. What stops it?", o: ["A step budget per conversation", "A bigger GPU", "Nothing"], a: 0, why: "Capping steps bounds cost and latency." },
+      { q: "Why does a refund tool have a maximum amount?", o: ["To limit the damage of a wrong or manipulated decision", "Payments APIs require it", "To save tokens"], a: 0, why: "Tool limits contain mistakes; larger refunds go to a human." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Run agents as a bounded loop: guardrail in front, tools with limits and logs, a step budget, human hand-off, and spare capacity in every service the agent calls."],
+      say: "The agent service runs a plan-act loop: an input guardrail screens messages, the model chooses tools from an allowlist, tool calls go through services with their own limits (refund caps, idempotency keys) and every action is logged. A step budget and timeouts bound each conversation, and out-of-policy cases hand off to humans. I size the model fleet from calls per conversation and give each tool service N + 1."
+    }
+  },
+  via: { observe: [["rps", 400]], experiment: [["servers", "gpu", 19]], challenge: [["servers", "agent", 3], ["servers", "orders", 2], ["kill"]] }
 };
 
 // src/js/15z-live-c.js

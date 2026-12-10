@@ -42,7 +42,9 @@ def live_chapters():
 
 def test_every_live_chapter_has_a_scenario():
     """the owner's rule (10 Dec 2026): every System Design chapter has Operate it with its own scenario"""
-    assert sorted(live_chapters() - set(scenarios())) == []
+    hand = set(re.findall(r"^OPS\['([\w-]+)'\] = \{", (JS / "20-ops.js").read_text(), re.M))   # the hand-built Operate labs
+    assert hand >= {"caching", "load-balancing", "queues", "replication", "sharding"}
+    assert sorted(live_chapters() - set(scenarios()) - hand) == []
 
 
 def test_op_labs_matches_scenarios():
