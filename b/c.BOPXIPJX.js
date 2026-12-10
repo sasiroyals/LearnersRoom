@@ -1537,7 +1537,22 @@ import { Auth } from "lr-shell";
 import { Rig as Rig2, rigFmt as rigFmt2, rigRand } from "lr-shell";
 var OP_BEATS = [["problem", "The problem"], ["observe", "Observe"], ["experiment", "Experiment"], ["concept", "The concept"], ["why", "Why it works"], ["challenge", "Challenge"], ["test", "Test yourself"], ["takeaway", "Takeaway"]];
 var OPS = {};
-var OP_LABS = /* @__PURE__ */ new Set(["dns", "client-server", "inside-a-server", "networking", "request-lifecycle", "transport"]);
+var OP_LABS = /* @__PURE__ */ new Set([
+  "dns",
+  "client-server",
+  "inside-a-server",
+  "networking",
+  "request-lifecycle",
+  "transport",
+  "api-styles",
+  "http-apis",
+  "http-versions",
+  "proxies",
+  "sync-async",
+  "capacity",
+  "connection-pooling",
+  "latency"
+]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {
   const s = Object.assign(opSaved(op.id), patch);
