@@ -143,12 +143,13 @@ function sdFace(n){
     /* a part many designs leave out (a CDN, a cache): marked so learners know the path works without it */
     + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y+SD_LBL+17}" text-anchor="middle">optional</text>` : '');
 }
-/* Squeeze any line that is still wider than the space beside the object. */
+/* Squeeze any line that is still wider than the space beside the object. The squeeze goes on the <text>
+   (one line each): Firefox ignores textLength on a <tspan> and drew long names past the board's edge. */
 function sdFit(root){
   if(!root) return;
   const room = 176;
   root.querySelectorAll('.sd-node .sd-lbl tspan').forEach(el=>{
-    try{ if(el.getComputedTextLength() > room){ el.setAttribute('textLength', room); el.setAttribute('lengthAdjust','spacingAndGlyphs'); } }catch(e){}
+    try{ if(el.getComputedTextLength() > room){ const t = el.parentNode; t.setAttribute('textLength', room); t.setAttribute('lengthAdjust','spacingAndGlyphs'); } }catch(e){}
   });
 }
 /* glossary terms become word-boundary patterns, longest first so `API gateway` wins over `API` */

@@ -85,6 +85,9 @@ jobs:
           echo "PYODIDE_DIR=$RUNNER_TEMP/vendor/py/package" >> $GITHUB_ENV
       - name: every browser suite in this shard, under the report-only content policy (any report fails it)
         run: node tests/e2e/run_all.cjs --csp --shard ${{ matrix.shard }}/4
+      - name: System Design boards in Firefox at 1440x900 (Firefox ignores textLength on a tspan; long part names once ran off the board)
+        if: matrix.shard == 1
+        run: BROWSER=firefox SD_VP=1440x900 node tests/e2e/check_sd_workspace.cjs
 
   lighthouse:
     # Phase 2 B9: Home, a lesson and an Important 150 problem, mobile and desktop, median of 3 runs each, against the
