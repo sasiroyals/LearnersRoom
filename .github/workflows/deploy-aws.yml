@@ -183,6 +183,18 @@ jobs:
           curl -fsS "$URL/sitemap.xml" | grep -q "<loc>https://learners-room.com/</loc>"
           echo "Live: $URL" >> "$GITHUB_STEP_SUMMARY"
 
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: a learner's first visit to every track works on the live site (Phase 2 B5 smoke check)
+        env:
+          URL: ${{ steps.stack.outputs.url }}
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node tools/smoke_live.cjs "$URL"
+
       - name: the site sends its security headers and the report-only content policy (LR-SEC-003, B4)
         env:
           URL: ${{ steps.stack.outputs.url }}

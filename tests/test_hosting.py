@@ -62,3 +62,14 @@ def test_hashed_files_are_cached_a_year_and_the_page_is_always_checked():
     page = up.split('aws s3 cp index.html')[1]
     assert '--cache-control "no-cache"' in page.split("\n\n")[0]
     assert DIST["DefaultCacheBehavior"]["CachePolicyId"] == "658327ea-f89d-4fab-a63d-7e88639e58f6"   # honours those headers
+
+
+def test_access_logs_are_off_and_kept_30_days_when_on():
+    """Phase 2 B5: CDN logs hold IP addresses, so they are off until the owner says yes; when on, private and short-lived."""
+    assert DOC["Parameters"]["EnableAccessLogs"]["Default"] == "no"
+    b = DOC["Resources"]["SiteLogBucket"]
+    assert b["Condition"] == "HasAccessLogs"
+    assert all(b["Properties"]["PublicAccessBlockConfiguration"].values())
+    assert b["Properties"]["LifecycleConfiguration"]["Rules"][0]["ExpirationInDays"] == 30
+    cond, on, off = DIST["Logging"]["If"]
+    assert cond == "HasAccessLogs" and off == {"Ref": "AWS::NoValue"} and on["IncludeCookies"] is False

@@ -51,6 +51,14 @@ Parameters:
       "yes" adds an AWS WAF web ACL with two per-address rate rules (the sign-in route /api/*, and the whole site)
       (LR-SEC-005). It costs money: about 7 US dollars a month at December 2026 list prices (web ACL 5, each rule 1,
       0.60 per million requests; AWS changes WAF pricing from 1 February 2027). Off until the owner says yes.
+  EnableAccessLogs:
+    Type: String
+    Default: "no"
+    AllowedValues: ["yes", "no"]
+    Description: >
+      "yes" writes CloudFront standard access logs (one line per request: time, edge, client IP, path, status, bytes)
+      to a private bucket that deletes them after 30 days (Phase 2 B5). Logs hold IP addresses, so switching them on
+      needs the owner's yes and a privacy notice that covers them (docs/phase2/monitoring.md). Storage costs cents.
   EdgeLocations:
     Type: String
     Default: PriceClass_200
@@ -84,6 +92,7 @@ Conditions:
   MakeOidcProvider: !Equals [!Ref CreateGitHubOidcProvider, "yes"]
   HasDomain: !Not [!Equals [!Ref DomainName, ""]]
   HasAccountsApi: !Not [!Equals [!Ref AccountsApiDomain, ""]]
+  HasAccessLogs: !Equals [!Ref EnableAccessLogs, "yes"]
   HasWaf: !Equals [!Ref EnableWaf, "yes"]
 
 Resources:
@@ -117,6 +126,28 @@ Resources:
             AbortIncompleteMultipartUpload:
               DaysAfterInitiation: 1
 
+  # ---------- CloudFront access logs (only when EnableAccessLogs is "yes"; Phase 2 B5) ----------
+  SiteLogBucket:
+    Type: AWS::S3::Bucket
+    Condition: HasAccessLogs
+    DeletionPolicy: Delete
+    Properties:
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerPreferred }]   # CloudFront standard logs write with an ACL
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - Id: delete-after-30-days
+            Status: Enabled
+            ExpirationInDays: 30
+
   SiteOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
@@ -136,6 +167,12 @@ Resources:
         HttpVersion: http2and3
         IPV6Enabled: true
         DefaultRootObject: index.html
+        Logging: !If
+          - HasAccessLogs
+          - Bucket: !GetAtt SiteLogBucket.RegionalDomainName
+            Prefix: cdn/
+            IncludeCookies: false
+          - !Ref AWS::NoValue
         PriceClass: !Ref EdgeLocations   # PriceClass_200: North America, Europe, Asia incl. India, Middle East, Africa
         Aliases: !If
           - HasDomain

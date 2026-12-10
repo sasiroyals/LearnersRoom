@@ -152,3 +152,12 @@ def test_each_deploy_checks_the_live_headers():
         assert f"has {h}" in run
     assert "report-(uri|to)" in run and "sha256" in run
     assert 'echo "headers=$(out SecurityHeaders)"' in DEPLOY.read_text()
+
+
+def test_each_deploy_opens_every_track_like_a_learner():
+    """Phase 2 B5: after the upload, tools/smoke_live.cjs opens Home and one page per track on the live site."""
+    wf = DEPLOY.read_text()
+    assert 'node tools/smoke_live.cjs "$URL"' in wf
+    assert wf.index("smoke_live.cjs") > wf.index("- name: refresh CloudFront")
+    smoke = (ROOT / "tools" / "smoke_live.cjs").read_text()
+    assert "HOME_BUDGET = 350 * 1024" in smoke

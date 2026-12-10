@@ -23,7 +23,7 @@ function lrNeed(b){
     s.onload = ()=> lrLoaded.has(b) ? ok() : no(new Error(M.src + ' loaded but did not finish'));
     s.onerror = ()=> no(new Error('Could not load ' + M.src));
     document.head.appendChild(s);
-  })).catch(e=>{ delete lrLoading[b]; throw e; });
+  })).catch(e=>{ delete lrLoading[b]; lrEmit('bundle:fail', b); throw e; });
 }
 /* the newest navigation wins: a slow bundle that arrives after the learner moved on does not pull them back */
 let lrSeq = 0;

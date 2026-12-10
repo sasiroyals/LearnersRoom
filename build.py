@@ -775,6 +775,10 @@ def meta_value(ps: list[tuple[str, str]]) -> dict:
             "sd": sorted({c["id"] for c in V["SD_CONCEPT_CATALOG"] + V["AI_CONCEPT_CATALOG"] + V["AI_CATALOG"] if c.get("free")} | {"url-shortener"}),
         },
     }
+    # Monitoring (Phase 2 B5) is OFF unless config/monitor.json exists in the repository; nothing writes it. Turning it
+    # on needs the owner's tool choice and a privacy notice (docs/phase2/monitoring.md).
+    mon = ROOT / "config" / "monitor.json"
+    meta["monitor"] = json.loads(mon.read_text(encoding="utf-8")) if mon.is_file() else None
     return meta
 
 
