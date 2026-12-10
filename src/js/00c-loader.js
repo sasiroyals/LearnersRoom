@@ -12,9 +12,29 @@ if(LR_BUNDLES) Object.entries(LR_BUNDLES).forEach(([b, M])=> M.pages.forEach(p=>
 function lrBundleDone(name){ lrLoaded.add(name); }
 function lrHas(b){ return !LR_BUNDLES || !b || lrLoaded.has(b); }
 function lrPageNeeds(page){ const b = LR_BUNDLES && lrPageOf[page]; return b && !lrLoaded.has(b) ? b : null; }
+/* Addresses that are not simply #/<page>: the bundle that answers them (16-router.js routeApply uses this too) */
+const LR_ROUTE_OF = [[/^#\/(learn|practice)(\/|$)/, 'course'], [/^#\/(ai-)?system-design(\/|$)/, 'sd'],
+  [/^#\/dsa\/150(\/|$)/, 'i150'], [/^#\/interview\/[a-z]+\/mock$/, 'mock']];   /* tabs drawn by another bundle than their page's */
+function lrRouteBundle(h){
+  const own = LR_ROUTE_OF.find(([re])=> re.test(h)), pm = String(h).match(/^#\/([a-z]+)(?:\/(.+))?$/);
+  return own ? (lrHas(own[1]) ? null : own[1]) : pm && lrPageNeeds(pm[1]);
+}
+/* Ask for a bundle and everything it needs at once (link preload, integrity checked), so a track that needs another
+   one does not wait for it to arrive before asking for itself. lrNeed then runs them in order from the cache. */
+function lrPreload(b, seen){
+  seen = seen || new Set();
+  if(!LR_BUNDLES || seen.has(b) || lrHas(b)) return; seen.add(b);
+  const M = LR_BUNDLES[b]; if(!M) return;
+  M.deps.forEach(d=> lrPreload(d, seen));
+  if(lrLoading[b] || document.querySelector('link[rel="preload"][href="' + M.src + '"]')) return;
+  const l = document.createElement('link');
+  l.rel = 'preload'; l.as = 'script'; l.href = M.src; l.integrity = M.sri;
+  document.head.appendChild(l);
+}
 function lrNeed(b){
   if(lrHas(b)) return Promise.resolve();
   if(lrLoading[b]) return lrLoading[b];
+  lrPreload(b);
   const M = LR_BUNDLES[b];
   if(!M) return Promise.reject(new Error('Unknown part of the site: ' + b));
   return lrLoading[b] = Promise.all(M.deps.map(lrNeed)).then(()=> new Promise((ok, no)=>{
@@ -70,3 +90,5 @@ function lrLight(T, ids, keys, bundle){
 function lrHeavy(T, H){
   Object.entries(H).forEach(([id, f])=> Object.entries(f).forEach(([k, v])=> Object.defineProperty(T[id], k, {value: v, writable: true, enumerable: true, configurable: true})));
 }
+/* a deep link (#/learn/py/..., #/dsa/150/...) starts fetching its track now, while the rest of the shell runs */
+if(LR_BUNDLES){ const b = lrRouteBundle(location.hash); if(b) lrPreload(b); }

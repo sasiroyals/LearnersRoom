@@ -24,11 +24,9 @@ function routeSync(){
 function lrGo(h){ if(location.hash!==h) history.pushState(null, '', h); routeApply(h); }
 /* the address of the page now on screen, without adding a history entry (an unknown lesson id becomes the course map) */
 function routeTidy(){ const h = routeNow(); if(h && h!=='#/' && h!==location.hash) history.replaceState(null, '', h); lrTitle(); }
-const LR_ROUTE_OF = [[/^#\/(learn|practice)(\/|$)/, 'course'], [/^#\/(ai-)?system-design(\/|$)/, 'sd'],
-  [/^#\/dsa\/150(\/|$)/, 'i150'], [/^#\/interview\/[a-z]+\/mock$/, 'mock']];   /* tabs drawn by another bundle than their page's */
 function routeApply(h){
-  const own = LR_ROUTE_OF.find(([re])=> re.test(h)), pm = h.match(/^#\/([a-z]+)(?:\/(.+))?$/);
-  const need = own ? (lrHas(own[1]) ? null : own[1]) : pm && lrPageNeeds(pm[1]);
+  const pm = h.match(/^#\/([a-z]+)(?:\/(.+))?$/);
+  const need = lrRouteBundle(h);   /* 00c-loader.js */
   if(need) return lrWith(need, ()=>{ routeApply(h); if(location.hash===h) routeTidy(); });
   routing = true;
   try{

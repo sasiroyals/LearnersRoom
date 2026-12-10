@@ -68,6 +68,22 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     await ctx.close();
   }
 
+  // 1b. a deep link asks for its track and everything that track needs at once, not one after another
+  {
+    const seen = [];
+    const { ctx, page, errs } = await open(browser, s, '#/dsa/150/pair-for-target', async c => c.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) seen.push({ b: u.pathname.split('/')[2].split('.')[0], t: Date.now(), req: q }); }));
+    await settled(page);
+    const need = await page.evaluate(() => { const out = [], add = b => { if (b === 'shell' || out.includes(b)) return; LR_BUNDLES[b].deps.forEach(add); out.push(b); }; add('i150'); return out; });
+    const asked = seen.filter(x => need.includes(x.b));
+    const ends = await Promise.all(asked.map(async x => { const r = await x.req.response(); const t = r && x.req.timing(); return t ? t.startTime + t.responseEnd : Infinity; }));
+    const firstEnd = Math.min(...ends), starts = asked.map(x => x.req.timing().startTime);
+    if (asked.length !== need.length) bad.push(`deep link: asked for ${asked.map(x => x.b).join(' ')}, needs ${need.join(' ')}`);
+    else if (Math.max(...starts) > firstEnd) bad.push(`deep link: ${need.join(' ')} were fetched one after another, not together`);
+    errs.forEach(e => bad.push('deep link: ' + e));
+    checked++;
+    await ctx.close();
+  }
+
   // 2a. a bundle that does not download: Try again, then the page
   {
     let block = true;
@@ -121,6 +137,26 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     if (st.mode !== 'credits' || st.hash !== '#/credits') bad.push(`slow bundle pulled the learner back: page ${st.mode}, address ${st.hash}`);
     if (st.fetching) bad.push('slow bundle: page still dimmed');
     errs.forEach(e => bad.push('slow bundle: ' + e));
+    checked++;
+    await ctx.close();
+  }
+
+  // 3b. inside System Design: the learner opens a lesson, then picks the other list before its lesson bundle arrives
+  {
+    let release;
+    const gate = new Promise(r => { release = r; });
+    const { ctx, page, errs } = await open(browser, s, '#/system-design/concepts', async c => c.route(/\/b\/sd-c\./, async r => { await gate; r.continue(); }));
+    await page.waitForSelector('.pset-row[data-sd]');
+    await page.click('.pset-row[data-sd="request-lifecycle"]');
+    await page.waitForTimeout(300);
+    await page.click('[data-cat="problems"]');
+    await page.waitForTimeout(300);
+    release();
+    await page.waitForFunction(() => lrLoaded.has('sd-c'), null, { timeout: 15000 }).catch(() => bad.push('slow lesson bundle never arrived'));
+    await page.waitForTimeout(500);
+    const st = await page.evaluate(() => ({ board: !!document.querySelector('#sd-back'), cat: (document.querySelector('[data-cat][aria-selected="true"]') || {}).dataset?.cat, hash: location.hash }));
+    if (st.board || st.cat !== 'problems' || st.hash !== '#/system-design/problems') bad.push(`slow lesson bundle pulled the learner back into the lesson: board ${st.board}, list ${st.cat}, address ${st.hash}`);
+    errs.forEach(e => bad.push('slow lesson bundle: ' + e));
     checked++;
     await ctx.close();
   }
