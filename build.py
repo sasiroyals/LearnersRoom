@@ -554,6 +554,38 @@ def heavy_split(name: str, chunk: str, var: str, added: bool) -> list[tuple[str,
             (name + ".heavy", f"lrHeavy({var}, {js_value(heavy)});\n")]
 
 
+# The course: the chapter lists, Home, search and My Plan need each lesson's id, name, title and idea; the lesson page
+# itself (the recorded run, the flow chart, the code, the questions) is nine tenths of the bytes. Those fields go to one
+# bundle per chapter (co-<lang>-<n>, n = the chapter's place in COURSE[lang]), fetched when a lesson of that chapter
+# opens (10a-course.js coRenderLesson). "check" stays with the list: Tony's quiz asks it for every lesson.
+COURSE_HEAVY = ("trace", "flow", "ask", "code", "step", "pseudo", "recap", "analogy", "try")
+COURSE_MAX_CHAPTERS = 40   # bundle slots per language (build() refuses a chapter beyond them: see bundle_of)
+
+
+def course_split(name: str, text: str) -> list[tuple[str, str]]:
+    """The course part as a light part (COURSE without COURSE_HEAVY, CO_LESSON by id, lrLight per chapter) and one
+    heavy part per chapter, lrHeavy(CO_LESSON, {...}), for the bundle co-<lang>-<n>."""
+    out, heavy = [], []
+    for line in text.splitlines(keepends=True):
+        m = re.match(r"const COURSE = ", line)
+        if not m:
+            out.append(line)
+            continue
+        C, _end = json.JSONDecoder().raw_decode(line, m.end())
+        light = {lg: [{**ch, "lessons": [{k: v for k, v in l.items() if k not in COURSE_HEAVY} for l in ch["lessons"]]} for ch in chs]
+                 for lg, chs in C.items()}
+        out.append(f"const COURSE = {js_value(light)};\n")
+        out.append("const CO_LESSON = {}; Object.values(COURSE).forEach(chs=> chs.forEach(c=> c.lessons.forEach(l=>{ CO_LESSON[l.id] = l; })));\n")
+        for lg, chs in C.items():
+            for n, ch in enumerate(chs):
+                b = f"co-{lg}-{n}"
+                keys = {l["id"]: [k for k in COURSE_HEAVY if k in l] for l in ch["lessons"]}
+                out.append(f"lrLight(CO_LESSON, {js_value(list(keys))}, {js_value(keys)}, {json.dumps(b)});\n")
+                fields = {l["id"]: {k: l[k] for k in COURSE_HEAVY if k in l} for l in ch["lessons"]}
+                heavy.append((f"{name}.heavy.{lg}.{n}", f"lrHeavy(CO_LESSON, {js_value(fields)});\n"))
+    return [(name, "".join(out))] + heavy
+
+
 TONY_INDEX = CONTENT / "tony" / "index.json"
 TONY_SHARDS = 8
 
@@ -606,6 +638,8 @@ def parts() -> list[tuple[str, str]]:
                         chunk = ""
                 if chunk:
                     out.append((f"{path.stem}.0{kind}.~", chunk))
+            elif kind == "course_js":
+                out += course_split(f"{path.stem}.0{kind}", text)
             else:
                 out.append((f"{path.stem}.0{kind}", text))
         out.append((path.name, path.read_text().replace("/*@SHIMS@*/null", shims_js())))
@@ -632,6 +666,8 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     ("iq-aisd", r"\.AISD_INTERVIEW$", ()),
     ("kit", r"^20k-|\.SD_GLOSSARY$", ()),   # the glossary: System Design shows it, Tony and the interview answer checks read it
     ("pyrun", r"^04-tracer", ()),   # running Python in the page (Skulpt): the course, Practice and the ML code exercises
+    # each course chapter's lessons (course_split): fetched when one of its lessons opens
+] + [(f"co-{lg}-{n}", rf"^10a-course\.0course_js\.heavy\.{lg}\.{n}$", ("course",)) for lg in ("py", "java") for n in range(COURSE_MAX_CHAPTERS)] + [
     ("course", r"^(0[1-9]-|07-practice|10a-|10c-|25-workspace|25z-)", ("pyrun",)),
     ("sd-p", r"\.SD_PROBLEMS\.heavy$", ("sd",)),
     ("ai-p", r"\.SD_PROBLEMS\+\.heavy$", ("sd",)),
@@ -694,6 +730,10 @@ def data_values(text: str) -> dict:
             out[m.group(1)] = value
         elif m.group(2):
             out[m.group(2)].update(value)
+        elif m.group(3) == "CO_LESSON":   # the fields course_split() moved out of each lesson, put back
+            by_id = {l["id"]: l for chs in out["COURSE"].values() for c in chs for l in c["lessons"]}
+            for rid, fields in value.items():
+                by_id[rid].update(fields)
         else:   # the fields heavy_split() moved out of each record, put back
             for rid, fields in value.items():
                 out[m.group(3)][rid].update(fields)
@@ -847,10 +887,11 @@ def build(single: bool = False) -> dict[str, str]:
     path = f"{BUNDLE_DIR}/shell.{digest[:10]}.js"
     sri = "sha384-" + base64.b64encode(hashlib.sha384(shell_js.encode()).digest()).decode()
     files[path] = shell_js
-    page = page_shell("", css).replace("<script>\n\n</script>", f'<script type="application/json" id="lr-data">{data}</script>\n<script src="{path}" integrity="{sri}"></script>')
+    page = page_shell("", css).replace("<script>\n\n</script>", f'<script type="application/json" id="lr-data">{data}</script>\n<script src="{path}" integrity="{sri}" defer></script>')
     if f'<script src="{path}"' not in page:
         raise SystemExit("src/index.html: the app script must be exactly <script>\\n/*@JS@*/\\n</script>")
-    files["index.html"] = page.replace("</head>", f'<link rel="preload" href="{path}" as="script" integrity="{sri}">\n</head>', 1)
+    # the shell's preload goes before the inline stylesheet, so the browser starts fetching it with the first bytes
+    files["index.html"] = page.replace("<style>\n", f'<link rel="preload" href="{path}" as="script" integrity="{sri}">\n<style>\n', 1)
     return files
 
 

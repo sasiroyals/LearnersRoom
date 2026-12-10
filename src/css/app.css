@@ -1,3 +1,17 @@
+/* The typefaces, served from our own site (Phase 2): unchanged woff2 files of the npm packages
+   @fontsource-variable/geist and geist-mono 5.3.1 (OFL-1.1, assets/licenses/). One variable file per script;
+   the browser fetches only the scripts a page uses (unicode-range). tools/sri.py --npm checks the bytes. */
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-cyrillic-ext-wght-normal.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-vietnamese-wght-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Geist';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-5.3.1/geist-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-cyrillic-ext-wght-normal.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-symbols2-wght-normal.woff2) format('woff2');unicode-range:U+2000-2001,U+2004-2008,U+200A,U+23B8-23BD,U+2500-259F}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-vietnamese-wght-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Geist Mono';font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/vendor/geist-mono-5.3.1/geist-mono-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 /* Learners Room styles. Day mode is the default; the header toggle switches to dark (stored as lr.theme).
    Direction (from the unslop pass): patient, exact, a little warm. The world is a student's graph-paper notebook:
    warm paper neutrals, one blue-ink accent for references and the main action, highlighter yellow for values.
@@ -93,7 +107,7 @@ header.top{position:relative;z-index:30;display:flex;align-items:center;gap:8px;
 .ghost{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:background-color .15s var(--ease)}
 .ghost:hover{background:var(--raised)}
 /* the language switch only matters where code is shown */
-body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-area="databases"] .top .tabs,body[data-area="ai"] .top .tabs,body[data-area="ml"] .top .tabs,body[data-area="llm"] .top .tabs,body[data-area="ai-sd"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
+body[data-mode="home"] .top .tabs,:root[data-boot="home"] body:not([data-mode]) .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-area="databases"] .top .tabs,body[data-area="ai"] .top .tabs,body[data-area="ml"] .top .tabs,body[data-area="llm"] .top .tabs,body[data-area="ai-sd"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
 @media (max-width:1440px){.search-btn{min-width:0}.search-btn .long,.search-btn .kc{display:none}.search-btn{width:34px;padding:0;justify-content:center}}
 @media (max-width:980px){.brand-name{display:none}.brand{margin-right:4px}.top #acct .link-btn,.top #acct .btn,.top #acct button{white-space:nowrap}.modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}}
 /* tablets (761 to 980 wide): the full header did not fit, so the page scrolled sideways and cut off Sign up.
@@ -129,7 +143,7 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
   header.top{position:sticky;top:0;height:52px;gap:6px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
   .brand{margin-right:4px;padding:4px}
   .brand-name{display:none}
-  body[data-mode="home"] .brand-name{display:inline;font-size:15px}
+  body[data-mode="home"] .brand-name,:root[data-boot="home"] body:not([data-mode]) .brand-name{display:inline;font-size:15px}
   .modes{position:fixed;z-index:40;left:0;right:0;bottom:0;height:calc(60px + env(safe-area-inset-bottom,0px));padding:0 0 env(safe-area-inset-bottom,0px);gap:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface);border-top:1px solid var(--line)}
   .modes{grid-auto-columns:minmax(0,1fr)}
   .modes .tab{flex-direction:column;justify-content:center;gap:4px;padding:0 1px;font-size:10.5px;min-width:0}
@@ -377,6 +391,11 @@ body.rig-locked{overflow:hidden}
    One bright element: the live rig in the hero. Everything else is quiet type on calm space,
    with layouts that change from section to section (index list, beat line, split features). */
 .home{overflow:auto;overflow-x:hidden}
+/* the address is Home (data-boot, set in the page head): Home shows with the first paint, before the shell code runs */
+:root[data-boot="home"] body:not([data-mode]) #home{display:block!important}
+/* any other address: until its page is drawn (its track may still be downloading) a quiet note, not Home (99-start.js) */
+.lr-boot{display:none}
+:root:not([data-boot="home"]) body:not([data-mode]) .lr-boot{display:flex;align-items:center;justify-content:center;min-height:50vh;padding:24px;color:var(--muted);font-size:14px}
 .h-wrap{max-width:1200px;margin:0 auto;padding-inline:max(32px,env(safe-area-inset-left,0px))}
 .h-hero{position:relative;isolation:isolate;display:grid;align-items:center;min-height:min(880px,calc(100svh - 56px));padding:56px 0 72px}
 /* the paper under the whole home page: a drafting grid (24px with a 96px major line) that scrolls with the page,
@@ -425,7 +444,9 @@ body.rig-locked{overflow:hidden}
 @keyframes h-rise{from{opacity:0;transform:translateY(10px)}}
 .home:not(.h-entered) .h-l{animation:h-rise .7s var(--ease) backwards}
 .home:not(.h-entered) .h-l:nth-child(2){animation-delay:.06s}.home:not(.h-entered) .h-l:nth-child(3){animation-delay:.12s}
-.home:not(.h-entered) .h-lede{animation:h-rise .7s var(--ease) .2s backwards}
+/* the lede is the largest text on the first screen: it rises without fading, so it counts as painted at once (LCP) */
+@keyframes h-rise-t{from{transform:translateY(10px)}}
+.home:not(.h-entered) .h-lede{animation:h-rise-t .7s var(--ease) .2s backwards}
 .home:not(.h-entered) .h-cta{animation:h-rise .7s var(--ease) .28s backwards}
 .home:not(.h-entered) .h-demo{animation:h-rise .9s var(--ease) .16s backwards}
 .home:not(.h-entered) .h-bg-net{animation:h-fade 1.2s var(--ease) backwards}

@@ -104,8 +104,13 @@ function coTrace(){ const {l} = coLesson(); return co.tryIdx>=0 ? l.try[co.tryId
 function coCode(){ const {l} = coLesson(); return co.tryIdx>=0 ? l.try[co.tryIdx].code : l.code; }
 
 function coRenderLesson(){
-  const {l, c, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id);
+  /* the lesson's recorded run, code and questions come with its chapter's bundle (build.py course_split) */
+  const f0 = coLesson();
+  if(f0.l._b && !lrHas(f0.l._b)){ const id = co.id; return lrWith(f0.l._b, ()=>{ if(mode==='lesson' && co.view==='lesson' && co.id===id) renderCourse(); }); }
+  const {l, c, lg} = f0, all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id);
   const prev = all[i-1], next = all[i+1];
+  /* the next chapter's lessons are fetched (not run) while this one is read, so Next stays instant */
+  if(next && next.l._b && !lrHas(next.l._b) && !(navigator.connection && navigator.connection.saveData)) lrPreload(next.l._b);
   const root = $('#course');
   root.innerHTML = `<div class="co-lesson">
     <div class="lr-subbar">

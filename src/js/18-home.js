@@ -218,9 +218,18 @@ function homePlanItem(){
 
 /* ---------- page ---------- */
 function hrStop(){ bsPause(); hbgStop(); if(hr.rig && hr.rig.raf){ cancelAnimationFrame(hr.rig.raf); hr.rig.raf = 0; } }
+/* the first screen (the hero's words and action) is drawn at once; the live shop, the paper and the sections further
+   down follow in their own tasks after the next frame, so a phone paints the hero and answers taps sooner (Phase 2
+   B12: one 450 ms task became several short ones). Leaving Home in between cancels what has not run yet. */
+let hmSeq = 0;
 function renderHome(){
-  homeTracks(); homeAlgo(); homePred(); homeYou(); homeCta(); hbgStart(); homeWire(); homeRail();
-  if(!hr.rig || !document.contains(hr.rig.host) || !hr.rig.svg.isConnected) hrMount(); else { hrSync(); Rig.kick(hr.rig); }
+  const tok = ++hmSeq;
+  homeCta(); homeYou(); homeWire();
+  const later = [
+    ()=>{ if(!hr.rig || !document.contains(hr.rig.host) || !hr.rig.svg.isConnected) hrMount(); else { hrSync(); Rig.kick(hr.rig); } },
+    homeTracks, homeAlgo, ()=>{ homePred(); homeRail(); }, hbgStart];
+  const next = ()=>{ if(tok!==hmSeq || mode!=='home' || !later.length) return; later.shift()(); setTimeout(next, 0); };
+  requestAnimationFrame(()=> setTimeout(next, 0));
 }
 $('#home-start').onclick = ()=>{ const r = homeResume(); if(r) r.go(); else courseMap(lang); };
 document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot;
@@ -300,7 +309,7 @@ function hbgLayout(){
   const home = $('#home'), cv = hbg.cv; if(!cv || !home || home.hidden) return;
   hbg.dpr = Math.min(2, window.devicePixelRatio || 1); hbg.vw = innerWidth; hbg.vh = innerHeight;
   cv.width = Math.round(hbg.vw*hbg.dpr); cv.height = Math.round(hbg.vh*hbg.dpr); cv.style.width = hbg.vw+'px'; cv.style.height = hbg.vh+'px';
-  hbgColors(); hbgOrigin();
+  hbgColors(); hbgOrigin(); hbg.moved = true;
   const W = home.clientWidth, H = home.scrollHeight; hbg.w = W; hbg.h = H;
   const rel = el=>{ const r = el.getBoundingClientRect(); return {l:r.left-hbg.ox, t:r.top-hbg.oy, r:r.right-hbg.ox, b:r.bottom-hbg.oy}; };
   /* solid things (cards, diagrams) get no wires under them; text gets faint ones */
@@ -339,8 +348,10 @@ function hbgPt(e, s){ const [x0,y0,x1,y1,x2,y2,x3,y3] = e.p, u = 1-s;
   return [u*u*u*x0 + 3*u*u*s*x1 + 3*u*s*s*x2 + s*s*s*x3, u*u*u*y0 + 3*u*u*s*y1 + 3*u*s*s*y2 + s*s*s*y3]; }
 function hbgDraw(){
   const c = hbg.cv && hbg.cv.getContext('2d'); if(!c || !hbg.edges) return;
-  hbgOrigin();
-  const hs = $('#home').style; hs.setProperty('--oy', (hbg.oy - 1)+'px'); hs.setProperty('--ox', (hbg.ox - 1)+'px');
+  /* the page's corner is read again only after a scroll or a layout (hbg.moved), not every frame: reading it forces a
+     layout, and the frame loop would do that 60 times a second (Phase 2 B12) */
+  if(hbg.moved !== false){ hbgOrigin(); hbg.moved = false; }
+  if(hbg.sox !== hbg.ox || hbg.soy !== hbg.oy){ const hs = $('#home').style; hs.setProperty('--oy', (hbg.oy - 1)+'px'); hs.setProperty('--ox', (hbg.ox - 1)+'px'); hbg.sox = hbg.ox; hbg.soy = hbg.oy; }
   const top = -hbg.oy - 20, bot = top + hbg.vh + 40;
   c.setTransform(1,0,0,1,0,0); c.clearRect(0, 0, hbg.cv.width, hbg.cv.height);
   c.setTransform(hbg.dpr, 0, 0, hbg.dpr, hbg.dpr*hbg.ox, hbg.dpr*hbg.oy);
@@ -395,7 +406,7 @@ function hbgStart(){
     hbg.mo = new MutationObserver(later); hbg.mo.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
     document.addEventListener('visibilitychange', hbgKick);
     /* with reduced motion nothing animates, so the paper is redrawn as the page scrolls */
-    let sq = 0; const onScroll = ()=>{ if(RM && mode==='home' && !sq) sq = requestAnimationFrame(()=>{ sq = 0; hbgDraw(); }); };
+    let sq = 0; const onScroll = ()=>{ hbg.moved = true; if(RM && mode==='home' && !sq) sq = requestAnimationFrame(()=>{ sq = 0; hbgDraw(); }); };
     home.addEventListener('scroll', onScroll, {passive:true}); window.addEventListener('scroll', onScroll, {passive:true});
     /* the paper notices the pointer: the grid sharpens and nearby nodes lift, nothing more */
     if(!RM && matchMedia('(pointer: fine)').matches){

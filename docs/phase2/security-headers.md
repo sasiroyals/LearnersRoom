@@ -37,7 +37,7 @@ Result: with the policy below, opening 27 sections and running Skulpt, Pyodide a
 ```
 default-src 'self';
 script-src 'self' 'sha256-JPVD…' 'sha256-jsmh…' blob: 'wasm-unsafe-eval' 'unsafe-eval';
-style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com;
+style-src 'self' 'unsafe-inline'; font-src 'self';
 img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self';
 frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
 ```
@@ -65,6 +65,14 @@ stack reports `SecurityHeaders: v2`; no report address; every inline boot script
 The tracer would post snapshots back instead of writing them in place; `input()` would ask the page through messages.
 Effort: about 2 days with the tracer, practice and lesson suites as the safety net. A worker is a separate scope,
 not a full sandbox (it can still fetch same-origin URLs), which is acceptable because the code is the learner's own.
+
+## Fonts: self-hosted too (B12, not separately asked)
+
+The Geist and Geist Mono typefaces came from Google Fonts: a render-blocking stylesheet on another origin, then the
+font files from a third. Lighthouse put the cost at about 1 s on a phone (slow 4G) on every page, and each visit told
+Google the visitor's address. They are now the unchanged woff2 files of the npm packages `@fontsource-variable/geist`
+and `@fontsource-variable/geist-mono` 5.3.1 (OFL-1.1) in `assets/vendor/`, declared in `app.css` with `font-display: swap`,
+the Latin file preloaded; `tools/sri.py --npm` checks their bytes in CI. The policy no longer names any Google host.
 
 ## Skulpt and Pyodide: self-hosted (owner chose 2026-12-10, over keeping jsDelivr)
 

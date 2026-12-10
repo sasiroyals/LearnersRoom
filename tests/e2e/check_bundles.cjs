@@ -6,6 +6,9 @@
 //   4. search finds lessons of tracks not loaded yet
 //   5. a returning learner's last track is fetched while Home is idle (owner's choice: "Prefetch the last track")
 //   6. LR_META (what the shell shows before a bundle arrives) agrees with the tracks' own data (single-file build)
+//   8. B12, the first screen before the code arrives: Home's words and action are painted from the page itself, the
+//      old lesson view stays hidden, a deep link shows "Opening the page…" and never draws Home on its way to its
+//      page; the typefaces come from our own site (no request leaves it)
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -31,15 +34,19 @@ const pageBundle = p => Object.keys(manifest).find(b => manifest[b].pages.includ
 const bad = [];
 let checked = 0;
 
-async function open(browser, s, hash, setup) {
+async function open(browser, s, hash, setup, waitUntil = 'load') {
   const ctx = await site.context(browser, { viewport: { width: 1280, height: 800 } });
   if (setup) await setup(ctx);
   const page = await ctx.newPage();
+  await page.addInitScript(() => { window.__sawHome = false;
+    const watch = () => new MutationObserver(() => { if (document.body && document.body.dataset.mode === 'home') window.__sawHome = true; })
+      .observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-mode'] });
+    if (document.documentElement) watch(); else new MutationObserver((_, o) => { if (document.documentElement) { o.disconnect(); watch(); } }).observe(document, { childList: true }); });
   const errs = [], fetched = [];
   page.on('pageerror', e => errs.push(String(e).slice(0, 300)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text().slice(0, 300)); });
   page.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) fetched.push(u.pathname.split('/')[2].split('.')[0]); });
-  await page.goto(s.base + '/' + hash);
+  await page.goto(s.base + '/' + hash, { waitUntil });
   return { ctx, page, errs, fetched };
 }
 const settled = page => page.waitForFunction(() => !document.body.classList.contains('lr-fetching'), null, { timeout: 20000 });
@@ -56,7 +63,16 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     await page.waitForTimeout(300);
     const st = await page.evaluate(() => ({ mode, retry: !!document.getElementById('lr-retry'), shown: (() => { const P = PAGES[mode]; const el = P && P.el ? document.querySelector(P.el) : document.querySelector('#home'); return !!(el && el.offsetParent && el.innerText.trim().length > 20); })() }));
     const allowed = new Set(['shell', ...closure(pageBundle(want))].concat((EXTRA[hash] || []).flatMap(b => [...closure(b)])));
+    // a course lesson brings its own chapter's recorded runs, and may fetch the next chapter ahead (build.py course_split)
+    const lesson = hash.match(/^#\/learn\/(?:py|java)\/([\w-]+)$/), co = fetched.filter(b => /^co-/.test(b));
+    if (lesson) {
+      const own = await page.evaluate(id => lrLessonBundle(id), lesson[1]);
+      if (!co.includes(own)) bad.push(`${hash}: did not fetch its chapter's bundle ${own} (${co.join(' ')})`);
+      if (co.length > 2) bad.push(`${hash}: fetched ${co.length} chapter bundles (its own and the next at most): ${co.join(' ')}`);
+      co.forEach(b => allowed.add(b));
+    }
     const extra = fetched.filter(b => !allowed.has(b));
+    if (await page.evaluate(() => startDeep && window.__sawHome)) bad.push(`${hash}: drew Home before its page (a deep link must not flash Home)`);
     if (hash === '#/' && fetched.some(b => b !== 'shell')) bad.push(`Home fetched bundles: ${fetched.join(' ')}`);
     if (st.mode !== want) bad.push(`${hash}: page ${st.mode}, expected ${want}`);
     if (!st.shown && want !== 'home') bad.push(`${hash}: the ${want} page is empty`);
@@ -234,6 +250,28 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     await ctx.close();
   }
 
+  // 8. the first screen before the shell's code runs (its download held back), and where the typefaces come from
+  for (const [hash, w] of [['#/', 390], ['#/', 1280], ['#/learn/py/py-print', 390]]) {
+    let release; const held = new Promise(r => { release = r; }), urls = [];
+    const { ctx, page } = await open(browser, s, hash, async c => { c.on('request', q => urls.push(q.url())); await c.route(/\/b\/shell\./, async r => { await held; r.continue(); }); }, 'commit');
+    await page.setViewportSize({ width: w, height: 844 });
+    await page.waitForTimeout(400);
+    const pre = await page.evaluate(() => { const vis = q => { const e = document.querySelector(q); return !!(e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'); };
+      return { lede: vis('#h-hero .h-lede'), cta: vis('#home-start'), where: (document.getElementById('home-start-where') || {}).textContent || '', oldLesson: vis('#main'), boot: vis('#lr-boot'), langTabs: vis('.top .tabs') }; });
+    if (hash === '#/') {
+      if (!pre.lede || !pre.cta || !pre.where.trim()) bad.push(`before the code (${w} px): Home's words or action are not painted (${JSON.stringify(pre)})`);
+      if (pre.boot || pre.langTabs) bad.push(`before the code (${w} px): Home shows "Opening the page…" or the language switch (${JSON.stringify(pre)})`);
+    } else if (pre.lede || !pre.boot) bad.push(`before the code, ${hash} should show "Opening the page…" and not Home (${JSON.stringify(pre)})`);
+    if (pre.oldLesson) bad.push(`before the code (${hash}, ${w} px): the old lesson view is on screen`);
+    release(); await page.waitForTimeout(1500); await settled(page).catch(() => {});
+    const fonts = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family); });
+    if (!fonts.some(f => /^"?Geist"?$/.test(f))) bad.push(`${hash}: the Geist typeface did not load (${fonts.join(', ')})`);
+    const away = urls.filter(u => !u.startsWith(s.base) && !/^(data|blob):/.test(u));
+    if (away.length) bad.push(`${hash}: requests left the site: ${away.slice(0, 3).join(' ')}`);
+    checked++;
+    await ctx.close();
+  }
+
   // 6. LR_META against the tracks' own data, in the single-file page where both are present
   {
     const ctx = await site.context(browser);
@@ -277,5 +315,5 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
   await browser.close();
   s.close();
   if (bad.length) { console.log(`check_bundles: ${bad.length} problem(s)\n  ` + bad.join('\n  ')); process.exit(1); }
-  console.log(`ok check_bundles: ${ROUTES.length} addresses (Home fetches nothing, each page only its own bundles), Try again on a blocked and a tampered bundle, slow bundle after moving on, search before tracks load, last-track prefetch (and not on Save-Data), My Plan without the tracks it schedules, LR_META agrees with the data (${checked} checks)`);
+  console.log(`ok check_bundles: ${ROUTES.length} addresses (Home fetches nothing, each page only its own bundles), Try again on a blocked and a tampered bundle, slow bundle after moving on, search before tracks load, last-track prefetch (and not on Save-Data), My Plan without the tracks it schedules, LR_META agrees with the data, the first screen before the code arrives and our own typefaces (${checked} checks)`);
 })().catch(e => { console.error(e); process.exit(1); });

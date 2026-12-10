@@ -15,7 +15,15 @@ function lrPageNeeds(page){ const b = LR_BUNDLES && lrPageOf[page]; return b && 
 /* Addresses that are not simply #/<page>: the bundle that answers them (16-router.js routeApply uses this too) */
 const LR_ROUTE_OF = [[/^#\/(learn|practice)(\/|$)/, 'course'], [/^#\/(ai-)?system-design(\/|$)/, 'sd'],
   [/^#\/dsa\/150(\/|$)/, 'i150'], [/^#\/interview\/[a-z]+\/mock$/, 'mock']];   /* tabs drawn by another bundle than their page's */
+/* the bundle that brings a course lesson's recorded run (co-<lang>-<chapter>, build.py course_split), from LR_META */
+function lrLessonBundle(id){
+  if(!LR_BUNDLES) return null;
+  for(const lg of Object.keys(LR_META.course)){ const k = LR_META.course[lg].findIndex(c=> c.lessons.some(l=> l[0]===id)); if(k >= 0) return LR_BUNDLES['co-' + lg + '-' + k] ? 'co-' + lg + '-' + k : null; }
+  return null;
+}
 function lrRouteBundle(h){
+  const les = String(h).match(/^#\/learn\/(?:py|java)\/([\w-]+)/), lb = les && lrLessonBundle(les[1]);
+  if(lb) return lrHas(lb) ? null : lb;
   const own = LR_ROUTE_OF.find(([re])=> re.test(h)), pm = String(h).match(/^#\/([a-z]+)(?:\/(.+))?$/);
   return own ? (lrHas(own[1]) ? null : own[1]) : pm && lrPageNeeds(pm[1]);
 }
@@ -76,14 +84,15 @@ function lrRetryShow(again){
   document.body.appendChild(d);
   d.querySelector('button').focus();
 }
-/* System Design's lessons arrive apart from its list (build.py HEAVY): lrLight marks the fields still to come on each
+/* System Design's lessons, and each course chapter's lessons, arrive apart from their lists (build.py HEAVY, course_split): lrLight marks the fields still to come on each
    record and which bundle brings them, lrHeavy fills them in. Reading a field before it has arrived is a bug (the
    lesson should have been opened through sdOpen, which fetches it first): it is reported and gives undefined. */
 function lrLight(T, ids, keys, bundle){
   ids.forEach(id=>{
     const r = T[id]; if(!r) return;
     Object.defineProperty(r, '_b', {value: bundle, configurable: true});
-    keys.forEach(k=> Object.defineProperty(r, k, {configurable: true, enumerable: false,
+    /* keys: the same fields for every record, or {id: [fields]} where records differ (the course's lessons) */
+    (Array.isArray(keys) ? keys : keys[id] || []).forEach(k=> Object.defineProperty(r, k, {configurable: true, enumerable: false,
       get(){ console.error(`lr: ${id}.${k} read before the ${bundle} bundle arrived`, new Error().stack); return undefined; }}));
   });
 }

@@ -128,7 +128,7 @@ async function main() {
 const PLANTS = ['check_xss.cjs'];
 // axe-core is test tooling, not the site: the suite injects it as an inline script, and axe fetches the font stylesheet
 // to read its rules. The same pages load under the policy in the other suites, where these would still count.
-const TOOLING = { 'check_axe.cjs': [/^report script-src-elem inline\b/, /^report connect-src https:\/\/fonts\.googleapis\.com\//] };
+const TOOLING = { 'check_axe.cjs': [/^report script-src-elem inline\b/] };
 
 // An expected-failure suite passes the run only when it fails on exactly its listed cases.
 function judge(r, E) {

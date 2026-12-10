@@ -253,7 +253,15 @@ function lrPageNeeds(page){ const b = LR_BUNDLES && lrPageOf[page]; return b && 
 /* Addresses that are not simply #/<page>: the bundle that answers them (16-router.js routeApply uses this too) */
 const LR_ROUTE_OF = [[/^#\/(learn|practice)(\/|$)/, 'course'], [/^#\/(ai-)?system-design(\/|$)/, 'sd'],
   [/^#\/dsa\/150(\/|$)/, 'i150'], [/^#\/interview\/[a-z]+\/mock$/, 'mock']];   /* tabs drawn by another bundle than their page's */
+/* the bundle that brings a course lesson's recorded run (co-<lang>-<chapter>, build.py course_split), from LR_META */
+function lrLessonBundle(id){
+  if(!LR_BUNDLES) return null;
+  for(const lg of Object.keys(LR_META.course)){ const k = LR_META.course[lg].findIndex(c=> c.lessons.some(l=> l[0]===id)); if(k >= 0) return LR_BUNDLES['co-' + lg + '-' + k] ? 'co-' + lg + '-' + k : null; }
+  return null;
+}
 function lrRouteBundle(h){
+  const les = String(h).match(/^#\/learn\/(?:py|java)\/([\w-]+)/), lb = les && lrLessonBundle(les[1]);
+  if(lb) return lrHas(lb) ? null : lb;
   const own = LR_ROUTE_OF.find(([re])=> re.test(h)), pm = String(h).match(/^#\/([a-z]+)(?:\/(.+))?$/);
   return own ? (lrHas(own[1]) ? null : own[1]) : pm && lrPageNeeds(pm[1]);
 }
@@ -314,14 +322,15 @@ function lrRetryShow(again){
   document.body.appendChild(d);
   d.querySelector('button').focus();
 }
-/* System Design's lessons arrive apart from its list (build.py HEAVY): lrLight marks the fields still to come on each
+/* System Design's lessons, and each course chapter's lessons, arrive apart from their lists (build.py HEAVY, course_split): lrLight marks the fields still to come on each
    record and which bundle brings them, lrHeavy fills them in. Reading a field before it has arrived is a bug (the
    lesson should have been opened through sdOpen, which fetches it first): it is reported and gives undefined. */
 function lrLight(T, ids, keys, bundle){
   ids.forEach(id=>{
     const r = T[id]; if(!r) return;
     Object.defineProperty(r, '_b', {value: bundle, configurable: true});
-    keys.forEach(k=> Object.defineProperty(r, k, {configurable: true, enumerable: false,
+    /* keys: the same fields for every record, or {id: [fields]} where records differ (the course's lessons) */
+    (Array.isArray(keys) ? keys : keys[id] || []).forEach(k=> Object.defineProperty(r, k, {configurable: true, enumerable: false,
       get(){ console.error(`lr: ${id}.${k} read before the ${bundle} bundle arrived`, new Error().stack); return undefined; }}));
   });
 }
@@ -2621,9 +2630,18 @@ function homePlanItem(){
 
 /* ---------- page ---------- */
 function hrStop(){ bsPause(); hbgStop(); if(hr.rig && hr.rig.raf){ cancelAnimationFrame(hr.rig.raf); hr.rig.raf = 0; } }
+/* the first screen (the hero's words and action) is drawn at once; the live shop, the paper and the sections further
+   down follow in their own tasks after the next frame, so a phone paints the hero and answers taps sooner (Phase 2
+   B12: one 450 ms task became several short ones). Leaving Home in between cancels what has not run yet. */
+let hmSeq = 0;
 function renderHome(){
-  homeTracks(); homeAlgo(); homePred(); homeYou(); homeCta(); hbgStart(); homeWire(); homeRail();
-  if(!hr.rig || !document.contains(hr.rig.host) || !hr.rig.svg.isConnected) hrMount(); else { hrSync(); Rig.kick(hr.rig); }
+  const tok = ++hmSeq;
+  homeCta(); homeYou(); homeWire();
+  const later = [
+    ()=>{ if(!hr.rig || !document.contains(hr.rig.host) || !hr.rig.svg.isConnected) hrMount(); else { hrSync(); Rig.kick(hr.rig); } },
+    homeTracks, homeAlgo, ()=>{ homePred(); homeRail(); }, hbgStart];
+  const next = ()=>{ if(tok!==hmSeq || mode!=='home' || !later.length) return; later.shift()(); setTimeout(next, 0); };
+  requestAnimationFrame(()=> setTimeout(next, 0));
 }
 $('#home-start').onclick = ()=>{ const r = homeResume(); if(r) r.go(); else courseMap(lang); };
 document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot;
@@ -2703,7 +2721,7 @@ function hbgLayout(){
   const home = $('#home'), cv = hbg.cv; if(!cv || !home || home.hidden) return;
   hbg.dpr = Math.min(2, window.devicePixelRatio || 1); hbg.vw = innerWidth; hbg.vh = innerHeight;
   cv.width = Math.round(hbg.vw*hbg.dpr); cv.height = Math.round(hbg.vh*hbg.dpr); cv.style.width = hbg.vw+'px'; cv.style.height = hbg.vh+'px';
-  hbgColors(); hbgOrigin();
+  hbgColors(); hbgOrigin(); hbg.moved = true;
   const W = home.clientWidth, H = home.scrollHeight; hbg.w = W; hbg.h = H;
   const rel = el=>{ const r = el.getBoundingClientRect(); return {l:r.left-hbg.ox, t:r.top-hbg.oy, r:r.right-hbg.ox, b:r.bottom-hbg.oy}; };
   /* solid things (cards, diagrams) get no wires under them; text gets faint ones */
@@ -2742,8 +2760,10 @@ function hbgPt(e, s){ const [x0,y0,x1,y1,x2,y2,x3,y3] = e.p, u = 1-s;
   return [u*u*u*x0 + 3*u*u*s*x1 + 3*u*s*s*x2 + s*s*s*x3, u*u*u*y0 + 3*u*u*s*y1 + 3*u*s*s*y2 + s*s*s*y3]; }
 function hbgDraw(){
   const c = hbg.cv && hbg.cv.getContext('2d'); if(!c || !hbg.edges) return;
-  hbgOrigin();
-  const hs = $('#home').style; hs.setProperty('--oy', (hbg.oy - 1)+'px'); hs.setProperty('--ox', (hbg.ox - 1)+'px');
+  /* the page's corner is read again only after a scroll or a layout (hbg.moved), not every frame: reading it forces a
+     layout, and the frame loop would do that 60 times a second (Phase 2 B12) */
+  if(hbg.moved !== false){ hbgOrigin(); hbg.moved = false; }
+  if(hbg.sox !== hbg.ox || hbg.soy !== hbg.oy){ const hs = $('#home').style; hs.setProperty('--oy', (hbg.oy - 1)+'px'); hs.setProperty('--ox', (hbg.ox - 1)+'px'); hbg.sox = hbg.ox; hbg.soy = hbg.oy; }
   const top = -hbg.oy - 20, bot = top + hbg.vh + 40;
   c.setTransform(1,0,0,1,0,0); c.clearRect(0, 0, hbg.cv.width, hbg.cv.height);
   c.setTransform(hbg.dpr, 0, 0, hbg.dpr, hbg.dpr*hbg.ox, hbg.dpr*hbg.oy);
@@ -2798,7 +2818,7 @@ function hbgStart(){
     hbg.mo = new MutationObserver(later); hbg.mo.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
     document.addEventListener('visibilitychange', hbgKick);
     /* with reduced motion nothing animates, so the paper is redrawn as the page scrolls */
-    let sq = 0; const onScroll = ()=>{ if(RM && mode==='home' && !sq) sq = requestAnimationFrame(()=>{ sq = 0; hbgDraw(); }); };
+    let sq = 0; const onScroll = ()=>{ hbg.moved = true; if(RM && mode==='home' && !sq) sq = requestAnimationFrame(()=>{ sq = 0; hbgDraw(); }); };
     home.addEventListener('scroll', onScroll, {passive:true}); window.addEventListener('scroll', onScroll, {passive:true});
     /* the paper notices the pointer: the grid sharpens and nearby nodes lift, nothing more */
     if(!RM && matchMedia('(pointer: fine)').matches){
@@ -2936,7 +2956,7 @@ document.addEventListener('keydown', e=>{
   if(e.key==='/' && !sx.open && mode!=='auth' && !(e.target.closest && e.target.closest('input, textarea, [contenteditable]'))){ e.preventDefault(); sxOpen(); }
 });
 
-const CREDITS = [{"name":"@electric-sql/pglite","version":"0.6.2","use":"shipped","what":"PostgreSQL compiled to WebAssembly. The SQL lessons, Playground and practice problems run students' queries on it inside their own browser. Loaded only when a SQL page opens. Includes its pageinspect extension, which lets the indexing lessons draw real B-tree pages.","source":"https://github.com/electric-sql/pglite","licence":"Apache-2.0","licence_file":"assets/licenses/pglite-0.6.2-Apache-2.0.txt","copyright":"Copyright ElectricSQL contributors","modified":"No. The package's dist files (index.js, its chunk files, the WebAssembly, data files and contrib/pageinspect.js) are copied as published; source maps, CommonJS and type files are left out."},{"name":"PostgreSQL","version":"19.0","use":"shipped","what":"The PostgreSQL database server that PGlite compiles to WebAssembly (pglite.wasm, pglite.data, initdb.wasm, pageinspect.tar.gz).","source":"https://github.com/electric-sql/postgres-pglite","licence":"PostgreSQL","licence_file":"assets/licenses/postgresql-19.0-PostgreSQL.txt","copyright":"Portions Copyright (c) 1996-2021, PostgreSQL Global Development Group; Portions Copyright (c) 1994, The Regents of the University of California","parent":"@electric-sql/pglite","modified":"Not by us. Built by the PGlite project; the version string reads 'PostgreSQL 19.0 (PGlite 0.6.2)'."},{"name":"Skulpt","version":"1.2.0","use":"shipped","what":"Python in the browser. Runs and traces lesson code and Practice problems.","source":"https://github.com/skulpt/skulpt","licence":"MIT","licence_file":"assets/licenses/skulpt-1.2.0.txt","copyright":"Copyright (c) 2009-2016 Scott Graham and contributors to the Skulpt Project","modified":"No. Our own Python modules in src/shims/ are given to it at run time; Skulpt itself is unchanged."},{"name":"JSBI","version":"3.x (built into Skulpt 1.2.0, which declares ^3.1.4)","use":"shipped","what":"BigInt library compiled into skulpt.min.js.","source":"https://github.com/GoogleChromeLabs/jsbi","licence":"Apache-2.0","licence_file":"assets/licenses/jsbi-Apache-2.0.txt","copyright":"Copyright Google Chrome Labs (the JSBI licence file itself has no copyright line)","parent":"Skulpt","modified":"No."},{"name":"Pyodide","version":"0.29.5","use":"shipped","what":"CPython compiled to WebAssembly. Runs the Important 150 judge in the browser.","source":"https://github.com/pyodide/pyodide","licence":"MPL-2.0","licence_file":"assets/licenses/pyodide-0.29.5-MPL-2.0.txt","copyright":"The Pyodide contributors (the MPL-2.0 licence file has no copyright line)","modified":"No. We serve unmodified copies of the npm package's runtime files from our own site (since Phase 2; tools/sri.py checks them byte for byte against npm); our judge harness (src/judge/harness.py) is our own code run inside it."},{"name":"CPython","version":"3.13.2 (inside Pyodide 0.29.5)","use":"shipped","what":"The Python interpreter and standard library that Pyodide runs.","source":"https://github.com/python/cpython","licence":"PSF-2.0","licence_file":"assets/licenses/cpython-3.13.2-PSF.txt","copyright":"Copyright (c) 2001 Python Software Foundation; All Rights Reserved","parent":"Pyodide","modified":"Built for WebAssembly by the Pyodide project; not changed by us."},{"name":"Emscripten runtime","version":"4.0.9 (inside Pyodide 0.29.5)","use":"shipped","what":"The WebAssembly toolchain whose runtime code is compiled into Pyodide.","source":"https://github.com/emscripten-core/emscripten","licence":"MIT OR NCSA","licence_file":"assets/licenses/emscripten-4.0.9.txt","copyright":"Copyright (c) 2010-2014 Emscripten authors","parent":"Pyodide","modified":"No."},{"name":"Geist and Geist Mono","version":"Google Fonts v5","use":"loaded","what":"The site's typefaces, served by Google Fonts.","source":"https://github.com/vercel/geist-font","licence":"OFL-1.1","licence_file":"assets/licenses/geist-OFL-1.1.txt","copyright":"Copyright 2024 The Geist Project Authors","modified":"No. Fonts are not changed, renamed or sold on their own."},{"name":"unslop","version":"skill used 2026-12-01 to 2026-12-04","use":"guidance","what":"A Claude design-review skill used to plan the site's visual direction. None of its text or code is in the site.","source":"https://github.com/heydamir/unslop","licence":"CC-BY-4.0","licence_file":"assets/licenses/unslop-CC-BY-4.0.txt","copyright":"Damir Sokolovsky","modified":"Not redistributed."}];
+const CREDITS = [{"name":"@electric-sql/pglite","version":"0.6.2","use":"shipped","what":"PostgreSQL compiled to WebAssembly. The SQL lessons, Playground and practice problems run students' queries on it inside their own browser. Loaded only when a SQL page opens. Includes its pageinspect extension, which lets the indexing lessons draw real B-tree pages.","source":"https://github.com/electric-sql/pglite","licence":"Apache-2.0","licence_file":"assets/licenses/pglite-0.6.2-Apache-2.0.txt","copyright":"Copyright ElectricSQL contributors","modified":"No. The package's dist files (index.js, its chunk files, the WebAssembly, data files and contrib/pageinspect.js) are copied as published; source maps, CommonJS and type files are left out."},{"name":"PostgreSQL","version":"19.0","use":"shipped","what":"The PostgreSQL database server that PGlite compiles to WebAssembly (pglite.wasm, pglite.data, initdb.wasm, pageinspect.tar.gz).","source":"https://github.com/electric-sql/postgres-pglite","licence":"PostgreSQL","licence_file":"assets/licenses/postgresql-19.0-PostgreSQL.txt","copyright":"Portions Copyright (c) 1996-2021, PostgreSQL Global Development Group; Portions Copyright (c) 1994, The Regents of the University of California","parent":"@electric-sql/pglite","modified":"Not by us. Built by the PGlite project; the version string reads 'PostgreSQL 19.0 (PGlite 0.6.2)'."},{"name":"Skulpt","version":"1.2.0","use":"shipped","what":"Python in the browser. Runs and traces lesson code and Practice problems.","source":"https://github.com/skulpt/skulpt","licence":"MIT","licence_file":"assets/licenses/skulpt-1.2.0.txt","copyright":"Copyright (c) 2009-2016 Scott Graham and contributors to the Skulpt Project","modified":"No. Our own Python modules in src/shims/ are given to it at run time; Skulpt itself is unchanged."},{"name":"JSBI","version":"3.x (built into Skulpt 1.2.0, which declares ^3.1.4)","use":"shipped","what":"BigInt library compiled into skulpt.min.js.","source":"https://github.com/GoogleChromeLabs/jsbi","licence":"Apache-2.0","licence_file":"assets/licenses/jsbi-Apache-2.0.txt","copyright":"Copyright Google Chrome Labs (the JSBI licence file itself has no copyright line)","parent":"Skulpt","modified":"No."},{"name":"Pyodide","version":"0.29.5","use":"shipped","what":"CPython compiled to WebAssembly. Runs the Important 150 judge in the browser.","source":"https://github.com/pyodide/pyodide","licence":"MPL-2.0","licence_file":"assets/licenses/pyodide-0.29.5-MPL-2.0.txt","copyright":"The Pyodide contributors (the MPL-2.0 licence file has no copyright line)","modified":"No. We serve unmodified copies of the npm package's runtime files from our own site (since Phase 2; tools/sri.py checks them byte for byte against npm); our judge harness (src/judge/harness.py) is our own code run inside it."},{"name":"CPython","version":"3.13.2 (inside Pyodide 0.29.5)","use":"shipped","what":"The Python interpreter and standard library that Pyodide runs.","source":"https://github.com/python/cpython","licence":"PSF-2.0","licence_file":"assets/licenses/cpython-3.13.2-PSF.txt","copyright":"Copyright (c) 2001 Python Software Foundation; All Rights Reserved","parent":"Pyodide","modified":"Built for WebAssembly by the Pyodide project; not changed by us."},{"name":"Emscripten runtime","version":"4.0.9 (inside Pyodide 0.29.5)","use":"shipped","what":"The WebAssembly toolchain whose runtime code is compiled into Pyodide.","source":"https://github.com/emscripten-core/emscripten","licence":"MIT OR NCSA","licence_file":"assets/licenses/emscripten-4.0.9.txt","copyright":"Copyright (c) 2010-2014 Emscripten authors","parent":"Pyodide","modified":"No."},{"name":"Geist and Geist Mono","version":"5.3.1","use":"shipped","what":"The site's typefaces: the variable woff2 files of the npm packages @fontsource-variable/geist and @fontsource-variable/geist-mono 5.3.1, served from our own site since Phase 2 (they were loaded from Google Fonts before).","source":"https://github.com/vercel/geist-font (packaged by https://github.com/fontsource/font-files)","licence":"OFL-1.1","licence_file":"assets/licenses/geist-5.3.1.txt","copyright":"Copyright 2024 The Geist Project Authors","modified":"No. Unchanged copies of the npm files; not renamed, not sold on their own."},{"name":"unslop","version":"skill used 2026-12-01 to 2026-12-04","use":"guidance","what":"A Claude design-review skill used to plan the site's visual direction. None of its text or code is in the site.","source":"https://github.com/heydamir/unslop","licence":"CC-BY-4.0","licence_file":"assets/licenses/unslop-CC-BY-4.0.txt","copyright":"Damir Sokolovsky","modified":"Not redistributed."}];
 /* 31-credits.js: the Open-source credits page (#/credits) and the footer's copyright line.
    CREDITS is written by build.py from third_party/inventory.toml (the same list tools/licenses.py checks in CI and
    turns into THIRD_PARTY_NOTICES.md and the SBOM), so this page can't drift from what the site really uses. */
@@ -2972,11 +2992,16 @@ document.querySelectorAll('[data-year]').forEach(el=>{ const y = new Date().getF
 document.querySelectorAll('[data-go="credits"]').forEach(b=> b.onclick = ()=>{ setMode('credits'); window.scrollTo(0, 0); });
 
 /* 99-start.js: start-up. It runs last in the shell, so the shell's own code is ready before the first page is drawn.
-   An address that names a track's page fetches that track first (16-router.js routeApply); Home is drawn meanwhile. */
+   An address that names a track's page fetches that track first (16-router.js routeApply). Meanwhile the page shows
+   "Opening the page…" (#lr-boot) and the loading bar, not Home: drawing Home first made a deep link flash Home on a
+   slow phone and spent the time the lesson needed (Phase 2 B12). If the track does not arrive, Home is drawn under
+   "Try again". */
 const startHash = location.hash;
+const startDeep = !!(startHash && !/^#\/(login|signup)?$/.test(startHash) && lrRouteBundle(startHash));
 routing = true;      /* drawing the first page must not rewrite the address the visitor came in with */
 setLang(lang, false);
-setMode('home');
+if(startDeep){ mode = ''; lrOn('bundle:fail', ()=>{ if(!document.body.dataset.mode) modeDraw('home', ''); }); }
+else setMode('home');
 routing = false;
 setTheme(document.documentElement.dataset.theme==='dark' ? 'dark' : 'light');
 renderAcct();

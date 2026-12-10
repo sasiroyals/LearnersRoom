@@ -34,7 +34,7 @@ def manifest() -> dict:
 
 
 def shell_src() -> str:
-    m = re.search(r'<script src="(b/shell\.[0-9a-f]{10}\.js)" integrity="(sha384-[^"]+)"></script>', (ROOT / "index.html").read_text())
+    m = re.search(r'<script src="(b/shell\.[0-9a-f]{10}\.js)" integrity="(sha384-[^"]+)" defer></script>', (ROOT / "index.html").read_text())
     assert m, "index.html does not load the shell's code"
     return m.group(1)
 
@@ -165,3 +165,15 @@ def test_single_build_is_one_page_with_no_bundles():
     assert "const LR_BUNDLES = null;" in page
     assert not re.search(r"^lrBundleDone\(", page, re.M), "the single page announces bundles it does not have"
     assert 'src="b/' not in page
+
+
+def test_a_course_lesson_brings_only_its_own_chapter():
+    """B12: each chapter's recorded runs are a bundle of their own (build.py course_split), so a lesson does not
+    download the other 46 chapters; the lists and Tony's quiz keep what they read in the course bundle."""
+    M = manifest()
+    chapters = sorted(b for b in M if b.startswith("co-"))
+    assert len(chapters) >= 40
+    assert all(M[b]["deps"] == ["course"] for b in chapters)
+    course = (ROOT / M["course"]["src"]).read_text()
+    assert '"trace":' not in course and '"check":' in course
+    assert all(gz(ROOT / M[b]["src"]) <= 20 * KB for b in chapters)

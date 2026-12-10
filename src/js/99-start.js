@@ -1,9 +1,14 @@
 /* 99-start.js: start-up. It runs last in the shell, so the shell's own code is ready before the first page is drawn.
-   An address that names a track's page fetches that track first (16-router.js routeApply); Home is drawn meanwhile. */
+   An address that names a track's page fetches that track first (16-router.js routeApply). Meanwhile the page shows
+   "Opening the page…" (#lr-boot) and the loading bar, not Home: drawing Home first made a deep link flash Home on a
+   slow phone and spent the time the lesson needed (Phase 2 B12). If the track does not arrive, Home is drawn under
+   "Try again". */
 const startHash = location.hash;
+const startDeep = !!(startHash && !/^#\/(login|signup)?$/.test(startHash) && lrRouteBundle(startHash));
 routing = true;      /* drawing the first page must not rewrite the address the visitor came in with */
 setLang(lang, false);
-setMode('home');
+if(startDeep){ mode = ''; lrOn('bundle:fail', ()=>{ if(!document.body.dataset.mode) modeDraw('home', ''); }); }
+else setMode('home');
 routing = false;
 setTheme(document.documentElement.dataset.theme==='dark' ? 'dark' : 'light');
 renderAcct();

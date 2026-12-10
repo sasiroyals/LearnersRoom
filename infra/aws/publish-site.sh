@@ -12,7 +12,11 @@ aws s3 sync assets "s3://$BUCKET/assets" --delete "${skip[@]}" --exclude "vendor
 # Vendor files sit in versioned folders (pglite-0.6.2/...): a new version is a new address, so a year, immutable.
 long="public, max-age=31536000, immutable"
 aws s3 sync assets/vendor "s3://$BUCKET/assets/vendor" --delete "${skip[@]}" \
-  --exclude "*.mjs" --exclude "*.wasm" --cache-control "$long"
+  --exclude "*.mjs" --exclude "*.wasm" --exclude "*.woff2" --cache-control "$long"
+# the typefaces (geist-5.3.1/, geist-mono-5.3.1/): their own type, already compressed
+aws s3 sync assets/vendor "s3://$BUCKET/assets/vendor" \
+  --exclude "*" --include "*.woff2" \
+  --content-type "font/woff2" --cache-control "$long"
 aws s3 sync assets/vendor "s3://$BUCKET/assets/vendor" \
   --exclude "*" --include "*.mjs" \
   --content-type "text/javascript; charset=utf-8" --cache-control "$long"

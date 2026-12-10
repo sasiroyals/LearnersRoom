@@ -1,8 +1,9 @@
-"""Integrity of the Python runners the site serves from assets/vendor (LR-SEC-003; self-hosted since Phase 2 B4).
+"""Integrity of the Python runners and typefaces the site serves from assets/vendor (LR-SEC-003; self-hosted since Phase 2 B4).
 
 Skulpt 1.2.0 and Pyodide 0.29.5 are copies of their npm packages, byte for byte. The pages load skulpt.min.js,
 skulpt-stdlib.js (script tags with integrity) and pyodide.js (checked by hash in the judge's worker) only if they match
-the sha384 values written in the source.
+the sha384 values written in the source. The Geist and Geist Mono woff2 files are copies of
+@fontsource-variable/geist and geist-mono 5.3.1 (--from and --npm compare them too).
 
     python tools/sri.py                  print each pinned file's sha384 and whether the source holds that value
     python tools/sri.py --check          fail if a value in the source is missing or differs from the copy we serve
@@ -28,8 +29,12 @@ FILES = [
 COPIES = {
     "skulpt-1.2.0": {"skulpt.min.js": "dist/skulpt.min.js", "skulpt-stdlib.js": "dist/skulpt-stdlib.js"},
     "pyodide-0.29.5": {n: n for n in ("pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")},
+    # the typefaces (app.css @font-face): the normal-style variable woff2 files, one per script
+    "geist-5.3.1": {f"geist-{s}-wght-normal.woff2": f"files/geist-{s}-wght-normal.woff2" for s in ("cyrillic-ext", "cyrillic", "latin-ext", "latin", "vietnamese")},
+    "geist-mono-5.3.1": {f"geist-mono-{s}-wght-normal.woff2": f"files/geist-mono-{s}-wght-normal.woff2" for s in ("cyrillic-ext", "cyrillic", "latin-ext", "latin", "symbols2", "vietnamese")},
 }
-NPM = {"skulpt-1.2.0": "skulpt@1.2.0", "pyodide-0.29.5": "pyodide@0.29.5"}
+NPM = {"skulpt-1.2.0": "skulpt@1.2.0", "pyodide-0.29.5": "pyodide@0.29.5",
+       "geist-5.3.1": "@fontsource-variable/geist@5.3.1", "geist-mono-5.3.1": "@fontsource-variable/geist-mono@5.3.1"}
 SRI = re.compile(r"sha384-[A-Za-z0-9+/]{64}")
 
 
@@ -50,7 +55,7 @@ def npm_unpack(tmp: Path) -> Path:
     import tarfile
     for pkg, spec in NPM.items():
         subprocess.run(["npm", "pack", spec, "--silent"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
-        with tarfile.open(tmp / (spec.replace("@", "-") + ".tgz")) as t:
+        with tarfile.open(tmp / (spec.lstrip("@").replace("/", "-").replace("@", "-") + ".tgz")) as t:
             t.extractall(tmp / pkg, filter="data")
     return tmp
 

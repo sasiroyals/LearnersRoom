@@ -91,18 +91,18 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Inside:** Pyodide
 - **Obligations:** Keep the notice where redistributed; credited here.
 
-## Downloaded by the browser from public CDNs (we do not host copies)
+### Geist and Geist Mono 5.3.1
 
-### Geist and Geist Mono Google Fonts v5
-
-- **What it does:** The site's typefaces, served by Google Fonts.
-- **Source:** https://github.com/vercel/geist-font
+- **What it does:** The site's typefaces: the variable woff2 files of the npm packages @fontsource-variable/geist and @fontsource-variable/geist-mono 5.3.1, served from our own site since Phase 2 (they were loaded from Google Fonts before).
+- **Source:** https://github.com/vercel/geist-font (packaged by https://github.com/fontsource/font-files)
 - **Licence:** OFL-1.1
 - **Copyright:** Copyright 2024 The Geist Project Authors
-- **Licence text:** assets/licenses/geist-OFL-1.1.txt
-- **Licence text taken from:** ofl/geist/OFL.txt in github.com/google/fonts (Geist Mono's OFL.txt is identical)
-- **Modified by us:** No. Fonts are not changed, renamed or sold on their own.
-- **Obligations:** OFL-1.1: the fonts may be used commercially; they may not be sold by themselves; keep the copyright and licence with any copy of the font files (we host none).
+- **Licence text:** assets/licenses/geist-5.3.1.txt
+- **Licence text taken from:** LICENSE in the npm packages @fontsource-variable/geist@5.3.1 (geist-5.3.1.txt) and @fontsource-variable/geist-mono@5.3.1 (geist-mono-5.3.1.txt)
+- **Modified by us:** No. Unchanged copies of the npm files; not renamed, not sold on their own.
+- **Obligations:** OFL-1.1: the fonts may be used commercially; they may not be sold by themselves; keep the copyright and licence with any copy of the font files (assets/licenses/, credited here).
+
+## Downloaded by the browser from public CDNs (we do not host copies)
 
 ## Used as guidance only (nothing redistributed)
 

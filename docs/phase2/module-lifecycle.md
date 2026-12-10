@@ -5,7 +5,7 @@
 | Bundle | Pages it draws | Needs | gzip KB |
 |---|---|---|---|
 | shell (`b/shell.<hash>.js`) | Home, hubs, Practice hub, search, credits, router, catalog, storage, accounts, rig | none | about 110 |
-| course | lesson, practice (Python/Java) | pyrun | 324 |
+| course, co-py-0..24, co-java-0..21 | lesson, practice (Python/Java) | pyrun; each chapter bundle needs course | 194 + one chapter 1 to 15 |
 | dsa | DSA, algorithms | kit | 345 |
 | i150 | Important 150 (DSA tab) | dsa | 184 |
 | sd, sd-p, sd-c, ai-p, ai-c | System Design, AI System Design (light catalog first, heavy fields on demand) | kit / sd | 200 / 196 / 284 / 44 / 96 |
@@ -42,7 +42,8 @@ Heavy runtimes are files of their own, loaded only when used:
 - **Tony's library is built ahead of time.** `tools/tony_index.cjs` exports the library the site builds from every track (`tkExport`) to `content/tony/index.json`; `build.py` turns it into `tony-idx` (terms, passage list, term weights) and 8 text shards. Tony searches the index at once and fetches the passages an answer quotes (`tkWithText`). Before, opening Tony downloaded every track (2.1 MB gzip). `check_tony` fails when the index no longer matches the content (rerun the tool after content changes).
 - **Heavy SD fields.** Solutions, deep dives and long text move to `sd-p`/`sd-c`/`ai-p`/`ai-c` (`lrLight`/`lrHeavy`), so the SD catalog opens without them.
 - **Stable ids are unchanged.** Hints, cross-module links (`cxRef`), My Plan tasks and progress keys all use them.
-- **Not yet split.** Course and DSA bundles still carry every lesson's recorded trace. Splitting traces per chapter is the next step if those budgets tighten.
+- **Course chapters on demand (B12).** The course bundle carries every lesson's id, name, title, idea and check question (the lists, Home, search, My Plan and Tony's quiz need them); each chapter's recorded runs, code, flow charts and questions are a bundle of their own (`co-<lang>-<n>`, 1 to 15 KB gzip, `build.py course_split`), fetched when one of its lessons opens, the next chapter's fetched ahead while a lesson is read. A phone lesson deep link went from 567 to 459 KB.
+- **Not yet split.** DSA still carries every lesson's recorded trace, and Important 150 needs the whole DSA bundle (its total is the largest deep link, about 770 KB). Splitting those the same way is the next step.
 
 ## Execution safety
 

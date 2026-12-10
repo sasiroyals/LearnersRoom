@@ -252,9 +252,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "Geist and Geist Mono@Google Fonts v5",
+      "bom-ref": "Geist and Geist Mono@5.3.1",
       "name": "Geist and Geist Mono",
-      "version": "Google Fonts v5",
+      "version": "5.3.1",
       "scope": "required",
       "licenses": [
         {
@@ -267,21 +267,17 @@
       "externalReferences": [
         {
           "type": "vcs",
-          "url": "https://github.com/vercel/geist-font"
-        },
-        {
-          "type": "distribution",
-          "url": "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
+          "url": "https://github.com/vercel/geist-font (packaged by https://github.com/fontsource/font-files)"
         }
       ],
       "properties": [
         {
           "name": "learnersroom:use",
-          "value": "loaded"
+          "value": "shipped"
         },
         {
           "name": "learnersroom:modified",
-          "value": "No. Fonts are not changed, renamed or sold on their own."
+          "value": "No. Unchanged copies of the npm files; not renamed, not sold on their own."
         }
       ]
     },
