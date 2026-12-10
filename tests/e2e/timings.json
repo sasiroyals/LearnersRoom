@@ -52,6 +52,7 @@
  "check_sql_problems.cjs": 28,
  "check_sri.cjs": 4,
  "check_states.cjs": 140,
+ "check_deploy.cjs": 25,
  "check_sweep_desktop.cjs": 900,
  "check_sweep_phone.cjs": 450,
  "check_tony.cjs": 42,
