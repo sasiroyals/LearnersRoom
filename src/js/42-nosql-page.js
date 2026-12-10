@@ -10,19 +10,33 @@
 
    Progress lives in localStorage like the rest of the site (lr.nosql.<lesson id>): parts seen, whether the
    simulation reached its last step, quiz answers. */
-const NQ = NOSQL_DATA;
-const NQ_LES = {}; NQ.lessons.forEach(L=> NQ_LES[L.id] = L);
-const NQ_ORDER = NQ.tracks.flatMap(t=> t.lessons);
-const nqTrackOf = id => NQ.tracks.find(t=> t.lessons.includes(id));
-const nq = { tab:'learn', id:null, ch:'story', focus:false, open:{}, q:'', player:null, p:{} };
-const nqP = id => { try{ return JSON.parse(store.get('lr.nosql.' + id) || 'null') || {}; }catch(e){ return {}; } };
-const nqSave = (id, f)=>{ const p = nqP(id); f(p); p.at = Date.now(); store.set('lr.nosql.' + id, JSON.stringify(p)); };
-const nqDone = id => !!nqP(id).watched;
-const NQ_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Practice', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
+import { $, esc, lrMark, lrRing, store } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { PAGES, mode, setMode } from './00d-modes.js';
+import { sqInline } from './00e-ui.js';
+import { lrAreaBack, lrTrack } from './07a-catalog.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { dbBump, dbMorph } from './39-db-fx.js';
+import { dbHero, dbMachine, dbThumb } from './39-db-look.js';
+import { NQ_ENGINES, NQ_SIMS, nqPackets, nqTry } from './41-nosql-0-kit.js';
+import { nqPlayRender } from './42a-nosql-play.js';
+import { nqOpenProblem, nqPracticeRender, nqRenderProblem } from './42b-nosql-practice.js';
+import { nqInterviewRender, nqOpenQuestion } from './42c-nosql-interview.js';
+import { NOSQL_DATA } from './gen/nosql.js';
+export const NQ = NOSQL_DATA;
+export const NQ_LES = {}; NQ.lessons.forEach(L=> NQ_LES[L.id] = L);
+export const NQ_ORDER = NQ.tracks.flatMap(t=> t.lessons);
+export const nqTrackOf = id => NQ.tracks.find(t=> t.lessons.includes(id));
+export const nq = { tab:'learn', id:null, ch:'story', focus:false, open:{}, q:'', player:null, p:{} };
+export const nqP = id => { try{ return JSON.parse(store.get('lr.nosql.' + id) || 'null') || {}; }catch(e){ return {}; } };
+export const nqSave = (id, f)=>{ const p = nqP(id); f(p); p.at = Date.now(); store.set('lr.nosql.' + id, JSON.stringify(p)); };
+export const nqDone = id => !!nqP(id).watched;
+export const NQ_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Practice', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
 
 /* ---------- the simulation player ---------- */
-function nqDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(1300, Math.min(3600, 900 + n*24)); }
-function nqPlayer(host, simId, o={}){
+export function nqDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(1300, Math.min(3600, 900 + n*24)); }
+export function nqPlayer(host, simId, o={}){
   const S = (o.sims || NQ_SIMS)[simId];   /* another module (LLMs) passes its own registry and engine labels */
   const P = {S, id:simId, p:{}, run:null, i:0, play:false, timer:0, alive:true, err:''};
   S.controls.forEach(c=> P.p[c.k] = c.def);
@@ -127,13 +141,13 @@ document.addEventListener('keydown', e=>{
 });
 
 /* ---------- Learn: the curriculum ---------- */
-function nqCounts(){ return {all:NQ_ORDER.length, done:NQ_ORDER.filter(nqDone).length}; }
-function nqNext(){
+export function nqCounts(){ return {all:NQ_ORDER.length, done:NQ_ORDER.filter(nqDone).length}; }
+export function nqNext(){
   const last = NQ_ORDER.map(id=> [id, nqP(id).at || 0]).filter(x=> x[1]).sort((a, b)=> b[1] - a[1])[0];
   if(last && !nqDone(last[0])) return {id:last[0], why:'Continue where you left off'};
   const id = NQ_ORDER.find(x=> !nqDone(x)); return id ? {id, why: last ? 'Next lesson' : 'Start here'} : null;
 }
-function nqRows(t, cur){
+export function nqRows(t, cur){
   const qq = nq.q.trim().toLowerCase();
   return t.lessons.map(id=> NQ_LES[id]).filter(L=> !qq || L.title.toLowerCase().includes(qq) || (L.tags || []).some(x=> x.includes(qq))).map(L=>{
     const st = nqDone(L.id) ? 'done' : nqP(L.id).ch ? 'started' : 'new';
@@ -142,13 +156,13 @@ function nqRows(t, cur){
   }).join('');
 }
 /* The track a learner is working in starts open: the one holding the lesson they touched last, else the next lesson. */
-function nqHotTrack(){
+export function nqHotTrack(){
   const last = NQ_ORDER.map(id=> [id, nqP(id).at || 0]).filter(x=> x[1]).sort((a, b)=> b[1] - a[1])[0];
   const id = last ? last[0] : (nqNext() || {}).id;
   const t = NQ.tracks.find(t=> t.lessons.includes(id)) || NQ.tracks[0];
   return t && t.id;
 }
-function nqIndex(){
+export function nqIndex(){
   const hot = nqHotTrack();
   return `<div class="ds-learn db-learn">
     <label class="ds-search">${DS_ICON.search}<input type="search" id="nq-q" placeholder="Find a topic, like quorum or sort key" value="${esc(nq.q)}" autocomplete="off"></label>
@@ -161,8 +175,8 @@ function nqIndex(){
 }
 /* each lesson tile's picture is that lesson's own simulation, run with its default inputs and frozen two thirds of
    the way through, drawn a little at a time so the page appears at once */
-const NQ_THUMB = {};
-function nqThumbs(box){
+export const NQ_THUMB = {};
+export function nqThumbs(box){
   const els = [...box.querySelectorAll('[data-thumb]')];
   const one = ()=>{ const el = els.shift(); if(!el) return; if(!document.contains(el)) return;
     const id = el.dataset.thumb, L = NQ_LES[id], S = L && NQ_SIMS[L.sim];
@@ -171,22 +185,22 @@ function nqThumbs(box){
     setTimeout(one, 0); };
   setTimeout(one, 30);
 }
-function nqWireIndex(box){
+export function nqWireIndex(box){
   box.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> nqOpen(b.dataset.les));
   box.querySelectorAll('[data-mod]').forEach(b=> b.onclick = ()=>{ const li = b.parentElement, ul = li.querySelector('.ds-topics'); nq.open[b.dataset.mod] = ul.hidden; ul.hidden = !nq.open[b.dataset.mod]; li.classList.toggle('open', !ul.hidden); b.setAttribute('aria-expanded', !ul.hidden); });
   const qi = box.querySelector('#nq-q'); if(qi) qi.oninput = ()=>{ nq.q = qi.value; const pos = qi.selectionStart; renderNosql(); const n = $('#nq-q'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 
 /* ---------- one lesson ---------- */
-const NQ_GUIDE = [['story', 'Story'], ['try', 'Try it'], ['real', 'Code'], ['trade', 'Costs'], ['test', 'Quiz']];
-function nqOpen(id, ch){
+export const NQ_GUIDE = [['story', 'Story'], ['try', 'Try it'], ['real', 'Code'], ['trade', 'Costs'], ['test', 'Quiz']];
+export function nqOpen(id, ch){
   if(!NQ_LES[id]) return;
   if(typeof lrMark==='function') lrMark('nosql', id);
   nq.tab = 'learn'; nq.id = id; nq.ch = NQ_GUIDE.some(c=> c[0]===ch) ? ch : 'story';
   if(mode!=='nosql') setMode('nosql'); else { renderNosql(); routeSync(); }
   scrollTo(0, 0);
 }
-function nqRenderLesson(){
+export function nqRenderLesson(){
   const L = NQ_LES[nq.id], t = nqTrackOf(L.id), k = NQ_ORDER.indexOf(L.id), box = $('#nosql');
   box.innerHTML = `<div class="ds-lesson nq-lesson${nq.focus ? ' focus' : ''}">
     <div class="lr-subbar ds-sub"><button type="button" class="lr-back" id="nq-back">${DS_ICON.back}All NoSQL lessons</button><span class="lr-crumb">${esc(t.title)} · ${t.lessons.indexOf(L.id) + 1} of ${t.lessons.length}</span><span class="spacer"></span>
@@ -208,8 +222,8 @@ function nqRenderLesson(){
   nqCentre(L);
   nqGuide(L);
 }
-function nqFocus(on){ nq.focus = on; const les = $('#nosql .nq-lesson'); if(!les) return; les.classList.toggle('focus', on); const u = $('#nq-unfocus'); if(u) u.hidden = !on; const b = $('#nq-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
-function nqCentre(L){
+export function nqFocus(on){ nq.focus = on; const les = $('#nosql .nq-lesson'); if(!les) return; les.classList.toggle('focus', on); const u = $('#nq-unfocus'); if(u) u.hidden = !on; const b = $('#nq-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
+export function nqCentre(L){
   if(nq.player) nq.player.kill();
   const host = $('#nq-player');
   nq.player = nqPlayer(host, L.sim, {focused:nq.focus, onFocus:()=> nqFocus(!nq.focus),
@@ -217,7 +231,7 @@ function nqCentre(L){
     onEnd:()=>{ if(!nqP(L.id).watched) nqSave(L.id, p=>{ p.watched = 1; }); }});
   if(!dsReduce()) nq.player.start();
 }
-function nqGuide(L){
+export function nqGuide(L){
   const box = $('#nosql'), ci = NQ_GUIDE.findIndex(c=> c[0]===nq.ch), k = NQ_ORDER.indexOf(L.id);
   nqSave(L.id, p=>{ p.ch = p.ch || {}; p.ch[nq.ch] = 1; });
   const seen = nqP(L.id).ch || {};
@@ -233,8 +247,8 @@ function nqGuide(L){
   T.forEach((t, i)=> t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); e.stopPropagation(); go(T[(i + d + T.length) % T.length].dataset.ch); box.querySelector('#nq-gt-' + nq.ch).focus(); });
   NQ_CHAPTER[nq.ch](L, box.querySelector('#nq-chbody'));
 }
-const nqPara = s => String(s).split(/\n\s*\n/).map(x=> `<p>${esc(x.trim())}</p>`).join('');
-const NQ_CHAPTER = {
+export const nqPara = s => String(s).split(/\n\s*\n/).map(x=> `<p>${esc(x.trim())}</p>`).join('');
+export const NQ_CHAPTER = {
   story(L, el){
     const n = (i, t)=> `<span class="ds-kick"><span class="ds-sn tnum">${i}</span>${t}</span>`;
     el.innerHTML = `<div class="ds-read ds-story">
@@ -275,11 +289,11 @@ const NQ_CHAPTER = {
 };
 
 /* ---------- the page ---------- */
-function nqStop(){ if(nq.player) nq.player.kill(); nq.player = null; if(typeof nqPlayStop==='function') nqPlayStop(); }
-function nqGo(tab){ nq.tab = tab; if(tab==='learn') nq.id = null; if(mode!=='nosql') setMode('nosql'); else { renderNosql(); routeSync(); } scrollTo(0, 0); }
+export function nqStop(){ if(nq.player) nq.player.kill(); nq.player = null; if(typeof nqPlayStop==='function') nqPlayStop(); }
+export function nqGo(tab){ nq.tab = tab; if(tab==='learn') nq.id = null; if(mode!=='nosql') setMode('nosql'); else { renderNosql(); routeSync(); } scrollTo(0, 0); }
 /* a section appears only once its part of the module is built: no empty tabs */
-function nqTabReady(k){ return k==='learn' || (k==='play' && typeof nqPlayRender==='function') || (k==='practice' && typeof nqPracticeRender==='function') || (k==='interview' && typeof nqInterviewRender==='function'); }
-function renderNosql(){
+export function nqTabReady(k){ return k==='learn' || (k==='play' && typeof nqPlayRender==='function') || (k==='practice' && typeof nqPracticeRender==='function') || (k==='interview' && typeof nqInterviewRender==='function'); }
+export function renderNosql(){
   const box = $('#nosql'); if(!box) return;
   nqStop();
   if(!nqTabReady(nq.tab)) nq.tab = 'learn';

@@ -1,4 +1,6 @@
-"""The split site (Phase 2, B2): index.html is the shell and every track is a bundle in b/ named by its content hash.
+"""The split site (Phase 2 B2; ES modules since Phase 2B): index.html is the shell's page, b/shell.<hash>.js the shell
+module, and every track a bundle: an entry module b/<bundle>.<hash>.js that imports shared chunks b/c.<hash>.js, which
+esbuild chooses from the import graph. The page's JSON block lists each bundle's files and each file's SHA-384.
 
 These tests read the committed build (tests/test_lessons.py already checks it is up to date) and build it again in
 fresh interpreters to prove the output does not depend on the run."""
@@ -22,7 +24,7 @@ PAGE_BUDGET = 600 * KB
 
 
 def site_data() -> dict:
-    """The page's JSON block: {"bundles": the manifest, "meta": LR_META} (build.py)."""
+    """The page's JSON block: {"bundles", "chunks", "shell", "meta"} (build.py)."""
     page = (ROOT / "index.html").read_text()
     m = re.search(r'<script type="application/json" id="lr-data">(.*?)</script>', page, re.S)
     assert m, "index.html has no lr-data block"
@@ -33,8 +35,12 @@ def manifest() -> dict:
     return site_data()["bundles"]
 
 
+def chunks() -> dict:
+    return site_data()["chunks"]
+
+
 def shell_src() -> str:
-    m = re.search(r'<script src="(b/shell\.[0-9a-f]{10}\.js)" integrity="(sha384-[^"]+)" defer></script>', (ROOT / "index.html").read_text())
+    m = re.search(r'<script type="module" src="(b/shell\.[0-9a-f]{10}\.js)" integrity="(sha384-[^"]+)"></script>', (ROOT / "index.html").read_text())
     assert m, "index.html does not load the shell's code"
     return m.group(1)
 
@@ -52,32 +58,42 @@ def closure(M: dict, b: str) -> list[str]:
     return seen
 
 
+def files_of(M: dict, b: str) -> set[str]:
+    """every file a visitor downloads to open bundle b: its files and those of the bundles it needs"""
+    return {f for x in closure(M, b) for f in M[x]["files"]}
+
+
 def gz(path: Path) -> int:
     return len(gzip.compress(path.read_bytes(), 9))
 
 
-def test_every_bundle_in_the_manifest_is_the_file_it_names():
-    M = manifest()
+def test_every_file_in_the_manifest_is_the_file_it_names():
+    M, C = manifest(), {f: c for f, c in chunks().items() if f.startswith("b/")}
     assert M, "no bundles"
+    for f, c in C.items():
+        data = (ROOT / f).read_bytes()
+        assert re.fullmatch(r"b/([a-z0-9-]+|c)\.[A-Z0-9]{8}\.js", f), f"{f}: not an esbuild entry or chunk name"
+        assert c["sri"] == "sha384-" + base64.b64encode(hashlib.sha384(data).digest()).decode(), f"{f}: SRI does not match"
+        for i in c["imports"]:
+            assert i in C, f"{f} imports {i}, which the manifest does not list"
+            assert f'"./{Path(i).name}"' in data.decode(), f"{f}: does not import {i} as the loader expects"
+        code = re.sub(r"//[^\n]*", "", data.decode())
+        assert not re.search(r"(?<![\w.])import\(", code), f"{f}: a bundle never calls import(); only the loader does"
     for b, v in M.items():
-        f = ROOT / v["src"]
-        assert f.exists(), f"{b}: {v['src']} missing"
-        data = f.read_bytes()
-        assert v["src"] == f"b/{b}.{hashlib.sha256(data).hexdigest()[:10]}.js", f"{b}: name is not its content hash"
-        assert v["sri"] == "sha384-" + base64.b64encode(hashlib.sha384(data).digest()).decode(), f"{b}: SRI does not match"
-        assert v["bytes"] == len(data), f"{b}: size in the manifest is wrong"
-        assert data.decode().rstrip().endswith(f'lrBundleDone("{b}");'), f"{b}: does not announce itself"
-    assert sorted(p.name for p in (ROOT / "b").glob("*.js")) == sorted([Path(v["src"]).name for v in M.values()] + [Path(shell_src()).name]), "b/ holds files the page does not name"
+        assert v["src"] == v["files"][0] and re.fullmatch(rf"b/{re.escape(b)}\.[A-Z0-9]{{8}}\.js", v["src"]), b
+        assert set(v["files"]) == {v["src"]} | {i for f in v["files"] for i in C[f]["imports"]}, f"{b}: files is not the entry's import closure"
+        assert v["bytes"] == sum((ROOT / f).stat().st_size for f in v["files"]), f"{b}: size in the manifest is wrong"
+    assert sorted(p.name for p in (ROOT / "b").glob("*.js")) == sorted([Path(f).name for f in C] + [Path(shell_src()).name]), "b/ holds files the page does not name"
 
 
 def test_the_page_carries_no_inline_code_but_its_two_boot_scripts():
-    """B4: the app's code is b/shell.<hash>.js with integrity, preloaded; the manifest and LR_META are a JSON block."""
+    """B4: the app's code is b/shell.<hash>.js, a module with integrity; the manifest and LR_META are a JSON block."""
     page = (ROOT / "index.html").read_text()
     src = shell_src()
     data = (ROOT / src).read_bytes()
     assert src == f"b/shell.{hashlib.sha256(data).hexdigest()[:10]}.js"
     assert f'integrity="sha384-{base64.b64encode(hashlib.sha384(data).digest()).decode()}"' in page
-    assert f'<link rel="preload" href="{src}" as="script"' in page
+    assert site_data()["shell"] == src
     inline = [m.group(1) for m in re.finditer(r"<script>(.*?)</script>", page, re.S)]
     assert len(inline) == 2 and all(len(x) < 4000 for x in inline), "only the progress move and the first-paint theme are inline"
 
@@ -112,8 +128,9 @@ def test_every_page_lives_in_exactly_one_bundle():
 
 def test_home_loads_no_bundle_and_fits_its_budget():
     page = (ROOT / "index.html").read_text()
-    loaded = re.findall(r'<script src="(b/[^"]+)"', page)
+    loaded = re.findall(r'<script[^>]* src="(b/[^"]+)"', page)
     assert loaded == [shell_src()], "the page loads only the shell's code; track bundles come through lrNeed"
+    assert "modulepreload" not in page, "WebKit ignores integrity on modulepreload: the loader fetches and checks each file"
     assert gz(ROOT / "index.html") + gz(ROOT / shell_src()) <= HOME_BUDGET
 
 
@@ -130,9 +147,11 @@ def test_tony_opens_without_its_passage_text_or_the_tracks():
     assert "tony-idx" in c
     assert not {x for x in c if x.startswith("tony-t")}, "the passage text must stay out of Tony's first download"
     assert not c & {"course", "dsa", "i150", "sd-c", "ai-c", "sql", "ml", "interview", "build", "plan"}
+    first = files_of(M, b)
+    assert not first & {M[x]["src"] for x in M if x.startswith("tony-t") or x in {"course", "dsa", "i150", "sql", "ml", "interview", "build", "plan"}}
     shards = sorted(x for x in M if x.startswith("tony-t"))
     assert shards == [f"tony-t{k}" for k in range(8)]
-    assert all(sum(gz(ROOT / M[y]["src"]) for y in closure(M, s) if y not in c) <= 100 * KB for s in shards)
+    assert all(sum(gz(ROOT / f) for f in files_of(M, s) - first) <= 100 * KB for s in shards)
 
 
 @pytest.mark.parametrize("page", sorted({p for v in manifest().values() for p in v["pages"]}))
@@ -141,8 +160,8 @@ def test_entering_a_page_downloads_at_most_600_kb(page, request):
         request.applymarker(pytest.mark.xfail(strict=True, reason="LR-PERF-001: reads every track's bundle"))
     M = manifest()
     b = next(b for b, v in M.items() if page in v["pages"])
-    total = sum(gz(ROOT / M[x]["src"]) for x in closure(M, b))
-    assert total <= PAGE_BUDGET, f"{page}: {total // KB} KB ({', '.join(closure(M, b))})"
+    total = sum(gz(ROOT / f) for f in files_of(M, b))
+    assert total <= PAGE_BUDGET, f"{page}: {total // KB} KB ({', '.join(sorted(files_of(M, b)))})"
 
 
 def _build_digest(seed: str) -> dict:
@@ -157,14 +176,15 @@ def test_build_is_deterministic():
     a, b = _build_digest("1"), _build_digest("4242")
     assert a == b
     M = manifest()
-    assert sorted(k for k in a if k.startswith("b/")) == sorted([v["src"] for v in M.values()] + [shell_src()])
+    assert sorted(k for k in a if k.startswith("b/")) == sorted([c for c in chunks() if c.startswith("b/")] + [shell_src()])
 
 
 def test_single_build_is_one_page_with_no_bundles():
     page = subprocess.run([sys.executable, "build.py", "--single", "--stdout"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert "const LR_BUNDLES = null;" in page
-    assert not re.search(r"^lrBundleDone\(", page, re.M), "the single page announces bundles it does not have"
-    assert 'src="b/' not in page
+    # no manifest: the JSON block holds only LR_META, so gen/meta.js gives LR_BUNDLES = null and nothing is fetched
+    data = json.loads(re.search(r'<script type="application/json" id="lr-data">(.*?)</script>', page, re.S).group(1))
+    assert list(data) == ["meta"]
+    assert 'src="b/' not in page and 'type="module"' not in page and "lrRegister(" in page
 
 
 def test_a_course_lesson_brings_only_its_own_chapter():
@@ -174,6 +194,6 @@ def test_a_course_lesson_brings_only_its_own_chapter():
     chapters = sorted(b for b in M if b.startswith("co-"))
     assert len(chapters) >= 40
     assert all(M[b]["deps"] == ["course"] for b in chapters)
-    course = (ROOT / M["course"]["src"]).read_text()
+    course = "".join((ROOT / f).read_text() for f in files_of(M, "course"))
     assert '"trace":' not in course and '"check":' in course
-    assert all(gz(ROOT / M[b]["src"]) <= 20 * KB for b in chapters)
+    assert all(sum(gz(ROOT / f) for f in files_of(M, b) - files_of(M, "course")) <= 20 * KB for b in chapters)

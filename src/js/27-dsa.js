@@ -9,23 +9,39 @@
    Progress lives in localStorage (lr.dsa.<lesson id>) like the rest of the site: chapters seen, whether the simulation
    was watched to the end, predictions and quiz answers. Watching is recorded apart from answering correctly: a lesson
    counts as complete only when both happened. */
-const DS_LES = {}; DSA_LESSONS.forEach(L=> DS_LES[L.id] = L);
-const DS_ORDER = []; DSA_CURRICULUM.forEach(m=> m.topic.forEach(t=>{ if(t.lesson && !DS_ORDER.includes(t.lesson)) DS_ORDER.push(t.lesson); }));
-const dsModOf = id => DSA_CURRICULUM.find(m=> m.topic.some(t=> t.lesson===id));
-const DS_LANGS = [['py', 'Python'], ['java', 'Java'], ['pseudo', 'Pseudocode']];
-const ds = { tab:'learn', id:null, ch:'story', focus:false, lang: store.get('lr.dsa.lang') || 'py', nav:false, q:'', open:{}, sim:null, player:null, mini:null, quizAt:0 };
+import { LR_META } from './gen/meta.js';
+import { $, esc, lrMark, lrOn, lrRing, store } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { lrWith } from './00c-loader.js';
+import { PAGES, lang, mode, setMode } from './00d-modes.js';
+import { dsHl } from './00e-ui.js';
+import { ivOpen, tryOpen } from './00f-late.js';
+import { dsDone, dsP } from './07d-meta.js';
+import { lrGo, routeSync } from './16-router.js';
+import { sx } from './19-search.js';
+import { DS_EASE, DS_ICON, dsCodeHidden, dsMorph, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { AL_EV, AL_OPS, alFind, alJava, alParse, alProgram, alTrace } from './21-algo.js';
+import { DS_LABS } from './26b-dsa-bigo.js';
+import { dsp, dspOpen, dspRender } from './28-dsa-play.js';
+import { SR_SORTS, srStop } from './28a-dsa-sortrace.js';
+import { DSA_CURRICULUM, DSA_LESSONS } from './gen/dsa.js';
+export const DS_LES = {}; DSA_LESSONS.forEach(L=> DS_LES[L.id] = L);
+export const DS_ORDER = []; DSA_CURRICULUM.forEach(m=> m.topic.forEach(t=>{ if(t.lesson && !DS_ORDER.includes(t.lesson)) DS_ORDER.push(t.lesson); }));
+export const dsModOf = id => DSA_CURRICULUM.find(m=> m.topic.some(t=> t.lesson===id));
+export const DS_LANGS = [['py', 'Python'], ['java', 'Java'], ['pseudo', 'Pseudocode']];
+export const ds = { tab:'learn', id:null, ch:'story', focus:false, lang: store.get('lr.dsa.lang') || 'py', nav:false, q:'', open:{}, sim:null, player:null, mini:null, quizAt:0, race:[] };   /* race: the two players of the Playground's algorithm race (28-dsa-play.js) */
 
-const dsSave = (id, f)=>{ const p = dsP(id); f(p); p.at = Date.now(); store.set('lr.dsa.' + id, JSON.stringify(p)); };
-const dsStarted = id => { const p = dsP(id); return !!(p.ch && Object.keys(p.ch).length); };
-function dsStatus(id){ return !id ? 'later' : dsDone(id) ? 'done' : dsStarted(id) ? 'started' : 'new'; }
+export const dsSave = (id, f)=>{ const p = dsP(id); f(p); p.at = Date.now(); store.set('lr.dsa.' + id, JSON.stringify(p)); };
+export const dsStarted = id => { const p = dsP(id); return !!(p.ch && Object.keys(p.ch).length); };
+export function dsStatus(id){ return !id ? 'later' : dsDone(id) ? 'done' : dsStarted(id) ? 'started' : 'new'; }
 
 /* ---------- code: Python, Java and pseudocode with the running line marked (dsHl is in 00e-ui.js) ---------- */
-function dsCodeLines(A, I, lang){
+export function dsCodeLines(A, I, lang){
   if(lang==='java') return alJava(A, I).replace(/\n$/, '').split('\n');
   if(lang==='pseudo') return A.P.lines;
   return alProgram(A, I).replace(/\n$/, '').split('\n');
 }
-const dsTagLine = (A, lang, tag)=> (lang==='java' ? A.J : lang==='pseudo' ? A.P : A).L[tag];
+export const dsTagLine = (A, lang, tag)=> (lang==='java' ? A.J : lang==='pseudo' ? A.P : A).L[tag];
 
 /* Motion between two pictures, so every step visibly moves:
    - values with an identity (data-k) glide to their new place (FLIP), so a swap reads as a swap;
@@ -41,12 +57,12 @@ const dsTagLine = (A, lang, tag)=> (lang==='java' ? A.J : lang==='pseudo' ? A.P 
    (lrSteps in 00a-steps.js), the same one every module uses. */
 /* how long a step stays on screen while playing: long enough to read its sentence and watch its motion. A step
    where nothing in the picture changes (only the code line moves on) passes quickly, so the scene keeps moving. */
-function dsDwell(st, prev){
+export function dsDwell(st, prev){
   const n = String(st.note || '').replace(/<[^>]+>/g, '').length;
   if(prev && st.view && JSON.stringify(st.view)===JSON.stringify(prev.view)) return Math.max(520, Math.min(1200, 300 + n*12));
   return Math.max(1100, Math.min(2600, 800 + n*20));
 }
-function dsPlayer(host, o){
+export function dsPlayer(host, o){
   const A = alFind(o.sim), L = o.lesson || null;
   const P = { A, L, raw:{}, I:null, run:null, i:0, play:false, speed:o.speed || 1, timer:0, err:'', host, o, lang:ds.lang, alive:true };
   const saved = (()=>{ try{ return JSON.parse(store.get('lr.algo.' + A.id) || 'null'); }catch(e){ return null; } })();
@@ -155,7 +171,7 @@ function dsPlayer(host, o){
   P.render();
   return P;
 }
-function dsInputSay(A, I){
+export function dsInputSay(A, I){
   return A.inputs.map(f=>{ const v = I[f.k]; const s = f.type==='ints' ? v.join(', ') : f.type==='edges' ? v.map(e=> e.join('–')).join(', ') : f.type==='pairs' ? v.map(e=> e.join('–')).join(', ') : String(v); return `${f.label}: ${s}`; }).join('   ·   ');
 }
 /* arrow keys and space drive whichever player is on screen */
@@ -177,10 +193,10 @@ document.addEventListener('keydown', e=>{
    Binary search really runs on sixteen sorted numbers: each check compares the middle with the target and the half
    that cannot hold it fades. A new target every round; pauses off screen, when the tab is hidden, on the Pause button,
    and starts paused when the learner prefers reduced motion. Clicking "Watch the lesson" opens the binary search lesson. */
-const DS_HERO_A = [3, 7, 9, 12, 15, 18, 21, 24, 28, 31, 34, 37, 41, 45, 48, 52];
-const DS_HERO_T = [37, 9, 45, 21, 52, 28, 3];
-const dsHero = {timer:null, round:0, steps:[], i:0, paused:false, seen:true, io:null};
-function dsHeroSteps(a, t){
+export const DS_HERO_A = [3, 7, 9, 12, 15, 18, 21, 24, 28, 31, 34, 37, 41, 45, 48, 52];
+export const DS_HERO_T = [37, 9, 45, 21, 52, 28, 3];
+export const dsHero = {timer:null, round:0, steps:[], i:0, paused:false, seen:true, io:null};
+export function dsHeroSteps(a, t){
   const out = []; let lo = 0, hi = a.length - 1;
   while(lo <= hi){
     const mid = (lo + hi) >> 1, v = a[mid];
@@ -190,7 +206,7 @@ function dsHeroSteps(a, t){
   }
   out.push({lo, hi, mid:-1, say:`${t} is not in the list`}); return out;
 }
-function dsHeroHtml(){
+export function dsHeroHtml(){
   return `<figure class="ds-hero" aria-label="Live: binary search">
     <figcaption class="ds-hero-top"><span class="ds-hero-live"><i aria-hidden="true"></i>Live: binary search</span><button type="button" class="ds-hero-pp" aria-pressed="false">Pause</button></figcaption>
     <p class="ds-hero-goal">Find <b class="tnum">37</b> in 16 sorted numbers</p>
@@ -198,7 +214,7 @@ function dsHeroHtml(){
     <p class="ds-hero-say" aria-live="off"></p>
     <div class="ds-hero-foot"><span class="ds-hero-n"><b class="tnum">0</b> <span>checks</span> · at most <b class="tnum">${Math.ceil(Math.log2(DS_HERO_A.length + 1))}</b> for 16 numbers</span><button type="button" class="ds-hero-go" data-les="binary-search">Watch the lesson ${DS_ICON.next}</button></div></figure>`;
 }
-function dsHeroDraw(el){
+export function dsHeroDraw(el){
   const st = dsHero.steps[dsHero.i], t = DS_HERO_T[dsHero.round % DS_HERO_T.length]; if(!st) return;
   el.querySelector('.ds-hero-goal b').textContent = t;
   el.querySelectorAll('.ds-hero-row li').forEach(li=>{
@@ -209,15 +225,15 @@ function dsHeroDraw(el){
   el.querySelector('.ds-hero-n b').textContent = dsHero.i + 1;
   el.querySelector('.ds-hero-n span').textContent = dsHero.i ? 'checks' : 'check';
 }
-function dsHeroTick(el){
+export function dsHeroTick(el){
   if(!el.isConnected){ dsHeroStop(); return; }
   if(dsHero.paused || !dsHero.seen || document.hidden) return;
   if(dsHero.i < dsHero.steps.length - 1) dsHero.i++;
   else { dsHero.round++; dsHero.steps = dsHeroSteps(DS_HERO_A, DS_HERO_T[dsHero.round % DS_HERO_T.length]); dsHero.i = 0; }
   dsHeroDraw(el);
 }
-function dsHeroStop(){ clearInterval(dsHero.timer); dsHero.timer = null; if(dsHero.io){ dsHero.io.disconnect(); dsHero.io = null; } }
-function dsHeroStart(el){
+export function dsHeroStop(){ clearInterval(dsHero.timer); dsHero.timer = null; if(dsHero.io){ dsHero.io.disconnect(); dsHero.io = null; } }
+export function dsHeroStart(el){
   dsHeroStop(); if(!el) return;
   dsHero.steps = dsHeroSteps(DS_HERO_A, DS_HERO_T[dsHero.round % DS_HERO_T.length]); dsHero.i = 0;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches && !dsHero.chose) dsHero.paused = true;
@@ -230,15 +246,15 @@ function dsHeroStart(el){
   dsHero.timer = setInterval(()=> dsHeroTick(el), 1300);
 }
 lrOn('mode:leave', (to, was)=>{ if(was==='dsa') dsHeroStop(); });
-function dsStop(){ dsHeroStop(); if(typeof srStop==='function') srStop(); [ds.player, ds.mini, ...(ds.race || [])].forEach(P=>{ if(P && P.kill) P.kill(); }); ds.player = ds.mini = null; }
-function dsTabs(){
+export function dsStop(){ dsHeroStop(); if(typeof srStop==='function') srStop(); [ds.player, ds.mini, ...(ds.race || [])].forEach(P=>{ if(P && P.kill) P.kill(); }); ds.player = ds.mini = null; }
+export function dsTabs(){
   return `<nav class="ds-tabs" role="tablist" aria-label="DSA sections">${[['learn', 'All Algorithms', DS_ICON.learn], ['150', 'Important 150', DS_ICON.code], ['play', 'Algorithm Playground', DS_ICON.flask]].map(([k, t, i])=>
     `<button type="button" role="tab" class="ds-tab" data-tab="${k}" aria-selected="${ds.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>`;
 }
 /* the Important 150 tab is drawn by 29-i150.js, which registers DS_EXT.i150 = {open, problem, render, wire, route} when
    its bundle arrives; opening the tab fetches it first */
-const DS_EXT = {};
-function renderDsa(){
+export const DS_EXT = {};
+export function renderDsa(){
   const box = $('#dsa'); if(!box) return;
   if(ds.tab==='150' && !DS_EXT.i150) return lrWith('i150', renderDsa);
   dsStop();
@@ -258,12 +274,12 @@ function renderDsa(){
   else if(ds.tab==='150') DS_EXT.i150.wire(box);
   else if(ds.tab==='play' && typeof dspRender==='function') dspRender($('#dsp-root'));
 }
-function dsGo(tab, id){
+export function dsGo(tab, id){
   ds.tab = tab; if(tab==='learn') ds.id = id || null;
   if(mode!=='dsa') setMode('dsa'); else { renderDsa(); routeSync(); }
   scrollTo(0, 0); const m = $('#dsa'); if(m) m.scrollTop = 0;
 }
-function dsOpen(id, ch){
+export function dsOpen(id, ch){
   if(!DS_LES[id]) return;
   lrMark('dsa', id);
   ds.tab = 'learn'; ds.id = id; ds.ch = dsCh(ch || dsP(id).last); ds.sim = null; ds.quizAt = 0;
@@ -272,14 +288,14 @@ function dsOpen(id, ch){
 }
 
 /* ---------- All Algorithms: the curriculum ---------- */
-function dsLessonCount(){ const ids = DS_ORDER; return {all:ids.length, done:ids.filter(dsDone).length, topics:DSA_CURRICULUM.reduce((n, m)=> n + m.topic.length, 0), live:DSA_CURRICULUM.reduce((n, m)=> n + m.topic.filter(t=> t.lesson).length, 0)}; }
-function dsNextLesson(){
+export function dsLessonCount(){ const ids = DS_ORDER; return {all:ids.length, done:ids.filter(dsDone).length, topics:DSA_CURRICULUM.reduce((n, m)=> n + m.topic.length, 0), live:DSA_CURRICULUM.reduce((n, m)=> n + m.topic.filter(t=> t.lesson).length, 0)}; }
+export function dsNextLesson(){
   const last = Object.keys(DS_LES).map(id=> [id, dsP(id).at || 0]).filter(x=> x[1]).sort((a, b)=> b[1] - a[1])[0];
   if(last && !dsDone(last[0])) return {id:last[0], why:'Continue where you left off'};
   const id = DS_ORDER.find(x=> !dsDone(x));
   return id ? {id, why: last ? 'Next lesson' : 'Start here'} : null;
 }
-function dsTopicRows(m, cur){
+export function dsTopicRows(m, cur){
   const qq = ds.q.trim().toLowerCase();
   return m.topic.filter(t=> !qq || t.name.toLowerCase().includes(qq) || (t.lesson && DS_LES[t.lesson].title.toLowerCase().includes(qq))).map(t=>{
     const st = dsStatus(t.lesson), L = t.lesson && DS_LES[t.lesson];
@@ -289,7 +305,7 @@ function dsTopicRows(m, cur){
     return `<li class="ds-t${cur===t.lesson ? ' cur' : ''}"><button type="button" data-les="${t.lesson}" ${cur===t.lesson ? 'aria-current="page"' : ''}>${ico}<span class="ds-tn">${esc(t.name)}${shared ? `<small>in “${esc(L.title)}”</small>` : ''}</span><span class="ds-tl">${esc(L.level)}</span></button></li>`;
   }).join('');
 }
-function dsIndex(){
+export function dsIndex(){
   const c = dsLessonCount(), nx = dsNextLesson();
   return `<div class="ds-learn">
     <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${c.done}</b> of ${c.all} lessons watched to the end<span>· ${c.live} of ${c.topics} topics have a lesson so far; the rest arrive in later updates</span></div><div class="ds-bar"><i style="width:${Math.round(100*c.done/Math.max(1, c.all))}%"></i></div>
@@ -303,7 +319,7 @@ function dsIndex(){
         <span class="ds-mc">${les.length ? `<span class="tnum">${done}/${les.length}</span> lessons` : 'later update'}</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
-function dsWireIndex(box){
+export function dsWireIndex(box){
   box.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les));
   box.querySelectorAll('[data-mod]').forEach(b=> b.onclick = ()=>{ ds.open[b.dataset.mod] = !ds.open[b.dataset.mod]; const li = b.parentElement, ul = li.querySelector('.ds-topics'); ul.hidden = !ds.open[b.dataset.mod]; li.classList.toggle('open', !ul.hidden); b.setAttribute('aria-expanded', !ul.hidden); });
   const qi = box.querySelector('#ds-q'); if(qi) qi.oninput = ()=>{ ds.q = qi.value; const pos = qi.selectionStart; renderDsa(); const n = $('#ds-q'); n.focus(); n.setSelectionRange(pos, pos); };
@@ -315,11 +331,11 @@ function dsWireIndex(box){
    the guide (the story of the lesson, its cost, optional questions, key takeaways). Centre: the live simulation, as
    big as the screen allows. Right: code and execution details, which the learner can hide. Focus mode hides both
    sides. Nothing in the guide stops the simulation unless the learner asks for a question. */
-const DS_GUIDE = [['story', 'Story'], ['cost', 'Cost'], ['test', 'Test yourself'], ['takeaways', 'Takeaways']];
+export const DS_GUIDE = [['story', 'Story'], ['cost', 'Cost'], ['test', 'Test yourself'], ['takeaways', 'Takeaways']];
 /* older chapter names still open the right part */
-const DS_CH_OLD = {problem:'story', idea:'story', watch:'story', check:'test', summary:'takeaways'};
-const dsCh = ch => DS_GUIDE.some(c=> c[0]===ch) ? ch : DS_CH_OLD[ch] || 'story';
-function dsNav(cur){
+export const DS_CH_OLD = {problem:'story', idea:'story', watch:'story', check:'test', summary:'takeaways'};
+export const dsCh = ch => DS_GUIDE.some(c=> c[0]===ch) ? ch : DS_CH_OLD[ch] || 'story';
+export function dsNav(cur){
   const c = dsLessonCount();
   return `<aside class="ds-nav" id="ds-nav" ${ds.nav ? '' : 'hidden'} aria-label="Curriculum"><div class="ds-nav-h"><div class="ds-nav-t"><span><span class="tnum">${c.done}/${c.all}</span> watched to the end</span><button type="button" class="ds-x" id="ds-navx" aria-label="Close the curriculum">${DS_ICON.close}</button></div><div class="ds-bar"><i style="width:${Math.round(100*c.done/Math.max(1, c.all))}%"></i></div></div>
     <label class="ds-search sm">${DS_ICON.search}<input type="search" id="ds-nq" placeholder="Find a topic" value="${esc(ds.q)}" autocomplete="off"></label>
@@ -327,8 +343,8 @@ function dsNav(cur){
       return `<li class="${here ? 'here' : ''}"><button type="button" class="ds-nm" data-mod="${m.id}" aria-expanded="${!!open}"><span class="tnum">${m.n}</span>${esc(m.title)}<svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></aside>`;
 }
 /* the simulations a lesson can show in the centre: its own, then the natural approach it improves on */
-function dsSimList(L){ return [...L.sims, ...(L.naive && !L.sims.includes(L.naive) ? [L.naive] : [])]; }
-function dsRenderLesson(){
+export function dsSimList(L){ return [...L.sims, ...(L.naive && !L.sims.includes(L.naive) ? [L.naive] : [])]; }
+export function dsRenderLesson(){
   const L = DS_LES[ds.id], m = dsModOf(L.id), k = DS_ORDER.indexOf(L.id), box = $('#dsa');
   ds.ch = dsCh(ds.ch);
   box.innerHTML = `<div class="ds-lesson${ds.focus ? ' focus' : ''}">
@@ -376,7 +392,7 @@ function dsRenderLesson(){
   dsGuide(L);
 }
 /* focus mode: only the simulation (and its controls) stays on screen */
-function dsFocus(on){
+export function dsFocus(on){
   ds.focus = on; const les = $('#dsa .ds-lesson'); if(!les) return;
   les.classList.toggle('focus', on);
   const u = $('#ds-unfocus'); if(u) u.hidden = !on;
@@ -384,7 +400,7 @@ function dsFocus(on){
   if(ds.player && ds.player.alive) ds.player.go(ds.player.i, true);
 }
 /* the card at the top of the guide that follows the simulation */
-function dsNow(P, st){
+export function dsNow(P, st){
   const el = $('#ds-now'); if(!el || !P || !P.L) return;
   /* the step in plain words: what the picture shows now, and why it matters. The code stays in the code panel. */
   const L = P.L, S = P.run.steps, why = dsWhyFor(L, S, P.i);
@@ -392,7 +408,7 @@ function dsNow(P, st){
     <p class="ds-now-w">${st.note}</p>${why ? `<p class="ds-now-y">${esc(why)}</p>` : ''}`;
 }
 /* the left column: one part of the guide at a time, so the simulation never moves */
-function dsGuide(L){
+export function dsGuide(L){
   const box = $('#dsa'), k = DS_ORDER.indexOf(L.id), ci = DS_GUIDE.findIndex(c=> c[0]===ds.ch);
   dsSave(L.id, p=>{ p.ch = p.ch || {}; p.ch[ds.ch] = 1; p.last = ds.ch; });
   const seen = dsP(L.id).ch || {};
@@ -409,7 +425,7 @@ function dsGuide(L){
   DS_CHAPTER[ds.ch](L, box.querySelector('#ds-chbody'));
 }
 /* the centre: the live simulation, started straight away unless the reader asked for less motion */
-function dsCentre(L, autoplay){
+export function dsCentre(L, autoplay){
   const box = $('#dsa'), sims = dsSimList(L), lab = DS_LABS[L.sims[0]];
   const sw = box.querySelector('#ds-sw'), host = box.querySelector('#ds-player'), q = box.querySelector('#ds-labq');
   if(ds.player){ ds.player.kill(); ds.player = null; }
@@ -428,14 +444,14 @@ function dsCentre(L, autoplay){
   if(autoplay && !calm) ds.player.start();
 }
 /* while the natural approach plays, the step card says so */
-function dsNowNaive(P, st){
+export function dsNowNaive(P, st){
   const el = $('#ds-now'); if(!el) return;
   el.innerHTML = `<p class="ds-now-h"><span>The natural approach</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p><p class="ds-now-y">Watch how much work it does, then switch back to the lesson's algorithm above the simulation.</p>`;
 }
 /* "watch it" buttons in the guide switch what the centre shows */
-function dsShow(L, sim){ ds.sim = sim; dsCentre(L, true); const c = $('#ds-main'); if(c && (c.getBoundingClientRect().top < 0 || dsNarrow())) c.scrollIntoView({block:'start', behavior:'smooth'}); }
-const dsP2 = s => `<p>${esc(s)}</p>`;
-const DS_CHAPTER = {
+export function dsShow(L, sim){ ds.sim = sim; dsCentre(L, true); const c = $('#ds-main'); if(c && (c.getBoundingClientRect().top < 0 || dsNarrow())) c.scrollIntoView({block:'start', behavior:'smooth'}); }
+export const dsP2 = s => `<p>${esc(s)}</p>`;
+export const DS_CHAPTER = {
   story(L, el){
     const lab = DS_LABS[L.sims[0]], n = (i, t)=> `<span class="ds-kick"><span class="ds-sn tnum">${i}</span>${t}</span>`;
     el.innerHTML = `<div class="ds-read ds-story">
@@ -476,21 +492,21 @@ const DS_CHAPTER = {
 };
 /* At the end of a run, offer the lesson's other worked inputs (for example a target that is not in the list), so the
    default path shows every ending the lesson needs (LR2-EDU-010). */
-function dsTryNext(P){
+export function dsTryNext(P){
   const T = (P.L && P.L.tries) || [], cur = JSON.stringify(P.I), j = T.findIndex(t=>{ const R = alParse(P.A, t.set); return !R.err && JSON.stringify(R.I)!==cur; });
   return j < 0 ? '' : ` <button type="button" class="link-btn inline ds-try" data-try="${j}">${esc(T[j].label)}</button>`;
 }
 /* The reason shown at step i. A lesson's why for a tag is either one sentence that is true whichever way the step
    goes, or a table keyed by the tag of the step that follows ({right: "...", left: "..."}), so a decision step explains
    the branch that was actually taken (LR2-EDU-001). "*" covers any outcome not listed. */
-function dsWhyFor(L, S, i){
+export function dsWhyFor(L, S, i){
   const w = L && L.why && S[i] && L.why[S[i].tag]; if(!w) return '';
   if(typeof w === 'string') return w;
   const nx = S[i + 1] ? S[i + 1].tag : 'end';
   return w[nx] || w['*'] || '';
 }
-function dsMoveName(L, tag){ const A = alFind(L.sims[0]); const n = A && A.L[tag]; return n ? A.lines[n - 1].trim() : tag; }
-function dsProgressSay(L){
+export function dsMoveName(L, tag){ const A = alFind(L.sims[0]); const n = A && A.L[tag]; return n ? A.lines[n - 1].trim() : tag; }
+export function dsProgressSay(L){
   const p = dsP(L.id), bits = [];
   bits.push(p.watched ? 'You watched the simulation to the end.' : 'You have not watched the simulation to the end yet.');
   if(p.pred && p.pred.of) bits.push(`Predictions: ${p.pred.right} of ${p.pred.of} right.`);
@@ -500,7 +516,7 @@ function dsProgressSay(L){
 }
 /* Test yourself: optional predictions on the live run, then the questions. A prediction is the one thing that
    pauses the simulation, and only because the learner pressed "Try it now". */
-function dsTest(L, el){
+export function dsTest(L, el){
   const P = ds.player && ds.player.alive && ds.player.L===L ? ds.player : null, lab = DS_LABS[L.sims[0]];
   const live = (L.predict || []).map((p, k)=> [p, k]).filter(([p])=> p.at);
   const fixed = (L.predict || []).filter(p=> p.choice);
@@ -517,7 +533,7 @@ function dsTest(L, el){
     dsSave(L.id, s=>{ s.pred = s.pred || {right:0, of:0}; s.pred.of++; if(ok) s.pred.right++; }); });
   dsQuiz(L, el.querySelector('#ds-quiz'));
 }
-function dsTryPredict(L, k, box){
+export function dsTryPredict(L, k, box){
   const P = ds.player; if(!P || !P.alive || P.L!==L) return;
   const S = P.run.steps; let d = null;
   for(let t = 0; t < S.length && !d; t++){ const j = (P.i + t) % S.length; d = P.predictAt(j, k); }
@@ -536,7 +552,7 @@ function dsTryPredict(L, k, box){
   });
   box.querySelector('[data-o]').focus();
 }
-function dsQuiz(L, el){
+export function dsQuiz(L, el){
   const Q = L.quiz, p = dsP(L.id), st = ds.quizState && ds.quizState.id===L.id ? ds.quizState : (ds.quizState = {id:L.id, ans:{}});
   el.innerHTML = `<ol class="ds-quiz">${Q.map((x, i)=>{ const a = st.ans[i];
     return `<li><p class="ds-qq">${esc(x.q)}</p><div class="ds-qo" role="group" aria-label="Answers">${x.opts.map((o, j)=> `<button type="button" class="ds-qb${a!=null && j===x.a ? ' ok' : ''}${a===j && j!==x.a ? ' no' : ''}" data-q="${i}" data-o="${j}" ${a!=null ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>
@@ -550,8 +566,8 @@ function dsQuiz(L, el){
 }
 
 /* ---------- counted operations as n grows ---------- */
-const DS_SIZES = [10, 100, 1000, 10000];
-function dsGrowth(el, ids, full){
+export const DS_SIZES = [10, 100, 1000, 10000];
+export function dsGrowth(el, ids, full){
   const sims = ids.map(alFind).filter(A=> A && A.count && A.gen);
   if(!el || !sims.length) return;
   const kinds = ['random', 'best', 'worst'];
@@ -567,7 +583,7 @@ function dsGrowth(el, ids, full){
   draw();
 }
 /* inputs that would take too long to count are capped, and the table says so */
-function dsCap(A, n){ return A.maxN ? Math.min(n, A.maxN) : A.time==='O(n²)' || A.id==='pair-brute' ? Math.min(n, 10000) : n; }
+export function dsCap(A, n){ return A.maxN ? Math.min(n, A.maxN) : A.time==='O(n²)' || A.id==='pair-brute' ? Math.min(n, 10000) : n; }
 
 /* ---------- the page registration ---------- */
 PAGES.dsa = {
@@ -592,7 +608,7 @@ PAGES.dsa = {
   },
 };
 /* older addresses and buttons that opened the visualizers now open the matching DSA lesson */
-const DS_SIM_LESSON = {}; DSA_LESSONS.forEach(L=> L.sims.forEach(s=>{ if(!DS_SIM_LESSON[s]) DS_SIM_LESSON[s] = L.id; }));
-function alOpen(id){ if(DS_SIM_LESSON[id]) dsOpen(DS_SIM_LESSON[id], 'watch'); else dsGo('play'); }
+export const DS_SIM_LESSON = {}; DSA_LESSONS.forEach(L=> L.sims.forEach(s=>{ if(!DS_SIM_LESSON[s]) DS_SIM_LESSON[s] = L.id; }));
+export function alOpen(id){ if(DS_SIM_LESSON[id]) dsOpen(DS_SIM_LESSON[id], 'watch'); else dsGo('play'); }
 PAGES.algorithms = { el:'#algo', tab:'dsa', render(){ const id = location.hash.split('/')[2]; setTimeout(()=>{ if(id && alFind(id)) alOpen(id); else dsGo('learn'); }); }, open(){}, };
 window.LR_DSA = { whyFor: dsWhyFor, lessons: DSA_LESSONS, curriculum: DSA_CURRICULUM, labs: DS_LABS, state: ds, open: dsOpen, done: dsDone };

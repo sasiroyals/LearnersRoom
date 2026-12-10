@@ -1,122 +1,121 @@
 #!/usr/bin/env node
-/* tools/check_modules.cjs: rules that keep src/js splittable into bundles (Phase 2, B3). Exit 1 with a list on failure.
-     1. No file assigns to a top-level function that another file declares (use lrOn/lrEmit in 00-core.js instead).
-        Wrapping another file's function hid the call order and broke once files no longer share one scope.
-     2. No top-level name is declared in two files. In one shared scope the later function silently replaced the earlier
-        one (setView in 02-alias-lesson.js and 07-practice.js, ivLeft in 22-drills.js and 29-i150.js both did).
-     3. With --bundles DIR (DIR from `python build.py --parts DIR`): a bundle only uses names that the shell, the bundle
-        itself or a bundle it needs (bundles.json deps, followed through) declares. A name from another bundle that is
-        used inside lrWith('<that bundle>', ...) is fine (the call fetches it first); any other such use is listed, with
-        the reason it is safe, in tools/bundle-calls.json. Names the shell passes to lrLate('<bundle>', [...]) (00f-late.js)
-        may be called from any bundle; each must be a function that bundle declares.
-   Usage: node tools/check_modules.cjs [src/js]   |   node tools/check_modules.cjs --bundles DIR */
+/* tools/check_modules.cjs: the rules src/js keeps as ES modules split into bundles (Phase 2 B3, ES modules since Phase 2B).
+   Exit 1 with a list on failure. Run `python build.py` first: rules 3-6 read src/js/gen/ (bundle entries, bundles.json).
+     1. No top-level name is declared in two files (00f-late.js stand-ins excepted: each stands in for the function of
+        the same name in a track bundle). One name, one file: tests and the test hook find a function by its name.
+     2. No file assigns to a binding it imports (an ES import is read-only; the owner offers a setter instead).
+     3. A module imports only modules of the shell, of its own bundle, or of a bundle its bundle needs (build.py
+        BUNDLES deps, followed through). Anything else would pull that bundle's code in with it.
+     4. lrMod('<bundle>').name (00c-loader.js: a bundle the code does not import) only where that bundle has been
+        fetched: inside lrWith('<bundle>', ...), after a check that it is there (typeof lrMaybe('<bundle>').name,
+        lrHas('<bundle>')), or listed with the reason it is safe in tools/bundle-calls.json. Never at load time.
+     5. Only the loader (00c-loader.js) calls import(): a bundle's files are checked before they run, by the loader.
+     6. tools/esm/check_esm.cjs: load order (no value read before its module has run), lrMod names exist, stand-ins.
+   Usage: node tools/check_modules.cjs [src/js] */
 'use strict';
 (function main(){
 const fs = require('fs'), path = require('path');
-const acorn = require('acorn'), walk = require('acorn-walk');
-
-if (process.argv[2] === '--bundles') { bundles(path.resolve(process.argv[3])); return; }
+const acorn = require('acorn');
+const { scan, patNames } = require('./esm/scope.cjs');
 const dir = path.resolve(process.argv[2] || path.join(__dirname, '..', 'src', 'js'));
 const files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort();
-const top = {};      // name -> [{file, kind}]
-const asts = {};
-const bad = [];
+const top = {}, S = {}, bad = [];
 for (const f of files) {
-  const src = fs.readFileSync(path.join(dir, f), 'utf8');
-  let ast;
-  try { ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script', locations: true }); }
+  try { S[f] = scan(fs.readFileSync(path.join(dir, f), 'utf8'), 'module'); }
   catch (e) { bad.push(`${f}: does not parse: ${e.message}`); continue; }
-  asts[f] = ast;
-  const add = (name, kind) => (top[name] = top[name] || []).push({ file: f, kind });
-  for (const n of ast.body) {
-    if (n.type === 'FunctionDeclaration' || n.type === 'ClassDeclaration') add(n.id.name, n.type === 'ClassDeclaration' ? 'class' : 'function');
-    else if (n.type === 'VariableDeclaration') for (const d of n.declarations) for (const id of names(d.id)) add(id, n.kind);
-  }
+  for (const t of S[f].top) for (const n of t.names) (top[n] = top[n] || []).push(f);
 }
-function names(p) {
-  if (!p) return [];
-  if (p.type === 'Identifier') return [p.name];
-  if (p.type === 'ObjectPattern') return p.properties.flatMap(x => names(x.type === 'RestElement' ? x.argument : x.value));
-  if (p.type === 'ArrayPattern') return p.elements.flatMap(names);
-  if (p.type === 'AssignmentPattern') return names(p.left);
-  if (p.type === 'RestElement') return names(p.argument);
-  return [];
+/* 1 */
+for (const [name, fs_] of Object.entries(top)) {
+  const own = fs_.filter(f => f !== '00f-late.js');
+  if (own.length > 1) bad.push(`${name} is declared at the top level of ${own.join(' and ')}; one name, one file`);
 }
-/* does an enclosing function or block (not the file's top level) declare this name? */
-function shadowed(name, ancestors) {
-  for (let i = ancestors.length - 2; i >= 1; i--) {
-    const a = ancestors[i];
-    if (/Function/.test(a.type)) {
-      if (a.params.some(p => names(p).includes(name))) return true;
-      if (a.id && a.id.name === name && a.type !== 'FunctionDeclaration') return true;
-    }
-    if (a.type === 'CatchClause' && names(a.param).includes(name)) return true;
-    const body = a.type === 'BlockStatement' || a.type === 'StaticBlock' ? a.body : /^For/.test(a.type) && a.init ? [a.init] : /^For(In|Of)/.test(a.type) ? [a.left] : null;
-    if (body) for (const s of body) {
-      if (s.type === 'VariableDeclaration' && s.declarations.some(d => names(d.id).includes(name))) return true;
-      if ((s.type === 'FunctionDeclaration' || s.type === 'ClassDeclaration') && s.id.name === name) return true;
-    }
-    /* var anywhere inside a function body hoists to it */
-    if (/Function/.test(a.type) && a.body.type === 'BlockStatement') {
-      let found = false;
-      walk.simple(a.body, { VariableDeclaration(v) { if (v.kind === 'var' && v.declarations.some(d => names(d.id).includes(name))) found = true; } });
-      if (found) return true;
-    }
-  }
-  return false;
+/* 2 */
+for (const f of Object.keys(S)) for (const w of S[f].writes) if (S[f].imported.has(w) && !S[f].topSet.has(w)) bad.push(`${f}: assigns to ${w}, which it imports; the module that owns it should offer a setter`);
+const GENDIR = path.join(dir, 'gen');
+if (fs.existsSync(GENDIR)) for (const g of fs.readdirSync(GENDIR).filter(x => x.endsWith('.js') && !x.startsWith('entry.')))
+  for (const m of fs.readFileSync(path.join(GENDIR, g), 'utf8').matchAll(/^export const (\w+)/gm)) (top[m[1]] = top[m[1]] || []).push('gen/' + g);
+/* 2b: a name another file declares is imported, never reached as a global (esbuild would leave it a global lookup) */
+for (const f of Object.keys(S)) {
+  const miss = new Set(S[f].occ.filter(o => !S[f].topSet.has(o.name) && !S[f].imported.has(o.name) && top[o.name] && !top[o.name].includes(f)).map(o => o.name));
+  if (miss.size) bad.push(`${f}: uses ${[...miss].join(', ')} without importing it (node tools/esm/reimport.cjs ${f})`);
 }
-for (const f of Object.keys(asts)) {
-  walk.ancestor(asts[f], {
-    AssignmentExpression(n, _s, anc) {
-      if (n.left.type !== 'Identifier') return;
-      const d = top[n.left.name];
-      if (!d || !d.some(x => x.kind === 'function') || d.some(x => x.file === f)) return;
-      if (shadowed(n.left.name, anc)) return;
-      bad.push(`${f}:${n.loc.start.line}: assigns to ${n.left.name}(), declared in ${d.map(x => x.file).join(', ')}; listen with lrOn() instead`);
-    },
-  });
-}
-for (const [name, d] of Object.entries(top)) {
-  const fs_ = [...new Set(d.map(x => x.file))];
-  if (fs_.length > 1) bad.push(`${name} is declared at the top level of ${fs_.join(' and ')}; one name, one file`);
-}
-if (bad.length) { console.log(`check_modules: ${bad.length} problem(s)\n  ` + bad.join('\n  ')); process.exit(1); }
-console.log(`check_modules: ok (${files.length} files, ${Object.keys(top).length} top-level names, no cross-file reassignment, no duplicates)`);
-
-function bundles(dir) {
-  const L = JSON.parse(fs.readFileSync(path.join(dir, 'bundles.json'), 'utf8'));
+/* 3-5 need the bundles */
+const BJ = path.join(dir, 'gen', 'bundles.json');
+if (fs.existsSync(BJ)) {
+  const B = JSON.parse(fs.readFileSync(BJ, 'utf8'));
   const allow = JSON.parse(fs.readFileSync(path.join(__dirname, 'bundle-calls.json'), 'utf8'));
-  const { analyze } = require('./bundle_refs.cjs');
-  const A = analyze(dir, L.parts.map(p => p.file));
-  const bOf = Object.fromEntries(L.parts.map(p => [p.file, p.bundle]));
-  const closure = b => { const seen = new Set([b, 'shell']); const go = x => (L.deps[x] || []).forEach(d => { if (!seen.has(d)) { seen.add(d); go(d); } }); go(b); return seen; };
-  const out = {}, used = new Set(), late = {}, bad0 = [];
-  for (const p of L.parts) if (p.bundle === 'shell') {
-    const src = fs.readFileSync(path.join(dir, p.file), 'utf8');
-    for (const m of src.matchAll(/^lrLate\('(\w+)',\s*\[([^\]]*)\]\)/gm)) for (const n of m[2].match(/'(\w+)'/g) || []) late[n.slice(1, -1)] = m[1];
-  }
-  for (const [n, b] of Object.entries(late)) {
-    const f = (A.owner[n] || []).find(f => bOf[f] === b);
-    const isFn = f && new RegExp('^(async )?function ' + n + '\\b', 'm').test(fs.readFileSync(path.join(dir, f), 'utf8'));
-    if (!isFn) bad0.push(`lrLate('${b}', ...): ${n} is not a function declared in the ${b} bundle`);
-  }
-  for (const [f, x] of Object.entries(A.files)) {
-    const b = bOf[f], ok = closure(b);
-    for (const [o, names] of Object.entries(x.ext)) {
-      const t = bOf[o]; if (ok.has(t)) continue;
-      for (const [n, kind] of Object.entries(names)) {
-        if (kind.startsWith('gate:') && kind.slice(5).split(',').every(g => g.split('+').some(x => closure(x).has(t)))) continue;   // only inside lrWith(g, ...) that fetches it
-        if (kind !== 'load' && late[n] === t) continue;                                                      // a stand-in fetches it (00f-late.js)
-        const why = kind !== 'load' && allow[b] && allow[b][n];
-        if (why) { used.add(b + ':' + n); continue; }
-        const k = `${b} -> ${t}`; (out[k] = out[k] || { load: new Set(), fn: new Set(), files: new Set() })[kind === 'load' ? 'load' : 'fn'].add(n); out[k].files.add(f);
-      }
+  const closure = b => { const s = new Set([b, 'shell']); const go = x => (B.deps[x] || []).forEach(d => { if (!s.has(d)) { s.add(d); go(d); } }); go(b); return s; };
+  const used = new Set();
+  for (const f of [...files, ...fs.readdirSync(path.join(dir, 'gen')).filter(x => x.endsWith('.js') && !x.startsWith('entry.')).map(x => 'gen/' + x)]) {
+    const b = B.modules[f];
+    if (!b) { bad.push(`${f}: in no bundle (build.py BUNDLES)`); continue; }
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
+    const ok = closure(b);
+    for (const s of ast.body) if (s.type === 'ImportDeclaration' || (s.type === 'ExportNamedDeclaration' && s.source) || s.type === 'ExportAllDeclaration') {
+      const t = path.relative(dir, path.resolve(path.dirname(path.join(dir, f)), s.source.value));
+      const tb = B.modules[t];
+      if (!tb) bad.push(`${f}:${s.loc.start.line}: imports ${s.source.value}, which is in no bundle`);
+      else if (!ok.has(tb)) bad.push(`${f}:${s.loc.start.line}: the ${b} bundle imports ${t} of the ${tb} bundle, which it does not need (use lrMod('${tb}') behind lrWith, or add the dependency in build.py BUNDLES)`);
     }
+    if (f === '00c-loader.js') continue;
+    walk(ast, null, (n, anc, gates) => {
+      if (n.type === 'ImportExpression') bad.push(`${f}:${n.loc.start.line}: import() outside the loader (00c-loader.js checks every file before it runs)`);
+      if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'CallExpression' && n.object.callee.type === 'Identifier' && n.object.callee.name === 'lrMod') {
+        const a = n.object.arguments[0], tb = a && a.value, name = n.property.name;
+        const inFn = anc.some(x => /Function/.test(x.type));
+        if (!inFn) { bad.push(`${f}:${n.loc.start.line}: lrMod('${tb}').${name} at load time`); return; }
+        if (gates.has(tb)) return;
+        const why = allow[b] && allow[b][name];
+        if (why) { used.add(b + ':' + name); return; }
+        bad.push(`${f}:${n.loc.start.line}: lrMod('${tb}').${name}: not inside lrWith('${tb}', ...) or a check that ${tb} is there, and not listed in tools/bundle-calls.json under "${b}"`);
+      }
+    });
   }
   const stale = Object.entries(allow).filter(([, m]) => m && typeof m === 'object').flatMap(([b, m]) => Object.keys(m).filter(n => !n.startsWith('_') && !used.has(b + ':' + n)).map(n => `${b}:${n}`));
-  const bad = bad0.concat(Object.entries(out).map(([k, v]) => `${k}: ${v.load.size ? 'at load ' + [...v.load].join(' ') + '; ' : ''}${v.fn.size ? 'in functions ' + [...v.fn].join(' ') : ''} (${[...v.files].join(', ')})`));
   if (stale.length) bad.push('tools/bundle-calls.json lists names no longer used across bundles: ' + stale.join(' '));
-  if (bad.length) { console.log(`check_modules --bundles: ${bad.length} problem(s)\n  ` + bad.join('\n  ')); process.exit(1); }
-  console.log(`check_modules --bundles: ok (${Object.keys(L.deps).length} bundles, ${L.parts.length} parts; ${used.size} reviewed calls into bundles fetched first)`);
+} else bad.push(`${BJ} is missing: run python build.py first`);
+
+/* walk with the bundles proven present on the way down: lrWith('b' | [..], go), typeof lrMaybe('b').x checks, lrHas('b') */
+function walk(node, parent, visit) {
+  const lit = a => a && a.type === 'Literal' && typeof a.value === 'string';
+  function proves(t, out) {
+    if (!t) return out;
+    if (t.type === 'LogicalExpression' && t.operator === '&&') { proves(t.left, out); proves(t.right, out); return out; }
+    if (t.type === 'CallExpression' && t.callee.type === 'Identifier' && t.callee.name === 'lrHas' && lit(t.arguments[0])) out.add(t.arguments[0].value);
+    if (t.type === 'BinaryExpression' && /^[!=]==?$/.test(t.operator)) {
+      const [u, l] = t.left.type === 'UnaryExpression' ? [t.left, t.right] : [t.right, t.left];
+      if (u.type === 'UnaryExpression' && u.operator === 'typeof' && u.argument.type === 'MemberExpression' && u.argument.object.type === 'CallExpression'
+        && /^lr(Maybe|Mod)$/.test(u.argument.object.callee.name || '') && lit(u.argument.object.arguments[0]) && l.type === 'Literal') {
+        const pos = t.operator[0] === '=';
+        if ((pos && l.value === 'function') || (!pos && l.value === 'undefined')) out.add(u.argument.object.arguments[0].value);
+      }
+    }
+    return out;
+  }
+  (function go(n, anc, gates) {
+    if (!n || typeof n.type !== 'string') return;
+    visit(n, anc, gates);
+    const A = [...anc, n];
+    const kids = (keys, g) => keys.forEach(k => { const v = n[k]; if (Array.isArray(v)) v.forEach(c => go(c, A, g)); else if (v && typeof v.type === 'string') go(v, A, g); });
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'lrWith' && n.arguments[0]) {
+      const a0 = n.arguments[0], named = lit(a0) ? [a0.value] : a0.type === 'ArrayExpression' ? a0.elements.filter(lit).map(e => e.value) : [];
+      go(n.callee, A, gates); go(a0, A, gates);
+      const g = new Set([...gates, ...named]);
+      n.arguments.slice(1).forEach(x => go(x, A, g));
+      return;
+    }
+    if (n.type === 'LogicalExpression' && n.operator === '&&') { go(n.left, A, gates); go(n.right, A, new Set([...gates, ...proves(n.left, new Set())])); return; }
+    if (n.type === 'IfStatement' || n.type === 'ConditionalExpression') {
+      go(n.test, A, gates); go(n.consequent, A, new Set([...gates, ...proves(n.test, new Set())])); go(n.alternate, A, gates); return;
+    }
+    kids(Object.keys(n).filter(k => k !== 'type' && k !== 'loc' && k !== 'start' && k !== 'end'), gates);
+  })(node, [], new Set());
 }
+
+if (bad.length) { console.log(`check_modules: ${bad.length} problem(s)\n  ` + bad.join('\n  ')); process.exit(1); }
+console.log(`check_modules: ok (${files.length} files, ${Object.keys(top).length} top-level names, one name one file, imports stay in their bundles, lrMod only where fetched)`);
+const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'esm', 'check_esm.cjs')], { stdio: 'inherit' });
+process.exit(r.status);
 })();

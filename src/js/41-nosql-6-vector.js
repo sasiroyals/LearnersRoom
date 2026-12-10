@@ -6,12 +6,17 @@
    The points are either small vectors built by hand with named dimensions (so every number can be read) or seeded
    2-D and 8-D point clouds (so index behaviour shows at scale). Real embedding models output hundreds of numbers;
    every scene says which kind it draws. Nothing here is a vector database product. */
+import { nqBm25, nqRrf, nqWords } from './20k-kit.js';
+import { NqHnsw, nqCloud, nqCos, nqDot, nqEuc, nqIvf, nqKmeans, nqKnn, nqRecall } from './40-nosql-4-vector.js';
+import { NQ_SIMS, nqEsc } from './41-nosql-0-kit.js';
+import { mgFlow } from './41-nosql-2-mongo.js';
+import { rdSp } from './41-nosql-4-redis.js';
 
-const VX_W = 600, VX_H = 360;
-const vxX = x => 22 + x*556, vxY = y => 338 - y*316;
-const vxF = n => n.toFixed(1);
+export const VX_W = 600, VX_H = 360;
+export const vxX = x => 22 + x*556, vxY = y => 338 - y*316;
+export const vxF = n => n.toFixed(1);
 /* a 2-D plane as SVG. o: {pts:[{v, c, cls, r}], links:[[va, vb, cls]], q, cent:[{v, cls, t}], ring:[v], labels:[{v, t, cls}], title, path:[v…]} */
-function vxPlane(o={}){
+export function vxPlane(o={}){
   const pts = (o.pts || []).map(p=> `<circle class="vx-p${p.c!=null ? ' k' + (p.c % 8) : ''}${p.cls ? ' ' + p.cls : ''}" cx="${vxF(vxX(p.v[0]))}" cy="${vxF(vxY(p.v[1]))}" r="${p.r || 3.2}"/>`).join('');
   const links = (o.links || []).map(([a, b, c])=> `<line class="vx-l${c ? ' ' + c : ''}" x1="${vxF(vxX(a[0]))}" y1="${vxF(vxY(a[1]))}" x2="${vxF(vxX(b[0]))}" y2="${vxF(vxY(b[1]))}"/>`).join('');
   const path = o.path && o.path.length > 1 ? `<polyline class="vx-path" points="${o.path.map(v=> vxF(vxX(v[0])) + ',' + vxF(vxY(v[1]))).join(' ')}"/>` : '';
@@ -21,16 +26,16 @@ function vxPlane(o={}){
   const q = o.q ? `<g class="vx-q"><circle cx="${vxF(vxX(o.q[0]))}" cy="${vxF(vxY(o.q[1]))}" r="7"/><text x="${vxF(vxX(o.q[0]) + 10)}" y="${vxF(vxY(o.q[1]) - 9)}">query</text></g>` : '';
   return `<figure class="vx-fig${o.cls ? ' ' + o.cls : ''}">${o.title ? `<figcaption>${o.title}</figcaption>` : ''}<svg class="vx-pl" viewBox="0 0 ${VX_W} ${VX_H}" role="img" aria-label="${nqEsc(o.aria || 'Points on a plane')}"><rect class="vx-bg" x="1" y="1" width="${VX_W - 2}" height="${VX_H - 2}" rx="10"/>${links}${path}${pts}${ring}${cent}${labels}${q}</svg></figure>`;
 }
-const vxDraw = v => v.html;
+export const vxDraw = v => v.html;
 /* a seeded 2-D cloud stretched to fill the plane, so clusters are easy to see */
-function vxCloud(n, seed, c){ const P = nqCloud(n, 2, seed, c), lo = [0, 1].map(d=> Math.min(...P.map(p=> p.v[d]))), hi = [0, 1].map(d=> Math.max(...P.map(p=> p.v[d])));
+export function vxCloud(n, seed, c){ const P = nqCloud(n, 2, seed, c), lo = [0, 1].map(d=> Math.min(...P.map(p=> p.v[d]))), hi = [0, 1].map(d=> Math.max(...P.map(p=> p.v[d])));
   P.forEach(p=> p.v = p.v.map((x, d)=> .03 + .94*(x - lo[d]) / ((hi[d] - lo[d]) || 1))); return P; }
-const vxPct = x => (100*x).toFixed(0) + '%';
+export const vxPct = x => (100*x).toFixed(0) + '%';
 
 /* ---------- 1. Distance: Euclidean, cosine, dot product ---------- */
 /* hand-built vectors: [how much about sport, how much about cooking], longer arrows = longer texts */
-const VX_DOCS = {'match report (short)':[1.2, .15], 'match report (long)':[3.6, .5], 'recipe blog':[.3, 3.1], 'food-at-the-stadium piece':[2.1, 2.0], 'quick tip: pasta':[.15, .9], 'cricket diary':[2.6, .1]};
-const VX_Q = {sport:[1, .1], cooking:[.1, 1], both:[1, 1]};
+export const VX_DOCS = {'match report (short)':[1.2, .15], 'match report (long)':[3.6, .5], 'recipe blog':[.3, 3.1], 'food-at-the-stadium piece':[2.1, 2.0], 'quick tip: pasta':[.15, .9], 'cricket diary':[2.6, .1]};
+export const VX_Q = {sport:[1, .1], cooking:[.1, 1], both:[1, 1]};
 NQ_SIMS['vec-distance'] = {
   title:'Three ways to measure "close"', engine:'vector',
   controls:[{k:'q', type:'seg', label:'Query is about', opts:[['sport', 'sport'], ['cooking', 'cooking'], ['both', 'sport and food']], def:'sport'}, {k:'metric', type:'seg', label:'Rank by', opts:[['euclidean', 'Euclidean'], ['cosine', 'cosine'], ['dot', 'dot product']], def:'euclidean'}],
@@ -207,7 +212,7 @@ NQ_SIMS['vec-filter'] = {
 
 /* ---------- 8. Hybrid search: keywords + vectors + rank fusion ---------- */
 /* hand-built vectors: [outdoors, footwear, keeps you dry] */
-const VX_SHOP = [
+export const VX_SHOP = [
   {id:'d1', t:'TX-90 trail running shoe, light mesh', v:[.8, .9, .1]},
   {id:'d2', t:'Waterproof hiking boot with sealed lining', v:[.9, .9, .9]},
   {id:'d3', t:'Rain jacket, packable, taped seams', v:[.8, 0, .95]},
@@ -217,7 +222,7 @@ const VX_SHOP = [
   {id:'d7', t:'Wool hiking socks, two pairs', v:[.7, .5, .1]},
   {id:'d8', t:'Waterproof phone case', v:[.3, 0, .7]},
 ];
-const VX_HQ = {code:{t:'TX-90', v:[.7, .8, .2]}, meaning:{t:'something to stay dry on a walk', v:[.8, .3, .9]}, both:{t:'waterproof boots', v:[.7, .85, .85]}};
+export const VX_HQ = {code:{t:'TX-90', v:[.7, .8, .2]}, meaning:{t:'something to stay dry on a walk', v:[.8, .3, .9]}, both:{t:'waterproof boots', v:[.7, .85, .85]}};
 NQ_SIMS['vec-hybrid'] = {
   title:'Hybrid search: keywords and meaning', engine:'vector',
   controls:[{k:'q', type:'seg', label:'Search for', opts:[['code', '"TX-90"'], ['meaning', '"something to stay dry on a walk"'], ['both', '"waterproof boots"']], def:'meaning'}],
@@ -266,7 +271,7 @@ NQ_SIMS['vec-quant'] = {
 };
 
 /* ---------- 10. Chunking for retrieval ---------- */
-const VX_POLICY = [
+export const VX_POLICY = [
   'Welcome to the Learners Room store help page.',
   'Orders ship within two working days.',
   'Delivery inside the country is free over 30 euros.',

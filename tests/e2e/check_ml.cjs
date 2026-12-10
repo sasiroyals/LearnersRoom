@@ -19,7 +19,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
 async function site(browser, opts, init) {
   const ctx = await browser.newContext(opts);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
-  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
@@ -30,7 +30,7 @@ const stepOf = page => page.evaluate(() => { const P = LR_ML.player(); return P 
 (async () => {
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const { page, errors } = await site(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
-  await page.goto('http://lr.test/');
+  await page.goto('https://lr.test/');
   await page.waitForTimeout(300);
 
   // 1
@@ -123,13 +123,13 @@ const stepOf = page => page.evaluate(() => { const P = LR_ML.player(); return P 
   // 7
   const phone = await site(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 3 : 1, isMobile: true, hasTouch: true });
   for (const h of ['#/ai', '#/learnml', '#/learnml/gradient-descent', '#/learnml/matrix-multiplication', '#/learnml/bayes']) {
-    await phone.page.goto('http://lr.test/' + h); await phone.page.waitForTimeout(700);
+    await phone.page.goto('https://lr.test/' + h); await phone.page.waitForTimeout(700);
     const over = await phone.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(over <= 0, `phone: ${h} has no sideways scroll`);
   }
   if (SHOTS) await phone.page.screenshot({ path: path.join(SHOTS, 'ml-phone.png') });
   const dark = await site(browser, { viewport: { width: 1280, height: 860 } }, () => localStorage.setItem('lr.theme', 'dark'));
-  await dark.page.goto('http://lr.test/#/learnml/normal-distribution');
+  await dark.page.goto('https://lr.test/#/learnml/normal-distribution');
   await dark.page.waitForSelector('#ml-player .ml-svg');
   ok(await dark.page.evaluate(() => document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.querySelector('.ml-bar')).fill !== ''), 'dark theme renders the stage');
   if (SHOTS) await dark.page.screenshot({ path: path.join(SHOTS, 'ml-dark.png') });

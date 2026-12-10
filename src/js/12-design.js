@@ -2,16 +2,43 @@
    and Design problems (a live step-through simulation of requests moving through the architecture, next to an
    interview walkthrough). Both are data: content/design/*.toml become SD_CATALOG and SD_PROBLEMS, and
    content/design/concepts/*.toml become SD_STAGES, SD_CONCEPT_CATALOG and SD_CONCEPTS (injected by build.py). */
-const sd = { deck:'sd', seen:{}, quiz:{}, cat: store.get('lr.sd.cat')==='problems' ? 'problems' : 'concepts', view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false, full:false, mode:'watch', run:'live' };
-const SD_GRADE = {Weak:0, Good:1, Strong:2};
+import { LR_META } from './gen/meta.js';
+import { $, RM, esc, lrEmit, lrMark, store } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { lrHas, lrMaybe, lrMod, lrWith } from './00c-loader.js';
+import { mode, setMode } from './00d-modes.js';
+import { drStart, labStart, lmOpen, mlOpen, nqOpen, sqOpen } from './00f-late.js';
+import { SD_KIND, SD_RIG } from './12-parts.js';
+import { ar, arDraw, arOpen, arReset, arSeq, arShow, arStop } from './12a-arch.js';
+import { sdDrawerHtml, sdTopics, sdUI, sdWireFocus } from './12b-focus.js';
+import { SD_JOURNEY, sdJourney, sdJourneyBind } from './12c-journey.js';
+import { EVO_STAGES, evOpen, evStop } from './12d-evolution.js';
+import { chCtaBind, chLessonCta } from './12y-sd-build-cta.js';
+import { sdNextDeck } from './12z-sd-start.js';
+import { plStart, plStop } from './13-play.js';
+import { RIG_GLYPH, RIG_KINDS } from './17-rig.js';
+import { OPS, opStart, opStop } from './20-ops.js';
+import { SD_GLOSSARY } from './gen/design.SD_GLOSSARY.js';
+import { SD_CATALOG } from './gen/design.SD_CATALOG.js';
+import { SD_PROBLEMS } from './gen/design.SD_PROBLEMS.js';
+import { SD_PSTAGES } from './gen/design.SD_PSTAGES.js';
+import { SD_STAGES } from './gen/design.SD_STAGES.js';
+import { SD_CONCEPT_CATALOG } from './gen/design.SD_CONCEPT_CATALOG.js';
+import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
+import { AI_PSTAGES } from './gen/design.AI_PSTAGES.js';
+import { AI_CATALOG } from './gen/design.AI_CATALOG.js';
+import { AI_STAGES } from './gen/design.AI_STAGES.js';
+import { AI_CONCEPT_CATALOG } from './gen/design.AI_CONCEPT_CATALOG.js';
+export const sd = { deck:'sd', seen:{}, quiz:{}, cat: store.get('lr.sd.cat')==='problems' ? 'problems' : 'concepts', view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false, full:false, mode:'watch', run:'live' };
+export const SD_GRADE = {Weak:0, Good:1, Strong:2};
 /* Problems retired in the December 2026 rebuild, each mapped to the closest problem that replaced it, so old links,
    bookmarks, My Plan tasks, Coach history and "continue where you left off" still open something sensible. The aliases
    are non-enumerable: lookups by an old id work everywhere, but lists and counts only ever show the current problems. */
-const SD_MOVED = {'local-delivery':'inventory-hold', 'swipe-matching':'local-reviews', 'code-judge':'online-exam', 'live-comments':'chat',
+export const SD_MOVED = {'local-delivery':'inventory-hold', 'swipe-matching':'local-reviews', 'code-judge':'online-exam', 'live-comments':'chat',
   'activity-tracker':'warehouse-tracking', 'online-auction':'inventory-hold', 'ai-chat':'inference-router', 'online-chess':'chat',
   'price-tracker':'notifications', 'stock-trading':'fraud-check', 'flash-sale':'inventory-hold', 'post-search':'product-search', 'news-aggregator':'news-feed'};
 for(const [old, now] of Object.entries(SD_MOVED)) if(SD_PROBLEMS[now] && !(old in SD_PROBLEMS)) Object.defineProperty(SD_PROBLEMS, old, {get: ()=> SD_PROBLEMS[now], enumerable:false});
-const sdId = id=> SD_MOVED[id] && SD_PROBLEMS[SD_MOVED[id]] ? SD_MOVED[id] : id;
+export const sdId = id=> SD_MOVED[id] && SD_PROBLEMS[SD_MOVED[id]] ? SD_MOVED[id] : id;
 (function sdMigrate(){   /* rewrite saved references once, so stored progress names the current problems */
   try{
     const last = store.get('lr.sd.last'); if(last && sdId(last)!==last) store.set('lr.sd.last', sdId(last));
@@ -22,39 +49,38 @@ const sdId = id=> SD_MOVED[id] && SD_PROBLEMS[SD_MOVED[id]] ? SD_MOVED[id] : id;
   }catch(e){}
 })();
 
-const SD_CSECTIONS = [['idea','The idea'],['how','How it works'],['choose','Choices'],['use','In interviews'],['check','Check yourself']];
-const sdIsC = ()=> sd.cat==='concepts';
-const sdSections = ()=> sdIsC() ? SD_CSECTIONS : SD_JOURNEY;   /* problems follow our ten-step journey (12c-journey.js) */
+export const SD_CSECTIONS = [['idea','The idea'],['how','How it works'],['choose','Choices'],['use','In interviews'],['check','Check yourself']];
+export const sdIsC = ()=> sd.cat==='concepts';
+export const sdSections = ()=> sdIsC() ? SD_CSECTIONS : SD_JOURNEY;   /* problems follow our ten-step journey (12c-journey.js) */
 /* Two decks share this player. System Design (sd) and AI System Design (ai: content/ai-sd/, the same format). Each deck
    has its own lists; the lessons themselves all live in SD_CONCEPTS and SD_PROBLEMS, so every feature works on both. */
-const SD_DECKS = {
+export const SD_DECKS = {
   sd:{title:'System design', cc:SD_CONCEPT_CATALOG, st:SD_STAGES, pc:SD_CATALOG, ps:SD_PSTAGES},
   ai:{title:'AI system design', cc:AI_CONCEPT_CATALOG, st:AI_STAGES, pc:AI_CATALOG, ps:AI_PSTAGES},
 };
-const sdD = ()=> SD_DECKS[sd.deck] || SD_DECKS.sd;
+export const sdD = ()=> SD_DECKS[sd.deck] || SD_DECKS.sd;
 /* the deck a lesson belongs to: the current one when it lists the id (a problem can be in both), else the one that does */
-function sdDeckOf(id){
+export function sdDeckOf(id){
   const has = k=> SD_DECKS[k].cc.some(c=> c.id===id) || SD_DECKS[k].pc.some(c=> c.id===id);
   return has(sd.deck) ? sd.deck : has('ai') ? 'ai' : 'sd';
 }
 /* the header tab and page area follow the deck */
-function sdDeckTab(){
+export function sdDeckTab(){
   if(mode!=='design') return;
   /* the AI deck lights the shared "AI and ML" tab once it exists, else System Design */
   const tab = sd.deck==='ai' && document.querySelector('.modes .tab[data-mode="ai"]') ? 'ai' : 'design';
   document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tab); t.tabIndex = t.dataset.mode===tab ? 0 : -1; });
   document.body.dataset.area = sd.deck==='ai' ? 'ai-sd' : 'system-design';
 }
-const sdCatalog = ()=> sdIsC() ? sdD().cc : sdD().pc;
-const sdStore = ()=> sdIsC() ? SD_CONCEPTS : SD_PROBLEMS;
-const SD_KIND = {dns:'DNS server', client:'client', lb:'load balancer', gateway:'API gateway', service:'service', cache:'cache', db:'database', queue:'queue', store:'object storage', cdn:'CDN', worker:'worker', search:'search index', ext:'external', stream:'stream'};
-const SD_W = 1000, SD_H = 536, NW = 160, NH = 70, SD_DEPTH = 9;
+export const sdCatalog = ()=> sdIsC() ? sdD().cc : sdD().pc;
+export const sdStore = ()=> sdIsC() ? SD_CONCEPTS : SD_PROBLEMS;
+export const SD_W = 1000, SD_H = 536, NW = 160, NH = 70, SD_DEPTH = 9;
 /* How a part is drawn on the board: its picture at SD_SCALE times the icon size, its name under it (SD_LBL), what it
    holds under that (SD_DATA), the note of a part that is working above it (SD_WORK) and where wires leave it (SD_HALF).
    Every board (watch, whole design, run it) calls sdUseScale(P) first: a design whose parts have room is drawn at
    1.5x, one with parts closer than 150 px across and 130 px down at 1.25x, so pictures are as big as the layout allows. */
-let SD_SCALE = 1.25, SD_LBL = 52, SD_DATA = 64, SD_WORK = 60, SD_HALF = 53, SD_TOP = 48, SD_BOT = 62, SD_Y0 = 0, SD_VH = SD_H;
-function sdScaleOf(P){
+export let SD_SCALE = 1.25, SD_LBL = 52, SD_DATA = 64, SD_WORK = 60, SD_HALF = 53, SD_TOP = 48, SD_BOT = 62, SD_Y0 = 0, SD_VH = SD_H;
+export function sdScaleOf(P){
   if(P._sdScale) return P._sdScale;
   /* parts are drawn 1.62 times their glyph size; a board with two parts stacked 110 units apart or closer gets a little
      less, so a picture never runs into the name under the part above it */
@@ -63,7 +89,7 @@ function sdScaleOf(P){
     if(Math.abs(ns[i].x - ns[j].x) < 120 && Math.abs(ns[i].y - ns[j].y) <= 110) s = 1.4;
   return (P._sdScale = s);
 }
-function sdUseScale(P, tagw){
+export function sdUseScale(P, tagw){
   const s = SD_SCALE = sdScaleOf(P); SD_TAGW = tagw || 380;
   SD_LBL = Math.round(30*s + 14); SD_DATA = Math.round(30*s + 26); SD_WORK = Math.round(30*s + 22);
   SD_HALF = Math.round(34*s + 10); SD_TOP = Math.round(30*s + 10); SD_BOT = Math.round(30*s + 24);
@@ -82,21 +108,21 @@ function sdUseScale(P, tagw){
 /* a part's data tag hangs under its name, or over its picture when the board ends first */
 /* What a part holds (up to three lines) in a dashed tag under its name. The text is 14 units (mono, 8.5 units a
    character), so it stays at least 10 px on every screen the board is drawn on. */
-function sdDataTag(n, text, fresh){
+export function sdDataTag(n, text, fresh){
   const lines = String(text).split('\n').slice(0,3), w = Math.min(600, Math.max(...lines.map(l=>l.length))*8.5+16), hgt = lines.length*19+8, y = sdDataY(n, hgt);
   const x = Math.max(4, Math.min(SD_W - w - 4, n.x - w/2)), cx = x + w/2;
   return {box:{x, y, w, h:hgt}, svg:`<g class="sd-data${fresh?' fresh':''}" data-of="${n.id}"><rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${cx}" y="${y+18+i*19}">${esc(l)}</text>`).join('')}</g>`};
 }
-function sdDataY(n, hgt){ const y = n.y + SD_DATA; return y + hgt > SD_Y0 + SD_VH - 4 ? n.y - SD_TOP - hgt - 6 : y; }
-function sdViewBox(){ return `0 ${SD_Y0} ${SD_W} ${SD_VH}`; }
+export function sdDataY(n, hgt){ const y = n.y + SD_DATA; return y + hgt > SD_Y0 + SD_VH - 4 ? n.y - SD_TOP - hgt - 6 : y; }
+export function sdViewBox(){ return `0 ${SD_Y0} ${SD_W} ${SD_VH}`; }
 /* the board may never be squeezed below 0.72 px a unit by the screen's height: its smallest words (14 units) stay 10 px */
-function sdMinH(){ return `--sd-minh:${Math.round(SD_MIN*SD_VH)}px`; }
-const SD_MIN = 0.72;
+export function sdMinH(){ return `--sd-minh:${Math.round(SD_MIN*SD_VH)}px`; }
+export const SD_MIN = 0.72;
 /* Every part is drawn as a small 3D object of its own kind (a cylinder for a database, a rack for a service,
    a phone for a client...) on a 64 by 64 frame, with its name beside it. Faces are shaded from the kind colour --k:
    .t lit top, .f front, .s shaded side, .w white, so the same drawing works in day and dark mode. */
-const sdGear = (cx, cy, r1, r2, n)=>{ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; };
-const SD_ART = {
+export const sdGear = (cx, cy, r1, r2, n)=>{ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; };
+export const SD_ART = {
   client:`<path class="s" d="M7 8h32v27H7z"/><path class="w" d="M10 11h26v21H10z"/><path class="t n" d="M13 14h9v6h-9z"/><path class="o" d="M25 15h8M25 19h6M13 24h20M13 28h14"/><path class="t" d="M3 36h40l6 8H9z"/><path class="s" d="M9 44h40v3H9z"/><path class="o" d="M12 39h26M14 41.5h26"/>
     <rect class="s" x="42" y="20" width="17" height="32" rx="3.5"/><rect class="f" x="40" y="19" width="17" height="32" rx="3.5"/><rect class="w" x="42.5" y="23" width="12" height="22" rx="1"/><path class="y" d="M44 26.5h9v5h-5.5l-3.5 3z"/><path class="o" d="M44.5 38h7M44.5 41h5"/><circle class="w n" cx="48.5" cy="48" r="1.3"/>`,
   gateway:`<path class="s" d="M50 26l7-4v30l-7 4z"/><path class="f" d="M7 26L28.5 11 50 26v30H7z"/><path class="t" d="M5 27L28.5 10 52 27 59 22 35.5 5z"/><path class="o hl" d="M10 34h7M40 34h7M10 41h7M40 41h7M10 48h7M40 48h7"/><path class="s" d="M19 56V42a9.5 9.5 0 0 1 19 0v14z"/><path class="o w2" d="M28.5 33v23"/><circle class="y n" cx="25" cy="46" r="1.5"/><circle class="y n" cx="32" cy="46" r="1.5"/><circle class="g" cx="51" cy="11" r="7.5"/><path class="o w2" d="M47.5 11l2.5 2.5 4.5-5"/>`,
@@ -119,24 +145,21 @@ const SD_ART = {
   ext:`<path class="s" d="M18 52a11 11 0 0 1-1.7-21.9A15 15 0 0 1 45.4 26a12.5 12.5 0 0 1 .6 26z"/><path class="t" d="M16 47a11 11 0 0 1-1.7-21.9A15 15 0 0 1 43.4 21a12.5 12.5 0 0 1 .6 26z"/><path class="o k" d="M24 40l12-12M27 28h9v9"/>`,
 };
 /* Split a label over at most two lines of about 12 characters, so it fits beside the picture. */
-function sdWrap(t, max=12){
+export function sdWrap(t, max=12){
   if(t.length<=max) return [t];
   const w = t.split(' '); let best = null;
   for(let i=1;i<w.length;i++){ const a = w.slice(0,i).join(' '), b = w.slice(i).join(' '), m = Math.max(a.length, b.length); if(!best || m<best[2]) best = [a,b,m]; }
   return best ? [best[0], best[1]] : [t];
 }
-const SD_ART_S = 66;   /* drawn size of the object, in canvas units (the old 3D art; the lesson canvases now use the rig glyphs) */
-/* Lesson canvases use the same flat parts as the home page's live system (17-rig.js): one rig glyph per kind,
-   its name underneath. */
-const SD_RIG = {client:'client', dns:'dns', lb:'lb', gateway:'gateway', service:'app', worker:'worker', cache:'cache', db:'sql', queue:'queue', stream:'kafka', store:'blob', cdn:'cdn', search:'search', ext:'ext'};
-function sdRigTint(kind){ const r = SD_RIG[kind] || 'app'; return RIG_KINDS[r].tint; }
-function sdGlyph(kind){ const r = SD_RIG[kind] || 'app';
+export const SD_ART_S = 66;   /* drawn size of the object, in canvas units (the old 3D art; the lesson canvases now use the rig glyphs) */
+export function sdRigTint(kind){ const r = SD_RIG[kind] || 'app'; return RIG_KINDS[r].tint; }
+export function sdGlyph(kind){ const r = SD_RIG[kind] || 'app';
   if(r==='queue') return RIG_GLYPH.queue.replace('<g class="slots"></g>', '<g class="slots">' + Array.from({length:7}, (_, i)=>`<rect class="${i<4?'k':'sc'}" x="${-24+i*6.4}" y="-8" width="5" height="16" rx="1.2"/>`).join('') + '</g>');
   return RIG_GLYPH[r]; }
 /* a small picture of a kind of part, for lists */
-function sdIcon(kind){ return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-hidden="true"><g class="rig-n" style="--k:${sdRigTint(kind)}">${sdGlyph(kind)}</g></svg>`; }
+export function sdIcon(kind){ return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-hidden="true"><g class="rig-n" style="--k:${sdRigTint(kind)}">${sdGlyph(kind)}</g></svg>`; }
 /* What sits at a node's spot: the part and its name. */
-function sdFace(n){
+export function sdFace(n){
   return sdShape(n)
     + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g"><g transform="scale(${SD_SCALE})">${sdGlyph(n.kind)}</g></g></g>`
     + `<text class="sd-lbl" x="${n.x}" y="${n.y+SD_LBL}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`
@@ -145,7 +168,7 @@ function sdFace(n){
 }
 /* Squeeze any line that is still wider than the space beside the object. The squeeze goes on the <text>
    (one line each): Firefox ignores textLength on a <tspan> and drew long names past the board's edge. */
-function sdFit(root){
+export function sdFit(root){
   if(!root) return;
   const room = 176;
   root.querySelectorAll('.sd-node .sd-lbl tspan').forEach(el=>{
@@ -153,25 +176,25 @@ function sdFit(root){
   });
 }
 /* glossary terms become word-boundary patterns, longest first so `API gateway` wins over `API` */
-const sdRx = (ms, fl)=> ms.length ? new RegExp('(^|[^A-Za-z0-9])(' + ms.map(m=>m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|') + ')(?![A-Za-z0-9])', fl) : null;
+export const sdRx = (ms, fl)=> ms.length ? new RegExp('(^|[^A-Za-z0-9])(' + ms.map(m=>m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|') + ')(?![A-Za-z0-9])', fl) : null;
 /* glossary spellings: ALL-CAPS ones (GET, TTL, CDN) must match exactly, so the verb `get` is not mistaken for GET */
 SD_GLOSSARY.forEach(g=>{ const ms = g.match||[g.term], up = ms.filter(m=>m===m.toUpperCase() && /[A-Z]/.test(m)), lo = ms.filter(m=>!up.includes(m));
   const a = sdRx(up, ''), b = sdRx(lo, 'i'); g.re = { test: t => !!((a && a.test(t)) || (b && b.test(t))) }; });
-let sdResizeT = 0;
+export let sdResizeT = 0;
 window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = setTimeout(()=>{ if(mode!=='design' || sd.view!=='prob') return; if(ar.on && $('#ar-canvas')) return arDraw(ar.k ? arSeq(sdProb())[ar.k-1] : null, false); if(!sd.pending) sdGo(sd.k, false); }, 150); });
 
 /* `code` and **bold** inside content strings */
-function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
-function sdProb(){ return sdStore()[sd.id]; }
-function sdStop(){ if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
+export function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
+export function sdProb(){ return sdStore()[sd.id]; }
+export function sdStop(){ if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof lrMaybe('sdlabs').labStop==='function') lrMod('sdlabs').labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
 
 /* an open concept or problem needs its lesson content (build.py HEAVY): fetch that bundle first */
-function sdNeeds(){ const r = sd.view==='prob' && sd.id && (SD_CONCEPTS[sd.id] || SD_PROBLEMS[sd.id]); return r && r._b && !lrHas(r._b) ? r._b : null; }
-function renderDesign(){
+export function sdNeeds(){ const r = sd.view==='prob' && sd.id && (SD_CONCEPTS[sd.id] || SD_PROBLEMS[sd.id]); return r && r._b && !lrHas(r._b) ? r._b : null; }
+export function renderDesign(){
   const b = sdNeeds(); if(b) return lrWith(b, ()=>{ if(mode==='design') renderDesign(); });
   const r = designDraw(); lrEmit('render:design'); return r;
 }
-function designDraw(){
+export function designDraw(){
   sdStop();
   if(sd.deck==='ai' && sd.view==='evo') sd.view = 'list';   /* the evolution track belongs to System Design */
   sdDeckTab();
@@ -204,7 +227,7 @@ function designDraw(){
   if($('#sd-toai')) $('#sd-toai').onclick = ()=>{ sd.deck = 'ai'; sd.cat = 'concepts'; renderDesign(); window.scrollTo(0, 0); };
   if($('#sd-tosd')) $('#sd-tosd').onclick = ()=>{ sd.deck = 'sd'; sd.cat = 'concepts'; renderDesign(); window.scrollTo(0, 0); };
 }
-function sdProblemList(){
+export function sdProblemList(){
   const D = sdD(), built = D.pc.filter(c=>SD_PROBLEMS[c.id]).length;
   return `<div class="sd-how"><b>How to use it.</b> Open a problem and press <b>Next</b> to send a request through the design one hop at a time. Click any part to read what it does. Then follow the ten numbered steps beside it, in order: they are how an engineer takes a system from a blank page to a design they can defend.${D.cc.some(c=>SD_CONCEPTS[c.id]) ? ' New to ' + esc(D.title) + '? <button type="button" class="link-btn inline" data-cat="concepts">Start with the concepts</button>.' : ''}</div>
     <p class="sd-ready">${built} of ${D.pc.length} problems ready</p>`
@@ -217,7 +240,7 @@ function sdProblemList(){
     }).join('') + `<p class="sd-tm">Problems are named for what they do, not after any company's product. Where a company or product is mentioned in a lesson, its name and trademarks belong to its owner; Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>`;
 }
 /* Concepts are a path: stages in order, each a numbered list. A small drawing of the part each concept is about sits at the start of its row. */
-function sdConceptList(){
+export function sdConceptList(){
   const D = sdD(), built = D.cc.filter(c=>SD_CONCEPTS[c.id]).length, first = D.cc.find(c=>SD_CONCEPTS[c.id]);
   return `<div class="sd-how"><b>How to use it.</b> Go in order: each concept uses the ones before it. Inside a concept, press <b>Next</b> to move one step, answer the guesses, and read the lesson beside it. Every interview problem is built from these parts.${first ? ` <button type="button" class="link-btn inline" data-sd="${first.id}">Start with ${esc(first.title.toLowerCase())}</button>.` : ''}</div>
     <p class="sd-ready">${built} of ${D.cc.length} concepts ready</p>`
@@ -230,8 +253,8 @@ function sdConceptList(){
     }).join('');
 }
 
-function sdOpen(id, sim=0, cat){ const r = sdOpenNow(id, sim, cat); lrEmit('sd:open', id); return r; }
-function sdOpenNow(id, sim=0, cat){
+export function sdOpen(id, sim=0, cat){ const r = sdOpenNow(id, sim, cat); lrEmit('sd:open', id); return r; }
+export function sdOpenNow(id, sim=0, cat){
   id = sdId(id);
   sd.deck = sdDeckOf(id);
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
@@ -242,7 +265,7 @@ function sdOpenNow(id, sim=0, cat){
   const s = $('#sd'); if(s) s.scrollTop = 0;
 }
 
-function sdRenderProb(){
+export function sdRenderProb(){
   const P = sdProb(), root = $('#sd'), hasOp = typeof OPS!=='undefined' && !!OPS[sd.id];
   if(sd.mode==='op' && !hasOp) sd.mode = 'watch';
   root.className = 'sd view-prob' + (sd.mode==='op' ? ' sd-opmode' : '');
@@ -312,25 +335,25 @@ function sdRenderProb(){
   if(ar.on) arShow();
 }
 
-function sdScenario(j, play){
+export function sdScenario(j, play){
   sdStop(); sd.sim = j; sd.k = 0; sd.pending = 0;
   if(ar.on){ ar.on = false; arShow(); }
   document.querySelectorAll('#sd [data-scen]').forEach(b=>{ const on = +b.dataset.scen===j; b.setAttribute('aria-pressed', on); b.setAttribute('aria-selected', on); });
   sdGo(0, false); sdSyncPlay();
   if(play) sdPlay();
 }
-function sdPlay(){
+export function sdPlay(){
   const S = sdProb().sim[sd.sim];
   if(sd.k >= S.step.length) sdGo(0, false);
   sdGo(sd.k+1, true);
   sd.play = setInterval(()=>{ if(sd.k >= S.step.length || sd.pending) return sdPause(); sdGo(sd.k+1, true); }, RM ? 3200 : 3600);
   sdSyncPlay();
 }
-function sdPause(){ if(sd.play){ clearInterval(sd.play); sd.play = null; } sdSyncPlay(); }
-function sdSyncPlay(){ sdBar(); }
+export function sdPause(){ if(sd.play){ clearInterval(sd.play); sd.play = null; } sdSyncPlay(); }
+export function sdSyncPlay(){ sdBar(); }
 
 /* The state of the diagram after k steps: which boxes exist, which edges have carried traffic, what each box holds. */
-function sdState(S, k){
+export function sdState(S, k){
   const P = sdProb();
   /* the diagram builds up: it starts with the first sender, and each step adds the boxes it touches */
   const shown = new Set(sd.full ? P.node.map(n=>n.id) : S.start || (S.step.length ? [S.step[0].from] : []));
@@ -345,10 +368,10 @@ function sdState(S, k){
   if(end) P.node.forEach(n=>shown.add(n.id));
   return {shown, used, data, end, down, cut, stats};
 }
-const sdKey = (a,b)=> a<b ? a+'|'+b : b+'|'+a;
+export const sdKey = (a,b)=> a<b ? a+'|'+b : b+'|'+a;
 
 /* Rough time for one step, from the kinds of box at each end. A step can set its own `ms` and `took`, or `wait` for time spent waiting. */
-function sdTime(st){
+export function sdTime(st){
   if(st.wait) return {wait: st.wait};
   if(st.ms !== undefined) return {ms: st.ms, why: st.took || ''};
   const N = Object.fromEntries(sdProb().node.map(n=>[n.id,n])), a = (N[st.from]||{}).kind, b = st.to ? (N[st.to]||{}).kind : a;
@@ -362,12 +385,12 @@ function sdTime(st){
   if(T[b]) return {ms:T[b][0], why:T[b][1]};
   return {ms:1, why:'a hop between servers in the same data centre'};
 }
-function sdMsFmt(ms){ return ms >= 1000 ? (Math.round(ms/100)/10)+' s' : ms+' ms'; }
-function sdTotal(S, k){ let t = 0; for(let i=0;i<k;i++){ const x = sdTime(S.step[i]); if(!x.wait) t += x.ms; } return t; }
-function sdToolsFor(id){ const n = sdProb().node.find(n=>n.id===id); return n && n.tools ? n.tools : ''; }
+export function sdMsFmt(ms){ return ms >= 1000 ? (Math.round(ms/100)/10)+' s' : ms+' ms'; }
+export function sdTotal(S, k){ let t = 0; for(let i=0;i<k;i++){ const x = sdTime(S.step[i]); if(!x.wait) t += x.ms; } return t; }
+export function sdToolsFor(id){ const n = sdProb().node.find(n=>n.id===id); return n && n.tools ? n.tools : ''; }
 
-const sdAkey = (k)=> sd.id+'|'+sd.sim+'|'+k;
-function sdGo(k, animate){
+export const sdAkey = (k)=> sd.id+'|'+sd.sim+'|'+k;
+export function sdGo(k, animate){
   const P = sdProb(), S = P.sim[sd.sim], n = S.step.length;
   k = Math.max(0, Math.min(n, k));
   if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; }
@@ -414,7 +437,7 @@ function sdGo(k, animate){
   sdReveal();
 }
 /* Concepts read like a short course: after a chapter, offer the next chapter, then the next concept. */
-function sdNextUp(){
+export function sdNextUp(){
   const P = sdProb();
   /* interview problems: on to the next scenario, and after the last one, the final step */
   if(!sdIsC()) return sd.sim < P.sim.length-1 ? `<button type="button" class="btn sd-nextup" id="sd-nextup" data-ch="${sd.sim+1}">Next scenario: ${esc(P.sim[sd.sim+1].title)} →</button>`
@@ -424,7 +447,7 @@ function sdNextUp(){
   return `<div class="sd-nextrow"><button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>${nx ? `<button type="button" class="btn primary" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc(nx.title)} →</button>` : ''}</div>${chLessonCta('concept', sd.id)}`;
 }
 /* Two facts under every step: how long it takes, and which real products do this job. */
-function sdFacts(S, st){
+export function sdFacts(S, st){
   const t = sdTime(st), tot = sdTotal(S, sd.k), box = st.to && st.from!==st.to ? st.to : st.from, tools = sdToolsFor(box);
   const time = t.wait ? `<div class="sd-fact"><span class="sd-fact-h">Time</span><span><b>waits ${esc(t.wait)}</b>, not counted in the total</span><span class="sd-tot">Total so far <b>${sdMsFmt(tot)}</b></span></div>`
     : `<div class="sd-fact"><span class="sd-fact-h">Time</span><span><b>about ${sdMsFmt(t.ms)}</b>${t.why?`: ${esc(t.why)}`:''}</span><span class="sd-tot">Total so far <b>${sdMsFmt(tot)}</b></span></div>`;
@@ -432,12 +455,12 @@ function sdFacts(S, st){
   return `<div class="sd-facts">${time}${real}</div>`;
 }
 /* At the end: every step's time in one list, and the total. */
-function sdBudget(S){
+export function sdBudget(S){
   const rows = S.step.map((st,i)=>{ const t = sdTime(st); return `<tr><td>${i+1}</td><td>${esc(sdLabel(st.from))}${st.to && st.to!==st.from ? ' → '+esc(sdLabel(st.to)) : ''}</td><td>${t.wait ? 'waits '+esc(t.wait) : sdMsFmt(t.ms)}</td></tr>`; }).join('');
   return `<details class="sd-budget"><summary>Time budget: about <b>${sdMsFmt(sdTotal(S, S.step.length))}</b> in total. Show every step</summary><table><thead><tr><th>#</th><th>Step</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table><p class="sd-mini">Rough numbers for a quick estimate: about 40 ms for a trip over the internet, 1 ms between servers in one data centre, 1 ms for an in-memory cache, about 5 ms for an indexed database query. Waiting time is not counted.</p></details>`;
 }
 /* keep the diagram and the words about it on screen together */
-function sdReveal(){
+export function sdReveal(){
   const cap = $('#sd-cap'), cv = $('#sd-canvas'), pane = $('.sd-sim'); if(!cap || !cv || !pane || !sd.k) return;
   /* Scroll so the board's top sits at the top of the visible area (on phones the step view is exactly the screen's
      height). Always to the same spot, so Previous/Play/Next stay put from step to step. Only when the step changes,
@@ -454,11 +477,11 @@ function sdReveal(){
 }
 /* the live numbers keep the height of their biggest moment in the scenario (every number it ever shows, at its
    longest), so Previous/Play/Next under the board do not shift as numbers appear or grow */
-function sdStatsMost(S){
+export function sdStatsMost(S){
   const most = {}; [S.stats || {}, ...S.step.map(x=> x.stats || {})].forEach(o=> Object.entries(o).forEach(([k,v])=>{ if(!(k in most) || String(v).length > String(most[k]).length) most[k] = v; }));
   return Object.keys(most).length ? most : null;
 }
-function sdStatsHold(c, S){
+export function sdStatsHold(c, S){
   const sts = c.querySelector('.sd-stats'), most = sdStatsMost(S); if(!sts || !most) return;
   const key = sd.id + '|' + sd.sim + '|' + c.clientWidth;
   if(!sd.statsH || sd.statsH.key !== key){
@@ -468,21 +491,21 @@ function sdStatsHold(c, S){
   sts.style.minHeight = sd.statsH.h + 'px';
 }
 /* in the step view the live numbers head the step's words, so the board keeps its full height */
-function sdStatsPlace(){
+export function sdStatsPlace(){
   const cap = $('#sd-cap'), sts = document.querySelector('#sd-canvas .sd-stats'); if(!cap || !sdStepView()) return;
   cap.querySelectorAll(':scope > .sd-stats').forEach(e=> e.remove());
   if(sts) cap.prepend(sts.cloneNode(true));
 }
-function sdBubbled(){ const b = $('#sd-bubble'); return !!(b && !b.hidden && b.getClientRects().length); }
+export function sdBubbled(){ const b = $('#sd-bubble'); return !!(b && !b.hidden && b.getClientRects().length); }
 /* the bar under the diagram: how far through this chapter you are */
-function sdBar(){
+export function sdBar(){
   const S = sdProb().sim[sd.sim]; if(!sd.bar || !S || !sd.bar.el.isConnected) return;
   const st = sd.k ? S.step[sd.k-1] : null;
   sd.bar.sync({k:sd.k, n:S.step.length, zero:true, playing:!!sd.play, held:!!sd.pending, title: st ? sdFmt(st.msg || sdLabel(st.from)) : ''});
 }
-function sdAsks(S){ return S.step.filter(s=>s.ask).length; }
+export function sdAsks(S){ return S.step.filter(s=>s.ask).length; }
 /* Guess first: the question replaces the caption, with the diagram frozen just before the step. */
-function sdAsk(S, st){
+export function sdAsk(S, st){
   const A = st.ask, cap = $('#sd-cap');
   cap.innerHTML = `<div class="sd-ask"><div class="sd-ask-h">Guess before you look</div><p class="sd-ask-q">${sdFmt(A.q)}</p><div class="sd-ask-opts">${A.options.map((o,i)=>`<button type="button" class="sd-opt-btn" data-a="${i}">${sdFmt(o)}</button>`).join('')}</div></div>`;
   cap.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=>{ sd.answers[sdAkey(sd.pending)] = +b.dataset.a; const k = sd.pending; sd.pending = 0; sdGo(k, true); });
@@ -492,7 +515,7 @@ function sdAsk(S, st){
 }
 /* What a part of the step holds, in words, when the phone's camera had to leave its tag off the board (the tag would
    not fit beside the parts at a readable size). Not repeated when the part's own words already say it. */
-function sdHeldLine(st){
+export function sdHeldLine(st){
   const svg = sdStepView() && document.querySelector('#sd-canvas .sd-svg'); if(!svg || sd.full) return '';
   const said = String(st.talk || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   return [...new Set([st.to || st.from, st.from])].map(id=>{
@@ -503,22 +526,22 @@ function sdHeldLine(st){
     return `<p class="sd-held${d.classList.contains('fresh') ? ' fresh' : ''}" data-of="${id}"><b>${esc(sdLabel(id))} holds</b>${lines.map(l=>`<span>${esc(l)}</span>`).join('')}</p>`;
   }).join('');
 }
-function sdAskResult(st, pick){
+export function sdAskResult(st, pick){
   const A = st.ask, ok = pick===A.answer;
   return `<div class="sd-ask-res ${ok?'ok':'no'}"><b>${ok?'Right.':'Not quite.'}</b> ${ok?'':`You picked “${sdFmt(A.options[pick])}”. The answer is “${sdFmt(A.options[A.answer])}”. `}${sdFmt(A.why||'')}</div>`;
 }
 /* Glossary terms that appear in this step's text and were not already explained earlier in the scenario. */
-function sdWords(S, k){
+export function sdWords(S, k){
   if(typeof SD_GLOSSARY==='undefined') return [];
   const seen = new Set(), text = st => (st.say||'')+' '+(st.talk||'')+' '+(st.msg||'');
   const find = t => SD_GLOSSARY.filter(g=> g.re.test(t));
   for(let i=0;i<k-1;i++) find(text(S.step[i])).forEach(g=>seen.add(g.term));
   return find(text(S.step[k-1])).filter(g=>!seen.has(g.term)).slice(0,3).map(g=>[g.term, g.means]);
 }
-function sdLabel(id){ const n = sdProb().node.find(n=>n.id===id); return n ? n.label : id; }
+export function sdLabel(id){ const n = sdProb().node.find(n=>n.id===id); return n ? n.label : id; }
 
 /* Where the line between two box centres leaves box a. */
-function sdClip(a, b){
+export function sdClip(a, b){
   const dx = b.x-a.x, dy = b.y-a.y; if(!dx && !dy) return {x:a.x, y:a.y};
   const sx = dx ? (NW/2+4)/Math.abs(dx) : Infinity, sy = dy ? (NH/2+(dy>0?SD_DEPTH+4:4))/Math.abs(dy) : Infinity, s = Math.min(sx, sy);
   return {x:a.x+dx*s, y:a.y+dy*s};
@@ -526,20 +549,20 @@ function sdClip(a, b){
 
 /* The node's spot on the floor, under the object: invisible until the node is busy, selected or in trouble,
    then it lights up in the node's colour. */
-function sdShape(n){ return `<ellipse class="sd-box" cx="${n.x}" cy="${n.y+6}" rx="${Math.round(40*SD_SCALE)}" ry="${Math.round(35*SD_SCALE)}"/>`; }
+export function sdShape(n){ return `<ellipse class="sd-box" cx="${n.x}" cy="${n.y+6}" rx="${Math.round(40*SD_SCALE)}" ry="${Math.round(35*SD_SCALE)}"/>`; }
 
 /* A soft shadow on the floor under the object, and a clear rectangle over the whole node that keeps it easy to click
    (it stays still while the object lifts or shakes). */
-function sdBlock(n){ const hw = Math.round(44*SD_SCALE + 6); return `<rect class="sd-hit" x="${n.x-hw}" y="${n.y-SD_TOP}" width="${hw*2}" height="${SD_TOP+SD_BOT}"/>`; }
+export function sdBlock(n){ const hw = Math.round(44*SD_SCALE + 6); return `<rect class="sd-hit" x="${n.x-hw}" y="${n.y-SD_TOP}" width="${hw*2}" height="${SD_TOP+SD_BOT}"/>`; }
 /* The wire between two parts: the same curve as the home page's live system. at(t) is a point along it. */
-function sdWire(A, B){
+export function sdWire(A, B){
   const dx = B.x - A.x, dy = B.y - A.y; let P;
   if(Math.abs(dx) >= Math.abs(dy)*.6){ const s = Math.sign(dx)||1, x1 = A.x + s*SD_HALF, x2 = B.x - s*SD_HALF, mx = (x1+x2)/2; P = [[x1,A.y],[mx,A.y],[mx,B.y],[x2,B.y]]; }
   else { const s = Math.sign(dy)||1, y1 = A.y + (s>0 ? SD_LBL+10 : -(SD_TOP-6)), y2 = B.y + (s>0 ? -(SD_TOP-6) : SD_LBL+10), my = (y1+y2)/2; P = [[A.x,y1],[A.x,my],[B.x,my],[B.x,y2]]; }
   const at = t=>{ const u = 1-t, a = u*u*u, b = 3*u*u*t, c = 3*u*t*t, d = t*t*t; return {x:a*P[0][0]+b*P[1][0]+c*P[2][0]+d*P[3][0], y:a*P[0][1]+b*P[1][1]+c*P[2][1]+d*P[3][1]}; };
   return {d:`M${P[0]}C${P[1]} ${P[2]} ${P[3]}`, at};
 }
-function sdDraw(S, st, animate){
+export function sdDraw(S, st, animate){
   sdSizeStepView(); sdUseScale(sdProb(), sdStepView() ? (innerWidth < 360 ? 180 : 240) : 380);
   const P = sdProb(), {shown, used, data, end, down, cut, stats} = sdState(S, sd.k), ghost = !sd.full && !end,  /* every part is drawn faint from the start, so the canvas is never empty */ prev = sd.k ? sdState(S, sd.k-1).shown : shown;
   const changed = new Set(st ? Object.keys(st.data||{}) : []);
@@ -610,9 +633,9 @@ function sdDraw(S, st, animate){
    films the step instead: a camera frames the parts the request moves between, its message and what they hold, at
    0.72 px a unit or more (no word under 10 px). Parts the camera cannot show whole are left out rather than cut off,
    and a small map in the corner shows the whole design with the camera's frame on it. */
-function sdStepView(){ return innerWidth <= 640 && sd.mode !== 'play' && sd.mode !== 'op'; }
+export function sdStepView(){ return innerWidth <= 640 && sd.mode !== 'play' && sd.mode !== 'op'; }
 /* the part of the screen the page can use: under a sticky header, above a fixed bottom tab bar */
-function sdPort(){
+export function sdPort(){
   const sc = $('#sd'), hd = document.querySelector('header.top'), nav = document.querySelector('.modes');
   if(sc && sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY)){ const r = sc.getBoundingClientRect(); return {top:r.top, h:sc.clientHeight, el:sc}; }
   const top = hd && getComputedStyle(hd).position === 'sticky' ? hd.getBoundingClientRect().bottom : 0;
@@ -620,7 +643,7 @@ function sdPort(){
   return {top, h:bot - top, el:null};
 }
 /* sizes the step view to the screen: the board takes a little under half of it (200 to 340 px), the words get what is left */
-function sdSizeStepView(){
+export function sdSizeStepView(){
   const body = $('#sd-watchbody'); if(!body) return;
   const on = sdStepView(); body.classList.toggle('sd-sv', on);
   if(!on){ body.style.removeProperty('--sd-port'); body.style.removeProperty('--sd-board'); return; }
@@ -633,8 +656,8 @@ function sdSizeStepView(){
 }
 /* one board height for a whole scenario on a phone, so Previous/Play/Next do not move from step to step: draw each
    step once, unseen, at the full height and keep the tallest frame the camera needed */
-const sdFitKey = ()=> [sd.id, sd.sim, sd.full ? 1 : 0, innerWidth, innerHeight].join('|');
-function sdFitBoard(S){
+export const sdFitKey = ()=> [sd.id, sd.sim, sd.full ? 1 : 0, innerWidth, innerHeight].join('|');
+export function sdFitBoard(S){
   if(!sdStepView()){ sd.fit = null; return; }
   if(sd.full || (sd.fit && sd.fit.key === sdFitKey())) return;
   sd.fit = null;
@@ -645,16 +668,16 @@ function sdFitBoard(S){
   sd.fit = {key: sdFitKey(), h: Math.ceil(need) + 4};
 }
 /* a box in board units: an element's own box moved by its translate() */
-function sdBB(el){
+export function sdBB(el){
   try{ const b = el.getBBox(), m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)/.exec(el.dataset.rest || el.getAttribute('transform') || '');
     return {x:b.x + (m ? +m[1] : 0), y:b.y + (m ? +m[2] : 0), w:b.width, h:b.height}; }catch(e){ return null; }
 }
 /* a part's name as painted: its glyphs plus the halo stroke round them, with a little room (getBBox leaves the stroke out; Firefox's
    own box of the text includes it, so a frame that fits only the glyphs cuts the halo there) */
-function sdLblBB(el){ const b = el && sdBB(el); if(!b) return null; const s = parseFloat(getComputedStyle(el).strokeWidth) || 0; return {x:b.x - s, y:b.y - s, w:b.w + 2*s, h:b.h + 2*s}; }
-const sdUnion = bs=> { bs = bs.filter(Boolean); if(!bs.length) return null; const x = Math.min(...bs.map(b=>b.x)), y = Math.min(...bs.map(b=>b.y));
+export function sdLblBB(el){ const b = el && sdBB(el); if(!b) return null; const s = parseFloat(getComputedStyle(el).strokeWidth) || 0; return {x:b.x - s, y:b.y - s, w:b.w + 2*s, h:b.h + 2*s}; }
+export const sdUnion = bs=> { bs = bs.filter(Boolean); if(!bs.length) return null; const x = Math.min(...bs.map(b=>b.x)), y = Math.min(...bs.map(b=>b.y));
   return {x, y, w:Math.max(...bs.map(b=>b.x+b.w)) - x, h:Math.max(...bs.map(b=>b.y+b.h)) - y}; };
-function sdCamera(c, S, st, fly){
+export function sdCamera(c, S, st, fly){
   const svg = c.querySelector('.sd-svg'); if(!svg) return;
   const W = svg.clientWidth || c.clientWidth, H = svg.clientHeight; if(!W || !H) return;
   const full = {x:0, y:SD_Y0, w:SD_W, h:SD_VH};
@@ -719,15 +742,15 @@ function sdCamera(c, S, st, fly){
   row.insertAdjacentHTML('afterbegin', map);
 }
 /* Concepts carry their own live numbers (round trips, hit rate, load...): a step sets them with `stats`, and they stay until changed. */
-function sdStatsHtml(stats, st, keep){
+export function sdStatsHtml(stats, st, keep){
   const keys = Object.keys(stats||{}); if(!keys.length) return keep ? '<dl class="sd-stats"></dl>' : '';
   const fresh = new Set(Object.keys((st && st.stats) || {}));
   return `<dl class="sd-stats">${keys.map(k=>`<div class="${fresh.has(k)?'fresh':''}"><dt>${esc(k)}</dt><dd>${esc(stats[k])}</dd></div>`).join('')}</dl>`;
 }
 /* Where the time went, like a browser's network timeline: one bar per step, as wide as the time it took, coloured by
    what kind of work it was. Steps still to come are drawn faint, so students see the whole shape before they start. */
-const SD_WF = [['net','Network','over the internet'],['dc','Inside the data centre','between our servers'],['mem','Memory','cache reads and writes'],['disk','Database and storage','disk and indexes'],['dev','On the device','browser work']];
-function sdWfKind(st){
+export const SD_WF = [['net','Network','over the internet'],['dc','Inside the data centre','between our servers'],['mem','Memory','cache reads and writes'],['disk','Database and storage','disk and indexes'],['dev','On the device','browser work']];
+export function sdWfKind(st){
   const N = Object.fromEntries(sdProb().node.map(n=>[n.id,n])), a = (N[st.from]||{}).kind, b = st.to ? (N[st.to]||{}).kind : a;
   if(st.cat) return st.cat;
   if(!st.to || st.from===st.to) return a==='client' ? 'dev' : 'dc';
@@ -737,14 +760,14 @@ function sdWfKind(st){
   return 'dc';
 }
 /* The waterfall is its own card just before the step caption, so it works with any layout of the stage around it. */
-function sdWfMount(S){
+export function sdWfMount(S){
   let el = $('#sd-wf'); const cap = $('#sd-cap');
   if(!sdIsC()){ if(el) el.remove(); return; }
   /* under the step's words, so the words sit right under Previous/Play/Next */
   if(!el && cap){ el = document.createElement('div'); el.id = 'sd-wf'; el.className = 'sd-wf-card'; cap.after(el); }
   if(el) el.innerHTML = sdWaterfall(S);
 }
-function sdWaterfall(S){
+export function sdWaterfall(S){
   const rows = S.step.map((st,i)=>({i, t:sdTime(st), k:sdWfKind(st), st})).filter(r=>!r.t.wait);
   const total = rows.reduce((a,r)=>a+r.t.ms,0); if(!total) return '';
   const sums = {}; rows.forEach(r=>{ if(r.i < sd.k) sums[r.k] = (sums[r.k]||0) + r.t.ms; });
@@ -756,8 +779,8 @@ function sdWaterfall(S){
 /* A message in a rounded box, sized by its length (mono font, 8.4 units a character). A message wider than the
    board allows (380 units; 240 in the phone step view, 180 on the narrowest phones) wraps onto up to three lines at spaces and punctuation, so its
    words never run out of the box. */
-let SD_TAGW = 380;
-function sdTagLines(t){
+export let SD_TAGW = 380;
+export function sdTagLines(t){
   const max = Math.max(8, Math.floor((SD_TAGW - 20) / 8.4)); if(t.length <= max) return [t];
   const out = []; let rest = t;
   while(rest.length > max && out.length < 2){
@@ -768,24 +791,24 @@ function sdTagLines(t){
   if(rest.length > max) rest = rest.slice(0, max - 1) + '…';
   return out.concat(rest ? [rest] : []);
 }
-function sdTag(msg, dir, side){
+export function sdTag(msg, dir, side){
   const t = String(msg||'').replace(/[`*]/g,''); if(!t) return '';
   const {x, y, w, h, lines} = sdTagBox(t, dir, side);
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>${lines.map((l,i)=>`<text x="${x+w/2}" y="${y+18+i*18}">${esc(l)}</text>`).join('')}<title>${esc(t)}</title>`;
 }
 /* where sdTag draws its box, relative to the point it hangs from: above (dir -1), below (1) or on it (0); beside it
    on the right (side 1) or left (side -1). A note on a part (dir 0, side 0) grows upwards from the same bottom edge. */
-function sdTagBox(t, dir, side){
+export function sdTagBox(t, dir, side){
   const lines = sdTagLines(String(t).replace(/[`*]/g,'')), w = Math.max(...lines.map(l=>l.length))*8.4+20, h = 8 + lines.length*18;
   return {w, h, lines, y: dir>0 ? 14 : dir<0 ? -10 - h : side ? -h/2 : 13 - h, x: side>0 ? 12 : side<0 ? -w-12 : -w/2};
 }
 /* What a part takes up on the board: its picture and its name (the name can be wider than the picture). */
-function sdNodeBox(n){ const lw = Math.min(176, String(n.label||'').length*8.2); const hw = Math.max(34*SD_SCALE + 8, lw/2 + 4);
+export function sdNodeBox(n){ const lw = Math.min(176, String(n.label||'').length*8.2); const hw = Math.max(34*SD_SCALE + 8, lw/2 + 4);
   return {x:n.x - hw, y:n.y - SD_TOP, w:hw*2, h:SD_TOP + SD_LBL + 8}; }
-const sdOverlap = (a, b)=> Math.max(0, Math.min(a.x+a.w, b.x+b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y+a.h, b.y+b.h) - Math.max(a.y, b.y));
+export const sdOverlap = (a, b)=> Math.max(0, Math.min(a.x+a.w, b.x+b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y+a.h, b.y+b.h) - Math.max(a.y, b.y));
 /* Where the message chip of a step rests on its wire: the spot (along the wire, above/below or beside it) that covers
    the fewest parts, names and data tags, so the chip never sits on a label. */
-function sdChipSpot(w, msg, vert, N, skip, extra){
+export function sdChipSpot(w, msg, vert, N, skip, extra){
   /* covering a part's name costs five times as much as covering its picture */
   const names = Object.values(N).map(n=>{ const lw = Math.min(176, String(n.label||'').length*8.2) + 8; return {x:n.x - lw/2, y:n.y + SD_LBL - 15, w:lw, h:n.optional ? 38 : 22, k:4}; });
   const boxes = Object.values(N).map(sdNodeBox).concat(extra || [], names);
@@ -803,7 +826,7 @@ function sdChipSpot(w, msg, vert, N, skip, extra){
   return best;
 }
 /* The box doing the work says what it is doing, in a speech bubble placed above or below it. */
-function sdBubble(st, N, animate){
+export function sdBubble(st, N, animate){
   const b = $('#sd-bubble'); if(!b || !st || !st.talk) return;
   const who = st.who || st.from, n = N[who], stage = b.parentElement, svg = stage.querySelector('svg'), g = stage.querySelector(`[data-node="${who}"]`);
   if(!n || !svg || !g) return;
@@ -859,7 +882,7 @@ function sdBubble(st, N, animate){
   if(animate) b.classList.add('pop');
 }
 /* A dot travels the edge from sender to receiver, then fades out at the arrowhead. */
-function sdFly(w){
+export function sdFly(w){
   const g = $('#sd-pkt'), chip = $('#sd-chip'); if(!g) return;
   const t0 = performance.now(), D = 1100;
   const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
@@ -870,13 +893,13 @@ function sdFly(w){
 }
 
 /* ---------- the interview walkthrough ---------- */
-function sdList(items, cls){ return items && items.length ? `<ul class="sd-ul ${cls||''}">${items.map(t=>`<li>${sdFmt(t)}</li>`).join('')}</ul>` : ''; }
-function sdWatch(simId, label){
+export function sdList(items, cls){ return items && items.length ? `<ul class="sd-ul ${cls||''}">${items.map(t=>`<li>${sdFmt(t)}</li>`).join('')}</ul>` : ''; }
+export function sdWatch(simId, label){
   const P = sdProb(), j = P.sim.findIndex(s=>s.id===simId); if(j<0) return '';
   return `<button type="button" class="sd-watch" data-watch="${j}">${esc(label || 'Watch it: '+P.sim[j].title)}</button>`;
 }
 /* Questions with several approaches: the student picks first, then sees every option graded. */
-function sdChoose(list){
+export function sdChoose(list){
   return (list||[]).map((d,i)=>{
       const pk = sd.id+'|'+i, pick = sd.deepPick[pk], multi = d.option.length > 1;
       const head = `<div class="sd-deep"><h3>${i+1}. ${esc(d.q)}</h3>${d.why?`<p class="sd-mini">${sdFmt(d.why)}</p>`:''}`;
@@ -889,13 +912,13 @@ function sdChoose(list){
       return head + verdict + `<div class="sd-opts">` + d.option.map((o,j)=>`<div class="sd-opt g-${o.grade.toLowerCase()}${multi && j===pick?' picked':''}"><div class="sd-opt-h"><span class="sd-grade">${esc(o.grade)}</span><b>${esc(o.name)}</b>${multi && j===pick?'<span class="sd-yours">your pick</span>':''}</div><p>${sdFmt(o.text)}</p>${o.sim?sdWatch(o.sim):''}</div>`).join('') + `</div></div>`;
     }).join('');
 }
-function sdTrades(list){
+export function sdTrades(list){
   return list && list.length ? `<h3 class="desc-h">Trade-offs to say out loud</h3><p class="sd-mini">Every choice gives something up. Naming what you gave up is what makes an answer sound senior.</p><div class="sd-trades">` +
     list.map(t=>`<div class="sd-trade"><div class="sd-trade-h">${esc(t.choice)}</div><div class="sd-trade-pick"><span class="sd-grade ok">We pick</span><b>${sdFmt(t.pick)}</b><span class="sd-over">over ${sdFmt(t.over)}</span></div><p>${sdFmt(t.why)}</p></div>`).join('') + `</div>` : '';
 }
 /* ---------- the lesson beside a concept ---------- */
 /* what to finish first (`needs`) and the Databases lessons that go deeper (`deeper`), from concepts/catalog.toml */
-function sdDeeper(ref){
+export function sdDeeper(ref){
   const [k, id] = ref.split('/');
   /* titles from LR_META (07d-meta.js), so the links show before those tracks have loaded; opening one fetches it */
   const t = LR_META.titles[k] && LR_META.titles[k][id];
@@ -907,7 +930,7 @@ function sdDeeper(ref){
   if(k==='ml') return {t, track:'Machine Learning', go:()=> mlOpen(id)};
   return null;
 }
-function sdLinks(id){
+export function sdLinks(id){
   const c = SD_CONCEPT_CATALOG.find(x=> x.id===id) || AI_CONCEPT_CATALOG.find(x=> x.id===id); if(!c) return '';
   let h = '';
   const nd = (c.needs || []).filter(n=> SD_CONCEPTS[n]);
@@ -918,7 +941,7 @@ function sdLinks(id){
   if(ins.length) h += `<h3 class="desc-h">How it works inside the model</h3><p class="sd-mini">This lesson is the fleet view. These lessons show the same idea inside one model, step by step.</p><div class="sd-rel">${ins.map(([r, d])=>`<button type="button" class="sd-watch" data-deeper="${esc(r)}">${esc(d.t)} <span>${d.track}</span></button>`).join('')}</div>`;
   return h;
 }
-function sdLesson(P, key){
+export function sdLesson(P, key){
   const L = P.learn; let h = '';
   if(key==='idea'){
     h += L.idea.map((p,i)=>`<p class="${i?'sd-para':'sd-lead'}">${sdFmt(p)}</p>`).join('');
@@ -954,7 +977,7 @@ function sdLesson(P, key){
   }
   return h;
 }
-function sdRenderWalk(){
+export function sdRenderWalk(){
   const P = sdProb(), W = P.walk, key = sdSections()[sd.sec][0];
   document.querySelectorAll('#sd [data-sec]').forEach(b=> b.setAttribute('aria-selected', +b.dataset.sec===sd.sec));
   let h = '';
@@ -971,9 +994,9 @@ function sdRenderWalk(){
 }
 
 /* Restart also clears this scenario's guesses, so the questions come back. */
-function sdRestart(){ sdPause(); Object.keys(sd.answers).forEach(k=>{ if(k.startsWith(sd.id+'|'+sd.sim+'|')) delete sd.answers[k]; }); sd.pending = 0; sdGo(0, false); }
+export function sdRestart(){ sdPause(); Object.keys(sd.answers).forEach(k=>{ if(k.startsWith(sd.id+'|'+sd.sim+'|')) delete sd.answers[k]; }); sd.pending = 0; sdGo(0, false); }
 /* keyboard: arrows step, R restarts */
-function sdKeys(e){
+export function sdKeys(e){
   if(sd.view!=='prob' || e.altKey||e.ctrlKey||e.metaKey) return;
   if(sd.mode==='op' || (sd.mode==='play' && (sdProb().play || sdProb().lab))) return;
   if(e.target.closest && e.target.closest('input, textarea, summary')) return;

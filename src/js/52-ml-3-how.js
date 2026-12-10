@@ -1,11 +1,14 @@
 /* 52-ml-3-how.js: simulations for the "How machine learning works" track, part 1 (what learning is, the kinds of
    learning, and the training loop). Every model here really trains or predicts with ML (52-ml-0-engine.js) on the
    seeded data shown; the datasets are invented and generated in the code. */
+import { ML } from './52-ml-0-engine.js';
+import { ML_SIMS, mlE, mlLineTxt, mlNum, mlPctS, mlPlot, mlStage } from './52-ml-1-kit.js';
+import { mlHeat } from './52-ml-2-maths.js';
 
-const ML_CL = ['a', 'b', 'c', 'd'];
+export const ML_CL = ['a', 'b', 'c', 'd'];
 /* a map of what a model would answer at every spot of a plot: one tile per cell, coloured by its answer.
    predict(x, y) returns a class number, or {p} for a probability of class 1 (shaded by confidence) */
-function mlRegion(P, predict, n=30, k='rg'){
+export function mlRegion(P, predict, n=30, k='rg'){
   let g = ''; const cw = (P.r - P.l)/n, ch = (P.b - P.t)/n;
   for(let i = 0; i < n; i++) for(let j = 0; j < n; j++){
     const x = P.ix(P.l + (i + .5)*cw), y = P.iy(P.b - (j + .5)*ch), a = predict(x, y);
@@ -14,11 +17,11 @@ function mlRegion(P, predict, n=30, k='rg'){
   }
   return `<g data-k="${k}" class="ml-region">${g}</g>`;
 }
-const mlLegend = items => `<div class="ml-legend">${items.map(([c, t])=> `<span><i class="ml-sw ${c}"></i>${mlE(t)}</span>`).join('')}</div>`;
+export const mlLegend = items => `<div class="ml-legend">${items.map(([c, t])=> `<span><i class="ml-sw ${c}"></i>${mlE(t)}</span>`).join('')}</div>`;
 
 /* ---------- 1. What machine learning is: write the rule, or learn it from examples ---------- */
 /* invented deliveries: minutes = 9 + 3.2 per km, plus traffic noise */
-function mlDeliveries(n, seed){ const r = ML.rng(seed), xs = [], ys = []; for(let i = 0; i < n; i++){ const km = +(.5 + 11.5*r()).toFixed(1); xs.push(km); ys.push(+Math.max(3, 9 + 3.2*km + 4*ML.gauss(r)).toFixed(1)); } return {xs, ys}; }
+export function mlDeliveries(n, seed){ const r = ML.rng(seed), xs = [], ys = []; for(let i = 0; i < n; i++){ const km = +(.5 + 11.5*r()).toFixed(1); xs.push(km); ys.push(+Math.max(3, 9 + 3.2*km + 4*ML.gauss(r)).toFixed(1)); } return {xs, ys}; }
 ML_SIMS['what-is-ml'] = {
   title:'Write the rule, or learn it', engine:'train',
   controls:[
@@ -63,11 +66,11 @@ ML_SIMS['what-is-ml'] = {
 };
 
 /* ---------- 2. Features and labels: the columns a model reads, and the one it predicts ---------- */
-const ML_FL_HOUSES = [  /* invented houses: rooms, floor area m², age in years, km to the centre, price in thousands */
+export const ML_FL_HOUSES = [  /* invented houses: rooms, floor area m², age in years, km to the centre, price in thousands */
   [2, 55, 42, 6.5, 168], [3, 78, 15, 3.0, 262], [4, 105, 30, 8.0, 281], [3, 70, 60, 1.5, 251], [5, 140, 8, 9.5, 389],
   [1, 38, 25, 2.0, 149], [4, 96, 5, 4.5, 339], [2, 62, 70, 12.0, 151], [3, 88, 20, 6.0, 271], [6, 165, 45, 11.0, 398],
 ];
-const ML_FL_FEAT = [['rooms', 'Rooms', ''], ['area', 'Floor area', 'm²'], ['age', 'Age', 'years'], ['dist', 'Distance to centre', 'km']];
+export const ML_FL_FEAT = [['rooms', 'Rooms', ''], ['area', 'Floor area', 'm²'], ['age', 'Age', 'years'], ['dist', 'Distance to centre', 'km']];
 ML_SIMS['features-and-labels'] = {
   title:'Columns in, one column out', engine:'train',
   controls:[{k:'f', type:'seg', label:'Feature to plot', opts:ML_FL_FEAT.map(f=> [f[0], f[1]]), def:'area'}],
@@ -104,7 +107,7 @@ ML_SIMS['features-and-labels'] = {
 
 /* ---------- 3. Supervised learning: learn from labelled examples, then label a new one ---------- */
 /* invented fruit: size in cm and yellowness 0 to 10. Apples are bigger and redder, lemons smaller and yellower */
-const ML_FRUIT = {names:['apple', 'lemon', 'plum'], centres:[[7.6, 3], [6, 7.6], [4.6, 2.4]]};
+export const ML_FRUIT = {names:['apple', 'lemon', 'plum'], centres:[[7.6, 3], [6, 7.6], [4.6, 2.4]]};
 ML_SIMS['supervised-learning'] = {
   title:'Learning from labelled examples', engine:'train',
   controls:[
@@ -180,7 +183,7 @@ ML_SIMS['unsupervised-learning'] = {
 };
 
 /* ---------- 5. Regression or classification: a number, or a category ---------- */
-function mlStudents(seed){ const r = ML.rng(seed), xs = [], ys = []; for(let i = 0; i < 24; i++){ const h = +(.5 + 9.5*(i + r())/24).toFixed(1); xs.push(h); ys.push(Math.round(Math.max(0, Math.min(100, 14 + 7.2*h + 11*ML.gauss(r))))); } return {xs, ys}; }
+export function mlStudents(seed){ const r = ML.rng(seed), xs = [], ys = []; for(let i = 0; i < 24; i++){ const h = +(.5 + 9.5*(i + r())/24).toFixed(1); xs.push(h); ys.push(Math.round(Math.max(0, Math.min(100, 14 + 7.2*h + 11*ML.gauss(r))))); } return {xs, ys}; }
 ML_SIMS['regression-vs-classification'] = {
   title:'How much, or which one?', engine:'train',
   controls:[
@@ -219,7 +222,7 @@ ML_SIMS['regression-vs-classification'] = {
 };
 
 /* ---------- 6. The training loop: predict, measure, find the slope, nudge, repeat ---------- */
-const ML_LOOP = ['Predict', 'Measure the loss', 'Find the gradient', 'Update the weights'];
+export const ML_LOOP = ['Predict', 'Measure the loss', 'Find the gradient', 'Update the weights'];
 ML_SIMS['training-loop'] = {
   title:'The loop every model trains with', engine:'train',
   controls:[
@@ -297,7 +300,7 @@ ML_SIMS['linear-regression'] = {
 };
 
 /* ---------- 8. The learning rate: four learners on the same slope ---------- */
-const ML_LR_RATES = [.01, .05, .15, .2];
+export const ML_LR_RATES = [.01, .05, .15, .2];
 ML_SIMS['learning-rate'] = {
   title:'Four step sizes, one valley', engine:'train',
   controls:[

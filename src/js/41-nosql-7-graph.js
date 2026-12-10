@@ -4,12 +4,15 @@
 
    The data are small invented graphs (people, films, roads, shops, accounts, web pages) so every node can be drawn.
    Queries are shown in Cypher because it reads like the picture; nothing here runs a real graph database product. */
+import { nqMurmur3 } from './40-nosql-3-dist.js';
+import { NqGraph } from './40-nosql-4-vector.js';
+import { NQ_SIMS, nqEsc } from './41-nosql-0-kit.js';
 
-const GR_F = n => n.toFixed(1);
+export const GR_F = n => n.toFixed(1);
 /* a graph scene: o = {H, pos:{id:[x, y]}, nodes:[{id, t, cls, badge}], edges:[{a, b, t, cls, k}], svg, legend, below, cls}.
    Node ids double as data-k keys so nodes glide between steps. Edges are drawn as curves when a pair has more than one,
    with an arrow head 55% of the way along (arrows sit mid-edge so they never hide under a label). */
-function grScene(o){
+export function grScene(o){
   const H = o.H || 470, pos = o.pos, cnt = {}, at = {};
   const key = e => e.a < e.b ? e.a + '|' + e.b : e.b + '|' + e.a;
   (o.edges || []).forEach(e=> cnt[key(e)] = (cnt[key(e)] || 0) + 1);
@@ -29,19 +32,19 @@ function grScene(o){
   const leg = o.legend ? `<div class="gr-leg">${o.legend.map(([c, t])=> `<span class="${c}"><i></i>${t}</span>`).join('')}</div>` : '';
   return `<div class="gr-wrap${o.cls ? ' ' + o.cls : ''}"><div class="gr-g" style="aspect-ratio:1000/${H}"><svg viewBox="0 0 1000 ${H}" aria-hidden="true">${o.under || ''}${svg}${o.svg || ''}</svg>${nodes}</div>${leg}${o.below || ''}</div>`;
 }
-const grDraw = v => v.html;
-const grList = (title, items) => `<div class="gr-rows"><b>${title}</b><ol>${items.map(x=> `<li${x.cls ? ` class="${x.cls}"` : ''}${x.k ? ` data-k="${nqEsc(x.k)}"` : ''}>${x.html}</li>`).join('')}</ol></div>`;
-const grPl = (n, one, many) => `${n.toLocaleString('en-US')} ${n===1 ? one : many || one + 's'}`;
+export const grDraw = v => v.html;
+export const grList = (title, items) => `<div class="gr-rows"><b>${title}</b><ol>${items.map(x=> `<li${x.cls ? ` class="${x.cls}"` : ''}${x.k ? ` data-k="${nqEsc(x.k)}"` : ''}>${x.html}</li>`).join('')}</ol></div>`;
+export const grPl = (n, one, many) => `${n.toLocaleString('en-US')} ${n===1 ? one : many || one + 's'}`;
 
 /* ---------- the film graph: invented people and films ---------- */
-const GR_PEOPLE = {ines:'Ines', tomas:'Tomas', mei:'Mei', kofi:'Kofi', lara:'Lara', ravi:'Ravi'};
-const GR_FILMS = {harbour:['Night Harbour', 2019], moons:['Paper Moons', 2021], field:['The Long Field', 2022], signal:['Salt and Signal', 2024]};
-const GR_BORN = {ines:1988, tomas:1979, mei:1992, kofi:1985, lara:1975, ravi:1981};
-const GR_ACTED = [['ines', 'harbour', 'Captain'], ['ines', 'moons', 'Juno'], ['tomas', 'harbour', 'Pilot'], ['tomas', 'field', 'Farmer'], ['mei', 'moons', 'Ada'], ['mei', 'field', 'Teacher'], ['mei', 'signal', 'Radio host'],
+export const GR_PEOPLE = {ines:'Ines', tomas:'Tomas', mei:'Mei', kofi:'Kofi', lara:'Lara', ravi:'Ravi'};
+export const GR_FILMS = {harbour:['Night Harbour', 2019], moons:['Paper Moons', 2021], field:['The Long Field', 2022], signal:['Salt and Signal', 2024]};
+export const GR_BORN = {ines:1988, tomas:1979, mei:1992, kofi:1985, lara:1975, ravi:1981};
+export const GR_ACTED = [['ines', 'harbour', 'Captain'], ['ines', 'moons', 'Juno'], ['tomas', 'harbour', 'Pilot'], ['tomas', 'field', 'Farmer'], ['mei', 'moons', 'Ada'], ['mei', 'field', 'Teacher'], ['mei', 'signal', 'Radio host'],
   ['kofi', 'harbour', 'Cook'], ['kofi', 'signal', 'Engineer'], ['lara', 'field', 'Neighbour'], ['ravi', 'harbour', 'Stranger']];
-const GR_DIRECTED = [['ravi', 'harbour'], ['lara', 'moons'], ['lara', 'field'], ['ravi', 'signal']];
-const GR_FPOS = {ines:[90, 70], tomas:[250, 70], mei:[410, 70], kofi:[590, 70], lara:[750, 70], ravi:[910, 70], harbour:[170, 400], moons:[390, 400], field:[610, 400], signal:[830, 400]};
-function grFilms(){
+export const GR_DIRECTED = [['ravi', 'harbour'], ['lara', 'moons'], ['lara', 'field'], ['ravi', 'signal']];
+export const GR_FPOS = {ines:[90, 70], tomas:[250, 70], mei:[410, 70], kofi:[590, 70], lara:[750, 70], ravi:[910, 70], harbour:[170, 400], moons:[390, 400], field:[610, 400], signal:[830, 400]};
+export function grFilms(){
   const g = new NqGraph();
   Object.entries(GR_PEOPLE).forEach(([id, n])=> g.addNode(id, 'Person', {name:n, born:GR_BORN[id]}));
   Object.entries(GR_FILMS).forEach(([id, [t, y]])=> g.addNode(id, 'Movie', {title:t, year:y}));
@@ -49,9 +52,9 @@ function grFilms(){
   GR_DIRECTED.forEach(([p, m])=> g.addEdge(p, 'DIRECTED', m));
   return g;
 }
-const grFilmName = id => GR_PEOPLE[id] || GR_FILMS[id][0];
+export const grFilmName = id => GR_PEOPLE[id] || GR_FILMS[id][0];
 /* draw the film graph. st: {show:'people'|'nodes'|'acted'|'all', node:{id:cls}, edge:{index:cls}, label:{index:text}, dimRest} */
-function grFilmView(g, st){
+export function grFilmView(g, st){
   const show = st.show || 'all', nodes = [], edges = [];
   Object.keys(GR_PEOPLE).forEach(id=> nodes.push({id, t:GR_PEOPLE[id], cls:'k-person ' + (st.node && st.node[id] || (st.dimRest ? 'dim' : ''))}));
   if(show!=='people') Object.keys(GR_FILMS).forEach(id=> nodes.push({id, t:GR_FILMS[id][0], cls:'k-movie ' + (st.node && st.node[id] || (st.dimRest ? 'dim' : ''))}));
@@ -94,7 +97,7 @@ NQ_SIMS['gr-model'] = {
 };
 
 /* ---------- 2. Pattern matching ---------- */
-const GR_PATS = {
+export const GR_PATS = {
   acted:{cy:`MATCH (p:Person)-[:ACTED_IN]->(m:Movie)\nRETURN p.name, m.title`, pat:{vars:{p:'Person', m:'Movie'}, edges:[['p', 'ACTED_IN', 'm']]}, say:'every person who acted in a film', row:r=> `${GR_PEOPLE[r.p]} → ${GR_FILMS[r.m][0]}`},
   costar:{cy:`MATCH (a:Person)-[:ACTED_IN]->(m:Movie)<-[:ACTED_IN]-(b:Person)\nRETURN a.name, b.name, m.title`, pat:{vars:{a:'Person', m:'Movie', b:'Person'}, edges:[['a', 'ACTED_IN', 'm'], ['b', 'ACTED_IN', 'm']]}, say:'two people who acted in the same film', row:r=> `${GR_PEOPLE[r.a]} and ${GR_PEOPLE[r.b]} in ${GR_FILMS[r.m][0]}`},
   actdir:{cy:`MATCH (p:Person)-[:ACTED_IN]->(m:Movie)<-[:DIRECTED]-(p)\nRETURN p.name, m.title`, pat:{vars:{p:'Person', m:'Movie'}, edges:[['p', 'ACTED_IN', 'm'], ['p', 'DIRECTED', 'm']]}, say:'someone who acted in a film they directed', row:r=> `${GR_PEOPLE[r.p]} in ${GR_FILMS[r.m][0]}`},
@@ -124,8 +127,8 @@ NQ_SIMS['gr-match'] = {
 };
 
 /* ---------- 3. Variable-length paths: paths explode, people don't ---------- */
-const GR_TPOS = {ana:[110, 230], ben:[290, 90], cy:[290, 370], dee:[490, 60], eli:[490, 230], fay:[490, 400], gus:[700, 110], hal:[700, 340], ivy:[890, 220], jo:[890, 410]};
-const GR_TEDGES = [['ana', 'ben'], ['ana', 'cy'], ['ben', 'dee'], ['ben', 'eli'], ['cy', 'eli'], ['cy', 'fay'], ['dee', 'eli'], ['eli', 'fay'], ['dee', 'gus'], ['eli', 'gus'], ['eli', 'hal'], ['fay', 'hal'], ['gus', 'hal'], ['gus', 'ivy'], ['hal', 'ivy'], ['hal', 'jo'], ['ivy', 'jo']];
+export const GR_TPOS = {ana:[110, 230], ben:[290, 90], cy:[290, 370], dee:[490, 60], eli:[490, 230], fay:[490, 400], gus:[700, 110], hal:[700, 340], ivy:[890, 220], jo:[890, 410]};
+export const GR_TEDGES = [['ana', 'ben'], ['ana', 'cy'], ['ben', 'dee'], ['ben', 'eli'], ['cy', 'eli'], ['cy', 'fay'], ['dee', 'eli'], ['eli', 'fay'], ['dee', 'gus'], ['eli', 'gus'], ['eli', 'hal'], ['fay', 'hal'], ['gus', 'hal'], ['gus', 'ivy'], ['hal', 'ivy'], ['hal', 'jo'], ['ivy', 'jo']];
 NQ_SIMS['gr-trails'] = {
   title:'Paths multiply, people run out', engine:'graph',
   controls:[{k:'start', type:'select', label:'Start from', opts:Object.keys(GR_TPOS).map(x=> [x, x]), def:'ana'}, {k:'hops', type:'range', label:'Up to hops', min:1, max:6, def:5}],
@@ -153,11 +156,11 @@ NQ_SIMS['gr-trails'] = {
 };
 
 /* ---------- 4. Shortest paths: fewest hops vs fewest minutes ---------- */
-const GR_TOWN = {home:[80, 235], bakery:[260, 90], park:[260, 380], school:[470, 60], bridge:[470, 235], market:[470, 410], library:[690, 110], station:[690, 330], clinic:[910, 210], harbour:[910, 420]};
-const GR_ROADS = [['home', 'bakery', 4], ['home', 'park', 3], ['home', 'bridge', 15], ['bakery', 'school', 5], ['bakery', 'bridge', 6], ['park', 'bridge', 5], ['park', 'market', 4], ['school', 'library', 6], ['bridge', 'library', 9],
+export const GR_TOWN = {home:[80, 235], bakery:[260, 90], park:[260, 380], school:[470, 60], bridge:[470, 235], market:[470, 410], library:[690, 110], station:[690, 330], clinic:[910, 210], harbour:[910, 420]};
+export const GR_ROADS = [['home', 'bakery', 4], ['home', 'park', 3], ['home', 'bridge', 15], ['bakery', 'school', 5], ['bakery', 'bridge', 6], ['park', 'bridge', 5], ['park', 'market', 4], ['school', 'library', 6], ['bridge', 'library', 9],
   ['bridge', 'station', 12], ['market', 'station', 3], ['library', 'clinic', 5], ['station', 'clinic', 4], ['station', 'harbour', 4], ['market', 'harbour', 14]];
-function grTown(){ const g = new NqGraph(); Object.keys(GR_TOWN).forEach(x=> g.addNode(x, 'Place')); GR_ROADS.forEach(([a, b, m])=> g.addEdge(a, 'ROAD', b, {minutes:m})); return g; }
-const grMins = p => p.slice(1).reduce((s, x, i)=> s + GR_ROADS.find(([a, b])=> (a===p[i] && b===x) || (b===p[i] && a===x))[2], 0);
+export function grTown(){ const g = new NqGraph(); Object.keys(GR_TOWN).forEach(x=> g.addNode(x, 'Place')); GR_ROADS.forEach(([a, b, m])=> g.addEdge(a, 'ROAD', b, {minutes:m})); return g; }
+export const grMins = p => p.slice(1).reduce((s, x, i)=> s + GR_ROADS.find(([a, b])=> (a===p[i] && b===x) || (b===p[i] && a===x))[2], 0);
 NQ_SIMS['gr-path'] = {
   title:'Shortest path: fewest hops or fewest minutes', engine:'graph',
   controls:[{k:'to', type:'seg', label:'From home to', opts:[['clinic', 'clinic'], ['harbour', 'harbour'], ['library', 'library']], def:'clinic'}, {k:'by', type:'seg', label:'Shortest by', opts:[['hops', 'fewest roads'], ['minutes', 'fewest minutes']], def:'hops'}],
@@ -197,9 +200,9 @@ NQ_SIMS['gr-path'] = {
 };
 
 /* ---------- 5. Recommendations: walk customer → product → customer → product ---------- */
-const GR_BUY = {ana:['tent', 'stove', 'bottle'], ben:['tent', 'stove', 'lamp', 'bottle'], cy:['tent', 'boots', 'bottle'], dee:['stove', 'lamp', 'mug', 'bottle'], eli:['boots', 'map', 'bottle'], fay:['tent', 'map', 'mug', 'bottle'], gus:['boots', 'map', 'bottle']};
-const GR_PROD = ['tent', 'stove', 'lamp', 'boots', 'map', 'mug', 'bottle'];
-const GR_SPOS = Object.assign({}, ...Object.keys(GR_BUY).map((c, i)=> ({[c]:[90 + i*137, 70]})), ...GR_PROD.map((x, i)=> ({[x]:[90 + i*137, 400]})));
+export const GR_BUY = {ana:['tent', 'stove', 'bottle'], ben:['tent', 'stove', 'lamp', 'bottle'], cy:['tent', 'boots', 'bottle'], dee:['stove', 'lamp', 'mug', 'bottle'], eli:['boots', 'map', 'bottle'], fay:['tent', 'map', 'mug', 'bottle'], gus:['boots', 'map', 'bottle']};
+export const GR_PROD = ['tent', 'stove', 'lamp', 'boots', 'map', 'mug', 'bottle'];
+export const GR_SPOS = Object.assign({}, ...Object.keys(GR_BUY).map((c, i)=> ({[c]:[90 + i*137, 70]})), ...GR_PROD.map((x, i)=> ({[x]:[90 + i*137, 400]})));
 NQ_SIMS['gr-recommend'] = {
   title:'"People who bought this also bought"', engine:'graph',
   controls:[{k:'who', type:'select', label:'Recommend for', opts:Object.keys(GR_BUY).map(x=> [x, x]), def:'ana'}, {k:'rank', type:'seg', label:'Score each path', opts:[['count', 'count every path'], ['weight', '÷ buyers of the shared item']], def:'count'}],
@@ -234,10 +237,10 @@ NQ_SIMS['gr-recommend'] = {
 };
 
 /* ---------- 6. Fraud rings: accounts linked through shared details ---------- */
-const GR_ACCTS = ['101', '102', '103', '104', '105', '106', '107', '108', '109', '110'];
-const GR_IDS = {'device D1':['device', ['101', '102', '103']], 'card C1':['card', ['103', '104']], 'phone P1':['phone', ['106', '107']], 'address A1':['address', ['107', '108']], 'device D2':['device', ['108', '109']], 'card C2':['card', ['105', '110']]};
+export const GR_ACCTS = ['101', '102', '103', '104', '105', '106', '107', '108', '109', '110'];
+export const GR_IDS = {'device D1':['device', ['101', '102', '103']], 'card C1':['card', ['103', '104']], 'phone P1':['phone', ['106', '107']], 'address A1':['address', ['107', '108']], 'device D2':['device', ['108', '109']], 'card C2':['card', ['105', '110']]};
 /* accounts left to right in an order that keeps each shared detail under the accounts using it */
-const GR_APOS = Object.assign({}, ...['101', '102', '103', '104', '106', '107', '108', '109', '105', '110'].map((a, i)=> ({[a]:[60 + i*98, 70]})),
+export const GR_APOS = Object.assign({}, ...['101', '102', '103', '104', '106', '107', '108', '109', '105', '110'].map((a, i)=> ({[a]:[60 + i*98, 70]})),
   {'device D1':[158, 400], 'card C1':[305, 300], 'phone P1':[452, 300], 'address A1':[550, 410], 'device D2':[648, 300], 'card C2':[893, 360]});
 NQ_SIMS['gr-fraud'] = {
   title:'Fraud rings hide in shared details', engine:'graph',
@@ -268,9 +271,9 @@ NQ_SIMS['gr-fraud'] = {
 };
 
 /* ---------- 7. Supernodes: one celebrity in the path ---------- */
-const GR_FANS = 10000;
-const GR_SN_POS = {you:[110, 235], ana:[270, 80], ben:[310, 185], cy:[270, 390], dee:[160, 420], eli:[160, 60], fay:[450, 50], gus:[470, 150], hal:[470, 320], ivy:[450, 420], jo:[330, 440], kai:[330, 30], star:[700, 260]};
-const GR_SN_FRIEND = [['you', 'ana'], ['you', 'ben'], ['you', 'cy'], ['you', 'dee'], ['you', 'eli'], ['ana', 'fay'], ['ana', 'kai'], ['ben', 'gus'], ['ben', 'hal'], ['cy', 'ivy'], ['cy', 'jo'], ['dee', 'jo'], ['eli', 'kai']];
+export const GR_FANS = 10000;
+export const GR_SN_POS = {you:[110, 235], ana:[270, 80], ben:[310, 185], cy:[270, 390], dee:[160, 420], eli:[160, 60], fay:[450, 50], gus:[470, 150], hal:[470, 320], ivy:[450, 420], jo:[330, 440], kai:[330, 30], star:[700, 260]};
+export const GR_SN_FRIEND = [['you', 'ana'], ['you', 'ben'], ['you', 'cy'], ['you', 'dee'], ['you', 'eli'], ['ana', 'fay'], ['ana', 'kai'], ['ben', 'gus'], ['ben', 'hal'], ['cy', 'ivy'], ['cy', 'jo'], ['dee', 'jo'], ['eli', 'kai']];
 NQ_SIMS['gr-supernode'] = {
   title:'One celebrity can swamp a query', engine:'graph',
   controls:[{k:'rule', type:'seg', label:'Traverse', opts:[['any', 'every relationship'], ['friend', 'FRIEND only'], ['cap', 'skip nodes over 1,000 links']], def:'any'}],
@@ -310,9 +313,9 @@ NQ_SIMS['gr-supernode'] = {
 };
 
 /* ---------- 8. PageRank: importance from links ---------- */
-const GR_WEB = {home:[110, 220], about:[110, 420], blog:[340, 90], post1:[560, 40], post2:[560, 200], shop:[340, 330], help:[560, 400]};
-const GR_WEB_LINKS = [['home', 'about'], ['home', 'blog'], ['home', 'shop'], ['about', 'home'], ['blog', 'post1'], ['blog', 'post2'], ['blog', 'home'], ['post1', 'post2'], ['post1', 'shop'], ['post2', 'blog'], ['shop', 'help'], ['shop', 'home'], ['help', 'home']];
-const GR_FARM = {promo:[800, 230], s1:[920, 70], s2:[960, 180], s3:[960, 290], s4:[920, 400], s5:[740, 420]};
+export const GR_WEB = {home:[110, 220], about:[110, 420], blog:[340, 90], post1:[560, 40], post2:[560, 200], shop:[340, 330], help:[560, 400]};
+export const GR_WEB_LINKS = [['home', 'about'], ['home', 'blog'], ['home', 'shop'], ['about', 'home'], ['blog', 'post1'], ['blog', 'post2'], ['blog', 'home'], ['post1', 'post2'], ['post1', 'shop'], ['post2', 'blog'], ['shop', 'help'], ['shop', 'home'], ['help', 'home']];
+export const GR_FARM = {promo:[800, 230], s1:[920, 70], s2:[960, 180], s3:[960, 290], s4:[920, 400], s5:[740, 420]};
 NQ_SIMS['gr-pagerank'] = {
   title:'PageRank: important pages get links from important pages', engine:'graph',
   controls:[{k:'d', type:'seg', label:'Damping', opts:[['0.85', '0.85'], ['0.5', '0.5']], def:'0.85'}, {k:'farm', type:'seg', label:'Link farm', opts:[['off', 'off'], ['on', 'on']], def:'off'}],
@@ -342,9 +345,9 @@ NQ_SIMS['gr-pagerank'] = {
 };
 
 /* ---------- 9. Splitting a graph over machines ---------- */
-const GR_CITY = {north:['ana', 'ben', 'cy', 'dee', 'eli', 'fay', 'gus', 'hal'], south:['ivy', 'jo', 'kai', 'lea', 'max', 'ned', 'ola', 'pia']};
-const GR_SHPOS = {ana:[70, 90], ben:[220, 50], cy:[370, 100], dee:[120, 240], eli:[290, 220], fay:[420, 280], gus:[90, 400], hal:[260, 410], ivy:[600, 70], jo:[760, 50], kai:[920, 110], lea:[580, 230], max:[740, 210], ned:[900, 280], ola:[620, 410], pia:[800, 400]};
-const GR_SHE = [['ana', 'ben'], ['ana', 'dee'], ['ben', 'cy'], ['ben', 'eli'], ['cy', 'eli'], ['cy', 'fay'], ['dee', 'eli'], ['dee', 'gus'], ['eli', 'hal'], ['fay', 'hal'], ['gus', 'hal'],
+export const GR_CITY = {north:['ana', 'ben', 'cy', 'dee', 'eli', 'fay', 'gus', 'hal'], south:['ivy', 'jo', 'kai', 'lea', 'max', 'ned', 'ola', 'pia']};
+export const GR_SHPOS = {ana:[70, 90], ben:[220, 50], cy:[370, 100], dee:[120, 240], eli:[290, 220], fay:[420, 280], gus:[90, 400], hal:[260, 410], ivy:[600, 70], jo:[760, 50], kai:[920, 110], lea:[580, 230], max:[740, 210], ned:[900, 280], ola:[620, 410], pia:[800, 400]};
+export const GR_SHE = [['ana', 'ben'], ['ana', 'dee'], ['ben', 'cy'], ['ben', 'eli'], ['cy', 'eli'], ['cy', 'fay'], ['dee', 'eli'], ['dee', 'gus'], ['eli', 'hal'], ['fay', 'hal'], ['gus', 'hal'],
   ['ivy', 'jo'], ['ivy', 'lea'], ['jo', 'kai'], ['jo', 'max'], ['kai', 'ned'], ['lea', 'max'], ['lea', 'ola'], ['max', 'ned'], ['max', 'pia'], ['ned', 'pia'], ['ola', 'pia'],
   ['cy', 'ivy'], ['fay', 'lea'], ['hal', 'ola']];
 NQ_SIMS['gr-shard'] = {

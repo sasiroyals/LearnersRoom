@@ -4,19 +4,22 @@
 
 /* Payments: two features (how unusual the amount is, how far from home), a fixed number of frauds placed at random.
    sep sets how differently frauds behave, so it sets how hard the detection is. */
-function mlPayments(n, nFraud, sep, seed){ const r = ML.rng(seed), order = ML.shuffle(n, seed + 7), fraud = new Set(order.slice(0, nFraud)), X = [], y = [];
+import { ML } from './52-ml-0-engine.js';
+import { ML_SIMS, mlNum, mlPctS, mlPlot, mlStage } from './52-ml-1-kit.js';
+import { mlLegend } from './52-ml-3-how.js';
+export function mlPayments(n, nFraud, sep, seed){ const r = ML.rng(seed), order = ML.shuffle(n, seed + 7), fraud = new Set(order.slice(0, nFraud)), X = [], y = [];
   for(let i = 0; i < n; i++){ const f = fraud.has(i); X.push([+(ML.gauss(r) + (f ? sep : 0)).toFixed(3), +(ML.gauss(r) + (f ? .9*sep : 0)).toFixed(3)]); y.push(+f); }
   return {X, y}; }
 /* train on one set, score a fresh one: s[i] = the model's chance that test payment i is fraud */
-const ML_DET = {};
-function mlDetector(share=.1, sep=1.8, seed=1, n=200){ const key = [share, sep, seed, n].join(); if(ML_DET[key]) return ML_DET[key];
+export const ML_DET = {};
+export function mlDetector(share=.1, sep=1.8, seed=1, n=200){ const key = [share, sep, seed, n].join(); if(ML_DET[key]) return ML_DET[key];
   const tr = mlPayments(600, Math.round(600*share), sep, seed), te = mlPayments(n, Math.round(n*share), sep, seed + 100), m = ML.nbFit(tr.X, tr.y);
   return ML_DET[key] = {tr, te, m, s:te.X.map(x=> +ML.nbProba(m, x)[1].toFixed(6))}; }
-const mlR = (c, k)=> ({acc:'accuracy', prec:'precision', rec:'recall', f1:'F1'})[k];
-const mlCnt = c => `${c.tp} caught · ${c.fn} missed · ${c.fp} false alarms · ${c.tn} correctly passed`;
+export const mlR = (c, k)=> ({acc:'accuracy', prec:'precision', rec:'recall', f1:'F1'})[k];
+export const mlCnt = c => `${c.tp} caught · ${c.fn} missed · ${c.fp} false alarms · ${c.tn} correctly passed`;
 
 /* the score strip: every test payment placed by its score, frauds on the lower lane; flagged ones are solid */
-function mlStrip(D, t, o={}){
+export function mlStrip(D, t, o={}){
   const P = mlPlot({W:o.W || 640, H:o.H || 230, x:[0, 1], y:[-.6, 2.1], pad:[14, 16, 34, 70]});
   let g = P.axes({nx:10, noy:true, xl:'the model\'s fraud score'});
   g += P.text('ln', -.01, 1.42, 'normal', 'ml-lab a', 'end') + P.text('lf', -.01, .12, 'fraud', 'ml-lab b', 'end');
@@ -27,7 +30,7 @@ function mlStrip(D, t, o={}){
 }
 
 /* a 2 × 2 confusion matrix as a small table; on = the cell to light */
-const mlConf = (c, on)=> `<table class="ml-tab ml-conf"><tr><th></th><th>flagged fraud</th><th>passed as normal</th></tr>
+export const mlConf = (c, on)=> `<table class="ml-tab ml-conf"><tr><th></th><th>flagged fraud</th><th>passed as normal</th></tr>
   <tr><th>really fraud</th><td class="${on==='tp' ? 'on' : ''} good" data-num data-k="ctp">${c.tp}</td><td class="${on==='fn' ? 'on' : ''} bad" data-num data-k="cfn">${c.fn}</td></tr>
   <tr><th>really normal</th><td class="${on==='fp' ? 'on' : ''} bad" data-num data-k="cfp">${c.fp}</td><td class="${on==='tn' ? 'on' : ''} good" data-num data-k="ctn">${c.tn}</td></tr></table>`;
 
@@ -129,7 +132,7 @@ ML_SIMS['precision-recall'] = {
 };
 
 /* ---------- 4. F1: one number that punishes lopsided models ---------- */
-const ML_F1_MODELS = [['all', 'Flag everything'], ['none', 'Flag nothing'], ['half', 'Real model, threshold 0.5'], ['best', 'Real model, best threshold']];
+export const ML_F1_MODELS = [['all', 'Flag everything'], ['none', 'Flag nothing'], ['half', 'Real model, threshold 0.5'], ['best', 'Real model, best threshold']];
 ML_SIMS['f1-score'] = {
   title:'One score that needs both', engine:'train',
   controls:[{k:'m', type:'seg', label:'Model', opts:ML_F1_MODELS, def:'half'}],

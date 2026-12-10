@@ -1,10 +1,11 @@
 /* 04-tracer.js: Python runner: loads Skulpt, rewrites unsupported syntax, and records a snapshot of every line (frames, objects, output). */
 /* Skulpt is served from our own site (owner's choice, Phase 2 B4): the exact files of the npm package skulpt@1.2.0 */
-const SK_URLS = ['assets/vendor/skulpt-1.2.0/skulpt.min.js','assets/vendor/skulpt-1.2.0/skulpt-stdlib.js'];
+import { SHIMS } from './gen/shims.js';   /* the Python shim files in src/shims (build.py writes it) */
+export const SK_URLS = ['assets/vendor/skulpt-1.2.0/skulpt.min.js','assets/vendor/skulpt-1.2.0/skulpt-stdlib.js'];
 /* Subresource Integrity (LR-SEC-003): the browser runs these files only if they are byte for byte the ones in the npm
    package skulpt@1.2.0 (tools/sri.py computes and checks these; CI compares the copies in assets/vendor with npm) */
-const SK_SRI = ['sha384-xKdsXwmsmIOznHB5nMknv/xlle/iCeNcEabalNUx5oSJIBHdxM1Qfnb50Y/w1zRU', 'sha384-b3ccRbwiT8uaTe6Waa6GHLF96Yp3wDxTEVKf885pMqeZUqj4hG2zY3rwMD7WmX1g'];
-const EXAMPLES = {
+export const SK_SRI = ['sha384-xKdsXwmsmIOznHB5nMknv/xlle/iCeNcEabalNUx5oSJIBHdxM1Qfnb50Y/w1zRU', 'sha384-b3ccRbwiT8uaTe6Waa6GHLF96Yp3wDxTEVKf885pMqeZUqj4hG2zY3rwMD7WmX1g'];
+export const EXAMPLES = {
   py: [
     {id:'alias', t:'Two names, one list', c:"a = [1, 2]\nb = a\nb.append(3)\nprint(a)\n"},
     {id:'total', t:'Running total', c:"numbers = [4, 1, 5]\ntotal = 0\nfor n in numbers:\n    total = total + n\nprint(total)\n"},
@@ -20,9 +21,9 @@ const EXAMPLES = {
     {id:'total', t:'Running total', c:"public class Main {\n    public static void main(String[] args) {\n        int[] numbers = {4, 1, 5};\n        int total = 0;\n        for (int n : numbers) {\n            total = total + n;\n        }\n        System.out.println(total);\n    }\n}\n"}
   ]
 };
-const pr = { trace:null, i:0, editing:true, sel:{py:null, java:null}, code:{}, busy:false, loaded:null, lib:'problems', watching:false, results:null };
+export const pr = { trace:null, i:0, editing:true, sel:{py:null, java:null}, code:{}, busy:false, loaded:null, lib:'problems', watching:false, results:null };
 
-function loadSkulpt(){
+export function loadSkulpt(){
   if(window.Sk && Sk.builtinFiles) return Promise.resolve();
   if(pr.loaded) return pr.loaded;
   const one = (src, sri)=> new Promise((res, rej)=>{ const s=document.createElement('script'); s.src=src; s.integrity=sri; s.crossOrigin='anonymous'; s.onload=res; s.onerror=()=>rej(new Error('Could not load the Python runner. Check your connection and try again.')); document.head.appendChild(s); });
@@ -31,13 +32,12 @@ function loadSkulpt(){
 }
 
 /* ---------- tracing ---------- */
-const SHIMS = /*@SHIMS@*/null;
-const PRIM = new Set(['int','float','str','bool','NoneType','complex','lng']);
-function reprOf(v){ try{ const r = Sk.misceval.objectRepr(v); return typeof r==='string' ? r : (r && r.v) || String(r); }catch(e){ return '?'; } }
-function short(s, n=22){ return s.length>n ? s.slice(0,n-1)+'…' : s; }
+export const PRIM = new Set(['int','float','str','bool','NoneType','complex','lng']);
+export function reprOf(v){ try{ const r = Sk.misceval.objectRepr(v); return typeof r==='string' ? r : (r && r.v) || String(r); }catch(e){ return '?'; } }
+export function short(s, n=22){ return s.length>n ? s.slice(0,n-1)+'…' : s; }
 
 /* rewrite class-body annotations (x: int = 0) into plain attributes the dataclass shim can read; keeps line numbers */
-function prepCode(code){
+export function prepCode(code){
   let n = 0; const stack = []; // [indent, isClass]
   return code.split('\n').map(l=>{
     if(!l.trim() || /^\s*#/.test(l)) return l;
@@ -51,7 +51,7 @@ function prepCode(code){
     n++; return `${m[1]}_dc_${String(n).padStart(3,'0')}_${m[2]} = ${m[4]!==undefined ? m[4] : "'__DC_MISSING__'"}`;
   }).join('\n');
 }
-async function tracePy(code, inputs){
+export async function tracePy(code, inputs){
   await loadSkulpt();
   const src = code.split('\n');
   const sigs = {}, imported = new Set();
@@ -171,7 +171,7 @@ async function tracePy(code, inputs){
 
 /* Run code once at full speed (no tracing), for checking practice problems.
    Returns {out, error, errorType, line}. A time limit stops endless loops. */
-async function runPy(code){
+export async function runPy(code){
   await loadSkulpt();
   let out = '';
   Sk.configure({
@@ -203,7 +203,7 @@ async function runPy(code){
 
 /* Plain-English help for the errors students hit most. Returns text, or '' when there is none.
    `code` is the program that ran, used to spot a function whose body is still `pass`. */
-function unfinishedFns(code){
+export function unfinishedFns(code){
   const out = [], lines = String(code||'').split('\n');
   for(let i=0;i<lines.length;i++){
     const m = lines[i].match(/^(\s*)def\s+(\w+)\s*\(/); if(!m) continue;
@@ -217,7 +217,7 @@ function unfinishedFns(code){
   }
   return out;
 }
-function explainError(type, msg, code){
+export function explainError(type, msg, code){
   msg = String(msg||''); type = type || (msg.match(/^(\w+):/)||[])[1] || '';
   const none = /NoneType/.test(msg), todo = unfinishedFns(code);
   if(todo.length && (none || /^None$/.test(msg))) return `Your function ${todo[0]}() still has only pass inside, so it gives back None. Replace pass with your own code and finish with a return line.`;

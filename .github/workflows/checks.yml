@@ -17,15 +17,13 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
-      - run: npm install   # acorn: tools/check_modules.cjs (and tests/test_modules.py)
-      - name: src/js keeps the bundle rules (no cross-file wrapping, no name declared twice)
+      - run: npm ci   # the exact versions in package-lock.json: esbuild (build.py), acorn (tools/check_modules.cjs)
+      - name: index.html and b/ match the sources (esbuild, pinned; the same bytes on any machine)
+        run: python build.py --check
+      - name: src/js keeps the module rules (one name one file, imports stay in their bundles, lrMod only where fetched, load order)
         run: node tools/check_modules.cjs
       - name: no new value reaches innerHTML without esc() or review (LR-SEC-003)
         run: node tools/check_html_sinks.cjs
-      - name: every bundle only calls code it has fetched (lrWith gates, typeof guards, the allowlist)
-        run: python build.py --parts "$RUNNER_TEMP/parts" && node tools/check_modules.cjs --bundles "$RUNNER_TEMP/parts"
-      - name: index.html matches the sources
-        run: python build.py --check
       - name: third-party licences are listed, allowed and credited
         run: python tools/licenses.py --check
       - name: lesson files are well formed
@@ -73,7 +71,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install boto3 "moto[dynamodb]>=5" brotli   # check_accounts.cjs runs the real progress Lambda locally; brotli: check_decoding.cjs builds the precompressed site
-      - run: npm install
+      - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit   # check_decoding, check_session_engines and check_two_learners run in all three engines
       - name: Skulpt and Pyodide from npm (the files assets/vendor copies), for suites that serve changed copies (check_sri)
         run: |
@@ -103,7 +101,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install brotli
-      - run: npm install
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: the site as CloudFront serves it (pre-compressed copies)
         run: python3 build.py && python3 tools/precompress.py --out "$RUNNER_TEMP/dist"
@@ -145,7 +143,7 @@ jobs:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y redis-server
       - run: pip install pymongo redis boto3 "moto[dynamodb]>=5" cassandra-driver networkx scipy
-      - run: npm install
+      - run: npm ci
       - name: document engine matches mingo
         run: node tests/nosql/doc.test.cjs
       - name: BSON bytes match PyMongo

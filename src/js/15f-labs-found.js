@@ -1,11 +1,15 @@
 /* 15f-labs-found.js: labs for the foundation concepts (servers, networks, protocols, capacity).
    Every number on screen comes from the small model written in each lab's `model`, with its assumptions in the lab's
    `note`. They are teaching models with stated, typical figures, never benchmarks. */
-const labNote = t=> `<p class="lx-note">${sdFmt(t)}</p>`;
-const labPct = v=> (v >= 10 || v === 0 ? Math.round(v) : Math.round(v*10)/10) + '%';
+import { esc } from './00-core.js';
+import { sdFmt } from './12-design.js';
+import { LABS, labMs, labSeg } from './15-labs.js';
+import { labBars, labBig, labBytes, labRange, labSheet, labTiles } from './15a-labs-web.js';
+export const labNote = t=> `<p class="lx-note">${sdFmt(t)}</p>`;
+export const labPct = v=> (v >= 10 || v === 0 ? Math.round(v) : Math.round(v*10)/10) + '%';
 /* Erlang C: the chance a request has to wait in a queue served by c identical servers at offered load a = λ·S.
    Used by the capacity and connection pool labs (M/M/c queue). */
-function labErlangC(c, a){
+export function labErlangC(c, a){
   if(a >= c) return 1;
   let sum = 0, term = 1;
   for(let k = 0; k < c; k++){ if(k) term *= a/k; sum += term; }
@@ -13,7 +17,7 @@ function labErlangC(c, a){
   return top / (sum + top);
 }
 /* mean wait in queue (same unit as S) and the p95 of the total time, for an M/M/c queue */
-function labMMc(lambda, S, c){
+export function labMMc(lambda, S, c){
   const a = lambda*S, rho = a/c;
   if(rho >= 1) return {rho, pw:1, wq:Infinity, w:Infinity, p95:Infinity, L:Infinity};
   const pw = labErlangC(c, a), mu = 1/S, wq = pw/(c*mu - lambda);
@@ -287,7 +291,7 @@ proxy: {
 /* The sample data is fixed, so the byte counts below are measured from real encodings: JSON.stringify for REST and
    GraphQL replies, and a protocol buffers encoder (varints and length-delimited fields, as the protobuf wire format
    defines them) for gRPC. */
-const API_DATA = (()=>{
+export const API_DATA = (()=>{
   const st = ['delivered', 'shipped', 'processing'];
   const products = Array.from({length:10}, (_,i)=>({id:301+i, title:['Desk lamp','Notebook set','Water bottle','Wool socks','Phone stand','Tea sampler','Plant pot','Headphones','Backpack','Reading light'][i],
     price_cents:[2400,899,1550,1200,1999,1400,950,5900,4500,2100][i], currency:'USD', image_url:`https://img.shop.example/p/${301+i}/main.jpg`,
@@ -296,16 +300,16 @@ const API_DATA = (()=>{
   const orders = products.map((p,i)=>({id:9001+i, user_id:7, product_id:p.id, status:st[i%3], total_cents:p.price_cents + 499, currency:'USD', created_at:`2026-11-${String(10+i).padStart(2,'0')}T08:30:00Z`, shipping_address_id:55, payment_id:`pay_${77100+i}`}));
   return {user, orders, products};
 })();
-function pbVarint(n){ let b = 0; do { b++; n = Math.floor(n/128); } while(n > 0); return b; }
-function pbStr(field, s){ const len = new TextEncoder().encode(s).length; return pbVarint(field<<3) + pbVarint(len) + len; }
-function pbInt(field, n){ return pbVarint(field<<3) + pbVarint(n); }
-function pbMsg(field, inner){ return pbVarint(field<<3) + pbVarint(inner) + inner; }
-const jsonBytes = o=> new TextEncoder().encode(JSON.stringify(o)).length;
-function apiScreen(){
+export function pbVarint(n){ let b = 0; do { b++; n = Math.floor(n/128); } while(n > 0); return b; }
+export function pbStr(field, s){ const len = new TextEncoder().encode(s).length; return pbVarint(field<<3) + pbVarint(len) + len; }
+export function pbInt(field, n){ return pbVarint(field<<3) + pbVarint(n); }
+export function pbMsg(field, inner){ return pbVarint(field<<3) + pbVarint(inner) + inner; }
+export const jsonBytes = o=> new TextEncoder().encode(JSON.stringify(o)).length;
+export function apiScreen(){
   const D = API_DATA;
   return {user:{name:D.user.name, avatar_url:D.user.avatar_url}, orders:D.orders.map(o=>{ const p = D.products.find(x=>x.id===o.product_id); return {id:o.id, status:o.status, total_cents:o.total_cents, title:p.title, image_url:p.image_url}; })};
 }
-function apiProto(s){
+export function apiProto(s){
   const user = pbStr(1, s.user.name) + pbStr(2, s.user.avatar_url);
   let n = pbMsg(1, user);
   s.orders.forEach(o=>{ const row = pbInt(1, o.id) + pbStr(2, o.status) + pbInt(3, o.total_cents) + pbStr(4, o.title) + pbStr(5, o.image_url); n += pbMsg(2, row); });

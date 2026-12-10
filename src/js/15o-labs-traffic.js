@@ -5,16 +5,24 @@
    cosine similarity over small hand-made vectors; no model runs anywhere. */
 
 /* the request shape every lab here uses unless it says otherwise: a 1,000-token prompt and a 250-token answer */
-const AI_SHAPE = {prompt:1000, output:250};
-const aiPer = S=> S.usdHour/3600/S.rps;                               /* GPU cost of one answer at full use */
+import { esc } from './00-core.js';
+import { LABS, labSeg } from './15-labs.js';
+import { labBars, labBig, labSheet } from './15a-labs-web.js';
+import { labNote, labPct } from './15f-labs-found.js';
+import { aiSetup, aiUsd } from './15m-labs-ai.js';
+import { aiCos } from './15n-labs-retrieval.js';
+import { AI_GPUS, aiFmt, aiServe } from './70-aisd-0-model.js';
+import { AI_LORA_SLOW, aiGuard, aiLora } from './70-aisd-2-traffic.js';
+export const AI_SHAPE = {prompt:1000, output:250};
+export const aiPer = S=> S.usdHour/3600/S.rps;                               /* GPU cost of one answer at full use */
 
 /* ---------- semantic cache: support questions with hand-made vectors ----------
    Each vector has one number per theme: refund, returns, shipping abroad, Canada, Mexico, delivery time, password,
    something broken, cancel, subscription, order. `it` is what the question really asks (questions with the same `it`
    have the same answer); `ent` is a named thing in the question that changes the answer. */
-const AI_SC_DIMS = ['refund','return','abroad','canada','mexico','delivery time','password','broken','cancel','subscription','order'];
-const aiScV = o=> AI_SC_DIMS.map(d=> o[d] || 0);
-const AI_SC_Q = [
+export const AI_SC_DIMS = ['refund','return','abroad','canada','mexico','delivery time','password','broken','cancel','subscription','order'];
+export const aiScV = o=> AI_SC_DIMS.map(d=> o[d] || 0);
+export const AI_SC_Q = [
   {q:'What is your refund policy?', it:'refund', v:aiScV({refund:1, return:.3})},
   {q:'Do you ship to Canada?', it:'ship-ca', ent:'Canada', v:aiScV({abroad:1, canada:.2})},
   {q:'How do I reset my password?', it:'pw', v:aiScV({password:1})},
@@ -33,10 +41,10 @@ const AI_SC_Q = [
   {q:'How long is delivery?', it:'dtime', v:aiScV({'delivery time':1, abroad:.15})},
   {q:'Do you ship to Canada?', it:'ship-ca', ent:'Canada', v:aiScV({abroad:1, canada:.2})},
 ];
-const aiNorm = q=> q.toLowerCase().replace(/[^a-z ]/g, '').trim();
+export const aiNorm = q=> q.toLowerCase().replace(/[^a-z ]/g, '').trim();
 /* replay the questions in order. mode 'exact': a hit needs the same text; 'semantic': the nearest stored question
    at or above the threshold (and, with `ent`, naming the same thing). A miss is answered by the model and stored. */
-function aiSemCache(mode, th, ent){
+export function aiSemCache(mode, th, ent){
   const store = [], rows = AI_SC_Q.map(Q=>{
     let best = null, sim = 0;
     store.forEach(C=>{
@@ -53,7 +61,7 @@ function aiSemCache(mode, th, ent){
 }
 
 /* an office-hours day, relative to the busiest hour (assumed shape): busy 08:00 to 18:00, quiet at night */
-const AI_DAY = [.3,.2,.15,.15,.2,.35,.6,.85,1,1,.95,.95,.9,.95,.95,.9,.85,.8,.75,.7,.65,.6,.5,.4];
+export const AI_DAY = [.3,.2,.15,.15,.2,.35,.6,.85,1,1,.95,.95,.9,.95,.95,.9,.85,.8,.75,.7,.65,.6,.5,.4];
 
 Object.assign(LABS, {
 /* ---------- Model routing and cascades ---------- */

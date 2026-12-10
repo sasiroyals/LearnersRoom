@@ -7,18 +7,23 @@
    - Export: the diagram as SVG or PNG (with the live numbers in a caption), or the design as a JSON file.
    - Reset: back to just the users. Every one of these goes through undo.
    - The bottleneck: the busiest part at or above 85% (or down while traffic still reaches it) gets a tag on the canvas. */
+import { $, esc, store } from './00-core.js';
+import { toast } from './00e-ui.js';
+import { RIG_GEO_CELLS, RIG_GLYPH, RIG_KINDS, RIG_SVG, Rig, rigFmt } from './17-rig.js';
+import { BD_AI, BD_DENS, BD_H, BD_JOBS, BD_KEYS, BD_MAX_N, BD_OLAP, BD_W, bd, bdAdd, bdClean, bdMarkSel, bdRedraw, bdSave, bdSide, bdTick, renderBuild } from './24-build.js';
+import { bdAnnounce, bdCanLink, bdCommit, bdDecorate, bdMenu, bdMenuClose, bdMenuPlace, bdName, bdNewId } from './24a-build-edit.js';
 
-const BD_SAVED_KEY = 'lr.build.saved';
-const BD_SAVED_MAX = 40;
+export const BD_SAVED_KEY = 'lr.build.saved';
+export const BD_SAVED_MAX = 40;
 
 /* ---------- toolbar ---------- */
-function bdToolButtons(){
+export function bdToolButtons(){
   return `<button type="button" class="btn sm" id="bd-tidy" title="Arrange parts in columns, users on the left">Tidy</button>
     <button type="button" class="btn sm" id="bd-designs" aria-haspopup="dialog">Designs</button>
     <button type="button" class="btn sm" id="bd-export" aria-haspopup="menu">Export</button>
     <button type="button" class="btn sm" id="bd-reset" title="Start again with only the users (undo brings it back)">Reset</button>`;
 }
-function bdToolsBind(){
+export function bdToolsBind(){
   $('#bd-tidy').onclick = ()=> bdTidy();
   $('#bd-reset').onclick = ()=> bdReset();
   $('#bd-designs').onclick = e=>{ const b = e.currentTarget.getBoundingClientRect(); bdDesigns(b.left, b.bottom + 6); };
@@ -40,7 +45,7 @@ function bdToolsBind(){
     bdOverlay().insertAdjacentHTML('beforeend', '<rect class="bd-box" x="0" y="0" width="0" height="0"/>');
   }, true);
 }
-function bdOverlay(){ let ov = bd.R.svg.querySelector('.bd-ov'); if(!ov){ bdDecorate(); ov = bd.R.svg.querySelector('.bd-ov'); } return ov; }
+export function bdOverlay(){ let ov = bd.R.svg.querySelector('.bd-ov'); if(!ov){ bdDecorate(); ov = bd.R.svg.querySelector('.bd-ov'); } return ov; }
 window.addEventListener('pointermove', e=>{
   const M = bd.marquee; if(!M || !bd.R) return;
   const p = Rig.toSvg(bd.R, e.clientX, e.clientY); M.x1 = p.x; M.y1 = p.y;
@@ -57,7 +62,7 @@ window.addEventListener('pointerup', ()=>{
 });
 
 /* ---------- the library ---------- */
-function bdPalFilter(t){
+export function bdPalFilter(t){
   t = t.trim().toLowerCase(); let shown = 0;
   const has = txt=> (' ' + txt.toLowerCase().replace(/[^a-z0-9 ]/g, ' ')).includes(' ' + t);
   $('#bd-pal-in').querySelectorAll('.bd-pal-g').forEach(g=>{
@@ -69,23 +74,23 @@ function bdPalFilter(t){
 }
 
 /* ---------- several parts at once ---------- */
-function bdToggleMulti(id){
+export function bdToggleMulti(id){
   let m = bd.multi.length ? bd.multi.slice() : (bd.sel ? [bd.sel] : []);
   m = m.includes(id) ? m.filter(x=> x!==id) : m.concat(id);
   bdSelectMany(m);
 }
-function bdSelectMany(ids){
+export function bdSelectMany(ids){
   ids = ids.filter(id=> bd.B.nodes.some(n=> n.id===id));
   bd.esel = null;
   if(ids.length <= 1){ bd.multi = []; bd.sel = ids[0] || null; } else { bd.multi = ids; bd.sel = null; }
   bdMarkSel(); bdSide();
 }
-function bdSelectConnected(id){
+export function bdSelectConnected(id){
   const seen = new Set([id]), st = [id];
   while(st.length){ const x = st.pop(); bd.B.edges.forEach(([a, b])=>{ const y = a===x ? b : b===x ? a : null; if(y && !seen.has(y)){ seen.add(y); st.push(y); } }); }
   bdSelectMany([...seen]);
 }
-function bdRemoveMany(ids){
+export function bdRemoveMany(ids){
   const B = bd.B, kill = new Set(ids.filter(id=> B.nodes.some(n=> n.id===id && n.kind!=='client')));
   if(!kill.size){ toast('The users stay: every request starts there.'); return 0; }
   bdCommit();
@@ -94,7 +99,7 @@ function bdRemoveMany(ids){
   bdSave(); bdRedraw(); bdSide(); bdTick(); bdAnnounce(`Removed ${kill.size} part${kill.size > 1 ? 's' : ''}`);
   return kill.size;
 }
-function bdDuplicateMany(ids){
+export function bdDuplicateMany(ids){
   const B = bd.B, src = B.nodes.filter(n=> ids.includes(n.id) && n.kind!=='client'); if(!src.length) return [];
   bdCommit();
   const map = {};
@@ -103,7 +108,7 @@ function bdDuplicateMany(ids){
   bdSave(); bdRedraw(); bdSelectMany(Object.values(map)); bdTick();
   bdAnnounce(`Duplicated ${src.length} parts`); return Object.values(map);
 }
-function bdAlign(how){
+export function bdAlign(how){
   const ns = bd.B.nodes.filter(n=> bd.multi.includes(n.id)); if(ns.length < 2) return;
   bdCommit();
   if(how==='row'){
@@ -117,7 +122,7 @@ function bdAlign(how){
   }
   bdSave(); bdRedraw();
 }
-function bdMultiSide(box){
+export function bdMultiSide(box){
   const ns = bd.B.nodes.filter(n=> bd.multi.includes(n.id)), M = bd.M;
   const cost = ns.reduce((s, n)=> s + (RIG_KINDS[n.kind].cost || 0)*(n.n || 1)*(n.kind==='sql' ? 1 + (n.replicas || 0) : 1)*(n.shards || 1), 0);
   box.innerHTML = `<h2>${ns.length} parts selected</h2>
@@ -130,7 +135,7 @@ function bdMultiSide(box){
 }
 
 /* ---------- tidy: columns by hops from the users ---------- */
-function bdTidy(){
+export function bdTidy(){
   const B = bd.B; if(B.nodes.length < 2) return;
   const inDeg = {}, kids = {}; B.nodes.forEach(n=>{ inDeg[n.id] = 0; kids[n.id] = []; });
   B.edges.forEach(([a, b])=>{ if(kids[a] && inDeg[b]!=null){ kids[a].push(b); inDeg[b]++; } });
@@ -155,7 +160,7 @@ function bdTidy(){
   });
   bdSave(); bdRedraw(); bdAnnounce('Layout tidied');
 }
-function bdReset(){
+export function bdReset(){
   const B = bd.B; if(B.nodes.length===1 && !B.edges.length) return;
   bdCommit();
   const u = B.nodes.find(n=> n.kind==='client');
@@ -164,7 +169,7 @@ function bdReset(){
 }
 
 /* ---------- the bottleneck tag ---------- */
-function bdBottleneck(M){
+export function bdBottleneck(M){
   if(!bd.R) return;
   const ov = bd.R.svg.querySelector('.bd-ov'); if(!ov) return;
   let g = ov.querySelector('.bd-bn'); if(!g){ g = document.createElementNS(RIG_SVG, 'g'); g.setAttribute('class', 'bd-bn'); ov.prepend(g); }
@@ -178,9 +183,9 @@ function bdBottleneck(M){
 }
 
 /* ---------- designs saved in this browser ---------- */
-function bdSaved(){ try{ const L = JSON.parse(store.get(BD_SAVED_KEY) || '[]'); return Array.isArray(L) ? L : []; }catch(e){ return []; } }
-function bdDesignNow(){ const B = bd.B; return {nodes:B.nodes.map(bdClean), edges:B.edges.map(e=> [...e]), rps:B.rpsBase || B.rps, reads:B.reads}; }
-function bdSaveAs(name){
+export function bdSaved(){ try{ const L = JSON.parse(store.get(BD_SAVED_KEY) || '[]'); return Array.isArray(L) ? L : []; }catch(e){ return []; } }
+export function bdDesignNow(){ const B = bd.B; return {nodes:B.nodes.map(bdClean), edges:B.edges.map(e=> [...e]), rps:B.rpsBase || B.rps, reads:B.reads}; }
+export function bdSaveAs(name){
   name = String(name || '').trim().slice(0, 60); if(!name){ toast('Give the design a name first.'); return false; }
   const L = bdSaved(), i = L.findIndex(d=> d.name.toLowerCase()===name.toLowerCase());
   const d = Object.assign({name, at:new Date().toISOString()}, bdDesignNow());
@@ -190,7 +195,7 @@ function bdSaveAs(name){
   toast(i >= 0 ? `Updated “${name}”.` : `Saved “${name}” in this browser.`); return true;
 }
 /* checks a design from storage or a file: known parts, one set of users, wires that obey the routing rules */
-function bdCheckDesign(d){
+export function bdCheckDesign(d){
   if(!d || !Array.isArray(d.nodes) || !Array.isArray(d.edges)) return {err:'This is not a playground design file.'};
   const ids = new Set(), nodes = [];
   for(const n of d.nodes){
@@ -227,7 +232,7 @@ function bdCheckDesign(d){
   const out = bd.B; bd.B = keep;
   return {design:{nodes:out.nodes, edges:out.edges, rps:Math.max(100, Math.min(200000, +d.rps || 1000)), reads:[.5, .9, .99].includes(+d.reads) ? +d.reads : .9}, dropped};
 }
-function bdOpenDesign(d, label){
+export function bdOpenDesign(d, label){
   const v = bdCheckDesign(d); if(v.err){ toast(v.err); return false; }
   bdCommit();
   const B = bd.B; B.nodes = v.design.nodes; B.edges = v.design.edges; B.rps = B.rpsBase = v.design.rps; B.reads = v.design.reads;
@@ -236,7 +241,7 @@ function bdOpenDesign(d, label){
   toast(`Opened ${label}.${v.dropped ? ` ${v.dropped} wire${v.dropped > 1 ? 's' : ''} broke the routing rules and ${v.dropped > 1 ? 'were' : 'was'} left out.` : ''}`);
   return true;
 }
-function bdDesigns(cx, cy){
+export function bdDesigns(cx, cy){
   bdMenuClose(); bd.menuFrom = document.activeElement;
   const m = document.createElement('div'); m.id = 'bd-menu'; m.className = 'bd-menu bd-designs'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Saved designs');
   const draw = ()=>{
@@ -262,11 +267,11 @@ function bdDesigns(cx, cy){
 }
 
 /* ---------- export ---------- */
-function bdDownload(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(a.href), 4000); }
-function bdFileName(ext){ return `architecture-${new Date().toISOString().slice(0, 10)}.${ext}`; }
-function bdExportJson(){ bdDownload(new Blob([JSON.stringify({kind:'learnersroom-architecture', version:1, design:bdDesignNow()}, null, 2)], {type:'application/json'}), bdFileName('json')); }
+export function bdDownload(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(a.href), 4000); }
+export function bdFileName(ext){ return `architecture-${new Date().toISOString().slice(0, 10)}.${ext}`; }
+export function bdExportJson(){ bdDownload(new Blob([JSON.stringify({kind:'learnersroom-architecture', version:1, design:bdDesignNow()}, null, 2)], {type:'application/json'}), bdFileName('json')); }
 /* a standalone SVG: styles are copied onto every element, so it looks the same outside the site */
-function bdSvgString(){
+export function bdSvgString(){
   const R = bd.R, src = R.svg;
   /* the picture shows the design, not the editor's selection */
   const marked = [...src.querySelectorAll('.bd-sel, .bd-esel')]; marked.forEach(el=> el.classList.add('bd-unsel'));
@@ -290,11 +295,11 @@ function bdSvgString(){
   t.style.font = `500 12px ${getComputedStyle(document.body).fontFamily}`; t.style.fill = ink; t.style.opacity = '.7'; t.textContent = cap; clone.appendChild(t);
   return {svg:new XMLSerializer().serializeToString(clone), w:Math.round(w), h:Math.round(h + 28)};
 }
-function bdExportSvg(){ const S = bdSvgString(); bdDownload(new Blob([S.svg], {type:'image/svg+xml'}), bdFileName('svg')); }
-function bdExportPng(){
+export function bdExportSvg(){ const S = bdSvgString(); bdDownload(new Blob([S.svg], {type:'image/svg+xml'}), bdFileName('svg')); }
+export function bdExportPng(){
   const S = bdSvgString(), img = new Image(), url = URL.createObjectURL(new Blob([S.svg], {type:'image/svg+xml'}));
   img.onload = ()=>{ const c = document.createElement('canvas'), k = 2; c.width = S.w*k; c.height = S.h*k; const x = c.getContext('2d'); x.scale(k, k); x.drawImage(img, 0, 0, S.w, S.h); URL.revokeObjectURL(url); c.toBlob(b=>{ if(b) bdDownload(b, bdFileName('png')); else toast('The browser could not draw the picture. Try SVG instead.'); }, 'image/png'); };
   img.onerror = ()=>{ URL.revokeObjectURL(url); toast('The browser could not draw the picture. Try SVG instead.'); };
   img.src = url;
 }
-Object.assign(window.LR_BUILD, {selectMany:bdSelectMany, removeMany:bdRemoveMany, duplicateMany:bdDuplicateMany, align:bdAlign, tidy:bdTidy, reset:bdReset, saveAs:bdSaveAs, saved:bdSaved, open:bdOpenDesign, check:bdCheckDesign, svg:bdSvgString});
+window.LR_BUILD = Object.assign(window.LR_BUILD || {}, {selectMany:bdSelectMany, removeMany:bdRemoveMany, duplicateMany:bdDuplicateMany, align:bdAlign, tidy:bdTidy, reset:bdReset, saveAs:bdSaveAs, saved:bdSaved, open:bdOpenDesign, check:bdCheckDesign, svg:bdSvgString});

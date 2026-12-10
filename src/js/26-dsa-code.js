@@ -3,11 +3,12 @@
    whichever language is open. tests/e2e/check_dsa.cjs compiles and runs the Java and the Python for real and checks
    both print what the simulation says. count(I) re-runs the algorithm with counters only, for inputs far bigger than
    the picture can show; the same test checks it agrees with the step-by-step trace. */
-const jArr = a => 'new int[]{' + a.join(', ') + '}';
-const jStr = s => '"' + s + '"';
-const dsRand = (n, lo, hi)=> Array.from({length:n}, ()=> lo + Math.floor(Math.random()*(hi - lo + 1)));
-const dsShuffle = a => { for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const dsRange = n => Array.from({length:n}, (_, i)=> i);
+import { alExtend, alGraph } from './21-algo.js';
+export const jArr = a => 'new int[]{' + a.join(', ') + '}';
+export const jStr = s => '"' + s + '"';
+export const dsRand = (n, lo, hi)=> Array.from({length:n}, ()=> lo + Math.floor(Math.random()*(hi - lo + 1)));
+export const dsShuffle = a => { for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const dsRange = n => Array.from({length:n}, (_, i)=> i);
 
 alExtend('array-max', {
   java:`

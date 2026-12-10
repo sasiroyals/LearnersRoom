@@ -3,11 +3,15 @@
    real geohashes, a real event stream, a real lease timeline, real HMAC signatures and a real Bloom filter. */
 
 /* a small seeded random generator, so a "city" of drivers is the same on every visit */
-function labRng(seed){ let a = seed >>> 0; return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+import { esc } from './00-core.js';
+import { LABS, lab, labRender, labSeg } from './15-labs.js';
+import { labBig, labBtn, labMsF } from './15a-labs-web.js';
+import { labHash } from './15b-labs-data.js';
+export function labRng(seed){ let a = seed >>> 0; return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /* ---------- geohash: encode, decode a cell's box, and the 8 neighbours ---------- */
-const GH32 = '0123456789bcdefghjkmnpqrstuvwxyz';
-function ghEncode(lat, lng, p){
+export const GH32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+export function ghEncode(lat, lng, p){
   let la0 = -90, la1 = 90, lo0 = -180, lo1 = 180, bit = 0, ch = 0, even = true, s = '';
   while(s.length < p){
     if(even){ const m = (lo0 + lo1)/2; if(lng >= m){ ch = ch*2 + 1; lo0 = m; } else { ch = ch*2; lo1 = m; } }
@@ -17,31 +21,31 @@ function ghEncode(lat, lng, p){
   }
   return s;
 }
-function ghSize(p){ const bits = 5*p, lo = Math.ceil(bits/2), la = Math.floor(bits/2); return {dLat:180/2**la, dLng:360/2**lo}; }
-function ghBox(h){
+export function ghSize(p){ const bits = 5*p, lo = Math.ceil(bits/2), la = Math.floor(bits/2); return {dLat:180/2**la, dLng:360/2**lo}; }
+export function ghBox(h){
   let la0 = -90, la1 = 90, lo0 = -180, lo1 = 180, even = true;
   for(const c of h){ const v = GH32.indexOf(c); for(let b = 4; b >= 0; b--){ const on = (v >> b) & 1;
     if(even){ const m = (lo0 + lo1)/2; if(on) lo0 = m; else lo1 = m; } else { const m = (la0 + la1)/2; if(on) la0 = m; else la1 = m; } even = !even; } }
   return {la0, la1, lo0, lo1};
 }
-function ghNine(h){
+export function ghNine(h){
   const b = ghBox(h), cy = (b.la0 + b.la1)/2, cx = (b.lo0 + b.lo1)/2, dy = b.la1 - b.la0, dx = b.lo1 - b.lo0, out = [];
   for(let i = -1; i <= 1; i++) for(let j = -1; j <= 1; j++) out.push(ghEncode(cy + i*dy, cx + j*dx, h.length));
   return out;
 }
-function geoKm(a, b){   /* haversine distance in km */
+export function geoKm(a, b){   /* haversine distance in km */
   const R = 6371, r = Math.PI/180, dLa = (b.lat - a.lat)*r, dLo = (b.lng - a.lng)*r;
   const h = Math.sin(dLa/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;
   return 2*R*Math.asin(Math.sqrt(h));
 }
-const GEO_KM_LAT = 110.574, GEO_KM_LNG = lat=> 111.32*Math.cos(lat*Math.PI/180);
-function geoFmtKm(km){ return km < 1 ? Math.round(km*1000)+' m' : (Math.round(km*10)/10)+' km'; }
+export const GEO_KM_LAT = 110.574, GEO_KM_LNG = lat=> 111.32*Math.cos(lat*Math.PI/180);
+export function geoFmtKm(km){ return km < 1 ? Math.round(km*1000)+' m' : (Math.round(km*10)/10)+' km'; }
 
 /* ---------- real tokens for the authentication lab (Web Crypto: HMAC-SHA256) ---------- */
-const jwtB64 = bytes=> btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const jwtB64s = str=> jwtB64(new TextEncoder().encode(str));
-const JWT = {key:null, sid:null, us:null};
-async function jwtPrep(S){
+export const jwtB64 = bytes=> btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const jwtB64s = str=> jwtB64(new TextEncoder().encode(str));
+export const JWT = {key:null, sid:null, us:null};
+export async function jwtPrep(S){
   const C = window.crypto && crypto.subtle;
   if(!C){ S.tok = {err:'This browser does not allow Web Crypto on this page, so no real token can be signed here.'}; return labRender(); }
   if(!JWT.key) JWT.key = await C.generateKey({name:'HMAC', hash:'SHA-256'}, false, ['sign', 'verify']);

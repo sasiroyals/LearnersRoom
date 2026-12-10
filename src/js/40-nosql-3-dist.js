@@ -12,10 +12,10 @@
    and the LSM read and write paths. Network delays, disk speeds and timeouts are stated assumptions, shown on screen. */
 
 /* in Node (the tests) the FNV-1a hash comes from the DynamoDB model's file; in the page all files share one scope */
-if(typeof module!=='undefined' && typeof nqFnv==='undefined') global.nqFnv = require('./40-nosql-2-dynamo.js').nqFnv;
+import { nqFnv } from './40-nosql-2-dynamo.js';
 
 /* ---------- Cassandra's Murmur3 token (Murmur3Partitioner): x64 128-bit MurmurHash3, first 64 bits, signed tail bytes ---------- */
-function nqMurmur3(str){
+export function nqMurmur3(str){
   const M = 0xFFFFFFFFFFFFFFFFn, I = x => BigInt.asIntN(64, x), U = x => x & M;
   const rotl = (x, r)=> U((x << BigInt(r)) | (U(x) >> BigInt(64 - r)));
   const fmix = k=>{ k = U(k); k ^= k >> 33n; k = U(k*0xff51afd7ed558ccdn); k ^= k >> 33n; k = U(k*0xc4ceb9fe1a85ec53n); k ^= k >> 33n; return k; };
@@ -41,12 +41,12 @@ function nqMurmur3(str){
   return I(h1);
 }
 /* the ring as a fraction of a turn (0 at the top), so a scene can place tokens */
-const nqTokenFrac = tok => Number((BigInt.asUintN(64, tok + (1n << 63n))) >> 11n) / 2**53;
+export const nqTokenFrac = tok => Number((BigInt.asUintN(64, tok + (1n << 63n))) >> 11n) / 2**53;
 
 /* ---------- a hash ring with virtual nodes ----------
    Each node takes `vnodes` tokens; a key belongs to the first token at or after its own, walking clockwise, and its
    replicas are the next distinct nodes on the way round. */
-function nqRing(nodeIds, o={}){
+export function nqRing(nodeIds, o={}){
   const v = o.vnodes || 1, toks = [];
   nodeIds.forEach(n=>{ for(let i=0;i<v;i++){ const tok = nqMurmur3(`${n}#${i}`); toks.push({tok, node:n, f:nqTokenFrac(tok), i}); } });
   toks.sort((a, b)=> a.tok < b.tok ? -1 : a.tok > b.tok ? 1 : 0);
@@ -58,7 +58,7 @@ function nqRing(nodeIds, o={}){
   return R;
 }
 /* moving from N to N+1 nodes: which keys change owner under a hash ring, and under plain "hash mod N" */
-function nqRebalance(keys, before, after, o={}){
+export function nqRebalance(keys, before, after, o={}){
   const r0 = nqRing(before, o), r1 = nqRing(after, o);
   const ringMoved = keys.filter(k=> r0.owners(k)[0]!==r1.owners(k)[0]);
   const modOf = (k, n)=> Number(BigInt.asUintN(64, nqMurmur3(String(k))) % BigInt(n));
@@ -67,13 +67,13 @@ function nqRebalance(keys, before, after, o={}){
 }
 
 /* ---------- a seeded random source ---------- */
-function nqRand(seed){ let s = (seed >>> 0) || 1; return ()=>{ s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 1e9) / 1e9; }; }
+export function nqRand(seed){ let s = (seed >>> 0) || 1; return ()=>{ s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 1e9) / 1e9; }; }
 
 /* ---------- leaderless replication with quorums (Dynamo-style, as in Cassandra) ----------
    cfg: {nodes:['n1',…], N, W, R, lat:{n1:ms,…} (one-way delay coordinator to node), seed, readRepair:true, hinted:true}
    script: [{at, op:'write', key, val, W?} | {at, op:'read', key, R?} | {at, op:'down', node} | {at, op:'up', node}]
    Every write carries a timestamp; a read returns the newest version among the replies it waited for. */
-function nqQuorumSim(cfg, script){
+export function nqQuorumSim(cfg, script){
   const rnd = nqRand(cfg.seed || 1), N = cfg.N || 3, W0 = cfg.W || 2, R0 = cfg.R || 2, W = W0, R = R0;
   /* every node keeps the versions it has received, each with the time it arrived, so "what node X holds at time t"
      is the newest version that had arrived by t: a write is on its way to slow replicas for a while */
@@ -153,7 +153,7 @@ function nqQuorumSim(cfg, script){
    Secondaries copy the primary's oplog after their lag. When the primary dies, the most up-to-date reachable secondary
    is elected after electionMs if a majority of members can vote. Writes that only the old primary had are rolled back
    when it returns. */
-function nqLeaderSim(cfg, script){
+export function nqLeaderSim(cfg, script){
   const ids = cfg.nodes, maj = Math.floor(ids.length / 2) + 1;
   const st = {}; ids.forEach((n, i)=> st[n] = {id:n, up:true, role: i===0 ? 'primary' : 'secondary', log:[], data:{}, term:1, rolled:[]});
   let primary = ids[0], term = 1, clock = 0, mid = 0, opn = 0; const frames = [], results = [];
@@ -218,7 +218,7 @@ function nqLeaderSim(cfg, script){
 }
 
 /* ---------- Bloom filter: m bits, k hash functions (double hashing on two FNV variants) ---------- */
-function nqBloom(m, k){
+export function nqBloom(m, k){
   const bits = new Array(m).fill(0);
   const h = s=>{ const a = nqFnv(s), b = nqFnv('#' + s) | 1; const out = []; for(let i=0;i<k;i++) out.push(((a + Math.imul(i, b)) >>> 0) % m); return out; };
   return {bits, m, k, add(s){ h(s).forEach(i=> bits[i] = 1); }, has(s){ return h(s).every(i=> bits[i]); }, pos:h};
@@ -228,7 +228,7 @@ function nqBloom(m, k){
    is flushed as an immutable sorted SSTable with a Bloom filter; reads check the memtable, then SSTables newest first,
    skipping any whose filter says "definitely not here"; compaction merges SSTables and drops overwritten values and
    expired tombstones. ---------- */
-class NqLsm{
+export class NqLsm{
   constructor(o={}){ this.limit = o.memtable || 4; this.bloomBits = o.bloomBits || 32; this.bloomK = o.bloomK || 3; this.mem = new Map(); this.log = []; this.tables = []; this.n = 0; this.ts = 0; this.gcGrace = o.gcGrace ?? 0; this.strategy = o.strategy || 'size'; }
   put(k, v){ this.ts++; const e = {k, v, ts:this.ts, tomb: v===null}; this.log.push(e); this.mem.set(k, e); const out = {wrote:'memtable', flushed:null}; if(this.mem.size >= this.limit) out.flushed = this.flush(); return out; }
   del(k){ return this.put(k, null); }
@@ -273,12 +273,10 @@ class NqLsm{
 /* ---------- hot partitions: requests per partition against a per-partition limit ----------
    reqs: [{key, n}] requests a second per partition key; parts: number of partitions; cap: units a second one
    partition can serve (DynamoDB documents 1,000 write units and 3,000 read units per partition). */
-function nqHotLoad(reqs, parts, cap, place){
+export function nqHotLoad(reqs, parts, cap, place){
   const load = new Array(parts).fill(0), keys = Array.from({length:parts}, ()=> []);
   reqs.forEach(r=>{ const p = place ? place(r.key, parts) : nqFnv(r.key) % parts; load[p] += r.n; keys[p].push(r.key); });
   const served = load.map(l=> Math.min(l, cap)), throttled = load.map((l, i)=> l - served[i]);
   const total = load.reduce((s, x)=> s + x, 0);
   return {load, served, throttled, keys, total, throttledTotal: throttled.reduce((s, x)=> s + x, 0), capacity: parts*cap};
 }
-
-if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {nqMurmur3, nqTokenFrac, nqRing, nqRebalance, nqRand, nqQuorumSim, nqLeaderSim, nqBloom, NqLsm, nqHotLoad});

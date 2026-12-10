@@ -12,13 +12,20 @@
    joinalg  one join algorithm (nested loop, hash join or merge join), forced with PostgreSQL's enable_* settings.
             The plan and its counts are PostgreSQL's; the moves on stage replay that algorithm on the same rows and
             must produce the same result. */
-async function sqInspect(db){ await db.exec('CREATE EXTENSION IF NOT EXISTS pageinspect'); }
-const sqBlk = t=> +t.slice(1, t.indexOf(','));
-const sqOff = t=> +t.slice(t.indexOf(',') + 1, -1);
-function sqPlanNodes(p){ const out = []; (function walk(n, d){ out.push({n, d}); (n.Plans || []).forEach(c=> walk(c, d + 1)); })(p.Plan, 0); return out; }
-const sqNodePages = n=> (n['Shared Hit Blocks'] || 0) + (n['Shared Read Blocks'] || 0);
-const sqMs = v=> v==null ? '' : v < 1 ? v.toFixed(3) + ' ms' : v.toFixed(2) + ' ms';
-async function sqForced(db, s, force){
+import { esc } from './00-core.js';
+import { sqInline } from './00e-ui.js';
+import { sqlErr, sqlExplain, sqlFmt, sqlLab, sqlPlanTotals, sqlSetupOf, sqlSplit } from './41-sql-db.js';
+import { SQL_NODE_SAY } from './43-sql-play.js';
+import { sqArrow, sqStage, sqStmtCard, sqTbl } from './44-sql-learn.js';
+import { SQL_SIMS, sqClauses, sqColsIn, sqIdent, sqLinesOfClause, sqMeta, sqPl, sqQ, sqResolve, sqSay, sqSplitList, sqSubs } from './45-sql-sims.js';
+import { SQ_FAIL, SQ_WORDS, sqParseFrom, sqReal, sqSame, sqShort } from './46-sql-sims2.js';
+export async function sqInspect(db){ await db.exec('CREATE EXTENSION IF NOT EXISTS pageinspect'); }
+export const sqBlk = t=> +t.slice(1, t.indexOf(','));
+export const sqOff = t=> +t.slice(t.indexOf(',') + 1, -1);
+export function sqPlanNodes(p){ const out = []; (function walk(n, d){ out.push({n, d}); (n.Plans || []).forEach(c=> walk(c, d + 1)); })(p.Plan, 0); return out; }
+export const sqNodePages = n=> (n['Shared Hit Blocks'] || 0) + (n['Shared Read Blocks'] || 0);
+export const sqMs = v=> v==null ? '' : v < 1 ? v.toFixed(3) + ' ms' : v.toFixed(2) + ' ms';
+export async function sqForced(db, s, force){
   const sets = {seq:['enable_indexscan', 'enable_bitmapscan', 'enable_indexonlyscan'], index:['enable_seqscan'],
     nested:['enable_hashjoin', 'enable_mergejoin'], hash:['enable_nestloop', 'enable_mergejoin'], merge:['enable_nestloop', 'enable_hashjoin']}[force] || [];
   for(const x of sets) await db.exec(`SET ${x} = off`);
@@ -26,7 +33,7 @@ async function sqForced(db, s, force){
      run shows the steady count a learner would see every time after that */
   try{ await sqlExplain(db, s); return await sqlExplain(db, s); } finally { for(const x of sets) await db.exec(`RESET ${x}`); }
 }
-async function sqOneTable(db, s, what){
+export async function sqOneTable(db, s, what){
   const K = sqClauses(s, SQ_WORDS);
   if(!K.SELECT || !K.FROM) throw new Error(`This ${what} follows a query of the form SELECT … FROM table WHERE … .`);
   const from = K.FROM.trim();
@@ -34,25 +41,25 @@ async function sqOneTable(db, s, what){
   const parts = from.split(/\s+/), tname = parts[0], alias = parts.length > 1 ? parts[parts.length - 1] : tname;
   return {K, T:await sqResolve(db, tname), alias, aliasSql:alias!==tname ? alias : ''};
 }
-async function sqRelPages(db, T){ return +(await sqQ(db, `SELECT pg_relation_size('${T.q.replace(/'/g, "''")}'::regclass) / current_setting('block_size')::int`)).rows[0][0]; }
+export async function sqRelPages(db, T){ return +(await sqQ(db, `SELECT pg_relation_size('${T.q.replace(/'/g, "''")}'::regclass) / current_setting('block_size')::int`)).rows[0][0]; }
 /* the table as its pages: each page a box of row slots, each slot lit when its row matches */
-function sqPageGrid(pages, o={}){
+export function sqPageGrid(pages, o={}){
   return `<div class="sq-heap ${o.cls || ''}" aria-label="${esc(o.label || 'table pages')}">${pages.map(p=>{
     const st = o.state ? o.state(p) : '';
     return `<div class="sq-hp ${st}" data-k="pg:${p.blk}" title="page ${p.blk}: ${p.n} rows${p.hit.size ? ', ' + p.hit.size + ' match' : ''}"><b>${p.blk}</b><span class="sq-hp-c">${Array.from({length:p.max}, (_, i)=> `<i class="${!p.live.has(i + 1) ? 'empty' : p.hit.has(i + 1) ? 'hit' : ''}"></i>`).join('')}</span></div>`; }).join('')}</div>`;
 }
-function sqBars(rows, unit){
+export function sqBars(rows, unit){
   const max = Math.max(1, ...rows.map(r=> r.v));
   return `<div class="sq-bars">${rows.map(r=> `<div class="sq-vbar ${r.cls || ''}" data-k="bar:${esc(r.k)}"><span class="l">${esc(r.label)}</span><span class="t"><i style="width:${Math.max(2, r.v / max * 100).toFixed(1)}%"></i></span><span class="v tnum">${r.v.toLocaleString('en-US')} ${esc(unit || '')}</span></div>`).join('')}</div>`;
 }
-function sqPlanTree(p, o={}){
+export function sqPlanTree(p, o={}){
   const rec = n=>{ const loops = n['Actual Loops'] || 1;
     return `<div class="sq-pnode ${o.lit && o.lit(n) ? 'lit' : ''} ${o.done && o.done(n) ? 'done' : ''}"><p class="h"><b>${esc(n['Node Type'])}</b>${n['Relation Name'] ? ` on ${esc(n['Relation Name'])}` : ''}${n['Index Name'] ? ` using ${esc(n['Index Name'])}` : ''}</p>
       <p class="m tnum">${n['Actual Rows']!=null ? `${n['Actual Rows']}${loops > 1 ? ' × ' + loops + ' loops' : ''} rows (estimated ${n['Plan Rows']})` : `estimated ${n['Plan Rows']} rows`} · ${sqNodePages(n)} pages · cost ${n['Total Cost']}</p>${(n.Plans || []).length ? `<div class="kids">${n.Plans.map(rec).join('')}</div>` : ''}</div>`; };
   return `<div class="sq-ptree">${rec(p.Plan)}</div>`;
 }
 /* a key as it sits in an index page: whole numbers and short text are decoded, anything else is shown as bytes */
-function sqKeyOf(data, type){
+export function sqKeyOf(data, type){
   if(!data) return '−∞';
   const b = data.trim().split(/\s+/).map(h=> parseInt(h, 16));
   if(/^(integer|smallint|bigint)$/.test(type)){

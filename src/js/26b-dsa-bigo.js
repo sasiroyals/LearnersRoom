@@ -4,8 +4,11 @@
    - "formula": the growth function itself, f(n), worked out exactly (or as a power of ten when it is astronomical);
    - "counted": the operations the simulations in this course actually performed on an input of size n (count()).
    Times are estimates under one stated assumption (10⁸ simple steps a second), never measurements. */
-const DS_LABS = {};
-const BO_CLASSES = [
+import { esc } from './00-core.js';
+import { dsReduce } from './20k-kit.js';
+import { alFind } from './21-algo.js';
+export const DS_LABS = {};
+export const BO_CLASSES = [
   {k:'1',     name:'O(1)',       say:'constant',     lg:n=> 0},
   {k:'logn',  name:'O(log n)',   say:'logarithmic',  lg:n=> n < 2 ? 0 : Math.log10(Math.log2(n))},
   {k:'n',     name:'O(n)',       say:'linear',       lg:n=> Math.log10(n)},
@@ -15,13 +18,13 @@ const BO_CLASSES = [
   {k:'nf',    name:'O(n!)',      say:'factorial',    lg:n=>{ if(n < 2) return 0; if(n <= 170){ let s = 0; for(let i = 2; i <= n; i++) s += Math.log10(i); return s; }
                                                                return (n*Math.log(n) - n + 0.5*Math.log(2*Math.PI*n))/Math.LN10; }},
 ];
-const BO_NS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 32, 50, 64, 100, 1000, 10000, 1000000];
-const BO_RATE = 8; /* assumed: 10^8 simple steps a second */
+export const BO_NS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 32, 50, 64, 100, 1000, 10000, 1000000];
+export const BO_RATE = 8; /* assumed: 10^8 simple steps a second */
 /* exact value when it fits comfortably, otherwise a power of ten */
-function boVal(c, n){ const L = c.lg(n); if(L < 15){ const v = Math.round(Math.pow(10, L)); return {L, txt: v.toLocaleString('en-US')}; }
+export function boVal(c, n){ const L = c.lg(n); if(L < 15){ const v = Math.round(Math.pow(10, L)); return {L, txt: v.toLocaleString('en-US')}; }
   const e = Math.floor(L), m = Math.pow(10, L - e); return {L, txt: `${m.toFixed(1)} × 10${boSup(e)}`}; }
-function boSup(e){ return String(e).replace(/\d/g, d=> '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).replace('-', '⁻'); }
-function boTime(L){
+export function boSup(e){ return String(e).replace(/\d/g, d=> '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).replace('-', '⁻'); }
+export function boTime(L){
   const s = Math.pow(10, L - BO_RATE);
   if(L - BO_RATE > 17.2) return {txt:'longer than the universe has existed', bad:1};
   if(s < 1e-6) return {txt:'under a microsecond'};
@@ -36,8 +39,8 @@ function boTime(L){
 
 /* one isometric tower: units of work as cubes, 3 × 3 per layer, at most 12 layers; full layers are drawn as one
    block with seams, the top layer cube by cube */
-const BO_FOOT = 3, BO_MAXL = 12, BO_W = 11, BO_H = 6.4, BO_Z = 7.5;
-function boTower(units, x0, y0, on, prev){
+export const BO_FOOT = 3, BO_MAXL = 12, BO_W = 11, BO_H = 6.4, BO_Z = 7.5;
+export function boTower(units, x0, y0, on, prev){
   /* prev: how many cubes this tower showed last time; cubes beyond it drop in, and a taller solid part rises */
   const per = BO_FOOT*BO_FOOT, cap = per*BO_MAXL, shown = Math.min(units, cap), full = Math.floor(shown/per), rest = shown - full*per;
   const was = prev==null ? Infinity : Math.min(prev, BO_FOOT*BO_FOOT*BO_MAXL);
@@ -70,7 +73,7 @@ function boTower(units, x0, y0, on, prev){
 }
 
 /* counted, not formula: the real operation counts of algorithms in this course on an input of size n */
-const BO_COUNTED = [
+export const BO_COUNTED = [
   {sim:'linear-search', kind:'worst', k:'cmp', note:'linear search, target missing', max:1e6},
   {sim:'binary-search', kind:'worst', k:'cmp', note:'binary search, target missing', max:1e6},
   {sim:'merge-sort', kind:'random', k:'cmp', note:'merge sort, shuffled', max:1e5},

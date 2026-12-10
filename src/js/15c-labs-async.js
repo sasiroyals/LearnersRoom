@@ -1,5 +1,8 @@
 /* 15c-labs-async.js: labs for "Moving work around": queues, event streams and real-time updates. */
-function labSpark(vals, max, cls){
+import { esc } from './00-core.js';
+import { LABS, labMs, labSeg, sdClockFmt } from './15-labs.js';
+import { labBig, labBtn, labBtns, labRange } from './15a-labs-web.js';
+export function labSpark(vals, max, cls){
   const W = 300, H = 50, mx = max || Math.max(1, ...vals), n = Math.max(2, vals.length);
   const pts = vals.map((v,i)=> `${(i/(n-1)*W).toFixed(1)},${(H - Math.min(1, v/mx)*(H-4) - 2).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" class="pl-spark lx-spark ${cls||''}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;

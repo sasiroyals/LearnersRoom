@@ -4,16 +4,21 @@
    requirement, the decisions and trade-offs, where it strains, what breaks, and what to say in the interview.
    It is built from the problem's own nodes, edges, scenarios and walkthrough; only [arch] (solves, risk, takeaways)
    is written for this step. Nothing new is added to the diagram. */
-const ar = { on:false, flow:-1, k:0, play:null, anim:null, tab:0, sel:null, evo:null, risk:null };
-const AR_TABS = [['life','Request lifecycle'],['parts','Components'],['evo','How it evolved'],['why','Decisions and trade-offs'],['risk','Bottlenecks and failures'],['take','Interview takeaways']];
+import { $, RM, esc } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { NH, NW, SD_ART_S, SD_GRADE, SD_W, SD_WORK, sd, sdBlock, sdChipSpot, sdDataTag, sdFace, sdFit, sdFmt, sdIcon, sdIsC, sdKey, sdLabel, sdMsFmt, sdPause, sdProb, sdScenario, sdState, sdTag, sdTime, sdTotal, sdTrades, sdUseScale, sdViewBox, sdWire } from './12-design.js';
+import { SD_KIND } from './12-parts.js';
+import { chCtaBind, chLessonCta } from './12y-sd-build-cta.js';
+export const ar = { on:false, flow:-1, k:0, play:null, anim:null, tab:0, sel:null, evo:null, risk:null };
+export const AR_TABS = [['life','Request lifecycle'],['parts','Components'],['evo','How it evolved'],['why','Decisions and trade-offs'],['risk','Bottlenecks and failures'],['take','Interview takeaways']];
 
-function arStop(){ if(ar.play){ clearInterval(ar.play); ar.play = null; } if(ar.anim){ cancelAnimationFrame(ar.anim); ar.anim = null; } arSyncPlay(); }
-function arReset(){ arStop(); Object.assign(ar, {on:false, flow:-1, k:0, sel:null, evo:null, risk:null}); }
-const arNodes = P=> Object.fromEntries(P.node.map(n=>[n.id,n]));
+export function arStop(){ if(ar.play){ clearInterval(ar.play); ar.play = null; } if(ar.anim){ cancelAnimationFrame(ar.anim); ar.anim = null; } arSyncPlay(); }
+export function arReset(){ arStop(); Object.assign(ar, {on:false, flow:-1, k:0, sel:null, evo:null, risk:null}); }
+export const arNodes = P=> Object.fromEntries(P.node.map(n=>[n.id,n]));
 /* the steps being replayed, as [scenario, step] pairs: every scenario in order, or just one */
-function arSeq(P){ const js = ar.flow<0 ? P.sim.map((s,j)=>j) : [ar.flow]; return js.flatMap(j=> P.sim[j].step.map((st,i)=>[j,i])); }
+export function arSeq(P){ const js = ar.flow<0 ? P.sim.map((s,j)=>j) : [ar.flow]; return js.flatMap(j=> P.sim[j].step.map((st,i)=>[j,i])); }
 
-function arOpen(){
+export function arOpen(){
   if(sdIsC()) return;
   sdPause(); arStop(); sd.sel = null;
   Object.assign(ar, {on:true, k:0, flow:-1, sel:null, evo:null, risk:null});
@@ -21,7 +26,7 @@ function arOpen(){
   const box = $('#sd-arch'); if(box) box.scrollIntoView({block:'nearest', behavior:RM?'auto':'smooth'});
 }
 /* swap the scenario player for the architecture board (and back) */
-function arShow(){
+export function arShow(){
   const on = ar.on && !sdIsC(), wb = $('#sd-watchbody'), box = $('#sd-arch'); if(!wb || !box) return;
   wb.hidden = on; box.hidden = !on;
   if(on) document.querySelectorAll('#sd [data-scen]').forEach(b=>{ b.setAttribute('aria-pressed', false); b.setAttribute('aria-selected', false); });
@@ -29,7 +34,7 @@ function arShow(){
   if(on) arRender(); else box.innerHTML = '';
 }
 
-function arRender(){
+export function arRender(){
   const P = sdProb(), A = P.arch || {}, box = $('#sd-arch');
   box.innerHTML = `
     <div class="ar-intro"><span class="ar-k">Final step</span><h2>Overall architecture and flow</h2><p>${sdFmt(A.solves || P.summary)}</p></div>
@@ -52,7 +57,7 @@ function arRender(){
   });
   arGo(ar.k, false); arTab();
 }
-function arPlay(){
+export function arPlay(){
   const n = arSeq(sdProb()).length;
   ar.evo = null; ar.risk = null;
   if(ar.k >= n) arGo(0, false);
@@ -60,13 +65,13 @@ function arPlay(){
   ar.play = setInterval(()=>{ if(ar.k >= arSeq(sdProb()).length) return arStop(); arGo(ar.k+1, true); }, RM ? 2600 : 2400);
   arSyncPlay();
 }
-function arSyncPlay(){
+export function arSyncPlay(){
   if(!ar.bar || !ar.bar.el.isConnected) return;
   const seq = arSeq(sdProb()), n = seq.length, flows = new Set(seq.map(x=>x[0])).size;
   ar.bar.sync({k:ar.k, n, zero:true, playing:!!ar.play, total:`${n} steps${flows>1 ? ` in ${flows} flows` : ''}`});
 }
 
-function arGo(k, animate){
+export function arGo(k, animate){
   const P = sdProb(), seq = arSeq(P), n = seq.length;
   k = Math.max(0, Math.min(n, k)); ar.k = k;
   if(ar.anim){ cancelAnimationFrame(ar.anim); ar.anim = null; }
@@ -79,7 +84,7 @@ function arGo(k, animate){
 }
 
 /* how the design grew: each requirement in the walkthrough's Design tab, and the parts its scenario brought in */
-function arEvolution(P){
+export function arEvolution(P){
   const N = arNodes(P), seen = new Set(), out = [];
   const partsOf = S=> [...(S.start||[]), ...S.step.flatMap(st=>[st.from, st.to, st.who, ...(st.add||[]), ...Object.keys(st.data||{}), ...(st.down||[])])].filter(id=>id && N[id]);
   P.walk.hld.forEach(h=>{
@@ -93,22 +98,22 @@ function arEvolution(P){
   return out;
 }
 /* what crosses each connection, in both directions, from every scenario */
-function arTraffic(P, a, b){
+export function arTraffic(P, a, b){
   const fw = new Set(), bw = new Set();
   P.sim.forEach(S=> S.step.forEach(st=>{ if(!st.msg) return; const m = String(st.msg).replace(/[`*]/g,'');
     if(st.from===a && st.to===b) fw.add(m); else if(st.from===b && st.to===a) bw.add(m); }));
   return {fw:[...fw], bw:[...bw]};
 }
-function arStyle(N, a, b){
+export function arStyle(N, a, b){
   const k = [N[a].kind, N[b].kind];
   if(k.some(x=>x==='queue' || x==='stream')) return ['Asynchronous', 'the sender leaves a message and moves on; the reader takes it when it is ready'];
   if(k.includes('ext')) return ['Outside call', 'a call to a service we do not run, over the internet'];
   if(k.some(x=>x==='cache' || x==='db' || x==='store' || x==='search')) return ['Read or write', 'a direct read or write where the data lives'];
   return ['Request and response', 'the caller waits for the answer'];
 }
-const arFlowsOf = (P, id)=> P.sim.filter(S=> S.step.some(st=> st.from===id || st.to===id || st.who===id));
+export const arFlowsOf = (P, id)=> P.sim.filter(S=> S.step.some(st=> st.from===id || st.to===id || st.who===id));
 
-function arDraw(cur, animate){
+export function arDraw(cur, animate){
   sdUseScale(sdProb());
   const P = sdProb(), N = arNodes(P), c = $('#ar-canvas'); if(!c) return;
   let S = null, st = null, state = {used:new Map(), data:{}, down:new Set(), cut:new Set()};
@@ -160,7 +165,7 @@ function arDraw(cur, animate){
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
   if(ar.sel && N[ar.sel]){ $('#ar-note').innerHTML = arNote(P, ar.sel); const x = $('#ar-note-x'); if(x) x.onclick = ()=>{ ar.sel = null; arDraw(cur, false); }; }
 }
-function arFly(w){
+export function arFly(w){
   const g = $('#ar-pkt'), chip = $('#ar-chip'); if(!g) return;
   const t0 = performance.now(), D = 1100;
   const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
@@ -170,7 +175,7 @@ function arFly(w){
   ar.anim = requestAnimationFrame(tick);
 }
 /* the inspector: one part, everything about its job in this design */
-function arNote(P, id){
+export function arNote(P, id){
   const N = arNodes(P), n = N[id];
   const links = P.edge.filter(e=>e.includes(id)).map(([a,b])=>{ const o = a===id ? b : a, t = arTraffic(P, id, o); return `<li><b>${esc(N[o].label)}</b>${[...t.fw.map(m=>'→ '+m), ...t.bw.map(m=>'← '+m)].slice(0,3).map(m=>` <code>${esc(m)}</code>`).join('')}</li>`; }).join('');
   const flows = arFlowsOf(P, id).map(S=>esc(S.title)).join(', ');
@@ -178,7 +183,7 @@ function arNote(P, id){
   return `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}</span><button type="button" class="link-btn" id="ar-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>${n.tools?`<p class="sd-note-tools"><b>Real tools:</b> ${esc(n.tools)}</p>`:''}${links ? `<p class="ar-note-h">Talks to</p><ul class="ar-note-l">${links}</ul>` : ''}${flows ? `<p class="ar-note-f"><b>Used in:</b> ${flows}</p>` : ''}${risks}`;
 }
 
-function arCaption(P, seq, cur){
+export function arCaption(P, seq, cur){
   const cap = $('#ar-cap'), flows = [...new Set(seq.map(x=>x[0]))];
   if(!cur){
     cap.innerHTML = `<div class="sd-count">The finished design · ${P.node.length} parts · ${P.edge.length} connections · ${flows.length} flow${flows.length>1?'s':''}</div>`
@@ -199,7 +204,7 @@ function arCaption(P, seq, cur){
 }
 
 /* the six tabs under the board */
-function arTab(){
+export function arTab(){
   const P = sdProb(), W = P.walk, A = P.arch || {}, N = arNodes(P), key = AR_TABS[ar.tab][0], body = $('#ar-body'); if(!body) return;
   document.querySelectorAll('#sd-arch [data-artab]').forEach(b=> b.setAttribute('aria-selected', +b.dataset.artab===ar.tab));
   let h = '';

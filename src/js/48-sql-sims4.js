@@ -8,8 +8,15 @@
              "Another session would see" is worked out from those real xmin/xmax states with PostgreSQL's
              visibility rule; PGlite has one connection, so no second session runs, and the stage says so.
    ===================================================================== */
-const SQ_LOCK_ONLY = 0x0080;   /* HEAP_XMAX_LOCK_ONLY: xmax is a row lock (SELECT … FOR UPDATE), not a delete */
-function sqAttr(bytes, type){
+import { esc } from './00-core.js';
+import { sqInline } from './00e-ui.js';
+import { sqlCommand, sqlErr, sqlFmt, sqlLab, sqlSetupOf, sqlSplit } from './41-sql-db.js';
+import { sqArrow, sqStage, sqStmtCard, sqTbl } from './44-sql-learn.js';
+import { SQL_SIMS, sqIdent, sqLineOf, sqMeta, sqPl, sqQ, sqSplitList, sqTables } from './45-sql-sims.js';
+import { SQ_FAIL, sqShort } from './46-sql-sims2.js';
+import { sqBars, sqInspect } from './47-sql-sims3.js';
+export const SQ_LOCK_ONLY = 0x0080;   /* HEAP_XMAX_LOCK_ONLY: xmax is a row lock (SELECT … FOR UPDATE), not a delete */
+export function sqAttr(bytes, type){
   if(bytes==null) return null;
   const b = Array.from(bytes);
   if(/^(integer|smallint|bigint)$/.test(type)){
@@ -27,7 +34,7 @@ function sqAttr(bytes, type){
   return '…';
 }
 /* every version of every row in the table, page by page */
-async function sqVersions(db, T){
+export async function sqVersions(db, T){
   const q = T.q.replace(/'/g, "''");
   const cols = (await db.query(`SELECT attname AS n, format_type(atttypid, atttypmod) AS t, attnum AS i, attisdropped AS d FROM pg_attribute WHERE attrelid = '${q}'::regclass AND attnum > 0 ORDER BY attnum`)).rows;
   const pages = Math.ceil(Number((await db.query(`SELECT pg_relation_size('${q}') AS b`)).rows[0].b) / 8192);
@@ -46,13 +53,13 @@ async function sqVersions(db, T){
   return {cols:cols.filter(c=> !c.d).map(c=> c.n), list:out};
 }
 /* PostgreSQL's visibility rule for a session that starts now (no snapshot of its own yet) */
-function sqSeen(v){
+export function sqSeen(v){
   if(v.flags!==1) return false;
   if(v.xs && v.xs!=='committed') return false;
   if(!v.xmax || v.lock) return true;
   return v.ms!=='committed';
 }
-const SQ_XS = {committed:'✓', aborted:'✗', 'in progress':'…'};
+export const SQ_XS = {committed:'✓', aborted:'✗', 'in progress':'…'};
 SQL_SIMS.versions = {
   async build(C, sql){
     const stmts = sqlSplit(sql);
@@ -141,8 +148,8 @@ SQL_SIMS.versions = {
    serialization errors) to one table. Every value is still computed by real PostgreSQL: each statement runs on a
    private copy of the rows that session can see. At the end, the committed transactions are replayed one after
    another, in commit order, on real PostgreSQL, and the model's final table must match. */
-const SQ_ISO = {'read uncommitted':'read committed', 'read committed':'read committed', 'repeatable read':'repeatable read'};
-function sqSessParse(sql){
+export const SQ_ISO = {'read uncommitted':'read committed', 'read committed':'read committed', 'repeatable read':'repeatable read'};
+export function sqSessParse(sql){
   return sqlSplit(sql).map(st=>{
     const m = /^([AB])\s*:\s*([\s\S]+)$/i.exec(st.sql);
     if(!m) throw new Error('Start every statement with the session that runs it, A: or B:. For example: A: BEGIN;');
@@ -338,7 +345,7 @@ SQL_SIMS.sessions = {
    query still runs for real on that server's own copy of the tables. What is modelled is the network around them:
    which server a statement goes to, the change log the primary ships (each committed statement stands in for its
    WAL records), when a replica applies it, a crash, a promotion, a backup and a restore. */
-const SQ_NODE_CMDS = /^(APPLY|CRASH|PROMOTE|TAKE|RESTORE)\b/i;
+export const SQ_NODE_CMDS = /^(APPLY|CRASH|PROMOTE|TAKE|RESTORE)\b/i;
 SQL_SIMS.nodes = {
   async build(C, sql){
     const list = sqlSplit(sql).map(st=>{

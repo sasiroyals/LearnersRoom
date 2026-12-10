@@ -2,8 +2,15 @@
    40-nosql-*.js; nothing on screen is typed in by hand except the stated assumptions of the capacity model. */
 
 /* ---------- 1. Why NoSQL exists: one server against many ---------- */
-const NQ_CAP = 10000;  /* assumption: writes a second one database server can take */
-function nqQueueMs(load, cap){ const r = load / cap; return r >= 1 ? null : 1 / (1 - r); }   /* 1 ms of work, waiting grows as 1/(1-utilisation) */
+import { esc } from './00-core.js';
+import { NqCollection, nqBson, nqClone, nqGet, nqParse, nqShow } from './40-nosql-0-doc.js';
+import { NqRedis, nqRShow, nqRSplit } from './40-nosql-1-redis.js';
+import { NqTable, nqFnv } from './40-nosql-2-dynamo.js';
+import { nqLeaderSim, nqMurmur3, nqQuorumSim, nqRand, nqRing } from './40-nosql-3-dist.js';
+import { NQ_METRIC, NqGraph, nqBucket, nqDeltaOfDelta, nqKnn, nqSeries } from './40-nosql-4-vector.js';
+import { NQ_SIMS, nqDocCard, nqEsc, nqFmt, nqStage, nqTable, nqTry } from './41-nosql-0-kit.js';
+export const NQ_CAP = 10000;  /* assumption: writes a second one database server can take */
+export function nqQueueMs(load, cap){ const r = load / cap; return r >= 1 ? null : 1 / (1 - r); }   /* 1 ms of work, waiting grows as 1/(1-utilisation) */
 NQ_SIMS['why-nosql'] = {
   title:'One database server, then many', engine:'calc',
   controls:[
@@ -52,12 +59,12 @@ NQ_SIMS['why-nosql'] = {
 };
 
 /* ---------- 2. SQL and NoSQL: the same blog, stored two ways ---------- */
-const NQ_BLOG = {
+export const NQ_BLOG = {
   users:[{id:'u1', name:'Ada'}, {id:'u2', name:'Bo'}, {id:'u3', name:'Cy'}],
   posts:[{id:'p1', author:'u1', title:'Hello'}, {id:'p2', author:'u2', title:'Caching'}, {id:'p3', author:'u1', title:'Indexes'}, {id:'p4', author:'u3', title:'Queues'}],
   comments:[{id:'c1', post:'p1', by:'u2', text:'Nice'}, {id:'c2', post:'p2', by:'u1', text:'+1'}, {id:'c3', post:'p2', by:'u3', text:'TTL?'}, {id:'c4', post:'p2', by:'u2', text:'Yes'}, {id:'c5', post:'p3', by:'u2', text:'B-tree?'}, {id:'c6', post:'p4', by:'u1', text:'Retry'}, {id:'c7', post:'p4', by:'u2', text:'DLQ'}, {id:'c8', post:'p1', by:'u3', text:'Hi'}],
 };
-function nqBlogDocs(){
+export function nqBlogDocs(){
   const nm = id => NQ_BLOG.users.find(u=> u.id===id).name;
   return NQ_BLOG.posts.map(p=> ({_id:p.id, title:p.title, author:{id:p.author, name:nm(p.author)}, comments:NQ_BLOG.comments.filter(c=> c.post===p.id).map(c=> ({by:{id:c.by, name:nm(c.by)}, text:c.text}))}));
 }
@@ -223,8 +230,8 @@ NQ_SIMS['wide-column-db'] = {
 };
 
 /* ---------- 6. Graph databases: follow edges instead of joining tables ---------- */
-const NQ_PEOPLE = {ana:[120, 220], ben:[300, 110], cy:[310, 330], dee:[500, 60], eli:[520, 220], fay:[500, 400], gus:[700, 120], hal:[720, 320], ivy:[880, 220], jo:[880, 420]};
-const NQ_FRIENDS = [['ana', 'ben'], ['ana', 'cy'], ['ben', 'dee'], ['ben', 'eli'], ['cy', 'eli'], ['cy', 'fay'], ['dee', 'gus'], ['eli', 'gus'], ['eli', 'hal'], ['fay', 'hal'], ['gus', 'ivy'], ['hal', 'ivy'], ['hal', 'jo']];
+export const NQ_PEOPLE = {ana:[120, 220], ben:[300, 110], cy:[310, 330], dee:[500, 60], eli:[520, 220], fay:[500, 400], gus:[700, 120], hal:[720, 320], ivy:[880, 220], jo:[880, 420]};
+export const NQ_FRIENDS = [['ana', 'ben'], ['ana', 'cy'], ['ben', 'dee'], ['ben', 'eli'], ['cy', 'eli'], ['cy', 'fay'], ['dee', 'gus'], ['eli', 'gus'], ['eli', 'hal'], ['fay', 'hal'], ['gus', 'ivy'], ['hal', 'ivy'], ['hal', 'jo']];
 NQ_SIMS['graph-db'] = {
   title:'Friends of friends', engine:'graph',
   controls:[{k:'start', type:'select', label:'Start from', opts:Object.keys(NQ_PEOPLE).map(x=> [x, x]), def:'ana'}, {k:'hops', type:'range', label:'Hops', min:1, max:4, def:2}],
@@ -286,7 +293,7 @@ NQ_SIMS['time-series-db'] = {
 
 /* ---------- 8. Vector databases: nearest by meaning ---------- */
 /* hand-built two-number vectors: [sweet (0) … savoury (1), light (0) … filling (1)] */
-const NQ_FOODS = {'mango sorbet':[.05, .1], 'fruit salad':[.1, .2], 'tiramisu':[.15, .6], 'cheesecake':[.2, .75], 'pancakes':[.3, .7], 'miso soup':[.85, .2], 'green salad':[.7, .1], 'ramen':[.9, .7], 'lasagne':[.85, .9], 'burrito':[.8, .85], 'sushi':[.75, .4], 'honey toast':[.25, .45]};
+export const NQ_FOODS = {'mango sorbet':[.05, .1], 'fruit salad':[.1, .2], 'tiramisu':[.15, .6], 'cheesecake':[.2, .75], 'pancakes':[.3, .7], 'miso soup':[.85, .2], 'green salad':[.7, .1], 'ramen':[.9, .7], 'lasagne':[.85, .9], 'burrito':[.8, .85], 'sushi':[.75, .4], 'honey toast':[.25, .45]};
 NQ_SIMS['vector-db'] = {
   title:'Find dishes like this one', engine:'vector',
   controls:[{k:'q', type:'select', label:'I feel like', opts:Object.keys(NQ_FOODS).map(x=> [x, x]), def:'tiramisu'}, {k:'k', type:'range', label:'How many results', min:1, max:5, def:3}, {k:'metric', type:'seg', label:'Distance', opts:[['euclidean', 'Euclidean'], ['cosine', 'Cosine']], def:'euclidean'}],
@@ -340,7 +347,7 @@ NQ_SIMS['flexible-schema'] = {
 };
 
 /* ---------- 10. Access-pattern-driven design: the same orders, keyed two ways ---------- */
-function nqOrders(){
+export function nqOrders(){
   const r = nqRand(21), out = [];
   for(let i=0;i<36;i++){ const c = 'c' + (1 + Math.floor(r()*6)), d = `2025-${String(1 + Math.floor(r()*11)).padStart(2, '0')}-${String(1 + Math.floor(r()*27)).padStart(2, '0')}`;
     out.push({orderId:'o' + (1001 + i), customer:c, date:d, total:Math.round(r()*300), lines:'x'.repeat(900 + Math.floor(r()*900))}); }

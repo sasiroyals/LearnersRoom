@@ -15,12 +15,13 @@
 
    dbBump(box) makes each number inside box that changed since the last call swell once (the counters beside the
    stage), so a changing count catches the eye. */
-function dbHome(n){
+import { dsMorph, dsReduce } from './20k-kit.js';
+export function dbHome(n){
   const m = n.closest('[data-node]'); if(m && m!==n) return 'm:' + m.dataset.node;
   const t = n.closest('.sq-t'); if(t){ const h = t.querySelector('.sq-t-h span'); return 't:' + (h ? h.textContent : ''); }
   const g = n.closest('[data-home]'); return g ? 'g:' + g.dataset.home : '';
 }
-function dbMorph(el, html, ms){
+export function dbMorph(el, html, ms){
   if(dsReduce() || !el.firstElementChild){ dsMorph(el, html, ms); return; }
   const base = el.getBoundingClientRect();
   const before = {};
@@ -79,14 +80,14 @@ function dbMorph(el, html, ms){
   landed.forEach(box=>{ if(box) box.animate([{boxShadow:'0 0 0 0 var(--ref-soft)'}, {boxShadow:'0 0 0 8px var(--ref-soft)', offset:.5}, {boxShadow:'0 0 0 0 transparent'}], {duration:620, delay:ms*.75, easing:'ease-out'}); });
 }
 /* a short ember streak along the way a piece travelled */
-function dbStreak(el, a, b, ms){
+export function dbStreak(el, a, b, ms){
   const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if(len < 60) return;
   const s = document.createElement('i'); s.className = 'db-streak'; s.setAttribute('aria-hidden', 'true');
   Object.assign(s.style, {left:a[0] + 'px', top:a[1] + 'px', width:len + 'px', transform:`rotate(${Math.atan2(dy, dx)}rad)`});
   el.appendChild(s);
   s.animate([{clipPath:'inset(0 100% 0 0)', opacity:.9}, {clipPath:'inset(0 0 0 0)', opacity:.9, offset:.55}, {clipPath:'inset(0 0 0 100%)', opacity:0}], {duration:ms + 260, easing:'ease-out', fill:'forwards'}).onfinish = ()=> s.remove();
 }
-function dbBump(box){
+export function dbBump(box){
   if(!box || dsReduce()) return;
   box.querySelectorAll('dd').forEach((d, i)=>{
     const key = d.dataset.c || d.previousElementSibling && d.previousElementSibling.textContent || String(i);

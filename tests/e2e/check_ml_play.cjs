@@ -17,7 +17,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
 async function site(browser, opts) {
   const ctx = await browser.newContext(opts);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
-  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   return { page, errors };
@@ -31,7 +31,7 @@ const settle = async page => { for (let i = 0; i < 80; i++) { const s = await st
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const { page, errors } = await site(browser, { viewport: { width: 1440, height: 900 } });
   // 1
-  await page.goto('http://lr.test/#/learnml');
+  await page.goto('https://lr.test/#/learnml');
   await page.waitForSelector('#learnml .ds-tabs [data-tab="play"]');
   ok(await page.$$eval('#learnml .ds-tabs [data-tab]', b => b.map(x => x.dataset.tab).join()) === 'learn,play,practice,interview', 'the page has Learn, Playground, Exercises and Interview prep tabs');
   await page.click('#learnml [data-tab="play"]');
@@ -117,7 +117,7 @@ const settle = async page => { for (let i = 0; i < 80; i++) { const s = await st
   ok(true, 'the list shows the exercise as solved');
   // 8
   const phone = await site(browser, { viewport: { width: 390, height: 844 }, isMobile: true });
-  await phone.page.goto('http://lr.test/#/learnml/play');
+  await phone.page.goto('https://lr.test/#/learnml/play');
   await phone.page.waitForSelector('.ml-play .mlpl-canvas .ml-svg');
   await phone.page.waitForTimeout(800);
   ok(await phone.page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, 'phone: no sideways scroll');

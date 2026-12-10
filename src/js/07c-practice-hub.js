@@ -6,14 +6,17 @@
    A subject is {id, title, blurb, kinds, hue, icon, href, ids(), and solved(id) or map}: ids() lists its problems and
    solved(id) (or `map`, a saved {id: {solved}} record) reads the learner's progress from the same keys the subject
    writes, so the counts match the subject's own page. */
-const prJSON = k => { try{ return JSON.parse(store.get(k) || 'null') || {}; }catch(e){ return {}; } };
+import { LR_META } from './gen/meta.js';
+import { $, esc, store } from './00-core.js';
+import { routeApply } from './16-router.js';
+export const prJSON = k => { try{ return JSON.parse(store.get(k) || 'null') || {}; }catch(e){ return {}; } };
 /* the problem ids come from LR_META (build.py), so every count is right before that subject's own code has loaded */
-function prHubCount(S){
+export function prHubCount(S){
   const ids = S.ids();
   if(S.map){ const m = prJSON(S.map); return {n: ids.length, d: ids.filter(id=> m[id] && m[id].solved).length}; }
   return {n: ids.length, d: ids.filter(id=> S.solved(id)).length};
 }
-const PR_HUB = [
+export const PR_HUB = [
   { id:'py', title:'Python', blurb:'One problem for every lesson of the Python course, checked by tests in your browser.',
     kinds:'Write code · hints · step through the solution', hue:'#3D6BE0', href:'#/practice/py',
     icon:'<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
@@ -43,7 +46,7 @@ const PR_HUB = [
     icon:'<rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="14" width="7" height="6" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/>',
     ids:()=> LR_META.practice.sd, solved:id=> prJSON('lr.build.ch.' + id + '.p').solved },
 ];
-function prHubCard(S){
+export function prHubCard(S){
   const {n, d} = prHubCount(S), pct = n ? d / n : 0;
   const cta = !d ? 'Start' : d===n ? 'Review' : 'Continue';
   return `<li><a class="ph-card" href="${S.href}" data-ph="${S.id}" style="--k:${S.hue}">
@@ -54,7 +57,7 @@ function prHubCard(S){
       <span class="ph-go">${cta}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
   </a></li>`;
 }
-function renderPracticeHub(){
+export function renderPracticeHub(){
   const box = $('#pr-list');
   const counts = PR_HUB.map(prHubCount), rows = PR_HUB.filter((S, i)=> counts[i].n > 0), all = counts.reduce((a, c)=> a + c.n, 0), done = counts.reduce((a, c)=> a + c.d, 0);
   box.innerHTML = `<div class="pset-in ph"><div class="ph-top"><div><h1>Practice</h1>

@@ -11,19 +11,29 @@
    a real MongoDB, Redis or DynamoDB server. The right-hand side draws what is stored after each run: documents, keys or
    items that a command read light up, new ones drop in, deleted ones fall away. The data lives until the learner
    presses Reset or reloads the page; what they type is kept per engine. */
-const np = { eng:'mongo', db:{}, out:[], hl:null };
-const NP_ENG = [['mongo', 'MongoDB', 'doc'], ['redis', 'Redis', 'redis'], ['ddb', 'DynamoDB', 'ddb']];
-const NP_MAX_SHOW = 20;   /* mongosh prints 20 documents per batch */
+import { $, esc, store } from './00-core.js';
+import { DS_ICON, dsTabKeys } from './20k-kit.js';
+import { dbMorph } from './39-db-fx.js';
+import { NqCollection, NqError, nqClone, nqCmp, nqEq, nqGet, nqParse, nqProject, nqShow } from './40-nosql-0-doc.js';
+import { NQ_R_CMDS, NqRedis, nqRShow, nqRSplit } from './40-nosql-1-redis.js';
+import { NqDdbError, nqDdbClone } from './40-nosql-2-dynamo.js';
+import { NQ_ENGINES, nqEsc } from './41-nosql-0-kit.js';
+import { MG_PRODUCTS, mgDoc, mgFlow } from './41-nosql-2-mongo.js';
+import { ddDraw, ddK, ddOrders, ddParts } from './41-nosql-3-dynamo.js';
+import { rdKeys, rdSay } from './41-nosql-4-redis.js';
+export const np = { eng:'mongo', db:{}, out:[], hl:null };
+export const NP_ENG = [['mongo', 'MongoDB', 'doc'], ['redis', 'Redis', 'redis'], ['ddb', 'DynamoDB', 'ddb']];
+export const NP_MAX_SHOW = 20;   /* mongosh prints 20 documents per batch */
 
 /* ---------- starting data: the shop the lessons use ---------- */
-const NP_ORDERS = [
+export const NP_ORDERS = [
   [101, 'ana', [[1, 2], [3, 1]], 'shipped', '2025-01-14'], [102, 'ben', [[4, 1]], 'shipped', '2025-01-20'], [103, 'cy', [[6, 2], [2, 1]], 'paid', '2025-02-11'],
   [104, 'ana', [[7, 1]], 'pending', '2025-02-28'], [105, 'sam', [[8, 3], [1, 1]], 'shipped', '2025-03-02'], [106, 'cy', [[3, 4]], 'paid', '2025-03-15'],
   [107, 'ben', [[6, 1], [8, 1]], 'pending', '2025-03-22'], [108, 'sam', [[4, 2]], 'paid', '2025-03-30'],
 ];
 /* tw: the changed copy practice answers are also judged on (other prices, stock and statuses, one more product,
    customer and order), so an answer that copies values from the data it saw can't pass */
-function npMongo(tw){
+export function npMongo(tw){
   const P = MG_PRODUCTS.map(nqClone), O = NP_ORDERS.map(o=> o.slice());
   if(tw){ P[0].price = 7; P[2].stock = 0; P[3].price = 39; P[5].cat = 'herb'; P[6].stock = 11; P[7].tags = ['kitchen'];
     P.push({_id:9, name:'Lavender', cat:'herb', price:8, stock:15, tags:['outdoor', 'pet-safe'], ratings:[{user:'dee', stars:4}, {user:'ben', stars:5}]});
@@ -33,18 +43,18 @@ function npMongo(tw){
   O.forEach(([id, user, items, status, day])=> orders.insertOne({_id:id, user, items:items.map(([product, qty])=> ({product, qty})), total:items.reduce((s, [p, q])=> s + price[p]*q, 0), status, placed:new Date(day + 'T10:00:00Z')}));
   return {colls:new Map([['products', products], ['orders', orders]])};
 }
-const NP_REDIS_SEED = ['SET page:home:views 120', 'HSET user:ana name Ana plan pro city Leeds logins 4', 'RPUSH cart:ana basil mint', 'ZADD leaderboard 320 ana 280 ben 410 cy 150 sam', 'SADD tags:basil kitchen pet-safe', 'SADD tags:mint kitchen', 'SET session:ana t-93f2 EX 600'];
-const NP_REDIS_TWEAK = ['SET page:home:views 77', 'HSET user:ana plan free logins 11', 'HSET user:ben name Ben plan pro city York', 'RPUSH cart:ana fern', 'ZADD leaderboard 500 dee 90 ana', 'SADD tags:basil outdoor', 'SADD tags:mint pet-safe outdoor'];
-function npRedis(tw){ const r = new NqRedis(); [...NP_REDIS_SEED, ...(tw ? NP_REDIS_TWEAK : [])].forEach(l=> r.run(nqRSplit(l))); r.stats = {hits:0, misses:0, evicted:0, expired:0, cmds:0}; r.events = []; return {r}; }
-const NP_DDB_TWEAK = [{customer:'dee', placed:'2025-01-30#o105', total:55, status:'shipped'}, {customer:'dee', placed:'2025-03-11#o112b', total:240, status:'pending'}, {customer:'ana', placed:'2025-03-28#o118', total:66, status:'paid'}];
-function npDdb(tw){ const t = ddOrders({gsi:[{name:'by-status', pk:'status', sk:'placed'}]});
+export const NP_REDIS_SEED = ['SET page:home:views 120', 'HSET user:ana name Ana plan pro city Leeds logins 4', 'RPUSH cart:ana basil mint', 'ZADD leaderboard 320 ana 280 ben 410 cy 150 sam', 'SADD tags:basil kitchen pet-safe', 'SADD tags:mint kitchen', 'SET session:ana t-93f2 EX 600'];
+export const NP_REDIS_TWEAK = ['SET page:home:views 77', 'HSET user:ana plan free logins 11', 'HSET user:ben name Ben plan pro city York', 'RPUSH cart:ana fern', 'ZADD leaderboard 500 dee 90 ana', 'SADD tags:basil outdoor', 'SADD tags:mint pet-safe outdoor'];
+export function npRedis(tw){ const r = new NqRedis(); [...NP_REDIS_SEED, ...(tw ? NP_REDIS_TWEAK : [])].forEach(l=> r.run(nqRSplit(l))); r.stats = {hits:0, misses:0, evicted:0, expired:0, cmds:0}; r.events = []; return {r}; }
+export const NP_DDB_TWEAK = [{customer:'dee', placed:'2025-01-30#o105', total:55, status:'shipped'}, {customer:'dee', placed:'2025-03-11#o112b', total:240, status:'pending'}, {customer:'ana', placed:'2025-03-28#o118', total:66, status:'paid'}];
+export function npDdb(tw){ const t = ddOrders({gsi:[{name:'by-status', pk:'status', sk:'placed'}]});
   if(tw){ NP_DDB_TWEAK.forEach(x=> t.put(nqDdbClone(x))); const it = t.items.get(t.key({customer:'cy', placed:'2025-02-11#o108'})); it.total = 95; it.status = 'shipped'; t.used = {rcu:0, wcu:0}; }
   return {t}; }
-const NP_FRESH = {mongo:npMongo, redis:npRedis, ddb:npDdb};
-function npDb(e){ if(!np.db[e]) np.db[e] = NP_FRESH[e](); return np.db[e]; }
+export const NP_FRESH = {mongo:npMongo, redis:npRedis, ddb:npDdb};
+export function npDb(e){ if(!np.db[e]) np.db[e] = NP_FRESH[e](); return np.db[e]; }
 
 /* ---------- examples to load into the editor ---------- */
-const NP_EX = {
+export const NP_EX = {
   mongo:[
     ['Find and sort', `// herbs under 6, cheapest first\ndb.products.find({ cat: "herb", price: { $lt: 6 } }, { name: 1, price: 1 }).sort({ price: 1 })`],
     ['Update', `db.products.updateOne({ name: "Fern" }, { $set: { stock: 12 }, $push: { tags: "restocked" } })\ndb.products.find({ name: "Fern" })`],
@@ -67,15 +77,15 @@ const NP_EX = {
     ['Update', `update({\n  Key: { customer: "ben", placed: "2025-03-02#o111" },\n  UpdateExpression: "SET #s = :s ADD #t :x",\n  ExpressionAttributeNames: { "#s": "status", "#t": "total" },\n  ExpressionAttributeValues: { ":s": "shipped", ":x": 5 },\n  ReturnValues: "ALL_NEW"\n})`],
   ],
 };
-const NP_START = {mongo:NP_EX.mongo[0][1], redis:'GET page:home:views\nHGETALL user:ana\nZREVRANGE leaderboard 0 -1 WITHSCORES', ddb:NP_EX.ddb[0][1]};
-const NP_HELP = {
+export const NP_START = {mongo:NP_EX.mongo[0][1], redis:'GET page:home:views\nHGETALL user:ana\nZREVRANGE leaderboard 0 -1 WITHSCORES', ddb:NP_EX.ddb[0][1]};
+export const NP_HELP = {
   mongo:'mongosh syntax: db.<collection>.find / findOne / insertOne / insertMany / updateOne / updateMany / replaceOne / deleteOne / deleteMany / countDocuments / distinct / aggregate / createIndex / getIndexes / dropIndex / drop, with .sort() .limit() .skip() .count() .explain() after find. Also show collections.',
   redis:'One command per line, as in redis-cli. Strings, lists, sets, hashes, sorted sets, expiry and KEYS/DBSIZE/TYPE. "sleep 30" moves the clock 30 seconds (not a Redis command).',
   ddb:'One table, Orders: partition key customer, sort key placed, and a global secondary index by-status (status, placed). Calls take the AWS SDK DocumentClient input: put({Item}), get({Key}), query({...}), scan({...}), update({Key, UpdateExpression}), delete({Key}), plus describe(). As in DynamoDB, reserved words such as status and total must be written through names like #s.',
 };
 
 /* ---------- splitting a script into statements: newlines and ; end a statement unless inside brackets or quotes ---------- */
-function npSplit(src, lines){
+export function npSplit(src, lines){
   const out = []; let cur = '', depth = 0, q = '';
   const s = String(src);
   for(let i=0; i<s.length; i++){
@@ -94,7 +104,7 @@ function npSplit(src, lines){
   return out.filter(x=> !/^(\/\/|#)/.test(x));
 }
 /* the text between a "(" at i and its matching ")", respecting quotes */
-function npParen(s, i){
+export function npParen(s, i){
   let depth = 0, q = '';
   for(let j=i; j<s.length; j++){ const c = s[j];
     if(q){ if(c==='\\'){ j++; continue; } if(c===q) q = ''; continue; }
@@ -102,9 +112,9 @@ function npParen(s, i){
     if(c==='(') depth++; else if(c===')'){ depth--; if(!depth) return {inner:s.slice(i + 1, j), end:j + 1}; } }
   throw new NqError('Syntax', 'missing ")"');
 }
-function npArgs(inner){ return inner.trim() ? nqParse('[' + inner + ']') : []; }
+export function npArgs(inner){ return inner.trim() ? nqParse('[' + inner + ']') : []; }
 /* a call chain after a name: .sort({...}).limit(3) -> [{m:'sort', a:[...]}, …] */
-function npChain(s, i){
+export function npChain(s, i){
   const out = [];
   for(;;){ const m = /^\s*\.\s*([A-Za-z]\w*)\s*\(/.exec(s.slice(i)); if(!m) break;
     const p = npParen(s, i + m[0].length - 1); out.push({m:m[1], a:npArgs(p.inner)}); i = p.end; }
@@ -113,9 +123,9 @@ function npChain(s, i){
 }
 
 /* ---------- MongoDB ---------- */
-const npIds = docs => new Set(docs.map(d=> JSON.stringify(d._id)));
-function npShowDocs(rows){ const more = rows.length - NP_MAX_SHOW; return (rows.length ? rows.slice(0, NP_MAX_SHOW).map(d=> nqShow(d)).join('\n') : '(no documents)') + (more > 0 ? `\n… ${more} more (mongosh shows ${NP_MAX_SHOW} at a time; type "it" there for the next batch)` : ''); }
-function npMongoRun(db, st){
+export const npIds = docs => new Set(docs.map(d=> JSON.stringify(d._id)));
+export function npShowDocs(rows){ const more = rows.length - NP_MAX_SHOW; return (rows.length ? rows.slice(0, NP_MAX_SHOW).map(d=> nqShow(d)).join('\n') : '(no documents)') + (more > 0 ? `\n… ${more} more (mongosh shows ${NP_MAX_SHOW} at a time; type "it" there for the next batch)` : ''); }
+export function npMongoRun(db, st){
   if(/^show\s+(collections|tables)$/i.test(st) || /^db\.getCollectionNames\(\s*\)$/.test(st)) return {reply:[...db.colls.keys()].join('\n') || '(none)', say:`${db.colls.size} collection${db.colls.size===1 ? '' : 's'}.`};
   if(/^show\s+dbs$/i.test(st)) return {reply:'shop', say:'One database here, shop.'};
   if(/^(use|it)\b/i.test(st)) return {reply:'', say:'This playground has one database, shop, and shows results whole, so there is nothing to switch to.'};
@@ -172,7 +182,7 @@ function npMongoRun(db, st){
     default: throw new NqError('Syntax', `${meth}() is not supported in this playground`);
   }
 }
-function npMongoView(db, hl){
+export function npMongoView(db, hl){
   const H = hl || {}, cols = [...db.colls.entries()].map(([name, c])=>{ const F = Object.entries(c.docs[0] || {_id:1}).filter(([, v])=> v===null || typeof v!=='object' || v instanceof Date).map(([k])=> k).slice(0, 4), mine = H.coll===name;
     const cls = d =>{ const k = JSON.stringify(d._id); if(!mine) return ''; if(H.fresh && H.fresh.has(k)) return 'fresh'; if(H.hit && H.hit.has(k)) return 'cur'; if(H.read && H.read.has(k)) return 'look'; return H.hit || H.read ? 'dim' : ''; };
     return {id:'c-' + name, title:name, cap:`${c.docs.length} doc${c.docs.length===1 ? '' : 's'} · ${c.indexes.length} index${c.indexes.length===1 ? '' : 'es'}`, empty:'empty', docs:c.docs.map(d=> ({d, k:'np-' + name + JSON.stringify(d._id), fields:F, cls:cls(d)}))}; });
@@ -180,7 +190,7 @@ function npMongoView(db, hl){
 }
 
 /* ---------- Redis ---------- */
-function npRedisRun(db, st){
+export function npRedisRun(db, st){
   const r = db.r, sl = /^sleep\s+(\d+(?:\.\d+)?)\s*s?$/i.exec(st);
   if(sl){ const before = [...r.db.keys()]; r.events = []; r.tick(Math.round(+sl[1]*1000)); const gone = before.filter(k=> !r.db.has(k));
     return {reply:'', say:`${sl[1]} seconds pass on the model's clock (not a Redis command).${gone.length ? ` The background sweep deleted ${gone.map(nqEsc).join(', ')}.` : ''}`, met:[['Clock', (r.now/1000).toFixed(0) + ' s']], H:{}}; }
@@ -189,11 +199,11 @@ function npRedisRun(db, st){
   const wr = NQ_R_CMDS[C] && NQ_R_CMDS[C].write;
   return {val:out.ok ? out.v : undefined, stats:{read:true, ordered:!['SMEMBERS', 'SINTER', 'SUNION', 'SDIFF', 'KEYS', 'HGETALL'].includes(C)}, reply: out.ok ? nqRShow(out.v) : '(error) ' + out.err, err:!out.ok, say:rdSay(argv, out, r, r.events), met:[['Keys', r.db.size]], H: out.ok ? (wr ? {fresh:keys, hot:keys} : {hot:keys}) : {bad:keys}};
 }
-const npRedisView = (db, hl)=> rdKeys(db.r, Object.assign({cap:`model clock: ${(db.r.now/1000).toFixed(0)} s`}, hl || {}));
+export const npRedisView = (db, hl)=> rdKeys(db.r, Object.assign({cap:`model clock: ${(db.r.now/1000).toFixed(0)} s`}, hl || {}));
 
 /* ---------- DynamoDB ---------- */
-function npPlain(v){ if(v instanceof Set) return [...v]; if(Array.isArray(v)) return v.map(npPlain); if(v && typeof v==='object'){ const o = {}; for(const [k, x] of Object.entries(v)) if(x!==undefined) o[k] = npPlain(x); return o; } return v; }
-function npDdbRun(db, st){
+export function npPlain(v){ if(v instanceof Set) return [...v]; if(Array.isArray(v)) return v.map(npPlain); if(v && typeof v==='object'){ const o = {}; for(const [k, x] of Object.entries(v)) if(x!==undefined) o[k] = npPlain(x); return o; } return v; }
+export function npDdbRun(db, st){
   const t = db.t, m = /^(?:client\.|ddb\.)?(put|get|query|scan|update|delete|describe)\s*\(/.exec(st);
   if(!m) throw new NqDdbError('ValidationException', 'start with put(…), get(…), query(…), scan(…), update(…), delete(…) or describe()');
   const p = npParen(st, m[0].length - 1), a = npArgs(p.inner)[0] || {}; npChain(st, p.end);
@@ -216,16 +226,16 @@ function npDdbRun(db, st){
       return out(r, say + (r.LastEvaluatedKey ? ' There are more: pass LastEvaluatedKey as ExclusiveStartKey for the next page.' : ''), [['Scanned', r.ScannedCount], ['Returned', r.Count]]); }
   }
 }
-function npDdbView(db, hl){
+export function npDdbView(db, hl){
   const t = db.t, H = hl || {}, any = H.hot && H.hot.size;
   const v = ddParts(t, {P:3, fields:['customer', 'placed', 'total', 'status'], cls:it=>{ const k = ddK(t, it); return H.fresh && H.fresh.has(k) ? 'fresh' : H.hot && H.hot.has(k) ? 'cur' : any ? 'dim' : ''; }});
   return ddDraw(v);
 }
 
 /* ---------- running a script ---------- */
-const NP_RUN = {mongo:npMongoRun, redis:npRedisRun, ddb:npDdbRun}, NP_VIEW = {mongo:npMongoView, redis:npRedisView, ddb:npDdbView};
+export const NP_RUN = {mongo:npMongoRun, redis:npRedisRun, ddb:npDdbRun}, NP_VIEW = {mongo:npMongoView, redis:npRedisView, ddb:npDdbView};
 /* run a script on a database: one result per statement, stopping at the first error */
-function npExec(e, db, src){
+export function npExec(e, db, src){
   const outs = [];
   for(const st of npSplit(src, e==='redis').slice(0, 40)){
     const t0 = performance.now(); let r;
@@ -238,7 +248,7 @@ function npExec(e, db, src){
   }
   return outs;
 }
-function npOutHtml(outs, e){
+export function npOutHtml(outs, e){
   return outs.length ? outs.map(r=> `<article class="np-res${r.err ? ' bad' : ''}">
       ${r.st ? `<pre class="np-cmd"><span>${e==='mongo' ? 'shop&gt;' : '&gt;'}</span> ${esc(r.st)}</pre>` : ''}
       ${r.reply ? `<pre class="np-reply">${esc(r.reply)}</pre>` : ''}
@@ -247,20 +257,20 @@ function npOutHtml(outs, e){
     </article>`).join('') + (outs.some(r=> r.err) && outs.length > 1 ? '<p class="np-stop">Stopped at the first error; the lines before it ran.</p>' : '')
     : `<p class="np-empty">Press Run (Ctrl+Enter) to run every line, or select some lines to run only those.</p>`;
 }
-function npRun(){
+export function npRun(){
   const ed = $('#np-ed'); if(!ed) return;
   const src = ed.selectionEnd > ed.selectionStart ? ed.value.slice(ed.selectionStart, ed.selectionEnd) : ed.value;
   np.out = npExec(np.eng, npDb(np.eng), src); np.hl = null; np.out.forEach(r=>{ if(r.H) np.hl = r.H; });
   if(!np.out.length) np.out.push({st:'', reply:'', say:'Nothing to run: type a command, or pick an example above.', err:true});
   npDrawOut(); npDrawState(true);
 }
-function npDrawOut(){ const box = $('#np-out'); if(box) box.innerHTML = npOutHtml(np.out, np.eng); }
-function npDrawState(anim){
+export function npDrawOut(){ const box = $('#np-out'); if(box) box.innerHTML = npOutHtml(np.out, np.eng); }
+export function npDrawState(anim){
   const el = $('#np-state'); if(!el) return;
   const html = NP_VIEW[np.eng](npDb(np.eng), np.hl);
   if(anim && typeof dbMorph==='function') dbMorph(el, html); else el.innerHTML = html;
 }
-function nqPlayRender(host){
+export function nqPlayRender(host){
   const e = np.eng, [, title, engine] = NP_ENG.find(x=> x[0]===e);
   host.innerHTML = `<div class="np">
     <div class="seg np-eng" role="tablist" aria-label="Database">${NP_ENG.map(([k, t])=> `<button type="button" role="tab" data-npe="${k}" aria-selected="${k===e}">${t}</button>`).join('')}</div>

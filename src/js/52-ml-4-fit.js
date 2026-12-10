@@ -3,14 +3,18 @@
    (52-ml-0-engine.js) on seeded, invented data generated below. */
 
 /* a wavy truth, y = sin(3x), sampled at n points across −1..1 with seeded noise */
-const mlTruth = x => Math.sin(3*x);
-function mlWave(n, seed, noise=.25){ const r = ML.rng(seed), xs = [], ys = []; for(let i = 0; i < n; i++){ const x = +(-1 + 2*(i + .15 + .7*r())/n).toFixed(3); xs.push(x); ys.push(+(mlTruth(x) + noise*ML.gauss(r)).toFixed(3)); } return {xs, ys}; }
-const mlPolyMse = (m, S)=> ML.mse(S.ys, S.xs.map(x=> ML.polyAt(m, x)));
+import { ML } from './52-ml-0-engine.js';
+import { ML_SIMS, mlNum, mlPctS, mlPlot, mlStage } from './52-ml-1-kit.js';
+import { mlHeat } from './52-ml-2-maths.js';
+import { ML_CL, mlLegend, mlRegion } from './52-ml-3-how.js';
+export const mlTruth = x => Math.sin(3*x);
+export function mlWave(n, seed, noise=.25){ const r = ML.rng(seed), xs = [], ys = []; for(let i = 0; i < n; i++){ const x = +(-1 + 2*(i + .15 + .7*r())/n).toFixed(3); xs.push(x); ys.push(+(mlTruth(x) + noise*ML.gauss(r)).toFixed(3)); } return {xs, ys}; }
+export const mlPolyMse = (m, S)=> ML.mse(S.ys, S.xs.map(x=> ML.polyAt(m, x)));
 /* draw a fitted polynomial with a fixed number of points, so changing the degree morphs one curve into the next */
-const mlPolyPath = (P, m, k, cls)=> P.curve(x=> ML.polyAt(m, x), k, cls || 'ml-curve a', 90, -1.05, 1.05);
+export const mlPolyPath = (P, m, k, cls)=> P.curve(x=> ML.polyAt(m, x), k, cls || 'ml-curve a', 90, -1.05, 1.05);
 
 /* ---------- 10. Feature scaling: round bowls train fast, long valleys train slowly ---------- */
-function mlHomes(){ const r = ML.rng(11), X = [], y = []; for(let i = 0; i < 30; i++){ const rooms = 1 + Math.floor(r()*6), area = Math.round(25 + rooms*22 + 18*ML.gauss(r)); X.push([area, rooms]); y.push(Math.round(30 + 1.1*area + 18*rooms + 15*ML.gauss(r))); } return {X, y}; }
+export function mlHomes(){ const r = ML.rng(11), X = [], y = []; for(let i = 0; i < 30; i++){ const rooms = 1 + Math.floor(r()*6), area = Math.round(25 + rooms*22 + 18*ML.gauss(r)); X.push([area, rooms]); y.push(Math.round(30 + 1.1*area + 18*rooms + 15*ML.gauss(r))); } return {X, y}; }
 ML_SIMS['feature-scaling'] = {
   title:'Same data, different shape of valley', engine:'train',
   controls:[{k:'mode', type:'seg', label:'Features', opts:[['raw', 'As measured (m² and rooms)'], ['scaled', 'Standardised']], def:'raw'}],
@@ -46,7 +50,7 @@ ML_SIMS['feature-scaling'] = {
 };
 
 /* ---------- 11. Feature engineering: a better column beats a cleverer model ---------- */
-const mlRingFeat = (r, mode)=> mode==='r' ? [r[0], r[1], r[0]*r[0] + r[1]*r[1]] : r.slice();
+export const mlRingFeat = (r, mode)=> mode==='r' ? [r[0], r[1], r[0]*r[0] + r[1]*r[1]] : r.slice();
 ML_SIMS['feature-engineering'] = {
   title:'Add the right column', engine:'train',
   controls:[
@@ -184,7 +188,7 @@ ML_SIMS['bias-variance'] = {
 };
 
 /* ---------- 15. Regularisation: a fine on big weights ---------- */
-const ML_LAMS = ['0', '0.00001', '0.0001', '0.001', '0.01', '0.1', '1'];
+export const ML_LAMS = ['0', '0.00001', '0.0001', '0.001', '0.01', '0.1', '1'];
 ML_SIMS['regularization'] = {
   title:'Calm a wiggly model down', engine:'train',
   controls:[
@@ -255,8 +259,8 @@ ML_SIMS['logistic-regression'] = {
 };
 
 /* ---------- 17. Decision boundaries: where a model changes its mind ---------- */
-const ML_DB_DATA = {blobs:s=> ML.blobs([[-1, -.6], [1, .8]], s.n, .8, s.seed), moons:s=> ML.moons(s.n, .18, s.seed), rings:s=> ML.rings(s.n, s.seed)};
-const ML_DB_BOX = {blobs:[-3.5, 3.5, -3, 3.5], moons:[-1.6, 2.6, -1.2, 1.7], rings:[-3.6, 3.6, -3.6, 3.6]};
+export const ML_DB_DATA = {blobs:s=> ML.blobs([[-1, -.6], [1, .8]], s.n, .8, s.seed), moons:s=> ML.moons(s.n, .18, s.seed), rings:s=> ML.rings(s.n, s.seed)};
+export const ML_DB_BOX = {blobs:[-3.5, 3.5, -3, 3.5], moons:[-1.6, 2.6, -1.2, 1.7], rings:[-3.6, 3.6, -3.6, 3.6]};
 ML_SIMS['decision-boundary'] = {
   title:'Where a model changes its mind', engine:'train',
   controls:[

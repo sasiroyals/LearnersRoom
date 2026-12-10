@@ -2,12 +2,15 @@
    The clock counts work, not trace steps: one tick is one comparison, swap or shift that the algorithm really made
    (the counters its trace records, the same ones the lessons show). Each lane moves to the last step whose work fits
    under the clock, so a sort that does less work visibly finishes first. Nothing here is timed or estimated. */
-const SR_SORTS = ['bubble-sort', 'selection-sort', 'insertion-sort', 'quick-sort'];
-const SR_KINDS = [['random', 'Shuffled'], ['nearly', 'Nearly sorted'], ['reversed', 'Reversed'], ['sorted', 'Already sorted']];
-const SR_WORK = ['cmp', 'swap', 'shift', 'write'];
-const srWork = c => SR_WORK.reduce((s, k)=> s + (c[k] || 0), 0);
-const sr = { kind:'random', n:10, nums:null, speed:1, timer:null, clock:0, lanes:[] };
-function srInput(kind, n){
+import { esc } from './00-core.js';
+import { DS_ICON, dsMorph, dsReduce } from './20k-kit.js';
+import { alFind, alTrace, pyList } from './21-algo.js';
+export const SR_SORTS = ['bubble-sort', 'selection-sort', 'insertion-sort', 'quick-sort'];
+export const SR_KINDS = [['random', 'Shuffled'], ['nearly', 'Nearly sorted'], ['reversed', 'Reversed'], ['sorted', 'Already sorted']];
+export const SR_WORK = ['cmp', 'swap', 'shift', 'write'];
+export const srWork = c => SR_WORK.reduce((s, k)=> s + (c[k] || 0), 0);
+export const sr = { kind:'random', n:10, nums:null, speed:1, timer:null, clock:0, lanes:[] };
+export function srInput(kind, n){
   const a = Array.from({length:n}, (_, i)=> (i + 1)*7 % 97 + 3).sort((x, y)=> x - y);
   if(kind==='reversed') return a.reverse();
   if(kind==='sorted') return a;
@@ -15,9 +18,9 @@ function srInput(kind, n){
   const b = [...a]; for(let i = b.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b;
 }
 /* time between clock ticks: long enough at 1× for every glide to land before the next one starts */
-const srGap = ()=> (dsReduce() ? 120 : 700)/sr.speed;
-function srStop(){ clearTimeout(sr.timer); sr.timer = null; }
-function srRender(el){
+export const srGap = ()=> (dsReduce() ? 120 : 700)/sr.speed;
+export function srStop(){ clearTimeout(sr.timer); sr.timer = null; }
+export function srRender(el){
   srStop();
   if(!sr.nums) sr.nums = srInput(sr.kind, sr.n);
   sr.clock = 0;
@@ -45,7 +48,7 @@ function srRender(el){
   srDraw(el, true);
 }
 /* move every lane to the last step whose counted work fits under the clock */
-function srDraw(el, first){
+export function srDraw(el, first){
   const most = Math.max(...sr.lanes.map(L=> L.total), 1);
   let finished = sr.lanes.filter(L=> L.place).length;
   sr.lanes.forEach((L, k)=>{
@@ -68,8 +71,8 @@ function srDraw(el, first){
   else el.querySelector('.sr-sum').textContent = `Clock: ${sr.clock} units of work.`;
   srSync(el);
 }
-function srSync(el){ const b = el.querySelector('#sr-go'); if(!b) return; b.textContent = sr.timer ? 'Pause' : sr.lanes.every(L=> L.place) ? 'Race again' : sr.clock ? 'Resume' : 'Start the race'; }
-function srTick(el){
+export function srSync(el){ const b = el.querySelector('#sr-go'); if(!b) return; b.textContent = sr.timer ? 'Pause' : sr.lanes.every(L=> L.place) ? 'Race again' : sr.clock ? 'Resume' : 'Start the race'; }
+export function srTick(el){
   if(!el.isConnected){ srStop(); return; }
   sr.clock++; srDraw(el);
   if(sr.lanes.every(L=> L.place)){ srStop(); srSync(el); return; }

@@ -1,12 +1,15 @@
 /* 31-credits.js: the Open-source credits page (#/credits) and the footer's copyright line.
    CREDITS is written by build.py from third_party/inventory.toml (the same list tools/licenses.py checks in CI and
    turns into THIRD_PARTY_NOTICES.md and the SBOM), so this page can't drift from what the site really uses. */
-const CR_GROUPS = [
+import { $, esc } from './00-core.js';
+import { PAGES, setMode } from './00d-modes.js';
+import { CREDITS } from './gen/credits.js';
+export const CR_GROUPS = [
   ['shipped', 'Served from this site', 'Copies we host and send to your browser. The licence text sits next to each one.'],
   ['loaded', 'Loaded from Google Fonts', 'Your browser downloads these from Google Fonts when a page needs them. We do not host or change them.'],
   ['guidance', 'Used as guidance', 'Material that informed our own work. None of its text or code is part of the site.'],
 ];
-function crRow(d){
+export function crRow(d){
   const lic = d.licence_file ? `<a href="${esc(d.licence_file)}" target="_blank" rel="noopener">${esc(d.licence)}</a>` : esc(d.licence);
   return `<li class="oc-item">
     <div class="oc-name"><b>${esc(d.name)}</b><span>${esc(d.version)}</span></div>
@@ -15,7 +18,7 @@ function crRow(d){
       <dt>Source</dt><dd><a href="${esc(d.source)}" target="_blank" rel="noopener">${esc(d.source.replace(/^https:\/\//, ''))}</a></dd></dl>
   </li>`;
 }
-function renderCredits(){
+export function renderCredits(){
   const box = $('#credits'); if(!box) return;
   box.innerHTML = `<div class="dr-in oc-page"><header class="dr-top"><p class="al-eye">About</p><h1>Open-source credits</h1>
     <p class="al-lede">Learners Room is built on work that other people share. These projects keep their own licences; nothing in our terms changes or limits them.</p></header>

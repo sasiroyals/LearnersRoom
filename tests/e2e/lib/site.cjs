@@ -92,10 +92,10 @@ async function routeSite(target, origin) {
 }
 /* every bundle fetched, for suites that drive a track's functions directly rather than through its address */
 const loadAll = page => page.evaluate(() => LR_BUNDLES ? Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)) : null);
-/* in place of page.setContent(the one-file page): open the split site at http://lr.test/<hash> with every bundle */
+/* in place of page.setContent(the one-file page): open the split site at https://lr.test/<hash> with every bundle */
 async function openSite(page, hash = '', opts = {}) {
-  await routeSite(page, 'http://lr.test');
-  await page.goto('http://lr.test/' + hash);
+  await routeSite(page, 'https://lr.test');
+  await page.goto('https://lr.test/' + hash);
   if (opts.all !== false) await loadAll(page);
 }
 /* the whole split site as text: index.html and every bundle (for checks that scan what the site ships) */
@@ -104,4 +104,15 @@ function siteText() {
   return [path.join(ROOT, 'index.html'), ...(fs.existsSync(b) ? fs.readdirSync(b).sort().map(f => path.join(b, f)) : [])].map(f => fs.readFileSync(f, 'utf8')).join('\n');
 }
 
-module.exports = { ROOT, csp, CSP_LOG, serve, context, singleHtml, fulfillSite, routeSite, openSite, loadAll, siteText };
+/* a value build.py generated, as the site ships it: src/js/gen/<module>.js holds `export const NAME = <JSON>;` (run
+   python build.py first). esbuild reprints the bundles' code, so read the data here, not out of b/. */
+function genValue(name) {
+  const dir = path.join(ROOT, 'src', 'js', 'gen'), re = new RegExp('^export const ' + name + ' = (.*);$', 'm');
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.js')).sort()) {
+    const m = re.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
+    if (m) return JSON.parse(m[1]);
+  }
+  throw new Error(name + ' is not in src/js/gen (run python build.py)');
+}
+
+module.exports = { ROOT, TYPES, csp, CSP_LOG, serve, context, singleHtml, fulfillSite, routeSite, openSite, loadAll, siteText, genValue };

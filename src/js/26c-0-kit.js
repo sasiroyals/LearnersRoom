@@ -10,24 +10,26 @@
 
    lxScene: an HTML stage positioned in scene units (--u), so it fits the stage at any width, with one SVG layer for
    the wires underneath. Node blocks reuse the look of the array cells: raised, with a "next" compartment. */
+import { esc } from './00-core.js';
+import { alCells } from './20k-scenes.js';
 
-const LX_W = 64, LX_H = 46;
-function lxEsc(s){ return esc(String(s)); }
-function lxEdge(cx, cy, dx, dy, w, h){
+export const LX_W = 64, LX_H = 46;
+export function lxEsc(s){ return esc(String(s)); }
+export function lxEdge(cx, cy, dx, dy, w, h){
   const ax = Math.abs(dx) || 1e-9, ay = Math.abs(dy) || 1e-9, t = Math.min((w/2)/ax, (h/2)/ay);
   return [cx + dx*t, cy + dy*t];
 }
-function lxArrowHead(x, y, fx, fy, s){
+export function lxArrowHead(x, y, fx, fy, s){
   const a = Math.atan2(y - fy, x - fx), k = s || 9, b = 0.45;
   return `M${(x - k*Math.cos(a - b)).toFixed(1)} ${(y - k*Math.sin(a - b)).toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)} L${(x - k*Math.cos(a + b)).toFixed(1)} ${(y - k*Math.sin(a + b)).toFixed(1)}`;
 }
-const lxFlags = f => `<span class="al-p">${(f || []).map(p=> `<i>${lxEsc(p)}</i>`).join('')}</span>`;
-const lxSize = n => n.kind==='none' ? [52, 30] : [n.w || LX_W, n.h || LX_H];
+export const lxFlags = f => `<span class="al-p">${(f || []).map(p=> `<i>${lxEsc(p)}</i>`).join('')}</span>`;
+export const lxSize = n => n.kind==='none' ? [52, 30] : [n.w || LX_W, n.h || LX_H];
 /* nodes: [{id, k, x, y, t, cls, flags:[names], top:'head', kind:'node'|'none'|'box'|'slot', w, h}]
      k is the identity used for gliding (defaults to id); a 'box' has no next compartment.
    links: [{a, b, cls, bend, label}]  bend: sideways offset of the curve's middle, in scene units; cls 'new' draws in.
    o: {w, h, label, key:[[cls, text]], extra:html drawn after the stage} */
-function lxScene(nodes, links, o){
+export function lxScene(nodes, links, o){
   const by = {}; nodes.forEach(n=> by[n.id] = n);
   const W = o.w, H = o.h;
   let wires = '';
@@ -62,7 +64,7 @@ function lxScene(nodes, links, o){
 }
 /* a list in a row: vals with next wires, and the pointer flags under the nodes. ids give nodes an identity that
    survives being moved (defaults to the position). */
-function lxRow(vals, o={}){
+export function lxRow(vals, o={}){
   const gap = o.gap || 104, x0 = o.x0 || 52, y = o.y || 46, nodes = [], links = [], ids = o.ids || vals.map((_, i)=> i);
   vals.forEach((v, i)=> nodes.push({id:'n' + ids[i], k:(o.kp || 'n') + ids[i], x:x0 + i*gap, y, t:v, cls:(o.cls || {})[i] || '', flags:(o.ptr || {})[i] || [], top: i===(o.head==null ? 0 : o.head) ? (o.headName || 'head') : ''}));
   if(o.none!==false) nodes.push({id:'none', kind:'none', x:x0 + vals.length*gap - 14, y, flags:(o.ptr || {})[vals.length] || []});
@@ -70,8 +72,8 @@ function lxRow(vals, o={}){
   return {nodes, links, w: x0 + vals.length*gap + (o.none!==false ? 20 : -30), h: y + 74};
 }
 /* a ring of k positions (a circular buffer or a circular list), position 0 at the top, going clockwise */
-function lxRingPos(k, R){ const r = R || Math.max(110, k*22), c = r + 66; return {R:r, cx:c, cy:c - 6, W:2*c, H:2*c, at:i=>{ const a = -Math.PI/2 + 2*Math.PI*i/k; return [c + r*Math.cos(a), c - 6 + r*Math.sin(a), a]; }}; }
-function lxRing(slots, o={}){
+export function lxRingPos(k, R){ const r = R || Math.max(110, k*22), c = r + 66; return {R:r, cx:c, cy:c - 6, W:2*c, H:2*c, at:i=>{ const a = -Math.PI/2 + 2*Math.PI*i/k; return [c + r*Math.cos(a), c - 6 + r*Math.sin(a), a]; }}; }
+export function lxRing(slots, o={}){
   const k = slots.length, P = lxRingPos(k, o.r), nodes = [];
   slots.forEach((v, i)=>{ const [x, y] = P.at(i), empty = v==null || v==='';
     nodes.push({id:'s' + i, k: o.keys ? o.keys[i] : 'v' + i + ':' + v, kind:'slot', x, y, w:58, h:46, t: empty ? '' : v, cls:(empty ? 'empty ' : '') + ((o.cls || {})[i] || ''), flags:(o.ptr || {})[i] || [], top: o.idx===false ? '' : String(i)}); });
@@ -85,13 +87,13 @@ function lxRing(slots, o={}){
   return lxScene(nodes, [], {w:P.W, h:P.H, label:o.label, under, key:o.key, extra:o.extra, scale:o.scale || .66});
 }
 /* a labelled row of values (a Python list or Java array) drawn with the array cells; an empty one shows one hatched slot */
-function lxTray(label, a, o={}){
+export function lxTray(label, a, o={}){
   return `<div class="lx-tray"><p class="lx-th">${label}${o.sub ? ` <span>${o.sub}</span>` : ''}</p>${alCells(a.length ? a : [''], {cls: a.length ? (o.cls || {}) : {0:'hole'}, ptr: o.ptr || {}, label, noIdx: !a.length || o.noIdx, keys: a.length ? o.keys : null, small: o.small})}</div>`;
 }
 /* what the run has produced so far, as a row of small blocks */
-const lxOut = (label, a, o={})=> `<p class="lx-out"><span class="lx-oh">${label}</span>${a.length ? a.map((x, i)=> `<b class="${i===a.length - 1 && o.fresh ? 'new' : ''}"${o.keys ? ` data-k="${lxEsc(o.keys[i])}"` : ''}>${lxEsc(x)}</b>`).join('') : '<em>nothing yet</em>'}</p>`;
+export const lxOut = (label, a, o={})=> `<p class="lx-out"><span class="lx-oh">${label}</span>${a.length ? a.map((x, i)=> `<b class="${i===a.length - 1 && o.fresh ? 'new' : ''}"${o.keys ? ` data-k="${lxEsc(o.keys[i])}"` : ''}>${lxEsc(x)}</b>`).join('') : '<em>nothing yet</em>'}</p>`;
 /* reading an "ops" string: tokens separated by spaces */
-const lxTokens = s => String(s).trim().split(/\s+/).filter(Boolean);
+export const lxTokens = s => String(s).trim().split(/\s+/).filter(Boolean);
 
 /* A linked structure drawn from its real pointers. v.ns: [{id, t, nx, pv, kind, w, hx}] where nx and pv are node ids
    (or null); v.start: the id the walk starts from. Nodes are laid out in the order you meet them following next from
@@ -99,7 +101,7 @@ const lxTokens = s => String(s).trim().split(/\s+/).filter(Boolean);
    lifted below the row at slot hx (its home), still showing where its own next points.
    v.ptr: {name: id | 'none'}; v.cls: {id: class}; v.ch: [id, 'n' | 'p'], the reference this step changed.
    o: {dll: draw prev wires too, gap, key} */
-function lxLinked(v, o={}){
+export function lxLinked(v, o={}){
   const by = {}; v.ns.forEach(n=> by[n.id] = n);
   const order = [], seen = {}; let c = v.start;
   while(c!=null && by[c] && !seen[c]){ seen[c] = 1; order.push(c); c = by[c].nx; }

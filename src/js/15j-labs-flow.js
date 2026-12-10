@@ -2,7 +2,10 @@
    Every model is written out in its `note`; assumptions are stated, typical figures, never random. */
 
 /* the share of keys whose shard changes when `hash mod a` becomes `hash mod b` (exact, over one full cycle) */
-function rsModMoved(a, b){
+import { LABS, labMs, labSeg } from './15-labs.js';
+import { labBars, labBig, labBytes, labMsF, labTiles } from './15a-labs-web.js';
+import { labNote, labPct } from './15f-labs-found.js';
+export function rsModMoved(a, b){
   const g = (x, y)=> y ? g(y, x % y) : x, l = a*b/g(a, b);
   let same = 0; for(let h = 0; h < l; h++) if(h % a === h % b) same++;
   return 1 - same/l;

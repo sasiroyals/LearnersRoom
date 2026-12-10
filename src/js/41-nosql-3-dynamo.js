@@ -7,7 +7,11 @@
    keyed by their primary key, so a returned item flies out of its partition and an overwritten one changes in place. */
 
 /* ---------- the shop's orders every lesson shares: partition key customer, sort key placed (date#orderId) ---------- */
-const DD_ORDERS = [
+import { NqTable, nqDdbClone, nqDdbCmp, nqDdbSize, nqFnv } from './40-nosql-2-dynamo.js';
+import { nqRand } from './40-nosql-3-dist.js';
+import { NQ_SIMS, nqEsc, nqFmt } from './41-nosql-0-kit.js';
+import { mgFlow } from './41-nosql-2-mongo.js';
+export const DD_ORDERS = [
   {customer:'ana', placed:'2025-01-14#o101', total:40, status:'shipped'},
   {customer:'ana', placed:'2025-02-03#o107', total:125, status:'shipped'},
   {customer:'ana', placed:'2025-03-22#o115', total:18, status:'pending'},
@@ -21,18 +25,18 @@ const DD_ORDERS = [
   {customer:'sam', placed:'2025-02-17#o109', total:88, status:'shipped'},
   {customer:'sam', placed:'2025-03-05#o112', total:430, status:'paid'},
 ];
-function ddOrders(o={}){ const t = new NqTable({name:'Orders', pk:'customer', sk:'placed', ...o}); DD_ORDERS.forEach(x=> t.put(nqDdbClone(x))); t.used = {rcu:0, wcu:0}; return t; }
-const ddK = (t, it)=> 'i' + t.key(it);
-const ddU = n => (Math.round(n*10)/10) + (n===1 ? ' unit' : ' units');
-const ddJ = o => JSON.stringify(o).replace(/"([A-Za-z_][\w]*)":/g, '$1: ').replace(/,(?=[a-z"])/g, ', ');
-function ddTry(f){ try{ return {r:f()}; }catch(e){ return {err:e}; } }
+export function ddOrders(o={}){ const t = new NqTable({name:'Orders', pk:'customer', sk:'placed', ...o}); DD_ORDERS.forEach(x=> t.put(nqDdbClone(x))); t.used = {rcu:0, wcu:0}; return t; }
+export const ddK = (t, it)=> 'i' + t.key(it);
+export const ddU = n => (Math.round(n*10)/10) + (n===1 ? ' unit' : ' units');
+export const ddJ = o => JSON.stringify(o).replace(/"([A-Za-z_][\w]*)":/g, '$1: ').replace(/,(?=[a-z"])/g, ', ');
+export function ddTry(f){ try{ return {r:f()}; }catch(e){ return {err:e}; } }
 
 /* a compact one-line chip: the item's values in field order, dates without the year; the legend above names the fields */
-const ddShort = v => typeof v==='string' ? v.replace(/^2025-/, '').replace(/^ORDER#2025-/, 'ORDER#') : v;
-function ddText(it, F){ return F.filter(f=> it[f]!==undefined).map((f, i)=> `<span class="dd-v${i===0 ? ' k' : ''}">${nqEsc(ddShort(it[f]))}</span>`).join(''); }
-const ddDraw = v => (v.legend ? `<p class="dd-legend">Each item shows ${nqEsc(v.legend.join(' · '))}${v.legend.some(f=> f==='placed' || f==='SK') ? ' (dates in 2025)' : ''}</p>` : '') + mgFlow(v.cols, v);
+export const ddShort = v => typeof v==='string' ? v.replace(/^2025-/, '').replace(/^ORDER#2025-/, 'ORDER#') : v;
+export function ddText(it, F){ return F.filter(f=> it[f]!==undefined).map((f, i)=> `<span class="dd-v${i===0 ? ' k' : ''}">${nqEsc(ddShort(it[f]))}</span>`).join(''); }
+export const ddDraw = v => (v.legend ? `<p class="dd-legend">Each item shows ${nqEsc(v.legend.join(' · '))}${v.legend.some(f=> f==='placed' || f==='SK') ? ' (dates in 2025)' : ''}</p>` : '') + mgFlow(v.cols, v);
 /* partitions as flow columns; o: {P, fields, cls(it), hide:Set of keys, colCls(i), out:{title, cap, gate, gateCls, docs, empty}, extra:[cols]} */
-function ddParts(t, o={}){
+export function ddParts(t, o={}){
   const P = o.P || 3, cols = [];
   for(let i=0;i<P;i++){
     const its = [...t.items.values()].filter(it=> t.partitionOf(it[t.pk], P)===i && !(o.hide && o.hide.has(ddK(t, it))))
@@ -44,7 +48,7 @@ function ddParts(t, o={}){
   const out = o.out ? [{id:'out', cls:'dd-out', empty:'nothing yet', ...o.out, docs:o.out.docs.map(x=> ({...x, text:ddText(x.d, x.fields || F)}))}] : [];
   return {cols:[...(o.before || []), ...cols, ...(o.extra || []), ...out], cls:`dd-flow dd-p${P}`, nofall:o.nofall, legend:F.length ? F : null};
 }
-const DD_F = ['customer', 'placed', 'total'];
+export const DD_F = ['customer', 'placed', 'total'];
 
 /* ---------- 1. Tables, items and the primary key ---------- */
 NQ_SIMS['ddb-table'] = {
@@ -162,7 +166,7 @@ NQ_SIMS['ddb-capacity'] = {
 };
 
 /* ---------- 4. Query: one partition, a slice of the sort key ---------- */
-const DD_KC = {
+export const DD_KC = {
   all:{kc:'customer = :c', vals:{':c':'cy'}, say:'every order of cy'},
   month:{kc:'customer = :c AND begins_with(placed, :m)', vals:{':c':'cy', ':m':'2025-02'}, say:'cy\'s orders in February'},
   range:{kc:'customer = :c AND placed BETWEEN :a AND :b', vals:{':c':'cy', ':a':'2025-02-15', ':b':'2025-03-20'}, say:'cy\'s orders from 15 February to 20 March'},
@@ -222,7 +226,7 @@ NQ_SIMS['ddb-filter'] = {
 };
 
 /* ---------- 6. Scan, pages and cost ---------- */
-function ddBigOrders(n){
+export function ddBigOrders(n){
   const t = new NqTable({name:'Orders', pk:'customer', sk:'placed'}), r = nqRand(5);
   for(let i=0;i<n;i++){ const c = 'c' + (1 + Math.floor(r()*10)); t.put({customer:c, placed:`2025-${String(1 + i % 12).padStart(2, '0')}-${String(1 + i % 28).padStart(2, '0')}#o${1000 + i}`, lines:'x'.repeat(40*1024)}); }
   t.used = {rcu:0, wcu:0}; return t;

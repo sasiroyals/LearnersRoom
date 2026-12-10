@@ -13,7 +13,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHOTS = process.env.CREDITS_SHOTS || '';
-const types = { '.html': 'text/html', '.txt': 'text/plain; charset=utf-8', '.mjs': 'text/javascript', '.webp': 'image/webp' };
+const types = { '.html': 'text/html', '.txt': 'text/plain; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.webp': 'image/webp' };
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const file = path.join(ROOT, p === '/' ? 'index.html' : p);

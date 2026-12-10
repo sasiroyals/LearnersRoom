@@ -1,6 +1,25 @@
 /* 07-practice.js: Practice mode: editor, examples and the step debugger panel. */
 /* ---------- panels ---------- */
-function renderPracticeCode(){
+import { $, esc, lrEmit, store } from './00-core.js';
+import { lrMaybe, lrMod } from './00c-loader.js';
+import { lang, mode, setMode } from './00d-modes.js';
+import { hl, toast } from './00e-ui.js';
+import { alOpen } from './00f-late.js';
+import { L } from './01-alias-content.js';
+import { inTopicOrder } from './03-outline-nav.js';
+import { EXAMPLES, explainError, pr, runPy, tracePy, unfinishedFns } from './04-tracer.js';
+import { code$, explainStep } from './05-explain.js';
+import { renderMem } from './06-memory-view.js';
+import { renderPracticeHub } from './07c-practice-hub.js';
+import { isSolved, solvedKey } from './07d-meta.js';
+import { BUILT } from './08-trace-lessons.js';
+import { goLesson } from './09-home.js';
+import { Auth } from './10-auth.js';
+import { coFind } from './10a-course.js';
+import { setLang } from './11-boot.js';
+import { wsSaved } from './25-workspace.js';
+import { CURRICULUM, PROBLEMS, TL_LESSONS } from './gen/data.js';
+export function renderPracticeCode(){
   const T = pr.trace, v = $('#pr-view');
   if(!T) return;
   const cur = T.steps[pr.i];
@@ -14,7 +33,7 @@ function renderPracticeCode(){
   }).join('') + `</pre>`;
   const a = v.querySelector('.ln.active, .ln.err'); if(a) a.scrollIntoView({block:'nearest'});
 }
-function renderDbg(){
+export function renderDbg(){
   const T = pr.trace, box = $('#pr-dbg');
   const cur = T.steps[pr.i], n = T.steps.length;
   const ex = explainStep(T, pr.i);
@@ -45,7 +64,7 @@ function renderDbg(){
   box.querySelector('#pr-end').onclick = ()=>prGo(n-1);
   box.querySelector('#pr-scrub').oninput = e=>prGo(+e.target.value, true);
 }
-function renderOut(){
+export function renderOut(){
   const T = pr.trace, o = $('#pr-out');
   if(!T){ o.textContent=''; $('#pr-outcount').textContent=''; return; }
   const cur = T.steps[pr.i], prev = T.steps[pr.i-1];
@@ -55,7 +74,7 @@ function renderOut(){
   if(cur.error) o.innerHTML += `\n<span style="color:var(--bad)">${esc(cur.error)}</span>`;
   o.scrollTop = o.scrollHeight;
 }
-function prGo(i, fromScrub){
+export function prGo(i, fromScrub){
   if(!pr.trace) return;
   pr.i = Math.max(0, Math.min(pr.trace.steps.length-1, i));
   renderPracticeCode(); renderMem(); renderOut();
@@ -69,31 +88,31 @@ function prGo(i, fromScrub){
      debug  stepping through code (the student's or the solution) with the memory view
      play   the free editor: blank, examples and lesson code */
 /* a problem's matching algorithm visualizer, from words in its title and topic tag */
-const PROB_ALGO = [[/\bbst\b|binary tree|traversal/, 'tree'], [/binary search|bisect/, 'binary-search'], [/two sum/, 'two-sum'], [/merge two sorted|two pointers?/, 'two-pointers'], [/sliding window|window/, 'sliding-window'],
+export const PROB_ALGO = [[/\bbst\b|binary tree|traversal/, 'tree'], [/binary search|bisect/, 'binary-search'], [/two sum/, 'two-sum'], [/merge two sorted|two pointers?/, 'two-pointers'], [/sliding window|window/, 'sliding-window'],
   [/bubble sort|insertion sort|insert into a sorted/, 'insertion-sort'], [/fibonacci|recurs/, 'recursion'], [/linked/, 'linked-list'], [/graph|bfs|breadth/, 'graph-bfs'], [/coin|dynamic programming/, 'dp-coins'],
   [/bracket|parenthes|balanced|stack/, 'stack']];
-function probAlgo(p){ const t = (p.title + ' ' + (p.keywords || '')).toLowerCase(); const m = PROB_ALGO.find(([re])=> re.test(t)); return m && typeof alFind==='function' ? alFind(m[1]) : null; }
-const ALL_PROBLEMS = [], PROB_BY_ID = {}, PROB_BY_LESSON = {}, PROB_BY_REVIEW = {};
+export function probAlgo(p){ const t = (p.title + ' ' + (p.keywords || '')).toLowerCase(); const m = PROB_ALGO.find(([re])=> re.test(t)); return m && typeof lrMaybe('dsa').alFind==='function' ? lrMod('dsa').alFind(m[1]) : null; }
+export const ALL_PROBLEMS = [], PROB_BY_ID = {}, PROB_BY_LESSON = {}, PROB_BY_REVIEW = {};
 inTopicOrder(PROBLEMS).forEach((ps, k)=> ps.forEach(p=>{ const q = Object.assign({topic:Object.keys(PROBLEMS).sort()[k]}, p); ALL_PROBLEMS.push(q); PROB_BY_ID[p.id] = q; PROB_BY_LESSON[p.lesson] = q; (PROB_BY_REVIEW[p.review] = PROB_BY_REVIEW[p.review] || []).push(q); }));
 /* The lesson a problem sends you back to (LR2-FUNC-002): review = a Python course lesson id, or "dsa:<id>" for a DSA lesson.
    build.py refuses a review id that names no lesson. */
-function probLessonTitle(id){
-  if(/^dsa:/.test(id)){ const L = typeof DS_LES!=='undefined' && DS_LES[id.slice(4)]; return L ? L.title : ''; }
+export function probLessonTitle(id){
+  if(/^dsa:/.test(id)){ const L = typeof lrMaybe('dsa').DS_LES!=='undefined' && lrMod('dsa').DS_LES[id.slice(4)]; return L ? L.title : ''; }
   const f = typeof coFind==='function' && coFind(id); return f ? f.l.title : '';
 }
-const draftKey = id => 'cs.draft.py.' + id;
-const isOutProb = p => p && p.kind==='output';
-const normOut = t => String(t||'').split('\n').map(l=>l.replace(/\s+$/,'')).join('\n').replace(/^\n+|\n+$/g,'');
-function problemCount(n){ return (PROBLEMS[n] || []).length; }
-function solvedCount(n){ return (PROBLEMS[n] || []).filter(p=>isSolved(p.id)).length; }
+export const draftKey = id => 'cs.draft.py.' + id;
+export const isOutProb = p => p && p.kind==='output';
+export const normOut = t => String(t||'').split('\n').map(l=>l.replace(/\s+$/,'')).join('\n').replace(/^\n+|\n+$/g,'');
+export function problemCount(n){ return (PROBLEMS[n] || []).length; }
+export function solvedCount(n){ return (PROBLEMS[n] || []).filter(p=>isSolved(p.id)).length; }
 Object.assign(pr, {view:'list', tab:'desc', hints:{}, solShown:new Set(), filter:{level:'all', status:'all'}, pre:0});
 
-function curSel(){ return pr.sel[lang]; }
-function curProblem(){ const s = curSel(); return pr.view!=='play' && s && s.kind==='problem' ? PROB_BY_ID[s.id] : null; }
-function prSetView(v){ pr.view = v; document.body.dataset.prview = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
+export function curSel(){ return pr.sel[lang]; }
+export function curProblem(){ const s = curSel(); return pr.view!=='play' && s && s.kind==='problem' ? PROB_BY_ID[s.id] : null; }
+export function prSetView(v){ pr.view = v; document.body.dataset.prview = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
 
 /* ----- the problem set ----- */
-function renderList(){
+export function renderList(){
   const box = $('#pr-list');
   if(lang==='java'){
     box.innerHTML = `<div class="pset-in"><h1>Problems</h1><p class="pset-sub">Java problems arrive with the Java runner. Switch to Python to practice now, or use the <button type="button" class="link-btn inline" id="pset-blank">blank editor</button> to read and edit Java.</p></div>`;
@@ -124,10 +143,10 @@ function renderList(){
 }
 
 /* ----- one problem: Description / Hints / Solution ----- */
-const exIn = (p, t)=> isOutProb(p) ? (t.before ? t.before.trim() : '(no input)') : (t.setup ? t.setup.trim() + '\n' : '') + t.call;
-const exOut = (p, t)=> isOutProb(p) ? t.output.replace(/\n$/,'') : t.expect;
-const codeBlock = src => `<pre class="code sol-code">` + src.replace(/\s+$/,'').split('\n').map((t,k)=>`<div class="ln"><span class="n">${k+1}</span><span>${hl(t)||' '}</span></div>`).join('') + `</pre>`;
-function renderDesc(){
+export const exIn = (p, t)=> isOutProb(p) ? (t.before ? t.before.trim() : '(no input)') : (t.setup ? t.setup.trim() + '\n' : '') + t.call;
+export const exOut = (p, t)=> isOutProb(p) ? t.output.replace(/\n$/,'') : t.expect;
+export const codeBlock = src => `<pre class="code sol-code">` + src.replace(/\s+$/,'').split('\n').map((t,k)=>`<div class="ln"><span class="n">${k+1}</span><span>${hl(t)||' '}</span></div>`).join('') + `</pre>`;
+export function renderDesc(){
   const p = curProblem(), box = $('#pr-desc'); if(!p) return;
   const t = CURRICULUM.py.find(x=>x.n===p.topic), i = ALL_PROBLEMS.indexOf(p), nHints = pr.hints[p.id] || 0;
   let h = `<div class="desc-nav"><button type="button" class="link-btn" id="pd-list">← All problems</button><span class="spacer"></span>
@@ -159,8 +178,8 @@ function renderDesc(){
   box.querySelector('#pd-list').onclick = ()=>{ prSetView('list'); renderList(); };
   box.querySelector('#pd-prev').onclick = ()=> openProblem(ALL_PROBLEMS[i-1].id);
   box.querySelector('#pd-next').onclick = ()=> openProblem(ALL_PROBLEMS[i+1].id);
-  box.querySelectorAll('[data-dtab]').forEach(b=> b.onclick = ()=>{ if(b.dataset.dtab!=='desc' && typeof ivLocked==='function' && ivLocked()) return; pr.tab = b.dataset.dtab; renderDesc(); });
-  if(typeof ivPaint==='function') ivPaint();
+  box.querySelectorAll('[data-dtab]').forEach(b=> b.onclick = ()=>{ if(b.dataset.dtab!=='desc' && typeof lrMaybe('drills').ivLocked==='function' && lrMod('drills').ivLocked()) return; pr.tab = b.dataset.dtab; renderDesc(); });
+  if(typeof lrMaybe('drills').ivPaint==='function') lrMod('drills').ivPaint();
   const on = (id, f)=>{ const b = box.querySelector(id); if(b) b.onclick = f; };
   on('#pd-lesson', ()=> goLesson(p.review));
   on('#pd-algo', ()=> alOpen(probAlgo(p).id));
@@ -171,8 +190,8 @@ function renderDesc(){
 }
 
 /* ----- the free editor's library: quick examples and every lesson's code ----- */
-const libOpen = new Set();
-function renderLib(){
+export const libOpen = new Set();
+export function renderLib(){
   const C = CURRICULUM[lang], sel = curSel() || {};
   let h = `<div class="lib-topic"><div class="lib-sub">Quick examples</div><ul>` + EXAMPLES[lang].map(e=>`<li><button class="lib-item${sel.kind==='example' && sel.id===e.id?' active':''}" data-ex="${e.id}"><span class="lib-t">${esc(e.t)}</span></button></li>`).join('') + `</ul></div>`;
   C.forEach(t=>{
@@ -186,21 +205,21 @@ function renderLib(){
   $('#lib-list').querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=>{ prOpenCode(TL_LESSONS[b.dataset.les].code, 'Lesson: ' + TL_LESSONS[b.dataset.les].title, {kind:'lesson', id:b.dataset.les}, true); closeLibIfNarrow(); });
   $('#lib-list').querySelectorAll('[data-ex]').forEach(b=> b.onclick = ()=>{ const e = EXAMPLES[lang].find(x=>x.id===b.dataset.ex); $('#pr-input').value = e.inp || ''; prOpenCode(e.c, e.t, {kind:'example', id:e.id}, true); closeLibIfNarrow(); });
 }
-function setLibOpen(open){ $('#practice').classList.toggle('lib-open', open); $('#lib-toggle').setAttribute('aria-expanded', open); }
-function closeLibIfNarrow(){ if(innerWidth <= 1440) setLibOpen(false); }
+export function setLibOpen(open){ $('#practice').classList.toggle('lib-open', open); $('#lib-toggle').setAttribute('aria-expanded', open); }
+export function closeLibIfNarrow(){ if(innerWidth <= 1440) setLibOpen(false); }
 $('#lib-toggle').onclick = ()=> setLibOpen(!$('#practice').classList.contains('lib-open'));
 $('#lib-scrim').onclick = ()=> setLibOpen(false);
 $('#lib-problems').onclick = ()=>{ setLibOpen(false); pr.view = 'list'; renderPractice(); };
 
 /* Open any code in the free editor (from a lesson, an example, or the blank button). */
-function prOpenCode(code, title, sel, stay){
+export function prOpenCode(code, title, sel, stay){
   pr.sel[lang] = sel || {kind:'lesson', id:null, title};
   if(sel) pr.sel[lang].title = title;
   pr.code[lang] = code;
   pr.view = 'play';
   if(stay && mode==='practice') renderPractice(); else setMode('practice');
 }
-function openProblem(id){
+export function openProblem(id){
   const p = PROB_BY_ID[id]; if(!p) return;
   if(lang!=='py') setLang('py');
   pr.sel.py = {kind:'problem', id, title:p.title};
@@ -210,10 +229,10 @@ function openProblem(id){
   $('#practice').scrollTop = 0; scrollTo(0, 0);
   const d = $('#pr-desc .desc-body'); if(d) d.scrollTop = 0;
 }
-function openTopicProblems(n){ const ps = PROBLEMS[n] || []; if(!ps.length) return; const p = ps.find(x=>!isSolved(x.id)) || ps[0]; openProblem(p.id); }
+export function openTopicProblems(n){ const ps = PROBLEMS[n] || []; if(!ps.length) return; const p = ps.find(x=>!isSolved(x.id)) || ps[0]; openProblem(p.id); }
 
 /* ----- test results under the editor ----- */
-function testItem(p, t, r, k){
+export function testItem(p, t, r, k){
   const st = !r ? 'idle' : r.ok ? 'ok' : 'bad', ico = st==='ok' ? '✓' : st==='bad' ? '✗' : '○';
   if(st==='ok') return `<li class="t-ok t-short"><span class="t-ico">✓</span><div class="t-name">${k<2 ? 'Example '+(k+1) : 'Test '+(k+1)}</div></li>`;
   const head = `<div class="t-name">${k<2 ? 'Example '+(k+1) : 'Test '+(k+1)}</div><div class="ex-k">Input</div><pre class="t-setup">${esc(exIn(p,t))}</pre><div class="ex-k">Expected</div><pre class="t-setup">${esc(exOut(p,t))}</pre>`;
@@ -221,7 +240,7 @@ function testItem(p, t, r, k){
   if(r && !r.ok) got = r.error ? `<div class="t-got">${esc(r.error)}</div>` : `<div class="ex-k">Yours</div><pre class="t-setup t-yours">${esc(isOutProb(p) ? (r.got || '(nothing printed)') : r.got)}</pre>`;
   return `<li class="t-${st}"><span class="t-ico">${ico}</span><div>${head}${got}${r && r.help ? `<div class="t-help">${esc(r.help)}</div>` : ''}</div></li>`;
 }
-function renderConsole(){
+export function renderConsole(){
   const p = curProblem(), box = $('#pr-console'), R = pr.results;
   if(!p || !R || !pr.editing){ box.hidden = true; box.innerHTML = ''; return; }
   const all = R.pass===R.total;
@@ -236,7 +255,7 @@ function renderConsole(){
   const hb = box.querySelector('#con-hints'); if(hb) hb.onclick = ()=>{ pr.tab = 'hints'; renderDesc(); };
 }
 
-function setEditing(on){
+export function setEditing(on){
   pr.editing = on;
   const prob = !!curProblem();
   $('#pr-edit').hidden = !on; $('#pr-view').hidden = on;
@@ -250,18 +269,18 @@ function setEditing(on){
     if(prob){ prSetView('solve'); renderConsole(); } else renderSideIdle();
   }
 }
-function renderSideIdle(){
+export function renderSideIdle(){
   $('#pr-dbg').innerHTML = `<div class="meta"><span>Editing</span></div><h2 class="step-title">What is happening</h2><p style="margin:0;color:var(--muted)">Press <b>Step through</b>. This panel will explain every line as it runs: which names changed, which objects were created or changed, and which way each condition went.</p>`;
 }
 /* The program the debugger runs. For a problem: the input of example 1 first, or the student's
    function followed by a call with example 1's arguments. */
-function debugProgram(p, code){
+export function debugProgram(p, code){
   if(!p) return {src: code, pre: 0};
   const t = p.tests[0];
   if(isOutProb(p)){ const pre = (t.before || '').trim(); return pre ? {src: pre + '\n' + code, pre: pre.split('\n').length} : {src: code, pre: 0}; }
   return {src: code.replace(/\s*$/,'\n') + '\n# example\n' + (t.setup ? t.setup.replace(/\s*$/,'\n') : '') + 'print(' + t.call + ')\n', pre: 0};
 }
-async function prStart(runAll, solution){
+export async function prStart(runAll, solution){
   if(pr.busy || lang==='java') return;
   const p = curProblem();
   pr.busy = true; $('#pr-status').textContent = window.Sk ? 'Running…' : 'Loading the Python runner…';
@@ -281,7 +300,7 @@ async function prStart(runAll, solution){
   pr.busy = false;
 }
 /* Why the printed output differs, in plain words. */
-function outputHelp(got, want){
+export function outputHelp(got, want){
   if(!got) return 'Nothing was printed. Use print(...) to show the answer.';
   const g = got.split('\n'), w = want.split('\n');
   if(g.length !== w.length) return `Your program printed ${g.length} line${g.length>1?'s':''}, but ${w.length} ${w.length>1?'are':'is'} expected. Each print(...) makes one line.`;
@@ -291,7 +310,7 @@ function outputHelp(got, want){
   return `Line ${i+1} should be ${w[i]}, but your program printed ${g[i]}.`;
 }
 /* Why a test gave the wrong value, in plain words, when we can tell. */
-function wrongResultHelp(got, expect, code){
+export function wrongResultHelp(got, expect, code){
   const todo = unfinishedFns(code);
   if(todo.length) return `${todo[0]}() still has only pass inside, so it gives back None. Replace pass with your own code.`;
   if(/\bNone\b/.test(got) && !/\bNone\b/.test(expect)) return /\bprint\(/.test(code) && !/\breturn\b/.test(code) ? 'Your function prints the answer but does not return it. Use return so the caller gets the value.' : 'Your function gave back None. Check that every path through it ends with a return line.';
@@ -301,7 +320,7 @@ function wrongResultHelp(got, expect, code){
 }
 /* Judge code against a problem's tests, with no page around it (Practice and the lessons' side editor both use it).
    kind 'run' checks the two examples, 'submit' every test. Returns {idx, items}: the tests checked and one result each. */
-async function prJudge(p, code, kind){
+export async function prJudge(p, code, kind){
   code = code.replace(/\s*$/,'\n');
   const idx = p.tests.map((_,i)=>i).filter(i=> kind==='submit' || i<2);
   const items = [];
@@ -323,7 +342,7 @@ async function prJudge(p, code, kind){
   return {idx, items};
 }
 /* Run: the examples only. Submit: every test; all passing marks the problem solved. */
-async function prRunTests(kind){
+export async function prRunTests(kind){
   const p = curProblem(); if(!p || pr.busy) return;
   kind = kind || 'submit';
   pr.busy = true; const btns = [$('#pr-test'), $('#pr-submit')]; btns.forEach(b=> b.disabled = true);
@@ -335,14 +354,14 @@ async function prRunTests(kind){
   const pass = items.filter(x=>x.ok).length;
   pr.results = {kind, idx, items, pass, total: idx.length};
   const wasSolved = isSolved(p.id);
-  if(kind==='submit' && pass===p.tests.length && items.length===p.tests.length){ store.set(solvedKey(p.id), '1'); if(pr.interview && pr.interview.id===p.id && typeof ivEnd==='function') ivEnd(true); if(!wasSolved){ toast('Solved: ' + p.title); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); } }
+  if(kind==='submit' && pass===p.tests.length && items.length===p.tests.length){ store.set(solvedKey(p.id), '1'); if(pr.interview && pr.interview.id===p.id && typeof lrMaybe('drills').ivEnd==='function') lrMod('drills').ivEnd(true); if(!wasSolved){ toast('Solved: ' + p.title); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); } }
   if($('#pr-status').textContent.startsWith(window.Sk ? (kind==='run' ? 'Running' : 'Checking') : 'Loading')) $('#pr-status').textContent = '';
   btns.forEach(b=> b.disabled = false); pr.busy = false;
   renderConsole(); renderDesc();
 }
-function gutter(){ const n = $('#pr-code').value.split('\n').length; $('#pr-gutter').textContent = Array.from({length:n},(_,i)=>i+1).join('\n'); }
-function renderPractice(){ const r = practiceDraw(); lrEmit('render:practice'); return r; }
-function practiceDraw(){
+export function gutter(){ const n = $('#pr-code').value.split('\n').length; $('#pr-gutter').textContent = Array.from({length:n},(_,i)=>i+1).join('\n'); }
+export function renderPractice(){ const r = practiceDraw(); lrEmit('render:practice'); return r; }
+export function practiceDraw(){
   const java = lang==='java';
   if(!pr.view) pr.view = 'hub';
   if(pr.view==='hub'){ prSetView('list'); pr.view = document.body.dataset.prview = 'hub'; renderPracticeHub(); return; }
@@ -375,6 +394,6 @@ $('#pr-submit').onclick = ()=>prRunTests('submit');
 $('#pr-edit-btn').onclick = ()=>{ setEditing(true); $('#pr-code').focus(); };
 $('#pr-solback').onclick = ()=>{ setEditing(true); $('#pr-code').focus(); };
 $('#pr-reset').onclick = ()=>{ const p = curProblem(); if(!p) return; pr.code.py = p.starter; store.set(draftKey(p.id), p.starter); pr.results = null; renderPractice(); };
-function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
+export function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
 
 

@@ -3,10 +3,14 @@
    typical figures, never random. Prices are AWS us-east-1 list prices, checked 2026-12-08. */
 
 /* minute-by-minute autoscaling: demand in "servers' worth" of work for 60 minutes */
-function asDemand(p){
+import { LABS, labMs, labSeg } from './15-labs.js';
+import { labBars, labBig, labTiles } from './15a-labs-web.js';
+import { labNote, labPct } from './15f-labs-found.js';
+import { labMin } from './15k-labs-rel.js';
+export function asDemand(p){
   return Array.from({length:60}, (_, t)=> p==='spike' ? (t >= 20 && t < 35 ? 20 : 4) : Math.round(4 + 8*Math.sin(Math.PI*t/59)));
 }
-function asRun(p, policy, boot){
+export function asRun(p, policy, boot){
   const d = asDemand(p), peak = Math.max(...d), cap = [], target = .6;
   let have = policy==='peak' ? Math.ceil(peak/target) : policy==='avg' ? Math.ceil(d.reduce((a, b)=>a + b, 0)/60) : Math.ceil(d[0]/target);
   const pending = [];            /* [minute ready, count] */

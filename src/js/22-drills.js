@@ -6,8 +6,17 @@
    prints what the reference prints, and a filled blank passes when the program then prints the same.
    Capacity and bottleneck drills are generated from numbers and checked with the same arithmetic and RigModel
    that the System Design pages use. */
+import { $, esc, store } from './00-core.js';
+import { PAGES, mode, setMode } from './00d-modes.js';
+import { hl, toast } from './00e-ui.js';
+import { pr, runPy } from './04-tracer.js';
+import { ALL_PROBLEMS, curProblem, openProblem, renderPractice } from './07-practice.js';
+import { isSolved } from './07d-meta.js';
+import { Auth } from './10-auth.js';
+import { routeSync } from './16-router.js';
+import { RIG_KINDS, RigModel, rigFmt, rigRand } from './17-rig.js';
 
-const DRILL_TYPES = {
+export const DRILL_TYPES = {
   predict:   {name:'Predict the output', short:'Predict'},
   bug:       {name:'Find the bug', short:'Debug'},
   arrange:   {name:'Arrange the code', short:'Arrange'},
@@ -17,7 +26,7 @@ const DRILL_TYPES = {
   capacity:  {name:'Estimate the capacity', short:'Estimate'},
   bottleneck:{name:'Find the bottleneck', short:'Bottleneck'},
 };
-const DRILLS = [
+export const DRILLS = [
   /* ---- predict the output: the answer is what the code prints when it runs ---- */
   {id:'p-default-list', type:'predict', topic:'Functions', code:`def add(item, bag=[]):
     bag.append(item)
@@ -230,23 +239,23 @@ print(people[0][0])`, answer:'1', why:'Each person is a (name, age) pair, so the
       return {spec, M, ans:us[0][0], rps, napp, hit, reps, lb}; }
     return null; }},
 ];
-const DRILL_BY_ID = {}; DRILLS.forEach(d=> DRILL_BY_ID[d.id] = d);
-const DRILL_PARTS = {lb:'Load balancer', app:'App servers', cache:'Redis cache', db:'Postgres'};
+export const DRILL_BY_ID = {}; DRILLS.forEach(d=> DRILL_BY_ID[d.id] = d);
+export const DRILL_PARTS = {lb:'Load balancer', app:'App servers', cache:'Redis cache', db:'Postgres'};
 
 /* ---------- modes ---------- */
-const DAY = ()=>{ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const drKey = id => 'lr.drill.' + id;
-const drSaved = id => { try{ return JSON.parse(store.get(drKey(id)) || 'null'); }catch(e){ return null; } };
-function drDue(id, now=Date.now()){
+export const DAY = ()=>{ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+export const drKey = id => 'lr.drill.' + id;
+export const drSaved = id => { try{ return JSON.parse(store.get(drKey(id)) || 'null'); }catch(e){ return null; } };
+export function drDue(id, now=Date.now()){
   const s = drSaved(id); if(!s) return false;
   if(!s.ok) return true;
   return now - s.at > 3*86400e3 * Math.pow(2, Math.min(3, (s.streak || 1) - 1));
 }
-function drShuffle(a, r=Math.random){ a = [...a]; for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(r()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-function drSeed(str){ let h = 2166136261; for(const c of str){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-const isCode = d => ['predict','bug','arrange','complete'].includes(d.type);
-const isSys = d => ['arch','capacity','bottleneck'].includes(d.type) || d.topic==='System design';
-const DRILL_MODES = {
+export function drShuffle(a, r=Math.random){ a = [...a]; for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(r()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+export function drSeed(str){ let h = 2166136261; for(const c of str){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+export const isCode = d => ['predict','bug','arrange','complete'].includes(d.type);
+export const isSys = d => ['arch','capacity','bottleneck'].includes(d.type) || d.topic==='System design';
+export const DRILL_MODES = {
   daily:   {name:'Daily challenge', line:'Three drills, the same for everyone today: code, a bug and a system.', est:'about 6 min',
             pick(){ const r = rigRand(drSeed(DAY())); return [drShuffle(DRILLS.filter(d=> d.type==='predict' || d.type==='complete'), r)[0], drShuffle(DRILLS.filter(d=> d.type==='bug' || d.type==='arrange'), r)[0], drShuffle(DRILLS.filter(isSys), r)[0]].map(d=> d.id); }},
   sprint:  {name:'Quick sprint', line:'Five mixed drills against the clock. The clock is for you; nothing is lost for being slow.', est:'about 8 min',
@@ -262,10 +271,10 @@ const DRILL_MODES = {
 };
 
 /* ---------- running Python for checks ---------- */
-const drOutCache = {};
-async function drRun(code){ const r = await runPy(code); return r.error ? {out:(r.out || ''), error:(r.errorType || 'Error') + ': ' + r.error.replace(/^\w+: /, '')} : {out:r.out}; }
-const drNorm = t => String(t || '').replace(/\s+$/g, '').split('\n').map(l=> l.replace(/\s+$/, '')).join('\n');
-async function drTruth(d){
+export const drOutCache = {};
+export async function drRun(code){ const r = await runPy(code); return r.error ? {out:(r.out || ''), error:(r.errorType || 'Error') + ': ' + r.error.replace(/^\w+: /, '')} : {out:r.out}; }
+export const drNorm = t => String(t || '').replace(/\s+$/g, '').split('\n').map(l=> l.replace(/\s+$/, '')).join('\n');
+export async function drTruth(d){
   if(drOutCache[d.id]) return drOutCache[d.id];
   let ref;
   if(d.type==='predict' || d.type==='arrange') ref = d.code;
@@ -274,11 +283,11 @@ async function drTruth(d){
   const r = await drRun(ref);
   return drOutCache[d.id] = r.error ? r.error : drNorm(r.out);
 }
-function drFixed(d){ return d.code.split('\n').map((t, i)=> d.fix[i + 1]!=null ? d.fix[i + 1] : t).join('\n'); }
+export function drFixed(d){ return d.code.split('\n').map((t, i)=> d.fix[i + 1]!=null ? d.fix[i + 1] : t).join('\n'); }
 
 /* ---------- the page ---------- */
-const dr = { view:'hub', mode:null, queue:[], i:0, results:[], t0:0, clock:0, cur:null };
-function drRecord(id, ok){
+export const dr = { view:'hub', mode:null, queue:[], i:0, results:[], t0:0, clock:0, cur:null };
+export function drRecord(id, ok){
   const s = drSaved(id) || {n:0, streak:0};
   s.n++; s.ok = ok; s.at = Date.now(); s.streak = ok ? (s.streak || 0) + 1 : 0;
   store.set(drKey(id), JSON.stringify(s));
@@ -286,13 +295,13 @@ function drRecord(id, ok){
   log.push([DAY(), id, ok ? 1 : 0]); store.set(hk, JSON.stringify(log.slice(-400)));
   if(typeof Auth!=='undefined' && Auth.save) Auth.save();
 }
-function drStats(){
+export function drStats(){
   let log = []; try{ log = JSON.parse(store.get('lr.drill.log') || '[]'); }catch(e){}
   const today = log.filter(x=> x[0]===DAY()), days = [...new Set(log.map(x=> x[0]))];
   return {total:log.length, right:log.filter(x=> x[2]).length, today:today.length, days:days.length, due:DRILLS.filter(d=> drDue(d.id)).length, daily: store.get('lr.daily.' + DAY())};
 }
-function drStop(){ clearInterval(dr.clock); }
-function renderDrills(){
+export function drStop(){ clearInterval(dr.clock); }
+export function renderDrills(){
   const box = $('#drills'); if(!box) return;
   if(dr.view==='run' && dr.queue.length) return drRenderRun();
   if(dr.view==='done') return drRenderDone();
@@ -319,20 +328,20 @@ function renderDrills(){
   box.querySelectorAll('[data-one]').forEach(b=> b.onclick = ()=> drStart(null, [b.dataset.one]));
   $('#dr-interview').onclick = ()=> interviewStart();
 }
-function drTitle(d){
+export function drTitle(d){
   if(d.goal) return d.goal.split(/(?<=\.)\s/)[0].replace(/\.$/, '');
   if(d.type==='predict') return d.code.split('\n').find(l=> l.trim() && !l.startsWith('def ') && !l.startsWith('class ')) || d.id;
   return d.id;
 }
-function drStart(m, ids){
+export function drStart(m, ids){
   const q = ids || DRILL_MODES[m].pick();
   if(!q.length){ toast('Nothing is due for revision yet. Try a sprint.'); return; }
   Object.assign(dr, {view:'run', mode:m, queue:q, i:0, results:[], t0:Date.now(), cur:null});
   if(mode!=='drills') setMode('drills'); else { renderDrills(); routeSync(); }
   scrollTo(0, 0);
 }
-function drElapsed(){ const s = Math.floor((Date.now() - dr.t0)/1000); return Math.floor(s/60) + ':' + String(s % 60).padStart(2, '0'); }
-function drRenderRun(){
+export function drElapsed(){ const s = Math.floor((Date.now() - dr.t0)/1000); return Math.floor(s/60) + ':' + String(s % 60).padStart(2, '0'); }
+export function drRenderRun(){
   const box = $('#drills'), d = DRILL_BY_ID[dr.queue[dr.i]], T = DRILL_TYPES[d.type];
   if(!dr.cur || dr.cur.id!==d.id) dr.cur = drInstance(d);
   const C = dr.cur;
@@ -350,7 +359,7 @@ function drRenderRun(){
   drStop(); if(dr.mode==='sprint') dr.clock = setInterval(()=>{ const c = $('#dr-clock'); if(c) c.textContent = drElapsed(); else drStop(); }, 1000);
   DR_VIEW[d.type](d, C);
 }
-function drInstance(d){
+export function drInstance(d){
   const C = {id:d.id, done:false, ok:null};
   if(d.gen){ let g = null; const seed = (Date.now() ^ (Math.random()*1e9)) >>> 0; for(let k = 0; !g && k < 5; k++) g = d.gen(rigRand(seed + k)); C.g = g; }
   if(d.type==='predict') C.opts = drShuffle([...d.wrong, null]);
@@ -360,9 +369,9 @@ function drInstance(d){
   if(d.type==='bottleneck') C.opts = ['lb','app','cache','db'];
   return C;
 }
-const drCodeHtml = (code, cls='', from=1)=> `<pre class="code dr-code ${cls}">` + code.split('\n').map((t, k)=> `<div class="ln"><span class="n">${k + from}</span><span>${hl(t) || ' '}</span></div>`).join('') + `</pre>`;
-const drOut = (label, out, cls='')=> `<div class="dr-outbox ${cls}"><span>${esc(label)}</span><pre>${esc(out==='' ? '(nothing printed)' : out)}</pre></div>`;
-function drFinish(ok, html, head){
+export const drCodeHtml = (code, cls='', from=1)=> `<pre class="code dr-code ${cls}">` + code.split('\n').map((t, k)=> `<div class="ln"><span class="n">${k + from}</span><span>${hl(t) || ' '}</span></div>`).join('') + `</pre>`;
+export const drOut = (label, out, cls='')=> `<div class="dr-outbox ${cls}"><span>${esc(label)}</span><pre>${esc(out==='' ? '(nothing printed)' : out)}</pre></div>`;
+export function drFinish(ok, html, head){
   const d = DRILL_BY_ID[dr.queue[dr.i]], C = dr.cur;
   if(C.done) return; C.done = true; C.ok = ok;
   dr.results.push({id:d.id, ok}); drRecord(d.id, ok);
@@ -372,9 +381,9 @@ function drFinish(ok, html, head){
   $('#dr-next').onclick = ()=>{ if(last){ dr.view = 'done'; drStop(); renderDrills(); } else { dr.i++; dr.cur = null; renderDrills(); } scrollTo(0, 0); };
   $('#dr-next').focus({preventScroll:true});
 }
-function drBusy(msg){ $('#dr-act').innerHTML = `<p class="dr-wait">${esc(msg)}</p>`; }
+export function drBusy(msg){ $('#dr-act').innerHTML = `<p class="dr-wait">${esc(msg)}</p>`; }
 
-const DR_VIEW = {
+export const DR_VIEW = {
   async predict(d, C){
     $('#dr-body').innerHTML = `<h2 class="dr-q" id="dr-q">What does this print?</h2>${drCodeHtml(d.code)}<div class="dr-opts" role="radiogroup" aria-label="Answers" id="dr-opts"><p class="dr-wait">Running the code to get the real answer…</p></div>`;
     let truth; try{ truth = await drTruth(d); }catch(e){ $('#dr-opts').innerHTML = `<p class="dr-wait">Python could not load, so this drill cannot be checked right now. Check your connection and try again.</p>`; return; }
@@ -512,7 +521,7 @@ const DR_VIEW = {
     });
   },
 };
-function drRenderDone(){
+export function drRenderDone(){
   const box = $('#drills'), R = dr.results, n = R.filter(x=> x.ok).length;
   if(dr.mode==='daily') store.set('lr.daily.' + DAY(), `${n} of ${R.length}`);
   box.innerHTML = `<div class="dr-in dr-done"><p class="al-eye">${dr.mode ? esc(DRILL_MODES[dr.mode].name) : 'Drill'}</p><h1>${n} of ${R.length} right${dr.mode==='sprint' ? ` in ${drElapsed()}` : ''}.</h1>
@@ -524,8 +533,8 @@ function drRenderDone(){
 }
 
 /* ---------- interview mode: a timed problem with hints locked until halfway ---------- */
-const IV_MIN = 30;
-function interviewStart(){
+export const IV_MIN = 30;
+export function interviewStart(){
   const pool = ALL_PROBLEMS.filter(p=> (p.level==='Medium' || p.level==='Hard') && !isSolved(p.id));
   const list = pool.length ? pool : ALL_PROBLEMS.filter(p=> p.level!=='Easy');
   const p = list[Math.floor(Math.random()*list.length)];
@@ -533,9 +542,9 @@ function interviewStart(){
   openProblem(p.id);
   toast(`Interview mode: ${IV_MIN} minutes. Hints unlock at the halfway mark.`);
 }
-function drTimeLeft(){ const I = pr.interview; return I ? I.mins*60 - Math.floor((Date.now() - I.t0)/1000) : 0; }
-function ivLocked(){ const I = pr.interview, p = curProblem(); return !!(I && p && p.id===I.id && drTimeLeft() > I.mins*30); }
-function ivEnd(solved){
+export function drTimeLeft(){ const I = pr.interview; return I ? I.mins*60 - Math.floor((Date.now() - I.t0)/1000) : 0; }
+export function ivLocked(){ const I = pr.interview, p = curProblem(); return !!(I && p && p.id===I.id && drTimeLeft() > I.mins*30); }
+export function ivEnd(solved){
   const I = pr.interview; if(!I) return;
   const used = Math.min(I.mins*60, Math.floor((Date.now() - I.t0)/1000));
   let log = []; try{ log = JSON.parse(store.get('lr.drill.interviews') || '[]'); }catch(e){}
@@ -544,8 +553,8 @@ function ivEnd(solved){
   toast(solved ? `Solved in ${Math.floor(used/60)}:${String(used % 60).padStart(2, '0')}.` : 'Interview ended. Hints and the solution are open now.');
   if(mode==='practice') renderPractice();
 }
-let ivTimer = 0;
-function ivPaint(){
+export let ivTimer = 0;
+export function ivPaint(){
   const I = pr.interview, p = curProblem(), nav = document.querySelector('#pr-desc .desc-nav');
   clearInterval(ivTimer);
   if(!I || !p || p.id!==I.id || !nav) return;

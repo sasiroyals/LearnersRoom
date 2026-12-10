@@ -4,9 +4,19 @@
    text for the tokenizer, a search query, a tool call, an MCP request, an agent's plan, a JSON Schema, a guardrail
    pattern or a number, and the judge (60-llm-c-judge.js) runs it through the module's own engines and lists every
    rule it checked. Progress stays in this browser (lr.llm.prob) and travels with the account like other progress. */
-const lmp = { lvl:'all', kind:'all', only:false, id:null, res:null, hints:0, show:false };
-const LMP_LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
-const LMP_KIND = {
+import { $, esc, store } from './00-core.js';
+import { mode, setMode } from './00d-modes.js';
+import { Auth } from './10-auth.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON } from './20k-kit.js';
+import { LM, LM_BOS, LM_V } from './60-llm-0-engine.js';
+import { LM_ENGINES, lmChip, lmOdds, lmTone } from './60-llm-1-kit.js';
+import { RAG } from './60-llm-8-rag.js';
+import { lmpJudge } from './60-llm-c-judge.js';
+import { LM_LES, LM_TAB_HOOK, lmOpen, lmS, renderLlm } from './61-llm-page.js';
+export const lmp = { lvl:'all', kind:'all', only:false, id:null, res:null, hints:0, show:false };
+export const LMP_LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
+export const LMP_KIND = {
   prompt:{t:'Prompt', eng:'model', ed:'Your prompt for the teaching model', how:'Your prompt runs through the teaching model, which gives odds for the next word.'},
   sample:{t:'Sampling', eng:'model', ed:'Your sampling settings as JSON', how:'The teaching model gives odds for the next word; your settings reshape and filter them.'},
   tokens:{t:'Tokens', eng:'bpe', ed:'Your text', how:'Your text is cut into tokens by the module\'s BPE tokenizer.'},
@@ -19,14 +29,14 @@ const LMP_KIND = {
   number:{t:'Numbers', eng:'serve', ed:'Your answer (a number)', how:'Your number is compared with what the module\'s engines compute.'},
 };
 (LM.problems || []).forEach((p, i)=> p.n = i + 1);
-const lmpById = id => (LM.problems || []).find(p=> p.id===id);
-function lmpState(){ try{ return JSON.parse(store.get('lr.llm.prob') || '{}') || {}; }catch(e){ return {}; } }
-function lmpSave(id, patch){ const s = lmpState(); s[id] = Object.assign(s[id] || {}, patch); store.set('lr.llm.prob', JSON.stringify(s)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
-const lmpEdKey = p => 'lr.llm.prob.ed.' + p.id;
-const lmpEngine = p => p.kind==='number' && p.calc==='weights-tiny' ? 'model' : LMP_KIND[p.kind].eng;
+export const lmpById = id => (LM.problems || []).find(p=> p.id===id);
+export function lmpState(){ try{ return JSON.parse(store.get('lr.llm.prob') || '{}') || {}; }catch(e){ return {}; } }
+export function lmpSave(id, patch){ const s = lmpState(); s[id] = Object.assign(s[id] || {}, patch); store.set('lr.llm.prob', JSON.stringify(s)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
+export const lmpEdKey = p => 'lr.llm.prob.ed.' + p.id;
+export const lmpEngine = p => p.kind==='number' && p.calc==='weights-tiny' ? 'model' : LMP_KIND[p.kind].eng;
 
 /* the rules an exercise checks, said up front */
-function lmpRules(p){
+export function lmpRules(p){
   const r = [], q = w => `"${w}"`;
   if(p.kind==='prompt'){
     if(p.want) r.push(`${q(p.want)} must be ${p.rank > 1 ? `in the top ${p.rank} next words` : 'the most likely next word'}${p.min_p ? `, with at least ${Math.round(p.min_p*100)}%` : ''}`);
@@ -51,7 +61,7 @@ function lmpRules(p){
 }
 
 /* ---------- the list ---------- */
-function lmPracticeRender(host){
+export function lmPracticeRender(host){
   if(!host) return;
   if(lmp.id && lmpById(lmp.id)) return lmpRenderOne(host, lmpById(lmp.id));
   const P = LM.problems || [], st = lmpState(), solved = P.filter(p=> st[p.id] && st[p.id].solved).length;
@@ -71,7 +81,7 @@ function lmPracticeRender(host){
   $('#lmp-only').onchange = e=>{ lmp.only = e.target.checked; lmPracticeRender(host); };
   host.querySelectorAll('[data-lmp]').forEach(b=> b.onclick = ()=> lmOpenProblem(b.dataset.lmp));
 }
-function lmOpenProblem(id){
+export function lmOpenProblem(id){
   if(!lmpById(id)) return;
   lmp.id = id; lmp.res = null; lmp.hints = 0; lmp.show = false;
   lmS.id = null; lmS.tab = 'practice';
@@ -80,7 +90,7 @@ function lmOpenProblem(id){
 }
 
 /* ---------- one exercise ---------- */
-function lmpRenderOne(host, p){
+export function lmpRenderOne(host, p){
   const P = LM.problems, i = P.indexOf(p), prev = P[i - 1], next = P[i + 1], st = lmpState()[p.id] || {}, K = LMP_KIND[p.kind], E = LM_ENGINES[lmpEngine(p)];
   const lessons = (p.lessons || []).filter(id=> LM_LES[id]), rows = p.kind==='plan' || p.kind==='schema' || p.kind==='mcp' || p.kind==='call' ? 7 : 3;
   host.innerHTML = `<div class="lmp-one">
@@ -121,20 +131,20 @@ function lmpRenderOne(host, p){
   const sh = $('#lmp-show'); if(sh) sh.onclick = ()=>{ lmp.show = true; lmpSave(p.id, {peeked:true}); lmpRenderOne(host, p); };
   lmpDraw(p);
 }
-function lmpCheck(p){
+export function lmpCheck(p){
   const r = lmpJudge(p, $('#lmp-ed').value), was = (lmpState()[p.id] || {}).solved;
   lmp.res = r; lmpSave(p.id, r.ok ? {tried:true, solved:true, at:Date.now()} : {tried:true});
   if(r.ok && !was && !lmp.show){ lmpRenderOne($('#lm-root'), p); return; }
   lmpDraw(p);
 }
 /* the picture of what happened, drawn with the lessons' own pieces */
-function lmpVis(v){
+export function lmpVis(v){
   if(v.odds) return `<div class="lmp-vis">${v.words ? `<div class="lmp-toks">${v.words.map((w, i)=> lmChip(w === LM_BOS ? 'start' : w, {tone:lmTone(i)})).join('')}</div>` : ''}${lmOdds(v.odds, {mark:v.mark, cut:v.cut, max:1, k:'lmp'})}</div>`;
   if(v.toks) return `<div class="lmp-vis"><div class="lmp-toks">${v.toks.map((t, i)=> lmChip(t.replace(/ /g, '·'), {tone:lmTone(i)})).join('')}</div></div>`;
   if(v.docs) return `<ol class="lmp-docs">${v.docs.map(d=> `<li class="${d.id===v.target ? 'hi' : ''}">${esc(d.title)}</li>`).join('')}</ol>`;
   return '';
 }
-function lmpDraw(p){
+export function lmpDraw(p){
   const out = $('#lmp-out'), r = lmp.res; if(!out) return;
   if(!r){ out.innerHTML = `<p class="np-empty">Check runs your answer and shows every rule it passed or missed.</p>`; return; }
   out.innerHTML = `<div class="nqp-v ${r.ok ? 'ok' : 'bad'}"><b>${r.ok ? 'Solved.' : 'Not yet.'}</b> ${r.err ? esc(r.err) : r.ok ? esc(p.explain) : 'Some rules are not met yet.'}

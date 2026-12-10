@@ -3,15 +3,19 @@
    them against SciPy, NumPy and finite differences. */
 
 /* a small picture drawn on a 12 × 12 grid: a house with a door and a window (1 = ink) */
-const ML_HOUSE = (()=>{ const g = Array.from({length:12}, ()=> new Array(12).fill(0));
+import { ML } from './52-ml-0-engine.js';
+import { ML_SIMS, mlE, mlNum, mlPctS, mlPlot, mlStage } from './52-ml-1-kit.js';
+import { mlLegend } from './52-ml-3-how.js';
+import { mlNNMemo } from './52-ml-8a-nets.js';
+export const ML_HOUSE = (()=>{ const g = Array.from({length:12}, ()=> new Array(12).fill(0));
   for(let i = 0; i < 5; i++) for(let j = 5 - i; j <= 6 + i; j++) g[1 + i][j] = 1;
   for(let i = 6; i < 11; i++) for(let j = 2; j < 10; j++) g[i][j] = 1;
   for(let i = 8; i < 11; i++) for(let j = 4; j < 6; j++) g[i][j] = 0;
   for(let i = 7; i < 9; i++) for(let j = 7; j < 9; j++) g[i][j] = 0;
   return g; })();
-const ML_KERNELS = {vertical:[[1, 0, -1], [1, 0, -1], [1, 0, -1]], horizontal:[[1, 1, 1], [0, 0, 0], [-1, -1, -1]], blur:[[1, 1, 1], [1, 1, 1], [1, 1, 1]].map(r=> r.map(v=> +(v/9).toFixed(4))), sharpen:[[0, -1, 0], [-1, 5, -1], [0, -1, 0]]};
+export const ML_KERNELS = {vertical:[[1, 0, -1], [1, 0, -1], [1, 0, -1]], horizontal:[[1, 1, 1], [0, 0, 0], [-1, -1, -1]], blur:[[1, 1, 1], [1, 1, 1], [1, 1, 1]].map(r=> r.map(v=> +(v/9).toFixed(4))), sharpen:[[0, -1, 0], [-1, 5, -1], [0, -1, 0]]};
 /* a grid of numbers as coloured squares; lit = [i, j, h, w] outlines a window */
-function mlGrid(G, o={}){ const cs = o.cs || 20, H = G.length, W = G[0].length, lo = o.lo!=null ? o.lo : Math.min(...G.flat()), hi = o.hi!=null ? o.hi : Math.max(...G.flat()), k = o.k || 'g';
+export function mlGrid(G, o={}){ const cs = o.cs || 20, H = G.length, W = G[0].length, lo = o.lo!=null ? o.lo : Math.min(...G.flat()), hi = o.hi!=null ? o.hi : Math.max(...G.flat()), k = o.k || 'g';
   const top = o.title ? 22 : 0;
   let s = `<svg class="ml-svg ml-gridsvg" width="${Math.max(W*cs + 2, o.title ? 7.5*o.title.length : 0)}" viewBox="0 ${-top} ${Math.max(W*cs + 2, o.title ? 7.5*o.title.length : 0)} ${H*cs + 2 + top}" role="img" aria-label="${mlE(o.label || o.title || 'A grid of numbers')}">`
     + (o.title ? `<text class="ml-tick" x="1" y="-8">${mlE(o.title)}</text>` : '');
@@ -52,12 +56,12 @@ ML_SIMS['convolution'] = {
 };
 
 /* ---------- 11. A tiny CNN learns its own filters ---------- */
-function mlBars(n, seed){ const r = ML.rng(seed), imgs = [], ys = [];
+export function mlBars(n, seed){ const r = ML.rng(seed), imgs = [], ys = [];
   for(let s = 0; s < n; s++){ const vert = s % 2, g = Array.from({length:6}, ()=> Array.from({length:6}, ()=> +(.25*r()).toFixed(3))), at = 1 + Math.floor(r()*4), len = 3 + Math.floor(r()*2), st = Math.floor(r()*(7 - len));
     for(let k = st; k < st + len; k++){ if(vert) g[k][at] = +(.8 + .2*r()).toFixed(3); else g[at][k] = +(.8 + .2*r()).toFixed(3); }
     imgs.push(g); ys.push(vert); }
   return {imgs, ys}; }
-const ML_BARS = mlBars(40, 3), ML_BARS_T = mlBars(120, 4);
+export const ML_BARS = mlBars(40, 3), ML_BARS_T = mlBars(120, 4);
 ML_SIMS['convolutional-networks'] = {
   title:'Filters that learn what to look for', engine:'train',
   controls:[{k:'K', type:'seg', label:'Filters', opts:[['1', '1'], ['2', '2'], ['4', '4']], def:'2'}],
@@ -85,22 +89,22 @@ ML_SIMS['convolutional-networks'] = {
 };
 
 /* ---------- 12 and 13. Recurrent networks and LSTMs: remember the first number ---------- */
-function mlSeqs(n, L, seed){ const r = ML.rng(seed), seqs = [], ys = [];
+export function mlSeqs(n, L, seed){ const r = ML.rng(seed), seqs = [], ys = [];
   for(let s = 0; s < n; s++){ const y = s % 2, xs = [[y ? 1 : -1]]; for(let t = 1; t < L; t++) xs.push([+(r()*2 - 1).toFixed(3)]); seqs.push(xs); ys.push(y); }
   return {seqs, ys}; }
-const mlSeqAcc = (P, S)=> ML.mean(S.seqs.map((xs, i)=> +((ML.rnnRun(P, xs).p >= .5)===(S.ys[i]===1))));
-const ML_SEQ_STARTS = [1, 2, 3, 4, 5, 6];
-const mlSeqInit = (kind, seed)=> ML.rnnInit(1, 4, seed, kind, 3);   /* LSTM forget gates start open (bias 3) */
+export const mlSeqAcc = (P, S)=> ML.mean(S.seqs.map((xs, i)=> +((ML.rnnRun(P, xs).p >= .5)===(S.ys[i]===1))));
+export const ML_SEQ_STARTS = [1, 2, 3, 4, 5, 6];
+export const mlSeqInit = (kind, seed)=> ML.rnnInit(1, 4, seed, kind, 3);   /* LSTM forget gates start open (bias 3) */
 /* six networks from six random starts, each trained on the same 20 sequences (Adam, lr 0.1, 60 passes) and tested on 100 new ones */
-function mlSeqRun(kind, L){ return mlNNMemo(`seq${kind}${L}`, ()=>{ const S = mlSeqs(20, L, 7), T = mlSeqs(100, L, 8);
+export function mlSeqRun(kind, L){ return mlNNMemo(`seq${kind}${L}`, ()=>{ const S = mlSeqs(20, L, 7), T = mlSeqs(100, L, 8);
   const runs = ML_SEQ_STARTS.map(seed=>{ const R = ML.rnnTrain(mlSeqInit(kind, seed), S.seqs, S.ys, 60, .1); return {P:R.P, te:mlSeqAcc(R.P, T)}; });
   const ok = runs.filter(r=> r.te >= .9).length; return {S, T, runs, ok, show:runs[0]}; }); }
 /* average size (log10) of the learning signal |dL/dh_t| at each step, over the six untrained starts and 10 sequences */
-function mlSeqSignal(kind, L){ return mlNNMemo(`sig${kind}${L}`, ()=>{ const S = mlSeqs(10, L, 9), lg = new Array(L).fill(0); let c = 0;
+export function mlSeqSignal(kind, L){ return mlNNMemo(`sig${kind}${L}`, ()=>{ const S = mlSeqs(10, L, 9), lg = new Array(L).fill(0); let c = 0;
   ML_SEQ_STARTS.forEach(seed=>{ const P = mlSeqInit(kind, seed); S.seqs.forEach((xs, i)=>{ ML.rnnGrad(P, xs, S.ys[i]).norms.forEach((v, t)=> lg[t] += Math.log10(v)); c++; }); });
   return lg.map(v=> Math.pow(10, v/c)); }); }
-function mlSeqView(P, xs){ const R = ML.rnnRun(P, xs); return {xs:xs.map(x=> x[0]), H:R.steps.map(s=> s.h), F:P.kind==='lstm' ? R.steps.map(s=> s.fg) : null, C:P.kind==='lstm' ? R.steps.map(s=> s.c) : null, p:R.p}; }
-function mlSeqDraw(v){
+export function mlSeqView(P, xs){ const R = ML.rnnRun(P, xs); return {xs:xs.map(x=> x[0]), H:R.steps.map(s=> s.h), F:P.kind==='lstm' ? R.steps.map(s=> s.fg) : null, C:P.kind==='lstm' ? R.steps.map(s=> s.c) : null, p:R.p}; }
+export function mlSeqDraw(v){
   const L = v.xs.length, cw = Math.min(30, 560/L), W = 90 + L*cw, rows = [['input', [v.xs]], ['hidden state', v.H[0].map((_, j)=> v.H.map(h=> h[j]))]].concat(v.C ? [['memory cell', v.C[0].map((_, j)=> v.C.map(c=> c[j]))], ['forget gate', v.F[0].map((_, j)=> v.F.map(f=> f[j]))]] : []);
   let y = 6, s = '';
   rows.forEach(([name, M])=>{ s += `<text class="ml-tick" x="84" y="${y + 14}" text-anchor="end">${name}</text>`; M.forEach((row, i)=>{ row.forEach((val, t)=>{ const show = t < v.upto; s += `<rect class="ml-px${val < 0 ? ' neg' : ''}${show ? '' : ' none'}" x="${90 + t*cw}" y="${y + i*14}" width="${cw - 1.5}" height="12" style="--t:${Math.min(1, Math.abs(val)).toFixed(3)}"/>`; }); }); y += M.length*14 + 12; });
@@ -113,8 +117,8 @@ function mlSeqDraw(v){
     q += `<text class="ml-tick" x="${Q.X(1)}" y="${Q.b + 16}" text-anchor="middle">1</text><text class="ml-tick" x="${Q.X(L)}" y="${Q.b + 16}" text-anchor="middle">${L}</text>`; panels.push([Q.svg(q, 'Learning signal reaching each step') + (v.norms2 ? mlLegend([['c', 'LSTM'], ['d', 'plain RNN']]) : ''), 1]); }
   return mlStage(panels, 'col') + mlLegend([['px', 'positive value'], ['px neg', 'negative value']]);
 }
-const mlTimes = r=> r >= 100 ? Math.round(r).toLocaleString('en-US') : mlNum(r, r >= 10 ? 0 : 1);
-const mlStartList = X=> X.runs.map((r, i)=> `start ${i + 1}: ${mlPctS(r.te, 0)}`);
+export const mlTimes = r=> r >= 100 ? Math.round(r).toLocaleString('en-US') : mlNum(r, r >= 10 ? 0 : 1);
+export const mlStartList = X=> X.runs.map((r, i)=> `start ${i + 1}: ${mlPctS(r.te, 0)}`);
 ML_SIMS['recurrent-networks'] = {
   title:'A loop that carries memory', engine:'train',
   controls:[{k:'L', type:'seg', label:'Sequence length', opts:[['5', '5'], ['10', '10'], ['20', '20']], def:'20'}],
@@ -157,11 +161,11 @@ ML_SIMS['lstm'] = {
 
 /* ---------- 14. Attention: a soft lookup ---------- */
 /* hand-made vectors (not learned). Key = what a word offers: [is a living thing, is a place or object]. Query = what a word is looking for. Values = keys here. */
-const ML_WORDS = ['the', 'cat', 'sat', 'on', 'the', 'mat', 'because', 'it', 'was', 'tired'];
-const ML_WKEY = {the:[.1, .1], cat:[1.6, .2], sat:[.3, .3], on:[.1, .4], mat:[.2, 1.6], because:[.1, .1], it:[.5, .5], was:[.1, .1], tired:[.6, 0]};
+export const ML_WORDS = ['the', 'cat', 'sat', 'on', 'the', 'mat', 'because', 'it', 'was', 'tired'];
+export const ML_WKEY = {the:[.1, .1], cat:[1.6, .2], sat:[.3, .3], on:[.1, .4], mat:[.2, 1.6], because:[.1, .1], it:[.5, .5], was:[.1, .1], tired:[.6, 0]};
 /* where each word's label sits, relative to its point (the cluster near the origin needs room) */
-const ML_WLAB = {the:[.5, -.3], on:[-.12, .1], sat:[.2, .04], it:[0, .14], tired:[.32, .02], cat:[0, .14], mat:[0, .14]};
-const ML_WQ = {it:{q:[2.4, .4], asks:'which thing "it" means: something that can be tired'}, on:{q:[.2, 2.4], asks:'on what: a place or object'}, the:{q:[.6, .6], asks:'nothing in particular'}};
+export const ML_WLAB = {the:[.5, -.3], on:[-.12, .1], sat:[.2, .04], it:[0, .14], tired:[.32, .02], cat:[0, .14], mat:[0, .14]};
+export const ML_WQ = {it:{q:[2.4, .4], asks:'which thing "it" means: something that can be tired'}, on:{q:[.2, 2.4], asks:'on what: a place or object'}, the:{q:[.6, .6], asks:'nothing in particular'}};
 ML_SIMS['attention'] = {
   title:'Look back at the words that matter', engine:'maths',
   controls:[{k:'q', type:'seg', label:'Word asking', opts:[['it', '"it"'], ['on', '"on"'], ['the', '"the"']], def:'it'}, {k:'temp', type:'seg', label:'Sharpness', opts:[['2', 'Soft'], ['1', 'Normal'], ['0.3', 'Sharp']], def:'1'}],

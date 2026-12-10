@@ -1,25 +1,26 @@
 /* 10b-flow.js: draws a lesson's flowchart (built by tools/flow.py from the code's shape).
    Boxes are statements, diamonds are questions (if, loops), and the box for the line that
    just ran lights up yellow, the next one is outlined in blue, like the code view. */
+import { esc } from './00-core.js';
 
-const FL = { W: 196, H: 40, DH: 58, GAP: 26, SIDE: 34 };
+export const FL = { W: 196, H: 40, DH: 58, GAP: 26, SIDE: 34 };
 
-function flWrap(t, max){
+export function flWrap(t, max){
   const words = String(t).split(/\s+/), out = []; let cur = '';
   words.forEach(w=>{ if((cur + ' ' + w).trim().length > max && cur){ out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); });
   if(cur) out.push(cur);
   if(out.length > 3){ out.length = 3; out[2] = out[2].replace(/.{0,2}$/, '…'); }
   return out;
 }
-function flText(lines, cx, cy, cls){
+export function flText(lines, cx, cy, cls){
   const lh = 14, y0 = cy - (lines.length-1)*lh/2 + 4;
   return lines.map((l,i)=>`<text class="${cls}" x="${cx}" y="${y0 + i*lh}" text-anchor="middle">${esc(l)}</text>`).join('');
 }
-const flArrow = (d, cls='') => `<path class="fl-edge ${cls}" d="${d}" marker-end="url(#fl-ah)"/>`;
-const flLine = (d, cls='') => `<path class="fl-edge ${cls}" d="${d}"/>`;
+export const flArrow = (d, cls='') => `<path class="fl-edge ${cls}" d="${d}" marker-end="url(#fl-ah)"/>`;
+export const flLine = (d, cls='') => `<path class="fl-edge ${cls}" d="${d}"/>`;
 
 /* Each layout returns {w, h, cx, draw(x, y, st)}: cx is where the flow enters at the top and leaves at the bottom. */
-function flSeq(nodes, words){
+export function flSeq(nodes, words){
   const parts = nodes.map(n=>flNode(n, words));
   if(!parts.length) return {w: FL.W*0.6, h: 0, cx: FL.W*0.3, draw: ()=>''};
   const left = Math.max(...parts.map(p=>p.cx)), right = Math.max(...parts.map(p=>p.w - p.cx));
@@ -30,19 +31,19 @@ function flSeq(nodes, words){
       if(i < parts.length-1){ out += flArrow(`M${x+left} ${yy}V${yy+FL.GAP}`); yy += FL.GAP; } });
     return out; }};
 }
-function flCls(n, st){ return (st.ran===n.line ? ' ran' : '') + (st.next===n.line ? ' next' : ''); }
-function flNode(n, words){
+export function flCls(n, st){ return (st.ran===n.line ? ' ran' : '') + (st.next===n.line ? ' next' : ''); }
+export function flNode(n, words){
   if(n.t==='if') return flIf(n, words);
   if(n.t==='loop') return flLoop(n, words);
   const lines = flWrap(n.text, 26), h = Math.max(FL.H, 16 + lines.length*14);
   return {w: FL.W, h, cx: FL.W/2, draw(x, y, st){
     return `<g class="fl-box${n.def?' def':''}${flCls(n, st)}" data-line="${n.line}"><rect x="${x}" y="${y}" width="${FL.W}" height="${h}" rx="8"/>${flText(lines, x+FL.W/2, y+h/2, 'fl-t')}</g>`; }};
 }
-function flDiamond(n, x, y, st){
+export function flDiamond(n, x, y, st){
   const w = FL.W, h = FL.DH, cx = x + w/2, lines = flWrap(n.text, 22);
   return `<g class="fl-q${flCls(n, st)}" data-line="${n.line}"><path d="M${cx} ${y}L${x+w} ${y+h/2}L${cx} ${y+h}L${x} ${y+h/2}Z"/>${flText(lines.slice(0,2), cx, y+h/2, 'fl-t')}</g>`;
 }
-function flIf(n, words){
+export function flIf(n, words){
   const T = flSeq(n.then, words), E = flSeq(n['else']||[], words);
   const hasE = (n['else']||[]).length > 0;
   const left = Math.max(FL.W/2, T.cx), tRight = Math.max(FL.W/2, T.w - T.cx);
@@ -63,7 +64,7 @@ function flIf(n, words){
     else { const gx = x + left + tRight + FL.SIDE/2 + 4; out += flArrow(`M${rx} ${y+FL.DH/2}H${gx}V${end}H${cx+6}`); }
     return out; }};
 }
-function flLoop(n, words){
+export function flLoop(n, words){
   const B = flSeq(n.body, words);
   const left = Math.max(FL.W/2, B.cx) + FL.SIDE, right = Math.max(FL.W/2, B.w - B.cx) + FL.SIDE;
   const h = FL.DH + FL.GAP + B.h + FL.GAP + 14;
@@ -80,7 +81,7 @@ function flLoop(n, words){
     return out; }};
 }
 /* The whole chart: Start, the main program, End; then one small chart per function or method. */
-function flChart(flow, lg, st){
+export function flChart(flow, lg, st){
   const words = lg==='java' ? ['true','false'] : ['True','False'];
   const charts = [{name: lg==='java' ? 'main' : 'The program', body: flow.main}].concat(flow.funcs.map(f=>({name: f.name, body: f.body, line: f.line})));
   return charts.map((c, i)=>{

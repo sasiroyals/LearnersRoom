@@ -1,9 +1,12 @@
 /* 60-llm-3-xf.js: simulations for track 2, "Inside a transformer". Every number is from a real forward pass of the
    teaching model (lmForward), so changing the sentence changes every picture. */
-const lmLab = w => w===LM_BOS ? 'start' : w;
-const LM_HEAD_OPTS = [['0', 'Head 1'], ['1', 'Head 2']];
+import { esc } from './00-core.js';
+import { LMM, LM_BOS, LM_CTX, LM_D, LM_DH, LM_H, LM_IX, LM_V, lmDraw, lmFilter, lmForward, lmLen, lmNext, lmRng } from './60-llm-0-engine.js';
+import { LM_SIMS, lmCheck, lmChip, lmF, lmHeat, lmOdds, lmPc, lmRow, lmSafe, lmTone, lmVec } from './60-llm-1-kit.js';
+export const lmLab = w => w===LM_BOS ? 'start' : w;
+export const LM_HEAD_OPTS = [['0', 'Head 1'], ['1', 'Head 2']];
 /* the head that puts the most weight on one earlier word for the last token: the clearest one to show first */
-function lmSharpHead(F){ const n = F.ids.length - 1; let best = 0, bv = -1; F.heads.forEach((H, h)=>{ const m = Math.max(...H.att[n].slice(1)); if(m > bv){ bv = m; best = h; } }); return best; }
+export function lmSharpHead(F){ const n = F.ids.length - 1; let best = 0, bv = -1; F.heads.forEach((H, h)=>{ const m = Math.max(...H.att[n].slice(1)); if(m > bv){ bv = m; best = h; } }); return best; }
 
 /* ---------- 10. Attention: which earlier words matter for this one? ---------- */
 LM_SIMS['attention'] = {

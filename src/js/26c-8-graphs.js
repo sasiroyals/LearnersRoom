@@ -3,45 +3,51 @@
    gxScene draws the graph the run uses with its nodes on a circle, in the order Python's dict meets them. Nodes keep
    their identity (data-k "g<name>"), so tokens fly from a node into a queue, a stack or a table and back, and the edge a
    step is looking at lights up. The heapq-based sims reuse hqPush/hqPop from 26c-7-heaps.js, which follow heapq's code. */
+import { esc } from './00-core.js';
+import { alCells, scFly } from './20k-scenes.js';
+import { alDef, pyStrList } from './21-algo.js';
+import { dsRange, dsShuffle } from './26-dsa-code.js';
+import { lxOut, lxScene, lxTokens, lxTray } from './26c-0-kit.js';
+import { hpScene, hqLt, hqPop, hqPush, hqUp } from './26c-7-heaps.js';
 
-function gxNames(edges, extra){ const ns = []; (extra || []).forEach(x=>{ if(!ns.includes(x)) ns.push(x); }); edges.forEach(e=>{ if(!ns.includes(e[0])) ns.push(e[0]); if(!ns.includes(e[1])) ns.push(e[1]); }); return ns; }
-function gxAdj(names, edges, directed){ const g = {}; names.forEach(n=> g[n] = []); edges.forEach(e=>{ g[e[0]].push(e.length > 2 ? [e[1], e[2]] : e[1]); if(!directed) g[e[1]].push(e.length > 2 ? [e[0], e[2]] : e[0]); }); return g; }
-function gxPos(names){ const k = Math.max(1, names.length), R = Math.max(96, k*27), c = R + 52, at = {};
+export function gxNames(edges, extra){ const ns = []; (extra || []).forEach(x=>{ if(!ns.includes(x)) ns.push(x); }); edges.forEach(e=>{ if(!ns.includes(e[0])) ns.push(e[0]); if(!ns.includes(e[1])) ns.push(e[1]); }); return ns; }
+export function gxAdj(names, edges, directed){ const g = {}; names.forEach(n=> g[n] = []); edges.forEach(e=>{ g[e[0]].push(e.length > 2 ? [e[1], e[2]] : e[1]); if(!directed) g[e[1]].push(e.length > 2 ? [e[0], e[2]] : e[0]); }); return g; }
+export function gxPos(names){ const k = Math.max(1, names.length), R = Math.max(96, k*27), c = R + 52, at = {};
   names.forEach((n, i)=>{ const a = -Math.PI/2 + 2*Math.PI*i/k; at[n] = [c + R*Math.cos(a), c - 4 + R*Math.sin(a)]; });
   return {W:2*c, H:2*c - 6, at}; }
 /* o: {cls:{name}, sub:{name}, flags:{name:[...]}, ecls:{'a|b'}, directed, label, key, scale} */
-function gxScene(names, edges, o={}){
+export function gxScene(names, edges, o={}){
   const P = gxPos(names), ek = (a, b)=> (o.ecls || {})[a + '|' + b] || (!o.directed && (o.ecls || {})[b + '|' + a]) || '';
   const nodes = names.map(n=> ({id:'g' + n, k:'g' + n, x:P.at[n][0], y:P.at[n][1], t:n, kind:'box', w:44, h:44, cls:'tn ' + ((o.cls || {})[n] || ''), sub:(o.sub || {})[n], flags:(o.flags || {})[n] || []}));
   const has = {}; edges.forEach(e=> has[e[0] + '|' + e[1]] = 1);
   const links = edges.map(e=> ({a:'g' + e[0], b:'g' + e[1], cls:(o.directed ? '' : 'u ') + ek(e[0], e[1]), label: e.length > 2 ? String(e[2]) : '', bend: o.directed && has[e[1] + '|' + e[0]] ? 16 : 0}));
   return lxScene(nodes, links, {w:P.W, h:P.H, label:o.label || 'Graph', key:o.key, scale:o.scale || .9});
 }
-const gxPyE = es => '[' + es.map(e=> `("${e[0]}", "${e[1]}"${e.length > 2 ? ', ' + e[2] : ''})`).join(', ') + ']';
-const gxJE = es => 'new String[][]{' + es.map(e=> `{"${e[0]}", "${e[1]}"${e.length > 2 ? `, "${e[2]}"` : ''}}`).join(', ') + '}';
-const gxSL = a => pyStrList(a);
-const gxRand = (n, m)=>{ const ns = 'ABCDEFGH'.slice(0, n).split(''), es = []; const key = (a, b)=> a < b ? a + b : b + a, seen = new Set();
+export const gxPyE = es => '[' + es.map(e=> `("${e[0]}", "${e[1]}"${e.length > 2 ? ', ' + e[2] : ''})`).join(', ') + ']';
+export const gxJE = es => 'new String[][]{' + es.map(e=> `{"${e[0]}", "${e[1]}"${e.length > 2 ? `, "${e[2]}"` : ''}}`).join(', ') + '}';
+export const gxSL = a => pyStrList(a);
+export const gxRand = (n, m)=>{ const ns = 'ABCDEFGH'.slice(0, n).split(''), es = []; const key = (a, b)=> a < b ? a + b : b + a, seen = new Set();
   for(let i = 1; i < n; i++){ const a = ns[Math.floor(Math.random()*i)]; es.push([a, ns[i]]); seen.add(key(a, ns[i])); }
   let guard = 0; while(es.length < m && guard++ < 99){ const a = ns[Math.floor(Math.random()*n)], b = ns[Math.floor(Math.random()*n)]; if(a!==b && !seen.has(key(a, b))){ seen.add(key(a, b)); es.push([a, b]); } }
   return dsShuffle(es); };
-const gxStr = es => es.map(e=> e[0] + '-' + e[1] + (e.length > 2 ? ':' + e[2] : '')).join(', ');
-const GX_E = def => ({k:'edges', label:'Edges', type:'edges', def, min:1, max:12});
-const gxNoDup = I=>{ const s = new Set(); for(const [a, b] of I.edges){ const k = a < b ? a + '|' + b : b + '|' + a; if(s.has(k)) return `Edges: ${a}-${b} is listed twice.`; s.add(k); } return ''; };
+export const gxStr = es => es.map(e=> e[0] + '-' + e[1] + (e.length > 2 ? ':' + e[2] : '')).join(', ');
+export const GX_E = def => ({k:'edges', label:'Edges', type:'edges', def, min:1, max:12});
+export const gxNoDup = I=>{ const s = new Set(); for(const [a, b] of I.edges){ const k = a < b ? a + '|' + b : b + '|' + a; if(s.has(k)) return `Edges: ${a}-${b} is listed twice.`; s.add(k); } return ''; };
 /* weighted edges "A-B:4": a str input checked by this pattern */
-const GX_WRE = /^\s*[A-H]-[A-H]:-?\d{1,2}(\s*,\s*[A-H]-[A-H]:-?\d{1,2}){0,11}\s*$/;
-const gxW = s => String(s).split(',').map(p=>{ const m = p.trim().match(/^([A-H])-([A-H]):(-?\d+)$/); return [m[1], m[2], +m[3]]; });
-const GX_WIN = (def, neg)=> ({k:'edges', label:'Edges with weights (A-B:4)', type:'str', def, max:140, re:GX_WRE, reMsg:`write each edge like A-B:4, using the letters A to H${neg ? '' : ' and weights from 0 to 99'}`});
-const gxWCheck = (I, neg)=>{ const es = gxW(I.edges), s = new Set();
+export const GX_WRE = /^\s*[A-H]-[A-H]:-?\d{1,2}(\s*,\s*[A-H]-[A-H]:-?\d{1,2}){0,11}\s*$/;
+export const gxW = s => String(s).split(',').map(p=>{ const m = p.trim().match(/^([A-H])-([A-H]):(-?\d+)$/); return [m[1], m[2], +m[3]]; });
+export const GX_WIN = (def, neg)=> ({k:'edges', label:'Edges with weights (A-B:4)', type:'str', def, max:140, re:GX_WRE, reMsg:`write each edge like A-B:4, using the letters A to H${neg ? '' : ' and weights from 0 to 99'}`});
+export const gxWCheck = (I, neg)=>{ const es = gxW(I.edges), s = new Set();
   for(const [a, b, w] of es){ if(a===b) return `Edges: ${a}-${b} joins a node to itself.`; if(!neg && w < 0) return 'Edges: this algorithm needs weights of 0 or more.'; const k = a < b ? a + b : b + a; if(s.has(k)) return `Edges: ${a}-${b} is listed twice.`; s.add(k); }
   return ''; };
-const gxWRand = (n, m, lo, hi)=> gxStr(gxRand(n, m).map(e=> [e[0], e[1], lo + Math.floor(Math.random()*(hi - lo + 1))]));
-const gxOrd = a => [...a].sort((x, y)=> x < y ? -1 : x > y ? 1 : 0);
+export const gxWRand = (n, m, lo, hi)=> gxStr(gxRand(n, m).map(e=> [e[0], e[1], lo + Math.floor(Math.random()*(hi - lo + 1))]));
+export const gxOrd = a => [...a].sort((x, y)=> x < y ? -1 : x > y ? 1 : 0);
 
-const GX_PY_BUILD = `graph = {}
+export const GX_PY_BUILD = `graph = {}
 for a, b in edges:
     graph.setdefault(a, []).append(b)
     graph.setdefault(b, []).append(a)`;
-const GX_J_BUILD = `    static Map<String, List<String>> build(String[][] edges) {
+export const GX_J_BUILD = `    static Map<String, List<String>> build(String[][] edges) {
         Map<String, List<String>> g = new LinkedHashMap<>();
         for (String[] e : edges) {
             g.computeIfAbsent(e[0], k -> new ArrayList<>()).add(e[1]);
@@ -49,7 +55,7 @@ const GX_J_BUILD = `    static Map<String, List<String>> build(String[][] edges)
         }
         return g;
     }`;
-const GX_J_SHOW = 'static String show(List<String> a) { StringBuilder sb = new StringBuilder("["); for (int i = 0; i < a.size(); i++) sb.append(i > 0 ? ", " : "").append("\'").append(a.get(i)).append("\'"); return sb.append("]").toString(); }';
+export const GX_J_SHOW = 'static String show(List<String> a) { StringBuilder sb = new StringBuilder("["); for (int i = 0; i < a.size(); i++) sb.append(i > 0 ? ", " : "").append("\'").append(a.get(i)).append("\'"); return sb.append("]").toString(); }';
 
 /* ---------- Graph representations: a plain list of edges ---------- */
 alDef({ id:'edge-scan', group:'Graphs', title:'Edge list: is there a road from a to b?',
@@ -369,7 +375,7 @@ build the graph, then print the order from start   #@call`,
 });
 
 /* ---------- Connected components ---------- */
-const GX_NODES = def => ({k:'nodes', label:'Nodes (spaces between)', type:'str', def, max:30, re:/^\s*[A-H](\s+[A-H]){0,7}\s*$/, reMsg:'use the letters A to H, separated by spaces'});
+export const GX_NODES = def => ({k:'nodes', label:'Nodes (spaces between)', type:'str', def, max:30, re:/^\s*[A-H](\s+[A-H]){0,7}\s*$/, reMsg:'use the letters A to H, separated by spaces'});
 alDef({ id:'components', group:'Graphs', title:'Count connected components',
   blurb:'Walk from each node nobody has reached yet, marking everything you can reach. Each fresh start is a new island.',
   time:'O(V + E)', space:'O(V)', ops:'Edge checks', opk:'edge',
@@ -730,9 +736,9 @@ print topo(graph, indeg)                     #@call`,
 });
 
 /* ---------- Dijkstra ---------- */
-const gxDistStr = d => '[' + gxOrd(Object.keys(d)).map(k=> `('${k}', ${d[k]})`).join(', ') + ']';
-const GX_J_DIST = 'static String showDist(Map<String, Integer> d) { StringBuilder sb = new StringBuilder("["); int i = 0; for (String k : new TreeMap<>(d).keySet()) sb.append(i++ > 0 ? ", " : "").append("(\'").append(k).append("\', ").append(d.get(k)).append(")"); return sb.append("]").toString(); }';
-const GX_J_WBUILD = `    static Map<String, List<String[]>> build(String[][] edges) {
+export const gxDistStr = d => '[' + gxOrd(Object.keys(d)).map(k=> `('${k}', ${d[k]})`).join(', ') + ']';
+export const GX_J_DIST = 'static String showDist(Map<String, Integer> d) { StringBuilder sb = new StringBuilder("["); int i = 0; for (String k : new TreeMap<>(d).keySet()) sb.append(i++ > 0 ? ", " : "").append("(\'").append(k).append("\', ").append(d.get(k)).append(")"); return sb.append("]").toString(); }';
+export const GX_J_WBUILD = `    static Map<String, List<String[]>> build(String[][] edges) {
         Map<String, List<String[]>> g = new LinkedHashMap<>();
         for (String[] e : edges) {
             g.computeIfAbsent(e[0], k -> new ArrayList<>()).add(new String[]{e[1], e[2]});
@@ -740,7 +746,7 @@ const GX_J_WBUILD = `    static Map<String, List<String[]>> build(String[][] edg
         }
         return g;
     }`;
-const GX_PY_WBUILD = `graph = {}
+export const GX_PY_WBUILD = `graph = {}
 for a, b, w in edges:
     graph.setdefault(a, []).append((b, w))
     graph.setdefault(b, []).append((a, w))`;
@@ -870,7 +876,7 @@ print the distances                          #@call`,
 });
 
 /* ---------- Bellman-Ford ---------- */
-const GX_J_RDIST = 'static String showDist(Map<String, Integer> d) { StringBuilder sb = new StringBuilder("["); int i = 0; for (String k : new TreeMap<>(d).keySet()) { if (d.get(k) == Integer.MAX_VALUE) continue; sb.append(i++ > 0 ? ", " : "").append("(\'").append(k).append("\', ").append(d.get(k)).append(")"); } return sb.append("]").toString(); }';
+export const GX_J_RDIST = 'static String showDist(Map<String, Integer> d) { StringBuilder sb = new StringBuilder("["); int i = 0; for (String k : new TreeMap<>(d).keySet()) { if (d.get(k) == Integer.MAX_VALUE) continue; sb.append(i++ > 0 ? ", " : "").append("(\'").append(k).append("\', ").append(d.get(k)).append(")"); } return sb.append("]").toString(); }';
 alDef({ id:'bellman-ford', group:'Graphs', title:'Bellman-Ford shortest paths',
   blurb:'Go over every arrow again and again, improving any distance you can. After V − 1 rounds the distances are final, even with negative weights. One more round that still improves means a loop that keeps getting cheaper.',
   time:'O(V · E)', space:'O(V)', ops:'Edge checks', opk:'edge',
@@ -999,7 +1005,7 @@ print the reachable distances                #@call`,
 });
 
 /* ---------- Floyd-Warshall ---------- */
-const FW_RE = /^\s*[A-E]-[A-E]:\d{1,2}(\s*,\s*[A-E]-[A-E]:\d{1,2}){0,11}\s*$/;
+export const FW_RE = /^\s*[A-E]-[A-E]:\d{1,2}(\s*,\s*[A-E]-[A-E]:\d{1,2}){0,11}\s*$/;
 alDef({ id:'floyd', group:'Graphs', title:'Floyd-Warshall: every shortest path',
   blurb:'A table of the best known distance between every pair. Allow one more node, k, as a stop-over: any pair that is cheaper going through k gets updated. After every node has had a turn, the table is complete.',
   time:'O(V³)', space:'O(V²)', ops:'Comparisons', opk:'cmp',
@@ -1113,7 +1119,7 @@ print the table                              #@call`,
 
 /* ---------- Union-Find ---------- */
 /* draw a union-find forest: roots in a row at the top, each node under its parent */
-function ufScene(names, parent, o={}){
+export function ufScene(names, parent, o={}){
   const kids = {}; names.forEach(n=> kids[n] = []); names.forEach(n=>{ if(parent[n]!==n) kids[parent[n]].push(n); });
   const pos = {}; let col = 0, dmax = 0; const GAP = 62, DY = 78, X0 = 40, Y0 = 40;
   const go = (n, d)=>{ dmax = Math.max(dmax, d); if(!kids[n].length){ pos[n] = [X0 + col*GAP, Y0 + d*DY]; col++; return; } kids[n].forEach(c=> go(c, d + 1)); pos[n] = [(pos[kids[n][0]][0] + pos[kids[n][kids[n].length - 1]][0])/2, Y0 + d*DY]; };
@@ -1235,7 +1241,7 @@ join every pair, counting the groups that merge   #@call`,
 });
 
 /* ---------- Prim ---------- */
-const hqHeapify = (h, lt)=>{ for(let i = (h.length >> 1) - 1; i >= 0; i--) hqUp(h, i, lt); };
+export const hqHeapify = (h, lt)=>{ for(let i = (h.length >> 1) - 1; i >= 0; i--) hqUp(h, i, lt); };
 alDef({ id:'prim', group:'Graphs', title:'Prim\'s minimum spanning tree',
   blurb:'Grow one tree from a start node. Keep every edge that leaves the tree in a heap, and always add the cheapest one that reaches a new node.',
   time:'O(E log E)', space:'O(E)', ops:'Edge checks', opk:'edge',

@@ -1,25 +1,27 @@
 /* 06-memory-view.js: Draws frames, objects, classes and arrows as SVG. */
 /* ---------- memory view ---------- */
-function reach(snapS){
+import { $, RM, esc } from './00-core.js';
+import { pr, short } from './04-tracer.js';
+export function reach(snapS){
   const level = {}; let q = [];
   snapS.frames.forEach(f=>f.vars.forEach(([,v])=>{ if(v && v.r && level[v.r]===undefined){ level[v.r]=1; q.push(v.r); } }));
   while(q.length){ const nq = []; q.forEach(id=>{ const o = snapS.heap[id]; const kids = (o.items||[]).concat((o.entries||[]).map(e=>e[1]), o.cls ? [o.cls] : [], o.base ? [o.base] : []); kids.forEach(k=>{ if(k && k.r && level[k.r]===undefined){ level[k.r]=level[id]+1; nq.push(k.r); } }); }); q = nq; }
   return Object.keys(level).map(Number).sort((a,b)=>a-b).map(id=>Object.assign({lvl:level[id]}, snapS.heap[id]));
 }
-const _mctx = document.createElement('canvas').getContext('2d');
-let _mono = null;
-function textW(t, wt, px){
+export const _mctx = document.createElement('canvas').getContext('2d');
+export let _mono = null;
+export function textW(t, wt, px){
   if(!_mono) _mono = getComputedStyle(document.documentElement).getPropertyValue('--f-mono').trim() || 'monospace';
   _mctx.font = `${wt} ${px}px ${_mono}`; return Math.ceil(_mctx.measureText(String(t)).width);
 }
-function fitText(t, max, wt, px){
+export function fitText(t, max, wt, px){
   t = String(t); if(textW(t, wt, px) <= max) return t;
   let lo = 0, hi = t.length;
   while(lo < hi){ const m = (lo + hi + 1) >> 1; if(textW(t.slice(0,m)+'…', wt, px) <= max) lo = m; else hi = m - 1; }
   return t.slice(0, lo) + '…';
 }
-function renderMem(){ if(pr.trace) renderMemInto($('#pr-canvas'), pr.trace, pr.i); }
-function renderMemInto(cv, T, idx){
+export function renderMem(){ if(pr.trace) renderMemInto($('#pr-canvas'), pr.trace, pr.i); }
+export function renderMemInto(cv, T, idx){
   const cur = T.steps[idx], prev = T.steps[idx-1];
   const cellPos = {}, objBase = {}, varPos = {};
   const stacked = cv.clientWidth > 0 && cv.clientWidth < 560;

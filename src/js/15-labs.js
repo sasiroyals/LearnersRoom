@@ -1,9 +1,11 @@
 /* 15-labs.js: "Run it yourself" labs for System Design concepts.
    A concept names its lab with `lab = "<kind>"`. Each lab is a small model the student drives with buttons and a slider:
    it shows the result as a picture, a few live numbers, one sentence on what is happening, and goals to reach. */
-const lab = { kind:null, timer:null, st:{}, goals:{} };
-function labStop(){ if(lab.timer){ clearInterval(lab.timer); lab.timer = null; } }
-function labStart(kind){
+import { $, esc } from './00-core.js';
+import { sdFmt } from './12-design.js';
+export const lab = { kind:null, timer:null, st:{}, goals:{} };
+export function labStop(){ if(lab.timer){ clearInterval(lab.timer); lab.timer = null; } }
+export function labStart(kind){
   labStop();
   const L = LABS[kind], root = $('#sd-playground'); if(!L || !root) return;
   lab.kind = kind;
@@ -16,17 +18,17 @@ function labStart(kind){
   if(L.tick) lab.timer = setInterval(()=>{ if(!document.getElementById('lab-main')) return labStop(); L.tick(lab.st[kind]); labRender(); }, L.dt || 100);
 }
 /* a row of choices, styled like the language tabs */
-function labSeg(key, label, opts, cur){
+export function labSeg(key, label, opts, cur){
   return `<div class="lab-grp"><span class="lab-grp-h">${esc(label)}</span><div class="seg-tabs" role="group" aria-label="${esc(label)}">${opts.map(([v,t])=>`<button type="button" data-lab="${key}" data-v="${esc(JSON.stringify(v))}" aria-pressed="${v===cur}">${esc(t)}</button>`).join('')}</div></div>`;
 }
-function labControls(){
+export function labControls(){
   const L = LABS[lab.kind], S = lab.st[lab.kind], el = $('#lab-ctl'); if(!el) return;
   el.innerHTML = L.controls(S);
   el.querySelectorAll('[data-lab]').forEach(b=> b.onclick = ()=>{ S[b.dataset.lab] = JSON.parse(b.dataset.v); if(L.changed) L.changed(S, b.dataset.lab); labControls(); labRender(); });
   el.querySelectorAll('[data-lab-act]').forEach(b=> b.onclick = ()=>{ L.act[b.dataset.labAct](S); labControls(); labRender(); });
   el.querySelectorAll('[data-lab-range]').forEach(r=> r.oninput = ()=>{ S[r.dataset.labRange] = +r.value; const o = el.querySelector(`[data-lab-out="${r.dataset.labRange}"]`); if(o) o.textContent = L.fmt[r.dataset.labRange](+r.value); labRender(); });
 }
-function labRender(){
+export function labRender(){
   const L = LABS[lab.kind], S = lab.st[lab.kind], M = L.model(S), main = $('#lab-main'); if(!main) return;
   main.innerHTML = L.view(S, M);
   $('#lab-nums').innerHTML = L.nums(S, M).map(([t,v,c])=>`<div class="${c||''}"><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join('');
@@ -37,7 +39,7 @@ function labRender(){
   $('#lab-goals').innerHTML = `<div class="pl-goals-h">Goals <b>${n} of ${G.length}</b></div><ol>${G.map((g,i)=>`<li class="${done[i]?'done':i===last?'going':''}"><span class="pl-tick">${done[i]?'✓':i+1}</span><span>${sdFmt(g.text)}${done[i] && g.win ? ` <em class="lab-win">${sdFmt(g.win)}</em>` : ''}</span></li>`).join('')}</ol>`;
 }
 /* 120 ms, 1.40 s, 45.00 s; long spans read as minutes, hours and days (16,000 s is 4.4 hours) */
-const labMs = ms => {
+export const labMs = ms => {
   const s = ms/1000, one = v => (v >= 10 ? Math.round(v) : Math.round(v*10)/10).toLocaleString('en');
   if(s >= 172800) return one(s/86400)+' days';
   if(s >= 5400) return one(s/3600)+' hours';
@@ -45,7 +47,7 @@ const labMs = ms => {
   return ms >= 1000 ? (Math.round(ms/10)/100).toFixed(2)+' s' : Math.round(ms)+' ms';
 };
 
-const LABS = {
+export const LABS = {
 /* ---------- The life of a request: plan a page load ---------- */
 lifecycle: {
   intro: 'Choose who is visiting and what is already warm, and watch the page load build up bar by bar. Every bar is real work from the chapters: find the address, open the line, ask, work, fetch the files, paint.',
@@ -219,14 +221,14 @@ lb: {
   ],
 },
 };
-const LAB_SLOTS = 40, LAB_QUEUE = 120, LAB_SLOW = 1000;
-function labSrv(){ return {active:[], queue:[], dead:false, out:false, deadAt:0, done:0}; }
-function labPick(S, pool){
+export const LAB_SLOTS = 40, LAB_QUEUE = 120, LAB_SLOW = 1000;
+export function labSrv(){ return {active:[], queue:[], dead:false, out:false, deadAt:0, done:0}; }
+export function labPick(S, pool){
   if(!pool.length) return null;
   if(S.rule==='rr'){ S.rr = (S.rr + 1) % pool.length; return pool[S.rr]; }
   if(S.rule==='lc') return pool.reduce((b,s)=> (s.dead ? 1e9 : s.active.length + s.queue.length) < (b.dead ? 1e9 : b.active.length + b.queue.length) ? s : b, pool[0]);
   return pool[Math.floor(Math.random()*pool.length)];
 }
-function sdClockFmt(sec){ sec = Math.round(sec); if(sec < 60) return sec+' s'; if(sec < 3600) return Math.floor(sec/60)+' min'+(sec%60 ? ' '+(sec%60)+' s' : ''); if(sec < 86400) return (Math.round(sec/360)/10)+' hours'; return (Math.round(sec/8640)/10)+' days'; }
+export function sdClockFmt(sec){ sec = Math.round(sec); if(sec < 60) return sec+' s'; if(sec < 3600) return Math.floor(sec/60)+' min'+(sec%60 ? ' '+(sec%60)+' s' : ''); if(sec < 86400) return (Math.round(sec/360)/10)+' hours'; return (Math.round(sec/8640)/10)+' days'; }
 /* test hook */
 window.LR_LAB = { state: ()=> lab.st[lab.kind], model: ()=> LABS[lab.kind].model(lab.st[lab.kind]), goals: ()=> ({...lab.goals[lab.kind]}), act: a=>{ LABS[lab.kind].act[a](lab.st[lab.kind]); labControls(); labRender(); }, set: (k,v)=>{ lab.st[lab.kind][k] = v; const L = LABS[lab.kind]; if(L.changed) L.changed(lab.st[lab.kind], k); labControls(); labRender(); }, tick: n=>{ for(let i=0;i<n;i++) LABS[lab.kind].tick(lab.st[lab.kind]); labRender(); } };

@@ -1,7 +1,7 @@
 /* 01-alias-content.js: Content for the hand-built animated lesson "Why did both lists change?" (Python and Java text, steps, guide). */
 /* ---------------- content ---------------- */
-const LESSON_ID = 'two-names-one-list';
-const L = {
+export const LESSON_ID = 'two-names-one-list';
+export const L = {
   py: {
     name:'Python', names:'names', nameWord:'name', nameWords:'names', listWord:'list', listWords:'lists',
     listLabel:n=>'list #'+n, objects:'objects',
@@ -28,13 +28,13 @@ const L = {
     check:{ code:'List<Integer> x = new ArrayList<>(List.of(5));\nList<Integer> y = x;\nx.add(6);\nSystem.out.println(y);', q:'What does System.out.println(y) display?' }
   }
 };
-const T = (py, java) => ({py, java: java === undefined ? py : java});
+export const T = (py, java) => ({py, java: java === undefined ? py : java});
 
 /* Scene geometry (stable positions across steps) */
-const NX = 120, AY = 175, BY = 345, LX = 330, L1Y = 145, L2Y = 315, CW = 70, CH = 58;
-const CON = {x:330, y:452, w:420, h:62};
+export const NX = 120, AY = 175, BY = 345, LX = 330, L1Y = 145, L2Y = 315, CW = 70, CH = 58;
+export const CON = {x:330, y:452, w:420, h:62};
 
-function sceneFor(key, lang){
+export function sceneFor(key, lang){
   const ll = L[lang].listLabel;
   const s = {zones:true, names:[], lists:[], lit:[], console:null, anims:[], caps:[]};
   const A = (t='L1') => ({id:'a', x:NX, y:AY, target:t});
@@ -97,7 +97,7 @@ function sceneFor(key, lang){
 }
 
 /* Steps: one teaching job each */
-const STEPS = [
+export const STEPS = [
   {key:'start', phase:1, mode:'alias', line:-1, pseudo:-1, flow:['start'], dec:0,
    title:T('The program'),
    body:T(['This program makes a list, gives it a second name, then changes it through that second name. The last line prints the first name.','Run it one line at a time and watch what each line creates.'],
@@ -185,7 +185,7 @@ const STEPS = [
 ];
 
 /* What to look at, and a one-line summary for the steps-so-far log */
-const GUIDE = {
+export const GUIDE = {
   start:   {look:T('The code panel, with line numbers. Nothing exists on the canvas yet.'), sum:T('Read the program.')},
   create:  {look:T('The new list on the right, and the arrow from a to it.','The new ArrayList on the right, and the arrow from a to it.'), sum:T('a = [1, 2] made one list named a.','a got a reference to a new ArrayList [1, 2].')},
   assign:  {look:T('Two arrows now end at the same list. Count the arrows, then the lists.'), sum:T('b = a gave the same list a second name.','b = a copied the reference, not the list.')},

@@ -3,16 +3,22 @@
    values glide past each other in the tree and in the list, and items travel between input, heap and output.
    The sims that call Python's heapq draw the heap exactly as heapq leaves it: hqPush, hqPop and hqReplace below are
    line-for-line copies of heapq's heappush, heappop and heapreplace (_siftdown and _siftup). */
+import { esc } from './00-core.js';
+import { alCells, scFly } from './20k-scenes.js';
+import { alDef, alRint, alSortedUniq, pyList, pyStrList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { lxOut, lxScene, lxTokens } from './26c-0-kit.js';
+import { jStrList } from './26c-5-arrays.js';
 
-function hqDown(h, start, pos, lt){ const item = h[pos]; while(pos > start){ const pp = (pos - 1) >> 1, par = h[pp]; if(lt(item, par)){ h[pos] = par; pos = pp; continue; } break; } h[pos] = item; }
-function hqUp(h, pos, lt){ const end = h.length, start = pos, item = h[pos]; let c = 2*pos + 1; while(c < end){ const r = c + 1; if(r < end && !lt(h[c], h[r])) c = r; h[pos] = h[c]; pos = c; c = 2*pos + 1; } h[pos] = item; hqDown(h, start, pos, lt); }
-const hqPush = (h, x, lt)=>{ h.push(x); hqDown(h, 0, h.length - 1, lt); };
-const hqPop = (h, lt)=>{ const last = h.pop(); if(h.length){ const r = h[0]; h[0] = last; hqUp(h, 0, lt); return r; } return last; };
-const hqReplace = (h, x, lt)=>{ const r = h[0]; h[0] = x; hqUp(h, 0, lt); return r; };
-const hqLt = (a, b)=>{ for(let i = 0; i < a.k.length; i++){ if(a.k[i] < b.k[i]) return true; if(a.k[i] > b.k[i]) return false; } return false; };
+export function hqDown(h, start, pos, lt){ const item = h[pos]; while(pos > start){ const pp = (pos - 1) >> 1, par = h[pp]; if(lt(item, par)){ h[pos] = par; pos = pp; continue; } break; } h[pos] = item; }
+export function hqUp(h, pos, lt){ const end = h.length, start = pos, item = h[pos]; let c = 2*pos + 1; while(c < end){ const r = c + 1; if(r < end && !lt(h[c], h[r])) c = r; h[pos] = h[c]; pos = c; c = 2*pos + 1; } h[pos] = item; hqDown(h, start, pos, lt); }
+export const hqPush = (h, x, lt)=>{ h.push(x); hqDown(h, 0, h.length - 1, lt); };
+export const hqPop = (h, lt)=>{ const last = h.pop(); if(h.length){ const r = h[0]; h[0] = last; hqUp(h, 0, lt); return r; } return last; };
+export const hqReplace = (h, x, lt)=>{ const r = h[0]; h[0] = x; hqUp(h, 0, lt); return r; };
+export const hqLt = (a, b)=>{ for(let i = 0; i < a.k.length; i++){ if(a.k[i] < b.k[i]) return true; if(a.k[i] > b.k[i]) return false; } return false; };
 
 /* one heap as tree parts, offset by x0 so two heaps can share one stage */
-function hpParts(items, o={}){
+export function hpParts(items, o={}){
   const n = items.length, D = n ? Math.floor(Math.log2(n)) + 1 : 1, GAP = o.gap || 62, DY = 80, X0 = (o.x0 || 0) + 34, Y0 = 46;
   const Wi = Math.max(1, 2 ** (D - 1))*GAP, nodes = [], links = [], p = o.p || 'h';
   const pos = i =>{ const d = Math.floor(Math.log2(i + 1)), first = 2 ** d - 1, slots = 2 ** d; return [X0 + Wi*((i - first) + .5)/slots, Y0 + d*DY]; };
@@ -21,18 +27,18 @@ function hpParts(items, o={}){
   for(let i = 1; i < n; i++) links.push({a:p + ((i - 1) >> 1), b:p + i, cls:(o.lcls || {})[i] || ''});
   return {nodes, links, W:Math.max(o.minW || 150, Wi + 68), H:Y0 + (D - 1)*DY + 48, X0};
 }
-function hpScene(items, o={}){
+export function hpScene(items, o={}){
   if(!items.length) return `<p class="lx-note">${esc(o.empty || 'the heap is empty')}</p>`;
   const P = hpParts(items, o);
   return lxScene(P.nodes, P.links, {w:P.W, h:P.H, label:o.label || 'Heap as a tree', key:o.key});
 }
 /* the same heap as the list it really is */
-const hpList = (items, o={})=> alCells(items.map(it=> it.t!=null ? it.t : it.v), {cls:o.cls || {}, ptr:o.ptr || {}, keys:items.map(it=> (o.kp || 'ha') + it.id), label:o.label || 'The heap, as a list'});
-const hpBoth = (items, o={})=> `${hpScene(items, o)}${items.length ? hpList(items, {cls:Object.fromEntries(Object.entries(o.cls || {}).map(([k, c])=> [k, c.replace('done', 'found').replace('hit', 'found')])), ptr:o.aptr}) : ''}`;
-const hpKids = (i, n)=> [2*i + 1, 2*i + 2].filter(c=> c < n);
-const hpOk = a=>{ for(let i = 0; i < a.length; i++) for(const c of hpKids(i, a.length)) if(a[c] < a[i]) return false; return true; };
-const hpHeapify = a=>{ a = [...a]; const n = a.length; for(let i = (n >> 1) - 1; i >= 0; i--){ let j = i; for(;;){ let s = j; for(const c of hpKids(j, n)) if(a[c] < a[s]) s = c; if(s===j) break; [a[j], a[s]] = [a[s], a[j]]; j = s; } } return a; };
-const HP_IN = (def, label)=> ({k:'nums', label:label || 'Values', type:'ints', def, min:1, max:12, lo:0, hi:99});
+export const hpList = (items, o={})=> alCells(items.map(it=> it.t!=null ? it.t : it.v), {cls:o.cls || {}, ptr:o.ptr || {}, keys:items.map(it=> (o.kp || 'ha') + it.id), label:o.label || 'The heap, as a list'});
+export const hpBoth = (items, o={})=> `${hpScene(items, o)}${items.length ? hpList(items, {cls:Object.fromEntries(Object.entries(o.cls || {}).map(([k, c])=> [k, c.replace('done', 'found').replace('hit', 'found')])), ptr:o.aptr}) : ''}`;
+export const hpKids = (i, n)=> [2*i + 1, 2*i + 2].filter(c=> c < n);
+export const hpOk = a=>{ for(let i = 0; i < a.length; i++) for(const c of hpKids(i, a.length)) if(a[c] < a[i]) return false; return true; };
+export const hpHeapify = a=>{ a = [...a]; const n = a.length; for(let i = (n >> 1) - 1; i >= 0; i--){ let j = i; for(;;){ let s = j; for(const c of hpKids(j, n)) if(a[c] < a[s]) s = c; if(s===j) break; [a[j], a[s]] = [a[s], a[j]]; j = s; } } return a; };
+export const HP_IN = (def, label)=> ({k:'nums', label:label || 'Values', type:'ints', def, min:1, max:12, lo:0, hi:99});
 
 /* ---------- Min heaps: what makes a list a min heap ---------- */
 alDef({ id:'min-heap', group:'Heaps', title:'Is this list a min heap?',
@@ -201,7 +207,7 @@ push every value, then print the heap             #@call`,
 });
 
 /* sift-down shared by heap-pop and heapify (min heap): records sift, cmp, stop, swap */
-function hpSiftTrace(T, h, i, V, vars, st){
+export function hpSiftTrace(T, h, i, V, vars, st){
   for(;;){
     st.at = i; st.small = i; st.kids = hpKids(i, h.length);
     T.s('sift', st.kids.length ? `${h[i].v} at position ${i}: compare it with its children ${st.kids.map(c=> h[c].v).join(' and ')}.` : `${h[i].v} at position ${i} has no children.`, vars(), V());
@@ -218,8 +224,8 @@ function hpSiftTrace(T, h, i, V, vars, st){
     i = s;
   }
 }
-const hpSiftCount = (a, i, c)=>{ for(;;){ let s = i; for(const k of [2*i + 1, 2*i + 2]){ if(k >= a.length) continue; c.cmp++; if(a[k] < a[s]) s = k; } if(s===i) return; [a[i], a[s]] = [a[s], a[i]]; c.swap++; i = s; } };
-const HP_PY_SIFT = (fn, arr)=> `def ${fn}(${arr}, i):
+export const hpSiftCount = (a, i, c)=>{ for(;;){ let s = i; for(const k of [2*i + 1, 2*i + 2]){ if(k >= a.length) continue; c.cmp++; if(a[k] < a[s]) s = k; } if(s===i) return; [a[i], a[s]] = [a[s], a[i]]; c.swap++; i = s; } };
+export const HP_PY_SIFT = (fn, arr)=> `def ${fn}(${arr}, i):
     while True:
         small = i                  #@sift
         for c in (2 * i + 1, 2 * i + 2):
@@ -229,7 +235,7 @@ const HP_PY_SIFT = (fn, arr)=> `def ${fn}(${arr}, i):
             return
         ${arr}[i], ${arr}[small] = ${arr}[small], ${arr}[i]   #@swap
         i = small`;
-const HP_J_SIFT = `    static void siftDown(List<Integer> a, int i) {
+export const HP_J_SIFT = `    static void siftDown(List<Integer> a, int i) {
         while (true) {
             int small = i;                            //@sift
             for (int c : new int[]{2 * i + 1, 2 * i + 2}) {
@@ -240,7 +246,7 @@ const HP_J_SIFT = `    static void siftDown(List<Integer> a, int i) {
             i = small;
         }
     }`;
-const HP_P_SIFT = `function sift_down(a, i)
+export const HP_P_SIFT = `function sift_down(a, i)
     repeat
         small ← i                            #@sift
         for each child c of i: if a[c] < a[small], small ← c    #@cmp
@@ -408,12 +414,12 @@ print heapify(nums)                          #@call`,
 });
 
 /* ---------- Max heaps: push and pop on one heap ---------- */
-const HP_RE = /^\s*(?:(?:\d{1,2}|-)\s+)*(?:\d{1,2}|-)\s*$/;
-const hpOpsCheck = I=>{ const t = lxTokens(I.ops); let n = 0; if(t.length > 14) return 'Operations: at most 14, so every step stays readable.';
+export const HP_RE = /^\s*(?:(?:\d{1,2}|-)\s+)*(?:\d{1,2}|-)\s*$/;
+export const hpOpsCheck = I=>{ const t = lxTokens(I.ops); let n = 0; if(t.length > 14) return 'Operations: at most 14, so every step stays readable.';
   for(const x of t){ if(x==='-'){ if(!n) return 'Operations: a - comes when the heap is empty. Add a value first.'; n--; } else n++; } return ''; };
-const hpOpsRand = ()=>{ const t = []; let n = 0; const k = 8 + Math.floor(Math.random()*4); for(let i = 0; i < k; i++){ if(n > 1 && Math.random() < .35){ t.push('-'); n--; } else { t.push(String(1 + Math.floor(Math.random()*98))); n++; } } return t.join(' '); };
-const hpOpsGen = n=>{ const t = []; for(let i = 0; i < n; i++) t.push(i % 3===2 ? '-' : String((i*37) % 97 + 1)); return {ops:t.join(' ')}; };
-const hpTape = (t, i)=> alCells(t, {cls:Object.fromEntries(t.map((_, k)=> [k, k < i ? 'seen' : k===i ? 'cur' : ''])), ptr: i >= 0 && i < t.length ? {[i]:['op']} : {}, label:'Operations', small:1});
+export const hpOpsRand = ()=>{ const t = []; let n = 0; const k = 8 + Math.floor(Math.random()*4); for(let i = 0; i < k; i++){ if(n > 1 && Math.random() < .35){ t.push('-'); n--; } else { t.push(String(1 + Math.floor(Math.random()*98))); n++; } } return t.join(' '); };
+export const hpOpsGen = n=>{ const t = []; for(let i = 0; i < n; i++) t.push(i % 3===2 ? '-' : String((i*37) % 97 + 1)); return {ops:t.join(' ')}; };
+export const hpTape = (t, i)=> alCells(t, {cls:Object.fromEntries(t.map((_, k)=> [k, k < i ? 'seen' : k===i ? 'cur' : ''])), ptr: i >= 0 && i < t.length ? {[i]:['op']} : {}, label:'Operations', small:1});
 alDef({ id:'max-heap-ops', group:'Heaps', title:'Max heap: push and pop',
   blurb:'The same rule turned round: every parent is at least as big as its children, so the largest value waits at the top. A push bubbles up; a pop sinks the last value down.',
   time:'O(log n) per operation', space:'O(n)', ops:'Swaps', opk:'swap',
@@ -551,7 +557,7 @@ run every operation, print the popped values and the heap    #@call`,
 });
 
 /* ---------- Priority queues: heapq / PriorityQueue in practice ---------- */
-const PQ_NAMES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+export const PQ_NAMES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 alDef({ id:'pq-tasks', group:'Heaps', title:'Priority queue: who is seen next',
   blurb:'Patients arrive with an urgency (1 is most urgent). The next one seen is always the most urgent, and among equals, whoever came first. heapq keeps them in a heap of (urgency, arrival, name).',
   time:'O(log n) per push or pop', space:'O(n)', ops:'Pops', opk:'pop',
@@ -746,8 +752,8 @@ print top_k(nums, k)                         #@call`,
 });
 
 /* ---------- K-way merging ---------- */
-const KM_RE = /^\s*\d{1,2}(\s*,\s*\d{1,2}){0,4}(\s*\|\s*\d{1,2}(\s*,\s*\d{1,2}){0,4}){1,3}\s*$/;
-const kmLists = s => String(s).split('|').map(p=> p.split(',').map(x=> +x.trim()));
+export const KM_RE = /^\s*\d{1,2}(\s*,\s*\d{1,2}){0,4}(\s*\|\s*\d{1,2}(\s*,\s*\d{1,2}){0,4}){1,3}\s*$/;
+export const kmLists = s => String(s).split('|').map(p=> p.split(',').map(x=> +x.trim()));
 alDef({ id:'k-merge', group:'Heaps', title:'Merge K sorted lists',
   blurb:'Put the front value of every list in a small heap. Take the smallest out, and replace it with the next value from the same list. The heap never holds more than one value per list.',
   time:'O(N log k)', space:'O(k)', ops:'Pops', opk:'pop',

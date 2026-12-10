@@ -3,7 +3,9 @@
    invented and listed in the code. */
 
 /* ---------- 1. What linear algebra is for: houses as vectors, a model as a dot product ---------- */
-const ML_HOUSES = [  /* invented houses: rooms, floor area in tens of m², age in decades */
+import { ML } from './52-ml-0-engine.js';
+import { ML_SIMS, mlE, mlLineTxt, mlMatrix, mlNum, mlPctS, mlPlot, mlStage } from './52-ml-1-kit.js';
+export const ML_HOUSES = [  /* invented houses: rooms, floor area in tens of m², age in decades */
   {name:'Fern Cottage', v:[2, 6, 8]}, {name:'Mill Flat', v:[3, 8, 1]}, {name:'Hill House', v:[5, 16, 3]},
   {name:'Lane End', v:[4, 11, 5]}, {name:'Quay Loft', v:[1, 4, 0]},
 ];
@@ -101,8 +103,8 @@ ML_SIMS['vectors'] = {
 };
 
 /* ---------- 3. Matrices: a matrix moves every point of a picture ---------- */
-const ML_SHAPE = [[0, 0], [0, 3], [2, 3], [2, 2.4], [.6, 2.4], [.6, 1.7], [1.6, 1.7], [1.6, 1.1], [.6, 1.1], [.6, 0]];  /* the letter F */
-const ML_MATS = {
+export const ML_SHAPE = [[0, 0], [0, 3], [2, 3], [2, 2.4], [.6, 2.4], [.6, 1.7], [1.6, 1.7], [1.6, 1.1], [.6, 1.1], [.6, 0]];  /* the letter F */
+export const ML_MATS = {
   stretch:{name:'Stretch sideways', m:[[2, 0], [0, 1]]}, rotate:{name:'Turn 30°', m:[[Math.cos(Math.PI/6), -Math.sin(Math.PI/6)], [Math.sin(Math.PI/6), Math.cos(Math.PI/6)]]},
   shear:{name:'Lean (shear)', m:[[1, .8], [0, 1]]}, flip:{name:'Mirror', m:[[-1, 0], [0, 1]]}, squash:{name:'Flatten onto a line', m:[[1, .5], [2, 1]]},
 };
@@ -147,7 +149,7 @@ ML_SIMS['matrices'] = {
 };
 
 /* ---------- 4. Matrix multiplication: row meets column ---------- */
-const ML_MM = { '2x3.3x2':[2, 3, 2], '3x2.2x3':[3, 2, 3], '2x2.2x2':[2, 2, 2], '2x3.2x2':[2, 3, 2, 2] };
+export const ML_MM = { '2x3.3x2':[2, 3, 2], '3x2.2x3':[3, 2, 3], '2x2.2x2':[2, 2, 2], '2x3.2x2':[2, 3, 2, 2] };
 ML_SIMS['matrix-multiplication'] = {
   title:'Row meets column', engine:'maths',
   controls:[
@@ -264,14 +266,14 @@ ML_SIMS['probability'] = {
     return mlStage([[tiles, 1, 'ml-pane-html'], [P.svg(g, 'Running share of hits'), 1.6]], 'col');
   },
 };
-function nqFmtSafe(x){ return Math.round(x).toLocaleString('en-US'); }
+export function nqFmtSafe(x){ return Math.round(x).toLocaleString('en-US'); }
 
 /* ---------- 7. Conditional probability: shrink the world, then count ---------- */
-function mlDays(p){
+export function mlDays(p){
   const r = ML.rng(p.seed*104729);
   return Array.from({length:100}, ()=>{ const cloud = r() < p.cloud/100; const rain = r() < (cloud ? p.rc : p.rs)/100; return {cloud, rain}; });
 }
-function mlGridPos(i, cols, x0, y0, gap){ return [x0 + (i % cols)*gap, y0 + Math.floor(i/cols)*gap]; }
+export function mlGridPos(i, cols, x0, y0, gap){ return [x0 + (i % cols)*gap, y0 + Math.floor(i/cols)*gap]; }
 ML_SIMS['conditional-probability'] = {
   title:'Rain, given clouds', engine:'stats',
   controls:[
@@ -358,7 +360,7 @@ ML_SIMS['bayes'] = {
 };
 
 /* ---------- 9. Mean, median and variance: delivery times ---------- */
-const ML_DELIVERY = [22, 25, 27, 28, 30, 31, 33, 35, 38];  /* minutes: nine invented deliveries */
+export const ML_DELIVERY = [22, 25, 27, 28, 30, 31, 33, 35, 38];  /* minutes: nine invented deliveries */
 ML_SIMS['mean-median-variance'] = {
   title:'Nine deliveries and one late one', engine:'maths',
   controls:[{k:'late', type:'seg', label:'A tenth delivery', opts:[['0', 'None'], ['40', '40 min'], ['75', '75 min'], ['140', '140 min']], def:'75'}],
@@ -512,7 +514,7 @@ ML_SIMS['derivatives'] = {
 };
 
 /* a surface drawn as a heat map seen from above: the deeper the colour, the lower the ground */
-function mlHeat(P, S, k, n=36){
+export function mlHeat(P, S, k, n=36){
   let g = '', lo = Infinity, hi = -Infinity; const v = [];
   for(let i = 0; i < n; i++) for(let j = 0; j < n; j++){ const x = P.x0 + (i + .5)*(P.x1 - P.x0)/n, y = P.y0 + (j + .5)*(P.y1 - P.y0)/n, z = S.f(x, y); v.push([i, j, z]); lo = Math.min(lo, z); hi = Math.max(hi, z); }
   const cw = (P.r - P.l)/n, ch = (P.b - P.t)/n, sorted = v.map(x=> x[2]).sort((a, b)=> a - b), rank = z => { let a = 0, b = sorted.length; while(a < b){ const m = (a + b) >> 1; if(sorted[m] < z) a = m + 1; else b = m; } return a/sorted.length; };
@@ -600,7 +602,7 @@ ML_SIMS['gradients'] = {
 };
 
 /* ---------- 15. Loss functions: one number for "how wrong" ---------- */
-const ML_LOSS_PTS = {xs:[1, 2, 3, 4, 5, 6, 7, 8], ys:[2.1, 2.9, 4.2, 4.8, 6.1, 7.2, 7.8, 9.1]};
+export const ML_LOSS_PTS = {xs:[1, 2, 3, 4, 5, 6, 7, 8], ys:[2.1, 2.9, 4.2, 4.8, 6.1, 7.2, 7.8, 9.1]};
 ML_SIMS['loss-functions'] = {
   title:'Scoring a line: squares or distances', engine:'maths',
   controls:[
@@ -643,7 +645,7 @@ ML_SIMS['loss-functions'] = {
 };
 
 /* ---------- 16. Gradient descent: watch a line learn ---------- */
-const ML_GD_RATES = [['0.005', 'Tiny (0.005)'], ['0.04', 'Good (0.04)'], ['0.1', 'Bold (0.1)'], ['0.12', 'Too big (0.12)']];
+export const ML_GD_RATES = [['0.005', 'Tiny (0.005)'], ['0.04', 'Good (0.04)'], ['0.1', 'Bold (0.1)'], ['0.12', 'Too big (0.12)']];
 ML_SIMS['gradient-descent'] = {
   title:'Watch a line learn', engine:'train',
   controls:[

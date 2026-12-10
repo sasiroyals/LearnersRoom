@@ -5,21 +5,34 @@
      #/sql                      the curriculum            #/sql/learn/<concept id>   one lesson
      #/sql/play                 the Playground            #/sql/play/<dataset>       the Playground on one dataset
    A tab only appears when it has real content behind it. */
-const sq = { tab:'learn', id:null, q:'', open:{1:true}, ds:store.get('lr.sql.ds') || 'shop' };
-const SQL_ORDER = SQL_LEVELS.flatMap(l=> l.concepts.filter(id=> SQL_CONCEPTS[id]));
-function sqP(id){ try{ return JSON.parse(store.get('lr.sql.p.' + id) || '{}'); }catch(e){ return {}; } }
-function sqSave(id, f){ const p = sqP(id); f(p); p.at = Date.now(); store.set('lr.sql.p.' + id, JSON.stringify(p)); }
-const sqDone = id => !!sqP(id).watched;
-function sqLevelOf(id){ return SQL_LEVELS.find(l=> l.concepts.includes(id)); }
-function sqTabs(){
+import { $, esc, lrRing, store } from './00-core.js';
+import { PAGES, mode, setMode } from './00d-modes.js';
+import { lrAreaBack, lrTrack } from './07a-catalog.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON } from './20k-kit.js';
+import { dbHero, dbMachine } from './39-db-look.js';
+import { sqlFmt, sqlSetupOf } from './41-sql-db.js';
+import { sqlPlayground } from './43-sql-play.js';
+import { sqlLessonStop, sqlRenderLesson } from './44-sql-learn.js';
+import { sqlPracticeList, sqlPracticeOpen, sqlPracticeRoute, sqlPracticeWire } from './49-sql-practice.js';
+import { sqlInterviewList, sqlInterviewWire } from './50-sql-interview.js';
+import { SQL_INTERVIEW } from './gen/interview.SQL_INTERVIEW.js';
+import { SQL_CONCEPTS, SQL_DATASETS, SQL_LEVELS, SQL_PROBLEMS } from './gen/sql.js';
+export const sq = { tab:'learn', id:null, q:'', open:{1:true}, ds:store.get('lr.sql.ds') || 'shop' };
+export const SQL_ORDER = SQL_LEVELS.flatMap(l=> l.concepts.filter(id=> SQL_CONCEPTS[id]));
+export function sqP(id){ try{ return JSON.parse(store.get('lr.sql.p.' + id) || '{}'); }catch(e){ return {}; } }
+export function sqSave(id, f){ const p = sqP(id); f(p); p.at = Date.now(); store.set('lr.sql.p.' + id, JSON.stringify(p)); }
+export const sqDone = id => !!sqP(id).watched;
+export function sqLevelOf(id){ return SQL_LEVELS.find(l=> l.concepts.includes(id)); }
+export function sqTabs(){
   const T = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask]];
   if(SQL_PROBLEMS.length) T.push(['practice', 'Practice', DS_ICON.code]);
   if(SQL_INTERVIEW.length) T.push(['interview', 'Interview', DS_ICON.learn]);
   return `<nav class="ds-tabs" role="tablist" aria-label="SQL sections">${T.map(([k, t, i])=>
     `<button type="button" role="tab" class="ds-tab" data-sqtab="${k}" aria-selected="${sq.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>`;
 }
-function sqStop(){ if(typeof sqlLessonStop==='function') sqlLessonStop(); }
-function renderSql(){
+export function sqStop(){ if(typeof sqlLessonStop==='function') sqlLessonStop(); }
+export function renderSql(){
   const box = $('#sql'); if(!box) return;
   sqStop();
   if(sq.tab==='learn' && sq.id && SQL_CONCEPTS[sq.id]) return sqlRenderLesson();
@@ -36,20 +49,20 @@ function renderSql(){
   else if(sq.tab==='practice' && typeof sqlPracticeWire==='function') sqlPracticeWire(box);
   else if(sq.tab==='interview' && typeof sqlInterviewWire==='function') sqlInterviewWire(box);
 }
-function sqWireTabs(box){
+export function sqWireTabs(box){
   const tabs = [...box.querySelectorAll('[data-sqtab]')];
   tabs.forEach((b, i)=>{ b.onclick = ()=> sqGo(b.dataset.sqtab); b.tabIndex = b.getAttribute('aria-selected')==='true' ? 0 : -1;
     b.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); n.click(); }; });
 }
-function sqGo(tab, id){ sq.tab = tab; sq.id = id || null; if(mode!=='sql') setMode('sql'); else { renderSql(); routeSync(); } window.scrollTo(0, 0); }
-function sqOpen(id){ sqGo('learn', id); }
-function sqNext(){
+export function sqGo(tab, id){ sq.tab = tab; sq.id = id || null; if(mode!=='sql') setMode('sql'); else { renderSql(); routeSync(); } window.scrollTo(0, 0); }
+export function sqOpen(id){ sqGo('learn', id); }
+export function sqNext(){
   const last = SQL_ORDER.map(id=> [id, sqP(id).at || 0]).filter(x=> x[1]).sort((a, b)=> b[1] - a[1])[0];
   if(last && !sqDone(last[0])) return {id:last[0], why:'Continue where you left off'};
   const id = SQL_ORDER.find(x=> !sqDone(x));
   return id ? {id, why: last ? 'Next lesson' : 'Start here'} : null;
 }
-function sqRows(l, cur){
+export function sqRows(l, cur){
   const qq = sq.q.trim().toLowerCase();
   return l.concepts.filter(id=> SQL_CONCEPTS[id]).filter(id=> !qq || SQL_CONCEPTS[id].title.toLowerCase().includes(qq) || (SQL_CONCEPTS[id].keywords || []).some(k=> k.toLowerCase().includes(qq))).map(id=>{
     const C = SQL_CONCEPTS[id], p = sqP(id), st = p.watched ? 'done' : p.at ? 'started' : '';
@@ -57,14 +70,14 @@ function sqRows(l, cur){
     return `<li class="ds-t${cur===id ? ' cur' : ''}"><button type="button" data-sqles="${id}" ${cur===id ? 'aria-current="page"' : ''}>${ico}<span class="ds-tn">${esc(C.title)}</span>${C.engine==='model' ? '<span class="ds-tl db-model-t" title="This lesson runs on a labelled teaching model, not on PostgreSQL">teaching model</span>' : ''}</button></li>`;
   }).join('');
 }
-function sqHero(lede){
+export function sqHero(lede){
   const nx = sqNext();
   return dbHero({id:'sq-mach', kick:'Course 1 · Databases', title:'SQL and Relational Databases', lede,
     facts:[[SQL_ORDER.length, 'lessons'], [SQL_LEVELS.length, 'levels'], [SQL_DATASETS.length, 'practice databases']].concat(SQL_PROBLEMS.length ? [[SQL_PROBLEMS.length, 'problems']] : []),
     done:SQL_ORDER.filter(sqDone).length, all:SQL_ORDER.length,
     next: nx ? {attr:`data-sqles="${nx.id}"`, text:`${nx.why}: ${SQL_CONCEPTS[nx.id].title}`} : null});
 }
-function sqIndex(){
+export function sqIndex(){
   return `<div class="ds-learn db-learn">
     <label class="ds-search">${DS_ICON.search}<input type="search" id="sq-q" placeholder="Find a topic, like LEFT JOIN" value="${esc(sq.q)}" autocomplete="off"></label>
     <ol class="ds-mods">${SQL_LEVELS.map(l=>{
@@ -75,7 +88,7 @@ function sqIndex(){
         <span class="ds-mc"><span class="tnum">${d}/${ids.length}</span> lessons<span class="db-mbar" aria-hidden="true"><i style="width:${Math.round(100*d/ids.length)}%"></i></span></span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
-function sqWireIndex(box){
+export function sqWireIndex(box){
   box.querySelectorAll('[data-sqles]').forEach(b=> b.onclick = ()=> sqOpen(b.dataset.sqles));
   box.querySelectorAll('[data-sqlv]').forEach(b=> b.onclick = ()=>{ const n = b.dataset.sqlv; sq.open[n] = !sq.open[n]; const li = b.parentElement, ul = li.querySelector('.ds-topics'); ul.hidden = !sq.open[n]; li.classList.toggle('open', !ul.hidden); b.setAttribute('aria-expanded', !ul.hidden); });
   const qi = box.querySelector('#sq-q'); if(qi) qi.oninput = ()=>{ sq.q = qi.value; const pos = qi.selectionStart; renderSql(); const n = $('#sq-q'); n.focus(); n.setSelectionRange(pos, pos); };
@@ -110,7 +123,7 @@ if(SQL_ORDER.length) lrTrack({ id:'sql',
   kb:sqlKb });
 /* Tony's passages for this module (33-tony-kb.js): each lesson's idea, steps and takeaways, and each practice problem
    (its solution marked as a spoiler). The interview questions are indexed through the Interview section's SQL topic. */
-function sqlKb(){
+export function sqlKb(){
   const out = [], plain = t=> String(t || '').replace(/\*\*/g, ''), lvOf = {};
   SQL_LEVELS.forEach(L=> L.concepts.forEach(id=> lvOf[id] = 'Level ' + L.n + ': ' + L.title));
   SQL_ORDER.forEach(id=>{

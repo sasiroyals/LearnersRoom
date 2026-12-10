@@ -11,13 +11,25 @@
 
    A problem page has four modes (see "one problem" below). Progress lives in localStorage (lr.i150.<id>, drafts in
    lr.i150.code.<id>.<lang>). */
-const I150_BY = {}; I150.forEach((p, i)=>{ p.n = i + 1; I150_BY[p.id] = p; });
-const IV_TOPIC = {}; I150_TOPICS.forEach(t=> IV_TOPIC[t.id] = t);
+import { $, esc, lrEmit, lrMark, lrOn, store } from './00-core.js';
+import { PAGES, mode, setMode } from './00d-modes.js';
+import { dsHl } from './00e-ui.js';
+import { tnAskAbout } from './00f-late.js';
+import { dsDone, ivP, ivSolved } from './07d-meta.js';
+import { Auth, openAuth } from './10-auth.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON, dsNarrow } from './20k-kit.js';
+import { DS_EXT, DS_LES, ds, dsGo, dsModOf, dsOpen, renderDsa } from './27-dsa.js';
+import { iw, iwCost, iwPanel } from './29a-i150-watch.js';
+import { ih, ihCompare, ihKill } from './29b-i150-help.js';
+import { I150, I150_HARNESS, I150_TAGS, I150_TOPICS } from './gen/i150.js';
+export const I150_BY = {}; I150.forEach((p, i)=>{ p.n = i + 1; I150_BY[p.id] = p; });
+export const IV_TOPIC = {}; I150_TOPICS.forEach(t=> IV_TOPIC[t.id] = t);
 /* Problems retired on 2026-12-07 (twice: when the set moved to the problems interviews ask most, then when 15 were
    swapped for other well-known ones so the set is our own selection), each with the problem that took its place. Saved study plans and an unfinished interview test are moved to the new problem once; progress
    on a retired problem stays stored but is no longer shown, because the new problem is a different question.
    Never reuse a retired id for another problem. */
-const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':'one-of-each', 'smallest-missing':'all-selections', 'triangle-row':'cheapest-way-down', 'next-arrangement':'find-in-text', 'squares-sorted':'many-trades', 'swap-vowels':'zeros-to-back', 'closest-three':'best-ring-stretch', 'best-k-days':'flip-k-zeros', 'repaint-k':'fewest-pins', 'scrambled-inside':'digit-square-chain', 'stretches-summing-to':'keep-the-loners', 'fewest-cancellations':'sort-the-chain', 'rooms-needed':'most-frequent-k', 'queue-of-two-stacks':'copy-with-random', 'biggest-poster':'bracket-sums', 'expand-repeats':'loop-in-chain', 'middle-link':'keep-the-loners', 'dedupe-sorted-chain':'sort-the-chain', 'weave-ends':'link-each-level', 'widest-path':'level-averages', 'shared-ancestor':'closest-common-ancestor', 'unbeaten-nodes':'flatten-to-a-chain', 'paint-bucket':'copy-the-graph', 'shortest-clear-path':'spreading-mould', 'extra-cable':'closest-pair-in-bst', 'cheap-flights':'evenly-balanced', 'mirror-pieces':'longest-mirror-stretch', 'mountain-top':'find-a-peak', 'slowest-reading-speed':'search-sorted-grid', 'letter-blocks':'weave-two-strings', 'coin-mixes':'k-trades', 'number-messages':'largest-solid-square', 'even-split':'the-one-not-in-three', 'grow-the-capital':'most-frequent-k', 'smallest-pair-sums':'smash-stones', 'even-lines':'zeros-to-back', 'quad-tree-grid':'evenly-balanced', 'ladders-and-slides':'spreading-mould', 'gene-edits':'signal-delay', 'exchange-rates':'friend-groups', 'all-words-in-a-row':'flip-k-zeros', 'most-on-one-line':'missing-ticket', 'and-of-a-range':'count-the-ones', 'zeros-at-the-end':'three-colour-sort', 'impact-score':'warmer-day', 'zigzag-rows':'flip-the-chain', 'pick-a-member':'all-selections', 'fair-stickers':'shared-thread'};
+export const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':'one-of-each', 'smallest-missing':'all-selections', 'triangle-row':'cheapest-way-down', 'next-arrangement':'find-in-text', 'squares-sorted':'many-trades', 'swap-vowels':'zeros-to-back', 'closest-three':'best-ring-stretch', 'best-k-days':'flip-k-zeros', 'repaint-k':'fewest-pins', 'scrambled-inside':'digit-square-chain', 'stretches-summing-to':'keep-the-loners', 'fewest-cancellations':'sort-the-chain', 'rooms-needed':'most-frequent-k', 'queue-of-two-stacks':'copy-with-random', 'biggest-poster':'bracket-sums', 'expand-repeats':'loop-in-chain', 'middle-link':'keep-the-loners', 'dedupe-sorted-chain':'sort-the-chain', 'weave-ends':'link-each-level', 'widest-path':'level-averages', 'shared-ancestor':'closest-common-ancestor', 'unbeaten-nodes':'flatten-to-a-chain', 'paint-bucket':'copy-the-graph', 'shortest-clear-path':'spreading-mould', 'extra-cable':'closest-pair-in-bst', 'cheap-flights':'evenly-balanced', 'mirror-pieces':'longest-mirror-stretch', 'mountain-top':'find-a-peak', 'slowest-reading-speed':'search-sorted-grid', 'letter-blocks':'weave-two-strings', 'coin-mixes':'k-trades', 'number-messages':'largest-solid-square', 'even-split':'the-one-not-in-three', 'grow-the-capital':'most-frequent-k', 'smallest-pair-sums':'smash-stones', 'even-lines':'zeros-to-back', 'quad-tree-grid':'evenly-balanced', 'ladders-and-slides':'spreading-mould', 'gene-edits':'signal-delay', 'exchange-rates':'friend-groups', 'all-words-in-a-row':'flip-k-zeros', 'most-on-one-line':'missing-ticket', 'and-of-a-range':'count-the-ones', 'zeros-at-the-end':'three-colour-sort', 'impact-score':'warmer-day', 'zigzag-rows':'flip-the-chain', 'pick-a-member':'all-selections', 'fair-stickers':'shared-thread'};
 (function ivMigrate(){
   try{
     const re = id => I150_RETIRED[id] && I150_BY[I150_RETIRED[id]] ? I150_RETIRED[id] : null;
@@ -33,21 +45,21 @@ const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':'one-of
 })();
 /* Pyodide is served from our own site (owner's choice, Phase 2 B4): the npm package pyodide@0.29.5's runtime files, byte
    for byte (tools/sri.py checks every copy against npm). The worker is a blob, so it needs the full address. */
-const IV_PYO = new URL('assets/vendor/pyodide-0.29.5/', location.href).href;
+export const IV_PYO = new URL('assets/vendor/pyodide-0.29.5/', location.href).href;
 /* pyodide.js runs only if it matches the npm package pyodide@0.29.5 (LR-SEC-003, tools/sri.py). A worker cannot give
    importScripts an integrity value, so the worker fetches the file, checks its SHA-384 itself, and only then runs it.
    Pyodide then loads its own WebAssembly and standard library from the same versioned folder on our site. */
-const IV_PYO_SRI = 'sha384-VR47TfKeAmT7vMej7bwOVg0tHTQLLGMSIpsXtFMCZG5OpKZSIXoSLtGY//qHcxc6';
-const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
-const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all
-const iv = { id:null, topic:'all', level:'all', q:'', guide:'problem', lang: store.get('lr.i150.lang')==='java' ? 'java' : 'py', res:{}, busy:false, testOpen:false };
+export const IV_PYO_SRI = 'sha384-VR47TfKeAmT7vMej7bwOVg0tHTQLLGMSIpsXtFMCZG5OpKZSIXoSLtGY//qHcxc6';
+export const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
+export const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all
+export const iv = { id:null, topic:'all', level:'all', q:'', guide:'problem', lang: store.get('lr.i150.lang')==='java' ? 'java' : 'py', res:{}, busy:false, testOpen:false };
 
-function ivSave(id, f){ const p = ivP(id); f(p); p.last = Date.now(); store.set('lr.i150.' + id, JSON.stringify(p)); }
-const ivDraftKey = (id, lg)=> 'lr.i150.code.' + id + '.' + lg;
-const ivCode = (p, lg)=>{ const d = store.get(ivDraftKey(p.id, lg)); return d!=null ? d : lg==='java' ? p.start_java : p.start_py; };
+export function ivSave(id, f){ const p = ivP(id); f(p); p.last = Date.now(); store.set('lr.i150.' + id, JSON.stringify(p)); }
+export const ivDraftKey = (id, lg)=> 'lr.i150.code.' + id + '.' + lg;
+export const ivCode = (p, lg)=>{ const d = store.get(ivDraftKey(p.id, lg)); return d!=null ? d : lg==='java' ? p.start_java : p.start_py; };
 
 /* ---------- the judge: Pyodide in a worker ---------- */
-function ivWorkerMain(){
+export function ivWorkerMain(){
   let py = null, H = null;
   self.onmessage = async e=>{
     const m = e.data;
@@ -76,8 +88,8 @@ function ivWorkerMain(){
     }
   };
 }
-const ivJ = { w:null, ready:null, seq:0, version:'' };
-function ivWorker(){
+export const ivJ = { w:null, ready:null, seq:0, version:'' };
+export function ivWorker(){
   if(ivJ.ready) return ivJ.ready;
   ivJ.ready = new Promise((ok, no)=>{
     let w;
@@ -92,16 +104,16 @@ function ivWorker(){
   });
   return ivJ.ready;
 }
-function ivKill(){ if(ivJ.w) ivJ.w.terminate(); ivJ.w = null; ivJ.ready = null; }
+export function ivKill(){ if(ivJ.w) ivJ.w.terminate(); ivJ.w = null; ivJ.ready = null; }
 /* the Stop button: end the running job at once. The worker is thrown away (Python cannot be interrupted from outside),
    so the next run starts a fresh one; the download is cached by the browser. */
-function ivStop(){ if(ivJ.cancel) ivJ.cancel(); }
+export function ivStop(){ if(ivJ.cancel) ivJ.cancel(); }
 /* run code against tests; onOne(result) after each test. Resolves {results, load?, line?, limit?} */
 /* one job at a time: a run, a recording and a count never share the worker, so one time limit cannot stop another's job */
-let ivChain = Promise.resolve();
-function ivSerial(f){ const r = ivChain.then(f, f); ivChain = r.catch(()=>{}); return r; }
-function ivJudge(p, code, tests, onOne){ return ivSerial(()=> ivJudge1(p, code, tests, onOne)); }
-async function ivJudge1(p, code, tests, onOne){
+export let ivChain = Promise.resolve();
+export function ivSerial(f){ const r = ivChain.then(f, f); ivChain = r.catch(()=>{}); return r; }
+export function ivJudge(p, code, tests, onOne){ return ivSerial(()=> ivJudge1(p, code, tests, onOne)); }
+export async function ivJudge1(p, code, tests, onOne){
   const w = await ivWorker(), id = ++ivJ.seq;
   return new Promise(ok=>{
     const got = [];
@@ -118,8 +130,8 @@ async function ivJudge1(p, code, tests, onOne){
 
 /* record a run line by line (trace) or count the work on every test (measure); see harness.py. Resolves the
    harness's answer, or {limit:true} when the code ran past the time limit and the worker had to be stopped. */
-function ivAsk(msg, ms){ return ivSerial(()=> ivAsk1(msg, ms)); }
-async function ivAsk1(msg, ms){
+export function ivAsk(msg, ms){ return ivSerial(()=> ivAsk1(msg, ms)); }
+export async function ivAsk1(msg, ms){
   const w = await ivWorker(), id = ++ivJ.seq;
   return new Promise(ok=>{
     const timer = setTimeout(()=>{ w.onmessage = null; ivJ.cancel = null; ivKill(); ok({limit:true}); }, ms);
@@ -130,30 +142,30 @@ async function ivAsk1(msg, ms){
 }
 
 /* ---------- formatting ---------- */
-function ivSplit(t){ const i = t.lastIndexOf(' -> '); return i < 0 ? [JSON.parse(t), undefined] : [JSON.parse(t.slice(0, i)), JSON.parse(t.slice(i + 4))]; }
+export function ivSplit(t){ const i = t.lastIndexOf(' -> '); return i < 0 ? [JSON.parse(t), undefined] : [JSON.parse(t.slice(0, i)), JSON.parse(t.slice(i + 4))]; }
 /* {"any":[3,7]} in an expected answer (a call that may return any of them) reads "3 or 7" */
-const ivJson = v => JSON.stringify(v).replace(/\{"any":\[([^[\]{}]*)\]\}/g, (m, a)=> a.split(',').join(' or ')).replace(/,(?=\S)/g, ', ');
-function ivInputs(p, args){
+export const ivJson = v => JSON.stringify(v).replace(/\{"any":\[([^[\]{}]*)\]\}/g, (m, a)=> a.split(',').join(' or ')).replace(/,(?=\S)/g, ', ');
+export function ivInputs(p, args){
   if(p.kind==='design') return `<div class="ix-io-r"><span>calls</span><code>${esc(args[0].map((m, i)=> m + '(' + args[1][i].map(ivJson).join(', ') + ')').join(', '))}</code></div>`;
   return args.map((a, i)=> `<div class="ix-io-r"><span>${esc(p.params[i] || 'arg' + i)}</span><code>${esc(ivJson(a))}</code></div>`).join('');
 }
-function ivLevel(l){ return `<span class="ix-lv ${l.toLowerCase()}">${l}</span>`; }
-function ivStatus(id){ const p = ivP(id); return p.solved ? 'done' : p.tries || p.code ? 'started' : 'new'; }
-function ivDot(id){ const s = ivStatus(id); return s==='done' ? `<span class="ds-st done" aria-label="Solved">${DS_ICON.check}</span>` : s==='started' ? '<span class="ds-st started" aria-label="Attempted"></span>' : '<span class="ds-st" aria-label="Not started"></span>'; }
-function ivPre(code, lg){ return `<pre class="al-code ix-sol">${code.replace(/\n$/, '').split('\n').map((t, j)=> `<div class="ln"><span class="n">${j + 1}</span><span>${dsHl(t, lg) || ' '}</span></div>`).join('')}</pre>`; }
+export function ivLevel(l){ return `<span class="ix-lv ${l.toLowerCase()}">${l}</span>`; }
+export function ivStatus(id){ const p = ivP(id); return p.solved ? 'done' : p.tries || p.code ? 'started' : 'new'; }
+export function ivDot(id){ const s = ivStatus(id); return s==='done' ? `<span class="ds-st done" aria-label="Solved">${DS_ICON.check}</span>` : s==='started' ? '<span class="ds-st started" aria-label="Attempted"></span>' : '<span class="ds-st" aria-label="Not started"></span>'; }
+export function ivPre(code, lg){ return `<pre class="al-code ix-sol">${code.replace(/\n$/, '').split('\n').map((t, j)=> `<div class="ln"><span class="n">${j + 1}</span><span>${dsHl(t, lg) || ' '}</span></div>`).join('')}</pre>`; }
 
 /* ---------- the list ---------- */
-function ivCount(){ return {solved: I150.filter(p=> ivSolved(p.id)).length, all: I150.length}; }
-function ivNext(){
+export function ivCount(){ return {solved: I150.filter(p=> ivSolved(p.id)).length, all: I150.length}; }
+export function ivNext(){
   const last = I150.map(p=> [p, ivP(p.id).last || 0]).filter(x=> x[1] && !ivSolved(x[0].id)).sort((a, b)=> b[1] - a[1])[0];
   if(last) return {p:last[0], why:'Continue'};
   const p = I150.find(x=> !ivSolved(x.id)); return p ? {p, why: ivCount().solved ? 'Next problem' : 'Start with'} : null;
 }
-function ivRows(){
+export function ivRows(){
   const q = iv.q.trim().toLowerCase();
   return I150.filter(p=> (iv.topic==='all' || p.topic===iv.topic) && (iv.level==='all' || p.level===iv.level) && (!q || p.title.toLowerCase().includes(q) || (p.former || '').toLowerCase().includes(q) || p.story.toLowerCase().includes(q)));
 }
-function ivRender(){
+export function ivRender(){
   if(iv.testOpen || ivTest()) return ivTestHome();
   const c = ivCount(), nx = ivNext(), rows = ivRows();
   const byTopic = I150_TOPICS.map(t=> ({t, ps: rows.filter(p=> p.topic===t.id)})).filter(g=> g.ps.length);
@@ -171,7 +183,7 @@ function ivRender(){
       `<li><button type="button" data-iv="${p.id}">${ivDot(p.id)}<span class="ix-n tnum">${p.n}</span><span class="ix-t">${esc(p.title)}</span>${p.kind==='design' ? '<span class="ix-tag">design</span>' : ''}${ivLevel(p.level)}</button></li>`).join('')}</ol></section>`).join('')
       : '<p class="ds-note">No problem matches. Try another word or level.</p>'}</div>`;
 }
-function ivWire(box){
+export function ivWire(box){
   box.querySelectorAll('[data-iv]').forEach(b=> b.onclick = ()=> ivOpen(b.dataset.iv, ivTest() ? 'solve' : undefined));
   box.querySelectorAll('[data-top]').forEach(b=> b.onclick = ()=>{ iv.topic = b.dataset.top; renderDsa(); });
   box.querySelectorAll('[data-lev]').forEach(b=> b.onclick = ()=>{ iv.level = b.dataset.lev; renderDsa(); });
@@ -189,19 +201,19 @@ function ivWire(box){
              only happens when you ask for it.
    The left panel (statement, examples, hints) folds away; the right panel of the player (code, variables, counts)
    folds away too, and the player goes full screen. */
-const IV_MODES = [['problem', 'Problem', 'learn', 'Problem'], ['solve', 'Solve', 'code', 'Solve'], ['mine', 'Visualize My Code', 'play', 'Visualize'], ['optimal', 'Understand Optimal', 'check', 'Optimal']];
-const IV_ROUTE = {problem:'', solve:'solve', mine:'visualize', optimal:'optimal'};
-const IV_OPT = [['idea', 'Intuition'], ['algo', 'Algorithm'], ['watch', 'Watch it run'], ['code', 'Code'], ['cost', 'Complexity']];
+export const IV_MODES = [['problem', 'Problem', 'learn', 'Problem'], ['solve', 'Solve', 'code', 'Solve'], ['mine', 'Visualize My Code', 'play', 'Visualize'], ['optimal', 'Understand Optimal', 'check', 'Optimal']];
+export const IV_ROUTE = {problem:'', solve:'solve', mine:'visualize', optimal:'optimal'};
+export const IV_OPT = [['idea', 'Intuition'], ['algo', 'Algorithm'], ['watch', 'Watch it run'], ['code', 'Code'], ['cost', 'Complexity']];
 iv.mode = 'problem'; iv.opt = 'idea';
 iv.left = store.get('lr.i150.left') ? store.get('lr.i150.left')!=='hide' : !dsNarrow();   // on a phone the problem panel starts folded
-const ivTagT = t => I150_TAGS[t] || t;
-const ivCanSee = p => !ivTest() && (ivP(p.id).solved || ivP(p.id).saw || (ivP(p.id).stuck || 0) >= ivLadder(p).length);
-const ivInTest = p => { const T = ivTest(); return !!(T && T.ids.includes(p.id)); };
+export const ivTagT = t => I150_TAGS[t] || t;
+export const ivCanSee = p => !ivTest() && (ivP(p.id).solved || ivP(p.id).saw || (ivP(p.id).stuck || 0) >= ivLadder(p).length);
+export const ivInTest = p => { const T = ivTest(); return !!(T && T.ids.includes(p.id)); };
 /* the learner's code in the editor if it is on screen, else the saved draft */
-const ivMine = (p, lg='py')=> $('#ix-code') && iv.lang===lg ? $('#ix-code').value : ivCode(p, lg);
-const ivUntouched = (p, lg='py')=> ivMine(p, lg).trim()===(lg==='java' ? p.start_java : p.start_py).trim();
+export const ivMine = (p, lg='py')=> $('#ix-code') && iv.lang===lg ? $('#ix-code').value : ivCode(p, lg);
+export const ivUntouched = (p, lg='py')=> ivMine(p, lg).trim()===(lg==='java' ? p.start_java : p.start_py).trim();
 
-function ivOpen(id, m){
+export function ivOpen(id, m){
   if(!I150_BY[id]) return;
   lrMark('i150', id);
   ds.tab = '150'; iv.id = id;
@@ -210,7 +222,7 @@ function ivOpen(id, m){
   if(mode!=='dsa') setMode('dsa'); else { renderDsa(); routeSync(); }
   scrollTo(0, 0);
 }
-function ivSetMode(m){
+export function ivSetMode(m){
   if(!IV_ROUTE.hasOwnProperty(m) || iv.mode===m) return;
   const p = I150_BY[iv.id]; if(!p) return;
   if(m==='optimal' && ivInTest(p)) return;
@@ -220,8 +232,8 @@ function ivSetMode(m){
   const t = $('#ix-mt-' + m); if(t) t.focus({preventScroll:true});
 }
 
-function ivRenderProblem(){ const r = ivDrawProblem(); lrEmit('i150:problem'); return r; }
-function ivDrawProblem(){
+export function ivRenderProblem(){ const r = ivDrawProblem(); lrEmit('i150:problem'); return r; }
+export function ivDrawProblem(){
   const p = I150_BY[iv.id], box = $('#dsa'), list = I150, k = list.indexOf(p), inTest = ivInTest(p);
   if(inTest && iv.mode==='optimal') iv.mode = 'solve';
   if(iw.P){ iw.P.kill(); iw.P = null; }
@@ -252,7 +264,7 @@ function ivDrawProblem(){
   ({problem: ivMProblem, solve: ivMSolve, mine: ivMMine, optimal: ivMOptimal})[m](p, main);
   if(inTest) ivTick();
 }
-function ivToggleLeft(force){
+export function ivToggleLeft(force){
   iv.left = force==null ? !iv.left : !!force; store.set('lr.i150.left', iv.left ? 'show' : 'hide');
   const page = $('#dsa .ix-page'), g = $('#ds-guide'), b = $('#ix-lefttog');
   if(!page || !g) return;
@@ -261,7 +273,7 @@ function ivToggleLeft(force){
 }
 
 /* ---------- the left panel: the problem in short, and hints one at a time ---------- */
-function ivLeft(p){
+export function ivLeft(p){
   const el = $('#ds-guide'); if(!el) return;
   const ex = p.tests.slice(0, 2).map(ivSplit), inTest = ivInTest(p);
   el.innerHTML = `<header class="ds-lh"><p class="ds-lv">${ivLevel(p.level)}${ivSolved(p.id) ? `<span class="ix-ok">${DS_ICON.check}Solved</span>` : ''}</p><h1>${esc(p.title)}</h1></header>
@@ -279,7 +291,7 @@ function ivLeft(p){
 /* the "I'm stuck" ladder: one more step of help at a time; the solution is the last step, in Understand Optimal.
    ivRungs is the one ladder: the problem page shows it as HTML (ivLadder) and Tony reads the same rungs as text, and
    both move the same counter (ivP(id).stuck), so "Hint 2 of 6" means the same thing in both places (LR2-FUNC-004). */
-function ivRungs(p){
+export function ivRungs(p){
   const L = p.lesson && DS_LES[p.lesson];
   return [
     {k:'Hint 1', t:p.hints[0]}, {k:'Hint 2', t:p.hints[1]}, {k:'Hint 3', t:p.hints[2]},
@@ -288,11 +300,11 @@ function ivRungs(p){
     {k:'The idea', t:p.idea, steps:p.steps},
   ].filter(r=> r.t);
 }
-function ivLadder(p){
+export function ivLadder(p){
   return ivRungs(p).map(r=> ({k:r.k, h: r.les ? `<b>${esc(r.t)}</b><button type="button" class="link-btn inline ds-watch" data-les="${r.les.id}">${DS_ICON.play}Watch it in the lesson “${esc(r.les.title)}”</button>`
     : r.steps ? `${esc(r.t)}<ol class="ds-derive">${r.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol>` : esc(r.t)}));
 }
-function ivHints(p, el){
+export function ivHints(p, el){
   const steps = ivLadder(p), n = Math.min(ivP(p.id).stuck || 0, steps.length);
   el.innerHTML = `${n ? `<ol class="ix-ladder">${steps.slice(0, n).map((s, i)=> `<li class="on"><span class="ds-kick">${i + 1}. ${s.k}</span><p>${s.h}</p></li>`).join('')}</ol>` : `<p class="ds-note">${steps.length} hints, from a small nudge to the whole idea. Take one at a time and go back to your code after each.</p>`}
     ${n < steps.length ? `<button type="button" class="btn sm" id="ix-more">Show hint ${n + 1} of ${steps.length}</button>` : `<button type="button" class="btn sm" id="ix-toopt">See the full solution ${DS_ICON.next}</button>`}`;
@@ -300,10 +312,10 @@ function ivHints(p, el){
   const ob = el.querySelector('#ix-toopt'); if(ob) ob.onclick = ()=>{ iv.opt = 'idea'; ivSetMode('optimal'); };
   el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> ivLesson(p, b.dataset.les));
 }
-function ivLesson(p, id){ const sim = id===p.lesson ? p.sim : null; dsOpen(id, 'problem'); if(sim){ ds.sim = sim; renderDsa(); } }
+export function ivLesson(p, id){ const sim = id===p.lesson ? p.sim : null; dsOpen(id, 'problem'); if(sim){ ds.sim = sim; renderDsa(); } }
 
 /* ---------- 1. Problem ---------- */
-function ivMProblem(p, el){
+export function ivMProblem(p, el){
   const ex = p.tests.slice(0, 2).map(ivSplit), st = ivP(p.id), learn = (p.learn || []).filter(id=> DS_LES[id]), inTest = ivInTest(p);
   el.innerHTML = `<article class="ix-doc">
     <header class="ix-doch"><p class="ds-lv">${ivLevel(p.level)}<span class="ix-con">${esc(IV_TOPIC[p.topic].title)}</span>${ivSolved(p.id) ? `<span class="ix-ok">${DS_ICON.check}Solved</span>` : ''}</p><h1>${esc(p.title)}</h1></header>
@@ -324,8 +336,8 @@ function ivMProblem(p, el){
 }
 
 /* ---------- 2. Solve ---------- */
-let ivSavedT = 0;
-function ivMSolve(p, el){
+export let ivSavedT = 0;
+export function ivMSolve(p, el){
   const fields = p.kind==='design' ? [['calls', 'Calls'], ['args', 'Arguments']] : p.params.map(n=> [n, n]);
   const [a0] = ivSplit(p.tests[0]), v0 = p.kind==='design' ? [a0[0], a0[1]] : a0, own = iv.own && iv.own.id===p.id ? iv.own : null;
   el.innerHTML = `<section class="ix-ed" aria-label="Code editor">
@@ -342,14 +354,14 @@ function ivMSolve(p, el){
   f.onsubmit = e=>{ e.preventDefault(); const args = ivReadForm(p, f); if(args) ivRunOwn(p, args); };
 }
 /* parse the "your input" form; shows the problem and returns null when a value is not valid */
-function ivReadForm(p, f){
+export function ivReadForm(p, f){
   const err = f.querySelector('.al-err'), got = [];
   err.hidden = true;
   for(const inp of f.querySelectorAll('input')){ try{ got.push(JSON.parse(inp.value)); }catch(x){ err.textContent = `${inp.name} is not valid JSON. Check the brackets, commas and quotes.`; err.hidden = false; inp.focus(); return null; } }
   if(p.kind==='design' && !(Array.isArray(got[0]) && Array.isArray(got[1]) && got[0].length===got[1].length && got[1].every(Array.isArray) && got[0][0]===p.cls)){ err.textContent = `Calls is a list of method names starting with "${p.cls}", and Arguments one list of arguments per call, the same length.`; err.hidden = false; return null; }
   return got;
 }
-function ivEditor(p){
+export function ivEditor(p){
   const ta = $('#ix-code'), gut = $('#ix-gutter'), lg = iv.lang;
   ta.value = ivCode(p, lg);
   const gutter = ()=>{ gut.textContent = Array.from({length: ta.value.split('\n').length}, (_, i)=> i + 1).join('\n'); };
@@ -366,7 +378,7 @@ function ivEditor(p){
   $('#ix-reset').onclick = ()=>{ ta.value = lg==='java' ? p.start_java : p.start_py; store.set(ivDraftKey(p.id, lg), ta.value); gutter(); ta.focus(); };
   ivFoot(p);
 }
-function ivFoot(p){
+export function ivFoot(p){
   const foot = $('#ix-foot'); if(!foot) return;
   const busy = iv.busy;
   if(iv.lang==='java' && !ivJavaOn()){
@@ -385,18 +397,18 @@ function ivFoot(p){
 }
 /* Java runs on our Java runner (infra/java-runner), behind the accounts API, for signed-in learners, once the
    accounts stack switches it on ("java": "on" in config/accounts.json). Until then the page says so. */
-let ivJavaSeen = false;
-const ivJavaReady = ()=> typeof Auth!=='undefined' && Auth.java;
-const ivJavaOn = ()=> ivJavaReady() && !!Auth.user;
-const ivJavaWhy = ()=> !ivJavaReady() ? 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type. Switch to Python 3 to run your answer now; our Java solution is in Understand the solution.'
+export let ivJavaSeen = false;
+export const ivJavaReady = ()=> typeof Auth!=='undefined' && Auth.java;
+export const ivJavaOn = ()=> ivJavaReady() && !!Auth.user;
+export const ivJavaWhy = ()=> !ivJavaReady() ? 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type. Switch to Python 3 to run your answer now; our Java solution is in Understand the solution.'
   : 'Java answers are compiled and run on our Java runner, which needs you to be logged in. Your Java code is saved as you type; Python 3 runs in your browser without logging in.';
-async function ivJudgeLang(p, lg, code, tests, onOne){
+export async function ivJudgeLang(p, lg, code, tests, onOne){
   if(lg==='py') return ivJudge(p, code, tests, onOne);
   if(!ivJavaOn()) return {fail: ivJavaWhy(), results:[]};
   return ivJavaJudge(p, code, tests, onOne);
 }
 /* one request to the runner; Stop (ivStop) resolves {cancelled:true} at once and the answer is ignored */
-function ivJavaCall(op, body){
+export function ivJavaCall(op, body){
   return new Promise(ok=>{
     let done = false;
     const end = v=>{ if(done) return; done = true; if(ivJ.cancel===cancel) ivJ.cancel = null; ok(v); };
@@ -405,18 +417,18 @@ function ivJavaCall(op, body){
     Auth.javaRun(op, body).then(end, e=> end({fail: e.status===429 || e.status===503 ? 'The Java runner is busy right now. Try again in a moment.' : e.friendly || e.message || 'The Java runner could not be reached.'}));
   });
 }
-async function ivJavaJudge(p, code, tests, onOne){
+export async function ivJavaJudge(p, code, tests, onOne){
   const T = tests.map(t=> typeof t==='string' ? (([args, expect])=> ({args, expect}))(ivSplit(t)) : t);
   const out = await ivJavaCall('judge', {code, spec: p.spec, tests: T});
   if(out.cancelled || out.fail) return Object.assign({results:[]}, out);
   (out.results || []).forEach(r=>{ if(onOne) onOne(r); });
   return out;
 }
-async function ivJavaTrace(p, code, args, expect){
+export async function ivJavaTrace(p, code, args, expect){
   const R = await ivJavaCall('trace', {code, spec: p.spec, args, expect: expect===undefined ? null : expect});
   return R;
 }
-async function ivRun(p, all){
+export async function ivRun(p, all){
   if(iv.busy) return;
   const lg = iv.lang, code = $('#ix-code').value, tests = all ? p.tests : p.tests.slice(0, IV_EXAMPLES);
   iv.busy = true; iv.res[p.id] = {all, lg, tests: tests.length, results:[], loading: lg==='py' && !ivJ.w, running:true};
@@ -437,7 +449,7 @@ async function ivRun(p, all){
   else if(R.solved && lg==='java' && !ivInTest(p)){ const el = $('#ix-waste'); if(el) el.innerHTML = '<p class="ds-note">Counting the work on every test is done for Python answers, in your browser. Java answers are checked for the right answer only.</p>'; }
 }
 /* run the learner's code (and our solution, for the expected answer) on their own input */
-async function ivRunOwn(p, args){
+export async function ivRunOwn(p, args){
   if(iv.busy) return;
   if(JSON.stringify(args).length > 200000){ iv.res[p.id] = {fail:'That input is too big to run here. Keep it under about 200,000 characters.', results:[], tests:1}; ivShowRes(p); return; }
   iv.own = {id:p.id, args};
@@ -455,7 +467,7 @@ async function ivRunOwn(p, args){
   iv.res[p.id] = {own:true, args, lg, code, tests:1, results: out.results || [], load: out.load, line: out.line, limit: out.limit, fail: out.fail, cancelled: out.cancelled};
   ivShowRes(p);
 }
-function ivShowRes(p){
+export function ivShowRes(p){
   const el = $('#ix-res'); if(!el) return;
   const R = iv.res[p.id];
   if(!R){ el.innerHTML = `<p class="ix-idle">${iv.lang==='py' || ivJavaOn() ? `Results appear here. <b>Run examples</b> checks the first ${Math.min(IV_EXAMPLES, p.tests.length)} tests; <b>Submit</b> checks all ${p.tests.length}.` : 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type; switch to Python 3 to run your answer now.'}${iv.lang==='java' && ivJavaOn() ? ' Java runs on our server, so each run takes a second or two.' : ''}</p>`; return; }
@@ -481,7 +493,7 @@ function ivShowRes(p){
   if(R.load && R.line){ const ta = $('#ix-code'); if(ta){ const lines = ta.value.split('\n'), at = lines.slice(0, R.line - 1).join('\n').length + (R.line > 1 ? 1 : 0); ta.setSelectionRange(at, at + (lines[R.line - 1] || '').length); } }
 }
 /* where two answers first differ: the first index of a list, or the first letter of a text */
-function ivFirstDiff(r){
+export function ivFirstDiff(r){
   let want, got; try{ want = JSON.parse(r.expect); got = JSON.parse(r.got); }catch(e){ return ''; }
   if(Array.isArray(want) && Array.isArray(got)){
     const n = Math.min(want.length, got.length);
@@ -493,7 +505,7 @@ function ivFirstDiff(r){
 }
 
 /* ---------- when a test fails: debugging hints, one at a time, worked out from the failing input ---------- */
-function ivFacts(p, args){
+export function ivFacts(p, args){
   const out = [], seen = new Set();
   const look = (v, name)=>{
     if(Array.isArray(v)){
@@ -515,7 +527,7 @@ function ivFacts(p, args){
   if(p.kind!=='design') args.forEach((v, i)=>{ const n = p.params[i] || 'arg' + i; if(!seen.has(n)){ seen.add(n); look(v, n); } });
   return out;
 }
-function ivDebugSteps(p, R, r){
+export function ivDebugSteps(p, R, r){
   const steps = [];
   if(R.limit!=null) steps.push({k:'Look for a loop that never ends', h:'Find each <code>while</code> loop and ask: what changes on every pass, and does it always move toward the end condition? Visualize My Code shows the first steps, so you can see which variables stop changing.'});
   if(R.load) steps.push({k:'Read the error', h:`${esc(R.load)}. The line number points at where Python gave up; the mistake is often on that line or the one above it.`});
@@ -525,7 +537,7 @@ function ivDebugSteps(p, R, r){
   p.mistakes.forEach((m, i)=> steps.push({k:`A common mistake${p.mistakes.length > 1 ? ` (${i + 1} of ${p.mistakes.length})` : ''}`, h: esc(m) + '. Does your code do this?'}));
   return steps;
 }
-function ivDebugBox(p, R, r){
+export function ivDebugBox(p, R, r){
   const steps = ivDebugSteps(p, R, r), n = Math.min(iv.dbg && iv.dbg.id===p.id ? iv.dbg.n : 0, steps.length), ask = ivAskName();
   return `<section class="ds-card ix-dbg" aria-label="Debugging help"><span class="ds-kick">Find the bug</span>
     ${n ? `<ol class="ix-ladder">${steps.slice(0, n).map((s, i)=> `<li class="on"><span class="ds-kick">${i + 1}. ${s.k}</span><p>${s.h}</p></li>`).join('')}</ol>` : '<p>Read the failing test above first. Then take one debugging hint at a time.</p>'}
@@ -533,21 +545,21 @@ function ivDebugBox(p, R, r){
       ${(R.lg==='py' || ivJavaOn()) && (r || R.limit!=null) ? `<button type="button" class="btn sm" id="ix-dbg-watch">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}
       ${ask ? `<button type="button" class="btn sm" id="ix-dbg-ask">${esc(ask)}</button>` : ''}</div></section>`;
 }
-function ivWireDebug(p, R, r){
+export function ivWireDebug(p, R, r){
   const el = $('#ix-res'); if(!el) return;
   const mb = el.querySelector('#ix-dbg-more'); if(mb) mb.onclick = ()=>{ iv.dbg = {id:p.id, n: (iv.dbg && iv.dbg.id===p.id ? iv.dbg.n : 0) + 1}; ivShowRes(p); const on = $('#ix-res .ix-dbg .on:last-child'); if(on) on.scrollIntoView({block:'nearest'}); const b = $('#ix-dbg-more') || $('#ix-dbg-watch'); if(b) b.focus({preventScroll:true}); };
   const wb = el.querySelector('#ix-dbg-watch'); if(wb) wb.onclick = ()=> R.own ? ivWatchOn(p, 0, {args:R.args, expect: r ? JSON.parse(r.expect) : null}) : ivWatchOn(p, r ? r.i : (R.limit || 0));
   const ab = el.querySelector('#ix-dbg-ask'); if(ab) ab.onclick = ()=> ivAskAbout(p, R, r);
 }
 /* Ask Tony, the site's mentor (36-tony.js; the first ask fetches Tony) */
-function ivAskName(){ return 'Ask Tony'; }
-function ivAskAbout(p, R, r, step){
+export function ivAskName(){ return 'Ask Tony'; }
+export function ivAskAbout(p, R, r, step){
   const ctx = {code: R.code || ivMine(p, R.lg || 'py'), lang: R.lg || 'py', input: r ? (R.own ? JSON.stringify(R.args) : r.args || JSON.stringify(ivSplit(p.tests[r.i])[0])) : '', expected: r ? r.expect || '' : '', actual: r ? (r.got || '') : '', error: (r && r.err) || R.load || (R.limit!=null ? `ran for more than ${IV_LIMIT/1000} seconds and was stopped` : ''), step: step || ''};
   tnAskAbout('i150', p.id, ctx);
 }
 
 /* ---------- accepted, but doing extra work: counted, not guessed ---------- */
-async function ivWaste(p, code){
+export async function ivWaste(p, code){
   const el = $('#ix-waste'); if(!el) return;
   el.innerHTML = `<p class="ds-note"><span class="ix-spin" aria-hidden="true"></span>Counting the work your code does on every test…</p>`;
   let A, B;
@@ -577,11 +589,11 @@ async function ivWaste(p, code){
   b.innerHTML = `The busiest line was line ${top[0]}, <code>${esc(line)}</code>, which ran ${top[1].toLocaleString('en-US')} times on that test. Where is it being repeated, and could you remember something instead?`;
 }
 /* the side-by-side comparison, only ever opened by the learner */
-function ivWatchOn(p, test, custom){ iw.pid = p.id; iw.test = test || 0; iw.custom = custom || null; iw.form = false; iw.run = null; if(iv.mode==='mine') ivMMine(p, $('#ds-main')); else ivSetMode('mine'); }
-function ivCompare(p){ iv.compare = true; if(iv.mode==='mine') ivMMine(p, $('#ds-main')); else ivSetMode('mine'); }
+export function ivWatchOn(p, test, custom){ iw.pid = p.id; iw.test = test || 0; iw.custom = custom || null; iw.form = false; iw.run = null; if(iv.mode==='mine') ivMMine(p, $('#ds-main')); else ivSetMode('mine'); }
+export function ivCompare(p){ iv.compare = true; if(iv.mode==='mine') ivMMine(p, $('#ds-main')); else ivSetMode('mine'); }
 
 /* ---------- 3. Visualize My Code ---------- */
-function ivMMine(p, el){
+export function ivMMine(p, el){
   if(iv.compare){ iv.compare = false;
     el.innerHTML = `<div class="ix-cmph"><button type="button" class="link-btn inline" id="ix-cmpback">${DS_ICON.back}Back to my code only</button><p>Your code and our solution on the same input, each traced line by line. You asked for this comparison; it is never shown on its own.</p></div><section class="ih-host" id="ih-host"></section>`;
     el.querySelector('#ix-cmpback').onclick = ()=> ivMMine(p, el);
@@ -604,7 +616,7 @@ function ivMMine(p, el){
 }
 
 /* ---------- 4. Understand Optimal ---------- */
-function ivMOptimal(p, el){
+export function ivMOptimal(p, el){
   if(!ivCanSee(p)){
     el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Understand Optimal</span><p>This shows our solution: the idea behind it, a live run, the code and what it costs. It opens by itself once you solve the problem or use every hint.</p><p class="ds-note">Not ready? The hints in the problem panel give one step at a time. Looking now is fine too; your progress will note it.</p>
       <div class="ds-links"><button type="button" class="btn sm" id="ix-hint">Get a hint instead</button><button type="button" class="btn-ink sm" id="ix-saw">Show me the solution</button></div></section>`;
@@ -638,9 +650,9 @@ function ivMOptimal(p, el){
 }
 
 /* ---------- interview test mode ---------- */
-const ivTest = ()=>{ try{ const t = JSON.parse(store.get('lr.i150.test') || 'null'); return t && !t.over ? t : null; }catch(e){ return null; } };
-function ivTestSave(t){ store.set('lr.i150.test', JSON.stringify(t)); }
-function ivTestHome(){
+export const ivTest = ()=>{ try{ const t = JSON.parse(store.get('lr.i150.test') || 'null'); return t && !t.over ? t : null; }catch(e){ return null; } };
+export function ivTestSave(t){ store.set('lr.i150.test', JSON.stringify(t)); }
+export function ivTestHome(){
   const T = ivTest();
   if(T) return `<section class="ix-test"><h2>Interview test in progress</h2><p class="ix-clock-big tnum" id="ix-clock"></p><ol class="ix-rows">${T.ids.map((id, i)=>{ const r = T.res[id] || {};
     return `<li><button type="button" data-iv="${id}">${r.ok ? `<span class="ds-st done">${DS_ICON.check}</span>` : r.best ? '<span class="ds-st started"></span>' : '<span class="ds-st"></span>'}<span class="ix-n tnum">${i + 1}</span><span class="ix-t">${esc(I150_BY[id].title)}</span>${ivLevel(I150_BY[id].level)}</button></li>`; }).join('')}</ol>
@@ -651,32 +663,32 @@ function ivTestHome(){
     <div class="ix-plans">${[[2, 45, 'Two problems, 45 minutes', 'One Easy or Medium, one Medium'], [3, 60, 'Three problems, 60 minutes', 'Easy, Medium and Medium or Hard']].map(([n, m, t, s])=> `<button type="button" class="ds-card ix-plan" data-tn="${n}" data-tm="${m}"><b>${t}</b><span>${s}</span></button>`).join('')}</div>
     ${hist.length ? `<h3>Your past tests</h3><ol class="ix-hist">${hist.slice(-8).reverse().map(h=> `<li><span>${new Date(h.at).toLocaleDateString()}</span><span>${h.solved} of ${h.n} solved</span><span class="tnum">${Math.round(h.used/60000)} of ${h.mins} min</span></li>`).join('')}</ol>` : ''}</section>`;
 }
-function ivWireTest(box){
+export function ivWireTest(box){
   const b = box.querySelector('#ix-tback'); if(b) b.onclick = ()=>{ iv.testOpen = false; renderDsa(); };
   box.querySelectorAll('[data-tn]').forEach(x=> x.onclick = ()=> ivStartTest(+x.dataset.tn, +x.dataset.tm));
   const f = box.querySelector('#ix-finish2'); if(f) f.onclick = ()=> ivFinishTest();
   if(ivTest()) ivTick();
 }
-function ivPick(levels, not){
+export function ivPick(levels, not){
   const pool = I150.filter(p=> levels.includes(p.level) && !not.includes(p.id) && p.kind!=='design');
   const fresh = pool.filter(p=> !ivSolved(p.id)), from = fresh.length ? fresh : pool;
   return from[Math.floor(Math.random()*from.length)].id;
 }
-function ivStartTest(n, mins){
+export function ivStartTest(n, mins){
   const ids = [];
   const plan = n===2 ? [['Easy', 'Medium'], ['Medium']] : [['Easy'], ['Medium'], ['Medium', 'Hard']];
   plan.forEach(l=> ids.push(ivPick(l, ids)));
   const t = {at: Date.now(), end: Date.now() + mins*60000, mins, ids, res:{}};
   ivTestSave(t); iv.testOpen = true; ivOpen(ids[0], 'solve');
 }
-function ivTestRecord(p, passed, ok){
+export function ivTestRecord(p, passed, ok){
   const t = ivTest(); if(!t || !t.ids.includes(p.id)) return;
   const r = t.res[p.id] = t.res[p.id] || {best:0, tries:0};
   r.tries++; r.best = Math.max(r.best, passed); r.of = p.tests.length; if(ok && !r.ok){ r.ok = 1; r.ms = Date.now() - t.at; }
   ivTestSave(t);
 }
-let ivClockT = 0;
-function ivTick(){
+export let ivClockT = 0;
+export function ivTick(){
   clearTimeout(ivClockT);
   const t = ivTest(), el = $('#ix-clock'); if(!t || !el) return;
   const left = t.end - Date.now();
@@ -685,7 +697,7 @@ function ivTick(){
   el.textContent = `${m}:${String(s).padStart(2, '0')} left`; el.classList.toggle('low', left < 5*60000);
   ivClockT = setTimeout(ivTick, 1000);
 }
-function ivFinishTest(timeUp){
+export function ivFinishTest(timeUp){
   const t = ivTest(); if(!t) return;
   clearTimeout(ivClockT);
   t.over = Date.now(); ivTestSave(t);
@@ -730,4 +742,4 @@ DS_EXT.i150 = {
 };
 /* search, and the public handle used by the tests */
 { const s = PAGES.dsa.search; PAGES.dsa.search = add=>{ s(add); add('Important 150', 'DSA · interview problems', ()=> dsGo('150')); I150.forEach(p=> add(p.title, 'Important 150 · ' + IV_TOPIC[p.topic].title + ' · ' + p.level, ()=> ivOpen(p.id))); }; }
-window.LR_I150 = { problems: I150, topics: I150_TOPICS, state: iv, open: ivOpen, judge: ivJudge, solved: ivSolved, rungs: ivRungs };
+window.LR_I150 = Object.assign(window.LR_I150 || {}, { problems: I150, topics: I150_TOPICS, state: iv, open: ivOpen, judge: ivJudge, solved: ivSolved, rungs: ivRungs });

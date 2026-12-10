@@ -2,17 +2,24 @@
    so an operation lights up column by column, shifted bits slide sideways, and cleared bits drop out. */
 
 /* a row of w bits; o: {w, name, show, cls(k), keyOf(k), key} */
-function bxBits(v, o={}){
+import { esc } from './00-core.js';
+import { scChip, scFly } from './20k-scenes.js';
+import { alDef, alRint, pyList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { lxOut, lxScene, lxTray } from './26c-0-kit.js';
+import { grLanes } from './26c-9-greedy.js';
+import { pyNested } from './26c-a-backtrack.js';
+export function bxBits(v, o={}){
   const w = o.w || 8, cells = [];
   for(let k = w - 1; k >= 0; k--){ const b = Math.floor(v / 2 ** k) % 2;
     cells.push(`<span class="sc-bit ${b ? 'one' : ''} ${(o.cls && o.cls(k)) || ''}" data-k="${esc(o.keyOf ? o.keyOf(k) : (o.key || 'b') + k)}"><b>${b}</b><i>${2 ** k}</i></span>`); }
   return `<div class="sc-bits">${o.name ? `<span class="sc-bn">${esc(o.name)}</span>` : ''}<div class="sc-br">${cells.join('')}</div><span class="sc-bv">= <b>${esc(String(o.show!=null ? o.show : v))}</b></span></div>`;
 }
-const BX_BYTE = (k, label, def)=> ({k, label, type:'int', def, lo:0, hi:255});
-const bxR = ()=> String(Math.floor(Math.random()*256));
+export const BX_BYTE = (k, label, def)=> ({k, label, type:'int', def, lo:0, hi:255});
+export const bxR = ()=> String(Math.floor(Math.random()*256));
 
 /* ---------- 1–3. AND, OR, XOR worked out one column at a time ---------- */
-function bxOp(op){
+export function bxOp(op){
   const D = {
     and:{id:'bit-and', title:'AND: 1 only where both are 1', fn:'and_bits', jfn:'andBits', sym:'&', test:'(a >> k) & 1 and (b >> k) & 1', jtest:'((a >> k) & 1) == 1 && ((b >> k) & 1) == 1', ptest:'both bits are 1', f:(x, y)=> x && y,
       why:(x, y, r)=> r ? 'both are 1, so 1' : x || y ? 'only one is 1, so 0' : 'both are 0, so 0', blurb:'Line two numbers up bit by bit. The answer has a 1 only in columns where both numbers have a 1.', def:['12', '10']},
@@ -505,7 +512,7 @@ print single(nums)           #@call`,
 });
 
 /* ---------- 10. GCD and LCM: Euclid ---------- */
-function gcdSteps(a, b){ let c = 0; while(true){ c++; if(!b) break; [a, b] = [b, a % b]; } return {c, g:a}; }
+export function gcdSteps(a, b){ let c = 0; while(true){ c++; if(!b) break; [a, b] = [b, a % b]; } return {c, g:a}; }
 alDef({ id:'gcd-lcm', group:'Bits and maths', title:'GCD and LCM with Euclid',
   blurb:'The greatest common divisor of a and b is the same as that of b and a % b. Keep swapping in the remainder until it is 0; the LCM follows from the GCD.',
   time:'O(log min(a, b))', space:'O(1)', ops:'Comparisons', opk:'cmp',
@@ -585,7 +592,7 @@ print gcd(a, b), lcm(a, b)            #@call`,
 });
 
 /* ---------- 11. Prime numbers: trial division up to √n ---------- */
-function primeChecks(n){ if(n < 2) return 0; let c = 0; for(let d = 2; ; d++){ c++; if(d*d > n) return c; if(n % d===0) return c; } }
+export function primeChecks(n){ if(n < 2) return 0; let c = 0; for(let d = 2; ; d++){ c++; if(d*d > n) return c; if(n % d===0) return c; } }
 alDef({ id:'is-prime', group:'Bits and maths', title:'Is it prime? Try divisors up to √n',
   blurb:'A number is prime if nothing from 2 up divides it. You only need to try divisors d with d × d ≤ n: any bigger divisor pairs with a smaller one already tried.',
   time:'O(√n)', space:'O(1)', ops:'Comparisons', opk:'cmp',
@@ -665,7 +672,7 @@ print is_prime(n)                   #@call`,
 });
 
 /* ---------- 12. Sieve of Eratosthenes ---------- */
-function sieveCount(n){ const p = Array(n + 1).fill(true); p[0] = false; if(n >= 1) p[1] = false; let chk = 0, cross = 0;
+export function sieveCount(n){ const p = Array(n + 1).fill(true); p[0] = false; if(n >= 1) p[1] = false; let chk = 0, cross = 0;
   for(let q = 2; ; q++){ chk++; if(q*q > n) break; if(p[q]) for(let m = q*q; m <= n; m += q){ p[m] = false; cross++; } } return {cmp:chk, write:cross}; }
 alDef({ id:'sieve', group:'Bits and maths', title:'Sieve of Eratosthenes',
   blurb:'Write out 2 to n. Take the next number not crossed out: it is prime, so cross out its multiples. Repeat up to √n.',
@@ -756,7 +763,7 @@ print sieve(n)                                #@call`,
 });
 
 /* ---------- 13. Modular arithmetic: fast power ---------- */
-function pmCount(b, e, m){ let mul = 0; b %= m; while(e > 0){ if(e & 1) mul++; mul++; e >>= 1; } return mul ? {mul} : {}; }
+export function pmCount(b, e, m){ let mul = 0; b %= m; while(e > 0){ if(e & 1) mul++; mul++; e >>= 1; } return mul ? {mul} : {}; }
 alDef({ id:'power-mod', group:'Bits and maths', title:'Fast power with a remainder',
   blurb:'Work out bᵉ mod m without the giant number: square b once per bit of e, multiply it in where the bit is 1, and take the remainder after every step.',
   time:'O(log e)', space:'O(1)', ops:'Multiplications', opk:'mul',

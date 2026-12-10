@@ -1,5 +1,8 @@
 /* 15h-labs-dist.js: labs for the distributed-systems concepts. Each model is written out in its `note`;
    the numbers are stated, typical assumptions (never random), so a learner can check every figure by hand. */
+import { LABS, labMs, labSeg } from './15-labs.js';
+import { labBars, labBig, labMsF, labSheet, labTiles } from './15a-labs-web.js';
+import { labNote, labPct } from './15f-labs-found.js';
 
 Object.assign(LABS, {
 /* ---------- Consistency models: what a read is allowed to return ---------- */

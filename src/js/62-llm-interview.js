@@ -5,21 +5,26 @@
    first, then reveal the answer, tick the points they covered and rate themselves. `see` links open the lesson
    whose simulation shows the idea running. Progress is shared with the LLMs topic of the Interview section
    (32-interview.js lists the same questions): lr.iq.rate and lr.iq.ans, synced with the account. */
-const lmi = { lvl:'all', area:'all', open:{} };
-const LMI_LV = ['Junior', 'Mid-level', 'Senior'];
-const LMI_RATES = [['good', 'I had it'], ['part', 'Partly'], ['miss', 'Missed it']];
-function lmiState(){
+import { esc } from './00-core.js';
+import { cxInline } from './07e-refs.js';
+import { IQ_ANS, IQ_RATE, iqJ, iqSet } from './20k-kit.js';
+import { LM_LES, LM_TAB_HOOK, lmOpen } from './61-llm-page.js';
+import { LLM_INTERVIEW } from './gen/interview.LLM_INTERVIEW.js';
+export const lmi = { lvl:'all', area:'all', open:{} };
+export const LMI_LV = ['Junior', 'Mid-level', 'Senior'];
+export const LMI_RATES = [['good', 'I had it'], ['part', 'Partly'], ['miss', 'Missed it']];
+export function lmiState(){
   const R = iqJ(IQ_RATE), A = iqJ(IQ_ANS), out = {};
   LLM_INTERVIEW.forEach(q=>{ if(R[q.id] || A[q.id]) out[q.id] = Object.assign({}, A[q.id], R[q.id] ? {r:R[q.id].r} : {}); });
   return out;
 }
-function lmiSave(id, patch){
+export function lmiSave(id, patch){
   if(patch.r) iqSet(IQ_RATE, id, ()=> ({r:patch.r, at:Date.now()}));
   const rest = Object.assign({}, patch); delete rest.r;
   if(Object.keys(rest).length) iqSet(IQ_ANS, id, cur=> Object.assign({}, cur, rest));
 }
-const lmiSee = ref =>{ const [k, id] = ref.split('/'); return k==='llm' && LM_LES[id] ? {id, t:LM_LES[id].title} : null; };
-function lmiCard(q, s){
+export const lmiSee = ref =>{ const [k, id] = ref.split('/'); return k==='llm' && LM_LES[id] ? {id, t:LM_LES[id].title} : null; };
+export function lmiCard(q, s){
   const open = !!lmi.open[q.id], ticks = s.ticks || [], see = (q.see || []).map(lmiSee).filter(Boolean);
   return `<article class="sqi-q${open ? ' open' : ''}" id="lmi-${q.id}">
     <button type="button" class="sqi-h" data-lmiopen="${q.id}" aria-expanded="${open}"><span class="sqp-lv ${q.level==='Junior' ? 'easy' : q.level==='Senior' ? 'hard' : 'medium'}">${esc(q.level)}</span><span class="t">${cxInline(q.q)}</span><span class="r">${s.r ? esc((LMI_RATES.find(x=> x[0]===s.r) || [])[1] || '') : ''}</span></button>
@@ -35,7 +40,7 @@ function lmiCard(q, s){
       : `<button type="button" class="btn sm" data-lmishow="${q.id}">Show a strong answer</button>`}
     </div>` : ''}</article>`;
 }
-function lmiList(){
+export function lmiList(){
   const st = lmiState(), areas = [...new Set(LLM_INTERVIEW.map(q=> q.area))];
   const list = LLM_INTERVIEW.filter(q=> (lmi.lvl==='all' || q.level===lmi.lvl) && (lmi.area==='all' || q.area===lmi.area));
   const rated = LLM_INTERVIEW.filter(q=> st[q.id] && st[q.id].r).length, good = LLM_INTERVIEW.filter(q=> st[q.id] && st[q.id].r==='good').length;
@@ -45,7 +50,7 @@ function lmiList(){
     <div class="sqp-f" role="group" aria-label="Area">${[['all', 'All areas'], ...areas.map(a=> [a, a])].map(([k, t])=> `<button type="button" class="ds-tb" data-lmiarea="${esc(k)}" aria-pressed="${lmi.area===k}">${esc(t)}</button>`).join('')}</div></div>
     ${groups || '<p class="sq-muted">No questions match these filters.</p>'}`;
 }
-function lmInterviewRender(root){
+export function lmInterviewRender(root){
   if(!root) return;
   const y = window.scrollY;
   root.innerHTML = `<div class="sqi lmi">${lmiList()}</div>`;

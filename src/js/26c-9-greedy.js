@@ -5,7 +5,13 @@
 /* ---------- lanes: blocks along an axis ---------- */
 /* o: {lanes:[labels], boxes:[{id, k, a, b, lane, t, cls}], U, X0, top, lane, max, step, marks:[{t, label, cls, y}],
        right:[[lane, text]], cap:[a, b, lane], axis:false, label, key, scale} */
-function grLanes(o){
+import { esc } from './00-core.js';
+import { alAdd, alCells, alPtr, scChip, scFly } from './20k-scenes.js';
+import { alDef, alRint, pyList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { lxEsc, lxOut, lxScene, lxTray } from './26c-0-kit.js';
+import { hqLt, hqPush, hqReplace } from './26c-7-heaps.js';
+export function grLanes(o){
   const U = o.U, X0 = o.X0 || 76, top = o.top || 30, LH = o.lane || 50, n = o.lanes.length, m0 = o.min || 0, X = t => X0 + (t - m0)*U;
   const yb = top + n*LH + 6, W = X(o.max) + (o.padR || 34), H = yb + (o.axis===false ? 4 : 30);
   let under = '';
@@ -22,14 +28,14 @@ function grLanes(o){
   const nodes = o.boxes.map(b=> ({id:'b' + b.id, k:b.k || 'iv' + b.id, kind:'box', x:X((b.a + b.b)/2), y:top + b.lane*LH + LH/2, w:Math.max(.4, b.b - b.a)*U, h:34, t:b.t, cls:'iv ' + (b.cls || '')}));
   return lxScene(nodes, [], {w:W, h:H, label:o.label, under, key:o.key, scale:o.scale || .8});
 }
-const grPy = ps => '[' + ps.map(p=> `(${p[0]}, ${p[1]})`).join(', ') + ']';
-const grJ = ps => 'new int[][]{' + ps.map(p=> `{${p[0]}, ${p[1]}}`).join(', ') + '}';
+export const grPy = ps => '[' + ps.map(p=> `(${p[0]}, ${p[1]})`).join(', ') + ']';
+export const grJ = ps => 'new int[][]{' + ps.map(p=> `{${p[0]}, ${p[1]}}`).join(', ') + '}';
 /* the hours the input uses, widened to even hours, so short meetings are wide enough to read */
-function grHours(ps){ let lo = Math.min(...ps.map(p=> p[0])), hi = Math.max(...ps.map(p=> p[1])); lo -= lo % 2; hi += hi % 2; if(hi - lo < 6){ hi = Math.min(24, lo + 6); lo = hi - 6; } return {min:lo, max:hi, U:Math.min(64, 540/(hi - lo)), step: hi - lo > 12 ? 2 : 1}; }
-const grSpan = p => `${p[0]}–${p[1]}`;
-const GR_HOURS = I=> I.some(([s, e])=> !(s < e && e <= 24)) ? 'each one must end after it starts, and by hour 24' : '';
-function grRandHours(k){ const out = []; for(let i = 0; i < k; i++){ const s = Math.floor(Math.random()*20), e = Math.min(24, s + 1 + Math.floor(Math.random()*4)); out.push(s + '-' + e); } return out.join(', '); }
-const grDistinct = a => new Set(a).size===a.length;
+export function grHours(ps){ let lo = Math.min(...ps.map(p=> p[0])), hi = Math.max(...ps.map(p=> p[1])); lo -= lo % 2; hi += hi % 2; if(hi - lo < 6){ hi = Math.min(24, lo + 6); lo = hi - 6; } return {min:lo, max:hi, U:Math.min(64, 540/(hi - lo)), step: hi - lo > 12 ? 2 : 1}; }
+export const grSpan = p => `${p[0]}–${p[1]}`;
+export const GR_HOURS = I=> I.some(([s, e])=> !(s < e && e <= 24)) ? 'each one must end after it starts, and by hour 24' : '';
+export function grRandHours(k){ const out = []; for(let i = 0; i < k; i++){ const s = Math.floor(Math.random()*20), e = Math.min(24, s + 1 + Math.floor(Math.random()*4)); out.push(s + '-' + e); } return out.join(', '); }
+export const grDistinct = a => new Set(a).size===a.length;
 
 /* ---------- 1. Greedy decision-making: making change with the biggest coin first ---------- */
 alDef({ id:'coin-greedy', group:'Greedy', title:'Make change: biggest coin first',
@@ -418,10 +424,10 @@ print min_jumps(nums)                          #@call`,
 });
 
 /* ---------- 5. Fractional knapsack: best value per kilo first ---------- */
-const FK_IN = [{k:'items', label:'Items (value-weight)', type:'pairs', def:'60-10, 90-20, 96-30', min:1, max:6}, {k:'cap', label:'Bag holds (kg)', type:'int', def:'50', lo:1, hi:60}];
-const fkMoney = c => `${Math.floor(c/100)}.${String(c % 100).padStart(2, '0')}`;
-const fkRatio = (v, w)=> { const r = v/w; return Number.isInteger(r) ? String(r) : r.toFixed(2); };
-function fkOrder(items){ return items.map((p, id)=> ({id, v:p[0], w:p[1]})).sort((a, b)=>{ const x = a.v/a.w, y = b.v/b.w; return x > y ? -1 : x < y ? 1 : 0; }); }
+export const FK_IN = [{k:'items', label:'Items (value-weight)', type:'pairs', def:'60-10, 90-20, 96-30', min:1, max:6}, {k:'cap', label:'Bag holds (kg)', type:'int', def:'50', lo:1, hi:60}];
+export const fkMoney = c => `${Math.floor(c/100)}.${String(c % 100).padStart(2, '0')}`;
+export const fkRatio = (v, w)=> { const r = v/w; return Number.isInteger(r) ? String(r) : r.toFixed(2); };
+export function fkOrder(items){ return items.map((p, id)=> ({id, v:p[0], w:p[1]})).sort((a, b)=>{ const x = a.v/a.w, y = b.v/b.w; return x > y ? -1 : x < y ? 1 : 0; }); }
 alDef({ id:'frac-knap', group:'Greedy', title:'Fractional knapsack: best value per kilo first',
   blurb:'Fill a bag with the most value. You may cut items, so take the richest kilos first.',
   time:'O(n log n)', space:'O(n)', ops:'Comparisons', opk:'cmp',

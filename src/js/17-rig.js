@@ -12,7 +12,9 @@
 /* ---------- the parts ---------- */
 /* cap: requests a second one instance can serve. ms: time one request spends inside it when idle.
    cost: assumed monthly price of one instance in US dollars, rounded from typical cloud list prices (2 vCPU class). */
-const RIG_KINDS = {
+import { RM, esc } from './00-core.js';
+import { lrMaybe, lrMod } from './00c-loader.js';
+export const RIG_KINDS = {
   client:  {name:'Clients',        short:'Users',       cap:Infinity, ms:0,   cost:0,   tint:'#3D6BE0', help:'Browsers and phones sending requests.'},
   dns:     {name:'DNS',            short:'DNS',         cap:500000,   ms:1,   cost:20,  tint:'#4F5BD5', help:'Turns a name into an address. Answers are cached, so it is cheap per request.'},
   cdn:     {name:'CDN edge',       short:'CDN',         cap:400000,   ms:6,   cost:120, tint:'#0E8FB0', help:'Serves files and cacheable pages from a city near the user. Misses go to the origin.'},
@@ -62,52 +64,52 @@ Object.assign(RIG_KINDS, {
   /* gpu: one instance is one copy of the model (on `tp` GPUs). cap is requests a second it finishes, from aiServe;
      ms is the time to its first token, because the answer streams; cost is the GPUs' hourly price × 730 hours. */
   gpu:     {name:'GPU model server', short:'GPU',       cap:20,       ms:40,  cost:5022, tint:'#7B4FD6', help:'Runs one copy of a language model on one or more GPUs and generates tokens for many requests at once in a shared batch. How many requests a second it finishes is worked out from the model size, GPU memory and memory bandwidth (see AI System Design). Users see the first token after the prompt is read, and the rest streams.',
-    prep(n){ if(typeof aiServe!=='function') return null;
-      const S = aiServe({gpu:n.gpu, model:n.model, bits:n.bits, tp:n.tp, prompt:n.prompt, output:n.output, batching:n.batching, paged:n.paged});
-      if(!S.batch) return {cap:0, ms:0, cost:S.usdHour*730, facts:[['Does not fit', S.fits ? 'no room left for even one request\'s KV cache' : `weights ${aiFmt.gb(S.weights)} > usable memory ${aiFmt.gb(S.mem)}`]]};
-      return {cap:S.rps, ms:S.ttft*1000, cost:S.usdHour*730, facts:[['Model', `${S.M.name}, ${S.bits}-bit, on ${S.tp} × ${S.G.name}`], ['Batch', `${S.batch} requests (KV cache room for ${S.memBatch})`], ['Each request', `${S.P} tokens in, ${S.O} out: first token ${aiFmt.ms(S.ttft)}, then ${Math.round(S.perUser)} tokens/s`], ['Throughput', `${aiFmt.n(S.tokS)} output tokens/s per copy`]]}; }},
+    prep(n){ if(typeof lrMaybe('sd').aiServe!=='function') return null;
+      const S = lrMod('sd').aiServe({gpu:n.gpu, model:n.model, bits:n.bits, tp:n.tp, prompt:n.prompt, output:n.output, batching:n.batching, paged:n.paged});
+      if(!S.batch) return {cap:0, ms:0, cost:S.usdHour*730, facts:[['Does not fit', S.fits ? 'no room left for even one request\'s KV cache' : `weights ${lrMod('sd').aiFmt.gb(S.weights)} > usable memory ${lrMod('sd').aiFmt.gb(S.mem)}`]]};
+      return {cap:S.rps, ms:S.ttft*1000, cost:S.usdHour*730, facts:[['Model', `${S.M.name}, ${S.bits}-bit, on ${S.tp} × ${S.G.name}`], ['Batch', `${S.batch} requests (KV cache room for ${S.memBatch})`], ['Each request', `${S.P} tokens in, ${S.O} out: first token ${lrMod('sd').aiFmt.ms(S.ttft)}, then ${Math.round(S.perUser)} tokens/s`], ['Throughput', `${lrMod('sd').aiFmt.n(S.tokS)} output tokens/s per copy`]]}; }},
   /* vector: one instance is one full copy of an HNSW index (all its shards); cap is queries a second, ms the search
      time, cost every shard machine. aiVector (70-aisd-1-retrieval.js) works them out from the vectors, size and ef. */
   vector:  {name:'Vector store',   short:'Vectors',     cap:5000,     ms:1.1, cost:313, tint:'#C2417A', help:'Stores embeddings (lists of numbers that stand for the meaning of text or images) and finds the nearest ones to a query with an approximate index such as HNSW. Copies add query capacity; shards split vectors that do not fit in one machine\'s memory.',
-    prep(n){ if(typeof aiVector!=='function') return null;
-      const V = aiVector({n:n.vectors, dims:n.dims, bits:n.bits, ef:n.ef});
-      return {cap:V.qps, ms:V.ms, cost:V.usdMonth, facts:[['Index', `${rigFmt.rps(V.n)} vectors × ${V.dims} numbers (${V.bits===8 ? 'int8' : 'float32'}): ${aiFmt.gb(V.bytes)}`], ['Shards per copy', `${V.shards} × ${AI_SHARD.name} (${rigFmt.rps(V.perShard)} vectors each)`], ['Each query', `about ${V.comps.toLocaleString('en')} distances per shard, ${V.ms.toFixed(1)} ms`]]}; }},
+    prep(n){ if(typeof lrMaybe('sd').aiVector!=='function') return null;
+      const V = lrMod('sd').aiVector({n:n.vectors, dims:n.dims, bits:n.bits, ef:n.ef});
+      return {cap:V.qps, ms:V.ms, cost:V.usdMonth, facts:[['Index', `${rigFmt.rps(V.n)} vectors × ${V.dims} numbers (${V.bits===8 ? 'int8' : 'float32'}): ${lrMod('sd').aiFmt.gb(V.bytes)}`], ['Shards per copy', `${V.shards} × ${lrMod('sd').AI_SHARD.name} (${rigFmt.rps(V.perShard)} vectors each)`], ['Each query', `about ${V.comps.toLocaleString('en')} distances per shard, ${V.ms.toFixed(1)} ms`]]}; }},
   /* embed: an encoder model on one L4 GPU turning text into vectors; cap is short queries a second (aiEmbed). */
   embed:   {name:'Embedding service', short:'Embed',    cap:4600,     ms:5.2, cost:588, tint:'#B5651D', help:'Runs an encoder model on a GPU that turns a piece of text into a vector, its embedding. The same model must embed the documents and the questions, or their vectors cannot be compared.',
-    prep(n){ if(typeof aiEmbed!=='function') return null;
-      const E = aiEmbed({model:n.model});
-      return {cap:E.queryS, ms:E.queryMs, cost:E.usdHour*730, facts:[['Model', `${E.E.name}: ${E.E.dims} numbers per vector, on 1 × ${E.G.name}`], ['Throughput', `${aiFmt.n(E.tokS)} tokens/s: ${aiFmt.n(E.queryS)} questions or ${aiFmt.n(E.chunkS)} 400-token chunks a second`]]}; }},
+    prep(n){ if(typeof lrMaybe('sd').aiEmbed!=='function') return null;
+      const E = lrMod('sd').aiEmbed({model:n.model});
+      return {cap:E.queryS, ms:E.queryMs, cost:E.usdHour*730, facts:[['Model', `${E.E.name}: ${E.E.dims} numbers per vector, on 1 × ${E.G.name}`], ['Throughput', `${lrMod('sd').aiFmt.n(E.tokS)} tokens/s: ${lrMod('sd').aiFmt.n(E.queryS)} questions or ${lrMod('sd').aiFmt.n(E.chunkS)} 400-token chunks a second`]]}; }},
   /* semcache: a semantic cache, one vector-store machine holding the embeddings of answered prompts (aiVector);
      the hit rate belongs to the traffic, set on the flow, not to the part */
   semcache:{name:'Semantic cache', short:'Sem cache',   cap:8560,     ms:1.7, cost:313, tint:'#13808A', help:'Keeps answers to earlier prompts with the embedding of each prompt. A new prompt whose embedding is close enough to a stored one gets the stored answer without calling the model. Set the closeness threshold too low and people get answers to a different question.',
-    prep(n){ if(typeof aiVector!=='function') return null;
-      const V = aiVector({n:n.entries || 1e6, dims:n.dims || 384});
-      return {cap:V.qps, ms:V.ms + 1, cost:V.usdMonth, facts:[['Cached prompts', `${rigFmt.rps(V.n)} embeddings × ${V.dims} numbers: ${aiFmt.gb(V.bytes)} on ${V.shards} × ${AI_SHARD.name}`], ['Each lookup', `nearest stored prompt in ${V.ms.toFixed(1)} ms, plus 1 ms to fetch the answer`]]}; }},
+    prep(n){ if(typeof lrMaybe('sd').aiVector!=='function') return null;
+      const V = lrMod('sd').aiVector({n:n.entries || 1e6, dims:n.dims || 384});
+      return {cap:V.qps, ms:V.ms + 1, cost:V.usdMonth, facts:[['Cached prompts', `${rigFmt.rps(V.n)} embeddings × ${V.dims} numbers: ${lrMod('sd').aiFmt.gb(V.bytes)} on ${V.shards} × ${lrMod('sd').AI_SHARD.name}`], ['Each lookup', `nearest stored prompt in ${V.ms.toFixed(1)} ms, plus 1 ms to fetch the answer`]]}; }},
   /* guard: a guardrail classifier (a small encoder on one L4) reading each request's text once (aiGuard) */
   guard:   {name:'Guardrail', short:'Guard',            cap:917,      ms:6.1, cost:588, tint:'#9E3A52', help:'Checks text going into the model, or coming out of it, with a small classifier model: prompt attacks, private data, unsafe content. It adds a few milliseconds and must decide what happens when it fails: block everything (fail closed) or let everything through (fail open).',
-    prep(n){ if(typeof aiGuard!=='function') return null;
-      const Gd = aiGuard({model:n.model, tokens:n.tokens});
-      return {cap:Gd.qps, ms:Gd.ms, cost:Gd.usdHour*730, facts:[['Classifier', `${Gd.E.name} on 1 × ${Gd.G.name}: ${aiFmt.n(Gd.tokS)} tokens/s`], ['Each check', `${Gd.tokens.toLocaleString('en')} tokens read, ${Gd.ms.toFixed(1)} ms`]]}; }},
+    prep(n){ if(typeof lrMaybe('sd').aiGuard!=='function') return null;
+      const Gd = lrMod('sd').aiGuard({model:n.model, tokens:n.tokens});
+      return {cap:Gd.qps, ms:Gd.ms, cost:Gd.usdHour*730, facts:[['Classifier', `${Gd.E.name} on 1 × ${Gd.G.name}: ${lrMod('sd').aiFmt.n(Gd.tokS)} tokens/s`], ['Each check', `${Gd.tokens.toLocaleString('en')} tokens read, ${Gd.ms.toFixed(1)} ms`]]}; }},
 });
-const RIG_SEM_HIT = .3;          /* default share of questions a semantic cache answers (the AI SD semantic caching lab gets 35% at a safe threshold) */
-const RIG_AUTH_LOGINS = .01;   /* share of requests that are sign-ins or token refreshes when signed tokens are used (assumed) */
-const RIG_POOL = 200;           /* requests one web, app or worker instance can have in flight at once (assumed) */
-const RIG_ROW_SCAN = 0.5;       /* GB a second one production SQL or NoSQL instance scans for a report: row storage, no column pruning (assumed) */
-const RIG_DWH_SCAN = 4;         /* GB a second one warehouse node scans (assumed) */
+export const RIG_SEM_HIT = .3;          /* default share of questions a semantic cache answers (the AI SD semantic caching lab gets 35% at a safe threshold) */
+export const RIG_AUTH_LOGINS = .01;   /* share of requests that are sign-ins or token refreshes when signed tokens are used (assumed) */
+export const RIG_POOL = 200;           /* requests one web, app or worker instance can have in flight at once (assumed) */
+export const RIG_ROW_SCAN = 0.5;       /* GB a second one production SQL or NoSQL instance scans for a report: row storage, no column pruning (assumed) */
+export const RIG_DWH_SCAN = 4;         /* GB a second one warehouse node scans (assumed) */
 /* geohash precision levels and the approximate width of one cell */
-const RIG_GEO_CELLS = [{p:4, km:39}, {p:5, km:4.9}, {p:6, km:1.2}, {p:7, km:0.15}, {p:8, km:0.038}];
-function rigGeoCost(cellKm, radiusKm, density){
+export const RIG_GEO_CELLS = [{p:4, km:39}, {p:5, km:4.9}, {p:6, km:1.2}, {p:7, km:0.15}, {p:8, km:0.038}];
+export function rigGeoCost(cellKm, radiusKm, density){
   const side = Math.ceil(2*radiusKm/cellKm) + 1, cells = side*side, points = cells*cellKm*cellKm*density;
   return {cells, points, units: cells + points/100};
 }
-const RIG_NET_MS = 35;    /* one trip over the internet, client to our first part */
-const RIG_DC_MS = 0.5;    /* one hop between our own machines */
-const RIG_TIMEOUT = 2000; /* a request slower than this counts as failed */
+export const RIG_NET_MS = 35;    /* one trip over the internet, client to our first part */
+export const RIG_DC_MS = 0.5;    /* one hop between our own machines */
+export const RIG_TIMEOUT = 2000; /* a request slower than this counts as failed */
 
 /* ---------- the maths ---------- */
 /* A small seeded random source, so the same settings always give the same numbers on screen. */
-function rigRand(seed){ let s = seed>>>0 || 1; return ()=>{ s ^= s<<13; s ^= s>>>17; s ^= s<<5; return ((s>>>0) % 1e9) / 1e9; }; }
-const RigModel = {
+export function rigRand(seed){ let s = seed>>>0 || 1; return ()=>{ s ^= s<<13; s ^= s>>>17; s ^= s<<5; return ((s>>>0) % 1e9) / 1e9; }; }
+export const RigModel = {
   /* spec: {nodes:[{id, kind, n, cap, ms, down, hit, replicas, shards, weights}], edges:[[from,to]], rps, reads (0..1)}
      n: instances; down: how many of them are dead; hit: cache or CDN hit rate (0..1);
      replicas (sql): read replicas beside the primary; weights: share of traffic per instance (load balancer algorithms).
@@ -396,12 +398,12 @@ const RigModel = {
     return {node:R, edge:E, rps:entry, ok: Math.max(0, entry - failed - slow), failed: failed + slow, errPct: entry ? 100*(failed+slow)/entry : 0, p50:lat.p50, p95:lat.p95, p99:lat.p99, cost};
   },
 };
-function rigTopo(ids, kids){
+export function rigTopo(ids, kids){
   const seen = {}, out = [];
   const visit = id=>{ if(seen[id]) return; seen[id] = 1; (kids[id]||[]).forEach(visit); out.push(id); };
   ids.forEach(visit); return out.reverse();
 }
-function rigSampleLatency(spec, N, kids, R, E, count){
+export function rigSampleLatency(spec, N, kids, R, E, count){
   const rnd = rigRand(7919), L = [];
   const roots = spec.nodes.filter(n=>n.kind==='client').map(n=>n.id);
   if(!roots.length) return {p50:0, p95:0, p99:0, slowShare:0};
@@ -457,20 +459,20 @@ function rigSampleLatency(spec, N, kids, R, E, count){
 }
 
 /* ---------- number formats ---------- */
-const rigFmt = {
+export const rigFmt = {
   rps: v=> v>=1e6 ? (v/1e6).toFixed(v<1e7?1:0).replace(/\.0$/,'')+'M' : v>=1e3 ? (v/1e3).toFixed(v<1e4?1:0).replace(/\.0$/,'')+'k' : String(Math.round(v)),
   ms: v=> v>=1000 ? (v/1000).toFixed(v<1e4?1:0)+' s' : v>=10 ? Math.round(v)+' ms' : v.toFixed(1)+' ms',
   pct: v=> v<1 && v>0 ? v.toFixed(1)+'%' : Math.round(v)+'%',
   usd: v=> '$'+Math.round(v).toLocaleString('en-US'),
 };
-function rigState(util, dead){ if(dead) return 'down'; if(util > 1) return 'over'; if(util > .85) return 'hot'; if(util > .6) return 'busy'; return 'calm'; }
-const RIG_STATE_WORD = {calm:'Calm', busy:'Busy', hot:'Near its limit', over:'Overloaded: dropping requests', down:'Down'};
+export function rigState(util, dead){ if(dead) return 'down'; if(util > 1) return 'over'; if(util > .85) return 'hot'; if(util > .6) return 'busy'; return 'calm'; }
+export const RIG_STATE_WORD = {calm:'Calm', busy:'Busy', hot:'Near its limit', over:'Overloaded: dropping requests', down:'Down'};
 
 /* ---------- the pictures ---------- */
 /* Each part is a flat vector object on a 64 x 56 frame, centred on (0,0). Classes: .b body, .k kind colour, .l light line, .d dark detail. */
 /* glyphs are drawn in a 60-unit box; parts on a rig are shown 1.15 times that (owner ask: bigger parts) */
-const RIG_GS = 1.15;
-const RIG_GLYPH = {
+export const RIG_GS = 1.15;
+export const RIG_GLYPH = {
   client:`<rect class="b" x="-30" y="-22" width="42" height="28" rx="3"/><rect class="sc" x="-27" y="-19" width="36" height="22" rx="1.5"/><path class="l" d="M-23 -13h14M-23 -8h22M-23 -3h10"/><path class="b" d="M-36 8h54l-4 6h-46z"/><rect class="b" x="16" y="-14" width="16" height="28" rx="3.5"/><rect class="sc" x="18.5" y="-10" width="11" height="19" rx="1"/><circle class="d" cx="24" cy="11.5" r="1"/>`,
   dns:`<rect class="b" x="-24" y="-24" width="48" height="48" rx="8"/><circle class="k" cx="0" cy="-4" r="13"/><path class="l w" d="M-13 -4h26M0 -17c-6 6-6 20 0 26M0 -17c6 6 6 20 0 26"/><path class="d" d="M-14 16h28"/>`,
   cdn:`<circle class="b" cx="0" cy="0" r="24"/><circle class="k" cx="0" cy="0" r="19"/><path class="l w" d="M-19 0h38M0 -19c-8 8-8 30 0 38M0 -19c8 8 8 30 0 38M-16 -10h32M-16 10h32"/><circle class="pin" cx="-9" cy="-6" r="3.2"/><circle class="pin" cx="10" cy="4" r="3.2"/><circle class="pin" cx="-2" cy="12" r="3.2"/>`,
@@ -505,11 +507,11 @@ const RIG_GLYPH = {
   dwh:`<path class="b" d="M-28 -6L0 -24l28 18v30h-56z"/><path class="k2" d="M-28 -6L0 -24l28 18z"/><rect class="k" x="-19" y="0" width="8" height="18" rx="1.5"/><rect class="k" x="-6" y="-6" width="8" height="24" rx="1.5"/><rect class="k" x="7" y="4" width="8" height="14" rx="1.5"/><path class="d" d="M-24 22h48"/>`,
   blob:`<path class="b" d="M-24 -14h48l-5 38h-38z"/><ellipse class="k" cx="0" cy="-14" rx="24" ry="7"/><path class="l" d="M-20 2h40M-18 12h36"/>`,
 };
-function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; }
+export function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; }
 
 /* ---------- the view ---------- */
-const RIG_SVG = 'http://www.w3.org/2000/svg';
-const Rig = {
+export const RIG_SVG = 'http://www.w3.org/2000/svg';
+export const Rig = {
   /* opts: {nodes:[{id, kind, x, y, label, n}], edges:[[a,b]], w, h, label, onNode(id, el), tools: true|false, compact} */
   mount(host, opts){
     const R = {host, o:opts, view:null, base:null, raf:0, last:0, pk:[], acc:{}, M:null, visible:true, drag:null, hover:null, packets: !RM};

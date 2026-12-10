@@ -11,10 +11,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const JS = path.join(__dirname, '..', '..', 'src', 'js');
 const files = fs.readdirSync(JS).filter(f => /^52-ml-[0-8]/.test(f) || f === '52-ml-9a-play.js').sort();
 const ctx = { console, esc: s => String(s), dsReduce: () => true, window: {} };
-vm.createContext(ctx);
-vm.runInContext(files.map(f => fs.readFileSync(path.join(JS, f), 'utf8')).join('\n') +
-  '\nthis.P = {run:mlplRun, data:mlplData, verdict:mlplVerdict, defaults:mlplDefaults, MODELS:MLPL_MODELS, SETS:MLPL_SETS, ML, metrics:mlplMetrics, meets:mlplMeets, chStart:mlplChStart, S2:MLPL_SAMPLE2};', ctx);
-const { run, data, verdict, defaults, MODELS, SETS, ML, metrics, meets, chStart, S2 } = ctx.P;
+const M = require('../lib/esm.cjs').load(files, { ctx });
+const { mlplRun: run, mlplData: data, mlplVerdict: verdict, mlplDefaults: defaults, MLPL_MODELS: MODELS, MLPL_SETS: SETS, ML, mlplMetrics: metrics, mlplMeets: meets, mlplChStart: chStart, MLPL_SAMPLE2: S2 } = M;
 let checks = 0, fails = 0;
 const ok = (good, what) => { checks++; if (!good) { fails++; console.log('FAIL ' + what); } };
 const full = cfg => { const r = run(cfg); while (!r.done) r.advance(); return r; };
@@ -66,8 +64,7 @@ for (const set of Object.keys(SETS)) {
   ok(r.cps.map(c => c.at).join() === [0, 4, 8, 13, 17, 21, 25, 29, 33, 38, 42, 46, 50].join(), 'network checkpoints spread over the epochs'); }
 /* 6: the exercises */
 {
-  const html = require('../e2e/lib/site.cjs').siteText(), m = html.match(/const ML_DATA = (\{.*?\});\n/s);
-  const CH = m ? JSON.parse(m[1]).challenges || [] : [];
+  const CH = require('../e2e/lib/site.cjs').genValue('ML_DATA').challenges || [];
   ok(CH.length >= 25, `at least 25 exercises (${CH.length})`);
   const lv = l => CH.filter(c => c.level === l).length;
   ok(lv('Easy') >= 5 && lv('Medium') >= 5 && lv('Hard') >= 5, `every level has exercises (${lv('Easy')}/${lv('Medium')}/${lv('Hard')})`);

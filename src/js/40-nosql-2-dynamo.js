@@ -11,12 +11,12 @@
    function is not public; this model hashes the partition key with FNV-1a. The per-partition limits used for hot
    partitions (3,000 read units and 1,000 write units a second) are AWS's documented limits. */
 
-class NqDdbError extends Error{ constructor(code, msg){ super(code + ': ' + msg); this.code = code; } }
+export class NqDdbError extends Error{ constructor(code, msg){ super(code + ': ' + msg); this.code = code; } }
 
 /* ---------- item size (AWS's published rules) ---------- */
-const nqBytes = s => typeof TextEncoder!=='undefined' ? new TextEncoder().encode(String(s)).length : Buffer.byteLength(String(s));
-function nqDdbNumSize(n){ const d = String(Math.abs(n)).replace('.', '').replace(/^0+/, '').replace(/e.*$/, ''); return Math.ceil((d.length || 1) / 2) + 1; }
-function nqDdbValSize(v){
+export const nqBytes = s => typeof TextEncoder!=='undefined' ? new TextEncoder().encode(String(s)).length : Buffer.byteLength(String(s));
+export function nqDdbNumSize(n){ const d = String(Math.abs(n)).replace('.', '').replace(/^0+/, '').replace(/e.*$/, ''); return Math.ceil((d.length || 1) / 2) + 1; }
+export function nqDdbValSize(v){
   if(v===null || typeof v==='boolean') return 1;
   if(typeof v==='number') return nqDdbNumSize(v);
   if(typeof v==='string') return nqBytes(v);
@@ -25,17 +25,17 @@ function nqDdbValSize(v){
   if(typeof v==='object') return 3 + Object.entries(v).reduce((s, [k, x])=> s + 1 + nqBytes(k) + nqDdbValSize(x), 0);
   return 0;
 }
-function nqDdbSize(item){ return Object.entries(item).reduce((s, [k, v])=> s + nqBytes(k) + nqDdbValSize(v), 0); }
+export function nqDdbSize(item){ return Object.entries(item).reduce((s, [k, v])=> s + nqBytes(k) + nqDdbValSize(v), 0); }
 
 /* ---------- the FNV-1a hash this model uses to place partition keys ---------- */
-function nqFnv(s){ let h = 0x811c9dc5; for(const b of (typeof TextEncoder!=='undefined' ? new TextEncoder().encode(String(s)) : Buffer.from(String(s)))){ h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+export function nqFnv(s){ let h = 0x811c9dc5; for(const b of (typeof TextEncoder!=='undefined' ? new TextEncoder().encode(String(s)) : Buffer.from(String(s)))){ h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
 
 /* DynamoDB's reserved words (from AWS's "Reserved words in DynamoDB" documentation page): an attribute with one of these
    names must be written through an expression attribute name such as #s. */
-const NQ_DDB_RESERVED = new Set('ABORT ABSOLUTE ACTION ADD AFTER AGENT AGGREGATE ALL ALLOCATE ALTER ANALYZE AND ANY ARCHIVE ARE ARRAY AS ASC ASCII ASENSITIVE ASSERTION ASYMMETRIC AT ATOMIC ATTACH ATTRIBUTE AUTH AUTHORIZATION AUTHORIZE AUTO AVG BACK BACKUP BASE BATCH BEFORE BEGIN BETWEEN BIGINT BINARY BIT BLOB BLOCK BOOLEAN BOTH BREADTH BUCKET BULK BY BYTE CALL CALLED CALLING CAPACITY CASCADE CASCADED CASE CAST CATALOG CHAR CHARACTER CHECK CLASS CLOB CLOSE CLUSTER CLUSTERED CLUSTERING CLUSTERS COALESCE COLLATE COLLATION COLLECTION COLUMN COLUMNS COMBINE COMMENT COMMIT COMPACT COMPILE COMPRESS CONDITION CONFLICT CONNECT CONNECTION CONSISTENCY CONSISTENT CONSTRAINT CONSTRAINTS CONSTRUCTOR CONSUMED CONTINUE CONVERT COPY CORRESPONDING COUNT COUNTER CREATE CROSS CUBE CURRENT CURSOR CYCLE DATA DATABASE DATE DATETIME DAY DEALLOCATE DEC DECIMAL DECLARE DEFAULT DEFERRABLE DEFERRED DEFINE DEFINED DEFINITION DELETE DELIMITED DEPTH DEREF DESC DESCRIBE DESCRIPTOR DETACH DETERMINISTIC DIAGNOSTICS DIRECTORIES DISABLE DISCONNECT DISTINCT DISTRIBUTE DO DOMAIN DOUBLE DROP DUMP DURATION DYNAMIC EACH ELEMENT ELSE ELSEIF EMPTY ENABLE END EQUAL EQUALS ERROR ESCAPE ESCAPED EVAL EVALUATE EXCEEDED EXCEPT EXCEPTION EXCEPTIONS EXCLUSIVE EXEC EXECUTE EXISTS EXIT EXPLAIN EXPLODE EXPORT EXPRESSION EXTENDED EXTERNAL EXTRACT FAIL FALSE FAMILY FETCH FIELDS FILE FILTER FILTERING FINAL FINISH FIRST FIXED FLATTERN FLOAT FOR FORCE FOREIGN FORMAT FORWARD FOUND FREE FROM FULL FUNCTION FUNCTIONS GENERAL GENERATE GET GLOB GLOBAL GO GOTO GRANT GREATER GROUP GROUPING HANDLER HASH HAVE HAVING HEAP HIDDEN HOLD HOUR IDENTIFIED IDENTITY IF IGNORE IMMEDIATE IMPORT IN INCLUDING INCLUSIVE INCREMENT INCREMENTAL INDEX INDEXED INDEXES INDICATOR INFINITE INITIALLY INLINE INNER INNTER INOUT INPUT INSENSITIVE INSERT INSTEAD INT INTEGER INTERSECT INTERVAL INTO INVALIDATE IS ISOLATION ITEM ITEMS ITERATE JOIN KEY KEYS LAG LANGUAGE LARGE LAST LATERAL LEAD LEADING LEAVE LEFT LENGTH LESS LEVEL LIKE LIMIT LIMITED LINES LIST LOAD LOCAL LOCALTIME LOCALTIMESTAMP LOCATION LOCATOR LOCK LOCKS LOG LOGED LONG LOOP LOWER MAP MATCH MATERIALIZED MAX MAXLEN MEMBER MERGE METHOD METRICS MIN MINUS MINUTE MISSING MOD MODE MODIFIES MODIFY MODULE MONTH MULTI MULTISET NAME NAMES NATIONAL NATURAL NCHAR NCLOB NEW NEXT NO NONE NOT NULL NULLIF NUMBER NUMERIC OBJECT OF OFFLINE OFFSET OLD ON ONLINE ONLY OPAQUE OPEN OPERATOR OPTION OR ORDER ORDINALITY OTHER OTHERS OUT OUTER OUTPUT OVER OVERLAPS OVERRIDE OWNER PAD PARALLEL PARAMETER PARAMETERS PARTIAL PARTITION PARTITIONED PARTITIONS PATH PERCENT PERCENTILE PERMISSION PERMISSIONS PIPE PIPELINED PLAN POOL POSITION PRECISION PREPARE PRESERVE PRIMARY PRIOR PRIVATE PRIVILEGES PROCEDURE PROCESSED PROJECT PROJECTION PROPERTY PROVISIONING PUBLIC PUT QUERY QUIT QUORUM RAISE RANDOM RANGE RANK RAW READ READS REAL REBUILD RECORD RECURSIVE REDUCE REF REFERENCE REFERENCES REFERENCING REGEXP REGION REINDEX RELATIVE RELEASE REMAINDER RENAME REPEAT REPLACE REQUEST RESET RESIGNAL RESOURCE RESPONSE RESTORE RESTRICT RESULT RETURN RETURNING RETURNS REVERSE REVOKE RIGHT ROLE ROLES ROLLBACK ROLLUP ROUTINE ROW ROWS RULE RULES SAMPLE SATISFIES SAVE SAVEPOINT SCAN SCHEMA SCOPE SCROLL SEARCH SECOND SECTION SEGMENT SEGMENTS SELECT SELF SEMI SENSITIVE SEPARATE SEQUENCE SERIALIZABLE SESSION SET SETS SHARD SHARE SHARED SHORT SHOW SIGNAL SIMILAR SIZE SKEWED SMALLINT SNAPSHOT SOME SOURCE SPACE SPACES SPARSE SPECIFIC SPECIFICTYPE SPLIT SQL SQLCODE SQLERROR SQLEXCEPTION SQLSTATE SQLWARNING START STATE STATIC STATUS STORAGE STORE STORED STREAM STRING STRUCT STYLE SUB SUBMULTISET SUBPARTITION SUBSTRING SUBTYPE SUM SUPER SYMMETRIC SYNONYM SYSTEM TABLE TABLESAMPLE TEMP TEMPORARY TERMINATED TEXT THAN THEN THROUGHPUT TIME TIMESTAMP TIMEZONE TINYINT TO TOKEN TOTAL TOUCH TRAILING TRANSACTION TRANSFORM TRANSLATE TRANSLATION TREAT TRIGGER TRIM TRUE TRUNCATE TTL TUPLE TYPE UNDER UNDO UNION UNIQUE UNIT UNKNOWN UNLOGGED UNNEST UNPROCESSED UNSIGNED UNTIL UPDATE UPPER URL USAGE USE USER USERS USING UUID VACUUM VALUE VALUED VALUES VARCHAR VARIABLE VARIANCE VARINT VARYING VIEW VIEWS VIRTUAL VOID WAIT WHEN WHENEVER WHERE WHILE WINDOW WITH WITHIN WITHOUT WORK WRAPPED WRITE YEAR ZONE'.split(' '));
+export const NQ_DDB_RESERVED = new Set('ABORT ABSOLUTE ACTION ADD AFTER AGENT AGGREGATE ALL ALLOCATE ALTER ANALYZE AND ANY ARCHIVE ARE ARRAY AS ASC ASCII ASENSITIVE ASSERTION ASYMMETRIC AT ATOMIC ATTACH ATTRIBUTE AUTH AUTHORIZATION AUTHORIZE AUTO AVG BACK BACKUP BASE BATCH BEFORE BEGIN BETWEEN BIGINT BINARY BIT BLOB BLOCK BOOLEAN BOTH BREADTH BUCKET BULK BY BYTE CALL CALLED CALLING CAPACITY CASCADE CASCADED CASE CAST CATALOG CHAR CHARACTER CHECK CLASS CLOB CLOSE CLUSTER CLUSTERED CLUSTERING CLUSTERS COALESCE COLLATE COLLATION COLLECTION COLUMN COLUMNS COMBINE COMMENT COMMIT COMPACT COMPILE COMPRESS CONDITION CONFLICT CONNECT CONNECTION CONSISTENCY CONSISTENT CONSTRAINT CONSTRAINTS CONSTRUCTOR CONSUMED CONTINUE CONVERT COPY CORRESPONDING COUNT COUNTER CREATE CROSS CUBE CURRENT CURSOR CYCLE DATA DATABASE DATE DATETIME DAY DEALLOCATE DEC DECIMAL DECLARE DEFAULT DEFERRABLE DEFERRED DEFINE DEFINED DEFINITION DELETE DELIMITED DEPTH DEREF DESC DESCRIBE DESCRIPTOR DETACH DETERMINISTIC DIAGNOSTICS DIRECTORIES DISABLE DISCONNECT DISTINCT DISTRIBUTE DO DOMAIN DOUBLE DROP DUMP DURATION DYNAMIC EACH ELEMENT ELSE ELSEIF EMPTY ENABLE END EQUAL EQUALS ERROR ESCAPE ESCAPED EVAL EVALUATE EXCEEDED EXCEPT EXCEPTION EXCEPTIONS EXCLUSIVE EXEC EXECUTE EXISTS EXIT EXPLAIN EXPLODE EXPORT EXPRESSION EXTENDED EXTERNAL EXTRACT FAIL FALSE FAMILY FETCH FIELDS FILE FILTER FILTERING FINAL FINISH FIRST FIXED FLATTERN FLOAT FOR FORCE FOREIGN FORMAT FORWARD FOUND FREE FROM FULL FUNCTION FUNCTIONS GENERAL GENERATE GET GLOB GLOBAL GO GOTO GRANT GREATER GROUP GROUPING HANDLER HASH HAVE HAVING HEAP HIDDEN HOLD HOUR IDENTIFIED IDENTITY IF IGNORE IMMEDIATE IMPORT IN INCLUDING INCLUSIVE INCREMENT INCREMENTAL INDEX INDEXED INDEXES INDICATOR INFINITE INITIALLY INLINE INNER INNTER INOUT INPUT INSENSITIVE INSERT INSTEAD INT INTEGER INTERSECT INTERVAL INTO INVALIDATE IS ISOLATION ITEM ITEMS ITERATE JOIN KEY KEYS LAG LANGUAGE LARGE LAST LATERAL LEAD LEADING LEAVE LEFT LENGTH LESS LEVEL LIKE LIMIT LIMITED LINES LIST LOAD LOCAL LOCALTIME LOCALTIMESTAMP LOCATION LOCATOR LOCK LOCKS LOG LOGED LONG LOOP LOWER MAP MATCH MATERIALIZED MAX MAXLEN MEMBER MERGE METHOD METRICS MIN MINUS MINUTE MISSING MOD MODE MODIFIES MODIFY MODULE MONTH MULTI MULTISET NAME NAMES NATIONAL NATURAL NCHAR NCLOB NEW NEXT NO NONE NOT NULL NULLIF NUMBER NUMERIC OBJECT OF OFFLINE OFFSET OLD ON ONLINE ONLY OPAQUE OPEN OPERATOR OPTION OR ORDER ORDINALITY OTHER OTHERS OUT OUTER OUTPUT OVER OVERLAPS OVERRIDE OWNER PAD PARALLEL PARAMETER PARAMETERS PARTIAL PARTITION PARTITIONED PARTITIONS PATH PERCENT PERCENTILE PERMISSION PERMISSIONS PIPE PIPELINED PLAN POOL POSITION PRECISION PREPARE PRESERVE PRIMARY PRIOR PRIVATE PRIVILEGES PROCEDURE PROCESSED PROJECT PROJECTION PROPERTY PROVISIONING PUBLIC PUT QUERY QUIT QUORUM RAISE RANDOM RANGE RANK RAW READ READS REAL REBUILD RECORD RECURSIVE REDUCE REF REFERENCE REFERENCES REFERENCING REGEXP REGION REINDEX RELATIVE RELEASE REMAINDER RENAME REPEAT REPLACE REQUEST RESET RESIGNAL RESOURCE RESPONSE RESTORE RESTRICT RESULT RETURN RETURNING RETURNS REVERSE REVOKE RIGHT ROLE ROLES ROLLBACK ROLLUP ROUTINE ROW ROWS RULE RULES SAMPLE SATISFIES SAVE SAVEPOINT SCAN SCHEMA SCOPE SCROLL SEARCH SECOND SECTION SEGMENT SEGMENTS SELECT SELF SEMI SENSITIVE SEPARATE SEQUENCE SERIALIZABLE SESSION SET SETS SHARD SHARE SHARED SHORT SHOW SIGNAL SIMILAR SIZE SKEWED SMALLINT SNAPSHOT SOME SOURCE SPACE SPACES SPARSE SPECIFIC SPECIFICTYPE SPLIT SQL SQLCODE SQLERROR SQLEXCEPTION SQLSTATE SQLWARNING START STATE STATIC STATUS STORAGE STORE STORED STREAM STRING STRUCT STYLE SUB SUBMULTISET SUBPARTITION SUBSTRING SUBTYPE SUM SUPER SYMMETRIC SYNONYM SYSTEM TABLE TABLESAMPLE TEMP TEMPORARY TERMINATED TEXT THAN THEN THROUGHPUT TIME TIMESTAMP TIMEZONE TINYINT TO TOKEN TOTAL TOUCH TRAILING TRANSACTION TRANSFORM TRANSLATE TRANSLATION TREAT TRIGGER TRIM TRUE TRUNCATE TTL TUPLE TYPE UNDER UNDO UNION UNIQUE UNIT UNKNOWN UNLOGGED UNNEST UNPROCESSED UNSIGNED UNTIL UPDATE UPPER URL USAGE USE USER USERS USING UUID VACUUM VALUE VALUED VALUES VARCHAR VARIABLE VARIANCE VARINT VARYING VIEW VIEWS VIRTUAL VOID WAIT WHEN WHENEVER WHERE WHILE WINDOW WITH WITHIN WITHOUT WORK WRAPPED WRITE YEAR ZONE'.split(' '));
 
 /* ---------- expressions: condition, filter, key condition, update, projection ---------- */
-function nqDdbLex(src){
+export function nqDdbLex(src){
   const t = []; let i = 0; const s = String(src);
   while(i < s.length){
     const c = s[i];
@@ -53,8 +53,8 @@ function nqDdbLex(src){
   }
   return t;
 }
-function nqDdbReserved(w, src){ if(NQ_DDB_RESERVED.has(String(w).toUpperCase())) throw new NqDdbError('ValidationException', `Invalid expression "${src}": Attribute name is a reserved keyword; reserved keyword: ${w}`); }
-function nqDdbParser(src, names, values){
+export function nqDdbReserved(w, src){ if(NQ_DDB_RESERVED.has(String(w).toUpperCase())) throw new NqDdbError('ValidationException', `Invalid expression "${src}": Attribute name is a reserved keyword; reserved keyword: ${w}`); }
+export function nqDdbParser(src, names, values){
   const T = nqDdbLex(src); let p = 0;
   const peek = (k, v)=> T[p] && T[p].k===k && (v===undefined || T[p].v===v);
   const eat = (k, v)=>{ if(!peek(k, v)) throw new NqDdbError('ValidationException', `Invalid expression "${src}": expected ${v || k} near token ${p + 1}`); return T[p++]; };
@@ -86,19 +86,19 @@ function nqDdbParser(src, names, values){
   };
   return {T, get p(){ return p; }, set p(x){ p = x; }, peek, eat, path, operand, cond, usedNames, usedVals, done:()=> p >= T.length};
 }
-function nqDdbGetPath(item, parts){ let cur = item; for(const k of parts){ if(cur===undefined || cur===null) return undefined; cur = cur instanceof Set ? undefined : cur[k]; } return cur; }
-function nqDdbVal(item, o){ if('val' in o) return o.val; if(o.path) return nqDdbGetPath(item, o.path); if(o.fn==='size'){ const v = nqDdbVal(item, o.args[0]); if(typeof v==='string') return nqBytes(v); if(Array.isArray(v)) return v.length; if(v instanceof Set) return v.size; if(v && typeof v==='object') return Object.keys(v).length; return undefined; } return undefined; }
-const nqDdbType = v => v===null ? 'NULL' : typeof v==='number' ? 'N' : typeof v==='string' ? 'S' : typeof v==='boolean' ? 'BOOL' : Array.isArray(v) ? 'L' : v instanceof Set ? 'SS' : 'M';
+export function nqDdbGetPath(item, parts){ let cur = item; for(const k of parts){ if(cur===undefined || cur===null) return undefined; cur = cur instanceof Set ? undefined : cur[k]; } return cur; }
+export function nqDdbVal(item, o){ if('val' in o) return o.val; if(o.path) return nqDdbGetPath(item, o.path); if(o.fn==='size'){ const v = nqDdbVal(item, o.args[0]); if(typeof v==='string') return nqBytes(v); if(Array.isArray(v)) return v.length; if(v instanceof Set) return v.size; if(v && typeof v==='object') return Object.keys(v).length; return undefined; } return undefined; }
+export const nqDdbType = v => v===null ? 'NULL' : typeof v==='number' ? 'N' : typeof v==='string' ? 'S' : typeof v==='boolean' ? 'BOOL' : Array.isArray(v) ? 'L' : v instanceof Set ? 'SS' : 'M';
 /* strings compare by UTF-8 bytes, numbers by value; different types never compare */
-function nqDdbCmp(a, b){
+export function nqDdbCmp(a, b){
   if(a===undefined || b===undefined) return null;
   const ta = nqDdbType(a), tb = nqDdbType(b); if(ta!==tb) return null;
   if(ta==='N') return a < b ? -1 : a > b ? 1 : 0;
   if(ta==='S'){ const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b); for(let i=0;i<Math.min(x.length, y.length);i++){ if(x[i]!==y[i]) return x[i] - y[i]; } return x.length - y.length; }
   return JSON.stringify(a)===JSON.stringify(b) ? 0 : null;
 }
-const nqDdbEq = (a, b)=>{ if(a===undefined || b===undefined) return false; if(a instanceof Set && b instanceof Set) return a.size===b.size && [...a].every(x=> b.has(x)); return nqDdbType(a)===nqDdbType(b) && JSON.stringify(a)===JSON.stringify(b); };
-function nqDdbEval(item, c){
+export const nqDdbEq = (a, b)=>{ if(a===undefined || b===undefined) return false; if(a instanceof Set && b instanceof Set) return a.size===b.size && [...a].every(x=> b.has(x)); return nqDdbType(a)===nqDdbType(b) && JSON.stringify(a)===JSON.stringify(b); };
+export function nqDdbEval(item, c){
   if(c.or) return nqDdbEval(item, c.or[0]) || nqDdbEval(item, c.or[1]);
   if(c.and) return nqDdbEval(item, c.and[0]) && nqDdbEval(item, c.and[1]);
   if(c.not) return !nqDdbEval(item, c.not);
@@ -118,10 +118,10 @@ function nqDdbEval(item, c){
     return c.cmp==='<' ? r < 0 : c.cmp==='<=' ? r <= 0 : c.cmp==='>' ? r > 0 : r >= 0; }
   throw new Error('bad condition');
 }
-function nqDdbCond(src, names, values){ const P = nqDdbParser(src, names, values); const c = P.cond(); if(!P.done()) throw new NqDdbError('ValidationException', `Invalid expression "${src}": unexpected text after the condition`); return c; }
+export function nqDdbCond(src, names, values){ const P = nqDdbParser(src, names, values); const c = P.cond(); if(!P.done()) throw new NqDdbError('ValidationException', `Invalid expression "${src}": unexpected text after the condition`); return c; }
 
 /* ---------- the table ---------- */
-class NqTable{
+export class NqTable{
   /* o: {name, pk, sk, gsi:[{name, pk, sk, projection:'ALL'|'KEYS_ONLY'|[attrs]}], lsi:[{name, sk, projection}], mode:'provisioned'|'on-demand', rcu, wcu} */
   constructor(o){
     this.name = o.name || 'Table'; this.pk = o.pk; this.sk = o.sk || null;
@@ -292,8 +292,8 @@ class NqTable{
   }
   partitionOf(pkValue, n){ return nqFnv(pkValue) % (n || this.partitionCount()); }
 }
-function nqDdbClone(v){ if(v instanceof Set) return new Set(v); if(Array.isArray(v)) return v.map(nqDdbClone); if(v && typeof v==='object'){ const o = {}; for(const k of Object.keys(v)) o[k] = nqDdbClone(v[k]); return o; } return v; }
-function nqDdbProject(it, expr, names){
+export function nqDdbClone(v){ if(v instanceof Set) return new Set(v); if(Array.isArray(v)) return v.map(nqDdbClone); if(v && typeof v==='object'){ const o = {}; for(const k of Object.keys(v)) o[k] = nqDdbClone(v[k]); return o; } return v; }
+export function nqDdbProject(it, expr, names){
   if(!expr) return nqDdbClone(it);
   const out = {};
   for(const raw of expr.split(',')){ const parts = raw.trim().split('.').map(p=>{ if(p[0]==='#'){ if(!names || !(p in names)) throw new NqDdbError('ValidationException', `An expression attribute name used in the document path is not defined; attribute name: ${p}`); return names[p]; } nqDdbReserved(p, expr); return p; }); const v = nqDdbGetPath(it, parts); if(v===undefined) continue;
@@ -301,7 +301,7 @@ function nqDdbProject(it, expr, names){
   return out;
 }
 /* UpdateExpression: SET a = :v, b = b + :n, c = if_not_exists(c, :z), d = list_append(d, :l)  REMOVE x  ADD n :v  DELETE s :v */
-function nqDdbApplyUpdate(it, src, names, values, keys){
+export function nqDdbApplyUpdate(it, src, names, values, keys){
   const P = nqDdbParser(src, names, values);
   const setPath = (parts, v)=>{ let cur = it; parts.forEach((p, i)=>{ if(i===parts.length - 1) cur[p] = v; else { if(cur[p]===undefined) throw new NqDdbError('ValidationException', 'The document path provided in the update expression is invalid for update'); cur = cur[p]; } }); };
   const delPath = parts=>{ let cur = it; for(let i=0;i<parts.length - 1;i++){ cur = cur && cur[parts[i]]; } if(cur){ if(Array.isArray(cur)) cur.splice(parts[parts.length - 1], 1); else delete cur[parts[parts.length - 1]]; } };
@@ -334,5 +334,3 @@ function nqDdbApplyUpdate(it, src, names, values, keys){
   const unused = Object.keys(values || {}).filter(k=> !P.usedVals.has(k));
   return unused;
 }
-
-if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {NqTable, NqDdbError, nqDdbSize, nqFnv, nqDdbCond, nqDdbEval});

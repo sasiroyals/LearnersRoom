@@ -1,7 +1,10 @@
 /* 52-ml-6-unsup.js: simulations for the "Algorithms" track, part 2 (clustering, dimensions, sparse models, anomalies
    and recommendations). Each one runs the real algorithm from 52-ml-0b-algo.js on seeded, invented data. */
+import { ML } from './52-ml-0-engine.js';
+import { ML_SIMS, mlE, mlNum, mlPctS, mlPlot, mlStage } from './52-ml-1-kit.js';
+import { ML_CL, mlLegend } from './52-ml-3-how.js';
 
-const ML_SHOP = ML.blobs([[1.5, 1.5], [5, 1.8], [3, 5], [6.2, 5.6]], 12, .65, 21);  /* shoppers: visits a month, spend */
+export const ML_SHOP = ML.blobs([[1.5, 1.5], [5, 1.8], [3, 5], [6.2, 5.6]], 12, .65, 21);  /* shoppers: visits a month, spend */
 
 /* ---------- 9. k-means, and choosing k with the elbow ---------- */
 ML_SIMS['k-means'] = {
@@ -36,7 +39,7 @@ ML_SIMS['k-means'] = {
 };
 
 /* ---------- 10. Hierarchical clustering: merge the closest, again and again ---------- */
-const ML_HC = ML.blobs([[1, 1], [1.8, 4.2], [5, 2.5]], 5, .6, 13).X;
+export const ML_HC = ML.blobs([[1, 1], [1.8, 4.2], [5, 2.5]], 5, .6, 13).X;
 ML_SIMS['hierarchical-clustering'] = {
   title:'Merge the closest, again and again', engine:'train',
   controls:[{k:'link', type:'seg', label:'Distance between groups', opts:[['single', 'Closest pair'], ['complete', 'Farthest pair'], ['average', 'Average']], def:'average'}, {k:'k', type:'range', label:'Groups to keep', min:1, max:6, step:1, def:3}],
@@ -133,10 +136,10 @@ ML_SIMS['pca'] = {
 };
 
 /* ---------- 13. Lasso: some weights become exactly zero ---------- */
-const ML_LASSO = (()=>{ const r = ML.rng(31), X = [], y = [], Xt = [], yt = [], f = x=> 3*x[0] - 2*x[1] + 1.5*x[2];
+export const ML_LASSO = (()=>{ const r = ML.rng(31), X = [], y = [], Xt = [], yt = [], f = x=> 3*x[0] - 2*x[1] + 1.5*x[2];
   for(let i = 0; i < 70; i++){ const x = Array.from({length:8}, ()=> +ML.gauss(r).toFixed(3)), v = +(f(x) + 1.2*ML.gauss(r)).toFixed(3); if(i < 30){ X.push(x); y.push(v); } else { Xt.push(x); yt.push(v); } }
   return {X, y, Xt, yt}; })();
-const ML_ALPHAS = ['0', '0.05', '0.2', '0.5', '1', '2'];
+export const ML_ALPHAS = ['0', '0.05', '0.2', '0.5', '1', '2'];
 ML_SIMS['lasso'] = {
   title:'A fine that switches features off', engine:'train',
   controls:[{k:'alpha', type:'seg', label:'Penalty strength (alpha)', opts:ML_ALPHAS.map(a=> [a, a]), def:'0.05'}],
@@ -208,9 +211,9 @@ ML_SIMS['anomaly-detection'] = {
 };
 
 /* ---------- 15. Recommender systems: fill in the blanks ---------- */
-const ML_FILMS = ['Space saga', 'Star quest', 'Love in Paris', 'Wedding plans', 'Robot war', 'Sunset kiss'];
-const ML_RATERS = ['Ana', 'Ben', 'Chen', 'Dee', 'Eli', 'Fay'];
-const ML_RATINGS = [[5, 5, 1, null, 4, 1], [4, null, 1, 1, 5, null], [1, 1, 5, 4, null, 5], [null, 2, 4, 5, 1, 4], [5, 4, null, 2, 5, 1], [2, null, 5, 5, 1, null]];
+export const ML_FILMS = ['Space saga', 'Star quest', 'Love in Paris', 'Wedding plans', 'Robot war', 'Sunset kiss'];
+export const ML_RATERS = ['Ana', 'Ben', 'Chen', 'Dee', 'Eli', 'Fay'];
+export const ML_RATINGS = [[5, 5, 1, null, 4, 1], [4, null, 1, 1, 5, null], [1, 1, 5, 4, null, 5], [null, 2, 4, 5, 1, 4], [5, 4, null, 2, 5, 1], [2, null, 5, 5, 1, null]];
 ML_SIMS['recommender-systems'] = {
   title:'Fill in the missing ratings', engine:'train',
   controls:[{k:'f', type:'seg', label:'Hidden tastes per person', opts:[['1', '1'], ['2', '2'], ['3', '3']], def:2}, {k:'who', type:'seg', label:'Recommend for', opts:ML_RATERS.map((n, i)=> [String(i), n]), def:'1'}],

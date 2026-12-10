@@ -5,28 +5,39 @@
    hard it was ("hard" books a short revisit). Missed days are never punished: the plan offers to spread the
    leftovers over the coming days instead. Everything lives in localStorage under lr.plan and syncs with the
    account like the rest of the progress. */
+import { LR_META } from './gen/meta.js';
+import { $, esc, store } from './00-core.js';
+import { lrHas, lrMaybe, lrMod, lrWith } from './00c-loader.js';
+import { PAGES, lang, mode, setMode } from './00d-modes.js';
+import { pd, toast } from './00e-ui.js';
+import { alOpen, chDailyOpen, chOpen, coOpen, drStart, dsOpen, interviewStart, ivOpen, openProblem, sdOpen } from './00f-late.js';
+import { chDailyLog, chLevelName, chP, coDone, coLangName, dsDone, isSolved, ivSolved, metaLesson, opSaved } from './07d-meta.js';
+import { cxRef } from './07e-refs.js';
+import { Auth } from './10-auth.js';
+import { setLang } from './11-boot.js';
+import { routeSync } from './16-router.js';
 
-const PL_DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const PL_ROLES = [['student','Student','Learning for a course or degree'],['job','First job','Getting ready for a first developer role'],['switch','Career switch','Moving into software from another field'],['pro','Working engineer','Levelling up, or preparing for senior interviews']];
-const PL_TOPICS = [['py','Python','The Python course, beginner to advanced, with its problems'],['java','Java','The Java course, from first program to OOP'],['dsa','Algorithms','Visualizers, drills and the harder problems'],['sd','System design','Concepts with live labs, then interview problems']];
-const PL_LEVELS = [['new','New to this','Never programmed, or only a little'],['some','Some experience','Written small programs, still building confidence'],['solid','Confident','Comfortable coding; here for depth and interviews']];
-const PL_GOALS = [['interview','Pass technical interviews'],['projects','Build my own projects'],['exam','Do well in a course or exam'],['habit','Practise a little every day']];
-const PL_KIND = {
+export const PL_DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+export const PL_ROLES = [['student','Student','Learning for a course or degree'],['job','First job','Getting ready for a first developer role'],['switch','Career switch','Moving into software from another field'],['pro','Working engineer','Levelling up, or preparing for senior interviews']];
+export const PL_TOPICS = [['py','Python','The Python course, beginner to advanced, with its problems'],['java','Java','The Java course, from first program to OOP'],['dsa','Algorithms','Visualizers, drills and the harder problems'],['sd','System design','Concepts with live labs, then interview problems']];
+export const PL_LEVELS = [['new','New to this','Never programmed, or only a little'],['some','Some experience','Written small programs, still building confidence'],['solid','Confident','Comfortable coding; here for depth and interviews']];
+export const PL_GOALS = [['interview','Pass technical interviews'],['projects','Build my own projects'],['exam','Do well in a course or exam'],['habit','Practise a little every day']];
+export const PL_KIND = {
   lesson:{name:'Lesson', c:'k-lesson'}, problem:{name:'Problem', c:'k-problem'}, algo:{name:'Visualizer', c:'k-algo'}, sd:{name:'System design', c:'k-sd'},
   drills:{name:'Drills', c:'k-drill'}, interview:{name:'Interview', c:'k-iv'}, daily:{name:'Daily fix', c:'k-sd'}, build:{name:'Build challenge', c:'k-sd'}, revisit:{name:'Revisit', c:'k-rev'},
 };
-const plLoad = ()=>{ try{ return JSON.parse(store.get('lr.plan') || 'null'); }catch(e){ return null; } };
-let PL = plLoad();
-function plSave(){ store.set('lr.plan', JSON.stringify(PL)); clearTimeout(plSave.t); plSave.t = setTimeout(()=>{ if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }, 1500); }
-const plS = { view:'day', day:pd.today(), week:null, month:null, sel:null, step:0, draft:null, flash:null };
+export const plLoad = ()=>{ try{ return JSON.parse(store.get('lr.plan') || 'null'); }catch(e){ return null; } };
+export let PL = plLoad();
+export function plSave(){ store.set('lr.plan', JSON.stringify(PL)); clearTimeout(plSave.t); plSave.t = setTimeout(()=>{ if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }, 1500); }
+export const plS = { view:'day', day:pd.today(), week:null, month:null, sel:null, step:0, draft:null, flash:null };
 
 /* ---------- what each task means, and how the site knows it is done ---------- */
-function plOpenTask(t){
+export function plOpenTask(t){
   if(t.kind==='lesson'){ const f = metaLesson(t.ref); if(f){ if(lang!==f.lg) setLang(f.lg); coOpen(t.ref); } }
   else if(t.kind==='problem') openProblem(t.ref);
   else if(t.kind==='algo') alOpen(t.ref);
   else if(t.kind==='dsa') dsOpen(t.ref, 'problem');
-  else if(t.kind==='i150') lrWith('i150', ()=> ivOpen(I150_BY[t.ref] ? t.ref : I150_RETIRED[t.ref]));   // a finished task on a retired problem opens the one that replaced it
+  else if(t.kind==='i150') lrWith('i150', ()=> ivOpen(lrMod('i150').I150_BY[t.ref] ? t.ref : lrMod('i150').I150_RETIRED[t.ref]));   // a finished task on a retired problem opens the one that replaced it
   else if(t.kind==='sd'){ setMode('design'); sdOpen(t.ref); }
   else if(t.kind==='drills') drStart(t.ref || 'sprint');
   else if(t.kind==='interview') interviewStart();
@@ -34,7 +45,7 @@ function plOpenTask(t){
   else if(t.kind==='build') chOpen(t.ref);
   else if(t.kind==='revisit'){ const o = PL.tasks.find(x=> x.id===t.of); if(o) plOpenTask(o); }
 }
-function plReallyDone(t){
+export function plReallyDone(t){
   if(t.kind==='lesson') return coDone(t.ref);
   if(t.kind==='problem') return isSolved(t.ref);
   if(t.kind==='algo') return LR_META.dssim[t.ref] ? dsDone(LR_META.dssim[t.ref]) : false;
@@ -48,39 +59,39 @@ function plReallyDone(t){
   return false;
 }
 /* a task finished ahead of its day moves to the day it was really done, so the calendar shows what happened */
-function plMarkDone(t, auto){ t.done = Date.now(); t.auto = auto ? 1 : 0; const T = pd.today(); if(t.date > T){ t.planned = t.date; t.date = T; } }
-function plUndo(t){ t.done = 0; t.auto = 0; if(t.planned){ t.date = t.planned; delete t.planned; } }
+export function plMarkDone(t, auto){ t.done = Date.now(); t.auto = auto ? 1 : 0; const T = pd.today(); if(t.date > T){ t.planned = t.date; t.date = T; } }
+export function plUndo(t){ t.done = 0; t.auto = 0; if(t.planned){ t.date = t.planned; delete t.planned; } }
 /* mark tasks the learner has really finished: only from real progress, never guessed */
-function plSyncReal(){
+export function plSyncReal(){
   if(!PL) return; let ch = chPlanDaily(PL);
   PL.tasks.forEach(t=>{ if(!t.done && plReallyDone(t)){ plMarkDone(t, true); ch = true; } });
   if(ch) plSave();
 }
 
 /* ---------- building the roadmap from the real content ---------- */
-function plQueues(P){
+export function plQueues(P){
   const f = {new:1.25, some:1, solid:.8}[P.level], m = x => Math.max(5, Math.round(x*f/5)*5), Q = {};
   const probMins = p => m(p.level==='Easy' ? 20 : p.level==='Medium' ? 30 : 45);
   const used = new Set();
   if(P.topics.includes('py')){
-    const ls = coAll('py').filter(x=> !coDone(x.l.id)), ps = ALL_PROBLEMS.filter(p=> p.level!=='Hard' && !isSolved(p.id) && !(P.level==='solid' && p.level==='Easy'));
+    const ls = lrMod('course').coAll('py').filter(x=> !coDone(x.l.id)), ps = lrMod('course').ALL_PROBLEMS.filter(p=> p.level!=='Hard' && !isSolved(p.id) && !(P.level==='solid' && p.level==='Easy'));
     const q = []; let k = 0;
     ls.forEach((x, i)=>{ q.push({kind:'lesson', ref:x.l.id, title:x.l.name || x.l.title, sub:'Python · ' + x.c.title, mins:m(15)});
       if(i % 2===1 && k < ps.length){ const p = ps[k++]; used.add(p.id); q.push({kind:'problem', ref:p.id, title:p.title, sub:'Problem · ' + p.level, mins:probMins(p)}); } });
     while(k < ps.length){ const p = ps[k++]; used.add(p.id); q.push({kind:'problem', ref:p.id, title:p.title, sub:'Problem · ' + p.level, mins:probMins(p)}); }
     Q.py = q;
   }
-  if(P.topics.includes('java')) Q.java = coAll('java').filter(x=> !coDone(x.l.id)).map(x=> ({kind:'lesson', ref:x.l.id, title:x.l.name || x.l.title, sub:'Java · ' + x.c.title, mins:m(15)}));
+  if(P.topics.includes('java')) Q.java = lrMod('course').coAll('java').filter(x=> !coDone(x.l.id)).map(x=> ({kind:'lesson', ref:x.l.id, title:x.l.name || x.l.title, sub:'Java · ' + x.c.title, mins:m(15)}));
   if(P.topics.includes('dsa')){
-    const ps = ALL_PROBLEMS.filter(p=> !used.has(p.id) && !isSolved(p.id) && (p.level!=='Easy' || probAlgo(p)));
+    const ps = lrMod('course').ALL_PROBLEMS.filter(p=> !used.has(p.id) && !isSolved(p.id) && (p.level!=='Easy' || lrMod('course').probAlgo(p)));
     const q = []; let k = 0;
     /* DSA lessons in curriculum order, each followed by the Important 150 problems that use it and one practice problem;
        the other Important 150 problems follow, in order */
     const ivTask = p=> ({kind:'i150', ref:p.id, title:p.title, sub:'Important 150 · ' + p.level, mins:probMins(p)}), ivUsed = new Set();
-    DS_ORDER.forEach(id=>{ if(!dsDone(id)) q.push({kind:'dsa', ref:id, title:DS_LES[id].title, sub:'DSA lesson · ' + dsModOf(id).title, mins:m(20)});
-      I150.filter(p=> p.lesson===id && !ivSolved(p.id)).slice(0, 2).forEach(p=>{ ivUsed.add(p.id); q.push(ivTask(p)); });
+    lrMod('dsa').DS_ORDER.forEach(id=>{ if(!dsDone(id)) q.push({kind:'dsa', ref:id, title:lrMod('dsa').DS_LES[id].title, sub:'DSA lesson · ' + lrMod('dsa').dsModOf(id).title, mins:m(20)});
+      lrMod('i150').I150.filter(p=> p.lesson===id && !ivSolved(p.id)).slice(0, 2).forEach(p=>{ ivUsed.add(p.id); q.push(ivTask(p)); });
       if(k < ps.length){ const p = ps[k++]; q.push({kind:'problem', ref:p.id, title:p.title, sub:'Problem · ' + p.level, mins:probMins(p)}); } });
-    I150.filter(p=> !ivUsed.has(p.id) && !ivSolved(p.id)).forEach(p=> q.push(ivTask(p)));
+    lrMod('i150').I150.filter(p=> !ivUsed.has(p.id) && !ivSolved(p.id)).forEach(p=> q.push(ivTask(p)));
     while(k < ps.length){ const p = ps[k++]; q.push({kind:'problem', ref:p.id, title:p.title, sub:'Problem · ' + p.level, mins:probMins(p)}); }
     Q.dsa = q;
   }
@@ -88,19 +99,19 @@ function plQueues(P){
     /* concepts, then each problem lesson followed by the build challenge made from it, then the other build
        challenges from easy to hard; a passed challenge is left out */
     const chT = C=> ({kind:'build', ref:C.id, title:C.title, sub:'Build challenge · ' + chLevelName(C.level), mins:m(C.minutes)}), chUsed = new Set();
-    Q.sd = [...Object.values(SD_CONCEPTS).map(c=> ({kind:'sd', ref:c.id, title:c.title, sub:'System design concept' + (LR_META.ops.includes(c.id) ? ' · lab' : ''), mins:m(LR_META.ops.includes(c.id) ? 35 : 25)})),
-            ...Object.values(SD_PROBLEMS).flatMap(p=> [{kind:'sd', ref:p.id, title:p.title, sub:'System design problem', mins:m(45)},
-              ...CH_DATA.filter(C=> (C.lessons || [])[0]==='problem:' + p.id && !chP(C.id).solved).map(C=>{ chUsed.add(C.id); return chT(C); })]),
-            ...CH_DATA.filter(C=> !chUsed.has(C.id) && !chP(C.id).solved).map(chT)]
+    Q.sd = [...Object.values(lrMod('sd').SD_CONCEPTS).map(c=> ({kind:'sd', ref:c.id, title:c.title, sub:'System design concept' + (LR_META.ops.includes(c.id) ? ' · lab' : ''), mins:m(LR_META.ops.includes(c.id) ? 35 : 25)})),
+            ...Object.values(lrMod('sd').SD_PROBLEMS).flatMap(p=> [{kind:'sd', ref:p.id, title:p.title, sub:'System design problem', mins:m(45)},
+              ...lrMod('build').CH_DATA.filter(C=> (C.lessons || [])[0]==='problem:' + p.id && !chP(C.id).solved).map(C=>{ chUsed.add(C.id); return chT(C); })]),
+            ...lrMod('build').CH_DATA.filter(C=> !chUsed.has(C.id) && !chP(C.id).solved).map(chT)]
       .filter(t=> !(LR_META.ops.includes(t.ref) && opSaved(t.ref).done));
   }
   return Q;
 }
-let plSeq = 0;
-const plId = ()=> 't' + Date.now().toString(36) + (plSeq++).toString(36);
-function plIsStudy(P, s){ return P.days.includes(pd.dow(s)) && !P.rest.includes(s); }
+export let plSeq = 0;
+export const plId = ()=> 't' + Date.now().toString(36) + (plSeq++).toString(36);
+export function plIsStudy(P, s){ return P.days.includes(pd.dow(s)) && !P.rest.includes(s); }
 /* lay undone, unpinned tasks out from `from`, in order, filling each study day up to its minutes */
-function plLayout(P, from){
+export function plLayout(P, from){
   const budget = P.mins, used = {};
   P.tasks.forEach(t=>{ if(!t.done && t.pin && t.date >= from) used[t.date] = (used[t.date] || 0) + t.mins; });
   let d = from, guard = 0;
@@ -111,7 +122,7 @@ function plLayout(P, from){
     t.date = d; t.pin = false; used[d] = (used[d] || 0) + t.mins;
   }
 }
-function plBuild(P){
+export function plBuild(P){
   const Q = plQueues(P), names = Object.keys(Q), tasks = [];
   let ord = 0, more = true, n = 0;
   while(more){ more = false;
@@ -125,7 +136,7 @@ function plBuild(P){
 }
 
 /* ---------- numbers, all from the plan and real completions ---------- */
-function plNumbers(P){
+export function plNumbers(P){
   const T = pd.today(), all = P.tasks, done = all.filter(t=> t.done), left = all.filter(t=> !t.done);
   const total = all.reduce((s, t)=> s + t.mins, 0), doneM = done.reduce((s, t)=> s + t.mins, 0);
   const missed = left.filter(t=> t.date < T);
@@ -145,15 +156,15 @@ function plNumbers(P){
   const wk = pd.monday(T), wkTasks = all.filter(t=> t.date >= wk && t.date <= pd.add(wk, 6));
   return {total, doneM, pct: total ? doneM/total : 0, missed, end, span, studyDays, doneDays, hit, pace, paceEnd, wkPlan:wkTasks.reduce((s, t)=> s + t.mins, 0), wkDone:wkTasks.filter(t=> t.done).reduce((s, t)=> s + t.mins, 0), left:left.length, n:all.length};
 }
-const plMin = m => m >= 60 ? (Math.floor(m/60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')) : m + ' min';
+export const plMin = m => m >= 60 ? (Math.floor(m/60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')) : m + ' min';
 
 /* ---------- onboarding ---------- */
-function plDraft(){
+export function plDraft(){
   return PL ? {role:PL.role, topics:[...PL.topics], level:PL.level, target:PL.target, mins:PL.mins, days:[...PL.days], rest:[...PL.rest], goals:[...PL.goals]}
             : {role:null, topics:[], level:null, target:pd.add(pd.today(), 90), mins:45, days:[1,2,3,4,5], rest:[], goals:[]};
 }
-const PL_STEPS = ['You','Topics','Level','Time','Days'];
-function plRenderSetup(box){
+export const PL_STEPS = ['You','Topics','Level','Time','Days'];
+export function plRenderSetup(box){
   const D = plS.draft || (plS.draft = plDraft()), s = plS.step;
   const opt = (name, val, label, sub, on, multi)=> `<button type="button" class="pl-opt" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${on}" data-${name}="${val}"><b>${esc(label)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</button>`;
   let body = '';
@@ -198,11 +209,11 @@ function plRenderSetup(box){
 }
 
 /* ---------- the calendar ---------- */
-function plChip(t, o={}){
+export function plChip(t, o={}){
   const K = PL_KIND[t.kind] || PL_KIND.lesson, T = pd.today(), missed = !t.done && t.date < T;
   return `<button type="button" class="pl-chip ${K.c}${t.done ? ' done' : ''}${missed ? ' late' : ''}${plS.sel===t.id ? ' sel' : ''}${plS.flash===t.id ? ' flash' : ''}" draggable="true" data-t="${esc(t.id)}" aria-pressed="${plS.sel===t.id}" title="${esc(t.title)} · ${t.mins} min${t.done ? ' · done' : missed ? ' · not done yet' : ''}"><i aria-hidden="true"></i><span>${esc(t.title)}</span>${o.mins===false ? '' : `<em>${t.mins}</em>`}</button>`;
 }
-function plRenderMain(box){
+export function plRenderMain(box){
   plSyncReal();
   const P = PL, N = plNumbers(P), T = pd.today();
   const head = `<div class="pl-in"><header class="pl-head"><div><p class="al-eye">My Plan</p><h1>${esc(plHeadline(P, N))}</h1></div>
@@ -229,7 +240,7 @@ function plRenderMain(box){
   on('#pl-skip', ()=>{ const ids = new Set(N.missed.map(t=> t.id)); PL.tasks = PL.tasks.filter(t=> !ids.has(t.id)); PL.skipped = (PL.skipped || 0) + ids.size; plSave(); toast(`Skipped ${ids.size}. The rest of the plan is unchanged.`); renderPlan(); });
   ({day:plDay, week:plWeek, month:plMonth, road:plRoad})[plS.view]($('#pl-main'));
 }
-function plHeadline(P, N){
+export function plHeadline(P, N){
   const T = pd.today(), today = P.tasks.filter(t=> t.date===T);
   if(!N.left) return 'Every task in your plan is done.';
   if(!plIsStudy(P, T)) return P.rest.includes(T) ? 'Today is a rest day.' : 'No study planned today.';
@@ -238,13 +249,13 @@ function plHeadline(P, N){
   if(!open.length) return 'Today is done. Nice work.';
   return `${plMin(open.reduce((s, t)=> s + t.mins, 0))} planned today.`;
 }
-function plFixHint(P, N){
+export function plFixHint(P, N){
   const left = P.tasks.filter(t=> !t.done).reduce((s, t)=> s + t.mins, 0);
   let days = 0; for(let d = pd.today(); d <= P.target; d = pd.add(d, 1)) if(plIsStudy(P, d)) days++;
   const need = days ? Math.ceil(left/days/5)*5 : null;
   return need ? `To make it, plan about ${plMin(need)} a study day, add a study day, or move the target.` : 'Move the target or add study days.';
 }
-function plTaskRow(t){
+export function plTaskRow(t){
   const K = PL_KIND[t.kind] || PL_KIND.lesson, T = pd.today();
   return `<li class="pl-task ${K.c}${t.done ? ' done' : ''}" data-row="${esc(t.id)}">
     <button type="button" class="pl-check" role="checkbox" aria-checked="${!!t.done}" data-done="${esc(t.id)}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></button>
@@ -253,7 +264,7 @@ function plTaskRow(t){
     <span class="pl-mins">${t.mins} min</span>
     ${t.kind!=='revisit' || PL.tasks.some(x=> x.id===t.of) ? `<button type="button" class="btn sm" data-open="${esc(t.id)}">${t.done ? 'Open' : 'Start'}</button>` : ''}</li>`;
 }
-function plBindRows(root){
+export function plBindRows(root){
   root.querySelectorAll('[data-done]').forEach(b=> b.onclick = ()=>{ const t = PL.tasks.find(x=> x.id===b.dataset.done); if(t.done) plUndo(t); else plMarkDone(t); plSave(); renderPlan(); });
   root.querySelectorAll('[data-open]').forEach(b=> b.onclick = ()=> plOpenTask(PL.tasks.find(x=> x.id===b.dataset.open)));
   root.querySelectorAll('[data-diff]').forEach(b=> b.onclick = ()=>{
@@ -266,7 +277,7 @@ function plBindRows(root){
     plSave(); renderPlan();
   });
 }
-function plDay(m){
+export function plDay(m){
   const d = plS.day, T = pd.today(), ts = PL.tasks.filter(t=> t.date===d), mins = ts.reduce((s, t)=> s + t.mins, 0);
   const rest = PL.rest.includes(d), study = plIsStudy(PL, d);
   m.innerHTML = `<div class="pl-dayhead"><button type="button" class="al-b" id="pl-prev" aria-label="Previous day"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -282,7 +293,7 @@ function plDay(m){
   const u = $('#pl-unrest'); if(u) u.onclick = ()=>{ PL.rest = PL.rest.filter(x=> x!==d); plLayout(PL, T); plSave(); renderPlan(); };
   plBindRows(m);
 }
-function plMove(id, date){
+export function plMove(id, date){
   const t = PL.tasks.find(x=> x.id===id); if(!t || t.date===date) return;
   if(t.kind==='daily'){ toast('A daily fix belongs to its own day. Tomorrow brings a new one.'); return; }
   t.date = date; t.pin = true; plS.flash = id; plSave();
@@ -290,7 +301,7 @@ function plMove(id, date){
   if(left > PL.mins*1.25) toast(`${pd.fmt(date)} now has ${plMin(left)}, more than your ${plMin(PL.mins)}.`);
   renderPlan(); setTimeout(()=>{ plS.flash = null; }, 800);
 }
-function plBindChips(m, refresh){
+export function plBindChips(m, refresh){
   m.querySelectorAll('.pl-chip').forEach(c=>{
     c.onclick = ()=>{ plS.sel = plS.sel===c.dataset.t ? null : c.dataset.t; refresh(); const n = m.querySelector(`.pl-chip[data-t="${esc(plS.sel)}"]`); if(n) n.focus(); };
     c.ondragstart = e=>{ e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', c.dataset.t); }catch(x){} c.classList.add('drag'); };
@@ -306,18 +317,18 @@ function plBindChips(m, refresh){
     z.ondrop = e=>{ e.preventDefault(); z.classList.remove('over'); let id = ''; try{ id = e.dataTransfer.getData('text/plain'); }catch(x){} if(id) plMove(id, z.dataset.drop); };
   });
 }
-function plSelBar(){
+export function plSelBar(){
   const t = plS.sel && PL.tasks.find(x=> x.id===plS.sel); if(!t) return '<p class="pl-help">Drag a task to another day. Or select it, then use the arrow keys or these buttons.</p>';
   return `<div class="pl-selbar" role="toolbar" aria-label="Selected task"><b>${esc(t.title)}</b><span>${esc(pd.fmt(t.date))} · ${t.mins} min</span><span class="spacer"></span>
     <button type="button" class="btn sm" data-mv="-1">Earlier day</button><button type="button" class="btn sm" data-mv="1">Later day</button><button type="button" class="btn sm" data-sopen="1">${t.done ? 'Open' : 'Start'}</button><button type="button" class="btn sm" data-sdone="1">${t.done ? 'Not done' : 'Done'}</button></div>`;
 }
-function plBindSel(m){
+export function plBindSel(m){
   const t = plS.sel && PL.tasks.find(x=> x.id===plS.sel); if(!t) return;
   m.querySelectorAll('[data-mv]').forEach(b=> b.onclick = ()=> plMove(t.id, pd.add(t.date, +b.dataset.mv)));
   const o = m.querySelector('[data-sopen]'); if(o) o.onclick = ()=> plOpenTask(t);
   const d = m.querySelector('[data-sdone]'); if(d) d.onclick = ()=>{ if(t.done) plUndo(t); else plMarkDone(t); plSave(); renderPlan(); };
 }
-function plWeek(m){
+export function plWeek(m){
   const T = pd.today(), w0 = plS.week || pd.monday(plS.day);
   const days = Array.from({length:7}, (_, i)=> pd.add(w0, i));
   m.innerHTML = `<div class="pl-dayhead"><button type="button" class="al-b" id="pl-pw" aria-label="Previous week"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -335,7 +346,7 @@ function plWeek(m){
   m.querySelectorAll('[data-day]').forEach(b=> b.onclick = ()=>{ plS.day = b.dataset.day; plS.view = 'day'; renderPlan(); routeSync(); });
   plBindChips(m, ()=> plWeek(m)); plBindSel(m);
 }
-function plMonth(m){
+export function plMonth(m){
   const T = pd.today(), base = plS.month || T.slice(0, 7) + '-01', first = pd.monday(base);
   const mo = pd.parse(base).getMonth(), cells = Array.from({length:42}, (_, i)=> pd.add(first, i));
   const rows = cells[35] && pd.parse(cells[35]).getMonth()!==mo ? 5 : 6;
@@ -353,7 +364,7 @@ function plMonth(m){
   m.querySelectorAll('[data-day]').forEach(b=> b.onclick = ()=>{ plS.day = b.dataset.day; plS.view = 'day'; renderPlan(); routeSync(); });
   plBindChips(m, ()=> plMonth(m)); plBindSel(m);
 }
-function plRoad(m){
+export function plRoad(m){
   const P = PL, groups = {};
   P.tasks.forEach(t=>{ const g = t.kind==='lesson' ? (t.sub || '').split(' · ')[0] + ' course' : t.kind==='sd' ? 'System design' : t.kind==='algo' || t.kind==='dsa' || t.kind==='i150' || t.kind==='problem' ? 'Problems and algorithms' : 'Practice and review'; (groups[g] = groups[g] || []).push(t); });
   const N = plNumbers(P);
@@ -365,24 +376,24 @@ function plRoad(m){
   $('#pl-go').onclick = ()=>{ plS.view = 'day'; plS.day = pd.today(); renderPlan(); routeSync(); };
 }
 /* ---------- the Architecture Playground's daily fix is a task on study days when the plan includes system design ---------- */
-function chPlanDaily(P){
+export function chPlanDaily(P){
   if(!P || !P.tasks) return false;
-  if(typeof chDailyPick!=='function' || typeof CH_BY==='undefined') return false;   // the build bundle is not here (plNeeds)
+  if(typeof lrMaybe('build').chDailyPick!=='function' || typeof lrMaybe('build').CH_BY==='undefined') return false;   // the build bundle is not here (plNeeds)
   const T = pd.today(), L = chDailyLog(); let ch = false;
   /* a daily fix only belongs to its own day: unfinished ones from earlier days are dropped, not carried over */
   const before = P.tasks.length; P.tasks = P.tasks.filter(t=> t.kind!=='daily' || t.done || t.ref >= T); ch = P.tasks.length!==before;
   const has = d=> P.tasks.some(t=> t.kind==='daily' && t.ref===d);
-  const mk = (d, o)=> Object.assign({kind:'daily', ref:d, title:'Daily fix: ' + ((CH_BY[chDailyPick(d).id] || {}).title || 'a broken design'), sub:'System design · fix a broken architecture', mins:15, id:plId(), ord:-1, date:d, pin:true, done:0}, o);
+  const mk = (d, o)=> Object.assign({kind:'daily', ref:d, title:'Daily fix: ' + ((lrMod('build').CH_BY[lrMod('build').chDailyPick(d).id] || {}).title || 'a broken design'), sub:'System design · fix a broken architecture', mins:15, id:plId(), ord:-1, date:d, pin:true, done:0}, o);
   /* it takes 15 minutes of today, so the rest of the plan is laid out again around it */
   if((P.topics || []).includes('sd') && plIsStudy(P, T) && !has(T)){ P.tasks.push(mk(T)); plLayout(P, T); ch = true; }
   /* fixes done on days without a task still show on the calendar */
   Object.keys(L).forEach(d=>{ if(L[d].solved && !has(d)){ P.tasks.push(mk(d, {done:L[d].solved, auto:1})); ch = true; } });
   return ch;
 }
-function chPlanDailyDone(t){ const r = chDailyLog()[t.ref]; return !!(r && r.solved); }
+export function chPlanDailyDone(t){ const r = chDailyLog()[t.ref]; return !!(r && r.solved); }
 /* ---------- tasks Tony and the mock interview's scorecard add to the plan ---------- */
-const CX_TMIN = {lesson:15, dsa:20, i150:30, sd:35, problem:25};
-function cxTaskOf(x){
+export const CX_TMIN = {lesson:15, dsa:20, i150:30, sd:35, problem:25};
+export function cxTaskOf(x){
   const r = cxRef(x.kind, x.ref); if(!r) return null;
   const M = LR_META, mins3 = l=> ({Easy:20, Medium:30, Hard:45})[l];
   if(x.kind==='build') return {kind:'build', ref:x.ref, title:r.t, sub:'Build challenge · ' + chLevelName(M.ch[x.ref][0]), mins:M.ch[x.ref][1]};
@@ -392,7 +403,7 @@ function cxTaskOf(x){
   return {kind:x.kind, ref:x.ref, title:r.t, sub, mins};
 }
 /* put the tasks at the front of My Plan, in order, and lay the plan out again from today */
-function cxAddToPlan(items, why){
+export function cxAddToPlan(items, why){
   if(!PL) return 0;
   let first = Math.min(0, ...PL.tasks.map(t=> t.ord)) - items.length - 1, added = 0;
   items.forEach(x=>{
@@ -406,7 +417,7 @@ function cxAddToPlan(items, why){
   return added;
 }
 /* the home page's line for the plan: today's real numbers */
-function plHomeItem(){
+export function plHomeItem(){
   if(!PL) return null; plSyncReal();
   const T = pd.today(), ts = PL.tasks.filter(t=> t.date===T), open = ts.filter(t=> !t.done), N = plNumbers(PL);
   return {k:'My Plan', t: ts.length ? (open.length ? `${plMin(open.reduce((s, t)=> s + t.mins, 0))} left today` : 'Today is done') : 'Nothing planned today',
@@ -415,9 +426,9 @@ function plHomeItem(){
 /* A plan with system design adds the Playground's daily fix (chPlanDaily), which needs the build bundle's challenges.
    Everything else My Plan shows (titles, levels, what is done) is in the shell (07d-meta.js), so a plan opens
    without fetching the tracks it schedules; building a new plan fetches them (PL_BUILD_NEEDS). */
-const plNeeds = ()=> PL && ((PL.topics || []).includes('sd') || PL.tasks.some(t=> t.kind==='daily') || Object.values(chDailyLog()).some(r=> r && r.solved)) ? ['build'] : [];
-const PL_BUILD_NEEDS = ['course', 'dsa', 'i150', 'sd', 'build'];
-function renderPlan(){
+export const plNeeds = ()=> PL && ((PL.topics || []).includes('sd') || PL.tasks.some(t=> t.kind==='daily') || Object.values(chDailyLog()).some(r=> r && r.solved)) ? ['build'] : [];
+export const PL_BUILD_NEEDS = ['course', 'dsa', 'i150', 'sd', 'build'];
+export function renderPlan(){
   const box = $('#plan'); if(!box) return;
   if(!PL || plS.view==='setup') return plRenderSetup(box);
   const need = plNeeds().filter(b=> !lrHas(b)); if(need.length) return lrWith(need, renderPlan);

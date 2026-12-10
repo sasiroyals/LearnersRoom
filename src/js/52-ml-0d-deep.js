@@ -3,6 +3,7 @@
    step, convolution, recurrent cell and attention against NumPy or SciPy written from the textbook formulas.
 
    Everything is seeded and runs on plain arrays, so the same inputs always replay the same training run. */
+import { ML } from './52-ml-0-engine.js';
 (function(M){
   const {rng, gauss} = M;
 
@@ -152,5 +153,4 @@
 
   Object.assign(M, {ACT, mlpInit, mlpForward, mlpPredict, mlpLoss, mlpBackward, optimiser, mlpParams, mlpTrain, layerGradNorms, conv2d, maxPool,
     cnnInit, cnnForward, cnnGrad, cnnTrain, rnnInit, rnnRun, rnnGrad, rnnGradAll, rnnTrain, softmax, attend, deepClone:clone});
-  if(typeof module!=='undefined' && module.exports && typeof ML==='undefined') module.exports = M;
-})(typeof ML!=='undefined' ? ML : require('./52-ml-0c-eval.js'));
+})(ML);

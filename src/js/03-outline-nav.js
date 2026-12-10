@@ -1,13 +1,22 @@
 /* 03-outline-nav.js: Course outline, trophies, step dots and lesson navigation. */
 /* ---------------- outline ---------------- */
-function trophyKey(lg, id){ return 'cs.trophy.'+lg+'.'+((id && id!=='alias') ? id : LESSON_ID); }
-function hasTrophy(lg, id){ return store.get(trophyKey(lg, id))==='1'; }
+import { $, esc, store } from './00-core.js';
+import { lang, paused, running, setPaused, stopAnims } from './00d-modes.js';
+import { toast } from './00e-ui.js';
+import { L, LESSON_ID, STEPS } from './01-alias-content.js';
+import { ICON, canAdvance, pick, playScene, renderCode, renderExplain, renderScene, setStep, step } from './02-alias-lesson.js';
+import { BUILT, lessonId, openTL, setLessonId, topicOf } from './08-trace-lessons.js';
+import { Auth } from './10-auth.js';
+import { goHome } from './11-boot.js';
+import { CURRICULUM, TL_LESSONS } from './gen/data.js';
+export function trophyKey(lg, id){ return 'cs.trophy.'+lg+'.'+((id && id!=='alias') ? id : LESSON_ID); }
+export function hasTrophy(lg, id){ return store.get(trophyKey(lg, id))==='1'; }
 /* Topic keys like "10" are integer-like, so plain object order would put them before "01": always sort. */
-const inTopicOrder = o => Object.keys(o).sort().map(k=>o[k]);
-const ALL_LESSONS = { get py(){ return [].concat(...inTopicOrder(BUILT.py)); }, get java(){ return [].concat(...inTopicOrder(BUILT.java)); } };
-function lessonTitle(id){ return id==='alias' ? 'Why did both lists change?' : TL_LESSONS[id].title; }
-const openTopics = {py:new Set(), java:new Set()};
-function renderOutline(){
+export function inTopicOrder(o){ return Object.keys(o).sort().map(k=>o[k]); }
+export const ALL_LESSONS = { get py(){ return [].concat(...inTopicOrder(BUILT.py)); }, get java(){ return [].concat(...inTopicOrder(BUILT.java)); } };
+export function lessonTitle(id){ return id==='alias' ? 'Why did both lists change?' : TL_LESSONS[id].title; }
+export const openTopics = {py:new Set(), java:new Set()};
+export function renderOutline(){
   const C = CURRICULUM[lang], B = BUILT[lang], curT = topicOf(lang, lessonId);
   if(curT) openTopics[lang].add(curT);
   let h = `<h3>${esc(L[lang].name)} course</h3>`, lvl = null;
@@ -33,40 +42,40 @@ function renderOutline(){
 }
 /* The lesson list is always shown on wide screens. On narrow screens it slides out:
    tapping the Lessons tab again opens and closes it. */
-function setOutline(open){ $('#main').classList.toggle('no-outline', !open); }
+export function setOutline(open){ $('#main').classList.toggle('no-outline', !open); }
 $('#scrim').onclick = ()=> setOutline(false);
 if(innerWidth<=980) setOutline(false);
 addEventListener('resize', ()=>{ if(innerWidth>980) setOutline(true); });
 
 /* ---------------- dots ---------------- */
-function renderDots(){
+export function renderDots(){
   $('#dots').innerHTML = STEPS.map((s,i)=>`<button class="dot${i<step?' seen':''}${i===step?' now':''}${i>0&&STEPS[i-1].phase!==s.phase?' gap':''}" aria-label="Step ${i+1}: ${esc(pick(s.title))}" ${i>maxSeen?'disabled':''} data-i="${i}"></button>`).join('');
   $('#dots').querySelectorAll('.dot').forEach(d=> d.onclick = ()=> go(+d.dataset.i));
 }
-let maxSeen = 0;
+export let maxSeen = 0;
 
 /* ---------------- navigation ---------------- */
-function render(animate){
+export function render(animate){
   const s = renderScene();
   renderExplain(); renderCode(); renderDots();
   if(animate) playScene(s); else stopAnims();
 }
-function go(i, animate=true){ setStep(Math.max(0, Math.min(STEPS.length-1, i))); maxSeen = Math.max(maxSeen, step); render(animate); }
-function next(){
+export function go(i, animate=true){ setStep(Math.max(0, Math.min(STEPS.length-1, i))); maxSeen = Math.max(maxSeen, step); render(animate); }
+export function next(){
   if(!canAdvance()) return;
   if(step === STEPS.length-1){ finish(); return; }
   go(step+1, true);
 }
-function back(){ if(step>0) go(step-1, false); }
-function replay(){ if(paused) togglePause(); render(true); }
-function togglePause(){
+export function back(){ if(step>0) go(step-1, false); }
+export function replay(){ if(paused) togglePause(); render(true); }
+export function togglePause(){
   setPaused(!paused);
   running.forEach(a=>{ try{ paused ? a.pause() : a.play(); }catch(e){} });
   $('#canvas').classList.toggle('paused', paused);
   const b = $('#b-pause'); if(b){ b.innerHTML = paused?ICON.play:ICON.pause; b.setAttribute('aria-label', (paused?'Resume':'Pause')+' animation'); }
 }
-function finish(){ finishLesson('alias'); }
-function finishLesson(id){
+export function finish(){ finishLesson('alias'); }
+export function finishLesson(id){
   const had = hasTrophy(lang, id);
   if(!had){ store.set(trophyKey(lang, id),'1'); if(typeof Auth!=='undefined') Auth.save(); }
   const all = ALL_LESSONS[lang], nxt = all[all.indexOf(id)+1];
@@ -76,9 +85,9 @@ function finishLesson(id){
   renderOutline(); goHome();
 }
 /* The label for the last button of a lesson: say where it goes. */
-function finishLabel(id){ const all = ALL_LESSONS[lang]; return all[all.indexOf(id)+1] ? 'Next lesson' : 'Finish the course'; }
-let lessonOpened = false;
-function openLesson(id){
+export function finishLabel(id){ const all = ALL_LESSONS[lang]; return all[all.indexOf(id)+1] ? 'Next lesson' : 'Finish the course'; }
+export let lessonOpened = false;
+export function openLesson(id){
   lessonOpened = true;
   if(!ALL_LESSONS[lang].includes(id)) id = 'alias';
   store.set('cs.last.'+lang, id);

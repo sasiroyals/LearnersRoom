@@ -1,6 +1,6 @@
 /* behaviour checks for the distributed models; run by check_dist.py */
 const assert = require('assert');
-const D = require('../../src/js/40-nosql-3-dist.js');
+const D = require('../lib/esm.cjs').load(['40-nosql-3-dist.js'], { keep: /^40-nosql-[23]-d/ });
 let n = 0;
 /* quorum: with R + W > N every read sees the latest write; with R + W <= N some reads are stale */
 for(const [W, R, mustBeFresh] of [[2, 2, true], [3, 1, true], [1, 3, true], [1, 1, false]]){

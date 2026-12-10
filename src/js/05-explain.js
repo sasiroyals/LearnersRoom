@@ -1,7 +1,8 @@
 /* 05-explain.js: Turns two snapshots into plain-English "What Python did" items. */
 /* ---------- explanation of one step (diff prev -> cur) ---------- */
-function vtxt(v, heap){ if(!v) return '?'; if(v.p!==undefined) return v.p; const o = heap[v.r]; return o ? o.label : '?'; }
-function objTxt(o, heap){
+import { esc } from './00-core.js';
+export function vtxt(v, heap){ if(!v) return '?'; if(v.p!==undefined) return v.p; const o = heap[v.r]; return o ? o.label : '?'; }
+export function objTxt(o, heap){
   if(!o) return '?';
   const f = x => x ? (x.p!==undefined ? x.p : (heap[x.r] ? heap[x.r].label : '?')) : '?';
   if(o.items) return (o.kind==='tuple'?'(':o.kind==='set'?'{':'[') + o.items.map(f).join(', ') + (o.kind==='tuple'?(o.items.length===1?',)':')'):o.kind==='set'?'}':']');
@@ -9,8 +10,8 @@ function objTxt(o, heap){
   if(o.entries) return (o.kind==='obj' ? o.label.split(' ')[0]+'(' : '{') + o.entries.map(([k,x])=>o.kind==='obj' ? k+'='+f(x) : k+': '+f(x)).join(', ') + (o.kind==='obj' ? ')' : '}');
   return o.label;
 }
-function code$(s){ return '<code>'+esc(s.trim())+'</code>'; }
-function explainStep(T, i){
+export function code$(s){ return '<code>'+esc(s.trim())+'</code>'; }
+export function explainStep(T, i){
   const src = T.src, cur = T.steps[i], prev = T.steps[i-1];
   const items = [];
   if(!prev){ return {items:[{k:'flow', h:'Nothing has run yet. Python starts at the top of the file.'}]}; }

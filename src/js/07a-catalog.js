@@ -14,7 +14,12 @@
    progress optional: a short line of the learner's real progress, or ''
    visual, next, pct  optional: a live picture for the hub card, the next lesson's name, the share done (see lrTrackCard)
    open    optional: opens the track instead of setMode(page), for a track that lives on another module's page */
-const LR_AREAS = [
+import { LR_META } from './gen/meta.js';
+import { $, esc, lrOn } from './00-core.js';
+import { lrWith } from './00c-loader.js';
+import { PAGES, mode, setMode } from './00d-modes.js';
+import { lrGo } from './16-router.js';
+export const LR_AREAS = [
   {id:'programming', title:'Programming', tab:'lesson'},
   {id:'dsa', title:'Data structures and algorithms', tab:'dsa'},
   {id:'databases', title:'Databases', tab:'databases', hub:true,
@@ -28,9 +33,9 @@ const LR_AREAS = [
   {id:'llm', title:'LLMs and AI Engineering', tab:'ai', under:'ai'},
   {id:'ai-sd', title:'AI System Design', tab:'ai', under:'ai'},
 ];
-const LR_AREA = Object.fromEntries(LR_AREAS.map(a=>[a.id, a]));
-const CATALOG = [];
-function lrTrack(t){
+export const LR_AREA = Object.fromEntries(LR_AREAS.map(a=>[a.id, a]));
+export const CATALOG = [];
+export function lrTrack(t){
   /* a track the shell already lists (LR_TRACKS below) gets its live parts when its bundle arrives */
   const known = CATALOG.find(x=> x.id===t.id);
   if(known && known.bundle && !known.live){ Object.assign(known, t, {live:true}); lrAreaTabs(); return known; }
@@ -41,9 +46,9 @@ function lrTrack(t){
   lrAreaTabs();
   return t;
 }
-function lrTracks(area){ return CATALOG.filter(t=> t.area===area); }
+export function lrTracks(area){ return CATALOG.filter(t=> t.area===area); }
 /* which area a page belongs to: a hub itself, or a page whose PAGES entry names an area tab */
-function lrAreaOf(m){
+export function lrAreaOf(m){
   if(LR_AREA[m] && LR_AREA[m].hub) return m;
   const own = PAGES[m] && PAGES[m].area && PAGES[m].area(); if(own) return own;   /* AI System Design shares the System Design page */
   const tab = PAGES[m] && PAGES[m].tab || m;
@@ -51,11 +56,11 @@ function lrAreaOf(m){
   return a ? a.under || a.id : '';
 }
 /* a hub area's header tab shows only once it has a track */
-function lrAreaTabs(){
+export function lrAreaTabs(){
   document.querySelectorAll('.modes .tab[data-area]').forEach(b=>{ b.hidden = !lrTracks(b.dataset.area).length; });
 }
 /* the standard back button from a track to its area's hub, for a track page's .lr-subbar */
-function lrAreaBack(area){
+export function lrAreaBack(area){
   if(LR_AREA[area] && LR_AREA[area].under) area = LR_AREA[area].under;
   const a = LR_AREA[area];
   return `<button type="button" class="lr-back" data-lr-hub="${esc(area)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>${esc(a.title)}</button>`;
@@ -64,7 +69,7 @@ document.addEventListener('click', e=>{
   const b = e.target.closest && e.target.closest('[data-lr-hub]'); if(!b) return;
   setMode(b.dataset.lrHub); window.scrollTo(0, 0);
 });
-function lrTrackRow(t, i){
+export function lrTrackRow(t, i){
   const stats = (t.stats ? t.stats() : []).map(([n, w])=> `${n} ${w}`).join(' · ');
   const p = t.progress ? t.progress() : '';
   return `<li><button type="button" class="h-track" data-lr-track="${esc(t.id)}">
@@ -77,7 +82,7 @@ function lrTrackRow(t, i){
 }
 /* a hub card: the track's live picture, then its title, real counts, the learner's progress and where to go next.
    visual(el) draws the picture; next() names the lesson to open next ('' when there is none); pct() is 0..1 done */
-function lrTrackCard(t){
+export function lrTrackCard(t){
   const stats = t.stats ? t.stats() : [], p = t.progress ? t.progress() : '', nx = t.next ? t.next() : '', pct = t.pct ? t.pct() : 0;
   return `<article class="lr-card">${t.visual ? `<div class="lr-card-v" data-lr-vis="${esc(t.id)}"></div>` : ''}
     <button type="button" class="lr-card-b" data-lr-track="${esc(t.id)}"><b class="lr-card-t">${esc(t.title)}</b><span class="lr-card-s">${esc(t.blurb)}</span>
@@ -88,7 +93,7 @@ function lrTrackCard(t){
 /* The catalog's tracks, listed here so Home, the header tabs and search know them before their bundles load. Each
    bundle's own lrTrack({id, stats, progress, pct, next, visual, open, kb}) adds the live parts when it arrives. Counts
    come from LR_META.tracks (build.py reads the same content the track's own stats() counts). */
-const LR_TRACKS = [
+export const LR_TRACKS = [
   {id:'sql', bundle:'sql', area:'databases', page:'sql', order:1, title:'SQL and Relational Databases',
     blurb:'Real PostgreSQL in your browser: write queries, then watch rows join, indexes get searched and transactions keep out of each other\'s way.'},
   {id:'nosql', bundle:'nosql', area:'databases', page:'nosql', order:2, title:'NoSQL and Distributed Databases',
@@ -102,12 +107,12 @@ const LR_TRACKS = [
     open:()=> lrGo('#/ai-system-design')},
 ];
 LR_TRACKS.forEach(t=>{ const S = LR_META.tracks[t.id]; if(S && S[0][0]) lrTrack(Object.assign({stats:()=> S}, t)); });
-function lrOpenTrack(id){
+export function lrOpenTrack(id){
   const t = CATALOG.find(x=> x.id===id); if(!t) return;
   if(t.open) t.open(); else setMode(t.page);
   window.scrollTo(0, 0);
 }
-function lrRenderHub(area){
+export function lrRenderHub(area){
   const a = LR_AREA[area], box = $('#hub');
   const tracks = lrTracks(area);
   /* the cards show each track's live picture and next lesson: fetch the tracks first */
@@ -139,7 +144,7 @@ lrOn('mode', ()=>{ const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] &
   if(g) document.querySelectorAll('.modes .tab').forEach(b=>{ b.setAttribute('aria-selected', b.dataset.mode===g); b.tabIndex = b.dataset.mode===g ? 0 : -1; });
 });
 /* tracks also appear on the home page's track list, after the built-in four */
-function lrHomeTracks(start){
+export function lrHomeTracks(start){
   const all = LR_AREAS.flatMap(a=> lrTracks(a.id));
   return all.map((t, i)=> lrTrackRow(t, start + i).replace('data-lr-track', 'id="home-tr-' + esc(t.id) + '" data-lr-track'));
 }

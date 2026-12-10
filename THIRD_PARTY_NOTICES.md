@@ -164,6 +164,15 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence text taken from:** LICENSE in the npm package acorn@8.15.0
 - **Modified by us:** No.
 
+### esbuild 0.28.2
+
+- **What it does:** Build only: build.py bundles src/js (ES modules) into the shell module, the track bundles and their shared chunks (Phase 2B, owner's choice). Its output is our own code; esbuild itself is not shipped in the site.
+- **Source:** https://github.com/evanw/esbuild
+- **Licence:** MIT
+- **Copyright:** Copyright (c) 2020 Evan Wallace
+- **Licence text taken from:** LICENSE.md in the npm package esbuild@0.28.2
+- **Modified by us:** No.
+
 ### acorn-walk 8.3.4
 
 - **What it does:** Build check only: walks the syntax trees acorn makes, for tools/check_modules.cjs. Not shipped in the site.

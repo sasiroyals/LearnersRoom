@@ -1,5 +1,5 @@
 /* helper for check_dynamo.py: runs an operation list through the DynamoDB model and prints the results as JSON */
-const {NqTable, NqDdbError} = require('../../src/js/40-nosql-2-dynamo.js');
+const {NqTable, NqDdbError} = require('../lib/esm.cjs').load(['40-nosql-2-dynamo.js']);
 const {schema, ops} = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const t = new NqTable(schema);
 const out = ops.map(o=>{

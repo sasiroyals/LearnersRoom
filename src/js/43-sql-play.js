@@ -7,19 +7,25 @@
    EXPLAIN ANALYZE numbers, draw the tables and their foreign keys, generate rows for a table, create indexes, run
    transactions (the header shows when one is open), compare two queries side by side, chart a result, reset a dataset
    and re-run anything from the history. */
-const sp = { db:null, err:'', out:null, plan:null, cmp:false, view:'res', busy:false, hist:null, chart:false };
-const SP_SNIP = [
+import { $, esc, store } from './00-core.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON } from './20k-kit.js';
+import { sqlEnsureDataset, sqlErr, sqlExplain, sqlFmt, sqlPlanTotals, sqlPlayDb, sqlRunScript, sqlSplit } from './41-sql-db.js';
+import { sq } from './42-sql-page.js';
+import { SQL_DATASETS } from './gen/sql.js';
+export const sp = { db:null, err:'', out:null, plan:null, cmp:false, view:'res', busy:false, hist:null, chart:false };
+export const SP_SNIP = [
   ['Create a table', `CREATE TABLE wishlist (\n  customer_id integer NOT NULL REFERENCES customers(customer_id),\n  product_id  integer NOT NULL REFERENCES products(product_id),\n  added_on    date NOT NULL DEFAULT current_date,\n  PRIMARY KEY (customer_id, product_id)\n);`, 'shop'],
   ['Insert rows', `INSERT INTO wishlist (customer_id, product_id)\nVALUES (1, 8), (1, 16), (4, 6);\n\nSELECT * FROM wishlist;`, 'shop'],
   ['Add an index', `CREATE INDEX orders_customer_idx ON orders (customer_id);\n\nEXPLAIN ANALYZE\nSELECT * FROM orders WHERE customer_id = 8;`, 'shop'],
   ['Transaction', `BEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE account_id = 101;\nUPDATE accounts SET balance = balance + 100 WHERE account_id = 102;\nSELECT account_id, balance FROM accounts WHERE account_id IN (101, 102);\n-- now run COMMIT; to keep it, or ROLLBACK; to undo both`, 'bank'],
 ];
-const SP_TYPES = {16:'boolean', 20:'bigint', 21:'smallint', 23:'integer', 25:'text', 700:'real', 701:'double', 1042:'char', 1043:'varchar', 1082:'date', 1083:'time', 1114:'timestamp', 1184:'timestamptz', 1186:'interval', 1700:'numeric', 114:'json', 3802:'jsonb', 2950:'uuid', 1009:'text[]', 1007:'integer[]', 19:'name', 26:'oid', 18:'char', 1005:'smallint[]'};
-const SP_NUM = new Set([20, 21, 23, 700, 701, 1700]);
-function spHist(){ if(!sp.hist){ try{ sp.hist = JSON.parse(store.get('lr.sql.hist') || '[]'); }catch(e){ sp.hist = []; } } return sp.hist; }
-function spEdKey(k){ return 'lr.sql.ed.' + sq.ds + (k ? '.' + k : ''); }
-function spStarter(){ const d = SQL_DATASETS.find(x=> x.id===sq.ds); return `-- ${d.name}: ${d.blurb}\n-- Press Run (Ctrl+Enter). Click a table on the left to look inside it.\nSELECT *\nFROM ${d.tables[0]}\nLIMIT 10;`; }
-function sqlPlayground(host){
+export const SP_TYPES = {16:'boolean', 20:'bigint', 21:'smallint', 23:'integer', 25:'text', 700:'real', 701:'double', 1042:'char', 1043:'varchar', 1082:'date', 1083:'time', 1114:'timestamp', 1184:'timestamptz', 1186:'interval', 1700:'numeric', 114:'json', 3802:'jsonb', 2950:'uuid', 1009:'text[]', 1007:'integer[]', 19:'name', 26:'oid', 18:'char', 1005:'smallint[]'};
+export const SP_NUM = new Set([20, 21, 23, 700, 701, 1700]);
+export function spHist(){ if(!sp.hist){ try{ sp.hist = JSON.parse(store.get('lr.sql.hist') || '[]'); }catch(e){ sp.hist = []; } } return sp.hist; }
+export function spEdKey(k){ return 'lr.sql.ed.' + sq.ds + (k ? '.' + k : ''); }
+export function spStarter(){ const d = SQL_DATASETS.find(x=> x.id===sq.ds); return `-- ${d.name}: ${d.blurb}\n-- Press Run (Ctrl+Enter). Click a table on the left to look inside it.\nSELECT *\nFROM ${d.tables[0]}\nLIMIT 10;`; }
+export function sqlPlayground(host){
   const d = SQL_DATASETS.find(x=> x.id===sq.ds) || SQL_DATASETS[0]; sq.ds = d.id;
   host.innerHTML = `<div class="sq-pg${sp.cmp ? ' cmp' : ''}">
     <aside class="sq-side" aria-label="Datasets and tables">
@@ -65,7 +71,7 @@ function sqlPlayground(host){
   spShow();
   spBoot();
 }
-async function spBoot(){
+export async function spBoot(){
   spState('Starting PostgreSQL… the first visit downloads the database engine (about 16 MB).', 'wait');
   try{
     sp.db = await sqlPlayDb();
@@ -75,7 +81,7 @@ async function spBoot(){
     if(sp.view==='er') spShow();
   }catch(e){ spState(e.message || String(e), 'err'); const t = $('#sp-tables'); if(t) t.innerHTML = `<p class="sq-err-t">${esc(e.message || e)}</p>`; }
 }
-function spState(msg, kind){
+export function spState(msg, kind){
   const el = $('#sp-state'); if(!el) return;
   const tx = sp.db && sp.db.isInTransaction && sp.db.isInTransaction();
   const store_ = sp.db && sp.db.lrMemoryOnly ? '<span class="sq-chip warn" title="This browser does not allow IndexedDB here, so tables last until the page closes">Not saved</span>' : '';
@@ -84,7 +90,7 @@ function spState(msg, kind){
   if(sp.db && !sp.ver) sp.db.query('SHOW server_version').then(r=>{ sp.ver = String(r.rows[0].server_version).split(' ')[0]; if(!msg) spState('', ''); }).catch(()=>{});
 }
 /* the tables of the current dataset, with their columns, keys and row counts, read from the catalog */
-async function spSchema(){
+export async function spSchema(){
   const db = sp.db, s = sq.ds;
   const cols = (await db.query(`SELECT c.relname AS t, a.attname AS col, format_type(a.atttypid, a.atttypmod) AS type, a.attnotnull AS nn, a.attnum AS n
     FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid
@@ -101,7 +107,7 @@ async function spSchema(){
   for(const t of Object.values(T)) t.rows = (await db.query(`SELECT count(*)::int AS n FROM ${s}.${JSON.stringify(t.name)}`)).rows[0].n;
   return Object.values(T);
 }
-async function spTables(){
+export async function spTables(){
   const box = $('#sp-tables'); if(!box || !sp.db) return;
   try{
     sp.schema = await spSchema();
@@ -113,8 +119,8 @@ async function spTables(){
     box.querySelectorAll('[data-sptbl]').forEach(b=> b.onclick = e=>{ e.preventDefault(); const t = $('#sp-ed'); t.value = `SELECT *\nFROM ${b.dataset.sptbl}\nLIMIT 20;`; store.set(spEdKey(), t.value); spRun(); });
   }catch(e){ box.innerHTML = `<p class="sq-err-t">${esc(e.message)}</p>`; }
 }
-function spSelected(t){ return t.selectionEnd > t.selectionStart ? t.value.slice(t.selectionStart, t.selectionEnd) : t.value; }
-async function spRun(){
+export function spSelected(t){ return t.selectionEnd > t.selectionStart ? t.value.slice(t.selectionStart, t.selectionEnd) : t.value; }
+export async function spRun(){
   if(sp.busy) return;
   if(!sp.db){ spState('The database is still starting. Try again in a moment.', 'wait'); return; }
   const t = $('#sp-ed'), t2 = $('#sp-ed2');
@@ -136,7 +142,7 @@ async function spRun(){
   } finally { sp.busy = false; const b = $('#sp-run'); if(b) b.disabled = false; spState('', ''); }
 }
 /* for Compare: the plans of both queries' last SELECT, measured the same way */
-async function spComparePlans(ra, rb){
+export async function spComparePlans(ra, rb){
   const last = r=> [...r].reverse().find(x=> !x.err && /^(SELECT|WITH|TABLE|VALUES)$/.test(x.cmd));
   const qa = last(ra), qb = last(rb); if(!qa || !qb) return null;
   try{
@@ -144,18 +150,18 @@ async function spComparePlans(ra, rb){
     return {a:sqlPlanTotals(pa), b:sqlPlanTotals(pb), same:spSameRows(qa, qb)};
   }catch(e){ return {err:e.message}; }
 }
-function spSameRows(x, y){
+export function spSameRows(x, y){
   if(x.fields.length!==y.fields.length) return false;
   const k = r=> r.map(v=> sqlFmt(v)).join('\u0001'), a = x.rows.map(k).sort(), b = y.rows.map(k).sort();
   return a.length===b.length && a.every((v, i)=> v===b[i]);
 }
 /* the statement under the cursor, for Explain */
-function spCurrent(){
+export function spCurrent(){
   const t = $('#sp-ed'); if(t.selectionEnd > t.selectionStart) return t.value.slice(t.selectionStart, t.selectionEnd);
   const parts = sqlSplit(t.value), at = t.selectionStart;
   return (parts.find(p=> at >= p.at && at <= p.at + p.sql.length + 1) || parts[parts.length - 1] || {sql:''}).sql;
 }
-async function spExplain(){
+export async function spExplain(){
   if(!sp.db) return;
   let s = spCurrent().replace(/^\s*explain\s*(\([^)]*\))?\s*(analyze\s+)?/i, '');
   if(!s.trim()) return;
@@ -164,7 +170,7 @@ async function spExplain(){
   catch(e){ sp.plan = {sql:s, err:sqlErr(e)}; }
   spShow();
 }
-function spShow(){
+export function spShow(){
   const o = $('#sp-out'); if(!o) return;
   if(sp.view==='res') o.innerHTML = spResults();
   else if(sp.view==='plan') o.innerHTML = sp.plan ? (sp.plan.err ? spErrBox(sp.plan.err, sp.plan.sql) : sqlPlanView(sp.plan.p, sp.plan.sql)) : '<p class="sq-muted sq-pad">Put the cursor in a query and press Explain. PostgreSQL runs it with EXPLAIN ANALYZE and you see each step it took, how many rows each step produced and how many 8 KB pages it read. A query that changes data is run inside a transaction and rolled back, so nothing changes.</p>';
@@ -173,11 +179,11 @@ function spShow(){
   o.querySelectorAll('[data-hist]').forEach(b=> b.onclick = ()=>{ const h = spHist()[+b.dataset.hist]; if(h.ds!==sq.ds){ sq.ds = h.ds; store.set('lr.sql.ds', h.ds); routeSync(); sqlPlayground($('#sq-play')); } const t = $('#sp-ed'); t.value = h.sql; store.set(spEdKey(), h.sql); spRun(); });
   o.querySelectorAll('[data-chart]').forEach(b=> b.onclick = ()=>{ sp.chart = !sp.chart; spShow(); });
 }
-function spErrBox(e, sql){
+export function spErrBox(e, sql){
   return `<div class="sq-errbox" role="alert"><p class="sq-err-h">PostgreSQL said: ${esc(e.message)}</p>${e.detail ? `<p>${esc(e.detail)}</p>` : ''}${e.hint ? `<p><b>Hint</b> ${esc(e.hint)}</p>` : ''}${e.position && sql ? `<pre class="sq-caret">${esc(spCaret(sql, e.position))}</pre>` : ''}${e.code ? `<p class="sq-code-t">Error code ${esc(e.code)}</p>` : ''}</div>`;
 }
-function spCaret(sql, pos){ const before = sql.slice(0, pos - 1), line = before.split('\n').length - 1, lines = sql.split('\n'), col = before.length - before.lastIndexOf('\n') - 1; return lines[line] + '\n' + ' '.repeat(Math.max(0, col)) + '^'; }
-function spResults(){
+export function spCaret(sql, pos){ const before = sql.slice(0, pos - 1), line = before.split('\n').length - 1, lines = sql.split('\n'), col = before.length - before.lastIndexOf('\n') - 1; return lines[line] + '\n' + ' '.repeat(Math.max(0, col)) + '^'; }
+export function spResults(){
   if(!sp.out) return `<p class="sq-muted sq-pad">Results appear here. Every statement runs on PostgreSQL in this browser, and the tables you create are kept in this browser until you reset them.</p>`;
   const one = (list, label)=> `<div class="sq-res">${label ? `<p class="sq-res-l">${label}</p>` : ''}${list.map(r=> spOne(r)).join('')}</div>`;
   let h = '';
@@ -195,7 +201,7 @@ function spResults(){
   } else h += one(sp.out.a);
   return h;
 }
-function spOne(r){
+export function spOne(r){
   const head = `<p class="sq-res-h"><code>${esc(r.cmd || 'SQL')}</code><span class="tnum">${r.ms < 1 ? r.ms.toFixed(2) : r.ms.toFixed(1)} ms</span></p>`;
   if(r.err) return `<div class="sq-stmt bad">${head}${spErrBox(r.err, r.sql)}</div>`;
   if(r.fields.length){
@@ -211,18 +217,18 @@ function spOne(r){
   return `<div class="sq-stmt">${head}<p class="sq-res-n">${esc(say)}</p></div>`;
 }
 /* a horizontal bar chart of the first number column against the first column's labels */
-function sqlBarChart(r){
+export function sqlBarChart(r){
   const vi = r.fields.findIndex((f, i)=> i > 0 && SP_NUM.has(f.type)), rows = r.rows.map(x=> [sqlFmt(x[0]) ?? 'NULL', x[vi]===null ? null : +x[vi]]);
   const max = Math.max(0, ...rows.map(x=> x[1] || 0)), min = Math.min(0, ...rows.map(x=> x[1] || 0)), span = (max - min) || 1;
   return `<figure class="sq-chart" aria-label="${esc(r.fields[vi].name)} by ${esc(r.fields[0].name)}"><figcaption>${esc(r.fields[vi].name)} by ${esc(r.fields[0].name)}</figcaption>
     ${rows.map(([k, v])=> `<div class="sq-cr"><span class="sq-ck" title="${esc(k)}">${esc(k)}</span><span class="sq-cb">${v===null ? '<em>NULL</em>' : `<i style="margin-left:${(100*(Math.min(v, 0) - min)/span).toFixed(2)}%;width:${(100*Math.abs(v)/span).toFixed(2)}%"></i>`}</span><span class="sq-cv tnum">${v===null ? '' : v.toLocaleString('en-US')}</span></div>`).join('')}</figure>`;
 }
-function spHistView(){
+export function spHistView(){
   const h = spHist();
   if(!h.length) return '<p class="sq-muted sq-pad">Queries you run are listed here, newest first, so you can run them again.</p>';
   return `<ol class="sq-hist">${h.map((x, i)=> `<li><button type="button" data-hist="${i}"><code>${esc(x.sql.length > 160 ? x.sql.slice(0, 158) + '…' : x.sql)}</code><span>${esc(SQL_DATASETS.find(d=> d.id===x.ds)?.title || x.ds)} · ${new Date(x.t).toLocaleString()}${x.ok ? '' : ' · failed'}</span></button></li>`).join('')}</ol>`;
 }
-async function spReset(){
+export async function spReset(){
   if(!sp.db) return;
   const d = SQL_DATASETS.find(x=> x.id===sq.ds);
   spState(`Rebuilding ${d.title.toLowerCase()}…`, 'wait');
@@ -238,7 +244,7 @@ async function spReset(){
 }
 /* Generate rows: builds an INSERT … SELECT over generate_series from the table's own column types and foreign keys,
    puts it in the editor for the learner to read, and runs it only when they press Run. */
-function spGenOpen(){
+export function spGenOpen(){
   const box = $('#sp-genbox'); if(!box) return;
   if(!box.hidden){ box.hidden = true; return; }
   if(!sp.schema){ return; }
@@ -250,7 +256,7 @@ function spGenOpen(){
   box.querySelectorAll('[data-gt]').forEach(b=> b.onclick = ()=>{ pick = b.dataset.gt; box.querySelectorAll('[data-gt]').forEach(x=> x.setAttribute('aria-checked', x===b)); });
   $('#sp-gw').onclick = ()=>{ const n = Math.max(1, Math.min(200000, Math.round(+$('#sp-gn').value || 1000))); const t = $('#sp-ed'); t.value = spGenSql(sp.schema.find(x=> x.name===pick), n); store.set(spEdKey(), t.value); box.hidden = true; t.focus(); };
 }
-function spGenSql(t, n){
+export function spGenSql(t, n){
   const keyed = t.pk.length===1 ? t.pk[0] : null;
   const cols = t.cols.filter(c=> !(keyed===c.name && /^(integer|bigint|smallint)$/.test(c.type)) || true);
   const exprs = cols.map(c=>{
@@ -271,7 +277,7 @@ function spGenSql(t, n){
 }
 /* the plan PostgreSQL chose, as a tree of cards: each step's job in plain words, the rows it produced against the
    planner's guess, the time it took and the pages it read. All numbers come from EXPLAIN (ANALYZE, BUFFERS). */
-const SQL_NODE_SAY = {
+export const SQL_NODE_SAY = {
   'Seq Scan':'Reads every row of the table, page by page',
   'Index Scan':'Walks the index to the matching keys, then fetches each row from the table',
   'Index Only Scan':'Answers from the index alone, without visiting the table',
@@ -303,7 +309,7 @@ const SQL_NODE_SAY = {
   'Recursive Union':'Repeats the recursive part until it finds no new rows',
   'WorkTable Scan':'Reads the rows found in the previous round of a recursive query',
 };
-function sqlPlanView(p, sql){
+export function sqlPlanView(p, sql){
   const T = sqlPlanTotals(p), maxMs = Math.max(0.001, p.Plan['Actual Total Time'] || 0);
   const node = (n, depth)=>{
     const loops = n['Actual Loops'] || 1, act = n['Actual Rows'], est = n['Plan Rows'], ms = n['Actual Total Time'], pages = (n['Shared Hit Blocks'] || 0) + (n['Shared Read Blocks'] || 0);
@@ -321,7 +327,7 @@ function sqlPlanView(p, sql){
     <ul class="sq-pt root">${node(p.Plan, 0)}</ul>
     <details class="sq-plan-raw"><summary>The plan as PostgreSQL printed it</summary><pre>${esc(sqlPlanText(p.Plan, 0))}</pre></details></div>`;
 }
-function sqlPlanText(n, d){
+export function sqlPlanText(n, d){
   const pad = d ? ' '.repeat(d*6 - 4) + '->  ' : '';
   let s = `${pad}${n['Node Type']}${n['Relation Name'] ? ' on ' + n['Relation Name'] : ''}${n['Index Name'] ? ' using ' + n['Index Name'] : ''}  (cost=${n['Startup Cost']}..${n['Total Cost']} rows=${n['Plan Rows']} width=${n['Plan Width']})${n['Actual Rows']!=null ? ` (actual time=${n['Actual Startup Time']}..${n['Actual Total Time']} rows=${n['Actual Rows']} loops=${n['Actual Loops']})` : ''}\n`;
   ['Index Cond', 'Filter', 'Hash Cond', 'Merge Cond', 'Join Filter', 'Recheck Cond', 'Sort Key'].forEach(k=>{ if(n[k]) s += ' '.repeat(d*6 + 2) + k + ': ' + (Array.isArray(n[k]) ? n[k].join(', ') : n[k]) + '\n'; });
@@ -329,7 +335,7 @@ function sqlPlanText(n, d){
   return s;
 }
 /* the tables and their foreign keys: tables nobody points at on the left, tables that point at them to the right */
-function sqlErDiagram(host, tables){
+export function sqlErDiagram(host, tables){
   const by = Object.fromEntries(tables.map(t=> [t.name, t])), depth = {};
   const dep = (n, seen)=>{ if(depth[n]!=null) return depth[n]; if(seen.has(n)) return 0; seen.add(n); const t = by[n]; const refs = t.fk.map(f=> f.ref).filter(r=> r!==n && by[r]); depth[n] = refs.length ? 1 + Math.max(...refs.map(r=> dep(r, seen))) : 0; return depth[n]; };
   tables.forEach(t=> dep(t.name, new Set()));

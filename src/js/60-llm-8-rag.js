@@ -9,22 +9,24 @@
    - an extractive answerer: it picks the best sentence from the retrieved chunks and cites it, or says it cannot
      answer. It does not write text; no language model runs in this track.
    Production systems use neural embedding models and an LLM to write the answer; the retrieval steps are the same. */
+import { lmBpe, lmBpeEncode, lmRng } from './60-llm-0-engine.js';
+import { LLM_DATA } from './gen/llm.js';
 
-const RAG = LLM_DATA.kb;
-const RAG_STOP = new Set(('a an and are as at be been but by can could did do does for from get got had has have how i if in into is it its ' +
+export const RAG = LLM_DATA.kb;
+export const RAG_STOP = new Set(('a an and are as at be been but by can could did do does for from get got had has have how i if in into is it its ' +
   'me my no not of on or our so than that the their them then there these they this to up us was we were what when where which who why will ' +
   'with would you your just also any all each about after before over under per one').split(' '));
 
 /* words → search terms: lower case, letters and digits only, common words dropped, simple plurals folded */
-function ragTerms(text){
+export function ragTerms(text){
   return String(text).toLowerCase().replace(/['’]s\b/g, '').split(/[^a-z0-9]+/).filter(w=> w && !RAG_STOP.has(w)).map(w=>
     w.length > 4 && w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w);
 }
-const ragSentences = text => String(text).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z0-9])/).filter(Boolean);
+export const ragSentences = text => String(text).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z0-9])/).filter(Boolean);
 
 /* ---------- chunking ---------- */
 /* o.size = 0: one chunk per paragraph; otherwise windows of o.size words that start every (size − overlap) words */
-function ragChunks(o={}, docs){
+export function ragChunks(o={}, docs){
   const out = [], size = o.size || 0, step = Math.max(1, size - (o.overlap || 0));
   (docs || RAG.doc).forEach(d=>{
     const paras = d.text.split(/\n\s*\n/).map(x=> x.replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -37,7 +39,7 @@ function ragChunks(o={}, docs){
 }
 
 /* ---------- exact eigen-decomposition of a symmetric matrix (cyclic Jacobi) ---------- */
-function ragJacobi(A0){
+export function ragJacobi(A0){
   const n = A0.length, A = A0.map(r=> r.slice()), V = A0.map((_, i)=> A0.map((__, j)=> i===j ? 1 : 0));
   for(let sweep = 0; sweep < 60; sweep++){
     let off = 0; for(let p = 0; p < n; p++) for(let q = p + 1; q < n; q++) off += A[p][q]*A[p][q];
@@ -54,10 +56,10 @@ function ragJacobi(A0){
 }
 
 /* ---------- the index ---------- */
-const RAG_K1 = 1.2, RAG_B = .75, RAG_DIMS = 24;
-const RAG_CACHE = {};
-const ragNorm = v => { const n = Math.sqrt(v.reduce((s, x)=> s + x*x, 0)); return n ? v.map(x=> x/n) : v.slice(); };
-function ragIndex(o={}){
+export const RAG_K1 = 1.2, RAG_B = .75, RAG_DIMS = 24;
+export const RAG_CACHE = {};
+export const ragNorm = v => { const n = Math.sqrt(v.reduce((s, x)=> s + x*x, 0)); return n ? v.map(x=> x/n) : v.slice(); };
+export function ragIndex(o={}){
   const key = JSON.stringify([o.size || 0, o.overlap || 0, o.docs ? o.docs.map(d=> d.id) : null]);
   if(RAG_CACHE[key]) return RAG_CACHE[key];
   const chunks = ragChunks(o, o.docs), N = chunks.length, df = {};
@@ -76,19 +78,19 @@ function ragIndex(o={}){
   const I = {key, chunks, N, df, vocab, col, idf, avgdl, tfidf, X, eig, V, embed, E, energy:eig.reduce((s, e)=> s + e.val, 0)/G.reduce((s, r, i)=> s + r[i], 0)};
   RAG_CACHE[key] = I; return I;
 }
-const ragQ = (I, q)=> I.embed(I.tfidf(ragTerms(q)));
-const ragCos = (a, b)=> a.reduce((s, x, i)=> s + x*b[i], 0);
+export const ragQ = (I, q)=> I.embed(I.tfidf(ragTerms(q)));
+export const ragCos = (a, b)=> a.reduce((s, x, i)=> s + x*b[i], 0);
 
 /* ---------- searching ---------- */
-function ragBm25(I, terms, c){
+export function ragBm25(I, terms, c){
   const cnt = {}; c.terms.forEach(t=> cnt[t] = (cnt[t] || 0) + 1);
   return [...new Set(terms)].reduce((s, t)=>{ const f = cnt[t] || 0; if(!f || !(t in I.df)) return s;
     const idf = Math.log((I.N - I.df[t] + .5)/(I.df[t] + .5) + 1);
     return s + idf*f*(RAG_K1 + 1)/(f + RAG_K1*(1 - RAG_B + RAG_B*c.terms.length/I.avgdl)); }, 0);
 }
-const ragRank = list => list.sort((a, b)=> b.score - a.score || (a.c.id < b.c.id ? -1 : 1));
+export const ragRank = list => list.sort((a, b)=> b.score - a.score || (a.c.id < b.c.id ? -1 : 1));
 /* every chunk ranked by one method: 'bm25', 'vec' (cosine of LSA vectors) or 'hybrid' (reciprocal rank fusion, k = 60) */
-function ragSearch(I, q, mode, o={}){
+export function ragSearch(I, q, mode, o={}){
   const pool = o.only ? I.chunks.filter(o.only) : I.chunks;
   if(mode==='bm25'){ const t = o.terms || ragTerms(q); return ragRank(pool.map(c=> ({c, score:ragBm25(I, t, c)}))); }
   if(mode==='vec'){ const qv = ragQ(I, q); return ragRank(pool.map(c=> ({c, score:ragCos(qv, I.E[I.chunks.indexOf(c)])}))); }
@@ -98,9 +100,9 @@ function ragSearch(I, q, mode, o={}){
   return ragRank(Object.values(r));
 }
 /* documents in the order their first chunk appears */
-const ragDocs = ranked => { const seen = new Set(), out = []; ranked.forEach(x=>{ if(!seen.has(x.c.doc)){ seen.add(x.c.doc); out.push(x.c.doc); } }); return out; };
+export const ragDocs = ranked => { const seen = new Set(), out = []; ranked.forEach(x=>{ if(!seen.has(x.c.doc)){ seen.add(x.c.doc); out.push(x.c.doc); } }); return out; };
 /* recall@k (share of questions with an answering document in the top k) and mean reciprocal rank */
-function ragEval(rankFn, k){
+export function ragEval(rankFn, k){
   let hit = 0, rr = 0; const per = [];
   RAG.question.forEach(Q=>{ const docs = ragDocs(rankFn(Q.q)), pos = docs.findIndex(d=> Q.gold.includes(d));
     if(pos >= 0 && pos < k) hit++; rr += pos >= 0 ? 1/(pos + 1) : 0; per.push({Q, pos:pos + 1, top:docs[0]}); });
@@ -108,7 +110,7 @@ function ragEval(rankFn, k){
 }
 
 /* ---------- an IVF index: k-means clusters, then search only the nearest clusters ---------- */
-function ragIvf(I, nlist, seed){
+export function ragIvf(I, nlist, seed){
   const key = 'ivf' + nlist + ':' + seed; if(I[key]) return I[key];
   const rnd = lmRng(seed), E = I.E, d = E[0].length;
   let cent = []; const pick = new Set(); while(cent.length < nlist){ const i = Math.floor(rnd()*E.length); if(!pick.has(i)){ pick.add(i); cent.push(E[i].slice()); } }
@@ -119,7 +121,7 @@ function ragIvf(I, nlist, seed){
   }
   return (I[key] = {cent, assign});
 }
-function ragIvfSearch(I, q, nlist, nprobe, seed){
+export function ragIvfSearch(I, q, nlist, nprobe, seed){
   const F = ragIvf(I, nlist, seed), qv = ragQ(I, q);
   const near = F.cent.map((c, j)=> ({j, s:ragCos(qv, c)})).sort((a, b)=> b.s - a.s).slice(0, nprobe).map(x=> x.j);
   const pool = I.chunks.map((c, i)=> ({c, i})).filter(x=> near.includes(F.assign[x.i]));
@@ -129,26 +131,26 @@ function ragIvfSearch(I, q, nlist, nprobe, seed){
 /* ---------- reranking: read the question against every sentence of each candidate ----------
    score = the best single sentence's cosine with the question in the LSA space (title + sentence). It is slower than the
    first stage (one vector per sentence, per question), so it only runs on the top candidates. */
-function ragRerank(I, q, cands){
+export function ragRerank(I, q, cands){
   const qv = ragQ(I, q);
   return ragRank(cands.map(x=>{ const sc = ragSentences(x.c.text).map(s=> ({s, v:ragCos(qv, I.embed(I.tfidf(ragTerms(x.c.title + ' ' + s))))})).sort((a, b)=> b.v - a.v);
     return {c:x.c, score:sc[0] ? sc[0].v : 0, sent:sc[0] ? sc[0].s : '', first:x.score}; }));
 }
 
 /* ---------- query expansion: add the words whose LSA direction is closest to the question's ---------- */
-function ragExpand(I, q, n){
+export function ragExpand(I, q, n){
   const qv = ragQ(I, q), own = new Set(ragTerms(q));
   return I.vocab.map((t, j)=> ({t, s:ragCos(qv, ragNorm(I.V[j]))})).filter(x=> !own.has(x.t) && I.df[x.t] > 1).sort((a, b)=> b.s - a.s).slice(0, n);
 }
 
 /* ---------- the extractive answerer ---------- */
 /* the best sentence among the top chunks, scored like the reranker; below the threshold it declines to answer */
-const RAG_MIN = .5;
-function ragAnswer(I, q, top){
+export const RAG_MIN = .5;
+export function ragAnswer(I, q, top){
   const qt = [...new Set(ragTerms(q))], qv = I.tfidf(qt), cands = [];
   top.forEach(x=> ragSentences(x.c.text).forEach(s=>{ const st = new Set(ragTerms(s)), cover = qt.length ? qt.filter(t=> st.has(t)).length/qt.length : 0;
     cands.push({s, c:x.c, cover, cos:ragCos(qv, I.tfidf(ragTerms(s))), score:cover + ragCos(qv, I.tfidf(ragTerms(s)))}); }));
   cands.sort((a, b)=> b.score - a.score);
   return {best:cands[0] || null, ok:!!cands[0] && cands[0].score >= RAG_MIN, cands};
 }
-const ragTokens = text => lmBpeEncode(lmBpe(), text).length;
+export const ragTokens = text => lmBpeEncode(lmBpe(), text).length;

@@ -1,0 +1,4543 @@
+import {
+  SD_CONCEPTS
+} from "./c.YFEUQ3I2.js";
+import {
+  SD_PROBLEMS
+} from "./c.726DNYLB.js";
+import {
+  SD_GLOSSARY
+} from "./c.DFV54LCO.js";
+
+// src/js/gen/design.SD_CATALOG.js
+var SD_CATALOG = [{ "id": "url-shortener", "stage": "core", "title": "URL shortener", "level": "Easy", "focus": "Read-heavy lookups, unique IDs, caching" }, { "id": "id-generator", "stage": "core", "title": "Unique ID generator", "level": "Easy", "focus": "Time-ordered 64-bit IDs, clocks, no coordination" }, { "id": "leaderboard", "stage": "core", "title": "Live game leaderboard", "level": "Easy", "focus": "Sorted sets, rank queries, hot keys" }, { "id": "rate-limiter", "stage": "core", "title": "Rate limiter", "level": "Medium", "focus": "Token buckets, shared counters, atomic updates" }, { "id": "distributed-cache", "stage": "core", "title": "Distributed cache", "level": "Hard", "focus": "Eviction, consistent hashing, replication" }, { "id": "feature-flags", "stage": "core", "title": "Feature flag service", "level": "Medium", "focus": "Read-mostly config, local evaluation, fast safe rollout" }, { "id": "notifications", "stage": "background", "title": "Notification system", "level": "Medium", "focus": "Fan-out, retries, user preferences" }, { "id": "webhooks", "stage": "background", "title": "Webhook delivery", "level": "Medium", "focus": "Retries with backoff, per-customer isolation, signatures" }, { "id": "email-delivery", "stage": "background", "title": "Bulk email delivery", "level": "Medium", "focus": "Send queues, provider limits, bounces and suppression" }, { "id": "job-scheduler", "stage": "background", "title": "Job scheduler", "level": "Hard", "focus": "Time-based queues, at-least-once execution" }, { "id": "audit-log", "stage": "background", "title": "Tamper-evident audit log", "level": "Medium", "focus": "Append-only writes, hash chains, cheap long retention" }, { "id": "web-crawler", "stage": "background", "title": "Web crawler", "level": "Hard", "focus": "Queues, politeness, fault tolerance" }, { "id": "ticket-booking", "stage": "contention", "title": "Event ticket booking", "level": "Medium", "focus": "Contention, seat holds, waiting rooms" }, { "id": "inventory-hold", "stage": "contention", "title": "Checkout stock reservation", "level": "Medium", "focus": "Atomic decrements, expiring holds, no overselling" }, { "id": "online-exam", "stage": "contention", "title": "Online exam platform", "level": "Medium", "focus": "Start-time bursts, autosave, timed submissions" }, { "id": "payments", "stage": "contention", "title": "Payment system", "level": "Hard", "focus": "Idempotency, ledgers, webhooks" }, { "id": "chat", "stage": "streams", "title": "Chat messaging", "level": "Hard", "focus": "WebSockets, delivery guarantees, offline users" }, { "id": "warehouse-tracking", "stage": "streams", "title": "Warehouse tracking", "level": "Medium", "focus": "Scanner events, live state, late and duplicate data" }, { "id": "collab-editor", "stage": "streams", "title": "Collaborative editor", "level": "Hard", "focus": "Operational transforms, CRDTs, presence" }, { "id": "metrics", "stage": "streams", "title": "Server metrics and alerts", "level": "Hard", "focus": "Time-series storage, ingestion, alerting" }, { "id": "ad-clicks", "stage": "streams", "title": "Ad click counting", "level": "Hard", "focus": "Stream processing, deduplication, reconciliation" }, { "id": "top-k", "stage": "streams", "title": "Trending top lists", "level": "Hard", "focus": "Stream counting, time windows, heaps" }, { "id": "fraud-check", "stage": "streams", "title": "Real-time fraud check", "level": "Hard", "focus": "Millisecond budgets, live features, fail-open or fail-closed" }, { "id": "api-metering", "stage": "streams", "title": "API usage metering", "level": "Hard", "focus": "Exactly-once counts for billing, quotas, late events" }, { "id": "news-feed", "stage": "global", "title": "Social news feed", "level": "Medium", "focus": "Fan-out on write vs read, celebrities" }, { "id": "photo-sharing", "stage": "global", "title": "Photo sharing", "level": "Hard", "focus": "Media storage, CDN, hybrid feed" }, { "id": "file-sync", "stage": "global", "title": "File storage and sync", "level": "Medium", "focus": "Large uploads, presigned URLs, change sync" }, { "id": "video-streaming", "stage": "global", "title": "Video upload and streaming", "level": "Hard", "focus": "Chunked uploads, transcoding, adaptive streaming" }, { "id": "local-reviews", "stage": "global", "title": "Nearby places and reviews", "level": "Medium", "focus": "Geo search, rating aggregates" }, { "id": "ride-hailing", "stage": "global", "title": "Ride hailing", "level": "Hard", "focus": "Location updates, geo indexes, matching locks" }, { "id": "product-search", "stage": "global", "title": "Product search", "level": "Medium", "focus": "Inverted indexes, indexing pipeline, typo tolerance" }, { "id": "inference-router", "stage": "global", "title": "AI inference router", "level": "Hard", "focus": "GPU pools, batching, admission control, streaming" }];
+
+// src/js/gen/design.SD_PSTAGES.js
+var SD_PSTAGES = [{ "id": "core", "title": "One service, one store", "blurb": "Reads and writes, caching, unique keys and counters. Each problem adds one idea to a small design." }, { "id": "background", "title": "Work that happens later", "blurb": "Queues, workers, retries and idempotency: the system answers now and finishes the job safely afterwards." }, { "id": "contention", "title": "Many people, one thing", "blurb": "Holds, locks and transactions for when thousands of people want the same seat, item or answer at once." }, { "id": "streams", "title": "Data in motion", "blurb": "Live connections and event streams: counting, routing and reacting to data while it is still arriving." }, { "id": "global", "title": "Serving everyone, everywhere", "blurb": "Fan-out, media, location and search at large scale, across regions and expensive hardware." }];
+
+// src/js/gen/design.SD_STAGES.js
+var SD_STAGES = [{ "id": "foundations", "title": "Servers and networks", "blurb": "What a server is, what is inside one, and how machines find and talk to each other." }, { "id": "lifecycle", "title": "Requests and communication", "blurb": "Follow one request from the browser to the data and back, and the ways services talk." }, { "id": "capacity", "title": "Capacity and performance", "blurb": "How fast, how much and how full: the numbers that tell you when a design will strain." }, { "id": "scale", "title": "Scaling and traffic", "blurb": "The moves you make when one server is no longer enough, and how traffic is shared out." }, { "id": "data", "title": "Databases and storage", "blurb": "Where data lives, how to find it fast, and how to keep copies in step." }, { "id": "distributed", "title": "Distributed systems", "blurb": "Many machines acting as one: agreement, consistency and transactions across the network." }, { "id": "async", "title": "Asynchronous and real-time", "blurb": "Doing slow work later, telling many parts at once, and pushing updates live." }, { "id": "apparch", "title": "Application architecture", "blurb": "How to split an application into parts, and how those parts find each other." }, { "id": "reliable", "title": "Reliability and security", "blurb": "Surviving overload, retries and broken parts, seeing what is wrong, and keeping intruders out." }, { "id": "cloud", "title": "Cloud infrastructure", "blurb": "Zones, regions, deployments and the bill: running the design for real." }];
+
+// src/js/gen/design.SD_CONCEPT_CATALOG.js
+var SD_CONCEPT_CATALOG = [{ "id": "request-lifecycle", "title": "The life of a request", "stage": "foundations", "focus": "DNS, connection, server, database and back, timed", "free": true }, { "id": "client-server", "title": "Clients, servers and tiers", "stage": "foundations", "focus": "Who asks, who answers: web, application and database servers", "needs": ["request-lifecycle"] }, { "id": "inside-a-server", "title": "Inside a server: CPU, memory, disk, threads", "stage": "foundations", "focus": "Cores, RAM, disk, processes and threads, and how one machine serves many requests at once", "needs": ["client-server"] }, { "id": "networking", "title": "Networks: IP addresses, ports and packets", "stage": "foundations", "focus": "How data finds a machine and a program: addresses, ports, sockets, packets", "needs": ["client-server"] }, { "id": "transport", "title": "TCP, UDP, QUIC and TLS", "stage": "foundations", "focus": "Reliable or fast, encrypted or not: what each handshake costs", "needs": ["networking"] }, { "id": "dns", "title": "DNS", "stage": "foundations", "focus": "Turning a name into an address, and caching it", "free": true, "needs": ["request-lifecycle"] }, { "id": "http-apis", "title": "HTTP and APIs", "stage": "lifecycle", "focus": "Methods, status codes, REST and what a good API looks like", "free": true, "needs": ["request-lifecycle"] }, { "id": "http-versions", "title": "HTTP/1.1, HTTP/2 and HTTP/3", "stage": "lifecycle", "focus": "Many files over one connection, and why a lost packet matters", "needs": ["http-apis", "transport"] }, { "id": "proxies", "title": "Forward and reverse proxies", "stage": "lifecycle", "focus": "The middlemen: who they act for, and what they take off your servers", "needs": ["client-server", "http-apis"] }, { "id": "api-styles", "title": "REST, GraphQL and gRPC", "stage": "lifecycle", "focus": "Three ways to shape an API, measured on the same screen", "needs": ["http-apis"] }, { "id": "sync-async", "title": "Synchronous and asynchronous calls", "stage": "lifecycle", "focus": "Wait for the answer, or hand the work off: speed, coupling and failure", "needs": ["http-apis"] }, { "id": "latency", "title": "Latency and estimates", "stage": "capacity", "focus": "Numbers every engineer should know, and quick maths", "free": true, "needs": ["request-lifecycle"], "deeper": ["sql/query-performance"] }, { "id": "capacity", "title": "Throughput, concurrency and saturation", "stage": "capacity", "focus": "Little's law, utilisation and why queues explode near 100%", "needs": ["latency", "inside-a-server"] }, { "id": "connection-pooling", "title": "Connection pooling", "stage": "capacity", "focus": "Reusing database connections, sizing pools, and the 100-connection wall", "needs": ["capacity"], "deeper": ["sql/connection-pooling"] }, { "id": "scaling", "title": "Vertical and horizontal scaling", "stage": "scale", "focus": "Bigger machine or more machines, and why stateless wins", "needs": ["latency"] }, { "id": "load-balancing", "title": "Load balancing", "stage": "scale", "focus": "Spreading requests, health checks, layer 4 and 7, draining", "needs": ["scaling"] }, { "id": "caching", "title": "Caching", "stage": "scale", "focus": "Cache-aside, TTL, eviction and stale data", "needs": ["scaling"], "deeper": ["nosql/key-value-db"] }, { "id": "cdn", "title": "CDN", "stage": "scale", "focus": "Serving files from a server near the user", "needs": ["caching", "dns"] }, { "id": "rate-limiting", "title": "Rate limiting", "stage": "scale", "focus": "Token buckets and protecting the system from floods", "needs": ["load-balancing", "http-apis"] }, { "id": "databases", "title": "SQL and NoSQL", "stage": "data", "focus": "Tables, documents and key-value: how to choose", "needs": ["http-apis"], "deeper": ["nosql/sql-vs-nosql", "nosql/access-patterns", "sql/what-is-a-database"] }, { "id": "indexing", "title": "Database indexes", "stage": "data", "focus": "Why one lookup in a billion rows is still fast", "needs": ["databases"], "deeper": ["sql/btree-indexes", "sql/composite-indexes", "sql/execution-plans"] }, { "id": "replication", "title": "Replication", "stage": "data", "focus": "Leader and followers, read replicas, lag, failover", "needs": ["databases"], "deeper": ["sql/replication", "sql/read-replicas", "sql/failover"] }, { "id": "sharding", "title": "Sharding", "stage": "data", "focus": "Splitting data across machines, and hot keys", "needs": ["replication"], "deeper": ["sql/partitioning", "sql/sharding"] }, { "id": "consistent-hashing", "title": "Consistent hashing", "stage": "data", "focus": "Adding a server without moving every key", "needs": ["sharding"], "deeper": ["nosql/wide-column-db"] }, { "id": "resharding", "title": "Resharding and data migration", "stage": "data", "focus": "Adding shards without moving everything or stopping writes", "needs": ["consistent-hashing"], "deeper": ["sql/sharding", "sql/migrations"] }, { "id": "transactions", "title": "Transactions and locks", "stage": "data", "focus": "ACID, double booking and how to prevent it", "needs": ["databases"], "deeper": ["sql/acid", "sql/isolation-levels", "sql/optimistic-locking", "sql/pessimistic-locking", "sql/mvcc"] }, { "id": "object-storage", "title": "Object storage", "stage": "data", "focus": "Big files, presigned URLs, upload straight to storage", "needs": ["databases", "cdn"] }, { "id": "search", "title": "Search and inverted indexes", "stage": "data", "focus": "How full-text search finds words fast", "needs": ["indexing"] }, { "id": "geospatial", "title": "Geospatial indexes", "stage": "data", "focus": "Finding what is nearby with geohash cells", "needs": ["indexing"] }, { "id": "bloom-filters", "title": "Bloom filters", "stage": "data", "focus": "Answering 'seen it before?' in a few bits per item", "needs": ["caching"] }, { "id": "unique-ids", "title": "Unique ID generation", "stage": "data", "focus": "Auto-increment, UUIDs and time-ordered IDs", "needs": ["databases", "sharding"], "deeper": ["sql/primary-keys"] }, { "id": "cap", "title": "Consistency and CAP", "stage": "distributed", "focus": "What to do when the network splits", "needs": ["replication"], "deeper": ["nosql/cap", "nosql/pacelc", "nosql/consistency", "nosql/quorum"] }, { "id": "consistency-models", "title": "Consistency models", "stage": "distributed", "focus": "Strong, eventual, read-your-writes and monotonic reads", "needs": ["replication", "cap"], "deeper": ["nosql/consistency", "nosql/pacelc", "nosql/quorum"] }, { "id": "raft", "title": "Consensus and leader election (Raft)", "stage": "distributed", "focus": "Majorities, terms, elections and why split brain cannot commit", "needs": ["cap", "replication"] }, { "id": "distributed-locks", "title": "Distributed locks and leader election", "stage": "distributed", "focus": "One writer at a time: leases, fencing tokens, leaders", "needs": ["cap", "transactions"] }, { "id": "service-discovery", "title": "Service discovery", "stage": "distributed", "focus": "Registries, heartbeats, DNS and finding healthy instances", "needs": ["load-balancing", "dns", "raft"] }, { "id": "distributed-transactions", "title": "Distributed transactions and two-phase commit", "stage": "distributed", "focus": "All or nothing across databases, and why 2PC blocks", "needs": ["transactions", "raft"], "deeper": ["sql/transactions", "sql/acid"] }, { "id": "saga", "title": "Sagas and compensation", "stage": "distributed", "focus": "Local transactions, undo steps, orchestration and choreography", "needs": ["distributed-transactions"] }, { "id": "queues", "title": "Message queues", "stage": "async", "focus": "Do slow work later, absorb spikes, retry safely", "needs": ["http-apis", "scaling"] }, { "id": "backpressure", "title": "Backpressure and load shedding", "stage": "async", "focus": "Saying no early: bounded queues, 429s, priorities and slowing producers", "needs": ["queues", "rate-limiting"] }, { "id": "pubsub", "title": "Pub/sub and event streams", "stage": "async", "focus": "One event, many listeners, replayable logs", "needs": ["queues"] }, { "id": "outbox-cdc", "title": "Transactional outbox and change data capture", "stage": "async", "focus": "Publishing events exactly when data changes: polling relays and CDC", "needs": ["pubsub", "transactions"], "deeper": ["sql/write-ahead-logging", "sql/replication"] }, { "id": "delivery-guarantees", "title": "Delivery guarantees, duplicates and ordering", "stage": "async", "focus": "At most once, at least once, effectively once, and out-of-order events", "needs": ["outbox-cdc", "pubsub"] }, { "id": "job-scheduling", "title": "Distributed job scheduling", "stage": "async", "focus": "Running scheduled work once, on time, across many machines", "needs": ["queues", "distributed-locks"] }, { "id": "stream-processing", "title": "Stream processing", "stage": "async", "focus": "Counting events in time windows as they arrive", "needs": ["pubsub"] }, { "id": "realtime", "title": "Real-time updates", "stage": "async", "focus": "Polling, long polling, server-sent events, WebSockets", "needs": ["load-balancing", "pubsub"] }, { "id": "request-journeys", "title": "Five request journeys", "stage": "async", "focus": "Read, write with an outbox, async, real-time and failed, both ways", "needs": ["caching", "queues", "realtime"] }, { "id": "microservices", "title": "Microservices and API gateways", "stage": "apparch", "focus": "Splitting a system into services, and the front door", "needs": ["load-balancing", "queues"] }, { "id": "cqrs", "title": "CQRS: separate reads from writes", "stage": "apparch", "focus": "Read models shaped for queries, kept up to date from writes", "needs": ["outbox-cdc", "caching"], "deeper": ["sql/denormalization", "sql/normalization"] }, { "id": "event-sourcing", "title": "Event sourcing", "stage": "apparch", "focus": "Storing every change as an event, and rebuilding state from history", "needs": ["cqrs", "stream-processing"], "deeper": ["sql/optimistic-locking"] }, { "id": "multi-tenancy", "title": "Multi-tenant architecture", "stage": "apparch", "focus": "Serving many customer companies from one system: pooled, siloed or both", "needs": ["sharding", "rate-limiting", "microservices"], "deeper": ["sql/schemas"] }, { "id": "idempotency", "title": "Retries and idempotency", "stage": "reliable", "focus": "Making a retried request safe to run twice", "needs": ["queues", "http-apis"] }, { "id": "fault-tolerance", "title": "Failover and circuit breakers", "stage": "reliable", "focus": "Timeouts, fallbacks and failing gracefully", "needs": ["load-balancing", "latency"] }, { "id": "disaster-recovery", "title": "Disaster recovery: backups, RPO and RTO", "stage": "reliable", "focus": "How much data you can lose, how long you can be down, and proving it", "needs": ["replication", "fault-tolerance"], "deeper": ["sql/backup-recovery", "sql/failover"] }, { "id": "observability", "title": "Monitoring and alerts", "stage": "reliable", "focus": "Metrics, traces, logs and alerts that page for the right reasons", "needs": ["fault-tolerance"] }, { "id": "slos", "title": "SLIs, SLOs and error budgets", "stage": "reliable", "focus": "Deciding how reliable is reliable enough, and spending the rest", "needs": ["observability", "latency"] }, { "id": "auth-sessions", "title": "Authentication and sessions", "stage": "reliable", "focus": "Passwords, session cookies, JWTs and signing in with Google", "needs": ["http-apis", "load-balancing"] }, { "id": "authorization", "title": "Authorization, roles and service identities", "stage": "reliable", "focus": "Who may do what to which record: roles, ownership, policies and least-privilege services", "needs": ["auth-sessions"] }, { "id": "network-security", "title": "Network security, firewalls and WAF", "stage": "reliable", "focus": "Private subnets, security groups, a WAF at the edge, and defence in depth", "needs": ["networking", "proxies", "rate-limiting"] }, { "id": "regions-zones", "title": "Availability zones and regions", "stage": "cloud", "focus": "Where servers physically run, and surviving the loss of a building", "needs": ["load-balancing", "replication", "fault-tolerance"], "deeper": ["sql/failover"] }, { "id": "multi-region", "title": "Multi-region: active-passive and active-active", "stage": "cloud", "focus": "Serving users worldwide and surviving the loss of a whole region", "needs": ["regions-zones", "consistency-models", "disaster-recovery"], "deeper": ["nosql/consistency"] }, { "id": "containers", "title": "Containers and Docker", "stage": "cloud", "focus": "Packaging an app with everything it needs, and packing many onto a machine", "needs": ["inside-a-server"] }, { "id": "kubernetes", "title": "Kubernetes fundamentals", "stage": "cloud", "focus": "Declaring what should run, and letting controllers keep it that way", "needs": ["containers", "service-discovery", "load-balancing"] }, { "id": "autoscaling", "title": "Autoscaling", "stage": "cloud", "focus": "Adding and removing servers as demand changes, and why it always lags", "needs": ["scaling", "capacity", "backpressure"] }, { "id": "serverless", "title": "Serverless functions", "stage": "cloud", "focus": "Paying per request, scaling to zero, and the price of cold starts", "needs": ["autoscaling", "connection-pooling", "queues"], "deeper": ["sql/connection-pooling"] }, { "id": "deployments", "title": "Rolling, blue-green and canary deployments", "stage": "cloud", "focus": "Shipping new versions without downtime, and limiting the damage of a bad one", "needs": ["load-balancing", "slos", "containers"], "deeper": ["sql/migrations"] }, { "id": "cost", "title": "Infrastructure cost optimisation", "stage": "cloud", "focus": "Where the cloud bill goes, and the changes that cut it", "needs": ["autoscaling", "cdn", "object-storage"] }];
+
+// src/js/gen/design.AI_PSTAGES.js
+var AI_PSTAGES = [{ "id": "serving", "title": "Serving models", "blurb": "GPU fleets, batching, routing and admission control for model APIs." }, { "id": "retrieval", "title": "Retrieval and RAG", "blurb": "Chunking, embeddings, vector stores, hybrid search and reranking behind answers grounded in your own data." }, { "id": "traffic", "title": "Traffic control and cost", "blurb": "Small fast models, cancelled work, reused prompts and many fine-tunes on shared GPUs." }, { "id": "safe", "title": "Safe and measurable AI", "blurb": "Agents that act, checks around models, release gates, and the platforms behind real-time ML." }];
+
+// src/js/gen/design.AI_CATALOG.js
+var AI_CATALOG = [{ "id": "inference-router", "stage": "serving", "title": "AI inference router", "level": "Hard", "focus": "GPU pools, batching, admission control, streaming" }, { "id": "rag-chat", "stage": "retrieval", "title": "Chat over company documents", "level": "Medium", "focus": "Ingestion, vector store, retrieval, context budget, citations", "free": true }, { "id": "semantic-search", "stage": "retrieval", "title": "Semantic product search", "level": "Medium", "focus": "Embeddings, hybrid search, reranking, freshness" }, { "id": "doc-indexing", "stage": "retrieval", "title": "Document indexing at billions scale", "level": "Hard", "focus": "Vector memory maths, sharding, incremental updates, re-embedding without downtime" }, { "id": "code-assistant", "stage": "traffic", "title": "Code completion assistant", "level": "Hard", "focus": "Tight latency, small models, cancelling stale requests, prefix caching" }, { "id": "finetuned-models", "stage": "traffic", "title": "Many fine-tuned models on shared GPUs", "level": "Hard", "focus": "LoRA adapters, multi-tenancy, fair scheduling" }, { "id": "support-agent", "stage": "safe", "title": "Customer support agent with tools", "level": "Hard", "focus": "Tool calls with side effects, idempotency, guardrails, step budgets, hand-off to people" }, { "id": "content-moderation", "stage": "safe", "title": "Content moderation pipeline", "level": "Medium", "focus": "Classifier thresholds, an LLM for the borderline, human review, appeals" }, { "id": "eval-platform", "stage": "safe", "title": "AI evaluation and release platform", "level": "Hard", "focus": "Versioned test sets, batch runs on GPUs, graders you can trust, per-category gates, canaries" }, { "id": "fraud-check", "stage": "safe", "title": "Real-time fraud check", "level": "Hard", "focus": "Millisecond budgets, live features, fail-open or fail-closed" }, { "id": "rec-feed", "stage": "safe", "title": "Recommendation feed", "level": "Hard", "focus": "Two-stage retrieval and ranking, embeddings, fresh features, cold start" }, { "id": "meeting-transcription", "stage": "safe", "title": "Meeting transcription and summaries", "level": "Medium", "focus": "Streaming speech to text, live captions, queued summaries, consent and retention" }];
+
+// src/js/gen/design.AI_STAGES.js
+var AI_STAGES = [{ "id": "path", "title": "The AI request path", "blurb": "What happens between an app's prompt and the streamed answer, and how tokens become load, latency and cost." }, { "id": "gpu", "title": "Serving models on GPUs", "blurb": "What fits in GPU memory, how batching turns one expensive chip into hundreds of answers, and how fleets grow." }, { "id": "traffic", "title": "Traffic control for models", "blurb": "Which model answers, who gets in when the fleet is full, what happens when it fails, and many fine-tunes on one fleet." }, { "id": "retrieval", "title": "Retrieval at scale (RAG)", "blurb": "Turning documents into vectors, finding the right pieces fast, and answering from them with sources." }, { "id": "cost", "title": "Faster and cheaper", "blurb": "Answer repeated questions without the model, reuse what every prompt shares, move work to quiet hours, and price a request." }, { "id": "safe", "title": "Safe, reliable and measurable", "blurb": "Checks around the model, agents that call real tools, release gates, watching quality in production, and the platform behind ML models." }];
+
+// src/js/gen/design.AI_CONCEPT_CATALOG.js
+var AI_CONCEPT_CATALOG = [{ "id": "ai-request-path", "stage": "path", "title": "Anatomy of a model call", "focus": "From an app's prompt to streamed tokens, hop by hop", "needs": ["request-lifecycle"], "inside": ["llm/next-token-prediction", "llm/autoregressive-generation"], "free": true }, { "id": "tokens-cost", "stage": "path", "title": "Tokens: the unit of load and cost", "focus": "Why prompt length, history and answer length set the bill", "needs": ["ai-request-path"], "inside": ["llm/tokenization", "llm/bpe"], "free": true }, { "id": "streaming-tokens", "stage": "path", "title": "Streaming answers", "focus": "Time to first token, time per token, and keeping a stream alive", "needs": ["tokens-cost"], "inside": ["llm/streaming"], "free": true }, { "id": "ai-capacity", "stage": "path", "title": "Estimating AI capacity", "focus": "From daily users to tokens a second, GPU servers and a monthly bill", "needs": ["tokens-cost"], "inside": ["llm/token-throughput", "llm/inference-latency"], "free": true }, { "id": "gpu-memory", "stage": "gpu", "title": "What fits on a GPU", "focus": "Weights plus KV cache: the memory sum behind every serving decision", "needs": ["ai-capacity"], "inside": ["llm/kv-cache"] }, { "id": "continuous-batching", "stage": "gpu", "title": "Batching on GPU servers", "focus": "Why one GPU serves hundreds of requests at once, and what it costs each one", "needs": ["gpu-memory"], "inside": ["llm/batching", "llm/prefill-decode"] }, { "id": "kv-paging", "stage": "gpu", "title": "Paged KV cache and prefix reuse", "focus": "Stop reserving memory nobody uses, and stop re-reading the same instructions", "needs": ["continuous-batching"], "inside": ["llm/kv-cache"] }, { "id": "model-parallelism", "stage": "gpu", "title": "Models bigger than one GPU", "focus": "Tensor parallelism, pipeline parallelism and more copies", "needs": ["gpu-memory"], "inside": ["llm/transformer-block"] }, { "id": "quantization", "stage": "gpu", "title": "Quantization: fewer bytes per number", "focus": "8-bit and 4-bit weights: when they save GPUs, and what to check first", "needs": ["gpu-memory"], "inside": ["llm/quantization"] }, { "id": "gpu-autoscaling", "stage": "gpu", "title": "GPU autoscaling and cold starts", "focus": "Why a new GPU server takes minutes, and how warm pools and scheduled scaling hide it", "needs": ["ai-capacity", "autoscaling"] }, { "id": "model-routing", "stage": "traffic", "title": "Model routing and cascades", "focus": "Send each request to the cheapest model that answers it well", "needs": ["ai-capacity", "load-balancing"], "inside": ["llm/model-evaluation", "llm/distillation"] }, { "id": "admission-control", "stage": "traffic", "title": "Admission control and priority tiers", "focus": "Token budgets, tiers and shedding when demand is bigger than the GPUs", "needs": ["gpu-autoscaling", "rate-limiting", "backpressure"], "inside": ["llm/token-throughput"] }, { "id": "ai-fallbacks", "stage": "traffic", "title": "Fallbacks and failover", "focus": "Timeouts on the first token, retries, a second model or provider", "needs": ["model-routing", "fault-tolerance"], "inside": ["llm/inference-latency"] }, { "id": "lora-adapters", "stage": "traffic", "title": "Many fine-tuned models on shared GPUs", "focus": "LoRA adapters: one base model, a small adapter per customer", "needs": ["gpu-memory", "multi-tenancy"], "inside": ["llm/lora", "llm/supervised-fine-tuning"] }, { "id": "chunking-embeddings", "stage": "retrieval", "title": "Chunking and the embedding pipeline", "focus": "Cut documents into pieces, turn each into a vector, and keep up with changes", "needs": ["ai-capacity", "queues"], "inside": ["llm/embeddings", "llm/context-window"] }, { "id": "vector-stores", "stage": "retrieval", "title": "Vector stores at scale", "focus": "Approximate search, memory per vector, shards and copies", "needs": ["chunking-embeddings", "sharding", "replication"], "inside": ["llm/semantic-similarity"] }, { "id": "rag-path", "stage": "retrieval", "title": "The RAG request path", "focus": "Embed, search, filter, rerank, build the prompt, generate: and the context budget", "needs": ["vector-stores", "kv-paging"], "inside": ["llm/context-processing"] }, { "id": "hybrid-search", "stage": "retrieval", "title": "Hybrid search and reranking", "focus": "Keyword and vector search together, merged by rank, then reranked", "needs": ["vector-stores", "search"], "inside": ["llm/semantic-similarity"] }, { "id": "index-freshness", "stage": "retrieval", "title": "Keeping the index fresh", "focus": "Streaming updates, deletes, and re-embedding everything when the model changes", "needs": ["chunking-embeddings", "outbox-cdc"] }, { "id": "semantic-caching", "stage": "cost", "title": "Semantic caching", "focus": "Reuse answers to questions that mean the same thing, and only those", "needs": ["vector-stores", "caching"], "inside": ["llm/semantic-similarity", "llm/embeddings"] }, { "id": "prefix-reuse", "stage": "cost", "title": "Prompt prefix reuse", "focus": "Read the shared start of every prompt once", "needs": ["kv-paging", "rag-path"], "inside": ["llm/kv-cache", "llm/prefill-decode"] }, { "id": "batch-inference", "stage": "cost", "title": "Batch versus online inference", "focus": "Full batches in quiet hours for work nobody is waiting for", "needs": ["continuous-batching", "job-scheduling"], "inside": ["llm/batching"] }, { "id": "ai-cost", "stage": "cost", "title": "Cost per request", "focus": "Self-hosted GPUs or a per-token API, and where the lines cross", "needs": ["tokens-cost", "cost"], "inside": ["llm/token-throughput"] }, { "id": "guardrails", "stage": "safe", "title": "Guardrails", "focus": "Check what goes into the model and what comes out, and decide how to fail", "needs": ["ai-request-path", "fault-tolerance"], "inside": ["llm/guardrails", "llm/prompt-injection", "ml/decision-threshold"] }, { "id": "ai-agents", "stage": "safe", "title": "Agents and tool calls", "focus": "A model that acts: timeouts, retries, idempotency keys and step budgets", "needs": ["guardrails", "idempotency", "ai-fallbacks"], "inside": ["llm/function-calling", "llm/agents", "llm/human-in-the-loop"] }, { "id": "ai-evals", "stage": "safe", "title": "Evaluation pipelines and release gates", "focus": "Prove a new model or prompt is not worse before customers see it", "needs": ["model-routing", "deployments"], "inside": ["llm/eval-frameworks", "llm/model-evaluation"] }, { "id": "ai-observability", "stage": "safe", "title": "AI observability", "focus": "Counters for every request, sampled traces for quality, and what to keep", "needs": ["observability", "slos", "tokens-cost"], "inside": ["llm/observability", "llm/token-throughput"] }, { "id": "ml-platforms", "stage": "safe", "title": "ML platforms: features, serving and rollout", "focus": "Fresh features in milliseconds, shadow rollouts, and catching a broken model before labels arrive", "needs": ["stream-processing", "caching", "ai-evals"], "inside": ["ml/feature-engineering", "ml/data-leakage", "ml/anomaly-detection"] }];
+
+// src/js/12-parts.js
+var SD_KIND = { dns: "DNS server", client: "client", lb: "load balancer", gateway: "API gateway", service: "service", cache: "cache", db: "database", queue: "queue", store: "object storage", cdn: "CDN", worker: "worker", search: "search index", ext: "external", stream: "stream" };
+var SD_RIG = { client: "client", dns: "dns", lb: "lb", gateway: "gateway", service: "app", worker: "worker", cache: "cache", db: "sql", queue: "queue", stream: "kafka", store: "blob", cdn: "cdn", search: "search", ext: "ext" };
+var PL_CAP = { client: 1e9, ext: 1e9, cdn: 1e6, lb: 5e4, gateway: 2e4, service: 3e3, worker: 1e3, cache: 8e4, db: 4e3, queue: 2e4, stream: 5e4, store: 5e3, search: 3e3, dns: 5e4 };
+var PL_MS = { client: 0, ext: 60, cdn: 1, lb: 1, gateway: 1, service: 2, worker: 5, cache: 1, db: 5, queue: 3, stream: 3, store: 30, search: 20, dns: 2 };
+var PL_COST = { client: 0, ext: 0, cdn: 400, lb: 200, gateway: 150, service: 120, worker: 120, cache: 300, db: 900, queue: 150, stream: 400, store: 100, search: 600, dns: 100 };
+
+// src/js/12y-sd-build-cta.js
+import { LR_META } from "lr-shell";
+import { esc, store } from "lr-shell";
+import { chOpen } from "lr-shell";
+function chSaved(id) {
+  try {
+    return JSON.parse(store.get("lr.build.ch." + id + ".p") || "null") || {};
+  } catch (e) {
+    return {};
+  }
+}
+function chLessonCta(kind, id) {
+  const c = LR_META.chl[kind + ":" + id];
+  if (!c) return "";
+  const C = { id: c[0], title: c[1] }, p = chSaved(C.id);
+  return `<div class="ch-cta"><div><b>${p.solved ? "You built this one" : "Now build it yourself"}</b><span>${esc(C.title)}: ${kind === "problem" ? "the same system" : "a system that needs this idea"}, from an empty canvas, with real numbers. Your design is run under traffic and failures; the answer stays hidden unless you ask for it.</span></div><button type="button" class="btn-ink" data-chgo="${C.id}">${p.solved ? "Open it again" : "Now build it yourself"} <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;
+}
+function chCtaBind(root) {
+  (root || document).querySelectorAll("[data-chgo]").forEach((b) => b.onclick = () => chOpen(b.dataset.chgo));
+}
+
+// src/js/12a-arch.js
+import { $ as $8, RM as RM4, esc as esc8 } from "lr-shell";
+import { lrSteps as lrSteps3 } from "lr-shell";
+
+// src/js/12-design.js
+import { LR_META as LR_META2 } from "lr-shell";
+import { $ as $7, RM as RM3, esc as esc7, lrEmit, lrMark, store as store7 } from "lr-shell";
+import { lrSteps as lrSteps2 } from "lr-shell";
+import { lrHas, lrMaybe, lrMod, lrWith } from "lr-shell";
+import { mode as mode3, setMode as setMode3 } from "lr-shell";
+import { drStart, labStart, lmOpen, mlOpen, nqOpen, sqOpen } from "lr-shell";
+
+// src/js/12b-focus.js
+import { $, esc as esc2, lrOn, store as store2 } from "lr-shell";
+import { mode } from "lr-shell";
+var sdUI = { panel: store2.get("lr.sd.panel") !== "0", focus: store2.get("lr.sd.focus") === "1", drawer: false, drCat: null, q: "" };
+function sdDrawerHtml(ri, ready, isC) {
+  return `<div class="sd-scrim" id="sd-scrim" hidden></div>
+  <aside class="sd-drawer" id="sd-drawer" aria-label="Switch topic" hidden>
+    <div class="sd-dr-top"><b>Switch topic</b><button type="button" class="ghost ws-btn" id="sd-dr-x" aria-label="Close the topic list">Close</button></div>
+    <div class="seg-tabs sd-dr-cats" role="tablist" aria-label="Topic type"><button role="tab" data-drcat="concepts">Concepts</button><button role="tab" data-drcat="problems">Design problems</button></div>
+    <input type="search" class="sd-dr-q" id="sd-dr-q" placeholder="Find a topic" aria-label="Find a topic" autocomplete="off">
+    <nav class="sd-dr-list" id="sd-dr-list" aria-label="Topics"></nav>
+    <div class="sd-dr-foot lr-pn">
+      <button type="button" class="lr-pn-b" id="sd-prev" ${ri > 0 ? "" : "disabled"} title="${ri > 0 ? esc2(ready[ri - 1].title) : ""}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Previous ${isC ? "concept" : "problem"}</span></button>
+      <button type="button" class="lr-pn-b" id="sd-next" ${ri < ready.length - 1 ? "" : "disabled"} title="${ri < ready.length - 1 ? esc2(ready[ri + 1].title) : ""}"><span>Next ${isC ? "concept" : "problem"}</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+  </aside>`;
+}
+function sdDrawerList() {
+  const cat = sdUI.drCat || sd.cat, q = sdUI.q.trim().toLowerCase(), C = cat === "concepts";
+  const D = sdD(), cats = C ? D.cc : D.pc, store_ = C ? SD_CONCEPTS : SD_PROBLEMS;
+  const groups = (C ? D.st : D.ps).map((s) => [s.title, cats.filter((c) => c.stage === s.id)]);
+  const match = (c) => !q || (c.title + " " + (c.focus || "")).toLowerCase().includes(q);
+  const h = groups.map(([t, cs]) => {
+    cs = cs.filter(match);
+    if (!cs.length) return "";
+    return `<h3>${esc2(t)}</h3><ul>` + cs.map((c) => {
+      const on = c.id === sd.id, ok = !!store_[c.id];
+      return `<li><button type="button" class="sd-dr-item${on ? " on" : ""}" data-drgo="${c.id}" ${ok ? "" : "disabled"} ${on ? 'aria-current="page"' : ""}><span class="sd-i">${cats.indexOf(c) + 1}</span><span class="sd-dr-t">${esc2(c.title)}</span>${on ? '<span class="sd-dr-here">here</span>' : ok ? "" : '<span class="sd-dr-here">soon</span>'}</button></li>`;
+    }).join("") + `</ul>`;
+  }).join("");
+  const box = $("#sd-dr-list");
+  if (!box) return;
+  box.innerHTML = h || `<p class="sd-dr-none">No topic matches “${esc2(sdUI.q)}”.</p>`;
+  document.querySelectorAll("#sd-drawer [data-drcat]").forEach((b) => b.setAttribute("aria-selected", b.dataset.drcat === cat));
+  box.querySelectorAll("[data-drgo]:not([disabled])").forEach((b) => b.onclick = () => sdOpen(b.dataset.drgo, 0, cat));
+}
+function sdTopics(open) {
+  const d = $("#sd-drawer"), s = $("#sd-scrim"), b = $("#sd-topics");
+  sdUI.drawer = !!open && !!d;
+  if (!d) return;
+  d.hidden = !sdUI.drawer;
+  s.hidden = !sdUI.drawer;
+  b.setAttribute("aria-expanded", sdUI.drawer);
+  if (sdUI.drawer) {
+    const sub = $(".sd-sub");
+    d.style.top = s.style.top = (sub ? Math.max(0, sub.getBoundingClientRect().bottom) : 0) + "px";
+    sdUI.drCat = sd.cat;
+    sdUI.q = "";
+    $("#sd-dr-q").value = "";
+    sdDrawerList();
+    const on = d.querySelector(".sd-dr-item.on");
+    if (on) on.scrollIntoView({ block: "center" });
+    $("#sd-dr-q").focus({ preventScroll: true });
+  } else if (document.activeElement && d.contains(document.activeElement)) b.focus();
+}
+function sdApplyUI() {
+  const root = $("#sd"), inProb = mode === "design" && sd.view === "prob";
+  $("#app").classList.toggle("sd-focus", inProb && sdUI.focus);
+  if (!root) return;
+  root.classList.toggle("sd-nopanel", inProb && !sdUI.panel);
+  const p = $("#sd-panel-t"), f = $("#sd-focus-t");
+  if (p) p.setAttribute("aria-pressed", sdUI.panel);
+  if (f) {
+    f.setAttribute("aria-pressed", sdUI.focus);
+    f.querySelector("span").textContent = sdUI.focus ? "Exit focus" : "Focus";
+  }
+}
+function sdSetPanel(on) {
+  sdUI.panel = !!on;
+  store2.set("lr.sd.panel", on ? "1" : "0");
+  sdApplyUI();
+  sdRefit();
+}
+function sdSetFocus(on) {
+  on = !!on;
+  if (on === sdUI.focus) return;
+  sdUI.focus = on;
+  store2.set("lr.sd.focus", on ? "1" : "0");
+  if (on) {
+    sdUI.panelBefore = sdUI.panel;
+    sdUI.panel = false;
+  } else if (sdUI.panelBefore !== void 0) sdUI.panel = sdUI.panelBefore;
+  store2.set("lr.sd.panel", sdUI.panel ? "1" : "0");
+  sdApplyUI();
+  sdRefit();
+}
+function sdRefit() {
+  requestAnimationFrame(() => {
+    if (ar.on && $("#ar-canvas")) arDraw(ar.k ? arSeq(sdProb())[ar.k - 1] : null, false);
+    else if (!sd.pending && $("#sd-canvas") && sd.mode !== "op" && !(sd.mode === "play" && (sdProb().play || sdProb().lab))) sdGo(sd.k, false);
+  });
+}
+function sdWireFocus() {
+  $("#sd-topics").onclick = () => sdTopics(!sdUI.drawer);
+  $("#sd-dr-x").onclick = () => sdTopics(false);
+  $("#sd-scrim").onclick = () => sdTopics(false);
+  $("#sd-dr-q").oninput = (e) => {
+    sdUI.q = e.target.value;
+    sdDrawerList();
+  };
+  $("#sd-dr-q").onkeydown = (e) => {
+    if (e.key === "Enter") {
+      const b = $("#sd-dr-list [data-drgo]:not([disabled])");
+      if (b) b.click();
+    }
+  };
+  document.querySelectorAll("#sd-drawer [data-drcat]").forEach((b) => b.onclick = () => {
+    sdUI.drCat = b.dataset.drcat;
+    sdDrawerList();
+  });
+  $("#sd-panel-t").onclick = () => sdSetPanel(!sdUI.panel);
+  $("#sd-focus-t").onclick = () => sdSetFocus(!sdUI.focus);
+  sdUI.drawer = false;
+  sdApplyUI();
+}
+document.addEventListener("keydown", (e) => {
+  if (mode !== "design" || sd.view !== "prob" || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "Escape") {
+    if (sdUI.drawer) {
+      e.preventDefault();
+      sdTopics(false);
+    } else if (sdUI.focus && !document.querySelector("#ws-keysbox")) {
+      sdSetFocus(false);
+    }
+    return;
+  }
+  if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
+  const k = e.key.toLowerCase();
+  if (k === "t") {
+    e.preventDefault();
+    sdTopics(!sdUI.drawer);
+  } else if (k === "w" && !sdUI.drawer) {
+    e.preventDefault();
+    sdSetPanel(!sdUI.panel);
+  } else if (k === "f" && !sdUI.drawer) {
+    e.preventDefault();
+    sdSetFocus(!sdUI.focus);
+  }
+});
+lrOn("render:design", () => sdApplyUI());
+lrOn("mode", () => sdApplyUI());
+
+// src/js/12c-journey.js
+import { $ as $2, RM, esc as esc3, store as store3 } from "lr-shell";
+var SD_JOURNEY = [
+  ["problem", "Problem", "Understand the problem"],
+  ["goals", "Must do", "What the system must do"],
+  ["load", "Workload", "Estimate the workload"],
+  ["first", "First design", "Build the first design"],
+  ["flow", "Watch", "Watch requests flow"],
+  ["push", "Push", "Push the traffic"],
+  ["improve", "Improve", "Improve the design"],
+  ["fail", "Break it", "Break it and recover"],
+  ["weigh", "Weigh it", "Weigh speed, reliability and cost"],
+  ["defend", "Defend", "Build and defend the final design"]
+];
+var sdJKey = (id) => "lr.sd.defend." + id;
+function sdJDefended(id) {
+  try {
+    return JSON.parse(store3.get(sdJKey(id)) || "{}");
+  } catch (e) {
+    return {};
+  }
+}
+function sdJGoals(P, pick) {
+  const G = ((P.play || {}).goal || []).map((g, i) => ({ g, i })).filter(({ g }) => pick(g));
+  if (!G.length) return "";
+  return `<ol class="sd-jgoals">${G.map(({ g }) => `<li>${sdFmt(g.text)}${g.win ? `<span class="sd-mini">${sdFmt(g.win)}</span>` : ""}</li>`).join("")}</ol><button type="button" class="btn sd-jrun" data-jrun="1">Open Run it yourself</button>`;
+}
+function sdJFailSims(P) {
+  return P.sim.map((s, j) => ({ s, j })).filter(({ s }) => (s.down || []).length || (s.cut || []).length || s.step.some((st) => (st.down || []).length || (st.cut || []).length));
+}
+function sdJourney(P, W, key) {
+  const A = P.arch || {}, R = W.req || {};
+  let h = "";
+  if (key === "problem") {
+    h += `<p class="sd-lead">${sdFmt(P.summary)}</p>`;
+    if (P.analogy) h += `<div class="sd-analogy"><b>In everyday terms</b><p>${sdFmt(P.analogy)}</p></div>`;
+    if (R.intro) h += `<h3 class="desc-h">Where the difficulty is</h3><p>${sdFmt(R.intro)}</p>`;
+    if (R.questions) h += `<h3 class="desc-h">Questions to settle before building</h3><p class="sd-mini">An engineer asks these before drawing anything. Guess the answer, then open each one to see what we assume.</p><div class="sd-qs">` + R.questions.map((x) => `<details><summary><span class="sd-who">Ask</span>${sdFmt(x.q)}</summary><p><span class="sd-who them">We assume</span>${sdFmt(x.a)}</p></details>`).join("") + `</div>`;
+  } else if (key === "goals") {
+    h += `<p class="sd-lead">Write down what the system must do, then put a number on every quality it needs. Each later decision should point back to one of these lines.</p>`;
+    h += `<h3 class="desc-h">What people can do with it</h3>${sdList(R.functional)}`;
+    h += `<h3 class="desc-h">The qualities it needs, with numbers</h3><p class="sd-mini">Each target forces something in the design. The right column says what.</p>` + (R.nfr ? `<div class="sd-tbl-wrap"><table class="sd-tbl sd-nfr"><thead><tr><th>Quality</th><th>Target</th><th>What it forces in the design</th></tr></thead><tbody>${R.nfr.map((r) => `<tr><th scope="row">${esc3(r.need)}</th><td class="sd-num">${sdFmt(r.target)}</td><td>${sdFmt(r.drives)}</td></tr>`).join("")}</tbody></table></div>` : sdList(R.nonfunctional));
+    if (R.out) h += `<h3 class="desc-h">Left out on purpose</h3><p class="sd-mini">Naming what you are not building keeps the design focused.</p>${sdList(R.out, "muted")}`;
+  } else if (key === "load") {
+    h += `<p class="sd-lead">Turn the requirements into numbers: requests a second, bytes stored, servers needed. The numbers decide which parts the design needs, and which it does not.</p>`;
+    if (R.capacity) h += `<div class="sd-calcs">` + R.capacity.map((c, i) => `<details class="sd-calc"><summary><span class="sd-n">${i + 1}</span>${sdFmt(c.q)}</summary><pre class="sd-code">${esc3(c.calc)}</pre><p class="sd-calc-r"><b>So:</b> ${sdFmt(c.result)}</p></details>`).join("") + `</div><p class="sd-mini">Work each one out on paper first, then open it to check.</p>`;
+    if (R.numbers) h += `<h3 class="desc-h">What the numbers tell us</h3>${sdList(R.numbers, "nums")}`;
+  } else if (key === "first") {
+    h += `<p class="sd-lead">Start with the nouns of the system and the calls people make, then add one part per requirement. Press Watch it on any step to see that part of the design carry a real request.</p>`;
+    h += `<h3 class="desc-h">The data it keeps</h3><div class="sd-ents">` + W.entities.map((e) => `<div class="sd-ent"><b>${esc3(e.name)}</b>${e.why ? `<p>${sdFmt(e.why)}</p>` : ""}<div class="sd-tbl-wrap"><table class="sd-tbl sd-fields"><tbody>${(e.field || []).map((f) => `<tr><td><code>${esc3(f.name)}</code></td><td class="sd-type">${esc3(f.type)}</td><td>${sdFmt(f.note || "")}</td></tr>`).join("")}</tbody></table></div></div>`).join("") + `</div>`;
+    if (W.store) h += `<h3 class="desc-h">Where the data lives</h3><div class="sd-store"><p><b>${sdFmt(W.store.pick)}</b></p><p>${sdFmt(W.store.why)}</p>${W.store.code ? `<pre class="sd-code">${esc3(W.store.code)}</pre>` : ""}</div>`;
+    h += `<h3 class="desc-h">The calls it answers</h3>` + W.api.map((a) => `<div class="sd-api"><div class="sd-ep"><span class="sd-verb v-${a.method.toLowerCase()}">${esc3(a.method)}</span><code>${esc3(a.path)}</code></div>${a.note ? `<p>${sdFmt(a.note)}</p>` : ""}${a.auth ? `<div class="sd-ret"><b>Who can call it:</b> ${sdFmt(a.auth)}</div>` : ""}${a.body ? `${a.response ? '<div class="sd-io">Request</div>' : ""}<pre class="sd-code">${esc3(a.body)}</pre>` : ""}${a.returns ? `<div class="sd-ret">Returns <code>${esc3(a.returns)}</code></div>` : ""}${a.response ? `<pre class="sd-code sd-resp">${esc3(a.response)}</pre>` : ""}${a.errors ? `<div class="sd-io">Errors</div><table class="sd-tbl sd-errs"><tbody>${a.errors.map((x) => `<tr><td><code>${esc3(x.code)}</code></td><td>${sdFmt(x.when)}</td></tr>`).join("")}</tbody></table>` : ""}</div>`).join("");
+    h += `<h3 class="desc-h">Build it one requirement at a time</h3>` + W.hld.map((s, i) => `<div class="sd-hld"><div class="sd-hld-h"><span class="sd-n">${i + 1}</span><h3>${esc3(s.title)}</h3></div>${(s.text || []).map((p) => `<p>${sdFmt(p)}</p>`).join("")}${s.sim ? sdWatch(s.sim) : ""}</div>`).join("");
+  } else if (key === "flow") {
+    h += `<p class="sd-lead">Now send real requests through the design, one hop at a time. Each scenario is a different path; guess what happens before each step, then watch the parts light up.</p><ol class="sd-jsims">` + P.sim.map((s, j2) => `<li><div><b>${esc3(s.title)}</b><p>${sdFmt(s.intro || "")}</p><span class="sd-mini">${s.step.length} steps${s.step.some((st) => st.ask) ? ` · ${s.step.filter((st) => st.ask).length} guesses` : ""}</span></div><button type="button" class="sd-watch" data-watch="${j2}">Watch it</button></li>`).join("") + `</ol>`;
+    h += `<p class="sd-mini">When you have seen every path, open <button type="button" class="link-btn inline" data-jarch="1">the whole architecture</button> to replay them together.</p>`;
+  } else if (key === "push") {
+    h += `<p class="sd-lead">A design that works for one request can still fall over at peak. Drag the traffic up in the live model, find the part that turns red first, and fix it.</p>`;
+    if ((P.play || {}).intro) h += `<p>${sdFmt(P.play.intro)}</p>`;
+    h += `<h3 class="desc-h">Goals to reach in the live model</h3>` + (sdJGoals(P, (g) => ("rps" in g || "overload" in g || "p95" in g) && !g.killed && !("cost" in g)) || '<p class="sd-mini">Open Run it yourself and push the traffic slider.</p>');
+    const B = (A.risk || []).filter((r) => r.kind === "bottleneck");
+    if (B.length) h += `<h3 class="desc-h">Where it strains first</h3><div class="sd-jrisks">${B.map((r) => `<div class="sd-jrisk"><b>${esc3(sdLabel(r.node))}</b><p>${sdFmt(r.what)}</p></div>`).join("")}</div><p class="sd-mini">Try to find each one in the live model before you read the fix in the next step.</p>`;
+  } else if (key === "improve") {
+    h += `<p class="sd-lead">Each hard question has more than one answer. Pick the one you would build before you read how each is graded, and watch the scenario that shows it.</p>`;
+    h += sdChoose(W.deep);
+    const B = (A.risk || []).filter((r) => r.kind === "bottleneck");
+    if (B.length) h += `<h3 class="desc-h">How the strain points were fixed</h3><div class="sd-jrisks">${B.map((r) => `<div class="sd-jrisk"><b>${esc3(sdLabel(r.node))}</b><p>${sdFmt(r.then)}</p></div>`).join("")}</div>`;
+  } else if (key === "fail") {
+    h += `<p class="sd-lead">Every part fails sometimes. Decide what users should feel when it does, then break it on purpose and check.</p>`;
+    const F = (A.risk || []).filter((r) => r.kind === "failure");
+    if (F.length) h += `<h3 class="desc-h">What breaks, and how the design recovers</h3><div class="sd-jrisks">${F.map((r) => `<div class="sd-jrisk fail"><b>Failure: ${esc3(sdLabel(r.node))}</b><p>${sdFmt(r.what)}</p><p class="sd-jthen"><span>Recovery</span>${sdFmt(r.then)}</p></div>`).join("")}</div>`;
+    const S = sdJFailSims(P);
+    if (S.length) h += `<h3 class="desc-h">Watch a failure happen</h3><div class="sd-rel">${S.map(({ s, j: j2 }) => `<button type="button" class="sd-watch" data-watch="${j2}">Watch it: ${esc3(s.title)}</button>`).join("")}</div>`;
+    const K = sdJGoals(P, (g) => g.killed || g.cache === false);
+    if (K) h += `<h3 class="desc-h">Break it in the live model</h3>${K}`;
+  } else if (key === "weigh") {
+    h += `<p class="sd-lead">A finished design is a set of choices. Check each one against the targets from step 2, and say what it costs.</p>`;
+    if (R.nfr) h += `<h3 class="desc-h">The targets it must meet</h3>${sdList(R.nfr.map((r) => `**${r.need}:** ${r.target}`))}`;
+    h += sdTrades(W.tradeoffs);
+    const C = sdJGoals(P, (g) => "cost" in g);
+    if (C) h += `<h3 class="desc-h">Make it cheaper without breaking it</h3>${C}`;
+  } else if (key === "defend") {
+    h += `<p class="sd-lead">Put the whole design on one board, replay every flow end to end, and explain it. A strong explanation names a number or a reason for every part.</p>`;
+    h += `<button type="button" class="btn primary sd-jrun" data-jarch="1">Open the whole architecture</button>`;
+    if (A.solves) h += `<div class="ar-problem"><b>The design in one breath</b><p>${sdFmt(A.solves)}</p></div>`;
+    if (R.nfr) {
+      const D = sdJDefended(sd.id);
+      h += `<h3 class="desc-h">Can you defend it?</h3><p class="sd-mini">Tick each target once you can explain, out loud and with numbers, how your design meets it.</p><ul class="sd-jcheck">${R.nfr.map((r, i) => `<li><label><input type="checkbox" data-jdef="${i}" ${D[i] ? "checked" : ""}> <span><b>${esc3(r.need)}</b> · ${sdFmt(r.target)}</span></label></li>`).join("")}</ul><p class="sd-mini" id="sd-jdef-n">${Object.values(D).filter(Boolean).length} of ${R.nfr.length} ready.</p>`;
+    }
+    if (A.takeaways) h += `<h3 class="desc-h">Points worth making</h3>${sdList(A.takeaways)}`;
+    if (W.say && W.say.lines) h += `<h3 class="desc-h">Lines worth saying</h3>${W.say.lines.map((l) => `<blockquote class="sd-jline">${sdFmt(l)}</blockquote>`).join("")}`;
+    if (W.say && W.say.strong) h += `<h3 class="desc-h">Say it with a reason</h3><p class="sd-mini">Same idea, two ways to say it. The strong one has a number or a reason.</p><div class="sd-strong">` + W.say.strong.map((x) => `<div class="sd-pair"><p class="weak"><span>Weak</span>${sdFmt(x.weak)}</p><p class="strong"><span>Strong</span>${sdFmt(x.strong)}</p></div>`).join("") + `</div>`;
+    if (W.say && W.say.follow) h += `<h3 class="desc-h">Questions you will be asked</h3><div class="sd-qa">` + W.say.follow.map((f) => `<details><summary>${sdFmt(f.q)}</summary><p>${sdFmt(f.a)}</p></details>`).join("") + `</div>`;
+    if (W.say && W.say.traps) h += `<h3 class="desc-h">Common mistakes</h3>${sdList(W.say.traps, "traps")}`;
+  }
+  const j = SD_JOURNEY.findIndex((x) => x[0] === key);
+  if (j < SD_JOURNEY.length - 1) h += `<div class="sd-jnext"><button type="button" class="btn primary" data-jnext="${j + 1}">Next: ${esc3(SD_JOURNEY[j + 1][2])}</button></div>`;
+  return h;
+}
+function sdJourneyBind(body) {
+  body.querySelectorAll("[data-jnext]").forEach((b) => b.onclick = () => {
+    sd.sec = +b.dataset.jnext;
+    sdRenderWalk();
+  });
+  body.querySelectorAll("[data-jrun]").forEach((b) => b.onclick = () => {
+    sd.mode = "play";
+    sd.run = "live";
+    sdStop();
+    sdRenderProb();
+    const p = $2("#sd-playground");
+    if (p) p.scrollIntoView({ block: "nearest", behavior: RM ? "auto" : "smooth" });
+  });
+  body.querySelectorAll("[data-jarch]").forEach((b) => b.onclick = () => {
+    if (sd.mode !== "watch") {
+      sd.mode = "watch";
+      sdStop();
+      sdRenderProb();
+    }
+    arOpen();
+  });
+  body.querySelectorAll("[data-jdef]").forEach((b) => b.onchange = () => {
+    const D = sdJDefended(sd.id);
+    D[b.dataset.jdef] = b.checked;
+    store3.set(sdJKey(sd.id), JSON.stringify(D));
+    const n = $2("#sd-jdef-n");
+    if (n) n.textContent = `${Object.values(D).filter(Boolean).length} of ${(sdProb().walk.req.nfr || []).length} ready.`;
+  });
+}
+
+// src/js/12d-evolution.js
+import { $ as $3, esc as esc4, store as store4 } from "lr-shell";
+import { lrSteps } from "lr-shell";
+import { routeSync } from "lr-shell";
+import { RIG_KINDS, Rig, RigModel, rigFmt } from "lr-shell";
+var EVO_W = 960;
+var EVO_H = 480;
+var EVO_USERS = 144;
+var EVO_OK = (M) => M.errPct < 1 && M.p95 < 800;
+var evN = (id, kind, x, y, label, o) => Object.assign({ id, kind, x, y, label }, o || {});
+var evU = (y) => evN("u", "client", 60, y || 230, "Users");
+var evDB = (x, y, o) => evN("db", "sql", x, y, "Postgres", o);
+function evZoned(o) {
+  const sh = o.shards ? { replicas: 2, shards: o.shards } : { replicas: 2 };
+  const gw = o.gw ? [evN("gw", "gateway", 260, 230, "API gateway", { n: 6 })] : [];
+  const x0 = o.gw ? 110 : 0;
+  const nodes = [
+    evU(),
+    evN("cdn", "cdn", o.gw ? 150 : 170, 230, "CDN"),
+    ...gw,
+    evN("lb", "lb", 290 + x0 * 0.73, 230, "Load balancer", o.lbN ? { n: o.lbN } : {}),
+    evN("appa", "app", 440 + x0 * 0.55, 130, "Zone A apps", { n: o.apps }),
+    evN("appb", "app", 440 + x0 * 0.55, 330, "Zone B apps", { n: o.apps }),
+    evN("cache", "cache", 620 + x0 * 0.36, o.blob ? 60 : 80, "Redis"),
+    evN("q", "queue", 610 + x0 * 0.36, o.blob ? 400 : 380, "Queue"),
+    evN("wk", "worker", 750 + x0 * 0.27, o.blob ? 400 : 380, "Workers", { n: o.workers }),
+    evDB(870, 230, sh)
+  ];
+  const edges = [
+    ["u", "cdn"],
+    ...o.gw ? [["cdn", "gw"], ["gw", "lb"]] : [["cdn", "lb"]],
+    ["lb", "appa"],
+    ["lb", "appb"],
+    ["appa", "cache"],
+    ["appb", "cache"],
+    ["cache", "db"],
+    ["appa", "db"],
+    ["appb", "db"],
+    ["appa", "q"],
+    ["appb", "q"],
+    ["q", "wk"],
+    ["wk", "db"]
+  ];
+  if (o.blob) {
+    nodes.push(evN("s3", "blob", 700, 230, "Object storage"));
+    edges.push(["appa", "s3"], ["appb", "s3"]);
+  }
+  if (o.mon) {
+    nodes.push(evN("mon", "monitor", 880, 60, "Metrics and logs", { n: 4 }));
+    edges.push(["appa", "mon"], ["appb", "mon"]);
+  }
+  return { nodes, edges };
+}
+function evServices(log) {
+  const nodes = [
+    evU(),
+    evN("cdn", "cdn", 150, 230, "CDN"),
+    evN("gw", "gateway", 270, 230, "API gateway", { n: 6 }),
+    evN("acct", "app", 440, 90, "Accounts service", { n: 20 }),
+    evN("ord", "app", 440, 230, "Orders service", { n: 20 }),
+    evN("feed", "app", 440, 370, "Feed service", { n: 20 }),
+    evN("cache", "cache", 640, 60, "Redis"),
+    evN("s3", "blob", 660, 230, "Object storage"),
+    log ? evN("q", "kafka", 640, 400, "Event log") : evN("q", "queue", 640, 400, "Queue"),
+    evN("wk", "worker", 780, 400, log ? "Consumers" : "Workers", { n: 90 }),
+    evDB(880, 230, { replicas: 2, shards: 8 }),
+    evN("mon", "monitor", 880, 60, "Metrics and logs", { n: 4 })
+  ];
+  const S = ["acct", "ord", "feed"], edges = [["u", "cdn"], ["cdn", "gw"], ["cache", "db"], ["q", "wk"], ["wk", "db"]];
+  S.forEach((s) => edges.push(["gw", s], [s, "cache"], [s, "db"], [s, "q"], [s, "mon"]));
+  edges.push(["ord", "s3"], ["feed", "s3"]);
+  return { nodes, edges };
+}
+function evRegions() {
+  const side = (r, y, cy) => {
+    const R = r.toUpperCase();
+    return [
+      evN("gw" + r, "gateway", 270, y, "Gateway " + R, { n: 6 }),
+      evN("s" + r, "app", 400, y, "Services " + R, { n: 60 }),
+      evN("c" + r, "cache", 540, cy, "Redis " + R),
+      evN("q" + r, "kafka", 540, y, "Event log " + R),
+      evN("w" + r, "worker", 680, y, "Consumers " + R, { n: 90 }),
+      evN("db" + r, "sql", 840, y, "Postgres " + R, { replicas: 2, shards: 8 })
+    ];
+  };
+  const nodes = [
+    evU(240),
+    evN("cdn", "cdn", 150, 240, "CDN + geo routing", { n: 2 }),
+    ...side("a", 130, 40),
+    ...side("b", 350, 420),
+    evN("s3", "blob", 470, 240, "Object storage"),
+    evN("mon", "monitor", 760, 240, "Metrics and logs", { n: 8 })
+  ];
+  const edges = [["u", "cdn"]];
+  ["a", "b"].forEach((r) => edges.push(["cdn", "gw" + r], ["gw" + r, "s" + r], ["s" + r, "c" + r], ["c" + r, "db" + r], ["s" + r, "db" + r], ["s" + r, "q" + r], ["q" + r, "w" + r], ["w" + r, "db" + r], ["s" + r, "s3"], ["s" + r, "mon"]));
+  return { nodes, edges };
+}
+var EVO_STAGES = [
+  {
+    id: "one",
+    title: "One server",
+    buys: "A start",
+    design: () => ({ nodes: [evU(), evN("box", "app", 480, 230, "One server", { cap: 300, ms: 20, price: 70, help: "Your code, the web server and the database, all on one machine." })], edges: [["u", "box"]] }),
+    change: "Everything runs on one machine: the code, the web server and the database. Users reach it through its domain name.",
+    why: "It is the cheapest and simplest thing that works. One machine to deploy, one place to look when something breaks.",
+    next: "The code and the database fight over the same CPU and memory, and the machine is a single point of failure: if it dies, the site is gone.",
+    fail: { label: "The server dies", apply: (d) => {
+      d.nodes.find((n) => n.id === "box").down = 1;
+    } },
+    concepts: ["client-server", "dns", "request-lifecycle"]
+  },
+  {
+    id: "split",
+    title: "The database gets its own server",
+    buys: "Capacity",
+    design: () => ({ nodes: [evU(), evN("app", "app", 400, 230, "App server"), evDB(740, 230)], edges: [["u", "app"], ["app", "db"]] }),
+    change: "The database moves to a machine of its own. The app server keeps the code; Postgres keeps the data.",
+    why: "Each tier can now be sized and tuned on its own, and the database no longer loses CPU to page rendering.",
+    next: "The app server is now the narrow part. You can buy a bigger one, or add more of them.",
+    concepts: ["databases", "inside-a-server"]
+  },
+  {
+    id: "vertical",
+    title: "A bigger machine",
+    buys: "Capacity",
+    design: () => ({ nodes: [evU(), evN("app", "app", 400, 230, "Bigger app server", { cap: 3e3, ms: 8, price: 175 }), evDB(740, 230)], edges: [["u", "app"], ["app", "db"]] }),
+    change: "Scale up: the app server becomes a machine with 2.5 times the CPU, at 2.5 times the price.",
+    why: "No code changes. For a while this is the fastest fix there is.",
+    next: "There is a biggest machine you can rent, and it is still one machine: a reboot or a crash takes everything down. The next step is more machines, not a bigger one.",
+    concepts: ["scaling", "capacity"]
+  },
+  {
+    id: "lb",
+    title: "A load balancer and more app servers",
+    buys: "Capacity and resilience",
+    design: () => ({ nodes: [evU(), evN("lb", "lb", 250, 230, "Load balancer"), evN("app", "app", 470, 230, "App servers", { n: 4 }), evDB(740, 230)], edges: [["u", "lb"], ["lb", "app"], ["app", "db"]] }),
+    change: "Scale out: four ordinary app servers behind a load balancer, which gives users one address and sends each request to a healthy server.",
+    why: "Capacity now grows by adding servers, and losing one server only removes its share. Try the switch below.",
+    next: "Every server still reads and writes the one database. With enough app servers, Postgres becomes the bottleneck.",
+    fail: { label: "One app server dies", apply: (d) => {
+      d.nodes.find((n) => n.id === "app").down = 1;
+    } },
+    concepts: ["load-balancing", "scaling", "fault-tolerance"]
+  },
+  {
+    id: "replicas",
+    title: "Read replicas",
+    buys: "Capacity",
+    design: () => ({ nodes: [evU(), evN("lb", "lb", 250, 230, "Load balancer"), evN("app", "app", 470, 230, "App servers", { n: 10 }), evDB(740, 230, { replicas: 2, label: "Postgres + 2 replicas" })], edges: [["u", "lb"], ["lb", "app"], ["app", "db"]] }),
+    change: "Postgres gets two read replicas, copies kept up to date from the primary. Reads spread over all three; every write still goes to the primary. App servers grow to ten.",
+    why: "Nine in ten requests here are reads, so tripling read capacity goes a long way.",
+    next: "Most reads ask for the same popular rows again and again, and each one still costs a trip to the database.",
+    concepts: ["replication", "consistency-models"]
+  },
+  {
+    id: "cache",
+    title: "A cache in front of the database",
+    buys: "Capacity and speed",
+    design: () => ({
+      nodes: [evU(), evN("lb", "lb", 250, 230, "Load balancer"), evN("app", "app", 450, 230, "App servers", { n: 24 }), evN("cache", "cache", 640, 110, "Redis"), evDB(800, 260, { replicas: 2, label: "Postgres + 2 replicas" })],
+      edges: [["u", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+    }),
+    change: "Redis keeps hot rows in memory. Reads try Redis first (9 in 10 are hits in this model) and only misses reach Postgres. App servers grow to 24.",
+    why: "A hit costs under a millisecond and no database work, so the database now sees a tenth of the reads.",
+    next: "Every image, script and page still crosses the internet to your servers, even though most of it is the same for everyone.",
+    fail: { label: "Empty the cache (a restart)", apply: (d) => {
+      d.nodes.find((n) => n.id === "cache").hit = 0;
+    } },
+    concepts: ["caching"]
+  },
+  {
+    id: "cdn",
+    title: "A CDN at the edge",
+    buys: "Speed and capacity",
+    design: () => ({
+      nodes: [evU(), evN("cdn", "cdn", 190, 230, "CDN"), evN("lb", "lb", 320, 230, "Load balancer"), evN("app", "app", 480, 230, "App servers", { n: 24 }), evN("cache", "cache", 660, 110, "Redis"), evDB(800, 260, { replicas: 2, label: "Postgres + 2 replicas" })],
+      edges: [["u", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+    }),
+    change: "A CDN serves files and cacheable pages from a city near each user. In this model 8 in 10 reads are answered at the edge; only misses and writes reach your servers.",
+    why: "Your servers stop doing the same work for everyone, and users get answers from nearby.",
+    next: "Reads are well covered now. Writes are not: every write still lands on the one Postgres primary, and the whole app tier sits in one data centre.",
+    concepts: ["cdn", "latency"]
+  },
+  {
+    id: "zones",
+    title: "Stateless apps in two zones",
+    buys: "Resilience",
+    design: () => ({
+      nodes: [
+        evU(),
+        evN("cdn", "cdn", 190, 230, "CDN"),
+        evN("lb", "lb", 320, 230, "Load balancer"),
+        evN("appa", "app", 490, 130, "Zone A apps", { n: 12 }),
+        evN("appb", "app", 490, 330, "Zone B apps", { n: 12 }),
+        evN("cache", "cache", 680, 110, "Redis (sessions too)"),
+        evDB(820, 280, { replicas: 2, label: "Postgres + 2 replicas" })
+      ],
+      edges: [["u", "cdn"], ["cdn", "lb"], ["lb", "appa"], ["lb", "appb"], ["appa", "cache"], ["appb", "cache"], ["cache", "db"], ["appa", "db"], ["appb", "db"]]
+    }),
+    change: "Sessions move out of the app servers into Redis, so any server can answer any user. The servers are split across two availability zones (separate buildings with their own power).",
+    why: "This stage buys no capacity: the ceiling is the same as before. It buys survival. Lose a zone with the switch below and watch what is left.",
+    next: "Slow work (emails, thumbnails, recounting totals) still happens inside the request, and every write waits for the primary.",
+    fail: { label: "Zone A goes dark", apply: (d) => {
+      const a = d.nodes.find((n) => n.id === "appa");
+      a.down = a.n;
+    } },
+    concepts: ["regions-zones", "auth-sessions", "fault-tolerance"]
+  },
+  {
+    id: "queue",
+    title: "A queue and background workers",
+    buys: "Fast writes, bursts absorbed",
+    design: () => evZoned({ apps: 12, workers: 13 }),
+    change: "Writes go into a queue and the app answers at once. Workers take jobs from the queue and write to Postgres at the pace it can take.",
+    why: "A burst of writes now waits in the queue instead of failing, and users stop waiting for slow work.",
+    next: "The workers can only write as fast as the one primary allows. Above that rate the queue grows without end: fine for a ten-minute spike, not for a busy day.",
+    concepts: ["queues", "sync-async", "backpressure"]
+  },
+  {
+    id: "shard",
+    title: "Shard the database",
+    buys: "Write capacity",
+    design: () => evZoned({ apps: 12, workers: 50, shards: 4 }),
+    change: "The data is split by key across four Postgres shards, each a primary with two replicas. Four primaries take writes in parallel, so the workers grow to 50.",
+    why: "Writes were the one thing replicas and caches could not spread. Now they spread too.",
+    next: "The design holds far more than the app servers can serve. They are the limit again, and a fixed count is either too many at night or too few at the peak.",
+    concepts: ["sharding", "consistent-hashing", "resharding"]
+  },
+  {
+    id: "autoscale",
+    title: "Every tier scales with the load",
+    buys: "Capacity",
+    design: () => evZoned({ apps: 30, workers: 90, shards: 8, lbN: 2 }),
+    change: "An autoscaler adds app servers and workers as the load rises and removes them as it falls. Shown here at the peak: 30 app servers per zone, 90 workers, 8 shards.",
+    why: "You pay for peak capacity only at the peak. Every tier is sized together, so no one part is left far behind.",
+    next: "All that capacity is open to anyone: one broken client or one scraper can take a share meant for everyone.",
+    concepts: ["autoscaling", "cost"]
+  },
+  {
+    id: "gateway",
+    title: "An API gateway with rate limits",
+    buys: "Protection",
+    design: () => evZoned({ apps: 30, workers: 90, shards: 8, lbN: 2, gw: true }),
+    change: "Every API call now passes an API gateway that checks the caller, applies a rate limit per client and routes the call.",
+    why: "One misbehaving client hits its own limit (HTTP 429) instead of everyone's capacity. The checks live in one place, not in every service.",
+    next: "Uploads and images are still stored on, and served from, your own machines.",
+    concepts: ["rate-limiting", "proxies", "network-security"]
+  },
+  {
+    id: "blob",
+    title: "Files in object storage",
+    buys: "Cheaper, durable files",
+    design: () => evZoned({ apps: 30, workers: 90, shards: 8, lbN: 2, gw: true, blob: true }),
+    change: "Images and uploads move to object storage, read by URL and cached by the CDN. The database keeps only each file's address.",
+    why: "Object storage is cheap per gigabyte, keeps several copies for you and never fills a disk.",
+    next: "The system is now large enough that nobody can tell where a slow request spent its time.",
+    concepts: ["object-storage", "cdn"]
+  },
+  {
+    id: "observe",
+    title: "Metrics, logs and traces",
+    buys: "Operations",
+    design: () => evZoned({ apps: 30, workers: 90, shards: 8, lbN: 2, gw: true, blob: true, mon: true }),
+    change: "Every request the app servers serve sends a log line and metrics to a telemetry pipeline, beside the request path.",
+    why: "You see a slowdown before users report it, and you can follow one request through every part. If telemetry falls behind, you lose data, not users.",
+    next: "One codebase with many teams in it: every change is a release of everything, and one slow feature can tie up the whole app tier.",
+    concepts: ["observability", "slos"]
+  },
+  {
+    id: "services",
+    title: "Split into services",
+    buys: "Teams move independently",
+    design: () => evServices(false),
+    change: "The app splits into three services (accounts, orders, feed), each deployed and scaled by its own team. The gateway sends each call to the service that owns it.",
+    why: "Teams release on their own schedule, and a bad release of the feed does not take down sign-in.",
+    next: "Services start calling each other for every change, so one slow service slows all of them.",
+    concepts: ["microservices", "service-discovery", "deployments"]
+  },
+  {
+    id: "events",
+    title: "An event log between services",
+    buys: "Loose coupling",
+    design: () => evServices(true),
+    change: "The queue becomes an event log (Kafka style): a service records what happened, and any number of consumers read it at their own pace and can replay it.",
+    why: "A new feature (search, analytics, notifications) subscribes to events without changing the service that produced them. The picture shows one consumer group, the database writers; other groups read the same log at their own pace and are left out of the numbers.",
+    next: "Everything still lives in one region. A regional outage takes the whole product down, and users far away wait on every round trip.",
+    concepts: ["pubsub", "stream-processing", "outbox-cdc"]
+  },
+  {
+    id: "regions",
+    title: "A second region",
+    buys: "Survives a region, closer to users",
+    design: () => evRegions(),
+    change: "The whole stack runs in two regions. The CDN routes each user to the nearest healthy region; each user's data has a home region and is replicated to the other.",
+    why: "A whole region can fail and the product stays up. Switch region A off below: traffic moves to region B, which now carries everything.",
+    next: "This is where most products stop. Beyond it are the trade-offs the concept lessons cover one by one: consistency across regions, cost per region and how fast to fail over.",
+    fail: { label: "Region A goes dark", apply: (d) => {
+      d.edges = d.edges.filter(([a, b]) => !(a === "cdn" && b === "gwa"));
+      d.nodes.forEach((n) => {
+        if (/^(gw|s|c|q|w|db)a$/.test(n.id)) n.down = n.n || 1;
+      });
+    } },
+    concepts: ["multi-region", "disaster-recovery", "cap"]
+  }
+];
+var evo = { k: 0, rps: 0, broken: false, R: null, M: null, cache: {}, play: 0, bar: null };
+function evDesign(i, broken) {
+  const S = EVO_STAGES[i], d = S.design();
+  d.nodes = d.nodes.map((n) => Object.assign({}, n));
+  d.edges = d.edges.slice();
+  if (broken && S.fail) S.fail.apply(d);
+  return d;
+}
+function evSolve(d, rps) {
+  return RigModel.solve({ nodes: d.nodes, edges: d.edges, rps, reads: 0.9 });
+}
+function evCost(d) {
+  return d.nodes.reduce((s, n) => {
+    const k = RIG_KINDS[n.kind], each = n.price != null ? n.price : k.cost || 0;
+    return s + each * (n.n || 1) * (n.kind === "sql" ? 1 + (n.replicas || 0) : 1) * (n.shards || 1);
+  }, 0);
+}
+var evHeld = (M) => Object.values(M.node).reduce((s, r) => s + (r.held || 0), 0);
+function evCeiling(i, broken) {
+  const key = i + (broken ? "x" : "");
+  if (evo.cache[key]) return evo.cache[key];
+  const d = evDesign(i, broken);
+  let lo = 10, hi = 5e6;
+  if (!EVO_OK(evSolve(d, lo))) lo = 0;
+  else for (let j = 0; j < 40; j++) {
+    const m = Math.sqrt(lo * hi);
+    if (EVO_OK(evSolve(d, m))) lo = m;
+    else hi = m;
+  }
+  const M = evSolve(d, Math.max(10, lo) * 1.05);
+  const busy = d.nodes.filter((n) => n.kind !== "client" && n.kind !== "monitor" && !(n.down >= (n.n || 1))).map((n) => ({ n, r: M.node[n.id] })).sort((a, b) => b.r.util - a.r.util);
+  let pile = 0;
+  if (d.nodes.some((n) => n.kind === "queue" || n.kind === "kafka") && lo > 0 && evHeld(evSolve(d, lo)) > lo * 1e-3) {
+    let a = 10, b = lo;
+    for (let j = 0; j < 40; j++) {
+      const m = Math.sqrt(a * b);
+      if (evHeld(evSolve(d, m)) > m * 1e-3) b = m;
+      else a = m;
+    }
+    pile = a;
+  }
+  return evo.cache[key] = { rps: lo, top: busy[0], pile };
+}
+function evWhy(top) {
+  if (!top) return "nothing is left to serve it";
+  const n = top.n, r = top.r, L = `<b>${esc4(n.label)}</b>`;
+  if (n.kind === "sql") {
+    if (n.replicas && (r.utilW || 0) >= (r.utilR || 0)) return `${L} runs out first: every write goes to ${n.shards > 1 ? "a primary, and the primaries are" : "the one primary, and it is"} full`;
+    if (n.replicas) return `${L} runs out first: all its copies are busy serving reads`;
+    return `${L} runs out first: one machine serves every read and every write`;
+  }
+  if (n.kind === "app") return (n.n || 1) > 1 ? `${L} run out first: every server is busy, so requests queue and time out` : `${L} runs out first: it is busy every moment, so requests queue and time out`;
+  if (n.kind === "worker") return `${L} run out first`;
+  if (n.kind === "cdn") return `${L} runs out first (this model gives one CDN instance a fixed capacity; real CDNs add edges for you)`;
+  return `${L} runs out first`;
+}
+var evUsers = (rps) => {
+  const u = rps * EVO_USERS;
+  return u >= 1e6 ? (u / 1e6).toFixed(u < 1e7 ? 1 : 0).replace(/\.0$/, "") + " million" : Math.round(u / 1e3).toLocaleString("en") + ",000";
+};
+var evUsersS = (rps) => rigFmt.rps(rps * EVO_USERS);
+var evStart = (i) => i ? Math.round(evCeiling(i - 1, false).rps / 10) * 10 : 200;
+var EVO_MIN = 50;
+var EVO_MAX = 1e6;
+function evStop() {
+  if (evo.play) {
+    clearInterval(evo.play);
+    evo.play = 0;
+  }
+  if (evo.R) {
+    Rig.stop(evo.R);
+    evo.R = null;
+  }
+}
+function evOpen() {
+  if (typeof sdStop === "function") sdStop();
+  evStop();
+  sd.view = "evo";
+  const root = $3("#sd");
+  root.className = "sd view-list view-evo";
+  const k = Math.max(0, Math.min(EVO_STAGES.length - 1, +(store4.get("lr.sd.evo") || 0) || 0));
+  root.innerHTML = `<div class="pset-in evo-page" id="evo">
+    <button type="button" class="link-btn evo-back" id="evo-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>System design</button>
+    <div class="pset-top"><div><h1>From one server to millions of users</h1>
+      <p class="pset-sub">One design, grown in ${EVO_STAGES.length} steps. Each step fixes what broke the one before it. Every number is the live model's answer: push the traffic and see where this stage gives out.</p></div></div>
+    <div class="evo-steps" id="evo-steps"></div>
+    <div class="oplab evo-lab">
+      <div class="op-main">
+        <div class="op-card" id="evo-card">
+          <div class="op-card-h"><span class="op-card-t"><span class="live" aria-hidden="true"></span><span id="evo-t"></span></span><span class="evo-buys" id="evo-buys"></span></div>
+          <div class="op-rig" id="evo-rig"></div>
+          <div class="op-ctl" id="evo-ctl"></div>
+          <dl class="op-nums" id="evo-nums"></dl>
+          <p class="op-say" id="evo-say" aria-live="polite"></p>
+        </div>
+        <details class="op-model"><summary>How this model works</summary>
+          <p>Traffic enters at the users and flows along the wires. Each part serves up to a fixed number of requests a second per instance (an app server 1,200, Postgres 4,000, a worker 300, Redis 100,000, a CDN instance 400,000), and what it cannot serve fails there. Waiting time at a part grows as 1 / (1 − utilisation), and the latency percentiles come from sampling 2,000 requests through those waits. It is the same model as the architecture playground.</p>
+          <p>Nine in ten requests are reads. A cache hit rate of 90% and a CDN hit rate of 80% are assumed. Read replicas share reads; writes go to the primary. App servers send writes to a queue when there is one, else to the database. A queue holds what its workers cannot take yet: that wait is shown as a backlog, not as errors.</p>
+          <p>The ceiling is the most traffic a stage holds with under 1% errors and a p95 under 800 ms, found by bisection on the model. Daily users are requests a second × ${EVO_USERS}: each user makes 200 requests a day and the busiest hour runs at 3 times the daily average. Monthly cost adds assumed list prices per instance (2 vCPU class).</p>
+          <p class="op-model-note">An educational simulation: it shows how these systems behave and why, with assumed numbers. Real systems differ, so never quote these figures as benchmarks.</p>
+        </details>
+      </div>
+      <aside class="op-guide evo-guide" aria-label="This step" id="evo-guide"></aside>
+    </div>
+  </div>`;
+  $3("#evo-back").onclick = () => {
+    evStop();
+    sd.view = "list";
+    sd.cat = "concepts";
+    renderDesign();
+  };
+  evo.bar = lrSteps($3("#evo-steps"), {
+    id: "evo",
+    restart() {
+      evHalt();
+      evGo(0);
+    },
+    back() {
+      evHalt();
+      evGo(evo.k - 1);
+    },
+    next() {
+      evHalt();
+      evGo(evo.k + 1);
+    },
+    play() {
+      if (evo.play) {
+        evHalt();
+        return evSync();
+      }
+      if (evo.k >= EVO_STAGES.length - 1) evGo(0);
+      evo.play = setInterval(() => {
+        if (evo.k >= EVO_STAGES.length - 1) {
+          evHalt();
+          return evSync();
+        }
+        evGo(evo.k + 1);
+      }, 4500);
+      evSync();
+    },
+    jump(t) {
+      evHalt();
+      evGo(t - 1);
+    },
+    name(t) {
+      return EVO_STAGES[t - 1].title;
+    }
+  });
+  evGo(k);
+  if (typeof routeSync === "function") routeSync();
+}
+function evHalt() {
+  if (evo.play) {
+    clearInterval(evo.play);
+    evo.play = 0;
+  }
+}
+function evSync() {
+  evo.bar.sync({ k: evo.k + 1, n: EVO_STAGES.length, playing: !!evo.play, title: esc4(EVO_STAGES[evo.k].title) });
+}
+function evGo(i) {
+  i = Math.max(0, Math.min(EVO_STAGES.length - 1, i));
+  evo.k = i;
+  evo.broken = false;
+  evo.rps = evStart(i);
+  store4.set("lr.sd.evo", String(i));
+  const S = EVO_STAGES[i];
+  $3("#evo-t").textContent = `${i + 1}. ${S.title}`;
+  $3("#evo-buys").textContent = S.buys;
+  evMount();
+  evControls();
+  evUpdate();
+  evGuide();
+  evSync();
+}
+function evMount() {
+  if (evo.R) Rig.stop(evo.R);
+  const d = evDesign(evo.k, evo.broken);
+  evo.R = Rig.mount($3("#evo-rig"), { id: "evo", w: EVO_W, h: EVO_H, label: "Step " + (evo.k + 1) + ": " + EVO_STAGES[evo.k].title, nodes: d.nodes, edges: d.edges, fullEl: $3("#evo-card"), compact: true });
+}
+function evControls() {
+  const S = EVO_STAGES[evo.k], el = $3("#evo-ctl");
+  const pos = (v) => Math.round(1e3 * Math.log(v / EVO_MIN) / Math.log(EVO_MAX / EVO_MIN));
+  el.innerHTML = `<label class="op-c op-range"><span class="op-c-h">Traffic at the peak <output id="evo-out"></output></span><input type="range" id="evo-rps" min="0" max="1000" step="1" value="${pos(evo.rps)}" aria-label="Traffic at the peak, requests a second"></label><div class="op-c op-act"><button type="button" class="btn" id="evo-edge">Just past this ceiling</button></div>` + (S.fail ? `<div class="op-c op-tog"><button type="button" class="tog" id="evo-fail" aria-pressed="${evo.broken}"><span class="tog-k" aria-hidden="true"></span>${esc4(S.fail.label)}</button></div>` : "");
+  $3("#evo-rps").oninput = (e) => {
+    const v = EVO_MIN * Math.pow(EVO_MAX / EVO_MIN, +e.target.value / 1e3);
+    evo.rps = v < 1e3 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100;
+    evUpdate();
+  };
+  $3("#evo-edge").onclick = () => {
+    evo.rps = Math.round(evCeiling(evo.k, evo.broken).rps * 1.15 / 10) * 10;
+    evControls();
+    evUpdate();
+  };
+  if (S.fail) $3("#evo-fail").onclick = () => {
+    evo.broken = !evo.broken;
+    evMount();
+    evControls();
+    evUpdate();
+    evGuide();
+  };
+}
+function evUpdate() {
+  const d = evDesign(evo.k, evo.broken), M = evSolve(d, evo.rps);
+  evo.M = M;
+  Rig.paint(evo.R, M);
+  const out = $3("#evo-out");
+  if (out) out.textContent = rigFmt.rps(evo.rps) + "/s";
+  const held = evHeld(M), err = M.errPct, p95 = M.p95;
+  const nums = [
+    ["Daily users", "≈ " + evUsersS(evo.rps)],
+    ["Requests", rigFmt.rps(evo.rps) + "/s"],
+    ["Errors", rigFmt.pct(err), err >= 5 ? "bad" : err >= 1 ? "warn" : ""],
+    ["p95", rigFmt.ms(p95), p95 >= 800 ? "bad" : p95 >= 300 ? "warn" : ""],
+    ["Monthly cost", rigFmt.usd(evCost(d))]
+  ];
+  if (held >= 1) nums.push(["Queue backlog", "+" + rigFmt.rps(held) + " jobs/s", "warn"]);
+  $3("#evo-nums").innerHTML = nums.map(([t, v, c]) => `<div class="${c || ""}"><dt>${esc4(t)}</dt><dd>${esc4(v)}</dd></div>`).join("");
+  const C = evCeiling(evo.k, evo.broken);
+  let say;
+  if (EVO_OK(M) && held < 1) say = `Holding: ${rigFmt.rps(evo.rps)} requests a second with ${rigFmt.pct(err)} errors and a p95 of ${rigFmt.ms(p95)}.`;
+  else if (EVO_OK(M)) say = `Users are fine, but writes arrive faster than the workers can save them: the queue grows by ${rigFmt.rps(held)} jobs every second.`;
+  else say = `Past the ceiling: ${rigFmt.pct(err)} of requests fail${p95 >= 800 ? ` and the p95 is ${rigFmt.ms(p95)}` : ""}. Look for the red part.`;
+  $3("#evo-say").innerHTML = esc4(say);
+  $3("#evo").dataset.ok = EVO_OK(M) ? "1" : "0";
+  $3("#evo").dataset.ceiling = Math.round(C.rps);
+}
+function evGuide() {
+  const i = evo.k, S = EVO_STAGES[i], C = evCeiling(i, evo.broken), P = i ? evCeiling(i - 1, false) : null;
+  const ceilTxt = C.rps > 0 ? `This ${evo.broken ? "damaged design" : "stage"} holds about <b>${rigFmt.rps(C.rps)} requests a second</b> (≈ ${evUsers(C.rps)} daily users). Past that, ${evWhy(C.top)}.` : `Nothing gets through: every request fails.`;
+  const gain = !P || evo.broken ? "" : C.rps > P.rps * 1.05 ? ` That is ${C.rps / P.rps >= 2 ? (C.rps / P.rps).toFixed(1).replace(/\.0$/, "") + " times" : Math.round(100 * (C.rps / P.rps - 1)) + "% more than"} the last step's ceiling.` : ` About the same ceiling as the last step: this change is not about capacity.`;
+  const pile = C.pile ? ` Writes start to pile up in the queue above about ${rigFmt.rps(C.pile)} requests a second.` : "";
+  const links = S.concepts.filter((id) => SD_CONCEPTS[id]).map((id) => `<a class="evo-link" href="#/system-design/${id}">${esc4(SD_CONCEPTS[id].title)}</a>`).join("");
+  $3("#evo-guide").innerHTML = `<div class="evo-sec"><h2>What changed</h2><p>${sdFmt(S.change)}</p></div>
+    <div class="evo-sec"><h2>Why</h2><p>${sdFmt(S.why)}</p></div>
+    <div class="evo-sec evo-ceil" id="evo-ceil"><h2>How far it goes</h2><p>${ceilTxt}${gain}${pile}</p></div>
+    <div class="evo-sec"><h2>What breaks next</h2><p>${sdFmt(S.next)}</p></div>
+    ${links ? `<div class="evo-sec"><h2>Learn the idea</h2><div class="evo-links">${links}</div></div>` : ""}`;
+}
+window.LR_EVO = { go: (i) => {
+  evHalt();
+  evGo(i);
+}, concepts: () => Object.keys(SD_CONCEPTS), stages: EVO_STAGES, ceiling: evCeiling, design: evDesign, solve: evSolve, cost: evCost };
+
+// src/js/12z-sd-start.js
+import { $ as $4 } from "lr-shell";
+import { PAGES, lrRoute, mode as mode2, setMode } from "lr-shell";
+var sdDeckNext = null;
+function sdNextDeck(d) {
+  sdDeckNext = d;
+}
+PAGES.design = {
+  el: "#sd",
+  keys: (e) => sdKeys(e),
+  render() {
+    const d = sdDeckNext || "sd";
+    if (d !== sd.deck && sd.view !== "list") sd.view = "list";
+    sd.deck = d;
+    sdDeckNext = null;
+    renderDesign();
+  },
+  stop() {
+    sdStop();
+  },
+  home() {
+    sd.deck = "sd";
+    sd.view = "list";
+    renderDesign();
+  },
+  area() {
+    return sd.deck === "ai" ? "ai-sd" : "";
+  },
+  hash() {
+    if (sd.deck === "ai") return "#/ai-system-design" + (sd.view === "prob" && sd.id ? "/" + sd.id : sd.cat === "problems" ? "/problems" : "");
+    if (sd.view === "evo") return "#/system-design/evolution";
+    return sd.view === "prob" && sd.id ? "#/system-design/" + sd.id : "#/system-design/" + (sd.cat === "problems" ? "problems" : "concepts");
+  }
+};
+lrRoute(/^#\/(ai-)?system-design(?:\/(.+))?$/, (m) => {
+  const x = sdId(m[2] || ""), deck = m[1] ? "ai" : "sd";
+  sdDeckNext = deck;
+  if (mode2 !== "design") setMode("design");
+  sd.deck = deck;
+  sdDeckNext = null;
+  if (x === "evolution" && deck === "sd") {
+    if (sd.view !== "evo" || !$4("#evo")) evOpen();
+  } else if (SD_CONCEPTS[x] || SD_PROBLEMS[x]) {
+    if (!(sd.view === "prob" && sd.id === x)) sdOpen(x);
+  } else {
+    sd.cat = x === "problems" ? "problems" : "concepts";
+    sd.view = "list";
+    renderDesign();
+  }
+});
+
+// src/js/13-play.js
+import { $ as $5, esc as esc5 } from "lr-shell";
+
+// src/js/70-aisd-0-model.js
+import { lrOn as lrOn2, store as store5 } from "lr-shell";
+import { setMode as setMode2 } from "lr-shell";
+import { lrTrack } from "lr-shell";
+var AI_GPUS = {
+  h100: { name: "H100", mem: 8e10, bw: 335e10, flops: 989e12, usd: 6.88, note: "H100 SXM: 80 GB, 3.35 TB/s, 989 dense TFLOPS; $6.88 an hour (one of the 8 GPUs in an AWS p5.48xlarge at $55.04/h)" },
+  l4: { name: "L4", mem: 24e9, bw: 3e11, flops: 121e12, usd: 0.8048, note: "L4: 24 GB, 300 GB/s, 121 dense TFLOPS; $0.80 an hour (AWS g6.xlarge)" }
+};
+var AI_MODELS = {
+  "1b": { name: "1B model", params: 124e7, layers: 16, kvHeads: 8, headDim: 64, hidden: 2048 },
+  "8b": { name: "8B model", params: 803e7, layers: 32, kvHeads: 8, headDim: 128, hidden: 4096 },
+  "70b": { name: "70B model", params: 706e8, layers: 80, kvHeads: 8, headDim: 128, hidden: 8192 }
+};
+var AI_MEM_USE = 0.9;
+var AI_BW_EFF = 0.8;
+var AI_MFU = 0.5;
+var AI_MAX_BATCH = 256;
+var AI_STATIC_CTX = 4096;
+var aiKvPerToken = (M) => 2 * M.layers * M.kvHeads * M.headDim * 2;
+function aiServe(o) {
+  const G = AI_GPUS[o.gpu || "h100"], M = AI_MODELS[o.model || "8b"];
+  const tp = Math.max(1, o.tp || 1), P = Math.max(1, o.prompt || 1e3), O = Math.max(1, o.output || 250), bits = o.bits || 16;
+  const paged = o.paged !== false, sh = paged ? Math.max(0, Math.min(o.shared || 0, P - 1)) : 0;
+  const weights = M.params * bits / 8, mem = tp * G.mem * AI_MEM_USE, kvTok = aiKvPerToken(M);
+  const kvFree = mem - weights - (o.extra || 0) - sh * kvTok, fits = mem - weights - (o.extra || 0) > 0;
+  const own = P - sh + O / 2, ctx = paged ? own : Math.max(AI_STATIC_CTX, P + O), kvSeq = kvTok * ctx;
+  const memBatch = fits && kvFree > 0 ? Math.floor(kvFree / kvSeq) : 0;
+  const cap = o.batch ? Math.max(1, Math.round(o.batch)) : o.batching === false ? 1 : AI_MAX_BATCH;
+  const batch = memBatch < 1 ? 0 : Math.min(cap, AI_MAX_BATCH, memBatch);
+  const bw = tp * G.bw * AI_BW_EFF, fl = tp * G.flops * AI_MFU;
+  const read = (B) => weights + sh * kvTok + B * kvTok * own;
+  const work = (B) => B * (1 + (B > 1 ? (P - sh) / O : 0)) * 2 * M.params;
+  const stepAt = (B) => Math.max(read(B) / bw, work(B) / fl);
+  const step = batch ? stepAt(batch) : 0, memBound = batch ? read(batch) / bw >= work(batch) / fl : true;
+  const decode = batch ? Math.max(read(batch) / bw, batch * 2 * M.params / fl) : 0;
+  const prefill = 2 * M.params * (P - sh) / fl;
+  const rps = !batch ? 0 : batch === 1 ? 1 / (O * step + prefill) : batch / (O * step);
+  const usd = tp * G.usd;
+  return {
+    G,
+    M,
+    tp,
+    P,
+    O,
+    bits,
+    sh,
+    weights,
+    mem,
+    fits,
+    kvTok,
+    kvSeq,
+    kvFree: Math.max(0, kvFree),
+    memBatch,
+    batch,
+    step,
+    stepAt,
+    decode,
+    memBound,
+    prefill,
+    rps,
+    tokS: rps * O,
+    perUser: step ? 1 / step : 0,
+    ttft: batch ? prefill + step : 0,
+    gen: batch ? prefill + O * step : 0,
+    kvUsed: batch * kvSeq + sh * kvTok,
+    usdHour: usd,
+    usdPerM: rps ? usd / (rps * O * 3600) * 1e6 : Infinity
+  };
+}
+var aiFmt = {
+  gb: (b) => (b / 1e9 >= 100 ? Math.round(b / 1e9) : (b / 1e9).toFixed(1).replace(/\.0$/, "")) + " GB",
+  mb: (b) => b >= 1e9 ? aiFmt.gb(b) : Math.round(b / 1e6) + " MB",
+  ms: (s) => s >= 10 ? s >= 120 ? (s >= 600 ? Math.round(s / 60) : (s / 60).toFixed(1).replace(/\.0$/, "")) + " min" : Math.round(s) + " s" : s >= 1 ? s.toFixed(1) + " s" : Math.round(s * 1e3) + " ms",
+  usd: (v) => !isFinite(v) ? "—" : v >= 100 ? "$" + Math.round(v).toLocaleString("en-US") : v >= 1 ? "$" + v.toFixed(2) : "$" + v.toFixed(3),
+  n: (v) => v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : v >= 1e4 ? Math.round(v / 1e3) + "k" : v >= 1e3 ? (v / 1e3).toFixed(1).replace(/\.0$/, "") + "k" : v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace(/\.0$/, "")
+};
+Object.assign(SD_KIND, { gpu: "GPU model server", vector: "vector store" });
+Object.assign(SD_RIG, { gpu: "gpu", vector: "vector" });
+Object.assign(PL_CAP, { gpu: 20, vector: 1500 });
+Object.assign(PL_MS, { gpu: 300, vector: 8 });
+Object.assign(PL_COST, { gpu: 5e3, vector: 700 });
+var AI_SEEN_KEY = "lr.aisd.opened";
+var aiSeen = () => {
+  try {
+    return JSON.parse(store5.get(AI_SEEN_KEY) || "[]");
+  } catch (e) {
+    return [];
+  }
+};
+var aiLessons = () => AI_CONCEPT_CATALOG.concat(AI_CATALOG).map((c) => c.id).filter((id) => SD_CONCEPTS[id] || SD_PROBLEMS[id]);
+lrOn2("sd:open", () => {
+  if (sd.deck === "ai" && aiLessons().includes(sd.id)) {
+    const s = aiSeen();
+    if (!s.includes(sd.id)) {
+      s.push(sd.id);
+      store5.set(AI_SEEN_KEY, JSON.stringify(s));
+    }
+  }
+});
+function aiOpenDeck(cat) {
+  sdNextDeck("ai");
+  sd.cat = cat || "concepts";
+  sd.view = "list";
+  setMode2("design");
+}
+if (AI_CONCEPT_CATALOG.length) lrTrack({
+  id: "ai-sd",
+  stats: () => [[AI_CONCEPT_CATALOG.length, "concepts"]].concat(AI_CATALOG.length ? [[AI_CATALOG.length, "design problems"]] : []),
+  progress: () => {
+    const all = aiLessons(), d = aiSeen().filter((x) => all.includes(x)).length;
+    return d ? `${d} of ${all.length} opened` : "";
+  },
+  pct: () => {
+    const all = aiLessons();
+    return aiSeen().filter((x) => all.includes(x)).length / Math.max(1, all.length);
+  },
+  next: () => {
+    const s = aiSeen(), n = AI_CONCEPT_CATALOG.find((c) => SD_CONCEPTS[c.id] && !s.includes(c.id));
+    return n ? `${s.length ? "Continue" : "Start"}: ${n.title}` : "";
+  },
+  open: () => aiOpenDeck("concepts")
+});
+window.LR_AISD = Object.assign(window.LR_AISD || {}, { serve: aiServe, gpus: AI_GPUS, models: AI_MODELS, open: aiOpenDeck });
+
+// src/js/70-aisd-1-retrieval.js
+var AI_SHARD = { name: "r7g.2xlarge", vcpu: 8, ram: 64 * 2 ** 30, usd: 0.4284 };
+var AI_VEC_RAM = 0.7;
+var AI_VEC_META = 100;
+var AI_VEC_BUSY = 0.7;
+var AI_VEC_BOOK = 2e-7;
+var AI_VEC_BW = 35e8;
+var AI_VEC_NET = 1e-3;
+var AI_ENCODERS = {
+  small: { name: "small encoder", params: 33e6, dims: 384 },
+  base: { name: "base encoder", params: 11e7, dims: 768 },
+  large: { name: "large encoder", params: 335e6, dims: 1024 }
+};
+var AI_ENC_MFU = 0.25;
+var AI_QUERY_TOKENS = 30;
+var AI_ENC_WAIT = 5e-3;
+function aiVector(o) {
+  const n = Math.max(1, o.n || 1e6), dims = o.dims || 768, bits = o.bits || 32, M = o.M || 16, ef = o.ef || 64;
+  const vecBytes = dims * bits / 8, perVec = vecBytes + 2 * M * 4 + AI_VEC_META;
+  const usable = AI_SHARD.ram * AI_VEC_RAM, perShard = Math.floor(usable / perVec), shards = Math.ceil(n / perShard);
+  const dist = AI_VEC_BOOK + vecBytes / AI_VEC_BW;
+  const comps = o.exact ? Math.ceil(n / shards) : ef * M;
+  const cpu = comps * dist;
+  const qps = AI_SHARD.vcpu * AI_VEC_BUSY / cpu;
+  const usdHour = shards * AI_SHARD.usd;
+  return {
+    n,
+    dims,
+    bits,
+    M,
+    ef,
+    vecBytes,
+    perVec,
+    bytes: n * perVec,
+    usable,
+    perShard,
+    shards,
+    dist,
+    comps,
+    cpu,
+    qps,
+    ms: (cpu + (shards > 1 ? AI_VEC_NET : 0)) * 1e3,
+    usdHour,
+    usdMonth: usdHour * 730,
+    exact: !!o.exact
+  };
+}
+function aiEmbed(o) {
+  const E = AI_ENCODERS[o.model || "base"], G = AI_GPUS[o.gpu || "l4"], chunk = o.chunk || 400;
+  const tokS = G.flops * AI_ENC_MFU / (2 * E.params);
+  return { E, G, chunk, tokS, chunkS: tokS / chunk, queryS: tokS / AI_QUERY_TOKENS, queryMs: 1e3 * (AI_ENC_WAIT + AI_QUERY_TOKENS / tokS), usdHour: G.usd };
+}
+function aiRerank(o) {
+  const E = aiEmbed({ model: o.model, gpu: o.gpu }), top = o.top || 50, chunk = o.chunk || 400, tokens = top * (AI_QUERY_TOKENS + chunk);
+  return { E: E.E, G: E.G, top, chunk, tokens, tokS: E.tokS, qps: E.tokS / tokens, ms: 1e3 * (AI_ENC_WAIT + tokens / E.tokS), usdHour: E.usdHour };
+}
+Object.assign(SD_KIND, { embed: "embedding service" });
+Object.assign(SD_RIG, { embed: "embed" });
+{
+  const V = aiVector({}), Q = aiEmbed({});
+  Object.assign(PL_CAP, { vector: Math.round(V.qps), embed: Math.round(Q.queryS) });
+  Object.assign(PL_MS, { vector: V.ms, embed: Q.queryMs });
+  Object.assign(PL_COST, { vector: Math.round(V.usdMonth), embed: Math.round(Q.usdHour * 730) });
+}
+(window.LR_AISD = window.LR_AISD || {}).vector = aiVector;
+(window.LR_AISD = window.LR_AISD || {}).embed = aiEmbed;
+(window.LR_AISD = window.LR_AISD || {}).rerank = aiRerank;
+
+// src/js/70-aisd-2-traffic.js
+var AI_LORA_SLOW = 0.1;
+var AI_LORA_MATS = 4;
+function aiGuard(o) {
+  const E = aiEmbed({ model: o.model || "small", gpu: o.gpu }), tokens = Math.max(1, o.tokens || 500);
+  return { E: E.E, G: E.G, tokens, tokS: E.tokS, qps: E.tokS / tokens, ms: 1e3 * (AI_ENC_WAIT + tokens / E.tokS), usdHour: E.usdHour };
+}
+function aiLora(o) {
+  const M = AI_MODELS[o.model || "8b"], r = o.rank || 16, kv = M.kvHeads * M.headDim;
+  const perLayer = r * ((M.hidden + M.hidden) * 2 + (M.hidden + kv) * 2);
+  const params = perLayer * M.layers, bytes = params * 2, n = Math.max(0, o.n || 0);
+  return { M, r, params, bytes, n, total: bytes * n, share: params / M.params };
+}
+Object.assign(SD_KIND, { semcache: "semantic cache", guard: "guardrail" });
+Object.assign(SD_RIG, { semcache: "semcache", guard: "guard" });
+{
+  const C = aiVector({ n: 1e6, dims: 384 }), Gd = aiGuard({});
+  Object.assign(PL_CAP, { semcache: Math.round(C.qps), guard: Math.round(Gd.qps) });
+  Object.assign(PL_MS, { semcache: C.ms + 1, guard: Gd.ms });
+  Object.assign(PL_COST, { semcache: Math.round(C.usdMonth), guard: Math.round(Gd.usdHour * 730) });
+}
+(window.LR_AISD = window.LR_AISD || {}).guard = aiGuard;
+(window.LR_AISD = window.LR_AISD || {}).lora = aiLora;
+
+// src/js/13-play.js
+var PL_TICK = 250;
+var PL_KEEP = 80;
+var pl = { on: false, timer: null, anim: null, rps: 0, cache: true, n: {}, killed: false, hist: [], goals: {}, hold: {}, last: null, log: [], sel: null, warned: {} };
+function plCfg() {
+  return sdProb().play;
+}
+function plNodes() {
+  return Object.fromEntries(sdProb().node.map((n) => [n.id, n]));
+}
+function plSet(id) {
+  const c = plCfg(), o = (c.node || []).find((x) => x.id === id) || {}, k = plNodes()[id].kind;
+  const S = o.serve && typeof aiServe === "function" ? aiServe(o.serve) : null;
+  if (S) return { cap: S.rps, ms: S.ttft * 1e3, cost: S.usdHour * 730, n0: o.n ?? 1, max: o.max ?? 40, fixed: false, serve: S };
+  const V = o.vec && typeof aiVector === "function" ? aiVector(o.vec) : null;
+  if (V) return { cap: V.qps, ms: V.ms, cost: V.usdMonth, n0: o.n ?? 1, max: o.max ?? 40, fixed: false, vec: V };
+  const RR = o.rerank && typeof aiRerank === "function" ? aiRerank(o.rerank) : null;
+  if (RR) return { cap: RR.qps, ms: RR.ms, cost: RR.usdHour * 730, n0: o.n ?? 1, max: o.max ?? 40, fixed: false, rerank: RR };
+  const GD = o.guard && typeof aiGuard === "function" ? aiGuard(o.guard) : null;
+  if (GD) return { cap: GD.qps, ms: GD.ms, cost: GD.usdHour * 730, n0: o.n ?? 1, max: o.max ?? 40, fixed: false, guard: GD };
+  const E = o.embed && typeof aiEmbed === "function" ? aiEmbed(o.embed) : null;
+  if (E) return { cap: o.embed.chunk ? E.chunkS : E.queryS, ms: o.embed.chunk ? 1e3 * (AI_ENC_WAIT + E.chunk / E.tokS) : E.queryMs, cost: E.usdHour * 730, n0: o.n ?? 1, max: o.max ?? 40, fixed: false, embed: E };
+  return { cap: o.cap ?? PL_CAP[k], ms: o.ms ?? PL_MS[k], cost: o.cost ?? PL_COST[k], n0: o.n ?? 1, max: o.max ?? 40, fixed: k === "client" || k === "ext" };
+}
+function plReset() {
+  const c = plCfg();
+  pl.rps = c.rps || 1e3;
+  pl.cache = true;
+  pl.killed = false;
+  pl.hist = [];
+  pl.hold = {};
+  pl.log = [];
+  pl.warned = {};
+  pl.sel = null;
+  pl.n = {};
+  plInvolved().forEach((id) => pl.n[id] = plSet(id).n0);
+  if (!pl.goals[sdProb().id]) pl.goals[sdProb().id] = {};
+}
+function plCacheLabel() {
+  const f = (plCfg().flow || []).find((f2) => f2.cache);
+  return f ? plNodes()[f.cache].label : "Cache";
+}
+function plInvolved() {
+  const s = /* @__PURE__ */ new Set();
+  (plCfg().flow || []).forEach((f) => f.path.forEach((id) => s.add(id)));
+  return [...s];
+}
+function plModel() {
+  const c = plCfg(), N = plNodes(), load = {}, util = {}, lat = {}, drop = {};
+  const flows = (c.flow || []).map((f) => {
+    const hit = pl.cache && f.cache && pl.n[f.cache] > 0 ? f.hit ?? 0.9 : 0;
+    const hops = [];
+    let share = 1;
+    for (const id of f.path) {
+      if (f.cache === id && (!pl.cache || pl.n[id] === 0)) continue;
+      hops.push([id, share]);
+      if (f.cache === id) share *= 1 - hit;
+    }
+    return { f, hops, hit };
+  });
+  flows.forEach(({ f, hops }) => hops.forEach(([id, s]) => {
+    load[id] = (load[id] || 0) + pl.rps * f.share * s;
+  }));
+  Object.keys(load).forEach((id) => {
+    const S = plSet(id), n = S.fixed ? 1 : pl.n[id];
+    if (!n) {
+      util[id] = Infinity;
+      drop[id] = 1;
+      lat[id] = 0;
+      return;
+    }
+    const u = load[id] / (S.cap * n);
+    util[id] = u;
+    drop[id] = u > 1 ? 1 - 1 / u : 0;
+    lat[id] = u >= 1 ? S.ms * 25 : S.ms / Math.max(0.06, 1 - u);
+  });
+  let served = 0, total = 0, latSum = 0, worst = 0;
+  flows.forEach(({ f, hops, hit }) => {
+    let ok = 1, l = c.internet ?? 40, missL = 0, hitL = 0;
+    hops.forEach(([id, s]) => {
+      ok *= 1 - s * drop[id];
+    });
+    let before = true;
+    hops.forEach(([id]) => {
+      const v = lat[id];
+      if (before) hitL += v;
+      missL += v;
+      if (id === f.cache) before = false;
+    });
+    const avg = l + (f.cache && hit ? hit * hitL + (1 - hit) * missL : missL);
+    const tail = l + missL;
+    served += pl.rps * f.share * ok;
+    total += pl.rps * f.share;
+    latSum += avg * f.share;
+    worst = Math.max(worst, tail);
+  });
+  const err = total ? Math.max(0, 1 - served / total) : 0;
+  const busiest = Object.keys(util).filter((id) => !plSet(id).fixed).sort((a, b) => util[b] - util[a])[0];
+  const p95 = Math.round(Math.max(latSum * 1.3, worst * (err > 1e-3 ? 1.6 : 1.15)));
+  const cost = plInvolved().reduce((a, id) => a + (plSet(id).fixed ? 0 : plSet(id).cost * pl.n[id]), 0);
+  return { load, util, lat, drop, served: Math.round(served), err, p95, cost, busiest, flows };
+}
+function plFmt(n) {
+  return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, "") + "k" : String(Math.round(n));
+}
+function plSlider(v) {
+  return Math.round(Math.pow(10, 2 + v / 1e3 * 3.3));
+}
+function plUnslider(r) {
+  return Math.round((Math.log10(Math.max(100, r)) - 2) / 3.3 * 1e3);
+}
+function plRender() {
+  const P = sdProb(), c = plCfg(), root = $5("#sd-playground");
+  if (!root) return;
+  root.innerHTML = `
+    <p class="pl-intro">${sdFmt(c.intro || "Set the traffic and see what breaks.")}</p>
+    <div class="pl-goals" id="pl-goals"></div>
+    <div class="sd-canvas pl-canvas" id="pl-canvas"></div>
+    <div class="pl-ctl">
+      <label class="pl-rps"><span>Traffic</span><input type="range" id="pl-rps" min="0" max="1000" value="${plUnslider(pl.rps)}" aria-label="Requests per second"><b id="pl-rps-v"></b></label>
+      <div class="pl-btns">
+        ${(c.flow || []).some((f) => f.cache) ? `<button type="button" class="btn" id="pl-cache" aria-pressed="${pl.cache}"></button>` : ""}
+        <button type="button" class="btn" id="pl-chaos" title="Kill one server on the busiest path">Kill a server</button>
+        <button type="button" class="btn" id="pl-reset">Reset</button>
+      </div>
+    </div>
+    <div class="pl-box" id="pl-box"></div>
+    <div class="pl-charts" id="pl-charts"></div>
+    <div class="pl-log" id="pl-log" aria-live="polite"></div>`;
+  $5("#pl-rps").oninput = (e) => {
+    pl.rps = plSlider(+e.target.value);
+    plTick(true);
+  };
+  const cb = $5("#pl-cache");
+  if (cb) cb.onclick = () => {
+    pl.cache = !pl.cache;
+    const L = plCacheLabel();
+    plSay(pl.cache ? `${L} back on. Most requests stop there again.` : `${L} off. Every request now goes past it to the boxes behind.`);
+    plTick(true);
+  };
+  $5("#pl-chaos").onclick = plChaos;
+  $5("#pl-reset").onclick = () => {
+    plReset();
+    plRender();
+  };
+  plDrawDiagram();
+  plTick(true);
+}
+function plBadgeY(n) {
+  const below = n.y + SD_LBL + 24;
+  return below > SD_Y0 + SD_VH - 14 ? n.y - SD_WORK : below;
+}
+function plDrawDiagram() {
+  sdUseScale(sdProb());
+  const P = sdProb(), N = plNodes(), inv = new Set(plInvolved());
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="Live architecture of ${esc5(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  P.edge.forEach(([a, b]) => {
+    const w = sdWire(N[a], N[b]), on = inv.has(a) && inv.has(b);
+    h += `<path class="sd-pipe ${on ? "used" : ""}" d="${w.d}"/><path class="sd-edge ${on ? "used" : ""}" d="${w.d}"/>`;
+  });
+  h += `<g id="pl-dots"></g>`;
+  P.node.forEach((n) => {
+    h += `<g class="sd-node k-${n.kind} ${inv.has(n.id) ? "" : "pl-idle"}" data-pn="${n.id}" tabindex="0" role="button" aria-label="${esc5(n.label)}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>` + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${plBadgeY(n)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : "") + `</g>`;
+  });
+  h += `</svg>`;
+  $5("#pl-canvas").innerHTML = `<div class="sd-stage">${h}</div><p class="sd-hint">Click a part to add or remove servers.</p>`;
+  sdFit($5("#pl-canvas"));
+  $5("#pl-canvas").querySelectorAll("[data-pn]").forEach((g) => {
+    const f = () => {
+      if (!inv.has(g.dataset.pn) || plSet(g.dataset.pn).fixed) return;
+      pl.sel = pl.sel === g.dataset.pn ? null : g.dataset.pn;
+      plTick(true);
+    };
+    g.onclick = f;
+    g.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        f();
+      }
+    };
+  });
+  plDots();
+}
+function plDots() {
+  if (pl.anim) cancelAnimationFrame(pl.anim);
+  const N = plNodes(), g = $5("#pl-dots");
+  if (!g) return;
+  const t0 = performance.now();
+  const frame = (t) => {
+    if (!pl.on || !$5("#pl-dots")) return;
+    const m = pl.last;
+    if (!m) {
+      pl.anim = requestAnimationFrame(frame);
+      return;
+    }
+    let h = "";
+    m.flows.forEach(({ f, hops }, fi) => {
+      const per = Math.max(1, Math.min(6, Math.round(Math.log10(Math.max(10, pl.rps * f.share))) - 1));
+      for (let i = 0; i < hops.length - 1; i++) {
+        const src = hops[i][0] === f.cache && i && !f.through ? hops[i - 1][0] : hops[i][0];
+        const a = N[src], b = N[hops[i + 1][0]], load = pl.rps * f.share * hops[i + 1][1];
+        if (load < 1) continue;
+        const w = sdWire(a, b), bad = (m.drop[hops[i + 1][0]] || 0) > 0.02, speed = 900 + 200 * i;
+        const nd = Math.max(1, Math.round(per * Math.min(1, hops[i + 1][1] * 1.5)));
+        for (let d = 0; d < nd; d++) {
+          const k = ((t - t0) / speed + d / nd + fi * 0.37) % 1, at = w.at(k);
+          h += `<circle class="pl-dot rig-pkt${bad ? " bad" : ""}" r="${bad ? 4.5 : 4}" cx="${at.x.toFixed(1)}" cy="${at.y.toFixed(1)}"/>`;
+        }
+      }
+    });
+    g.innerHTML = h;
+    pl.anim = requestAnimationFrame(frame);
+  };
+  pl.anim = requestAnimationFrame(frame);
+}
+function plTick(now) {
+  const m = plModel();
+  pl.last = m;
+  if (!now || !pl.hist.length) {
+    pl.hist.push({ p95: m.p95, served: m.served, err: m.err });
+    if (pl.hist.length > PL_KEEP) pl.hist.shift();
+  } else pl.hist[pl.hist.length - 1] = { p95: m.p95, served: m.served, err: m.err };
+  const v = $5("#pl-rps-v");
+  if (v) v.textContent = plFmt(pl.rps) + " requests a second";
+  const cb = $5("#pl-cache");
+  if (cb) {
+    cb.textContent = `${plCacheLabel()}: ${pl.cache ? "on" : "off"}`;
+    cb.setAttribute("aria-pressed", pl.cache);
+    cb.classList.toggle("off", !pl.cache);
+  }
+  plInvolved().forEach((id) => {
+    const g = document.querySelector(`[data-pn="${id}"]`), u = m.util[id], b = $5("#pl-b-" + id);
+    if (!g) return;
+    const lvl = !isFinite(u) ? "dead" : u > 1 ? "over" : u > 0.75 ? "warm" : u > 0 ? "ok" : "idle";
+    g.classList.remove("pl-ok", "pl-warm", "pl-over", "pl-dead", "pl-sel");
+    g.classList.add("pl-" + lvl);
+    if (pl.sel === id) g.classList.add("pl-sel");
+    if (b) b.textContent = !isFinite(u) ? "all servers down" : `${pl.n[id]} × · ${u === void 0 ? "idle" : Math.round(u * 100) + "% busy"}`;
+  });
+  plBox(m);
+  plCharts(m);
+  plGoals(m);
+  plNarrate(m);
+}
+function plBox(m) {
+  const box = $5("#pl-box");
+  if (!box) return;
+  if (!pl.sel) {
+    box.innerHTML = `<p class="sd-mini">Tip: click a box on the diagram to add or remove its servers.</p>`;
+    return;
+  }
+  const n = plNodes()[pl.sel], S = plSet(pl.sel), u = m.util[pl.sel];
+  box.innerHTML = `<div class="pl-sel"><div><b>${esc5(n.label)}</b> <span class="sd-mini">${esc5(n.tools || "")}</span></div>
+    <div class="pl-sel-row"><button type="button" class="btn" id="pl-minus" ${pl.n[pl.sel] ? "" : "disabled"}>Remove a server</button><span class="pl-count"><b>${pl.n[pl.sel]}</b> server${pl.n[pl.sel] === 1 ? "" : "s"}</span><button type="button" class="btn" id="pl-plus" ${pl.n[pl.sel] >= S.max ? "disabled" : ""}>Add a server</button></div>${S.max < 40 && pl.n[pl.sel] >= S.max ? `<p class="sd-mini">There can only be ${S.max === 1 ? "one" : S.max} of these. Adding servers cannot fix it.</p>` : ""}
+    <p class="sd-mini">${S.serve ? `Each server runs one copy of the ${esc5(S.serve.M.name)} (${S.serve.bits}-bit) on ${S.serve.tp} × ${esc5(S.serve.G.name)} and finishes about <b>${plFmt(S.cap)}</b> requests a second (batches of ${S.serve.batch}, ${S.serve.P} tokens in and ${S.serve.O} out each). The first token arrives after about <b>${Math.round(S.ms)} ms</b> when not busy. It costs about $${Math.round(S.cost).toLocaleString("en-US")} a month.` : `Each server handles about <b>${plFmt(S.cap)}</b> requests a second and adds about <b>${S.ms} ms</b> when not busy. It costs about $${S.cost} a month.`} Right now it gets <b>${plFmt(m.load[pl.sel] || 0)}</b> a second${isFinite(u) && u > 0 ? `, so it is <b>${Math.round(u * 100)}%</b> busy` : ""}.</p></div>`;
+  $5("#pl-minus").onclick = () => {
+    pl.n[pl.sel]--;
+    if (!pl.n[pl.sel]) plSay(`${n.label}: every server is gone.`);
+    plTick(true);
+  };
+  $5("#pl-plus").onclick = () => {
+    pl.n[pl.sel]++;
+    plTick(true);
+  };
+}
+function plChaos() {
+  const m = pl.last || plModel();
+  const ids = plInvolved().filter((id2) => !plSet(id2).fixed && pl.n[id2] > 0 && (m.load[id2] || 0) > 0).sort((a, b) => (m.util[b] || 0) - (m.util[a] || 0));
+  const id = ids.find((i) => plNodes()[i].kind === "service") || ids[0];
+  if (!id) return;
+  pl.n[id]--;
+  pl.killed = true;
+  const n = plNodes()[id];
+  plSay(pl.n[id] ? `A ${n.label} server crashed. ${pl.n[id]} left: the others take its share.` : `The only ${n.label} server crashed. Nothing is left to answer those requests!`, "bad");
+  pl.sel = id;
+  plTick(true);
+}
+function plSpark(vals, cls, max) {
+  const W = 200, H = 46, mx = max || Math.max(1, ...vals);
+  const pts = vals.map((v, i) => `${(i / (PL_KEEP - 1) * W).toFixed(1)},${(H - Math.min(1, v / mx) * (H - 4) - 2).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" class="pl-spark ${cls}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+}
+function plCharts(m) {
+  const el = $5("#pl-charts");
+  if (!el) return;
+  const H = pl.hist, p = H.map((x) => x.p95), s = H.map((x) => x.served), e = H.map((x) => x.err * 100);
+  const pc = m.p95 > 300 ? "bad" : m.p95 > 120 ? "warn" : "good", ec = m.err > 0.05 ? "bad" : m.err > 5e-3 ? "warn" : "good";
+  el.innerHTML = `
+    <div class="pl-chart"><span>Slowest 5% of requests (p95)</span><b class="${pc}">${m.p95 >= 1e4 ? plFmt(m.p95 / 1e3) + " s" : plFmt(m.p95) + " ms"}</b>${plSpark(p, pc)}</div>
+    <div class="pl-chart"><span>Answered per second</span><b>${plFmt(m.served)}</b>${plSpark(s, "good")}</div>
+    <div class="pl-chart"><span>Failed requests</span><b class="${ec}">${(m.err * 100).toFixed(m.err < 0.01 ? 1 : 0)}%</b>${plSpark(e, ec, 100)}</div>
+    <div class="pl-chart"><span>Servers cost</span><b>$${plFmt(m.cost)}/mo</b><p class="sd-mini">${m.busiest ? `Busiest: ${esc5(plNodes()[m.busiest].label)} at ${isFinite(m.util[m.busiest]) ? Math.round(m.util[m.busiest] * 100) + "%" : "down"}` : ""}</p></div>`;
+}
+function plGoalMet(g, m) {
+  if (g.rps && pl.rps < g.rps) return false;
+  if (g.p95 && m.p95 > g.p95) return false;
+  if (g.err !== void 0 && m.err * 100 > g.err) return false;
+  if (g.cost && m.cost > g.cost) return false;
+  if (g.cache !== void 0 && pl.cache !== g.cache) return false;
+  if (g.killed && !pl.killed) return false;
+  if (g.overload && !((m.util[g.overload] || 0) > 1)) return false;
+  return true;
+}
+function plGoals(m) {
+  const el = $5("#pl-goals"), done = pl.goals[sdProb().id], G = plCfg().goal || [];
+  if (!el) return;
+  G.forEach((g, i) => {
+    if (done[i]) return;
+    if (plGoalMet(g, m)) {
+      pl.hold[i] = (pl.hold[i] || 0) + 1;
+      if (pl.hold[i] * PL_TICK >= (g.hold ?? 3) * 1e3) {
+        done[i] = true;
+        plSay(`Goal reached: ${g.text}${g.win ? " " + g.win : ""}`, "good");
+      }
+    } else pl.hold[i] = 0;
+  });
+  const n = G.filter((g, i) => done[i]).length;
+  el.innerHTML = `<div class="pl-goals-h">Goals <b>${n} of ${G.length}</b></div><ol>${G.map((g, i) => {
+    const prog = done[i] ? 1 : Math.min(1, (pl.hold[i] || 0) * PL_TICK / ((g.hold ?? 3) * 1e3));
+    return `<li class="${done[i] ? "done" : prog ? "going" : ""}"><span class="pl-tick" aria-hidden="true">${done[i] ? "✓" : i + 1}</span><span>${sdFmt(g.text)}</span>${!done[i] && prog ? `<span class="pl-prog" style="--p:${prog}"></span>` : ""}</li>`;
+  }).join("")}</ol>`;
+}
+function plSay(t, cls) {
+  pl.log.unshift({ t, cls: cls || "" });
+  pl.log = pl.log.slice(0, 4);
+  const el = $5("#pl-log");
+  if (el) el.innerHTML = pl.log.map((x, i) => `<p class="${x.cls}${i ? " old" : ""}">${sdFmt(x.t)}</p>`).join("");
+}
+function plNarrate(m) {
+  plInvolved().forEach((id) => {
+    const u = m.util[id], n = plNodes()[id], st = !isFinite(u) ? "dead" : u > 1 ? "over" : u > 0.8 ? "warm" : "ok", was = pl.warned[id] || "ok";
+    if (st === was || plSet(id).fixed) return;
+    pl.warned[id] = st;
+    if (st === "over") plSay(`${n.label} is overloaded (${Math.round(u * 100)}% of what it can take). Requests are queuing and timing out. ${pl.n[id] >= plSet(id).max ? "It cannot be scaled by adding servers: send it less work, or split its data." : `Add servers${n.kind === "db" ? ", add read replicas, or put a cache in front" : ""}.`}`, "bad");
+    else if (st === "warm") plSay(`${n.label} is getting busy (${Math.round(u * 100)}%). Latency climbs fast near 100%.`, "warn");
+    else if (st === "ok" && was !== "ok") plSay(`${n.label} is comfortable again.`, "good");
+  });
+}
+function plStart() {
+  plStop();
+  pl.on = true;
+  if (!pl.n || !Object.keys(pl.n).length || pl.pid !== sdProb().id) {
+    pl.pid = sdProb().id;
+    plReset();
+  }
+  plRender();
+  pl.timer = setInterval(() => plTick(false), PL_TICK);
+}
+function plStop() {
+  pl.on = false;
+  if (pl.timer) {
+    clearInterval(pl.timer);
+    pl.timer = null;
+  }
+  if (pl.anim) {
+    cancelAnimationFrame(pl.anim);
+    pl.anim = null;
+  }
+}
+window.LR_PLAY = { state: () => pl, model: () => plModel(), cfg: () => plCfg(), fixed: (id) => plSet(id).fixed, set: (r) => {
+  pl.rps = r;
+  plTick(true);
+} };
+
+// src/js/12-design.js
+import { RIG_GLYPH, RIG_KINDS as RIG_KINDS2 } from "lr-shell";
+
+// src/js/20-ops.js
+import { $ as $6, RM as RM2, esc as esc6, store as store6 } from "lr-shell";
+import { toast } from "lr-shell";
+import { opKey, opSaved } from "lr-shell";
+import { Auth } from "lr-shell";
+import { Rig as Rig2, rigFmt as rigFmt2, rigRand } from "lr-shell";
+var OP_BEATS = [["problem", "The problem"], ["observe", "Observe"], ["experiment", "Experiment"], ["concept", "The concept"], ["why", "Why it works"], ["challenge", "Challenge"], ["test", "Test yourself"], ["takeaway", "Takeaway"]];
+var OPS = {};
+var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
+function opSave(patch) {
+  const s = Object.assign(opSaved(op.id), patch);
+  store6.set(opKey(op.id), JSON.stringify(s));
+  if (typeof Auth !== "undefined" && Auth.save) Auth.save();
+}
+function opStop() {
+  if (op.timer) {
+    clearInterval(op.timer);
+    op.timer = 0;
+  }
+  if (op.R) {
+    Rig2.stop(op.R);
+    op.R = null;
+  }
+}
+function opHas(id) {
+  return !!OPS[id];
+}
+function opMixQ(parts, q) {
+  const tot = parts.reduce((s, p) => s + p[0], 0);
+  if (tot <= 0) return 0;
+  const tail = (t) => parts.reduce((s, [w, m]) => s + (m > 0 ? w * Math.exp(-t / m) : 0), 0) / tot;
+  let lo = 0, hi = 1;
+  while (tail(hi) > 1 - q && hi < 1e6) hi *= 2;
+  for (let i = 0; i < 50; i++) {
+    const mid = (lo + hi) / 2;
+    if (tail(mid) > 1 - q) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+var opFmtS = (s) => s < 1 ? Math.round(s * 1e3) + " ms" : s < 90 ? s.toFixed(s < 10 ? 1 : 0) + " s" : Math.round(s / 60) + " min";
+function opStart(id) {
+  opStop();
+  const L = OPS[id], root = $6("#sd-playground");
+  if (!L || !root) return;
+  op.id = id;
+  op.L = L;
+  op.S = L.init();
+  op.hist = [];
+  op.held = 0;
+  op.layoutKey = "";
+  const saved = opSaved(id);
+  op.beat = Math.min(saved.beat || 0, OP_BEATS.length - 1);
+  op.quiz = saved.quiz || {};
+  root.innerHTML = `<div class="oplab" id="op">
+    <div class="op-main">
+      <div class="op-card" id="op-card">
+        <div class="op-card-h"><span class="op-card-t"><span class="live" aria-hidden="true"></span>${esc6(L.scene)}</span><span class="op-clock" id="op-clock"></span></div>
+        <div class="op-rig" id="op-rig"></div>
+        <div class="op-ctl" id="op-ctl"></div>
+        <dl class="op-nums" id="op-nums"></dl>
+        <div class="op-extra" id="op-extra"></div>
+        <p class="op-say" id="op-say" aria-live="polite"></p>
+      </div>
+      <details class="op-model"><summary>How this model works</summary>${L.model.map((p) => `<p>${sdFmt(p)}</p>`).join("")}<p class="op-model-note">An educational simulation: it shows how these systems behave and why, with assumed numbers. Real systems differ, so never quote these figures as benchmarks.</p></details>
+    </div>
+    <aside class="op-guide" aria-label="Guided lab">
+      <ol class="op-track" id="op-track" aria-label="Lesson steps"></ol>
+      <div class="op-beat" id="op-beat"></div>
+    </aside>
+  </div>`;
+  opBeat(op.beat, true);
+  op.timer = setInterval(opTick, 250);
+}
+function opDraw() {
+  const lay = op.L.layout(op.S), key = lay.nodes.map((n) => n.id + ":" + n.x + ":" + n.y + ":" + Math.min(3, n.n || 1)).join("|");
+  if (op.R && key === op.layoutKey) {
+    op.R.o.nodes = lay.nodes;
+    op.R.o.edges = lay.edges;
+    return;
+  }
+  op.layoutKey = key;
+  if (op.R) Rig2.stop(op.R);
+  op.R = Rig2.mount($6("#op-rig"), {
+    id: "op",
+    w: lay.w,
+    h: lay.h,
+    label: op.L.scene,
+    nodes: lay.nodes,
+    edges: lay.edges,
+    fullEl: $6("#op"),
+    compact: true,
+    onNode: (id) => {
+      if (op.L.onNode && opUnlocked("experiment")) {
+        op.L.onNode(op.S, id);
+        opControls();
+        opUpdate();
+      }
+    }
+  });
+}
+function opUnlocked(k) {
+  const i = OP_BEATS.findIndex((b) => b[0] === k);
+  const sv = opSaved(op.id);
+  return op.beat >= i || sv.done && true;
+}
+function opControls() {
+  const L = op.L, S = op.S, el = $6("#op-ctl");
+  if (!el) return;
+  const vis = L.controls.filter((c) => opUnlocked(c.at || "problem"));
+  el.innerHTML = vis.map((c) => {
+    if (c.type === "range") {
+      const v = c.get ? c.get(S) : S[c.key];
+      const pos = c.log ? Math.round(100 * Math.log(v / c.min) / Math.log(c.max / c.min)) : v;
+      return `<label class="op-c op-range"><span class="op-c-h">${esc6(c.label)} <output data-out="${c.key}">${esc6(c.fmt(v))}</output></span><input type="range" data-range="${c.key}" min="${c.log ? 0 : c.min}" max="${c.log ? 100 : c.max}" step="${c.log ? 1 : c.step || 1}" value="${pos}" aria-label="${esc6(c.label)}"></label>`;
+    }
+    if (c.type === "seg") return `<div class="op-c op-seg"><span class="op-c-h">${esc6(c.label)}</span><div class="seg-tabs" role="group" aria-label="${esc6(c.label)}">${c.opts.map(([v, t]) => `<button type="button" data-seg="${c.key}" data-v="${esc6(JSON.stringify(v))}" aria-pressed="${S[c.key] === v}" aria-selected="${S[c.key] === v}">${esc6(t)}</button>`).join("")}</div></div>`;
+    if (c.type === "toggle") return `<div class="op-c op-tog"><button type="button" class="tog" data-tog="${c.key}" aria-pressed="${!!S[c.key]}"><span class="tog-k" aria-hidden="true"></span>${esc6(c.label)}</button></div>`;
+    if (c.type === "act") return `<div class="op-c op-act"><button type="button" class="btn" data-act="${c.id}">${esc6(typeof c.label === "function" ? c.label(S) : c.label)}</button></div>`;
+    return "";
+  }).join("");
+  const hidden = L.controls.length - vis.length;
+  if (hidden) el.insertAdjacentHTML("beforeend", `<p class="op-more">${hidden} more control${hidden > 1 ? "s" : ""} unlock in Experiment</p>`);
+  el.querySelectorAll("[data-range]").forEach((r) => r.oninput = () => {
+    const c = L.controls.find((c2) => c2.key === r.dataset.range);
+    const v = c.log ? Math.round(c.min * Math.pow(c.max / c.min, +r.value / 100) / (c.round || 1)) * (c.round || 1) : +r.value;
+    if (c.set) c.set(S, v);
+    else S[c.key] = v;
+    el.querySelector(`[data-out="${c.key}"]`).textContent = c.fmt(v);
+    opUpdate();
+  });
+  el.querySelectorAll("[data-seg]").forEach((b) => b.onclick = () => {
+    S[b.dataset.seg] = JSON.parse(b.dataset.v);
+    if (L.changed) L.changed(S, b.dataset.seg);
+    opControls();
+    opUpdate();
+  });
+  el.querySelectorAll("[data-tog]").forEach((b) => b.onclick = () => {
+    S[b.dataset.tog] = !S[b.dataset.tog];
+    if (L.changed) L.changed(S, b.dataset.tog);
+    opControls();
+    opUpdate();
+  });
+  el.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
+    L.controls.find((c) => c.id === b.dataset.act).run(S);
+    opControls();
+    opUpdate();
+  });
+}
+function opTick() {
+  if (!document.getElementById("op")) return opStop();
+  if (document.hidden) return;
+  const S = op.S;
+  S.t = (S.t || 0) + 0.25;
+  if (op.L.tick) op.L.tick(S, 0.25);
+  opUpdate(true);
+}
+function opUpdate(fromTick) {
+  const L = op.L, S = op.S;
+  if (!L || !$6("#op-rig")) return;
+  opDraw();
+  const M = L.solve(S);
+  op.M = M;
+  Rig2.paint(op.R, M.rig);
+  $6("#op-clock").textContent = "t = " + Math.floor(S.t || 0) + " s";
+  $6("#op-nums").innerHTML = M.nums.map(([t, v, c]) => `<div class="${c || ""}"><dt>${esc6(t)}</dt><dd>${esc6(v)}</dd></div>`).join("");
+  if (fromTick) {
+    op.hist.push(M.series);
+    if (op.hist.length > 160) op.hist.shift();
+  }
+  $6("#op-extra").innerHTML = (M.extra || "") + opChart(L.chart, op.hist);
+  $6("#op-say").innerHTML = M.say;
+  const B = L.beats[OP_BEATS[op.beat][0]];
+  if (B && B.goal && fromTick) {
+    const ok = B.goal(S, M);
+    op.held = ok ? op.held + 0.25 : 0;
+    const need = B.hold || 0;
+    const g = $6("#op-goal");
+    if (g && !g.classList.contains("done")) {
+      if (op.held >= need && ok) {
+        const sk = $6("#op-skip");
+        if (sk) sk.parentNode.remove();
+        g.classList.add("done");
+        g.querySelector(".op-goal-s").textContent = B.won || "Done";
+        opMark(OP_BEATS[op.beat][0]);
+        opCelebrate(g);
+        const n = $6("#op-next");
+        if (n) n.disabled = false;
+      } else g.querySelector(".op-goal-s").textContent = ok && need ? `Holding… ${Math.min(need, op.held).toFixed(1)} of ${need} s` : B.need ? B.need(S, M) : "Not yet";
+    }
+  }
+  if (op.beat === OP_BEATS.findIndex((b) => b[0] === "why")) opBeatLive();
+}
+function opMark(k) {
+  const sv = opSaved(op.id), got = sv.goals || {};
+  got[k] = 1;
+  opSave({ goals: got });
+  opTrack();
+}
+function opCelebrate(el) {
+  if (RM2) return;
+  el.animate([{ transform: "scale(1)" }, { transform: "scale(1.015)" }, { transform: "scale(1)" }], { duration: 360, easing: "cubic-bezier(.22,1,.36,1)" });
+}
+function opChart(C, hist) {
+  if (!C || hist.length < 2) return C ? `<div class="op-chart"><div class="op-chart-h"><span>${esc6(C.label)}</span><span>last 40 s</span></div><svg viewBox="0 0 400 80" class="op-chart-svg" aria-hidden="true"></svg></div>` : "";
+  const W = 400, H = 80, n = 160, max = Math.max(C.max || 0, ...hist.map((v) => v || 0)) || 1;
+  const xy = (v, i) => [(W * (i + n - hist.length) / (n - 1)).toFixed(1), (H - 4 - (H - 8) * Math.min(1, (v || 0) / max)).toFixed(1)];
+  const pts = hist.map((v, i) => xy(v, i).join(",")).join(" ");
+  const capY = C.cap ? (H - 4 - (H - 8) * Math.min(1, C.cap / max)).toFixed(1) : null;
+  const last = hist[hist.length - 1];
+  return `<div class="op-chart"><div class="op-chart-h"><span>${esc6(C.label)}</span><span class="op-chart-v">${esc6(C.fmt(last || 0))}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" class="op-chart-svg" preserveAspectRatio="none" role="img" aria-label="${esc6(C.label)} over the last 40 seconds">
+      <path d="M0 ${H - 4}H${W}" class="op-chart-base"/>
+      ${capY ? `<path d="M0 ${capY}H${W}" class="op-chart-cap"/><text x="${W - 4}" y="${+capY - 4}" text-anchor="end" class="op-chart-capt">${esc6(C.capLabel || "limit")}</text>` : ""}
+      <polyline points="${pts}" class="op-chart-line" vector-effect="non-scaling-stroke"/>
+    </svg></div>`;
+}
+function opTrack() {
+  const sv = opSaved(op.id), el = $6("#op-track");
+  if (!el) return;
+  const reached = Math.max(sv.beat || 0, op.beat);
+  el.innerHTML = OP_BEATS.map(([k, t], i) => `<li><button type="button" data-beat="${i}" aria-current="${i === op.beat ? "step" : "false"}" class="${i < reached || (sv.goals || {})[k] ? "seen" : ""}" ${i > reached && !sv.done ? "disabled" : ""}><span class="op-tn">${String(i + 1).padStart(2, "0")}</span><span class="op-tt">${esc6(t)}</span></button></li>`).join("");
+  el.querySelectorAll("[data-beat]").forEach((b) => b.onclick = () => opBeat(+b.dataset.beat));
+}
+function opBeat(i, first) {
+  op.beat = i;
+  op.held = 0;
+  const sv = opSaved(op.id);
+  if (i > (sv.beat || 0)) opSave({ beat: i });
+  const [k, title] = OP_BEATS[i], B = op.L.beats[k] || {}, el = $6("#op-beat");
+  const goalDone = (opSaved(op.id).goals || {})[k];
+  let h = `<p class="op-kicker">${String(i + 1).padStart(2, "0")} · ${esc6(title)}</p><h2 class="op-h">${esc6(B.h || title)}</h2>`;
+  h += (B.body || []).map((p) => p.startsWith("<") ? p : `<p>${sdFmt(p)}</p>`).join("");
+  if (B.list) h += `<ul class="op-list">${B.list.map((x) => `<li>${sdFmt(x)}</li>`).join("")}</ul>`;
+  if (B.table) h += `<div class="op-tbl">${B.table.map(([a, b]) => `<div><b>${sdFmt(a)}</b><span>${sdFmt(b)}</span></div>`).join("")}</div>`;
+  if (k === "why") h += `<div class="op-live" id="op-live"></div>`;
+  if (B.goal) h += `<div class="op-goal${goalDone ? " done" : ""}" id="op-goal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path class="ck" d="M8 12.5l2.7 2.7L16 9.5"/></svg><div><b>${sdFmt(B.goalText)}</b><span class="op-goal-s">${goalDone ? B.won || "Done" : "Not yet"}</span></div></div>`;
+  if (B.quiz) h += `<div class="op-quiz">${B.quiz.map((q, qi) => {
+    const pick = op.quiz[qi];
+    const done = pick != null;
+    return `<div class="op-q"><p class="op-qq"><span>${qi + 1}</span>${sdFmt(q.q)}</p><div class="op-qo">${q.o.map((o, oi) => `<button type="button" data-q="${qi}" data-o="${oi}" class="${done && oi === q.a ? "right" : ""}${done && oi === pick && pick !== q.a ? " wrong" : ""}" ${done ? "disabled" : ""}>${sdFmt(o)}</button>`).join("")}</div>${done ? `<p class="op-qw ${pick === q.a ? "ok" : "no"}"><b>${pick === q.a ? "Right." : "Not quite."}</b> ${sdFmt(q.why)}</p>` : ""}</div>`;
+  }).join("")}
+      ${Object.keys(op.quiz).length === B.quiz.length ? `<p class="op-score">${B.quiz.filter((q, qi) => op.quiz[qi] === q.a).length} of ${B.quiz.length} right · <button type="button" class="link-btn inline" id="op-retry">Try again</button></p>` : ""}</div>`;
+  if (B.say) h += `<blockquote class="op-sayit"><span>Say it in an interview</span>${sdFmt(B.say)}</blockquote>`;
+  const last = i === OP_BEATS.length - 1;
+  const nextOk = !B.goal || goalDone || B.optional;
+  h += `<div class="op-nav"><button type="button" class="btn" id="op-prev" ${i ? "" : "disabled"}>Back</button>${last ? opNextConcept() ? `<button type="button" class="btn-ink" id="op-done">Next concept: ${esc6(opNextConcept().title)}</button>` : "" : `<button type="button" class="btn-ink" id="op-next" ${nextOk ? "" : "disabled"}>${esc6(i === 0 ? "Start" : "Next: " + OP_BEATS[i + 1][1])}</button>`}</div>`;
+  if (B.goal && !goalDone && !B.optional) h += `<p class="op-skip"><button type="button" class="link-btn inline" id="op-skip">Skip this step</button></p>`;
+  el.innerHTML = h;
+  if (!first) el.scrollTop = 0;
+  if (last) {
+    opSave({ done: 1 });
+  }
+  $6("#op-prev").onclick = () => opBeat(i - 1);
+  const n = $6("#op-next");
+  if (n) n.onclick = () => opBeat(i + 1);
+  const sk = $6("#op-skip");
+  if (sk) sk.onclick = () => opBeat(i + 1);
+  const d = $6("#op-done");
+  if (d) d.onclick = () => sdOpen(opNextConcept().id);
+  el.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
+    op.quiz[+b.dataset.q] = +b.dataset.o;
+    opSave({ quiz: op.quiz });
+    opBeat(i);
+  });
+  const rt = $6("#op-retry");
+  if (rt) rt.onclick = () => {
+    op.quiz = {};
+    opSave({ quiz: {} });
+    opBeat(i);
+  };
+  if (B.enter) B.enter(op.S);
+  opTrack();
+  opControls();
+  opUpdate();
+}
+function opBeatLive() {
+  const el = $6("#op-live"), B = op.L.beats.why;
+  if (el && B.live && op.M) el.innerHTML = B.live(op.S, op.M);
+}
+function opNextConcept() {
+  const i = SD_CONCEPT_CATALOG.findIndex((c) => c.id === op.id);
+  const nx = SD_CONCEPT_CATALOG.slice(i + 1).find((c) => SD_CONCEPTS[c.id]);
+  return nx ? { id: nx.id, title: nx.title } : null;
+}
+OPS["load-balancing"] = {
+  scene: "A shop on Monday morning",
+  model: [
+    "Each server answers a fixed number of requests a second: 2,000 for A, B and C, 1,000 for the older D. Traffic above that fails at that server.",
+    "Round robin and random give every server in the pool the same share (random adds the natural wobble of picking at random each request). Least connections is modelled as sending traffic in proportion to capacity, because a faster server finishes sooner and so has fewer open connections. IP hash spreads users evenly, except one office behind a single address that sends 30% of all traffic, which always lands on the same server.",
+    "Health checks run every *interval* seconds and two failures mark a server down, so a dead server keeps receiving its share for up to two intervals. A server that comes back joins after two good checks.",
+    "A server with utilisation *u* adds a wait of 8 ms / (1 − u) (12 ms for D). The p95 is computed from that mix of waits, plus 35 ms of network."
+  ],
+  init: () => ({ rps: 2400, algo: "rr", hc: 5, servers: [{ id: "A", cap: 2e3, alive: true }, { id: "B", cap: 2e3, alive: true }, { id: "C", cap: 2e3, alive: true }, { id: "D", cap: 1e3, alive: true, old: true }], t: 0, seen: {} }),
+  layout(S) {
+    const n = S.servers.length, gap = Math.min(96, 340 / Math.max(1, n - 1)), top = 200 - gap * (n - 1) / 2;
+    return {
+      w: 640,
+      h: 400,
+      nodes: [
+        { id: "users", kind: "client", x: 70, y: 200, label: "Shoppers" },
+        { id: "lb", kind: "lb", x: 240, y: 200, label: "Load balancer", tools: "AWS ALB, NGINX, HAProxy, Envoy" },
+        ...S.servers.map((s, i) => ({ id: "s" + s.id, kind: "app", x: 470, y: Math.round(top + gap * i), label: "Server " + s.id + (s.old ? " (old)" : ""), cap: s.cap, down: s.alive ? 0 : 1, help: s.old ? "An older machine with half the CPU of the others. It can serve 1,000 requests a second." : "Serves 2,000 requests a second. Click it to make it crash, click again to bring it back." }))
+      ],
+      edges: [["users", "lb"], ...S.servers.map((s) => ["lb", "s" + s.id])]
+    };
+  },
+  onNode(S, id) {
+    const s = S.servers.find((x) => "s" + x.id === id);
+    if (!s) return;
+    opLbToggle(S, s);
+  },
+  controls: [
+    { type: "range", key: "rps", label: "Traffic", min: 500, max: 14e3, log: true, round: 100, fmt: (v) => rigFmt2.rps(v) + " requests/s", at: "problem" },
+    { type: "seg", key: "algo", label: "Algorithm", opts: [["rr", "Round robin"], ["least", "Least connections"], ["random", "Random"], ["hash", "IP hash"]], at: "experiment" },
+    { type: "seg", key: "hc", label: "Health check every", opts: [[1, "1 s"], [5, "5 s"], [15, "15 s"]], at: "experiment" },
+    { type: "act", id: "add", label: "Add a server", run: (S) => {
+      if (S.servers.length >= 6) return toast("Six servers is the most this lab draws.");
+      const ids = "ABCDEFGH";
+      const id = ids.split("").find((c) => !S.servers.some((s) => s.id === c));
+      S.servers.push({ id, cap: 2e3, alive: true, upAt: S.t + S.hc * 2 });
+    }, at: "experiment" },
+    { type: "act", id: "rm", label: "Remove a server", run: (S) => {
+      if (S.servers.length <= 1) return;
+      S.servers.pop();
+    }, at: "experiment" },
+    { type: "act", id: "killb", label: (S) => S.servers.find((s) => s.id === "B" && !s.alive) ? "Bring server B back" : "Crash server B", run: (S) => {
+      const b = S.servers.find((s) => s.id === "B");
+      if (b) opLbToggle(S, b);
+    }, at: "experiment" }
+  ],
+  tick(S) {
+    S.servers.forEach((s) => {
+      if (!s.alive && S.t >= s.deadAt + 2 * S.hc) S.seen.detected = 1;
+    });
+  },
+  solve(S) {
+    const inPool = (s) => s.alive ? s.upAt == null || S.t >= s.upAt : S.t < s.deadAt + 2 * S.hc;
+    const pool = S.servers.filter(inPool);
+    let w = S.servers.map((s) => inPool(s) ? 1 : 0);
+    if (S.algo === "least") w = S.servers.map((s) => !inPool(s) ? 0 : s.alive ? s.cap : 2 * S.servers.reduce((a, x) => a + x.cap, 0) / S.servers.length);
+    if (S.algo === "random") {
+      const n = Math.max(1, S.rps * 0.25), k = pool.length;
+      w = S.servers.map((s, i) => {
+        if (!inPool(s)) return 0;
+        const p = 1 / k, sd2 = Math.sqrt(n * p * (1 - p));
+        return Math.max(0, n * p + sd2 * opGauss(S.t * 31 + i)) / n;
+      });
+    }
+    const tw = w.reduce((a, b) => a + b, 0) || 1;
+    w = w.map((x) => x / tw);
+    if (S.algo === "hash" && pool.length) {
+      const hot = pool.find((s) => s.id === "B") || pool[0];
+      w = S.servers.map((s, i) => w[i] * 0.7 + (s === hot ? 0.3 : 0));
+    }
+    const rows = S.servers.map((s, i) => {
+      const load = S.rps * w[i];
+      const fail = !s.alive ? load : Math.max(0, load - s.cap);
+      const u = s.alive ? load / s.cap : 0;
+      const ms = s.old ? 12 : 8;
+      return { s, load, fail, u, wait: ms / (1 - Math.min(u, 0.97)), ok: load - fail };
+    });
+    const failed = rows.reduce((a, r) => a + r.fail, 0), ok = S.rps - failed;
+    const p95 = 35 + opMixQ(rows.filter((r) => r.ok > 0).map((r) => [r.ok, r.wait]), 0.95);
+    const errPct = 100 * failed / S.rps, busiest = rows.filter((r) => r.s.alive).sort((a, b) => b.u - a.u)[0];
+    const node = { users: { offered: S.rps, util: 0 }, lb: { offered: S.rps, served: S.rps, util: S.rps / 6e4, wait: 0.5 } }, edge = { "users>lb": { rate: S.rps, fail: 0 } };
+    rows.forEach((r) => {
+      node["s" + r.s.id] = { offered: r.load, served: r.ok, failed: r.fail, util: r.u, wait: r.wait };
+      edge["lb>s" + r.s.id] = { rate: r.load, fail: r.fail };
+    });
+    if (busiest && busiest.u > 1) S.seen.over = 1;
+    const undetected = rows.find((r) => !r.s.alive && r.load > 0);
+    let say;
+    if (!pool.length) say = `<b>No servers in the pool.</b> Every request fails. Add a server or bring one back.`;
+    else if (undetected) say = `<b>Server ${undetected.s.id} is down, but the load balancer has not noticed yet.</b> Checks run every ${S.hc} s and two must fail, so for up to ${2 * S.hc} s it keeps sending ${rigFmt2.rps(undetected.load)} requests a second into a dead machine.${S.algo === "least" ? " With least connections it gets even more: a server that fails instantly looks idle." : ""}`;
+    else if (busiest && busiest.u > 1) say = S.algo === "rr" || S.algo === "random" ? `<b>${S.algo === "rr" ? "Round robin" : "Random"} gives every server the same share</b>, ${rigFmt2.rps(busiest.load)} a second each. Server ${busiest.s.id} can only take ${rigFmt2.rps(busiest.s.cap)}, so ${rigFmt2.rps(busiest.fail)} a second fail there while others have room.` : S.algo === "hash" ? `<b>IP hash pins one big office to server ${busiest.s.id}.</b> It gets ${Math.round(100 * busiest.load / S.rps)}% of all traffic and overflows, however many servers you add.` : `<b>Every server is full.</b> ${rigFmt2.rps(S.rps)} requests a second against ${rigFmt2.rps(S.servers.filter((s) => s.alive).reduce((a, s) => a + s.cap, 0))} of capacity. Add servers.`;
+    else if (busiest && busiest.u > 0.85) say = `Server ${busiest.s.id} is at ${Math.round(busiest.u * 100)}%. Requests queue there, which is what pushes p95 to ${Math.round(p95)} ms.`;
+    else say = `All servers have room. The busiest, ${busiest ? "server " + busiest.s.id : "—"}, is at ${busiest ? Math.round(busiest.u * 100) : 0}%.`;
+    const extra = `<div class="op-bars" aria-label="Share of traffic per server">${rows.map((r) => `<div class="op-bar${!r.s.alive ? " dead" : r.u > 1 ? " over" : r.u > 0.85 ? " hot" : ""}"><span class="op-bar-l">${r.s.id}</span><span class="op-bar-t"><i style="width:${Math.min(100, 100 * r.load / (r.s.cap * 1.5))}%"></i><em style="left:${100 / 1.5}%"></em></span><span class="op-bar-v">${r.s.alive ? rigFmt2.rps(r.load) + "/s · " + Math.round(r.u * 100) + "%" : r.load > 0 ? rigFmt2.rps(r.load) + "/s lost" : "out of pool"}</span></div>`).join("")}</div>`;
+    return {
+      rig: { node, edge },
+      failed,
+      errPct,
+      p95,
+      busiest,
+      nums: [["Answered", rigFmt2.rps(ok) + "/s"], ["Failed", rigFmt2.pct(errPct), errPct >= 1 ? "bad" : errPct > 0 ? "warn" : ""], ["p95 latency", rigFmt2.ms(p95), p95 > 150 ? "warn" : ""], ["Busiest server", busiest ? busiest.s.id + " · " + Math.round(busiest.u * 100) + "%" : "—", busiest && busiest.u > 1 ? "bad" : ""]],
+      say,
+      extra,
+      series: errPct
+    };
+  },
+  chart: { label: "Failed requests", fmt: (v) => rigFmt2.pct(v), max: 5, cap: 1, capLabel: "1%" },
+  beats: {
+    problem: { h: "Monday, 9:00. The shop is slowing down", body: [
+      "Last week one server ran the whole shop. Today traffic is climbing toward 5,000 requests a second, so you bought help: four servers behind a **load balancer**, one address in front of them all.",
+      "Three servers are new. Server D is an older machine with half the CPU. Shoppers never see any of this: they only ever talk to the load balancer.",
+      "Your job this morning: keep every request answered, quickly, even when a server dies."
+    ] },
+    observe: {
+      h: "Push the traffic up",
+      body: ["The load balancer starts with **round robin**: server A, then B, then C, then D, then A again. Drag the traffic toward 5,000 requests a second and watch the bars under the diagram."],
+      goalText: "Make one server overload",
+      goal: (S, M) => M.busiest && M.busiest.u > 1,
+      won: "Server D went red first. Even shares overload the smallest machine."
+    },
+    experiment: {
+      h: "Change how traffic is split",
+      body: ["More controls are open now. Try each one and read the line under the numbers: it explains what the model is doing."],
+      list: ["Switch to **Least connections**. D gets a smaller share because it finishes requests more slowly.", "Click **Server B** to crash it. Count how many seconds requests keep failing, then try a 1 s health check.", "Try **IP hash**. One office behind a single address sends 30% of traffic to the same server.", "Add servers until nothing is red at 8,000 requests a second."],
+      goalText: "Crash a server and wait until the load balancer notices",
+      goal: (S) => !!S.seen.detected,
+      won: "Detected. The failures stop once the health checks remove it."
+    },
+    concept: {
+      h: "Load balancing",
+      body: ["A **load balancer** is one address that hands each request to one of many identical servers, and stops using any server that fails its **health checks**. How it picks is the **algorithm**:"],
+      table: [["Round robin", "Each server in turn. Fair when servers are identical."], ["Least connections", "The server with the fewest requests in progress. Adapts to slow or uneven servers."], ["Random", "Pick any. Close to even at high traffic, lumpy at low traffic."], ["IP hash", "The same user always goes to the same server. Useful for stickiness, risky when one address sends a lot."]],
+      say: "I would put the servers behind a load balancer with least-connections routing and fast health checks, and keep the servers stateless so any one can answer any request."
+    },
+    why: { h: "Why it works, in numbers", body: ["Two numbers explain almost everything you saw. These update as you change the lab."], live: (S, M) => {
+      const pool = S.servers.filter((s) => s.alive), cap = pool.reduce((a, s) => a + s.cap, 0);
+      return `<div class="op-tbl"><div><b>Utilisation</b><span>traffic ÷ capacity = ${rigFmt2.rps(S.rps)} ÷ ${rigFmt2.rps(cap)} = <code>${Math.round(100 * S.rps / Math.max(1, cap))}%</code> overall. Waiting time grows like 1 / (1 − u): at 50% a request waits 2× its work, at 90% 10×. That is why p95 explodes near the limit.</span></div>
+        <div><b>Detection window</b><span>check interval × failures needed = ${S.hc} s × 2 = <code>${2 * S.hc} s</code>. During that window a dead server still gets about ${rigFmt2.rps(S.rps / Math.max(1, S.servers.length))} requests a second, so roughly <code>${rigFmt2.rps(S.rps / Math.max(1, S.servers.length) * 2 * S.hc)}</code> requests fail before it is removed.</span></div>
+        <div><b>Even is not fair</b><span>Round robin gives D the same ${rigFmt2.rps(S.rps / Math.max(1, S.servers.length))}/s as A, but D has half the capacity, so D hits 100% at ${rigFmt2.rps(1e3 * S.servers.length)} requests a second, long before the others.</span></div></div>`;
+    } },
+    challenge: {
+      h: "Flash sale with a broken server",
+      body: ["Marketing just sent the email. Hold **6,000 requests a second** while **server B is dead**, with **under 0.5% failed** and **p95 under 150 ms**. You may use at most **6 servers**."],
+      goalText: "Hold it for 5 seconds",
+      hold: 5,
+      goal: (S, M) => {
+        const b = S.servers.find((s) => s.id === "B");
+        return S.rps >= 6e3 && b && !b.alive && S.t >= b.deadAt + 2 * S.hc && M.errPct < 0.5 && M.p95 < 150 && S.servers.length <= 6;
+      },
+      need: (S, M) => {
+        const b = S.servers.find((s) => s.id === "B");
+        if (S.rps < 6e3) return "Traffic needs to be at least 6,000/s";
+        if (!b || b.alive) return "Server B must be crashed";
+        if (S.t < b.deadAt + 2 * S.hc) return "Waiting for health checks to notice B";
+        if (M.errPct >= 0.5) return `Failed is ${rigFmt2.pct(M.errPct)}, needs under 0.5%`;
+        if (M.p95 >= 150) return `p95 is ${Math.round(M.p95)} ms, needs under 150`;
+        return "Too many servers";
+      },
+      won: "Held. Capacity-aware routing and spare servers kept the sale alive."
+    },
+    test: { h: "Check your understanding", quiz: [
+      { q: "Round robin, four servers, one has half the capacity. Traffic rises. Which server fails first?", o: ["The half-capacity one", "All of them at once", "The first in the list", "None: round robin balances it"], a: 0, why: "Each server gets the same share, so the smallest one reaches 100% first while the others still have room." },
+      { q: "Health checks every 10 s, three failures to mark a server down. How long can a dead server keep receiving traffic?", o: ["10 s", "About 30 s", "3 s", "It is removed at once"], a: 1, why: "Interval × failures needed: 10 s × 3 = up to 30 s of requests sent into a dead machine." },
+      { q: "With least connections, a server starts failing every request instantly. What happens?", o: ["It is removed immediately", "It looks idle, so it receives more traffic", "Nothing changes", "Traffic is split evenly"], a: 1, why: "Instant failures mean zero open connections, so it looks like the least busy server. Health checks, not the algorithm, must catch it." }
+    ] },
+    takeaway: {
+      h: "What to remember",
+      body: ["Split traffic by **capacity**, not evenly. Detect failure **fast**, because every second of a dead server in the pool is lost requests. Keep servers **stateless** so any one of them can answer."],
+      say: "Behind the load balancer every app server is stateless and identical. I would route by least connections, health-check every couple of seconds, and keep about 30% headroom so losing one server does not overload the rest."
+    }
+  }
+};
+function opLbToggle(S, s) {
+  if (s.alive) {
+    s.alive = false;
+    s.deadAt = S.t;
+  } else {
+    s.alive = true;
+    s.upAt = S.t + 2 * S.hc;
+  }
+}
+function opGauss(seed) {
+  const r = rigRand(Math.floor(seed * 1e3) + 1);
+  let u = 0, v = 0;
+  while (!u) u = r();
+  while (!v) v = r();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+var OP_K = 1e4;
+var OP_ZIPF = (() => {
+  const s = 0.9, w = Array.from({ length: OP_K }, (_, k) => 1 / Math.pow(k + 1, s));
+  const t = w.reduce((a, b) => a + b, 0);
+  return w.map((x) => x / t);
+})();
+OPS["caching"] = {
+  scene: "Product pages at lunchtime",
+  model: [
+    "The shop has 10,000 products. Views follow a Zipf curve: the most popular product gets about 1 view in 9, the 100th about 1 in 600, which is what real catalogues look like.",
+    "A product stays in Redis for *TTL* seconds after it is read from the database. A product viewed *r* times a second therefore hits the cache with probability r·T / (1 + r·T): one miss per expiry. Only the most popular products fit in the cache memory you choose.",
+    "Postgres serves 4,000 cheap queries a second. The best-seller query on the hottest product costs 400 ms. When that entry expires, every view of it misses until one query refills it, unless a stampede guard lets one request refill while the others wait.",
+    "Staleness: prices change for 5 random products a second. With TTL-only invalidation a changed product keeps its old price until it expires; deleting the entry on write removes that window."
+  ],
+  init: () => ({ rps: 6e3, on: false, ttl: 60, mem: 2e3, inval: "ttl", guard: false, t: 0, flushAt: null, seen: {}, spike: 0 }),
+  layout(S) {
+    return {
+      w: 600,
+      h: 300,
+      nodes: [
+        { id: "users", kind: "client", x: 62, y: 150, label: "Shoppers" },
+        { id: "app", kind: "app", x: 210, y: 150, label: "App servers", n: 8, cap: 4e3 },
+        ...S.on ? [{ id: "cache", kind: "cache", x: 380, y: 62, label: "Redis", tools: "Redis, Memcached, Valkey" }] : [],
+        { id: "db", kind: "sql", x: 500, y: 190, label: "Postgres", tools: "PostgreSQL, MySQL" }
+      ],
+      edges: S.on ? [["users", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]] : [["users", "app"], ["app", "db"]]
+    };
+  },
+  controls: [
+    { type: "range", key: "rps", label: "Product views", min: 500, max: 4e4, log: true, round: 100, fmt: (v) => rigFmt2.rps(v) + "/s", at: "problem" },
+    { type: "toggle", key: "on", label: "Redis cache", at: "observe" },
+    { type: "range", key: "ttl", label: "TTL", min: 1, max: 3600, log: true, round: 1, fmt: (v) => v < 60 ? v + " s" : v < 3600 ? Math.round(v / 60) + " min" : "1 h", at: "experiment" },
+    { type: "range", key: "mem", label: "Cache holds", min: 50, max: 1e4, log: true, round: 50, fmt: (v) => rigFmt2.rps(v) + " products", at: "experiment" },
+    { type: "seg", key: "inval", label: "On price change", opts: [["ttl", "Wait for TTL"], ["del", "Delete the entry"]], at: "experiment" },
+    { type: "toggle", key: "guard", label: "Stampede guard", at: "experiment" },
+    { type: "act", id: "flush", label: "Flush the cache", run: (S) => {
+      S.flushAt = S.t;
+    }, at: "experiment" }
+  ],
+  changed(S, k) {
+    if (k === "on" && S.on) S.flushAt = S.t;
+  },
+  solve(S) {
+    const reads = S.rps, T = S.ttl, warmFor = S.flushAt == null ? 1e9 : S.t - S.flushAt;
+    let H = 0, stale = 0;
+    if (S.on) {
+      const lim = Math.min(OP_K, S.mem), u = 5 / OP_K;
+      for (let k = 0; k < lim; k++) {
+        const p = OP_ZIPF[k], r = reads * p, hk = r * T / (1 + r * T) * (1 - Math.exp(-r * Math.max(0, warmFor)));
+        H += p * hk;
+        if (S.inval === "ttl") stale += p * hk * Math.min(1, u * T / 2);
+      }
+    }
+    const dbBase = reads * (1 - H) + reads * 0.02;
+    const uBase = dbBase / 4e3, refill = 0.4 / (1 - Math.min(0.95, uBase));
+    let spike = 0;
+    if (S.on && OP_K && Math.min(OP_K, S.mem) > 0) {
+      const r0 = reads * OP_ZIPF[0], phase = S.t % T;
+      if (phase < Math.max(0.25, refill)) spike = S.guard ? 1 : r0 * refill;
+    }
+    S.spike = spike;
+    if (spike > 50) S.seen.stampede = 1;
+    const connUse = uBase + spike / 100;
+    const dbUtil = Math.max(uBase, connUse);
+    const dbFail = dbUtil > 1 ? dbBase * (1 - 1 / dbUtil) : 0;
+    const appCap = 8 * 4e3, appFail = Math.max(0, reads - appCap);
+    const errPct = 100 * (appFail + dbFail) / reads;
+    const wDb = 6 / (1 - Math.min(0.97, dbUtil)), wApp = 8 / (1 - Math.min(0.97, reads / appCap));
+    const p95 = 35 + opMixQ([[H, wApp + 1], [1 - H, wApp + wDb]], 0.95);
+    const node = { users: { offered: reads }, app: { offered: reads, served: reads - appFail, failed: appFail, util: reads / appCap, wait: wApp }, db: { offered: dbBase, failed: dbFail, util: dbUtil, wait: wDb } };
+    const edge = { "users>app": { rate: reads, fail: appFail }, "app>db": { rate: S.on ? reads * 0.02 : dbBase, fail: dbFail * (S.on ? 0.02 : 1) } };
+    if (S.on) {
+      node.cache = { offered: reads, util: reads / 1e5, wait: 1, hits: reads * H };
+      edge["app>cache"] = { rate: reads, fail: 0 };
+      edge["cache>db"] = { rate: reads * (1 - H) + (spike > 1 ? spike : 0), fail: dbFail };
+    }
+    if (!S.on && dbUtil > 1) S.seen.dbOver = 1;
+    let say;
+    if (!S.on && dbUtil > 1) say = `<b>Postgres is drowning.</b> Every view runs the product query: ${rigFmt2.rps(dbBase)} a second against a limit of 4,000. Turn on the Redis cache.`;
+    else if (!S.on) say = `Every view goes to Postgres, which is ${Math.round(dbUtil * 100)}% busy. It works now, but each extra shopper adds a database query.`;
+    else if (spike > 50 && !S.guard) say = `<b>Stampede.</b> The best-seller's cache entry just expired, and ${Math.round(spike)} views missed at the same moment, each starting the same 400 ms query. That is ${Math.round(spike)} of 100 database connections.`;
+    else if (warmFor < 10 && H < 0.8) say = `The cache is cold. Each product misses once before it is stored, so Postgres takes the full load for a few seconds while the hit ratio climbs (${Math.round(H * 100)}% now).`;
+    else if (H < 0.7) say = `Only ${Math.round(H * 100)}% of views hit the cache. ${S.mem < 1e3 ? "The cache is too small: most products do not fit." : S.ttl < 10 ? "The TTL is so short that entries expire before they are reused." : ""}`;
+    else say = `Redis answers ${Math.round(H * 100)}% of views in about a millisecond, so Postgres sees ${rigFmt2.rps(dbBase)} queries a second instead of ${rigFmt2.rps(reads * 1.02)}.${stale > 5e-3 ? ` But ${rigFmt2.pct(stale * 100)} of views show an old price.` : ""}`;
+    return {
+      rig: { node, edge },
+      H,
+      stale,
+      dbUtil,
+      errPct,
+      p95,
+      nums: [["Hit ratio", S.on ? rigFmt2.pct(H * 100) : "cache off"], ["Postgres busy", dbUtil > 9.99 ? "over 999%" : rigFmt2.pct(dbUtil * 100), dbUtil > 1 ? "bad" : dbUtil > 0.7 ? "warn" : ""], ["p95 latency", rigFmt2.ms(p95), p95 > 100 ? "warn" : ""], ["Stale prices", S.on ? rigFmt2.pct(stale * 100) : "0%", stale > 0.01 ? "warn" : ""]],
+      say,
+      series: dbUtil * 100
+    };
+  },
+  chart: { label: "Postgres busy", fmt: (v) => Math.round(v) + "%", max: 120, cap: 100, capLabel: "100%" },
+  beats: {
+    problem: { h: "Lunchtime, and product pages take a second", body: ["Every product view runs the same query: fetch the product, its price, its stock and its reviews. A product changes a few times a week, but it is read thousands of times an hour.", "Right now there is no cache. Every one of those reads goes to Postgres."] },
+    observe: { h: "Find the limit", body: ["Push product views past 5,000 a second with the cache off and watch Postgres."], goalText: "Overload Postgres with the cache off", goal: (S, M) => !S.on && M.dbUtil > 1, won: "Postgres hit its limit: every view is a query." },
+    experiment: {
+      h: "Turn the cache on, then break it",
+      body: ["With Redis on, the app looks in the cache first and only asks Postgres on a miss, then stores the answer. Try these:"],
+      list: ["Turn **Redis** on and watch the hit ratio climb as the cache warms.", "Shrink **Cache holds** to 100 products. Popular products still fit, so the hit ratio falls less than you expect.", "Drop the **TTL** to 5 s and watch Postgres spike every 5 s: a **stampede** on the best-seller.", "Turn on the **stampede guard**, then try **Flush the cache**."],
+      goalText: "Get the hit ratio above 90%",
+      goal: (S, M) => S.on && M.H > 0.9,
+      won: "Above 90%: most reads never touch the database."
+    },
+    concept: {
+      h: "Caching",
+      body: ["A **cache** keeps a copy of hot data in memory, close to the code that needs it. The usual pattern is **cache-aside**: read the cache, on a miss read the database and store the result with a **TTL**."],
+      table: [["Hit ratio", "Share of reads the cache answers. Most of the benefit comes from the most popular items."], ["TTL", "How long an entry lives. Longer means more hits but older data."], ["Eviction", "When memory is full, drop the least recently used entries."], ["Invalidation", "On a write, delete the entry so the next read fetches the new value."], ["Stampede", "A hot entry expires and many requests rebuild it at once."]]
+    },
+    why: { h: "Why it works, in numbers", body: ["The hit ratio of one product depends on how often it is read (r) and how long it lives (T)."], live: (S, M) => {
+      const r0 = S.rps * OP_ZIPF[0], r100 = S.rps * OP_ZIPF[99], r5k = S.rps * OP_ZIPF[4999], h = (r) => r * S.ttl / (1 + r * S.ttl);
+      return `<div class="op-tbl"><div><b>Best-seller</b><span>${rigFmt2.rps(r0)} views/s × ${S.ttl} s → r·T/(1+r·T) = <code>${rigFmt2.pct(100 * h(r0))}</code></span></div>
+        <div><b>100th product</b><span>${r100.toFixed(1)} views/s → <code>${rigFmt2.pct(100 * h(r100))}</code></span></div>
+        <div><b>5,000th product</b><span>${r5k.toFixed(2)} views/s → <code>${rigFmt2.pct(100 * h(r5k))}</code> ${S.mem < 5e3 ? "(and it does not fit in the cache)" : ""}</span></div>
+        <div><b>Stampede size</b><span>views of the best-seller during one 400 ms refill: ${rigFmt2.rps(r0)} × 0.4 s ≈ <code>${Math.round(r0 * 0.4)}</code> identical queries, unless one request refills and the rest wait.</span></div></div>`;
+    } },
+    challenge: {
+      h: "Black Friday",
+      body: ["Serve **20,000 product views a second** with **Postgres under 70% busy**, **p95 under 120 ms** and **under 1% stale prices**. It must hold for 10 seconds, which is longer than a short TTL."],
+      goalText: "Hold it for 10 seconds",
+      hold: 10,
+      goal: (S, M) => S.rps >= 2e4 && M.dbUtil < 0.7 && M.p95 < 120 && M.stale < 0.01 && M.errPct < 0.1,
+      need: (S, M) => S.rps < 2e4 ? "Views need to be at least 20,000/s" : M.dbUtil >= 0.7 ? `Postgres is ${Math.round(M.dbUtil * 100)}% busy` : M.p95 >= 120 ? `p95 is ${Math.round(M.p95)} ms` : `Stale prices at ${rigFmt2.pct(M.stale * 100)}`,
+      won: "Held through the peak. A big cache, a guarded hot key and delete-on-write did it."
+    },
+    test: { h: "Check your understanding", quiz: [
+      { q: "A product is read 10 times a second. Its TTL goes from 30 s to 60 s. What happens to its hit ratio?", o: ["It doubles", "It barely changes: 99.7% to 99.8%", "It halves", "It drops to zero"], a: 1, why: "r·T/(1+r·T): 300/301 versus 600/601. Popular items are already near 100%; TTL matters for the long tail." },
+      { q: "Which change stops a stampede on one hot key?", o: ["A longer TTL on every key", "Letting one request refill while others wait", "More database replicas", "A smaller cache"], a: 1, why: "Single-flight (or a lock, or refreshing early) turns hundreds of identical queries into one. Longer TTLs only make stampedes rarer." },
+      { q: "You delete the cache entry when a price changes. How can an old price still appear?", o: ["It cannot", "A slow read can store the old value after the delete", "Redis ignores deletes", "The TTL overrides the delete"], a: 1, why: "Read old value → write happens → delete → slow read stores its old value. Short TTLs or versioned keys bound that race." }
+    ] },
+    takeaway: {
+      h: "What to remember",
+      body: ["Cache what is read far more often than it changes. Popularity is skewed, so a small cache catches most reads. Delete on write, put a TTL on everything, and guard hot keys against stampedes."],
+      say: "Product reads go through Redis with cache-aside and a TTL of a few minutes. On writes I delete the key. For the hottest keys I add request coalescing so an expiry triggers one database query, not hundreds."
+    }
+  }
+};
+function opDbInit() {
+  return { rps: 3e3, reads: 0.9, replicas: 0, shards: 1, sync: false, primaryUp: true, failAt: null, hot: false, salt: false, t: 0, lag: 0.02, lost: 0, seen: {} };
+}
+var OP_DB_MODEL = [
+  "A primary takes every write: 1,500 writes a second, or 4,000 reads a second, or a mix of the two. A read replica serves 4,000 reads a second and spends a little of its time applying the primary's writes (it can apply 8,000 a second).",
+  'With replicas, reads go to the replicas and writes to the primary. With shards, keys are split evenly by hash, so each shard gets 1/n of the traffic. A hot seller produces 10% of all writes, all on one shard, unless its key is split ("salted") over four shards.',
+  "Asynchronous replication: a write is confirmed before replicas have it, so replicas run behind by the replication lag (20 ms when they keep up; growing when they cannot). A user who saves and reads again 300 ms later, from a replica, sees old data with probability lag ÷ 300 ms. Synchronous replication waits for a replica, adding 3 ms to every write, but nothing confirmed is ever lost.",
+  "When the primary dies, writes to it fail. With a replica, failover takes 10 s to detect and 5 s to promote. With async replication, the writes inside the lag window at that moment are lost."
+];
+function opDbLayout(S) {
+  const nodes = [{ id: "app", kind: "app", x: 80, y: 170, label: "App servers", n: 4 }, { id: "prim", kind: "sql", x: 300, y: 170, label: S.shards > 1 ? `Primaries` : "Primary", n: S.shards, help: "Takes every write for its shard.", down: S.primaryUp ? 0 : 1 }];
+  const edges = [["app", "prim"]];
+  if (S.replicas) {
+    nodes.push({ id: "rep", kind: "sql", x: 500, y: 170, label: "Read replicas", n: S.replicas * S.shards, help: "Serves reads and applies a copy of every write." });
+    edges.push(["prim", "rep"], ["app", "rep"]);
+  }
+  return { w: 600, h: 320, nodes, edges };
+}
+function opDbSolve(S) {
+  const W = S.rps * (1 - S.reads), R = S.rps * S.reads, n = S.shards;
+  const hotShare = S.hot ? 0.1 : 0, hotPer = S.salt ? Math.min(n, 4) : 1;
+  const wShard = (i) => W * (1 - hotShare) / n + (i < hotPer ? W * hotShare / hotPer : 0);
+  const wMax = wShard(0), rPer = R / n;
+  const failing = !S.primaryUp;
+  const primReads = S.replicas ? 0 : rPer;
+  const uPrim = wMax / 1500 + primReads / 4e3;
+  const uRep = S.replicas ? rPer / S.replicas / 4e3 + wMax / 8e3 : 0;
+  if (S.replicas && !S.sync) {
+    if (uRep > 1) S.lag += 0.25 * (uRep - 1) * 2;
+    else S.lag = Math.max(0.02, S.lag - 0.25 * 0.5);
+  } else S.lag = S.replicas ? 0 : 0;
+  const writeFail = failing ? W * (1 / n) : uPrim > 1 ? Math.min(W, (uPrim - 1) / uPrim * (wMax + primReads)) : 0;
+  const readFail = failing && !S.replicas ? R / n : uRep > 1 ? R * (1 - 1 / uRep) : 0;
+  const failed = writeFail + readFail, errPct = 100 * failed / S.rps;
+  const wPrim = 6 / (1 - Math.min(0.97, uPrim)) + (S.sync && S.replicas ? 3 : 0), wRep = 4 / (1 - Math.min(0.97, uRep));
+  const p95 = 35 + 8 + opMixQ([[W, wPrim], [R, S.replicas ? wRep : wPrim]], 0.95);
+  const stale = S.replicas && !S.sync ? Math.min(1, S.lag / 0.3) : 0;
+  const node = { app: { offered: S.rps, util: S.rps / (4 * 2e3), wait: 8 }, prim: { offered: W + primReads * n, util: failing ? 0 : uPrim, failed: writeFail, wait: wPrim } };
+  const edge = { "app>prim": { rate: W + primReads * n, fail: writeFail } };
+  if (S.replicas) {
+    node.rep = { offered: R, util: uRep, failed: readFail, wait: wRep };
+    edge["app>rep"] = { rate: R, fail: readFail };
+    edge["prim>rep"] = { rate: W, fail: 0 };
+  }
+  if (uPrim > 1) S.seen.primOver = 1;
+  return { W, R, uPrim, uRep, wMax, errPct, p95, stale, failing, node, edge };
+}
+function opDbTick(S) {
+  if (!S.primaryUp && S.replicas && S.failAt != null && S.t >= S.failAt + 15) {
+    S.primaryUp = true;
+    S.replicas -= 1;
+    S.failAt = null;
+    S.seen.failover = 1;
+    toast("Failover done: a replica is the new primary.");
+  }
+}
+function opDbKill(S) {
+  if (!S.primaryUp) return;
+  S.primaryUp = false;
+  S.failAt = S.t;
+  S.lost = S.sync || !S.replicas ? 0 : Math.round(S.rps * (1 - S.reads) / S.shards * S.lag);
+  S.seen.killed = 1;
+}
+var OP_DB_NUMS = (S, D) => [["Failed", rigFmt2.pct(D.errPct), D.errPct >= 1 ? "bad" : D.errPct > 0 ? "warn" : ""], ["p95 latency", rigFmt2.ms(D.p95), D.p95 > 150 ? "warn" : ""], ["Busiest primary", S.primaryUp ? rigFmt2.pct(Math.min(999, D.uPrim * 100)) : "down", D.uPrim > 1 || !S.primaryUp ? "bad" : D.uPrim > 0.85 ? "warn" : ""], S.replicas ? ["Replication lag", S.sync ? "0 (sync)" : opFmtS(S.lag), S.lag > 0.3 ? "warn" : ""] : ["Read replicas", "none"]];
+var OP_DB_CTL = (more) => [
+  { type: "range", key: "rps", label: "Traffic", min: 500, max: 4e4, log: true, round: 100, fmt: (v) => rigFmt2.rps(v) + " requests/s", at: "problem" },
+  { type: "seg", key: "reads", label: "Workload", opts: [[0.5, "Write-heavy 50%"], [0.9, "90% reads"], [0.99, "99% reads"]], at: "observe" },
+  { type: "range", key: "replicas", label: "Read replicas per shard", min: 0, max: 6, fmt: (v) => String(v), at: "experiment" },
+  { type: "seg", key: "sync", label: "Replication", opts: [[false, "Async"], [true, "Sync"]], at: "experiment" },
+  { type: "range", key: "shards", label: "Shards", min: 1, max: 8, fmt: (v) => String(v), at: "experiment" },
+  ...more,
+  { type: "act", id: "kill", label: (S) => S.primaryUp ? "Crash the primary" : S.replicas ? "Failing over…" : "Restore the primary", run: (S) => {
+    if (S.primaryUp) opDbKill(S);
+    else if (!S.replicas) {
+      S.primaryUp = true;
+      S.failAt = null;
+    }
+  }, at: "experiment" }
+];
+function opDbSay(S, D) {
+  if (!S.primaryUp) return S.replicas ? `<b>The primary is down.</b> Writes fail while the system detects it and promotes a replica (${Math.max(0, Math.ceil(S.failAt + 15 - S.t))} s left).${S.lost ? ` <b>${S.lost.toLocaleString("en-US")} confirmed writes were lost</b>: they were in the ${opFmtS(S.lag)} the replicas were behind.` : " Nothing confirmed was lost."}` : `<b>The only copy is down.</b> With no replica there is nothing to fail over to: writes and reads fail until someone restores it.`;
+  if (D.uPrim > 1) return S.reads >= 0.9 && !S.replicas ? `<b>The primary is overloaded by reads.</b> ${rigFmt2.rps(D.R)} reads a second all land on one machine. Add read replicas.` : `<b>The primary is overloaded by writes.</b> ${rigFmt2.rps(D.wMax)} writes a second land on ${S.shards > 1 ? "the busiest shard" : "one primary"}, which takes 1,500. Replicas cannot help: every replica must apply every write too.${S.hot && !S.salt ? " The hot seller puts 10% of all writes on one shard." : ""}`;
+  if (D.uRep > 1) return `<b>The replicas cannot keep up</b>, so replication lag grows: ${opFmtS(S.lag)} and climbing. Users start to see old data.`;
+  if (D.stale > 0.02) return `Replicas are ${opFmtS(S.lag)} behind, so ${rigFmt2.pct(D.stale * 100)} of users who save and immediately reload see their old data.`;
+  return `Healthy. The busiest primary is at ${Math.round(D.uPrim * 100)}%${S.replicas ? `, replicas at ${Math.round(D.uRep * 100)}%` : ""}.`;
+}
+OPS["replication"] = {
+  scene: "A social app's profile service",
+  model: OP_DB_MODEL,
+  init: opDbInit,
+  layout: opDbLayout,
+  tick: opDbTick,
+  controls: OP_DB_CTL([]),
+  solve(S) {
+    const D = opDbSolve(S);
+    return { rig: { node: D.node, edge: D.edge }, ...D, nums: OP_DB_NUMS(S, D).concat([["Stale reads", rigFmt2.pct(D.stale * 100), D.stale > 0.01 ? "warn" : ""]]), say: opDbSay(S, D), series: S.replicas && !S.sync ? S.lag * 1e3 : 0 };
+  },
+  chart: { label: "Replication lag (ms)", fmt: (v) => Math.round(v) + " ms", max: 400, cap: 300, capLabel: "300 ms" },
+  beats: {
+    problem: { h: "One database, and it is at 95%", body: ["The profile service is 90% reads: people look at profiles far more than they edit them. Everything runs on one Postgres server, and it is close to its limit."] },
+    observe: { h: "Find the limit", body: ["Push traffic to 6,000 requests a second and watch the primary."], goalText: "Overload the primary", goal: (S, D) => D.uPrim > 1, won: "One machine cannot serve every read and every write." },
+    experiment: {
+      h: "Copy the data",
+      body: ["A **read replica** is a copy of the primary that serves reads. Try:"],
+      list: ["Add **replicas** and watch the reads move off the primary.", "Switch to **Write-heavy**: replicas stop helping, because each one applies every write too.", "**Crash the primary**, with async and then with sync replication, and compare what is lost."],
+      goalText: "Crash the primary and let it fail over",
+      goal: (S) => !!S.seen.failover,
+      won: "A replica took over. Check whether anything was lost."
+    },
+    concept: { h: "Replication", body: ["The **primary** takes writes and streams them to **replicas** that serve reads."], table: [["Asynchronous", "Confirm the write, then copy it. Fast, but replicas lag and a crash can lose the last writes."], ["Synchronous", "Wait for a replica before confirming. No loss, slower writes."], ["Replication lag", 'How far behind a replica is. Causes "I saved it but it is gone" bugs.'], ["Failover", "Promote a replica when the primary dies. Takes seconds and needs a clear leader."]] },
+    why: { h: "Why it works, in numbers", body: ["Reads divide across copies; writes do not."], live: (S, D) => `<div class="op-tbl"><div><b>Reads</b><span>${rigFmt2.rps(D.R)}/s ÷ ${Math.max(1, S.replicas)} replica${S.replicas === 1 ? "" : "s"} per shard = <code>${rigFmt2.rps(D.R / Math.max(1, S.replicas) / S.shards)}/s each</code></span></div><div><b>Writes</b><span>every copy applies all ${rigFmt2.rps(D.W)}/s, so replicas add no write capacity</span></div><div><b>Stale reads</b><span>lag ÷ 300 ms re-read time = ${S.sync ? "0 (sync)" : opFmtS(S.lag) + " ÷ 300 ms"} = <code>${rigFmt2.pct(D.stale * 100)}</code></span></div><div><b>Loss on crash</b><span>writes/s × lag = ${rigFmt2.rps(D.W / S.shards)} × ${S.sync ? "0" : opFmtS(S.lag)} ≈ <code>${S.sync || !S.replicas ? 0 : Math.round(D.W / S.shards * S.lag)}</code> writes</span></div></div>` },
+    challenge: {
+      h: "Launch day",
+      body: ["Serve **12,000 requests a second at 90% reads** with **under 1% failed**, **under 1% stale reads**, and a setup that **loses no confirmed writes** if the primary dies."],
+      goalText: "Hold it for 5 seconds",
+      hold: 5,
+      goal: (S, D) => S.rps >= 12e3 && S.reads === 0.9 && D.errPct < 1 && D.stale < 0.01 && S.replicas > 0 && S.sync && S.primaryUp,
+      need: (S, D) => S.rps < 12e3 ? "Traffic must be at least 12,000/s" : S.reads !== 0.9 ? "Workload must be 90% reads" : !S.replicas ? "You need replicas to survive a crash" : !S.sync ? "Async replication can lose confirmed writes" : D.errPct >= 1 ? `Failed is ${rigFmt2.pct(D.errPct)}` : "Stale reads too high",
+      won: "Enough replicas for the reads, and sync replication so a crash loses nothing."
+    },
+    test: { h: "Check your understanding", quiz: [
+      { q: "Adding read replicas increases which capacity?", o: ["Writes", "Reads", "Both equally", "Neither"], a: 1, why: "Each replica serves reads but must also apply every write, so write capacity stays the primary's." },
+      { q: "Async replicas are 200 ms behind, writes run at 2,000 a second, and the primary dies. How many confirmed writes can be lost?", o: ["None", "About 400", "About 2,000", "All of them"], a: 1, why: "2,000 writes/s × 0.2 s ≈ 400 writes that the primary confirmed but no replica had." },
+      { q: "A user saves their bio, reloads, and sees the old one. Most likely cause?", o: ["The write failed", "The reload read from a lagging replica", "The cache is too big", "DNS"], a: 1, why: `Route a user's reads to the primary for a few seconds after they write ("read your writes"), or wait for the replica to catch up.` }
+    ] },
+    takeaway: {
+      h: "What to remember",
+      body: ["Replicas scale reads and give you a standby, but every replica pays for every write. Async is fast and can lose the last writes; sync is safe and slower. Plan for lag in the product, not just the database."],
+      say: "Reads go to replicas, writes to the primary. I would use semi-synchronous replication so at least one replica has every confirmed write, and route a user's own reads to the primary right after they write."
+    }
+  }
+};
+OPS["sharding"] = {
+  scene: "An orders database at peak",
+  model: OP_DB_MODEL,
+  layout: opDbLayout,
+  tick: opDbTick,
+  init: () => Object.assign(opDbInit(), { reads: 0.5, rps: 2e3 }),
+  controls: OP_DB_CTL([{ type: "toggle", key: "hot", label: "Hot seller", at: "experiment" }, { type: "toggle", key: "salt", label: "Split the hot key", at: "experiment" }]),
+  solve(S) {
+    const D = opDbSolve(S);
+    return { rig: { node: D.node, edge: D.edge }, ...D, nums: OP_DB_NUMS(S, D), say: opDbSay(S, D), series: Math.min(200, D.uPrim * 100) };
+  },
+  chart: { label: "Busiest primary", fmt: (v) => Math.round(v) + "%", max: 150, cap: 100, capLabel: "100%" },
+  beats: {
+    problem: { h: "Too many writes for one machine", body: ["Orders are half reads and half writes. One primary can take 1,500 writes a second. A sale is coming that will bring 8,000."] },
+    observe: { h: "Find the write limit", body: ["With the write-heavy workload, push traffic to 4,000 requests a second."], goalText: "Overload the primary with writes", goal: (S, D) => D.uPrim > 1 && S.reads <= 0.5, won: "2,000 writes a second, one machine that takes 1,500." },
+    experiment: {
+      h: "Split the data",
+      body: ["**Sharding** splits the rows across several primaries by key, so each one takes only part of the writes."],
+      list: ["Add **replicas** first. They do not help writes.", "Add **shards** and watch the busiest primary drop.", "Turn on the **hot seller**: 10% of all writes share one key, so one shard is always busiest.", "Turn on **Split the hot key** to spread that seller over four shards."],
+      goalText: "Get under 70% with 4 or more shards",
+      goal: (S, D) => S.shards >= 4 && D.uPrim < 0.7 && S.rps >= 4e3 && S.reads <= 0.5,
+      won: "Each shard takes a quarter of the writes."
+    },
+    concept: { h: "Sharding", body: ["Pick a **shard key**, like the order's user id. A hash of the key decides the shard, so each shard holds a slice of the data and takes a slice of the writes."], table: [["Hash sharding", "Even spread. Range queries hit every shard."], ["Range sharding", "Good for ranges. New keys pile onto the last shard."], ["Hot key", "One key with outsized traffic overloads its shard. Split it or cache it."], ["Resharding", "Moving data when you add shards. Consistent hashing keeps it small."]] },
+    why: { h: "Why it works, in numbers", body: ["Per-shard load is total load divided by the number of shards, plus whatever the hot key adds."], live: (S, D) => `<div class="op-tbl"><div><b>Even share</b><span>${rigFmt2.rps(D.W)} writes/s × ${S.hot ? "90%" : "100%"} ÷ ${S.shards} shards = <code>${rigFmt2.rps(D.W * (S.hot ? 0.9 : 1) / S.shards)}/s</code></span></div><div><b>Hot seller</b><span>${S.hot ? `10% of writes = ${rigFmt2.rps(D.W * 0.1)}/s, ${S.salt ? "split over " + Math.min(S.shards, 4) + " shards" : "all on one shard"}` : "off"}</span></div><div><b>Busiest shard</b><span><code>${rigFmt2.rps(D.wMax)}/s</code> of 1,500 = ${Math.round(D.wMax / 15)}%</span></div></div>` },
+    challenge: {
+      h: "The big sale",
+      body: ["Take **16,000 requests a second at 50% writes** with the **hot seller on**, under **1% failed**, and **p95 under 100 ms**."],
+      goalText: "Hold it for 5 seconds",
+      hold: 5,
+      goal: (S, D) => S.rps >= 16e3 && S.reads <= 0.5 && S.hot && D.errPct < 1 && D.p95 < 100 && S.primaryUp,
+      need: (S, D) => S.rps < 16e3 ? "Traffic must be at least 16,000/s" : S.reads > 0.5 ? "Use the write-heavy workload" : !S.hot ? "Turn the hot seller on" : D.errPct >= 1 ? `Failed is ${rigFmt2.pct(D.errPct)}` : !S.replicas && D.uPrim > 0.85 ? `p95 is ${Math.round(D.p95)} ms. Each primary is also serving reads` : `p95 is ${Math.round(D.p95)} ms`,
+      won: "Enough shards for the writes, and the hot key split so no shard takes it alone."
+    },
+    test: { h: "Check your understanding", quiz: [
+      { q: "Why don't read replicas fix a write bottleneck?", o: ["They are slower", "Every replica must apply every write", "They only store indexes", "They do, with enough of them"], a: 1, why: "Replication copies all writes everywhere. Only splitting the data reduces writes per machine." },
+      { q: "8 shards, 8,000 writes a second, one key takes 10% of writes. Roughly how many writes hit the busiest shard?", o: ["1,000/s", "1,700/s", "800/s", "8,000/s"], a: 1, why: "7,200 ÷ 8 = 900 for everyone, plus all 800 of the hot key on one shard: about 1,700." },
+      { q: "You shard orders by user_id. Which query gets expensive?", o: ["A user's own orders", "All orders for one product", "One order by id and user", "Inserting an order"], a: 1, why: "Orders for one product are spread over every shard, so the query must ask all of them and merge (scatter-gather)." }
+    ] },
+    takeaway: {
+      h: "What to remember",
+      body: ["Shard when writes or data outgrow one machine. The shard key decides everything: it should spread load evenly and keep the common queries on one shard. Watch for hot keys."],
+      say: "I would shard orders by user_id with consistent hashing, so a user's orders live on one shard. Very hot sellers get their keys salted across shards, and product-wide queries go to a separate search index."
+    }
+  }
+};
+OPS["queues"] = {
+  scene: "Checkout and the payment workers",
+  model: [
+    "Checkouts add one job a second each to the queue. Each worker processes 60 jobs a second. A job fails with the probability you set and is retried up to the limit; after that it goes to the dead-letter queue (DLQ), if there is one.",
+    "Poison messages are 1% of jobs that fail every time (a malformed order). With unlimited retries and no DLQ they are retried forever and keep taking worker time.",
+    "Each tick: waiting jobs grow by new jobs plus retries, and shrink by what the workers finish. The age of the oldest job is waiting jobs ÷ jobs finished per second (Little's law)."
+  ],
+  init: () => ({ rate: 200, workers: 4, fail: 2, retries: 3, dlq: true, poison: false, depth: 0, dlqN: 0, stuck: 0, t: 0, burstUntil: 0, burstMax: 0, seen: {} }),
+  layout(S) {
+    return {
+      w: 640,
+      h: 300,
+      nodes: [
+        { id: "checkout", kind: "app", x: 70, y: 130, label: "Checkout", n: 3 },
+        { id: "q", kind: "queue", x: 230, y: 130, label: "Orders queue", tools: "SQS, RabbitMQ, Kafka", depth: S.depth },
+        { id: "w", kind: "worker", x: 390, y: 130, label: "Payment workers", n: S.workers },
+        { id: "db", kind: "sql", x: 550, y: 130, label: "Payments DB" },
+        ...S.dlq ? [{ id: "dlq", kind: "queue", x: 390, y: 250, label: "Dead letters", depth: S.dlqN, help: "Jobs that failed every retry wait here for a person to look at them." }] : []
+      ],
+      edges: [["checkout", "q"], ["q", "w"], ["w", "db"], ...S.dlq ? [["w", "dlq"]] : []]
+    };
+  },
+  controls: [
+    { type: "range", key: "rate", label: "Checkouts", min: 20, max: 2e3, log: true, round: 10, fmt: (v) => rigFmt2.rps(v) + "/s", at: "problem" },
+    { type: "act", id: "burst", label: "Flash sale burst (5× for 20 s)", run: (S) => {
+      S.burstUntil = S.t + 20;
+      S.burstMax = 0;
+      S.seen.burst = 1;
+    }, at: "observe" },
+    { type: "range", key: "workers", label: "Workers", min: 1, max: 40, fmt: (v) => String(v), at: "experiment" },
+    { type: "range", key: "fail", label: "Job failure rate", min: 0, max: 50, fmt: (v) => v + "%", at: "experiment" },
+    { type: "seg", key: "retries", label: "Retries", opts: [[0, "0"], [1, "1"], [3, "3"], [5, "5"], [99, "Forever"]], at: "experiment" },
+    { type: "toggle", key: "dlq", label: "Dead-letter queue", at: "experiment" },
+    { type: "toggle", key: "poison", label: "Poison messages", at: "experiment" }
+  ],
+  changed(S, k) {
+    if (k === "dlq" && !S.dlq && S.retries !== 99) {
+    }
+  },
+  tick(S, dt) {
+    const burst = S.t < S.burstUntil, rate = S.rate * (burst ? 5 : 1), f = S.fail / 100, r = S.retries === 99 || !S.dlq && S.retries === 99 ? Infinity : S.retries;
+    const inJobs = rate * dt, poisonIn = S.poison ? inJobs * 0.01 : 0, normalIn = inJobs - poisonIn;
+    const attempts = r === Infinity ? f < 1 ? 1 / (1 - f) : 50 : f === 1 ? r + 1 : (1 - Math.pow(f, r + 1)) / (1 - f);
+    const work = normalIn * attempts;
+    const cap = S.workers * 60 * dt;
+    if (r === Infinity) S.stuck += poisonIn;
+    else S.dlqOut = S.dlqOut || 0;
+    const poisonWork = r === Infinity ? Math.min(cap * 0.9, S.stuck * 0.5) : poisonIn * (r + 1);
+    const avail = Math.max(0, cap - poisonWork);
+    S.depth = Math.max(0, S.depth + work - avail);
+    const done = Math.min(work + Math.max(0, S.depth), avail);
+    S.thru = done / dt;
+    S.cap = cap / dt;
+    const toDlq = r === Infinity ? 0 : normalIn * Math.pow(f, r + 1) + poisonIn;
+    if (S.dlq) S.dlqN += toDlq;
+    else S.dropped = (S.dropped || 0) + toDlq;
+    S.lagS = S.thru > 0 ? S.depth / (Math.min(S.thru, avail / dt) || 1) : S.depth > 0 ? 999 : 0;
+    if (burst) S.burstMax = Math.max(S.burstMax, S.lagS);
+    if (!burst && S.burstUntil && S.t >= S.burstUntil && S.t < S.burstUntil + 0.3) {
+      S.seen.burstDone = 1;
+      S.lastBurstMax = S.burstMax;
+    }
+    if (S.depth > 1e3) S.seen.backlog = 1;
+    if (S.stuck > 0) S.seen.stuck = 1;
+  },
+  solve(S) {
+    const burst = S.t < S.burstUntil, rate = S.rate * (burst ? 5 : 1);
+    const node = {
+      checkout: { offered: rate, util: rate / 6e3, wait: 5 },
+      q: { offered: rate, util: Math.min(1.2, S.depth / 2e4), wait: 1 },
+      w: { offered: S.thru || 0, util: S.cap ? Math.min(1.5, ((S.thru || 0) + (S.depth > 1 ? S.cap : 0) * 0) / S.cap + (S.depth > 50 ? 1 : 0) * 0 + (S.thru || 0) / S.cap * 0) : 0, wait: 16 },
+      db: { offered: S.thru || 0, util: (S.thru || 0) / 4e3, wait: 6 }
+    };
+    node.w.util = S.cap ? S.depth > 50 ? 1.02 : (S.thru || 0) / S.cap : 0;
+    const edge = { "checkout>q": { rate, fail: 0 }, "q>w": { rate: S.thru || 0, fail: 0 }, "w>db": { rate: (S.thru || 0) * (1 - S.fail / 100), fail: 0 } };
+    if (S.dlq) {
+      node.dlq = { offered: 0, util: 0, wait: 0 };
+      edge["w>dlq"] = { rate: rate * (S.poison ? 0.01 : 0) + rate * Math.pow(S.fail / 100, (S.retries === 99 ? 50 : S.retries) + 1), fail: 0 };
+    }
+    const lag = S.lagS || 0;
+    let say;
+    if (S.stuck > 1 && S.retries === 99) say = `<b>Poison messages are stuck.</b> ${Math.round(S.stuck)} jobs that can never succeed are retried forever and eat ${Math.round(100 * Math.min(0.9, S.stuck * 0.5 / ((S.cap || 1) * 0.25)))}% of worker time. Cap the retries and add a dead-letter queue.`;
+    else if (S.depth > 1 && lag > 5) say = `<b>The queue is growing.</b> ${rigFmt2.rps(rate)} jobs a second arrive${S.fail ? ` (plus ${S.fail}% retries)` : ""}, the workers finish ${rigFmt2.rps(S.thru || 0)}. The oldest order has waited ${opFmtS(lag)}. Checkout still answers instantly: the queue absorbs the burst.`;
+    else if (S.depth > 1) say = `Draining: ${Math.round(S.depth).toLocaleString("en-US")} jobs waiting, oldest ${opFmtS(lag)}.`;
+    else say = `Workers keep up: ${rigFmt2.rps(S.thru || 0)} jobs a second, ${Math.round(100 * (S.thru || 0) / (S.cap || 1))}% of their capacity.${S.dlqN >= 1 ? ` ${Math.round(S.dlqN).toLocaleString("en-US")} jobs in the dead-letter queue for a person to check.` : ""}`;
+    return {
+      rig: { node, edge },
+      lag,
+      nums: [["Waiting jobs", Math.round(S.depth).toLocaleString("en-US"), S.depth > 5e3 ? "bad" : S.depth > 500 ? "warn" : ""], ["Oldest job", opFmtS(lag), lag > 30 ? "bad" : lag > 5 ? "warn" : ""], ["Finished", rigFmt2.rps(S.thru || 0) + "/s"], [S.dlq ? "Dead letters" : "Stuck forever", Math.round(S.dlq ? S.dlqN : S.stuck).toLocaleString("en-US"), !S.dlq && S.stuck > 0 ? "bad" : ""]],
+      say,
+      series: S.depth
+    };
+  },
+  chart: { label: "Waiting jobs", fmt: (v) => Math.round(v).toLocaleString("en-US"), max: 1e3 },
+  beats: {
+    problem: { h: "The payment provider is slow today", body: ["Checkout used to call the payment provider directly. When the provider slowed down, every checkout waited with it, and at peak, checkouts timed out.", "Now checkout drops a job on a **queue** and answers the shopper at once. Payment workers take jobs from the queue at their own pace."] },
+    observe: { h: "Send a burst", body: ["Press **Flash sale burst**: five times the checkouts for 20 seconds. Watch the queue fill, then drain."], goalText: "Build a backlog of 1,000 jobs", goal: (S) => !!S.seen.backlog, won: "The queue absorbed the burst. Nobody's checkout failed." },
+    experiment: {
+      h: "Workers, failures and poison",
+      body: ["Try:"],
+      list: ["Add **workers** until the backlog drains in seconds.", "Raise the **failure rate** to 20%: retries multiply the work.", "Turn on **poison messages**, set retries to **Forever** and turn the **dead-letter queue** off. Watch them clog the workers.", "Now cap retries at 3 and turn the dead-letter queue back on."],
+      goalText: "Get poison messages stuck, then free the workers",
+      goal: (S) => !!S.seen.stuck && S.retries !== 99 && S.dlq,
+      won: "Bad jobs now go to the dead-letter queue instead of looping forever."
+    },
+    concept: { h: "Message queues", body: ["A **queue** sits between a producer and its consumers so each can run at its own speed. Delivery is usually **at least once**, so consumers must be safe to run twice."], table: [["Backlog", "Jobs waiting. Fine if it drains; a problem if it only grows."], ["Retries with backoff", "Try again later, waiting longer each time."], ["Dead-letter queue", "Where jobs go after the last retry, for a person to inspect."], ["Idempotency", "Processing the same job twice has the same effect as once."]] },
+    why: { h: "Why it works, in numbers", body: ["Two formulas describe every queue."], live: (S, M) => {
+      const f = S.fail / 100, r = S.retries === 99 ? Infinity : S.retries, a = r === Infinity ? 1 / (1 - Math.min(0.99, f)) : (1 - Math.pow(f, r + 1)) / (1 - Math.min(0.999, f));
+      return `<div class="op-tbl"><div><b>Little's law</b><span>wait = waiting jobs ÷ jobs per second = ${Math.round(S.depth).toLocaleString("en-US")} ÷ ${rigFmt2.rps(S.thru || 1)} = <code>${opFmtS(M.lag)}</code></span></div><div><b>Work per job</b><span>with ${S.fail}% failures and ${S.retries === 99 ? "unlimited" : S.retries} retries, each job takes <code>${a.toFixed(2)}</code> attempts on average</span></div><div><b>Capacity needed</b><span>${rigFmt2.rps(S.rate)}/s × ${a.toFixed(2)} = ${rigFmt2.rps(S.rate * a)} attempts/s ÷ 60 per worker = <code>${Math.ceil(S.rate * a / 60)} workers</code> just to keep up</span></div></div>`;
+    } },
+    challenge: {
+      h: "Survive the flash sale",
+      body: ["At **300 checkouts a second** with **5% failures** and **poison messages on**, run a **flash sale burst** and keep the **oldest job under 30 s**, with **nothing stuck**."],
+      goalText: "Finish a burst within the limits",
+      goal: (S) => S.rate >= 300 && S.fail >= 5 && S.poison && S.dlq && S.retries !== 99 && S.seen.burstDone && S.lastBurstMax < 30 && S.t < S.burstUntil + 30,
+      need: (S) => S.rate < 300 ? "Checkouts must be at least 300/s" : S.fail < 5 ? "Failure rate must be at least 5%" : !S.poison ? "Turn poison messages on" : !S.dlq || S.retries === 99 ? "Poison messages need finite retries and a DLQ" : !S.seen.burstDone ? "Run a burst and let it finish" : `Oldest job reached ${opFmtS(S.lastBurstMax || 0)} in the last burst`,
+      won: "The burst came and went. Orders waited a little, none were lost, none got stuck."
+    },
+    test: { h: "Check your understanding", quiz: [
+      { q: "6,000 jobs are waiting and workers finish 200 a second. How long has the newest job to wait?", o: ["3 s", "30 s", "200 s", "6,000 s"], a: 1, why: "Little's law: 6,000 ÷ 200 = 30 seconds." },
+      { q: "What is a dead-letter queue for?", o: ["Making jobs faster", "Holding jobs that failed every retry", "Deleting old jobs", "Storing successful jobs"], a: 1, why: "It stops a bad job from being retried forever and keeps it for a person or a fix to handle." },
+      { q: "A worker charges a card, then crashes before acknowledging the job. What protects the customer?", o: ["Nothing, they are charged twice", "An idempotency key on the charge", "A bigger queue", "More workers"], a: 1, why: "The job is delivered again. With an idempotency key the payment provider recognises the repeat and does not charge twice." }
+    ] },
+    takeaway: {
+      h: "What to remember",
+      body: ["Queues turn a burst into a delay instead of an outage. Size workers for arrival rate × attempts, cap retries with backoff, send the rest to a dead-letter queue, and make every consumer idempotent."],
+      say: "Checkout writes the order and enqueues a payment job, then returns. Workers process with at-least-once delivery, retries with exponential backoff, a DLQ after five attempts, and an idempotency key per order so a retry can never double-charge."
+    }
+  }
+};
+window.LR_OPS = { OPS, state: () => op, beat: (i) => opBeat(i), set: (k, v) => {
+  op.S[k] = v;
+  opControls();
+  opUpdate();
+}, tick: (n) => {
+  for (let i = 0; i < n; i++) {
+    op.S.t += 0.25;
+    if (op.L.tick) op.L.tick(op.S, 0.25);
+    opUpdate(true);
+  }
+} };
+
+// src/js/12-design.js
+var sd = { deck: "sd", seen: {}, quiz: {}, cat: store7.get("lr.sd.cat") === "problems" ? "problems" : "concepts", view: "list", id: null, sim: 0, k: 0, sec: 0, play: null, anim: null, sel: null, pending: 0, answers: {}, deepPick: {}, keepScroll: false, full: false, mode: "watch", run: "live" };
+var SD_GRADE = { Weak: 0, Good: 1, Strong: 2 };
+var SD_MOVED = {
+  "local-delivery": "inventory-hold",
+  "swipe-matching": "local-reviews",
+  "code-judge": "online-exam",
+  "live-comments": "chat",
+  "activity-tracker": "warehouse-tracking",
+  "online-auction": "inventory-hold",
+  "ai-chat": "inference-router",
+  "online-chess": "chat",
+  "price-tracker": "notifications",
+  "stock-trading": "fraud-check",
+  "flash-sale": "inventory-hold",
+  "post-search": "product-search",
+  "news-aggregator": "news-feed"
+};
+for (const [old, now] of Object.entries(SD_MOVED)) if (SD_PROBLEMS[now] && !(old in SD_PROBLEMS)) Object.defineProperty(SD_PROBLEMS, old, { get: () => SD_PROBLEMS[now], enumerable: false });
+var sdId = (id) => SD_MOVED[id] && SD_PROBLEMS[SD_MOVED[id]] ? SD_MOVED[id] : id;
+(function sdMigrate() {
+  try {
+    const last = store7.get("lr.sd.last");
+    if (last && sdId(last) !== last) store7.set("lr.sd.last", sdId(last));
+    const L = JSON.parse(store7.get("lr.last") || "null");
+    if (L && L.k === "sd" && sdId(L.id) !== L.id) {
+      L.id = sdId(L.id);
+      store7.set("lr.last", JSON.stringify(L));
+    }
+    const P = JSON.parse(store7.get("lr.plan") || "null");
+    let ch = false;
+    if (P && Array.isArray(P.tasks)) P.tasks.forEach((t) => {
+      if (t && t.kind === "sd" && sdId(t.ref) !== t.ref) {
+        t.ref = sdId(t.ref);
+        ch = true;
+      }
+    });
+    if (ch) store7.set("lr.plan", JSON.stringify(P));
+  } catch (e) {
+  }
+})();
+var SD_CSECTIONS = [["idea", "The idea"], ["how", "How it works"], ["choose", "Choices"], ["use", "In interviews"], ["check", "Check yourself"]];
+var sdIsC = () => sd.cat === "concepts";
+var sdSections = () => sdIsC() ? SD_CSECTIONS : SD_JOURNEY;
+var SD_DECKS = {
+  sd: { title: "System design", cc: SD_CONCEPT_CATALOG, st: SD_STAGES, pc: SD_CATALOG, ps: SD_PSTAGES },
+  ai: { title: "AI system design", cc: AI_CONCEPT_CATALOG, st: AI_STAGES, pc: AI_CATALOG, ps: AI_PSTAGES }
+};
+var sdD = () => SD_DECKS[sd.deck] || SD_DECKS.sd;
+function sdDeckOf(id) {
+  const has = (k) => SD_DECKS[k].cc.some((c) => c.id === id) || SD_DECKS[k].pc.some((c) => c.id === id);
+  return has(sd.deck) ? sd.deck : has("ai") ? "ai" : "sd";
+}
+function sdDeckTab() {
+  if (mode3 !== "design") return;
+  const tab = sd.deck === "ai" && document.querySelector('.modes .tab[data-mode="ai"]') ? "ai" : "design";
+  document.querySelectorAll(".modes .tab").forEach((t) => {
+    t.setAttribute("aria-selected", t.dataset.mode === tab);
+    t.tabIndex = t.dataset.mode === tab ? 0 : -1;
+  });
+  document.body.dataset.area = sd.deck === "ai" ? "ai-sd" : "system-design";
+}
+var sdCatalog = () => sdIsC() ? sdD().cc : sdD().pc;
+var sdStore = () => sdIsC() ? SD_CONCEPTS : SD_PROBLEMS;
+var SD_W = 1e3;
+var SD_H = 536;
+var NW = 160;
+var NH = 70;
+var SD_DEPTH = 9;
+var SD_SCALE = 1.25;
+var SD_LBL = 52;
+var SD_DATA = 64;
+var SD_WORK = 60;
+var SD_HALF = 53;
+var SD_TOP = 48;
+var SD_BOT = 62;
+var SD_Y0 = 0;
+var SD_VH = SD_H;
+function sdScaleOf(P) {
+  if (P._sdScale) return P._sdScale;
+  const ns = P.node || [];
+  let s = 1.62;
+  for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++)
+    if (Math.abs(ns[i].x - ns[j].x) < 120 && Math.abs(ns[i].y - ns[j].y) <= 110) s = 1.4;
+  return P._sdScale = s;
+}
+function sdUseScale(P, tagw) {
+  const s = SD_SCALE = sdScaleOf(P);
+  SD_TAGW = tagw || 380;
+  SD_LBL = Math.round(30 * s + 14);
+  SD_DATA = Math.round(30 * s + 26);
+  SD_WORK = Math.round(30 * s + 22);
+  SD_HALF = Math.round(34 * s + 10);
+  SD_TOP = Math.round(30 * s + 10);
+  SD_BOT = Math.round(30 * s + 24);
+  const ns = P.node || [], ys = ns.map((n) => n.y);
+  if (!ns.length) {
+    SD_Y0 = 0;
+    SD_VH = SD_H;
+    return;
+  }
+  const note = {};
+  (P.sim || []).forEach((S) => S.step.forEach((st) => {
+    if (st.msg && (!st.to || st.to === st.from)) note[st.from] = Math.max(note[st.from] || 0, sdTagBox(st.msg, 0, 0).h);
+  }));
+  SD_Y0 = Math.min(...ns.map((n) => n.y - Math.max(SD_TOP, note[n.id] ? SD_WORK + note[n.id] - 13 : 0))) - 8;
+  SD_VH = Math.max(...ns.map((n) => n.y + SD_LBL + (n.optional ? 26 : 12))) - SD_Y0;
+  if (SD_VH < 480) {
+    SD_Y0 -= 480 - SD_VH;
+    SD_VH = 480;
+  }
+}
+function sdDataTag(n, text, fresh) {
+  const lines = String(text).split("\n").slice(0, 3), w = Math.min(600, Math.max(...lines.map((l) => l.length)) * 8.5 + 16), hgt = lines.length * 19 + 8, y = sdDataY(n, hgt);
+  const x = Math.max(4, Math.min(SD_W - w - 4, n.x - w / 2)), cx = x + w / 2;
+  return { box: { x, y, w, h: hgt }, svg: `<g class="sd-data${fresh ? " fresh" : ""}" data-of="${n.id}"><rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l, i) => `<text x="${cx}" y="${y + 18 + i * 19}">${esc7(l)}</text>`).join("")}</g>` };
+}
+function sdDataY(n, hgt) {
+  const y = n.y + SD_DATA;
+  return y + hgt > SD_Y0 + SD_VH - 4 ? n.y - SD_TOP - hgt - 6 : y;
+}
+function sdViewBox() {
+  return `0 ${SD_Y0} ${SD_W} ${SD_VH}`;
+}
+function sdMinH() {
+  return `--sd-minh:${Math.round(SD_MIN * SD_VH)}px`;
+}
+var SD_MIN = 0.72;
+var sdGear = (cx, cy, r1, r2, n) => {
+  let d = "";
+  for (let i = 0; i < n * 4; i++) {
+    const a = i / (n * 4) * Math.PI * 2 - Math.PI / 2, r = i % 4 < 2 ? r2 : r1;
+    d += (i ? "L" : "M") + (cx + r * Math.cos(a)).toFixed(1) + " " + (cy + r * Math.sin(a)).toFixed(1);
+  }
+  return d + "Z";
+};
+var SD_ART = {
+  client: `<path class="s" d="M7 8h32v27H7z"/><path class="w" d="M10 11h26v21H10z"/><path class="t n" d="M13 14h9v6h-9z"/><path class="o" d="M25 15h8M25 19h6M13 24h20M13 28h14"/><path class="t" d="M3 36h40l6 8H9z"/><path class="s" d="M9 44h40v3H9z"/><path class="o" d="M12 39h26M14 41.5h26"/>
+    <rect class="s" x="42" y="20" width="17" height="32" rx="3.5"/><rect class="f" x="40" y="19" width="17" height="32" rx="3.5"/><rect class="w" x="42.5" y="23" width="12" height="22" rx="1"/><path class="y" d="M44 26.5h9v5h-5.5l-3.5 3z"/><path class="o" d="M44.5 38h7M44.5 41h5"/><circle class="w n" cx="48.5" cy="48" r="1.3"/>`,
+  gateway: `<path class="s" d="M50 26l7-4v30l-7 4z"/><path class="f" d="M7 26L28.5 11 50 26v30H7z"/><path class="t" d="M5 27L28.5 10 52 27 59 22 35.5 5z"/><path class="o hl" d="M10 34h7M40 34h7M10 41h7M40 41h7M10 48h7M40 48h7"/><path class="s" d="M19 56V42a9.5 9.5 0 0 1 19 0v14z"/><path class="o w2" d="M28.5 33v23"/><circle class="y n" cx="25" cy="46" r="1.5"/><circle class="y n" cx="32" cy="46" r="1.5"/><circle class="g" cx="51" cy="11" r="7.5"/><path class="o w2" d="M47.5 11l2.5 2.5 4.5-5"/>`,
+  lb: `<path class="o k" d="M32 27V18M32 18L13 9M32 18L51 9M32 18V5"/><path class="k n" d="M9 7l6-1-2 5zM55 7l-6-1 2 5zM29 6l3-4 3 4z"/><path class="t" d="M6 38l26-13 26 13-26 13z"/><path class="f" d="M6 38l26 13v8L6 46z"/><path class="s" d="M32 51l26-13v8L32 59z"/><circle class="g" cx="12" cy="44" r="1.8"/><circle class="g" cx="18" cy="47" r="1.8"/><circle class="y" cx="24" cy="50" r="1.8"/><path class="o hl" d="M38 51l14-7"/>`,
+  service: `<path class="t" d="M13 13l10-7h28l-10 7z"/><path class="s" d="M41 13l10-7v44l-10 7z"/><path class="f" d="M13 13h28v44H13z"/>
+    <rect class="w" x="16" y="17" width="22" height="10" rx="1.5"/><rect class="w" x="16" y="30" width="22" height="10" rx="1.5"/><rect class="w" x="16" y="43" width="22" height="10" rx="1.5"/><circle class="g" cx="20" cy="22" r="2"/><circle class="g" cx="20" cy="35" r="2"/><circle class="y" cx="20" cy="48" r="2"/><path class="o" d="M25 22h10M25 35h10M25 48h10"/><path class="o hl" d="M44 16v34M47.5 13.5v34"/>`,
+  cache: `<path class="o pin" d="M14 41l-5 2.5M20 44l-5 2.5M26 47l-5 2.5M38 47l5 2.5M44 44l5 2.5M50 41l5 2.5"/><path class="s" d="M8 38l24 12 24-12v5L32 55 8 43z"/><path class="f" d="M8 38l24-12 24 12-24 12z"/><path class="t" d="M17 38l15-7.5 15 7.5-15 7.5z"/><path class="y" d="M37 3L20 26h10l-5 17 19-25H33.5z"/>`,
+  db: `<path class="f" d="M11 13v38c0 4 9.4 7 21 7s21-3 21-7V13"/><path class="s n" d="M42 18.6c6.700-1.300 11-3.400 11-5.600v38c0 2.200-4.300 4.300-11 5.600z"/><path class="o" d="M11 26c0 4 9.4 7 21 7s21-3 21-7M11 39c0 4 9.4 7 21 7s21-3 21-7"/><path class="o" d="M11 13v38c0 4 9.4 7 21 7s21-3 21-7V13"/><ellipse class="t" cx="32" cy="13" rx="21" ry="7"/><ellipse class="o hl2" cx="32" cy="13" rx="12" ry="3.5"/><path class="o hl" d="M16 18v29"/><circle class="g" cx="46" cy="37" r="1.8"/><circle class="g" cx="46" cy="50" r="1.8"/><circle class="y" cx="46" cy="24" r="1.8"/>`,
+  queue: `<path class="o k" d="M14 9h34"/><path class="k n" d="M47 4l8 5-8 5z"/><rect class="f" x="5" y="25" width="16" height="12" rx="1.5"/><path class="o w2" d="M5.5 25.5l7.5 6 7.5-6"/><rect class="w" x="23.5" y="25" width="16" height="12" rx="1.5"/><path class="o" d="M24 25.5l7.5 6 7.5-6"/><rect class="w" x="42" y="25" width="16" height="12" rx="1.5"/><path class="o" d="M42.5 25.5l7.5 6 7.5-6"/>
+    <path class="t" d="M2 44l6-6h56l-6 6z"/><path class="f" d="M2 44h56v8H2z"/><path class="s" d="M58 44l6-6v8l-6 6z"/><circle class="w n" cx="8" cy="48" r="2"/><circle class="w n" cx="20" cy="48" r="2"/><circle class="w n" cx="32" cy="48" r="2"/><circle class="w n" cx="44" cy="48" r="2"/><circle class="w n" cx="54" cy="48" r="2"/>`,
+  stream: `<path class="o rs" d="M3 22c9-9 15 9 24 0s15-9 24 0 8 4 10 3"/><path class="o rf" d="M3 36c9-9 15 9 24 0s15-9 24 0 8 4 10 3"/><path class="o rs" d="M3 50c9-9 15 9 24 0s15-9 24 0 8 4 10 3"/><circle class="w" cx="15" cy="19" r="3.5"/><circle class="y" cx="39" cy="25" r="3.5"/><circle class="y" cx="15" cy="33" r="3.5"/><circle class="w" cx="39" cy="39" r="3.5"/><circle class="w" cx="27" cy="50" r="3.5"/><path class="k n" d="M57 30l6 6-6 6z"/>`,
+  store: `<path class="s" d="M9 31l12-7h36l-12 7z"/><g transform="rotate(-12 22 20)"><rect class="w" x="13" y="5" width="18" height="26" rx="1.5"/><path class="o" d="M17 11h10M17 15.5h10M17 20h7"/></g><g transform="rotate(10 38 18)"><rect class="w" x="27" y="4" width="21" height="26" rx="1.5"/><path class="f n" d="M29.5 26l6-8 4.500 5 3-3 4 6z"/><circle class="y n" cx="42.5" cy="10" r="2.6"/></g>
+    <path class="f" d="M9 31h36v26H9z"/><path class="s" d="M45 31l12-7v26l-12 7z"/><path class="t" d="M7 29h40v5H7z"/><path class="o w2" d="M21 43h12"/>`,
+  cdn: `<ellipse class="o k dash" cx="30" cy="36" rx="28" ry="9" transform="rotate(-14 30 36)"/><circle class="f" cx="28" cy="34" r="20"/><path class="t n" d="M18 22c4-3 9-2 10 2s-3 5-7 6-6 6-9 4 0-9 6-12zM34 36c4-1 9 2 8 6s-6 7-9 4-3-9 1-10z"/><ellipse class="o hl" cx="28" cy="34" rx="8" ry="20"/><path class="o hl" d="M8 34h40"/><path class="o w2" d="M15 24a15 15 0 0 1 7-6"/>
+    <path class="y" d="M51 3a7.5 7.5 0 0 0-7.5 7.5c0 5.500 7.500 13 7.500 13s7.5-7.5 7.5-13A7.5 7.5 0 0 0 51 3z"/><circle class="w" cx="51" cy="10.5" r="2.6"/>`,
+  worker: `<circle class="s" cx="26" cy="40" r="18"/><g class="sd-spin"><path class="f" d="${sdGear(26, 36, 13.5, 18, 8)}"/><circle class="t" cx="26" cy="36" r="8"/><circle class="w" cx="26" cy="36" r="3.5"/></g><circle class="s" cx="48" cy="19" r="10"/><g class="sd-spin rev"><path class="y" d="${sdGear(48, 16, 7, 10, 6)}"/><circle class="w" cx="48" cy="16" r="3"/></g>`,
+  search: `<rect class="s" x="9" y="9" width="28" height="38" rx="2" transform="rotate(-8 23 28)"/><rect class="w" x="12" y="6" width="28" height="38" rx="2"/><path class="o" d="M17 13h18M17 19h18M17 25h11M17 31h9"/><path class="o hdl" d="M47 47l11 11"/><circle class="lens" cx="38" cy="38" r="12"/><path class="o w2" d="M31 35a8 8 0 0 1 5-5"/>`,
+  dns: `<path class="s" d="M44 12l9-6v44l-9 6z"/><path class="w" d="M12 12l9-6h32l-9 6z"/><path class="o" d="M16 9.5h30M19 7.5h30"/><path class="f" d="M12 12h32v44H12z"/><rect class="w" x="16" y="17" width="24" height="13" rx="2"/><path class="o" d="M19.5 21.5h14M19.5 25.5h9"/>
+    <rect class="y" x="8" y="17" width="5" height="7" rx="1"/><rect class="g" x="8" y="27" width="5" height="7" rx="1"/><rect class="t" x="8" y="37" width="5" height="7" rx="1"/><path class="o w2" d="M18 43h12"/><path class="w n" d="M29 38.5l7 4.5-7 4.5z"/><circle class="y" cx="38.5" cy="43" r="3"/>`,
+  ext: `<path class="s" d="M18 52a11 11 0 0 1-1.7-21.9A15 15 0 0 1 45.4 26a12.5 12.5 0 0 1 .6 26z"/><path class="t" d="M16 47a11 11 0 0 1-1.7-21.9A15 15 0 0 1 43.4 21a12.5 12.5 0 0 1 .6 26z"/><path class="o k" d="M24 40l12-12M27 28h9v9"/>`
+};
+function sdWrap(t, max = 12) {
+  if (t.length <= max) return [t];
+  const w = t.split(" ");
+  let best = null;
+  for (let i = 1; i < w.length; i++) {
+    const a = w.slice(0, i).join(" "), b = w.slice(i).join(" "), m = Math.max(a.length, b.length);
+    if (!best || m < best[2]) best = [a, b, m];
+  }
+  return best ? [best[0], best[1]] : [t];
+}
+var SD_ART_S = 66;
+function sdRigTint(kind) {
+  const r = SD_RIG[kind] || "app";
+  return RIG_KINDS2[r].tint;
+}
+function sdGlyph(kind) {
+  const r = SD_RIG[kind] || "app";
+  if (r === "queue") return RIG_GLYPH.queue.replace('<g class="slots"></g>', '<g class="slots">' + Array.from({ length: 7 }, (_, i) => `<rect class="${i < 4 ? "k" : "sc"}" x="${-24 + i * 6.4}" y="-8" width="5" height="16" rx="1.2"/>`).join("") + "</g>");
+  return RIG_GLYPH[r];
+}
+function sdIcon(kind) {
+  return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-hidden="true"><g class="rig-n" style="--k:${sdRigTint(kind)}">${sdGlyph(kind)}</g></svg>`;
+}
+function sdFace(n) {
+  return sdShape(n) + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g"><g transform="scale(${SD_SCALE})">${sdGlyph(n.kind)}</g></g></g><text class="sd-lbl" x="${n.x}" y="${n.y + SD_LBL}" text-anchor="middle"><tspan x="${n.x}">${esc7(n.label)}</tspan><title>${esc7(SD_KIND[n.kind] || n.kind)}</title></text>` + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y + SD_LBL + 17}" text-anchor="middle">optional</text>` : "");
+}
+function sdFit(root) {
+  if (!root) return;
+  const room = 176;
+  root.querySelectorAll(".sd-node .sd-lbl tspan").forEach((el) => {
+    try {
+      if (el.getComputedTextLength() > room) {
+        const t = el.parentNode;
+        t.setAttribute("textLength", room);
+        t.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
+    } catch (e) {
+    }
+  });
+}
+var sdRx = (ms, fl) => ms.length ? new RegExp("(^|[^A-Za-z0-9])(" + ms.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![A-Za-z0-9])", fl) : null;
+SD_GLOSSARY.forEach((g) => {
+  const ms = g.match || [g.term], up = ms.filter((m) => m === m.toUpperCase() && /[A-Z]/.test(m)), lo = ms.filter((m) => !up.includes(m));
+  const a = sdRx(up, ""), b = sdRx(lo, "i");
+  g.re = { test: (t) => !!(a && a.test(t) || b && b.test(t)) };
+});
+var sdResizeT = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(sdResizeT);
+  sdResizeT = setTimeout(() => {
+    if (mode3 !== "design" || sd.view !== "prob") return;
+    if (ar.on && $7("#ar-canvas")) return arDraw(ar.k ? arSeq(sdProb())[ar.k - 1] : null, false);
+    if (!sd.pending) sdGo(sd.k, false);
+  }, 150);
+});
+function sdFmt(s) {
+  return esc7(s || "").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+}
+function sdProb() {
+  return sdStore()[sd.id];
+}
+function sdStop() {
+  if (typeof evStop === "function") evStop();
+  if (typeof opStop === "function") opStop();
+  if (typeof plStop === "function") plStop();
+  if (typeof lrMaybe("sdlabs").labStop === "function") lrMod("sdlabs").labStop();
+  if (sd.play) {
+    clearInterval(sd.play);
+    sd.play = null;
+  }
+  if (sd.anim) {
+    cancelAnimationFrame(sd.anim);
+    sd.anim = null;
+  }
+  if (typeof arStop === "function") arStop();
+}
+function sdNeeds() {
+  const r = sd.view === "prob" && sd.id && (SD_CONCEPTS[sd.id] || SD_PROBLEMS[sd.id]);
+  return r && r._b && !lrHas(r._b) ? r._b : null;
+}
+function renderDesign() {
+  const b = sdNeeds();
+  if (b) return lrWith(b, () => {
+    if (mode3 === "design") renderDesign();
+  });
+  const r = designDraw();
+  lrEmit("render:design");
+  return r;
+}
+function designDraw() {
+  sdStop();
+  if (sd.deck === "ai" && sd.view === "evo") sd.view = "list";
+  sdDeckTab();
+  const root = $7("#sd");
+  if (sd.view === "prob" && sdStore()[sd.id]) return sdRenderProb();
+  if (sd.view === "evo") return evOpen();
+  sd.view = "list";
+  root.className = "sd view-list" + (sd.deck === "ai" ? " sd-deck-ai" : "");
+  const D = sdD(), ai = sd.deck === "ai";
+  const nC = D.cc.filter((c) => SD_CONCEPTS[c.id]).length, nP = D.pc.filter((c) => SD_PROBLEMS[c.id]).length;
+  const tabs = `<div class="seg-tabs sd-cats" role="tablist" aria-label="${esc7(D.title)}"><button role="tab" data-cat="concepts" aria-selected="${sdIsC()}">Concepts <span class="sd-cat-n">${nC}</span></button><button role="tab" data-cat="problems" aria-selected="${!sdIsC()}">Design problems <span class="sd-cat-n">${nP}</span></button></div>`;
+  const ways = ai ? `<div class="pset-ways"><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build an AI system from GPU servers, vector stores and caches, then send it traffic</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-tosd"><span><b>System Design basics</b><span>Load balancers, caches, queues and databases: the parts every AI system is built on</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>` : `<div class="pset-ways"><button type="button" class="pset-algo" id="sd-evo"><span><b>From one server to millions</b><span>Grow one design in ${EVO_STAGES.length} steps and see what breaks at each</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build your own system, send it traffic, run a flash sale</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-drills"><span><b>Architecture challenge</b><span>Choose designs, estimate capacity, find the bottleneck</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>${AI_CONCEPT_CATALOG.length ? `<button type="button" class="pset-algo" id="sd-toai"><span><b>AI System Design</b><span>Model calls, GPU servers, batching and cost: the same ideas for AI products</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ""}</div>`;
+  const sub = ai ? sdIsC() ? "How AI products run at scale: the path of a model call, GPU servers, retrieval, caching and cost. Each concept is a short lesson in chapters: watch tokens and requests move, guess what happens next, then push live traffic through it yourself." : "AI design problems, each worked through in the same ten steps around a live simulation, from requirements and token maths to GPU fleets, failures and cost." : null;
+  root.innerHTML = `<div class="pset-in"><div class="pset-top"><div><h1>${esc7(D.title.charAt(0).toUpperCase() + D.title.slice(1))}</h1>
+    <p class="pset-sub">${sub ? sub : sdIsC() ? "Start with the basics. Each concept is a short lesson in chapters: watch requests move through the parts one step at a time, guess what happens next, then check yourself." : "Design problems, each worked through in ten steps around a live simulation: understand the problem, estimate the load, build a first design, watch requests flow, push the traffic, improve it, break it, weigh the cost, then defend the final design."}</p></div>
+    ${tabs}</div>${ways}` + (sdIsC() ? sdConceptList() : sdProblemList()) + `</div>`;
+  root.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
+    sd.cat = b.dataset.cat;
+    store7.set("lr.sd.cat", sd.cat);
+    renderDesign();
+  });
+  root.querySelectorAll("[data-sd]:not([disabled])").forEach((b) => b.onclick = () => sdOpen(b.dataset.sd));
+  if ($7("#sd-evo")) $7("#sd-evo").onclick = () => {
+    sd.view = "evo";
+    renderDesign();
+  };
+  $7("#sd-build").onclick = () => setMode3("build");
+  if ($7("#sd-drills")) $7("#sd-drills").onclick = () => drStart("arch");
+  if ($7("#sd-toai")) $7("#sd-toai").onclick = () => {
+    sd.deck = "ai";
+    sd.cat = "concepts";
+    renderDesign();
+    window.scrollTo(0, 0);
+  };
+  if ($7("#sd-tosd")) $7("#sd-tosd").onclick = () => {
+    sd.deck = "sd";
+    sd.cat = "concepts";
+    renderDesign();
+    window.scrollTo(0, 0);
+  };
+}
+function sdProblemList() {
+  const D = sdD(), built = D.pc.filter((c) => SD_PROBLEMS[c.id]).length;
+  return `<div class="sd-how"><b>How to use it.</b> Open a problem and press <b>Next</b> to send a request through the design one hop at a time. Click any part to read what it does. Then follow the ten numbered steps beside it, in order: they are how an engineer takes a system from a blank page to a design they can defend.${D.cc.some((c) => SD_CONCEPTS[c.id]) ? " New to " + esc7(D.title) + '? <button type="button" class="link-btn inline" data-cat="concepts">Start with the concepts</button>.' : ""}</div>
+    <p class="sd-ready">${built} of ${D.pc.length} problems ready</p>` + D.ps.map((st, si) => {
+    const cs = D.pc.filter((c) => c.stage === st.id);
+    if (!cs.length) return "";
+    return `<div class="sd-stage-h"><span class="sd-stage-n">${si + 1}</span><div><h2>${esc7(st.title)}</h2><p>${esc7(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map((c) => {
+      const ready = !!SD_PROBLEMS[c.id], num = D.pc.indexOf(c) + 1;
+      return `<li><button class="pset-row sd-row" data-sd="${c.id}" ${ready ? "" : "disabled"}><span class="sd-i" aria-hidden="true">${num}</span><span class="pt">${esc7(c.title)}</span><span class="ps">${esc7(c.focus)}</span><span class="lvl ${ready ? "lvl-" + esc7(c.level.toLowerCase()) : "soon"}">${ready ? esc7(c.level) : "Soon"}</span></button></li>`;
+    }).join("") + `</ul></div>`;
+  }).join("") + `<p class="sd-tm">Problems are named for what they do, not after any company's product. Where a company or product is mentioned in a lesson, its name and trademarks belong to its owner; Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>`;
+}
+function sdConceptList() {
+  const D = sdD(), built = D.cc.filter((c) => SD_CONCEPTS[c.id]).length, first = D.cc.find((c) => SD_CONCEPTS[c.id]);
+  return `<div class="sd-how"><b>How to use it.</b> Go in order: each concept uses the ones before it. Inside a concept, press <b>Next</b> to move one step, answer the guesses, and read the lesson beside it. Every interview problem is built from these parts.${first ? ` <button type="button" class="link-btn inline" data-sd="${first.id}">Start with ${esc7(first.title.toLowerCase())}</button>.` : ""}</div>
+    <p class="sd-ready">${built} of ${D.cc.length} concepts ready</p>` + D.st.map((st, si) => {
+    const cs = D.cc.filter((c) => c.stage === st.id);
+    if (!cs.length) return "";
+    return `<div class="sd-stage-h"><span class="sd-stage-n">${si + 1}</span><div><h2>${esc7(st.title)}</h2><p>${esc7(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map((c) => {
+      const C = SD_CONCEPTS[c.id], num = D.cc.indexOf(c) + 1, kind = C && C.icon || (C && C.node && C.node[1] ? C.node[1].kind : "service");
+      return `<li><button class="pset-row sd-row sd-crow" data-sd="${c.id}" ${C ? "" : "disabled"}><span class="sd-i" aria-hidden="true">${num}</span><span class="sd-cico k-${esc7(kind)}" aria-hidden="true">${C ? sdIcon(kind) : ""}</span><span class="pt">${esc7(c.title)}</span><span class="ps">${esc7(c.focus)}</span><span class="lvl ${C ? "" : "soon"}">${C ? `${C.chapters} chapters` : "Soon"}</span></button></li>`;
+    }).join("") + `</ul></div>`;
+  }).join("");
+}
+function sdOpen(id, sim = 0, cat) {
+  const r = sdOpenNow(id, sim, cat);
+  lrEmit("sd:open", id);
+  return r;
+}
+function sdOpenNow(id, sim = 0, cat) {
+  id = sdId(id);
+  sd.deck = sdDeckOf(id);
+  sd.cat = cat || (SD_PROBLEMS[id] ? "problems" : SD_CONCEPTS[id] ? "concepts" : sd.cat);
+  store7.set("lr.sd.cat", sd.cat);
+  sd.view = "prob";
+  sd.id = id;
+  sd.sim = sim;
+  arReset();
+  sdTopics(false);
+  if (typeof OPS !== "undefined" && OPS[id]) sd.mode = "op";
+  else if (sd.mode === "op") sd.mode = "watch";
+  sd.k = 0;
+  sd.sec = 0;
+  sd.sel = null;
+  sd.pending = 0;
+  sd.answers = {};
+  store7.set("lr.sd.last", id);
+  lrMark("sd", id);
+  if (mode3 !== "design") {
+    sdNextDeck(sd.deck);
+    setMode3("design");
+  } else renderDesign();
+  const s = $7("#sd");
+  if (s) s.scrollTop = 0;
+}
+function sdRenderProb() {
+  const P = sdProb(), root = $7("#sd"), hasOp = typeof OPS !== "undefined" && !!OPS[sd.id];
+  if (sd.mode === "op" && !hasOp) sd.mode = "watch";
+  root.className = "sd view-prob" + (sd.mode === "op" ? " sd-opmode" : "");
+  const isC = sdIsC(), ready = sdCatalog().filter((c) => sdStore()[c.id]);
+  const ri = ready.findIndex((c) => c.id === sd.id), num = sdCatalog().findIndex((c) => c.id === sd.id) + 1;
+  const stage = isC ? sdD().st.find((s) => s.id === P.stage) : null;
+  const chips = isC ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s, j) => `<li><button role="tab" class="${sd.seen[sd.id + "|" + j] ? "done" : ""}" data-scen="${j}" aria-pressed="${j === sd.sim}" aria-selected="${j === sd.sim}"><span class="sd-ch-n">${j + 1}</span><span class="sd-ch-t">${esc7(s.title)}</span></button></li>`).join("")}</ol>` : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s, j) => `<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j === sd.sim && !ar.on}" aria-selected="${j === sd.sim && !ar.on}">${esc7(s.title)}</button>`).join("")}<button role="tab" class="chip sd-arch-chip" id="sd-arch-chip" aria-pressed="${ar.on}" aria-selected="${ar.on}" title="The final step: the whole design and how every request flows through it"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg>Overall architecture &amp; flow</button></div>`;
+  const crumb = (sd.deck === "ai" ? "AI · " : "") + (isC ? `Concept ${num} of ${sdD().cc.length} · ${esc7(stage ? stage.title : "")}` : `Design problem ${num} of ${sdD().pc.length}`);
+  const facts = isC ? `<span>${P.sim.length} chapters</span>` : `<span class="sd-lv sd-lv-${esc7((P.level || "").toLowerCase())}">${esc7(P.level)}</span><span>${esc7(P.focus)}</span>`;
+  root.innerHTML = `
+  <div class="lr-subbar sd-sub">
+    <button type="button" class="lr-back" id="sd-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span class="sd-wide">All ${isC ? "concepts" : "problems"}</span></button>
+    <button type="button" class="sd-topics-b" id="sd-topics" aria-expanded="false" aria-controls="sd-drawer" title="Switch topic (T)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Topics</button>
+    <span class="lr-crumb">${crumb}</span>
+    <span class="spacer"></span>
+    <div class="ws-tools sd-tools">
+      <button type="button" class="ghost ws-btn" id="sd-panel-t" aria-pressed="${sdUI.panel}" aria-controls="sd-walkpanel" title="Show or hide the ${isC ? "lesson" : "ten steps"} beside the simulation (W)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg><span>${isC ? "Lesson" : "Ten steps"}</span></button>
+      <button type="button" class="ghost ws-btn" id="sd-focus-t" aria-pressed="${sdUI.focus}" title="Focus: hide everything but this topic (F)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>${sdUI.focus ? "Exit focus" : "Focus"}</span></button>
+    </div>
+  </div>
+  ${sdDrawerHtml(ri, ready, isC)}
+  <section class="sd-sim" aria-label="Simulation">
+    <div class="sd-head"><h1 class="desc-title">${esc7(P.title)}</h1><p class="sd-meta">${facts}</p><p class="sd-sum">${sdFmt(P.summary)}</p></div>
+    ${P.play || P.lab || hasOp ? `<div class="sd-mode" role="tablist" aria-label="Mode">${hasOp ? `<button role="tab" data-mode="op" aria-selected="${sd.mode === "op"}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Operate it</button>` : ""}<button role="tab" data-mode="watch" aria-selected="${sd.mode === "watch"}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode === "play"}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ""}
+    ${P.play && P.lab ? `<div class="seg-tabs sd-run" role="tablist" aria-label="Run it yourself" ${sd.mode === "play" ? "" : "hidden"}><button role="tab" data-run="live" aria-selected="${sd.run !== "lab"}"><span class="sd-live-dot" aria-hidden="true"></span>Live traffic</button><button role="tab" data-run="lab" aria-selected="${sd.run === "lab"}">Experiment</button></div>` : ""}
+    <div id="sd-playground" class="sd-playground" ${sd.mode === "play" && (P.play || P.lab) || sd.mode === "op" ? "" : "hidden"}></div>
+    <div class="sd-watch-wrap" ${sd.mode === "play" && (P.play || P.lab) || sd.mode === "op" ? "hidden" : ""}>
+    ${chips}
+    <div id="sd-watchbody" class="sd-watchbody">
+    <div class="lr-stagecard sd-stagecard">
+      <div class="sd-canvas" id="sd-canvas"></div>
+      <div class="sd-ctl" id="sd-ctl"></div>
+    </div>
+    <div class="sd-cap" id="sd-cap" aria-live="polite"></div>
+    <ol class="sd-steps" id="sd-steps"></ol>
+    </div>
+    ${isC ? "" : '<div id="sd-arch" class="sd-arch" hidden></div>'}
+    </div>
+  </section>
+  <section class="panel sd-walk${isC ? " sd-learn" : ""}" id="sd-walkpanel" aria-label="${isC ? "Lesson" : "Ten steps"}">
+    <div class="desc-tabs${isC ? "" : " sd-journey"}" role="tablist" aria-label="${isC ? "Lesson" : "Ten steps"}">${sdSections().map(([k, t, long], j) => `<button role="tab" data-sec="${j}" aria-selected="${j === sd.sec}"${long ? ` title="${j + 1}. ${esc7(long)}"` : ""}>${isC ? "" : `<span class="sd-jn">${j + 1}</span>`}${esc7(t)}</button>`).join("")}</div>
+    <div class="desc-body sd-body" id="sd-body"></div>
+  </section>`;
+  $7("#sd-back").onclick = () => {
+    sd.view = "list";
+    renderDesign();
+  };
+  $7("#sd-prev").onclick = () => ri > 0 && sdOpen(ready[ri - 1].id);
+  $7("#sd-next").onclick = () => ri < ready.length - 1 && sdOpen(ready[ri + 1].id);
+  sdWireFocus();
+  root.querySelectorAll("[data-scen]").forEach((b) => b.onclick = () => sdScenario(+b.dataset.scen, true));
+  if ($7("#sd-arch-chip")) $7("#sd-arch-chip").onclick = arOpen;
+  root.querySelectorAll("[data-sec]").forEach((b) => b.onclick = () => {
+    sd.sec = +b.dataset.sec;
+    sdRenderWalk();
+  });
+  sd.bar = lrSteps2($7("#sd-ctl"), {
+    id: "sd",
+    next() {
+      sdPause();
+      sdGo(sd.k + 1, true);
+    },
+    back() {
+      sdPause();
+      if (sd.pending) {
+        sd.pending = 0;
+        return sdGo(sd.k, false);
+      }
+      sdGo(sd.k - 1, false);
+    },
+    restart: sdRestart,
+    play() {
+      sd.play ? sdPause() : sdPlay();
+    },
+    jump(k) {
+      sdPause();
+      sdGo(k, k === sd.k + 1);
+    },
+    name(k) {
+      const st = sdProb().sim[sd.sim].step[k - 1];
+      return st ? String(st.msg || sdLabel(st.from)).replace(/<[^>]+>|`/g, "") : "";
+    }
+  });
+  root.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => {
+    sd.mode = b.dataset.mode;
+    sdStop();
+    sdRenderProb();
+  });
+  sdGo(sd.k, false);
+  if (sd.mode === "op") opStart(sd.id);
+  else if (sd.mode === "play") {
+    if (P.lab && (!P.play || sd.run === "lab")) labStart(P.lab);
+    else if (P.play) plStart();
+  }
+  root.querySelectorAll("[data-run]").forEach((b) => b.onclick = () => {
+    sd.run = b.dataset.run;
+    sdStop();
+    sdRenderProb();
+  });
+  sdRenderWalk();
+  if (ar.on) arShow();
+}
+function sdScenario(j, play) {
+  sdStop();
+  sd.sim = j;
+  sd.k = 0;
+  sd.pending = 0;
+  if (ar.on) {
+    ar.on = false;
+    arShow();
+  }
+  document.querySelectorAll("#sd [data-scen]").forEach((b) => {
+    const on = +b.dataset.scen === j;
+    b.setAttribute("aria-pressed", on);
+    b.setAttribute("aria-selected", on);
+  });
+  sdGo(0, false);
+  sdSyncPlay();
+  if (play) sdPlay();
+}
+function sdPlay() {
+  const S = sdProb().sim[sd.sim];
+  if (sd.k >= S.step.length) sdGo(0, false);
+  sdGo(sd.k + 1, true);
+  sd.play = setInterval(() => {
+    if (sd.k >= S.step.length || sd.pending) return sdPause();
+    sdGo(sd.k + 1, true);
+  }, RM3 ? 3200 : 3600);
+  sdSyncPlay();
+}
+function sdPause() {
+  if (sd.play) {
+    clearInterval(sd.play);
+    sd.play = null;
+  }
+  sdSyncPlay();
+}
+function sdSyncPlay() {
+  sdBar();
+}
+function sdState(S, k) {
+  const P = sdProb();
+  const shown = new Set(sd.full ? P.node.map((n) => n.id) : S.start || (S.step.length ? [S.step[0].from] : []));
+  const stats = Object.assign({}, S.stats || {}), used = /* @__PURE__ */ new Map(), data = Object.assign({}, S.data || {}), down = new Set(S.down || []), cut = new Set((S.cut || []).map(([a, b]) => sdKey(a, b)));
+  for (let i = 0; i < k; i++) {
+    const st = S.step[i];
+    (st.down || []).forEach((id) => {
+      down.add(id);
+      shown.add(id);
+    });
+    (st.up || []).forEach((id) => down.delete(id));
+    (st.cut || []).forEach(([a, b]) => {
+      cut.add(sdKey(a, b));
+      shown.add(a);
+      shown.add(b);
+    });
+    (st.heal || []).forEach(([a, b]) => cut.delete(sdKey(a, b)));
+    [st.from, st.to, st.who, ...st.add || [], ...Object.keys(st.data || {})].filter(Boolean).forEach((a) => shown.add(a));
+    if (st.to && st.from !== st.to) used.set(sdKey(st.from, st.to), st);
+    Object.entries(st.data || {}).forEach(([id, v]) => {
+      if (v === "") delete data[id];
+      else data[id] = v;
+    });
+    Object.assign(stats, st.stats || {});
+  }
+  const end = k > 0 && k === S.step.length;
+  if (end) P.node.forEach((n) => shown.add(n.id));
+  return { shown, used, data, end, down, cut, stats };
+}
+var sdKey = (a, b) => a < b ? a + "|" + b : b + "|" + a;
+function sdTime(st) {
+  if (st.wait) return { wait: st.wait };
+  if (st.ms !== void 0) return { ms: st.ms, why: st.took || "" };
+  const N = Object.fromEntries(sdProb().node.map((n) => [n.id, n])), a = (N[st.from] || {}).kind, b = st.to ? (N[st.to] || {}).kind : a;
+  if (!st.to || st.from === st.to) return a === "client" ? { ms: 1, why: "work on the device" } : { ms: 1, why: "a little work on the same machine" };
+  if (a === "client" && b === "cdn" || a === "cdn" && b === "client") return { ms: 15, why: "a short trip to a nearby CDN server" };
+  if (a === "client" || b === "client") return { ms: 40, why: "one trip over the internet" };
+  if (b === "ext") return { ms: 120, why: "a call to an outside service over the internet" };
+  if (a === "ext") return { ms: 40, why: "a message arriving from outside, over the internet" };
+  const T = {
+    cache: [1, "an in-memory lookup or write (like Redis)"],
+    db: [5, "an indexed database read or write"],
+    queue: [3, "adding a message to a queue"],
+    stream: [3, "appending an event to a stream"],
+    store: [30, "reading or writing object storage"],
+    search: [20, "a search index query"],
+    cdn: [30, "the CDN fetching a copy from our servers"]
+  };
+  if (T[b]) return { ms: T[b][0], why: T[b][1] };
+  return { ms: 1, why: "a hop between servers in the same data centre" };
+}
+function sdMsFmt(ms) {
+  return ms >= 1e3 ? Math.round(ms / 100) / 10 + " s" : ms + " ms";
+}
+function sdTotal(S, k) {
+  let t = 0;
+  for (let i = 0; i < k; i++) {
+    const x = sdTime(S.step[i]);
+    if (!x.wait) t += x.ms;
+  }
+  return t;
+}
+function sdToolsFor(id) {
+  const n = sdProb().node.find((n2) => n2.id === id);
+  return n && n.tools ? n.tools : "";
+}
+var sdAkey = (k) => sd.id + "|" + sd.sim + "|" + k;
+function sdGo(k, animate) {
+  const P = sdProb(), S = P.sim[sd.sim], n = S.step.length;
+  k = Math.max(0, Math.min(n, k));
+  if (sd.anim) {
+    cancelAnimationFrame(sd.anim);
+    sd.anim = null;
+  }
+  const nx = S.step[k - 1];
+  if (k === sd.k + 1 && nx && nx.ask && !(sdAkey(k) in sd.answers)) {
+    sd.pending = k;
+    sdPause();
+    return sdAsk(S, nx);
+  }
+  sd.pending = 0;
+  sdFitBoard(S);
+  sd.k = k;
+  const st = sd.k ? S.step[sd.k - 1] : null;
+  sdDraw(S, st, animate && !RM3);
+  const cap = $7("#sd-cap");
+  if (st) {
+    const words = sdWords(S, sd.k);
+    cap.innerHTML = `<div class="sd-count">Step <b>${sd.k}</b> of ${n}${st.to && st.from !== st.to ? ` · <span class="sd-hop">${esc7(sdLabel(st.from))} → ${esc7(sdLabel(st.to))}</span>` : ` · <span class="sd-hop">${esc7(sdLabel(st.from))}</span>`}</div>` + (sdStepView() && st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : "") + (st.talk ? `<p class="sd-talk${sdBubbled() ? " sr-only" : ""}"><b>${esc7(sdLabel(st.who || st.from))}:</b> ${sdFmt(st.talk)}</p>` : "") + sdHeldLine(st) + `<p>${sdFmt(st.say)}</p>${st.code ? `<pre class="sd-code">${esc7(st.code)}</pre>` : ""}` + (!sdStepView() && st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : "") + sdFacts(S, st) + (words.length ? `<details class="sd-words"${sd.words ? " open" : ""}><summary class="sd-words-h">Words to know: ${words.map(([t]) => esc7(t)).join(", ")}</summary><dl>${words.map(([t, d]) => `<div><dt>${esc7(t)}</dt><dd>${sdFmt(d)}</dd></div>`).join("")}</dl></details>` : "");
+  } else {
+    cap.innerHTML = `<div class="sd-count">${esc7(S.title)} · ${n} steps${sdAsks(S) ? ` · ${sdAsks(S)} guesses along the way` : ""}</div><p>${sdFmt(S.intro || "Press Start to send the first request.")}</p>` + (P.analogy && sd.sim === 0 ? `<div class="sd-analogy"><b>In everyday terms</b><p>${sdFmt(P.analogy)}</p></div>` : "");
+  }
+  sdStatsPlace();
+  const wd = cap.querySelector("details.sd-words");
+  if (wd) wd.ontoggle = () => {
+    sd.words = wd.open;
+  };
+  if (sd.k === n && n) {
+    const asks = S.step.map((s, i) => s.ask ? sd.answers[sdAkey(i + 1)] : void 0).filter((v) => v !== void 0);
+    const right = S.step.filter((s, i) => s.ask && sd.answers[sdAkey(i + 1)] === s.ask.answer).length;
+    sd.seen[sd.id + "|" + sd.sim] = 1;
+    const chip = document.querySelector(`#sd .sd-chapters [data-scen="${sd.sim}"]`);
+    if (chip) chip.classList.add("done");
+    cap.innerHTML += (sdIsC() ? `<p class="sd-whole-note">The diagram now shows <b>every part of this concept</b>: the lit links are the path you just followed, the faint ones are used by the other chapters.</p>` : `<p class="sd-whole-note">The diagram now shows the <b>whole architecture</b>: the lit links are the path you just followed, the faint ones are used by the other scenarios.</p>`) + `<div class="sd-done"><p>${sdFmt(S.outro || "That is the whole path. Try another scenario above, or open the walkthrough on the right.")}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right === asks.length ? ". Nicely done." : ". Press Restart to try the questions again."}</p>` : ""}</div>` + sdNextUp() + sdBudget(S);
+    const nc = $7("#sd-nextc");
+    if (nc) nc.onclick = () => sdOpen(nc.dataset.go);
+    chCtaBind(cap);
+    const nx2 = $7("#sd-nextup");
+    if (nx2) nx2.onclick = () => {
+      const t = nx2.dataset;
+      if (t.arch) arOpen();
+      else if (t.ch) sdScenario(+t.ch);
+      else if (t.go) sdOpen(t.go);
+      else {
+        sd.sec = 0;
+        sdRenderWalk();
+        if (innerWidth <= 980) $7(".sd-walk").scrollIntoView({ behavior: RM3 ? "auto" : "smooth" });
+      }
+    };
+  }
+  sdBar();
+  $7("#sd-steps").innerHTML = S.step.map((s, i) => `<li class="${i < sd.k - 1 ? "done" : i === sd.k - 1 ? "on" : ""}"><button type="button" data-k="${i + 1}"><span class="sd-n">${i + 1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span>${s.ask ? '<span class="sd-q" title="A question to guess">?</span>' : ""}</button></li>`).join("");
+  $7("#sd-steps").querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
+    sdPause();
+    sdGo(+b.dataset.k, +b.dataset.k === sd.k + 1);
+  });
+  sdReveal();
+}
+function sdNextUp() {
+  const P = sdProb();
+  if (!sdIsC()) return sd.sim < P.sim.length - 1 ? `<button type="button" class="btn sd-nextup" id="sd-nextup" data-ch="${sd.sim + 1}">Next scenario: ${esc7(P.sim[sd.sim + 1].title)} →</button>` : `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-arch="1">Final step: Overall architecture &amp; flow →</button>`;
+  if (sd.sim < P.sim.length - 1) return `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-ch="${sd.sim + 1}">Next chapter: ${esc7(P.sim[sd.sim + 1].title)} →</button>`;
+  const ready = sdD().cc.filter((c) => SD_CONCEPTS[c.id]), i = ready.findIndex((c) => c.id === sd.id), nx = ready[i + 1];
+  return `<div class="sd-nextrow"><button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>${nx ? `<button type="button" class="btn primary" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc7(nx.title)} →</button>` : ""}</div>${chLessonCta("concept", sd.id)}`;
+}
+function sdFacts(S, st) {
+  const t = sdTime(st), tot = sdTotal(S, sd.k), box = st.to && st.from !== st.to ? st.to : st.from, tools = sdToolsFor(box);
+  const time = t.wait ? `<div class="sd-fact"><span class="sd-fact-h">Time</span><span><b>waits ${esc7(t.wait)}</b>, not counted in the total</span><span class="sd-tot">Total so far <b>${sdMsFmt(tot)}</b></span></div>` : `<div class="sd-fact"><span class="sd-fact-h">Time</span><span><b>about ${sdMsFmt(t.ms)}</b>${t.why ? `: ${esc7(t.why)}` : ""}</span><span class="sd-tot">Total so far <b>${sdMsFmt(tot)}</b></span></div>`;
+  const real = tools ? `<div class="sd-fact"><span class="sd-fact-h">Real tools</span><span><b>${esc7(sdLabel(box))}</b>: ${esc7(tools)}</span></div>` : "";
+  return `<div class="sd-facts">${time}${real}</div>`;
+}
+function sdBudget(S) {
+  const rows = S.step.map((st, i) => {
+    const t = sdTime(st);
+    return `<tr><td>${i + 1}</td><td>${esc7(sdLabel(st.from))}${st.to && st.to !== st.from ? " → " + esc7(sdLabel(st.to)) : ""}</td><td>${t.wait ? "waits " + esc7(t.wait) : sdMsFmt(t.ms)}</td></tr>`;
+  }).join("");
+  return `<details class="sd-budget"><summary>Time budget: about <b>${sdMsFmt(sdTotal(S, S.step.length))}</b> in total. Show every step</summary><table><thead><tr><th>#</th><th>Step</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table><p class="sd-mini">Rough numbers for a quick estimate: about 40 ms for a trip over the internet, 1 ms between servers in one data centre, 1 ms for an in-memory cache, about 5 ms for an indexed database query. Waiting time is not counted.</p></details>`;
+}
+function sdReveal() {
+  const cap = $7("#sd-cap"), cv = $7("#sd-canvas"), pane = $7(".sd-sim");
+  if (!cap || !cv || !pane || !sd.k) return;
+  const key = sd.id + "|" + sd.sim + "|" + sd.k;
+  if (sd.shown === key) return;
+  sd.shown = key;
+  const desk = innerWidth > 980, sv = sdStepView(), card = cv.closest(".sd-stagecard") || cv;
+  const port = desk ? (() => {
+    const r = pane.getBoundingClientRect();
+    return { top: r.top, h: pane.clientHeight, el: pane };
+  })() : sdPort();
+  const say = desk && (cap.querySelector(":scope > p:not(.sd-talk)") || cap);
+  const gap = sv ? 0 : 8, top = card.getBoundingClientRect().top - port.top, bottom = (say || cap).getBoundingClientRect().bottom - port.top;
+  if (desk ? top >= gap - 1 && bottom <= port.h + 1 : Math.abs(top - gap) <= 1) return;
+  if (port.el) port.el.scrollTop += top - gap;
+  else scrollBy(0, top - gap);
+}
+function sdStatsMost(S) {
+  const most = {};
+  [S.stats || {}, ...S.step.map((x) => x.stats || {})].forEach((o) => Object.entries(o).forEach(([k, v]) => {
+    if (!(k in most) || String(v).length > String(most[k]).length) most[k] = v;
+  }));
+  return Object.keys(most).length ? most : null;
+}
+function sdStatsHold(c, S) {
+  const sts = c.querySelector(".sd-stats"), most = sdStatsMost(S);
+  if (!sts || !most) return;
+  const key = sd.id + "|" + sd.sim + "|" + c.clientWidth;
+  if (!sd.statsH || sd.statsH.key !== key) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = sdStatsHtml(most, null);
+    const m = tmp.firstElementChild;
+    m.style.cssText = "visibility:hidden;position:absolute;left:0;right:0;top:0";
+    c.appendChild(m);
+    sd.statsH = { key, h: m.offsetHeight };
+    m.remove();
+  }
+  sts.style.minHeight = sd.statsH.h + "px";
+}
+function sdStatsPlace() {
+  const cap = $7("#sd-cap"), sts = document.querySelector("#sd-canvas .sd-stats");
+  if (!cap || !sdStepView()) return;
+  cap.querySelectorAll(":scope > .sd-stats").forEach((e) => e.remove());
+  if (sts) cap.prepend(sts.cloneNode(true));
+}
+function sdBubbled() {
+  const b = $7("#sd-bubble");
+  return !!(b && !b.hidden && b.getClientRects().length);
+}
+function sdBar() {
+  const S = sdProb().sim[sd.sim];
+  if (!sd.bar || !S || !sd.bar.el.isConnected) return;
+  const st = sd.k ? S.step[sd.k - 1] : null;
+  sd.bar.sync({ k: sd.k, n: S.step.length, zero: true, playing: !!sd.play, held: !!sd.pending, title: st ? sdFmt(st.msg || sdLabel(st.from)) : "" });
+}
+function sdAsks(S) {
+  return S.step.filter((s) => s.ask).length;
+}
+function sdAsk(S, st) {
+  const A = st.ask, cap = $7("#sd-cap");
+  cap.innerHTML = `<div class="sd-ask"><div class="sd-ask-h">Guess before you look</div><p class="sd-ask-q">${sdFmt(A.q)}</p><div class="sd-ask-opts">${A.options.map((o, i) => `<button type="button" class="sd-opt-btn" data-a="${i}">${sdFmt(o)}</button>`).join("")}</div></div>`;
+  cap.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => {
+    sd.answers[sdAkey(sd.pending)] = +b.dataset.a;
+    const k = sd.pending;
+    sd.pending = 0;
+    sdGo(k, true);
+  });
+  sdBar();
+  const f = cap.querySelector("[data-a]");
+  if (f) f.focus({ preventScroll: true });
+  sdReveal();
+}
+function sdHeldLine(st) {
+  const svg = sdStepView() && document.querySelector("#sd-canvas .sd-svg");
+  if (!svg || sd.full) return "";
+  const said = String(st.talk || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return [.../* @__PURE__ */ new Set([st.to || st.from, st.from])].map((id) => {
+    const d = svg.querySelector(`.sd-data[data-of="${id}"]`), g = svg.querySelector(`[data-node="${id}"]`);
+    if (!d || !d.classList.contains("sd-off") || id !== (st.to || st.from) && g && g.classList.contains("sd-off")) return "";
+    const lines = [...d.querySelectorAll("text")].map((x) => x.textContent);
+    if (said && said.includes(lines.join("").toLowerCase().replace(/[^a-z0-9]+/g, ""))) return "";
+    return `<p class="sd-held${d.classList.contains("fresh") ? " fresh" : ""}" data-of="${id}"><b>${esc7(sdLabel(id))} holds</b>${lines.map((l) => `<span>${esc7(l)}</span>`).join("")}</p>`;
+  }).join("");
+}
+function sdAskResult(st, pick) {
+  const A = st.ask, ok = pick === A.answer;
+  return `<div class="sd-ask-res ${ok ? "ok" : "no"}"><b>${ok ? "Right." : "Not quite."}</b> ${ok ? "" : `You picked “${sdFmt(A.options[pick])}”. The answer is “${sdFmt(A.options[A.answer])}”. `}${sdFmt(A.why || "")}</div>`;
+}
+function sdWords(S, k) {
+  if (typeof SD_GLOSSARY === "undefined") return [];
+  const seen = /* @__PURE__ */ new Set(), text = (st) => (st.say || "") + " " + (st.talk || "") + " " + (st.msg || "");
+  const find = (t) => SD_GLOSSARY.filter((g) => g.re.test(t));
+  for (let i = 0; i < k - 1; i++) find(text(S.step[i])).forEach((g) => seen.add(g.term));
+  return find(text(S.step[k - 1])).filter((g) => !seen.has(g.term)).slice(0, 3).map((g) => [g.term, g.means]);
+}
+function sdLabel(id) {
+  const n = sdProb().node.find((n2) => n2.id === id);
+  return n ? n.label : id;
+}
+function sdClip(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if (!dx && !dy) return { x: a.x, y: a.y };
+  const sx = dx ? (NW / 2 + 4) / Math.abs(dx) : Infinity, sy = dy ? (NH / 2 + (dy > 0 ? SD_DEPTH + 4 : 4)) / Math.abs(dy) : Infinity, s = Math.min(sx, sy);
+  return { x: a.x + dx * s, y: a.y + dy * s };
+}
+function sdShape(n) {
+  return `<ellipse class="sd-box" cx="${n.x}" cy="${n.y + 6}" rx="${Math.round(40 * SD_SCALE)}" ry="${Math.round(35 * SD_SCALE)}"/>`;
+}
+function sdBlock(n) {
+  const hw = Math.round(44 * SD_SCALE + 6);
+  return `<rect class="sd-hit" x="${n.x - hw}" y="${n.y - SD_TOP}" width="${hw * 2}" height="${SD_TOP + SD_BOT}"/>`;
+}
+function sdWire(A, B) {
+  const dx = B.x - A.x, dy = B.y - A.y;
+  let P;
+  if (Math.abs(dx) >= Math.abs(dy) * 0.6) {
+    const s = Math.sign(dx) || 1, x1 = A.x + s * SD_HALF, x2 = B.x - s * SD_HALF, mx = (x1 + x2) / 2;
+    P = [[x1, A.y], [mx, A.y], [mx, B.y], [x2, B.y]];
+  } else {
+    const s = Math.sign(dy) || 1, y1 = A.y + (s > 0 ? SD_LBL + 10 : -(SD_TOP - 6)), y2 = B.y + (s > 0 ? -(SD_TOP - 6) : SD_LBL + 10), my = (y1 + y2) / 2;
+    P = [[A.x, y1], [A.x, my], [B.x, my], [B.x, y2]];
+  }
+  const at = (t) => {
+    const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+    return { x: a * P[0][0] + b * P[1][0] + c * P[2][0] + d * P[3][0], y: a * P[0][1] + b * P[1][1] + c * P[2][1] + d * P[3][1] };
+  };
+  return { d: `M${P[0]}C${P[1]} ${P[2]} ${P[3]}`, at };
+}
+function sdDraw(S, st, animate) {
+  sdSizeStepView();
+  sdUseScale(sdProb(), sdStepView() ? innerWidth < 360 ? 180 : 240 : 380);
+  const P = sdProb(), { shown, used, data, end, down, cut, stats } = sdState(S, sd.k), ghost = !sd.full && !end, prev = sd.k ? sdState(S, sd.k - 1).shown : shown;
+  const changed = new Set(st ? Object.keys(st.data || {}) : []);
+  const N = Object.fromEntries(P.node.map((n) => [n.id, n]));
+  const activeEdge = st && st.to && st.from !== st.to ? sdKey(st.from, st.to) : null;
+  const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
+  let fly = null;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc7(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  P.edge.forEach(([a, b]) => {
+    const both = shown.has(a) && shown.has(b);
+    if (!both && !ghost) return;
+    const key = sdKey(a, b), isCut = cut.has(key);
+    const idle = !both || !sd.full && !end && !isCut && !used.has(key) && key !== activeEdge;
+    if (idle && !ghost) return;
+    const w = sdWire(N[a], N[b]);
+    const cls = idle || !both ? "faint" : isCut ? "cut" : key === activeEdge ? "on" : used.has(key) ? "used" : "";
+    h += `<path class="sd-pipe ${cls}" data-a="${a}" data-b="${b}" d="${w.d}"/><path class="sd-edge ${cls}" data-a="${a}" data-b="${b}" d="${w.d}"/>`;
+    if (isCut) {
+      const m = w.at(0.5);
+      h += `<g class="sd-break" transform="translate(${m.x},${m.y})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`;
+    }
+  });
+  P.node.forEach((n) => {
+    if (!shown.has(n.id) && !ghost) return;
+    const isNew = !sd.full && st && !prev.has(n.id);
+    const cls = [shown.has(n.id) ? "" : "faint", hot.has(n.id) ? "hot" : "", down.has(n.id) ? "down" : "", sd.sel === n.id ? "sel" : "", isNew && animate ? "new" : "", n.kind === "ext" ? "ext" : ""].join(" ");
+    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc7(n.label)}, ${esc7(SD_KIND[n.kind] || n.kind)}${n.optional ? ", optional" : ""}${down.has(n.id) ? ", down" : ""}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${down.has(n.id) ? `<g class="sd-downmark" transform="translate(${n.x - NW / 2 + SD_ART_S - 4},${n.y - NH / 2 + 2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>` : ""}</g>`;
+  });
+  const dataBoxes = [];
+  P.node.forEach((n) => {
+    if (!shown.has(n.id) || !data[n.id]) return;
+    const t = sdDataTag(n, data[n.id], changed.has(n.id));
+    dataBoxes.push(t.box);
+    h += t.svg;
+  });
+  if (st) {
+    const A = N[st.from], B = st.to ? N[st.to] : null;
+    if (B && st.from !== st.to) {
+      const w = sdWire(A, B), p = w.at(0), vert = Math.abs(B.x - A.x) < Math.abs(B.y - A.y) * 0.6;
+      const spot = sdChipSpot(w, st.msg || "", vert, Object.fromEntries(P.node.filter((n) => shown.has(n.id) || ghost).map((n) => [n.id, n])), null, dataBoxes), m = spot.at;
+      h += `<path class="sd-flow" d="${w.d}" marker-end="url(#sd-ah)"/>`;
+      h += `<g class="sd-work" id="sd-chip" data-rest="translate(${m.x},${m.y})" transform="translate(${animate ? p.x : m.x},${animate ? p.y : m.y})">${sdTag(st.msg, spot.dir, spot.side)}</g>`;
+      if (animate) h += `<circle class="sd-dot rig-pkt" id="sd-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
+      fly = Object.assign({ rest: spot.t }, w);
+    } else if (st.msg) {
+      h += `<g class="sd-work${animate ? " pop" : ""}" transform="translate(${A.x},${A.y - SD_WORK})">${sdTag(st.msg, 0)}</g>`;
+    }
+  }
+  h += `</svg>`;
+  const c = $7("#sd-canvas");
+  const sv = sdStepView();
+  const hint = sv ? `<div class="sd-maprow"><span class="sd-map-t">${sd.full ? "Every part" : "Where you are"}</span><button type="button" class="link-btn" id="sd-full">${sd.full ? "Back to this step" : "Show all"}</button></div>` : `<p class="sd-hint">Faint parts light up as the request reaches them. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? "Build it step by step" : "Show the whole design"}</button></p>`;
+  c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel ? "" : " hidden"}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? "in total" : "so far"}` : "Press Start"}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ""}${sdStatsHtml(stats, st, sdStatsMost(S))}${hint}`;
+  sdFit(c);
+  sdWfMount(S);
+  if (sv) {
+    sdStatsPlace();
+    sdCamera(c, S, st, fly);
+  } else sdStatsHold(c, S);
+  $7("#sd-full").onclick = () => {
+    sd.full = !sd.full;
+    sdDraw(S, st, false);
+  };
+  if (fly) sdFly(fly);
+  sdBubble(st, N, animate);
+  if (!sv && st && c.scrollWidth > c.clientWidth + 4) {
+    const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x) / 2 / SD_W * c.scrollWidth;
+    c.scrollTo({ left: Math.max(0, mid - c.clientWidth / 2), behavior: animate ? "smooth" : "auto" });
+  }
+  c.querySelectorAll("[data-node]").forEach((g) => {
+    const f = () => {
+      sd.sel = sd.sel === g.dataset.node ? null : g.dataset.node;
+      sdDraw(S, st, false);
+    };
+    g.onclick = f;
+    g.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        f();
+      }
+    };
+  });
+  if (sd.sel) {
+    const n = N[sd.sel];
+    if (n) $7("#sd-note").innerHTML = `<div class="sd-note-h"><b>${esc7(n.label)}</b><span>${esc7(SD_KIND[n.kind] || n.kind)}${n.optional ? " · optional" : ""}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note || "")}</p>${n.tools ? `<p class="sd-note-tools"><b>Real tools:</b> ${esc7(n.tools)}</p>` : ""}`;
+    const x = $7("#sd-note-x");
+    if (x) x.onclick = () => {
+      sd.sel = null;
+      sdDraw(S, st, false);
+    };
+  }
+}
+function sdStepView() {
+  return innerWidth <= 640 && sd.mode !== "play" && sd.mode !== "op";
+}
+function sdPort() {
+  const sc = $7("#sd"), hd = document.querySelector("header.top"), nav = document.querySelector(".modes");
+  if (sc && sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY)) {
+    const r = sc.getBoundingClientRect();
+    return { top: r.top, h: sc.clientHeight, el: sc };
+  }
+  const top = hd && getComputedStyle(hd).position === "sticky" ? hd.getBoundingClientRect().bottom : 0;
+  const bot = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+  return { top, h: bot - top, el: null };
+}
+function sdSizeStepView() {
+  const body = $7("#sd-watchbody");
+  if (!body) return;
+  const on = sdStepView();
+  body.classList.toggle("sd-sv", on);
+  if (!on) {
+    body.style.removeProperty("--sd-port");
+    body.style.removeProperty("--sd-board");
+    return;
+  }
+  const h = Math.round(sdPort().h), most = Math.max(200, Math.min(340, Math.round(h * 0.46 - 50)));
+  body.style.setProperty("--sd-port", h + "px");
+  const fit = sd.fit && sd.fit.key === sdFitKey() ? sd.fit.h : 0;
+  body.style.setProperty("--sd-board", (fit ? Math.max(170, Math.min(most, fit)) : most) + "px");
+}
+var sdFitKey = () => [sd.id, sd.sim, sd.full ? 1 : 0, innerWidth, innerHeight].join("|");
+function sdFitBoard(S) {
+  if (!sdStepView()) {
+    sd.fit = null;
+    return;
+  }
+  if (sd.full || sd.fit && sd.fit.key === sdFitKey()) return;
+  sd.fit = null;
+  const k0 = sd.k;
+  let need = 0;
+  for (let k = 0; k <= S.step.length; k++) {
+    sd.k = k;
+    sd.camNeed = 0;
+    sdDraw(S, k ? S.step[k - 1] : null, false);
+    need = Math.max(need, sd.camNeed || 9999);
+  }
+  sd.k = k0;
+  if (sd.anim) {
+    cancelAnimationFrame(sd.anim);
+    sd.anim = null;
+  }
+  sd.fit = { key: sdFitKey(), h: Math.ceil(need) + 4 };
+}
+function sdBB(el) {
+  try {
+    const b = el.getBBox(), m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)/.exec(el.dataset.rest || el.getAttribute("transform") || "");
+    return { x: b.x + (m ? +m[1] : 0), y: b.y + (m ? +m[2] : 0), w: b.width, h: b.height };
+  } catch (e) {
+    return null;
+  }
+}
+function sdLblBB(el) {
+  const b = el && sdBB(el);
+  if (!b) return null;
+  const s = parseFloat(getComputedStyle(el).strokeWidth) || 0;
+  return { x: b.x - s, y: b.y - s, w: b.w + 2 * s, h: b.h + 2 * s };
+}
+var sdUnion = (bs) => {
+  bs = bs.filter(Boolean);
+  if (!bs.length) return null;
+  const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
+  return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y };
+};
+function sdCamera(c, S, st, fly) {
+  const svg = c.querySelector(".sd-svg");
+  if (!svg) return;
+  const W = svg.clientWidth || c.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  const full = { x: 0, y: SD_Y0, w: SD_W, h: SD_VH };
+  let cam = full;
+  if (!sd.full) {
+    const s0 = st || S.step[0], ids = s0 ? [...new Set([s0.from, s0.to].filter(Boolean))] : [];
+    const part = (id) => {
+      const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector(".sd-top"), l = g && g.querySelector(".sd-lbl");
+      return g && sdUnion([t && sdBB(t), sdLblBB(l)]);
+    };
+    const held = (id) => {
+      const d = svg.querySelector(`.sd-data[data-of="${id}"]`);
+      return d && sdBB(d);
+    };
+    const chip = st ? svg.querySelector("#sd-chip") || svg.querySelector(".sd-work") : null;
+    const pad = (b) => b && { x: b.x - 8, y: b.y - 8, w: b.w + 16, h: b.h + 16 };
+    const fits = (b) => b && Math.min(W / b.w, H / b.h) >= SD_MIN;
+    const dest = ids[ids.length - 1];
+    let T = pad(sdUnion(ids.flatMap((id) => [part(id), held(id)]).concat(chip && sdBB(chip))));
+    if (!fits(T) && chip && fly && chip.id === "sd-chip") {
+      const own = chip.getBBox(), name = svg.querySelector(`[data-node="${dest}"] .sd-lbl`), nb = name && sdBB(name);
+      found: for (const withHeld of [true, false]) for (const t of [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]) {
+        const at = fly.at(t), cb = { x: own.x + at.x, y: own.y + at.y, w: own.width, h: own.height };
+        if (nb && sdOverlap(cb, nb) > 0) continue;
+        const U = pad(sdUnion([part(dest), withHeld && held(dest), cb]));
+        if (fits(U)) {
+          T = U;
+          fly.rest = t;
+          chip.dataset.rest = `translate(${at.x},${at.y})`;
+          if (!svg.querySelector("#sd-pkt")) chip.setAttribute("transform", chip.dataset.rest);
+          break found;
+        }
+      }
+    }
+    if (!fits(T)) T = [pad(sdUnion([part(dest), held(dest), chip && sdBB(chip)])), pad(sdUnion([part(dest), chip && sdBB(chip)])), pad(part(dest))].find(fits) || pad(part(dest));
+    if (T) {
+      const k = Math.max(SD_MIN, Math.min(1.15, W / T.w, H / T.h)), w = W / k, h = H / k;
+      const clampX = (x) => w >= SD_W ? (SD_W - w) / 2 : Math.max(0, Math.min(SD_W - w, x));
+      const clampY = (y) => h >= SD_VH ? SD_Y0 + (SD_VH - h) / 2 : Math.max(SD_Y0, Math.min(SD_Y0 + SD_VH - h, y));
+      const others = [...svg.querySelectorAll("[data-node]")].map((g) => part(g.dataset.node)).filter(Boolean);
+      const whole = (x, y) => others.filter((b) => b.x >= x && b.y >= y && b.x + b.w <= x + w && b.y + b.h <= y + h).length;
+      let best = null;
+      for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+        const x = clampX(T.x + T.w - w + (w - T.w) * i / 8), y = clampY(T.y + T.h - h + (h - T.h) * j / 8);
+        if (x > T.x + 0.5 || y > T.y + 0.5 || x + w < T.x + T.w - 0.5 || y + h < T.y + T.h - 0.5) continue;
+        const n = whole(x, y), off2 = Math.abs(x + w / 2 - (T.x + T.w / 2)) + Math.abs(y + h / 2 - (T.y + T.h / 2));
+        if (!best || n > best.n || n === best.n && off2 < best.off) best = { x, y, n, off: off2 };
+      }
+      cam = best ? { x: best.x, y: best.y, w, h } : { x: clampX(T.x + T.w / 2 - w / 2), y: clampY(T.y + T.h / 2 - h / 2), w, h };
+      sd.camNeed = Math.min(H, T.h * k);
+    }
+  }
+  if (cam === full) sd.camNeed = H;
+  svg.setAttribute("viewBox", `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.w.toFixed(1)} ${cam.h.toFixed(1)}`);
+  const inside = (b) => b && b.x >= cam.x - 1 && b.y >= cam.y - 1 && b.x + b.w <= cam.x + cam.w + 1 && b.y + b.h <= cam.y + cam.h + 1;
+  const off = /* @__PURE__ */ new Set();
+  svg.querySelectorAll("[data-node]").forEach((g) => {
+    const top = g.querySelector(".sd-top"), b = sdUnion([top && sdBB(top), sdLblBB(g.querySelector(".sd-lbl"))]);
+    const out = !sd.full && !inside(b);
+    g.classList.toggle("sd-off", out);
+    if (out) off.add(g.dataset.node);
+  });
+  svg.querySelectorAll(".sd-data").forEach((d) => d.classList.toggle("sd-off", !sd.full && (off.has(d.dataset.of) || !inside(sdBB(d)))));
+  svg.querySelectorAll("[data-a]").forEach((e) => e.classList.toggle("sd-off", off.has(e.dataset.a) || off.has(e.dataset.b)));
+  const row = c.querySelector(".sd-maprow");
+  if (!row) return;
+  const P = sdProb(), N = Object.fromEntries(P.node.map((n) => [n.id, n])), hot = new Set(st ? [st.from, st.to] : []);
+  const map = `<svg class="sd-map" viewBox="0 ${SD_Y0} ${SD_W} ${SD_VH}" aria-hidden="true">${P.edge.map(([a, b]) => `<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}"/>`).join("")}${P.node.map((n) => `<circle class="${hot.has(n.id) ? "hot" : off.has(n.id) ? "off" : ""}" cx="${n.x}" cy="${n.y}" r="30"/>`).join("")}${sd.full ? "" : `<rect class="cam" x="${cam.x}" y="${cam.y}" width="${cam.w}" height="${cam.h}" rx="14"/>`}</svg>`;
+  row.insertAdjacentHTML("afterbegin", map);
+}
+function sdStatsHtml(stats, st, keep) {
+  const keys = Object.keys(stats || {});
+  if (!keys.length) return keep ? '<dl class="sd-stats"></dl>' : "";
+  const fresh = new Set(Object.keys(st && st.stats || {}));
+  return `<dl class="sd-stats">${keys.map((k) => `<div class="${fresh.has(k) ? "fresh" : ""}"><dt>${esc7(k)}</dt><dd>${esc7(stats[k])}</dd></div>`).join("")}</dl>`;
+}
+var SD_WF = [["net", "Network", "over the internet"], ["dc", "Inside the data centre", "between our servers"], ["mem", "Memory", "cache reads and writes"], ["disk", "Database and storage", "disk and indexes"], ["dev", "On the device", "browser work"]];
+function sdWfKind(st) {
+  const N = Object.fromEntries(sdProb().node.map((n) => [n.id, n])), a = (N[st.from] || {}).kind, b = st.to ? (N[st.to] || {}).kind : a;
+  if (st.cat) return st.cat;
+  if (!st.to || st.from === st.to) return a === "client" ? "dev" : "dc";
+  if (a === "client" || b === "client" || a === "ext" || b === "ext" || a === "dns" || b === "dns") return "net";
+  if (b === "cache" || a === "cache") return "mem";
+  if (["db", "store", "search"].includes(b) || ["db", "store", "search"].includes(a)) return "disk";
+  return "dc";
+}
+function sdWfMount(S) {
+  let el = $7("#sd-wf");
+  const cap = $7("#sd-cap");
+  if (!sdIsC()) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el && cap) {
+    el = document.createElement("div");
+    el.id = "sd-wf";
+    el.className = "sd-wf-card";
+    cap.after(el);
+  }
+  if (el) el.innerHTML = sdWaterfall(S);
+}
+function sdWaterfall(S) {
+  const rows = S.step.map((st, i) => ({ i, t: sdTime(st), k: sdWfKind(st), st })).filter((r) => !r.t.wait);
+  const total = rows.reduce((a, r) => a + r.t.ms, 0);
+  if (!total) return "";
+  const sums = {};
+  rows.forEach((r) => {
+    if (r.i < sd.k) sums[r.k] = (sums[r.k] || 0) + r.t.ms;
+  });
+  const done = sdTotal(S, sd.k);
+  const bars = rows.map((r) => `<span class="wf-${r.k}${r.i < sd.k - 1 ? " done" : r.i === sd.k - 1 ? " on" : ""}" style="flex:${Math.max(r.t.ms, total / 120)} 0 0" title="${r.i + 1}. ${esc7(sdLabel(r.st.from))}${r.st.to && r.st.to !== r.st.from ? " → " + esc7(sdLabel(r.st.to)) : ""}: ${sdMsFmt(r.t.ms)}"></span>`).join("");
+  const legend = SD_WF.filter(([k]) => rows.some((r) => r.k === k)).map(([k, t, d]) => `<span class="wf-key"><i class="wf-${k}"></i>${esc7(t)} <b>${sdMsFmt(sums[k] || 0)}</b></span>`).join("");
+  return `<div class="sd-wf" aria-label="Where the time goes"><div class="sd-wf-h"><span>Where the time goes</span><span class="sd-wf-t"><b>${sdMsFmt(done)}</b> of about ${sdMsFmt(total)} for this chapter</span></div><div class="sd-wf-bar">${bars}</div><div class="sd-wf-keys">${legend}</div></div>`;
+}
+var SD_TAGW = 380;
+function sdTagLines(t) {
+  const max = Math.max(8, Math.floor((SD_TAGW - 20) / 8.4));
+  if (t.length <= max) return [t];
+  const out = [];
+  let rest = t;
+  while (rest.length > max && out.length < 2) {
+    let cut = -1;
+    for (let i = max; i > max * 0.45; i--) if (/[\s,;{}()=&?\/]/.test(rest[i])) {
+      cut = rest[i] === " " ? i : i + 1;
+      break;
+    }
+    if (cut < 0) cut = max;
+    out.push(rest.slice(0, cut).trimEnd());
+    rest = rest.slice(cut).trimStart();
+  }
+  if (rest.length > max) rest = rest.slice(0, max - 1) + "…";
+  return out.concat(rest ? [rest] : []);
+}
+function sdTag(msg, dir, side) {
+  const t = String(msg || "").replace(/[`*]/g, "");
+  if (!t) return "";
+  const { x, y, w, h, lines } = sdTagBox(t, dir, side);
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>${lines.map((l, i) => `<text x="${x + w / 2}" y="${y + 18 + i * 18}">${esc7(l)}</text>`).join("")}<title>${esc7(t)}</title>`;
+}
+function sdTagBox(t, dir, side) {
+  const lines = sdTagLines(String(t).replace(/[`*]/g, "")), w = Math.max(...lines.map((l) => l.length)) * 8.4 + 20, h = 8 + lines.length * 18;
+  return { w, h, lines, y: dir > 0 ? 14 : dir < 0 ? -10 - h : side ? -h / 2 : 13 - h, x: side > 0 ? 12 : side < 0 ? -w - 12 : -w / 2 };
+}
+function sdNodeBox(n) {
+  const lw = Math.min(176, String(n.label || "").length * 8.2);
+  const hw = Math.max(34 * SD_SCALE + 8, lw / 2 + 4);
+  return { x: n.x - hw, y: n.y - SD_TOP, w: hw * 2, h: SD_TOP + SD_LBL + 8 };
+}
+var sdOverlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+function sdChipSpot(w, msg, vert, N, skip, extra) {
+  const names = Object.values(N).map((n) => {
+    const lw = Math.min(176, String(n.label || "").length * 8.2) + 8;
+    return { x: n.x - lw / 2, y: n.y + SD_LBL - 15, w: lw, h: n.optional ? 38 : 22, k: 4 };
+  });
+  const boxes = Object.values(N).map(sdNodeBox).concat(extra || [], names);
+  let best = null;
+  for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
+    const m = w.at(t);
+    for (const [dir, side] of vert ? [[0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1], [-1, 0], [1, 0]] : [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+      const b = sdTagBox(msg, dir, side), r = { x: m.x + b.x, y: m.y + b.y, w: b.w, h: b.h };
+      let cost = boxes.reduce((a, o) => a + sdOverlap(r, o) * (o.k || 1), 0);
+      if (r.x < 0 || r.x + r.w > SD_W || r.y < SD_Y0 || r.y + r.h > SD_Y0 + SD_VH) cost += 1e6;
+      cost += Math.abs(t - 0.5) * 40;
+      if (!best || cost < best.cost) best = { t, dir, side, cost, at: m };
+    }
+  }
+  return best;
+}
+function sdBubble(st, N, animate) {
+  const b = $7("#sd-bubble");
+  if (!b || !st || !st.talk) return;
+  const who = st.who || st.from, n = N[who], stage = b.parentElement, svg = stage.querySelector("svg"), g = stage.querySelector(`[data-node="${who}"]`);
+  if (!n || !svg || !g) return;
+  b.innerHTML = `<b>${esc7(n.label)}</b>${sdFmt(st.talk)}`;
+  b.hidden = false;
+  const chip = stage.querySelector("#sd-chip"), was = chip && chip.getAttribute("transform");
+  if (chip && chip.dataset.rest) chip.setAttribute("transform", chip.dataset.rest);
+  const sr = stage.getBoundingClientRect(), r = g.getBoundingClientRect();
+  b.style.left = "0px";
+  b.style.width = "";
+  b.style.maxWidth = Math.min(250, sr.width - 16) + "px";
+  const bw0 = Math.max(120, Math.min(250, sr.width - 16, Math.ceil(b.getBoundingClientRect().width) + 2));
+  const sizes = [bw0, 200, 160, 120].filter((w, i) => i === 0 || w < bw0 - 20).map((w) => {
+    b.style.width = w + "px";
+    return [w, b.offsetHeight];
+  });
+  b.style.maxWidth = "";
+  const cx = r.left - sr.left + r.width / 2, cy = r.top - sr.top + r.height / 2;
+  const others = [];
+  stage.querySelectorAll(".sd-node").forEach((e) => {
+    if (e === g) return;
+    const k = e.classList.contains("hot") ? 1.5 : e.classList.contains("faint") ? 0.6 : 1, l = e.querySelector(".sd-lbl"), t = e.querySelector(".sd-top");
+    if (l) {
+      const q = l.getBoundingClientRect();
+      others.push({ r: { left: q.left - 6, right: q.right + 6, top: q.top - 6, bottom: q.bottom + 6 }, w: 40 * k });
+    }
+    if (t) others.push({ r: t.getBoundingClientRect(), w: 3 * k });
+  });
+  stage.querySelectorAll(".sd-data, .sd-work").forEach((e) => {
+    const q = e.getBoundingClientRect(), pad = e.classList.contains("sd-work") ? 8 : 4;
+    others.push({ r: { left: q.left - pad, right: q.right + pad, top: q.top - pad, bottom: q.bottom + pad }, w: e.classList.contains("sd-work") ? 60 : e.classList.contains("fresh") ? 40 : 8 });
+  });
+  if (chip && was) chip.setAttribute("transform", was);
+  const cover = (x, y, bw2, bh2) => others.reduce((a, o) => {
+    const ox = Math.max(0, Math.min(x + bw2, o.r.right - sr.left) - Math.max(x, o.r.left - sr.left)), oy = Math.max(0, Math.min(y + bh2, o.r.bottom - sr.top) - Math.max(y, o.r.top - sr.top));
+    return a + ox * oy * o.w;
+  }, 0);
+  const cands = [], T = r.top - sr.top, Bt = r.bottom - sr.top, L = r.left - sr.left, R = r.right - sr.left;
+  for (const [bw2, bh2] of sizes) for (const d of [10, 22, 34, 48]) {
+    const pay = (d - 10) * 40 + (bw0 - bw2) * 12;
+    for (let dx = -(bw2 / 2 - 16); dx <= bw2 / 2 - 16; dx += 20) {
+      cands.push(["above", cx - bw2 / 2 + dx, T - bh2 - d, bw2, bh2, pay + Math.abs(dx) * 6]);
+      cands.push(["below", cx - bw2 / 2 + dx, Bt + d, bw2, bh2, pay + Math.abs(dx) * 6]);
+    }
+    for (let dy = -bh2 / 2 + 16; dy <= bh2 / 2 - 16 + 1e-6; dy += Math.max(4, (bh2 - 32) / 6)) {
+      cands.push(["right", R + d + 2, cy - bh2 / 2 - dy, bw2, bh2, pay + Math.abs(dy) * 6]);
+      cands.push(["left", L - bw2 - d - 2, cy - bh2 / 2 - dy, bw2, bh2, pay + Math.abs(dy) * 6]);
+    }
+  }
+  const fits = cands.filter(([, x, y, bw2, bh2]) => x >= 4 && x + bw2 <= sr.width - 4 && y >= 0 && y + bh2 <= sr.height);
+  const [side, left, top, bw, bh] = (fits.length ? fits : [["below", Math.max(8, Math.min(sr.width - bw0 - 8, cx - bw0 / 2)), Bt + 10, bw0, sizes[0][1], 0]]).map((c) => [...c.slice(0, 5), cover(c[1], c[2], c[3], c[4]) + c[5]]).sort((a, c) => a[5] - c[5])[0];
+  b.style.width = bw + "px";
+  b.style.left = left + "px";
+  b.style.top = top + "px";
+  b.style.setProperty("--tail", Math.max(14, Math.min(bw - 14, cx - left)) + "px");
+  b.style.setProperty("--tail-y", Math.max(14, Math.min(bh - 14, cy - top)) + "px");
+  b.dataset.side = side;
+  const hit = others.some((o) => o.w >= 40 && Math.min(left + bw, o.r.right - sr.left) - Math.max(left, o.r.left - sr.left) >= 4 && Math.min(top + bh, o.r.bottom - sr.top) - Math.max(top, o.r.top - sr.top) >= 4);
+  if (hit) {
+    b.hidden = true;
+    return;
+  }
+  if (animate) b.classList.add("pop");
+}
+function sdFly(w) {
+  const g = $7("#sd-pkt"), chip = $7("#sd-chip");
+  if (!g) return;
+  const t0 = performance.now(), D = 1100;
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / D), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, at = w.at(e);
+    g.setAttribute("cx", at.x);
+    g.setAttribute("cy", at.y);
+    if (chip) {
+      const c = w.at(Math.min(e * 2, 1) * (w.rest || 0.5));
+      chip.setAttribute("transform", `translate(${c.x},${c.y})`);
+    }
+    if (k < 1) sd.anim = requestAnimationFrame(tick);
+    else {
+      sd.anim = null;
+      g.classList.add("gone");
+    }
+  };
+  sd.anim = requestAnimationFrame(tick);
+}
+function sdList(items, cls) {
+  return items && items.length ? `<ul class="sd-ul ${cls || ""}">${items.map((t) => `<li>${sdFmt(t)}</li>`).join("")}</ul>` : "";
+}
+function sdWatch(simId, label) {
+  const P = sdProb(), j = P.sim.findIndex((s) => s.id === simId);
+  if (j < 0) return "";
+  return `<button type="button" class="sd-watch" data-watch="${j}">${esc7(label || "Watch it: " + P.sim[j].title)}</button>`;
+}
+function sdChoose(list) {
+  return (list || []).map((d, i) => {
+    const pk = sd.id + "|" + i, pick = sd.deepPick[pk], multi = d.option.length > 1;
+    const head = `<div class="sd-deep"><h3>${i + 1}. ${esc7(d.q)}</h3>${d.why ? `<p class="sd-mini">${sdFmt(d.why)}</p>` : ""}`;
+    if (multi && pick === void 0) {
+      const order = d.option.map((o, j) => j).sort((a, b) => (a * 7 + i * 3) % 5 - (b * 7 + i * 3) % 5);
+      return head + `<div class="sd-pick"><span class="sd-pick-h">Which would you choose?</span>${order.map((j) => `<button type="button" class="sd-opt-btn" data-deep="${i}" data-o="${j}">${esc7(d.option[j].name)}</button>`).join("")}<button type="button" class="link-btn sd-pick-skip" data-deep="${i}" data-o="-1">Just show me</button></div></div>`;
+    }
+    const best = d.option.reduce((b, o, j) => SD_GRADE[o.grade] > SD_GRADE[d.option[b].grade] ? j : b, 0);
+    const verdict = !multi || pick < 0 ? "" : pick === best ? `<p class="sd-ask-res ok"><b>Good call.</b> That is the strongest answer here.</p>` : `<p class="sd-ask-res no"><b>Close, but there is a stronger option.</b> Read why below.</p>`;
+    return head + verdict + `<div class="sd-opts">` + d.option.map((o, j) => `<div class="sd-opt g-${o.grade.toLowerCase()}${multi && j === pick ? " picked" : ""}"><div class="sd-opt-h"><span class="sd-grade">${esc7(o.grade)}</span><b>${esc7(o.name)}</b>${multi && j === pick ? '<span class="sd-yours">your pick</span>' : ""}</div><p>${sdFmt(o.text)}</p>${o.sim ? sdWatch(o.sim) : ""}</div>`).join("") + `</div></div>`;
+  }).join("");
+}
+function sdTrades(list) {
+  return list && list.length ? `<h3 class="desc-h">Trade-offs to say out loud</h3><p class="sd-mini">Every choice gives something up. Naming what you gave up is what makes an answer sound senior.</p><div class="sd-trades">` + list.map((t) => `<div class="sd-trade"><div class="sd-trade-h">${esc7(t.choice)}</div><div class="sd-trade-pick"><span class="sd-grade ok">We pick</span><b>${sdFmt(t.pick)}</b><span class="sd-over">over ${sdFmt(t.over)}</span></div><p>${sdFmt(t.why)}</p></div>`).join("") + `</div>` : "";
+}
+function sdDeeper(ref) {
+  const [k, id] = ref.split("/");
+  const t = LR_META2.titles[k] && LR_META2.titles[k][id];
+  if (!t) return null;
+  if (k === "sql") return { t, track: "SQL", go: () => sqOpen(id) };
+  if (k === "nosql") return { t, track: "NoSQL", go: () => nqOpen(id) };
+  if (k === "llm") return { t, track: "LLMs", go: () => lmOpen(id) };
+  if (k === "ml") return { t, track: "Machine Learning", go: () => mlOpen(id) };
+  return null;
+}
+function sdLinks(id) {
+  const c = SD_CONCEPT_CATALOG.find((x) => x.id === id) || AI_CONCEPT_CATALOG.find((x) => x.id === id);
+  if (!c) return "";
+  let h = "";
+  const nd = (c.needs || []).filter((n) => SD_CONCEPTS[n]);
+  if (nd.length) h += `<h3 class="desc-h">Builds on</h3><p class="sd-mini">This lesson uses ideas from these concepts. Open one first if a word here is new.</p><div class="sd-rel">${nd.map((n) => `<button type="button" class="sd-watch" data-rel="${n}">${esc7(SD_CONCEPTS[n].title)}</button>`).join("")}</div>`;
+  const dp = (c.deeper || []).map((r) => [r, sdDeeper(r)]).filter((x) => x[1]);
+  if (dp.length) h += `<h3 class="desc-h">Go deeper in Databases</h3><p class="sd-mini">The database tracks show what happens inside the database itself, on a real engine.</p><div class="sd-rel">${dp.map(([r, d]) => `<button type="button" class="sd-watch" data-deeper="${esc7(r)}">${esc7(d.t)} <span>${d.track}</span></button>`).join("")}</div>`;
+  const ins = (c.inside || []).map((r) => [r, sdDeeper(r)]).filter((x) => x[1]);
+  if (ins.length) h += `<h3 class="desc-h">How it works inside the model</h3><p class="sd-mini">This lesson is the fleet view. These lessons show the same idea inside one model, step by step.</p><div class="sd-rel">${ins.map(([r, d]) => `<button type="button" class="sd-watch" data-deeper="${esc7(r)}">${esc7(d.t)} <span>${d.track}</span></button>`).join("")}</div>`;
+  return h;
+}
+function sdLesson(P, key) {
+  const L = P.learn;
+  let h = "";
+  if (key === "idea") {
+    h += L.idea.map((p, i) => `<p class="${i ? "sd-para" : "sd-lead"}">${sdFmt(p)}</p>`).join("");
+    if (L.flow) h += `<h3 class="desc-h">${esc7(L.flow_title || "The whole idea in one line")}</h3><ol class="sd-strip">${L.flow.map((f, i) => `<li><span class="sd-n">${i + 1}</span><b>${esc7(f.t)}</b><span>${sdFmt(f.d)}</span></li>`).join("")}</ol>`;
+    if (P.analogy) h += `<div class="sd-analogy"><b>In everyday terms</b><p>${sdFmt(P.analogy)}</p></div>`;
+    if (L.key) h += `<h3 class="desc-h">Words to know</h3><dl class="sd-keys">${L.key.map((k) => `<div><dt>${esc7(k.term)}</dt><dd>${sdFmt(k.means)}</dd></div>`).join("")}</dl>`;
+    if (L.numbers) h += `<h3 class="desc-h">Numbers worth remembering</h3>${sdList(L.numbers, "nums")}`;
+    h += sdLinks(P.id);
+  } else if (key === "how") {
+    h += `<p class="sd-lead">${sdFmt(L.how_intro || "The same ideas as the chapters on the left, one at a time. Press Watch it to replay the matching chapter.")}</p>`;
+    h += L.how.map((s, i) => `<div class="sd-hld"><div class="sd-hld-h"><span class="sd-n">${i + 1}</span><h3>${esc7(s.title)}</h3></div>${(s.text || []).map((p) => `<p>${sdFmt(p)}</p>`).join("")}${s.code ? `<pre class="sd-code">${esc7(s.code)}</pre>` : ""}${s.sim ? sdWatch(s.sim) : ""}</div>`).join("");
+  } else if (key === "choose") {
+    h += `<p class="sd-lead">There is rarely one right answer. For each question, pick what you would do before you read the options.</p>` + sdChoose(L.choose) + sdTrades(L.tradeoffs);
+  } else if (key === "use") {
+    const I = L.interview;
+    h += `<p class="sd-lead">${sdFmt(I.intro || "How this concept shows up in a system design interview, and how to talk about it.")}</p>`;
+    h += `<h3 class="desc-h">When to bring it up</h3>${sdList(I.when)}`;
+    if (I.say) h += `<h3 class="desc-h">Say it like a strong candidate</h3><p class="sd-mini">Same idea, two ways to say it. The strong one has a number or a reason.</p><div class="sd-strong">` + I.say.map((x) => `<div class="sd-pair"><p class="weak"><span>Weak</span>${sdFmt(x.weak)}</p><p class="strong"><span>Strong</span>${sdFmt(x.strong)}</p></div>`).join("") + `</div>`;
+    if (I.traps) h += `<h3 class="desc-h">Common mistakes</h3>${sdList(I.traps, "traps")}`;
+    const rel = (L.related || []).filter((id) => SD_PROBLEMS[id]);
+    if (rel.length) h += `<h3 class="desc-h">See it in an interview problem</h3><p class="sd-mini">These problems lean on this concept. Open one to see it inside a whole design.</p><div class="sd-rel">${rel.map((id) => `<button type="button" class="sd-watch" data-rel="${id}">${esc7(SD_PROBLEMS[id].title)}</button>`).join("")}</div>`;
+  } else if (key === "check") {
+    const Q = L.check, got = Q.map((q, i) => sd.quiz[sd.id + "|" + i]), done = got.filter((v) => v !== void 0).length, right = Q.filter((q, i) => got[i] === q.answer).length;
+    h += `<p class="sd-lead">${Q.length} quick questions. Answer from memory, then read why.</p><div class="sd-quiz-score"><span>Answered <b>${done} of ${Q.length}</b></span><span>Right <b>${right}</b></span>${done ? '<button type="button" class="link-btn" data-qz-reset>Start again</button>' : ""}</div>`;
+    h += `<ol class="sd-quiz">` + Q.map((q, i) => {
+      const pick = got[i], open = pick === void 0;
+      return `<li class="${open ? "" : pick === q.answer ? "ok" : "no"}"><p class="sd-quiz-q">${sdFmt(q.q)}</p><div class="sd-quiz-opts">${q.options.map((o, j) => open ? `<button type="button" class="sd-opt-btn" data-qz="${i}" data-a="${j}">${sdFmt(o)}</button>` : `<span class="sd-quiz-o${j === q.answer ? " right" : ""}${j === pick && pick !== q.answer ? " wrong" : ""}">${sdFmt(o)}</span>`).join("")}</div>${open ? "" : `<p class="sd-ask-res ${pick === q.answer ? "ok" : "no"}"><b>${pick === q.answer ? "Right." : "Not quite."}</b> ${sdFmt(q.why)}</p>`}</li>`;
+    }).join("") + `</ol>`;
+    if (done === Q.length) h += `<div class="sd-done sd-quiz-end"><p>${right === Q.length ? "All right. You have this concept." : `You got ${right} of ${Q.length}. Replay the chapters for the ones you missed, then try again.`}</p></div>`;
+  }
+  return h;
+}
+function sdRenderWalk() {
+  const P = sdProb(), W = P.walk, key = sdSections()[sd.sec][0];
+  document.querySelectorAll("#sd [data-sec]").forEach((b) => b.setAttribute("aria-selected", +b.dataset.sec === sd.sec));
+  let h = "";
+  if (sdIsC()) h = sdLesson(P, key);
+  else h = `<h2 class="sd-jh"><span>Step ${sd.sec + 1} of ${SD_JOURNEY.length}</span>${esc7(SD_JOURNEY[sd.sec][2])}</h2>` + sdJourney(P, W, key);
+  const body = $7("#sd-body"), keep = sd.keepScroll;
+  body.innerHTML = h;
+  if (!keep) body.scrollTop = 0;
+  body.querySelectorAll("[data-qz]").forEach((b) => b.onclick = () => {
+    const y = body.scrollTop;
+    sd.quiz[sd.id + "|" + b.dataset.qz] = +b.dataset.a;
+    sd.keepScroll = true;
+    sdRenderWalk();
+    sd.keepScroll = false;
+    body.scrollTop = y;
+  });
+  body.querySelectorAll("[data-qz-reset]").forEach((b) => b.onclick = () => {
+    Object.keys(sd.quiz).forEach((k) => {
+      if (k.startsWith(sd.id + "|")) delete sd.quiz[k];
+    });
+    sdRenderWalk();
+  });
+  body.querySelectorAll("[data-rel]").forEach((b) => b.onclick = () => sdOpen(b.dataset.rel));
+  body.querySelectorAll("[data-deeper]").forEach((b) => b.onclick = () => {
+    const d = sdDeeper(b.dataset.deeper);
+    if (d) d.go();
+  });
+  body.querySelectorAll("[data-deep]").forEach((b) => b.onclick = () => {
+    const y = body.scrollTop;
+    sd.deepPick[sd.id + "|" + b.dataset.deep] = +b.dataset.o;
+    sd.keepScroll = true;
+    sdRenderWalk();
+    sd.keepScroll = false;
+    body.scrollTop = y;
+  });
+  if (!sdIsC()) sdJourneyBind(body);
+  body.querySelectorAll("[data-watch]").forEach((b) => b.onclick = () => {
+    if (sd.mode !== "watch") {
+      sd.mode = "watch";
+      sdStop();
+      sdRenderProb();
+    }
+    sdScenario(+b.dataset.watch, true);
+    const c = $7("#sd-canvas");
+    if (c && innerWidth <= 980) c.scrollIntoView({ behavior: RM3 ? "auto" : "smooth", block: "center" });
+  });
+}
+function sdRestart() {
+  sdPause();
+  Object.keys(sd.answers).forEach((k) => {
+    if (k.startsWith(sd.id + "|" + sd.sim + "|")) delete sd.answers[k];
+  });
+  sd.pending = 0;
+  sdGo(0, false);
+}
+function sdKeys(e) {
+  if (sd.view !== "prob" || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (sd.mode === "op" || sd.mode === "play" && (sdProb().play || sdProb().lab)) return;
+  if (e.target.closest && e.target.closest("input, textarea, summary")) return;
+  if (ar.on) {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      $7("#ar-fw").click();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      $7("#ar-bk").click();
+    } else if (e.key === "r" || e.key === "R") $7("#ar-restart").click();
+    return;
+  }
+  if (e.key === "ArrowRight") {
+    e.preventDefault();
+    sdPause();
+    sdGo(sd.k + 1, true);
+  } else if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    $7("#sd-bk").click();
+  } else if (e.key === "r" || e.key === "R") {
+    sdRestart();
+  }
+}
+window.LR_SD = { open: sdOpen, go: (k) => {
+  sdPause();
+  sdGo(k, false);
+}, list: (cat) => {
+  sd.cat = cat;
+  sd.view = "list";
+  renderDesign();
+}, state: () => ({ cat: sd.cat, id: sd.id, sim: sd.sim, k: sd.k, sec: sd.sec, mode: sd.mode }), sec: (k) => {
+  sd.sec = k;
+  sdRenderWalk();
+}, problems: () => Object.keys(SD_PROBLEMS), concepts: () => Object.keys(SD_CONCEPTS), prob: () => sdProb(), port: () => {
+  const p = sdPort();
+  return { top: p.top, h: p.h };
+}, scen: (j) => sdScenario(j, false), mode: (m) => {
+  sd.mode = m;
+  renderDesign();
+} };
+
+// src/js/12a-arch.js
+var ar = { on: false, flow: -1, k: 0, play: null, anim: null, tab: 0, sel: null, evo: null, risk: null };
+var AR_TABS = [["life", "Request lifecycle"], ["parts", "Components"], ["evo", "How it evolved"], ["why", "Decisions and trade-offs"], ["risk", "Bottlenecks and failures"], ["take", "Interview takeaways"]];
+function arStop() {
+  if (ar.play) {
+    clearInterval(ar.play);
+    ar.play = null;
+  }
+  if (ar.anim) {
+    cancelAnimationFrame(ar.anim);
+    ar.anim = null;
+  }
+  arSyncPlay();
+}
+function arReset() {
+  arStop();
+  Object.assign(ar, { on: false, flow: -1, k: 0, sel: null, evo: null, risk: null });
+}
+var arNodes = (P) => Object.fromEntries(P.node.map((n) => [n.id, n]));
+function arSeq(P) {
+  const js = ar.flow < 0 ? P.sim.map((s, j) => j) : [ar.flow];
+  return js.flatMap((j) => P.sim[j].step.map((st, i) => [j, i]));
+}
+function arOpen() {
+  if (sdIsC()) return;
+  sdPause();
+  arStop();
+  sd.sel = null;
+  Object.assign(ar, { on: true, k: 0, flow: -1, sel: null, evo: null, risk: null });
+  arShow();
+  const box = $8("#sd-arch");
+  if (box) box.scrollIntoView({ block: "nearest", behavior: RM4 ? "auto" : "smooth" });
+}
+function arShow() {
+  const on = ar.on && !sdIsC(), wb = $8("#sd-watchbody"), box = $8("#sd-arch");
+  if (!wb || !box) return;
+  wb.hidden = on;
+  box.hidden = !on;
+  if (on) document.querySelectorAll("#sd [data-scen]").forEach((b) => {
+    b.setAttribute("aria-pressed", false);
+    b.setAttribute("aria-selected", false);
+  });
+  const c = $8("#sd-arch-chip");
+  if (c) {
+    c.setAttribute("aria-pressed", on);
+    c.setAttribute("aria-selected", on);
+  }
+  if (on) arRender();
+  else box.innerHTML = "";
+}
+function arRender() {
+  const P = sdProb(), A = P.arch || {}, box = $8("#sd-arch");
+  box.innerHTML = `
+    <div class="ar-intro"><span class="ar-k">Final step</span><h2>Overall architecture and flow</h2><p>${sdFmt(A.solves || P.summary)}</p></div>
+    <div class="lr-stagecard sd-stagecard ar-card">
+      <div class="ar-flows" role="tablist" aria-label="Flow to replay"><span class="ar-flows-h">Replay</span><button role="tab" data-arflow="-1" aria-selected="${ar.flow < 0}">Every flow, end to end</button>${P.sim.map((s, j) => `<button role="tab" data-arflow="${j}" aria-selected="${ar.flow === j}">${esc8(s.title)}</button>`).join("")}</div>
+      <div class="sd-canvas" id="ar-canvas"></div>
+      <div class="sd-ctl" id="ar-ctl"></div>
+    </div>
+    <div class="sd-cap" id="ar-cap" aria-live="polite"></div>
+    <div class="ar-tabs-wrap"><div class="seg-tabs ar-tabs" role="tablist" aria-label="About the whole design">${AR_TABS.map(([k, t], i) => `<button role="tab" data-artab="${i}" aria-selected="${i === ar.tab}">${t}</button>`).join("")}</div></div>
+    <div class="ar-body" id="ar-body"></div>`;
+  box.querySelectorAll("[data-arflow]").forEach((b) => b.onclick = () => {
+    arStop();
+    ar.flow = +b.dataset.arflow;
+    ar.k = 0;
+    box.querySelectorAll("[data-arflow]").forEach((x) => x.setAttribute("aria-selected", x === b));
+    arGo(0, false);
+    if (AR_TABS[ar.tab][0] === "life") arTab();
+  });
+  box.querySelectorAll("[data-artab]").forEach((b) => b.onclick = () => {
+    ar.tab = +b.dataset.artab;
+    arTab();
+  });
+  ar.bar = lrSteps3($8("#ar-ctl"), {
+    id: "ar",
+    next() {
+      arStop();
+      arGo(ar.k + 1, true);
+    },
+    back() {
+      arStop();
+      arGo(ar.k - 1, false);
+    },
+    restart() {
+      arStop();
+      arGo(0, false);
+    },
+    play() {
+      ar.play ? arStop() : arPlay();
+    },
+    jump(k) {
+      arStop();
+      arGo(k, k === ar.k + 1);
+    }
+  });
+  arGo(ar.k, false);
+  arTab();
+}
+function arPlay() {
+  const n = arSeq(sdProb()).length;
+  ar.evo = null;
+  ar.risk = null;
+  if (ar.k >= n) arGo(0, false);
+  arGo(ar.k + 1, true);
+  ar.play = setInterval(() => {
+    if (ar.k >= arSeq(sdProb()).length) return arStop();
+    arGo(ar.k + 1, true);
+  }, RM4 ? 2600 : 2400);
+  arSyncPlay();
+}
+function arSyncPlay() {
+  if (!ar.bar || !ar.bar.el.isConnected) return;
+  const seq = arSeq(sdProb()), n = seq.length, flows = new Set(seq.map((x) => x[0])).size;
+  ar.bar.sync({ k: ar.k, n, zero: true, playing: !!ar.play, total: `${n} steps${flows > 1 ? ` in ${flows} flows` : ""}` });
+}
+function arGo(k, animate) {
+  const P = sdProb(), seq = arSeq(P), n = seq.length;
+  k = Math.max(0, Math.min(n, k));
+  ar.k = k;
+  if (ar.anim) {
+    cancelAnimationFrame(ar.anim);
+    ar.anim = null;
+  }
+  if (k) {
+    ar.evo = null;
+    ar.risk = null;
+  }
+  const cur = k ? seq[k - 1] : null;
+  arDraw(cur, animate && !RM4);
+  arCaption(P, seq, cur);
+  arSyncPlay();
+  document.querySelectorAll("#ar-body [data-ark]").forEach((b) => b.closest("li").className = +b.dataset.ark < k ? "done" : +b.dataset.ark === k ? "on" : "");
+}
+function arEvolution(P) {
+  const N = arNodes(P), seen = /* @__PURE__ */ new Set(), out = [];
+  const partsOf = (S) => [...S.start || [], ...S.step.flatMap((st) => [st.from, st.to, st.who, ...st.add || [], ...Object.keys(st.data || {}), ...st.down || []])].filter((id) => id && N[id]);
+  P.walk.hld.forEach((h) => {
+    const j = h.sim ? P.sim.findIndex((s) => s.id === h.sim) : -1, add = [];
+    if (j >= 0) partsOf(P.sim[j]).forEach((id) => {
+      if (!seen.has(id)) {
+        seen.add(id);
+        add.push(id);
+      }
+    });
+    out.push({ title: h.title, text: (h.text || [])[0] || "", sim: j, add });
+  });
+  const rest = P.node.map((n) => n.id).filter((id) => !seen.has(id));
+  if (rest.length) {
+    const j = P.sim.findIndex((S) => partsOf(S).some((id) => rest.includes(id)));
+    out.push({ title: "The remaining parts", text: "These parts come in with the other scenarios, once the core requirements work.", sim: j, add: rest });
+  }
+  return out;
+}
+function arTraffic(P, a, b) {
+  const fw = /* @__PURE__ */ new Set(), bw = /* @__PURE__ */ new Set();
+  P.sim.forEach((S) => S.step.forEach((st) => {
+    if (!st.msg) return;
+    const m = String(st.msg).replace(/[`*]/g, "");
+    if (st.from === a && st.to === b) fw.add(m);
+    else if (st.from === b && st.to === a) bw.add(m);
+  }));
+  return { fw: [...fw], bw: [...bw] };
+}
+function arStyle(N, a, b) {
+  const k = [N[a].kind, N[b].kind];
+  if (k.some((x) => x === "queue" || x === "stream")) return ["Asynchronous", "the sender leaves a message and moves on; the reader takes it when it is ready"];
+  if (k.includes("ext")) return ["Outside call", "a call to a service we do not run, over the internet"];
+  if (k.some((x) => x === "cache" || x === "db" || x === "store" || x === "search")) return ["Read or write", "a direct read or write where the data lives"];
+  return ["Request and response", "the caller waits for the answer"];
+}
+var arFlowsOf = (P, id) => P.sim.filter((S) => S.step.some((st) => st.from === id || st.to === id || st.who === id));
+function arDraw(cur, animate) {
+  sdUseScale(sdProb());
+  const P = sdProb(), N = arNodes(P), c = $8("#ar-canvas");
+  if (!c) return;
+  let S = null, st = null, state = { used: /* @__PURE__ */ new Map(), data: {}, down: /* @__PURE__ */ new Set(), cut: /* @__PURE__ */ new Set() };
+  if (cur) {
+    S = P.sim[cur[0]];
+    st = S.step[cur[1]];
+    state = sdState(S, cur[1] + 1);
+  }
+  let have = null, fresh = /* @__PURE__ */ new Set(), evoT = "";
+  if (ar.evo !== null) {
+    const E = arEvolution(P);
+    have = new Set(E.slice(0, ar.evo + 1).flatMap((e) => e.add));
+    fresh = new Set(E[ar.evo].add);
+    evoT = `Stage ${ar.evo + 1} of ${E.length}: ${E[ar.evo].title}`;
+  }
+  const risk = ar.risk !== null && P.arch && P.arch.risk ? P.arch.risk[ar.risk] : null;
+  const activeEdge = st && st.to && st.from !== st.to ? sdKey(st.from, st.to) : null;
+  const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
+  let fly = null;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="The whole architecture of ${esc8(P.title)}"><defs><marker id="ar-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="ar-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  P.edge.forEach(([a, b]) => {
+    const key = sdKey(a, b), off = have && !(have.has(a) && have.has(b)), w = sdWire(N[a], N[b]);
+    const cls = off ? "faint" : state.cut.has(key) ? "cut" : key === activeEdge ? "on" : state.used.has(key) ? "used" : "";
+    h += `<path class="sd-pipe ${cls}" d="${w.d}"/><path class="sd-edge ${cls}" d="${w.d}"/>`;
+    if (cls === "cut") {
+      const m = w.at(0.5);
+      h += `<g class="sd-break" transform="translate(${m.x},${m.y})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`;
+    }
+  });
+  P.node.forEach((n) => {
+    const off = have && !have.has(n.id), isDown = state.down.has(n.id) || risk && risk.kind === "failure" && risk.node === n.id;
+    const cls = [off ? "faint" : "", hot.has(n.id) ? "hot" : "", isDown ? "down" : "", ar.sel === n.id || risk && risk.node === n.id ? "sel" : "", fresh.has(n.id) ? "ar-new" : "", n.kind === "ext" ? "ext" : ""].join(" ");
+    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc8(n.label)}, ${esc8(SD_KIND[n.kind] || n.kind)}. Inspect">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${isDown ? `<g class="sd-downmark" transform="translate(${n.x - NW / 2 + SD_ART_S - 4},${n.y - NH / 2 + 2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>` : ""}</g>`;
+  });
+  const dataBoxes = [];
+  if (cur) P.node.forEach((n) => {
+    if (!state.data[n.id]) return;
+    const t = sdDataTag(n, state.data[n.id], !!(st && st.data && n.id in st.data));
+    dataBoxes.push(t.box);
+    h += t.svg;
+  });
+  if (st) {
+    const A = N[st.from], B = st.to ? N[st.to] : null;
+    if (B && st.from !== st.to) {
+      const w = sdWire(A, B), p = w.at(0), vert = Math.abs(B.x - A.x) < Math.abs(B.y - A.y) * 0.6;
+      const spot = sdChipSpot(w, st.msg || "", vert, N, null, dataBoxes), m = spot.at;
+      h += `<path class="sd-flow" d="${w.d}" marker-end="url(#ar-ah)"/>`;
+      h += `<g class="sd-work" id="ar-chip" transform="translate(${animate ? p.x : m.x},${animate ? p.y : m.y})">${sdTag(st.msg, spot.dir, spot.side)}</g>`;
+      if (animate) h += `<circle class="sd-dot rig-pkt" id="ar-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
+      fly = Object.assign({ rest: spot.t }, w);
+    } else if (st.msg) h += `<g class="sd-work${animate ? " pop" : ""}" transform="translate(${A.x},${A.y - SD_WORK})">${sdTag(st.msg, 0)}</g>`;
+  }
+  h += `</svg>`;
+  const flowMs = cur ? sdTotal(S, cur[1] + 1) : 0;
+  const badge = evoT ? `<div class="sd-whole ar-badge-evo">${esc8(evoT)}</div>` : risk ? `<div class="sd-whole">${risk.kind === "failure" ? "Failure" : "Bottleneck"}: ${esc8(sdLabel(risk.node))}</div>` : `<div class="sd-whole">The whole architecture</div>`;
+  c.innerHTML = `<div class="sd-stage">${h}</div><div class="sd-note ar-note" id="ar-note"${ar.sel ? "" : " hidden"}></div><div class="sd-clock" aria-live="off">${cur ? `<b>${sdMsFmt(flowMs)}</b> into this flow` : `${P.node.length} parts, ${P.edge.length} links`}</div>${badge}<p class="sd-hint">Click any part to inspect it: what it does, who it talks to, and what happens if it fails.</p>`;
+  sdFit(c);
+  if (fly) arFly(fly);
+  if (cur && c.scrollWidth > c.clientWidth + 4) {
+    const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x) / 2 / SD_W * c.scrollWidth;
+    c.scrollTo({ left: Math.max(0, mid - c.clientWidth / 2), behavior: animate ? "smooth" : "auto" });
+  }
+  c.querySelectorAll("[data-node]").forEach((g) => {
+    const f = () => {
+      ar.sel = ar.sel === g.dataset.node ? null : g.dataset.node;
+      arDraw(cur, false);
+    };
+    g.onclick = f;
+    g.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        f();
+      }
+    };
+  });
+  if (ar.sel && N[ar.sel]) {
+    $8("#ar-note").innerHTML = arNote(P, ar.sel);
+    const x = $8("#ar-note-x");
+    if (x) x.onclick = () => {
+      ar.sel = null;
+      arDraw(cur, false);
+    };
+  }
+}
+function arFly(w) {
+  const g = $8("#ar-pkt"), chip = $8("#ar-chip");
+  if (!g) return;
+  const t0 = performance.now(), D = 1100;
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / D), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, at = w.at(e);
+    g.setAttribute("cx", at.x);
+    g.setAttribute("cy", at.y);
+    if (chip) {
+      const c = w.at(Math.min(e * 2, 1) * (w.rest || 0.5));
+      chip.setAttribute("transform", `translate(${c.x},${c.y})`);
+    }
+    if (k < 1) ar.anim = requestAnimationFrame(tick);
+    else {
+      ar.anim = null;
+      g.classList.add("gone");
+    }
+  };
+  ar.anim = requestAnimationFrame(tick);
+}
+function arNote(P, id) {
+  const N = arNodes(P), n = N[id];
+  const links = P.edge.filter((e) => e.includes(id)).map(([a, b]) => {
+    const o = a === id ? b : a, t = arTraffic(P, id, o);
+    return `<li><b>${esc8(N[o].label)}</b>${[...t.fw.map((m) => "→ " + m), ...t.bw.map((m) => "← " + m)].slice(0, 3).map((m) => ` <code>${esc8(m)}</code>`).join("")}</li>`;
+  }).join("");
+  const flows = arFlowsOf(P, id).map((S) => esc8(S.title)).join(", ");
+  const risks = ((P.arch || {}).risk || []).filter((r) => r.node === id).map((r) => `<p class="ar-note-risk"><b>${r.kind === "failure" ? "If it fails" : "Under load"}:</b> ${sdFmt(r.then)}</p>`).join("");
+  return `<div class="sd-note-h"><b>${esc8(n.label)}</b><span>${esc8(SD_KIND[n.kind] || n.kind)}</span><button type="button" class="link-btn" id="ar-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note || "")}</p>${n.tools ? `<p class="sd-note-tools"><b>Real tools:</b> ${esc8(n.tools)}</p>` : ""}${links ? `<p class="ar-note-h">Talks to</p><ul class="ar-note-l">${links}</ul>` : ""}${flows ? `<p class="ar-note-f"><b>Used in:</b> ${flows}</p>` : ""}${risks}`;
+}
+function arCaption(P, seq, cur) {
+  const cap = $8("#ar-cap"), flows = [...new Set(seq.map((x) => x[0]))];
+  if (!cur) {
+    cap.innerHTML = `<div class="sd-count">The finished design · ${P.node.length} parts · ${P.edge.length} connections · ${flows.length} flow${flows.length > 1 ? "s" : ""}</div><p>Every scenario you stepped through now runs on one board, with every part in place. Press <b>${ar.flow < 0 ? "Play" : "Start"}</b> to replay ${ar.flow < 0 ? "each flow end to end, one after another" : "this flow"}, pause at any point, and click a part to inspect it.</p><div class="ar-problem"><b>The problem it solves</b><p>${sdFmt(P.summary)}</p></div>`;
+    return;
+  }
+  const [j, i] = cur, S = P.sim[j], st = S.step[i], t = sdTime(st), last = i === S.step.length - 1, end = ar.k === seq.length;
+  let h = `<div class="sd-count">${flows.length > 1 ? `Flow ${flows.indexOf(j) + 1} of ${flows.length}: ` : ""}${esc8(S.title)} · step ${i + 1} of ${S.step.length} · <span class="sd-hop">${esc8(sdLabel(st.from))}${st.to && st.to !== st.from ? " → " + esc8(sdLabel(st.to)) : ""}</span></div>`;
+  if (st.talk) h += `<p class="sd-talk"><b>${esc8(sdLabel(st.who || st.from))}:</b> ${sdFmt(st.talk)}</p>`;
+  h += `<p>${sdFmt(st.say)}</p>`;
+  h += `<div class="sd-facts"><div class="sd-fact"><span class="sd-fact-h">Time</span><span>${t.wait ? `<b>waits ${esc8(t.wait)}</b>, not counted` : `<b>about ${sdMsFmt(t.ms)}</b>${t.why ? `: ${esc8(t.why)}` : ""}`}</span><span class="sd-tot">This flow so far <b>${sdMsFmt(sdTotal(S, i + 1))}</b></span></div></div>`;
+  if (last) h += `<div class="sd-done"><p>${sdFmt(S.outro || "That is the end of this flow.")}</p></div>`;
+  if (end) {
+    const A = P.arch || {};
+    h += `<div class="ar-end"><p><b>That is the whole system, working end to end.</b> ${sdFmt(A.solves || "")}</p><div class="sd-nextrow"><button type="button" class="btn" data-artab-go="4">Where it can break</button><button type="button" class="btn" data-artab-go="5">Interview takeaways →</button></div>${chLessonCta("problem", sd.id)}</div>`;
+  }
+  cap.innerHTML = h;
+  chCtaBind(cap);
+  cap.querySelectorAll("[data-artab-go]").forEach((b) => b.onclick = () => {
+    ar.tab = +b.dataset.artabGo;
+    arTab();
+    const t2 = $8(".ar-tabs-wrap");
+    if (t2) t2.scrollIntoView({ block: "start", behavior: RM4 ? "auto" : "smooth" });
+  });
+}
+function arTab() {
+  const P = sdProb(), W = P.walk, A = P.arch || {}, N = arNodes(P), key = AR_TABS[ar.tab][0], body = $8("#ar-body");
+  if (!body) return;
+  document.querySelectorAll("#sd-arch [data-artab]").forEach((b) => b.setAttribute("aria-selected", +b.dataset.artab === ar.tab));
+  let h = "";
+  if (key === "life") {
+    const seq = arSeq(P);
+    let K = 0;
+    h += `<p class="sd-lead">The complete request lifecycle, hop by hop. Click any step to see it on the board.</p>`;
+    [...new Set(seq.map((x) => x[0]))].forEach((j, f) => {
+      const S = P.sim[j];
+      h += `<h3 class="desc-h ar-life-h">${ar.flow < 0 ? `<span class="sd-n">${f + 1}</span>` : ""}${esc8(S.title)}<span>about ${sdMsFmt(sdTotal(S, S.step.length))}</span></h3>${S.intro ? `<p class="sd-mini">${sdFmt(S.intro)}</p>` : ""}<ol class="ar-life">` + S.step.map((st, i) => {
+        K++;
+        return `<li class="${K < ar.k ? "done" : K === ar.k ? "on" : ""}"><button type="button" data-ark="${K}"><span class="ar-life-n">${i + 1}</span><span class="ar-life-hop">${esc8(sdLabel(st.from))}${st.to && st.to !== st.from ? " → " + esc8(sdLabel(st.to)) : ""}${st.msg ? ` <code>${esc8(String(st.msg).replace(/[`*]/g, ""))}</code>` : ""}</span><span class="ar-life-say">${sdFmt(st.say)}</span></button></li>`;
+      }).join("") + `</ol>`;
+    });
+  } else if (key === "parts") {
+    h += `<p class="sd-lead">Every part of the design, what it is responsible for, and who it talks to. Press a part to find it on the board.</p><div class="ar-parts">` + P.node.map((n) => {
+      const nb = P.edge.filter((e) => e.includes(n.id)).map(([a, b]) => a === n.id ? b : a);
+      return `<button type="button" class="ar-part${ar.sel === n.id ? " on" : ""}" data-arsel="${n.id}"><span class="ar-part-h"><span class="sd-cico k-${esc8(n.kind)}" aria-hidden="true">${sdIcon(n.kind)}</span><span><b>${esc8(n.label)}</b><span class="ar-part-k">${esc8(SD_KIND[n.kind] || n.kind)}</span></span></span><span class="ar-part-p">${sdFmt(n.note || "")}</span>${n.tools ? `<span class="ar-part-t"><b>Real tools:</b> ${esc8(n.tools)}</span>` : ""}${nb.length ? `<span class="ar-part-t"><b>Talks to:</b> ${nb.map((o) => esc8(N[o].label)).join(", ")}</span>` : ""}</button>`;
+    }).join("") + `</div>`;
+    h += `<h3 class="desc-h">How the parts communicate</h3><p class="sd-mini">Each connection on the board, the way it talks, and what the scenarios sent across it.</p><div class="sd-tbl-wrap"><table class="sd-tbl ar-links"><thead><tr><th>Between</th><th>How</th><th>What crosses it</th></tr></thead><tbody>` + P.edge.map(([a, b]) => {
+      const [how, why] = arStyle(N, a, b), t = arTraffic(P, a, b), msgs = [...t.fw.map((m) => "→ " + m), ...t.bw.map((m) => "← " + m)].slice(0, 4);
+      return `<tr><th scope="row">${esc8(N[a].label)} <span class="ar-dash">and</span> ${esc8(N[b].label)}</th><td><b>${how}</b><span class="ar-how">${why}</span></td><td>${msgs.length ? msgs.map((m) => `<code>${esc8(m)}</code>`).join(" ") : '<span class="ar-how">set up but not used in these scenarios</span>'}</td></tr>`;
+    }).join("") + `</tbody></table></div>`;
+  } else if (key === "evo") {
+    const E = arEvolution(P), have = [];
+    h += `<p class="sd-lead">The design did not appear all at once. Each stage answers one requirement and adds only the parts it needs. Press a stage to see the board at that point.</p><div class="ar-problem"><b>Where it started</b><p>${sdFmt(P.summary)}</p></div><ol class="ar-evo">` + E.map((e, i) => {
+      have.push(...e.add);
+      return `<li class="${ar.evo === i ? "on" : ""}"><div class="ar-evo-h"><span class="sd-n">${i + 1}</span><h3>${esc8(e.title)}</h3></div>${e.text ? `<p>${sdFmt(e.text)}</p>` : ""}<p class="ar-adds">${e.add.length ? `<span>Adds</span>${e.add.map((id) => `<b>${esc8(N[id].label)}</b>`).join("")}` : "<span>No new parts</span>this stage changes how the parts already on the board work together."}</p><div class="ar-evo-b"><button type="button" class="sd-watch" data-arevo="${i}">Show the board at stage ${i + 1} (${have.length} part${have.length === 1 ? "" : "s"})</button>${e.sim >= 0 ? `<button type="button" class="link-btn" data-arwatch="${e.sim}">Watch: ${esc8(P.sim[e.sim].title)}</button>` : ""}</div></li>`;
+    }).join("") + `<li class="ar-evo-end${ar.evo === null ? " on" : ""}"><div class="ar-evo-h"><span class="sd-n">✓</span><h3>The finished design</h3></div><p>${sdFmt(A.solves || "")}</p><div class="ar-evo-b"><button type="button" class="sd-watch" data-arevo="-1">Show the whole design (${P.node.length} parts)</button></div></li></ol>`;
+  } else if (key === "why") {
+    h += `<p class="sd-lead">The decisions that shaped this design: for each hard question, the option a strong candidate picks.</p>`;
+    h += (W.deep || []).map((d, i) => {
+      const best = d.option.reduce((b, o) => SD_GRADE[o.grade] > SD_GRADE[b.grade] ? o : b, d.option[0]), first = (String(best.text).match(/^[\s\S]*?[.!?](?=\s|$)/) || [best.text])[0];
+      return `<div class="ar-dec"><p class="ar-dec-q"><span class="sd-n">${i + 1}</span>${sdFmt(d.q)}</p><p class="ar-dec-a"><span class="sd-grade ok">We pick</span><b>${esc8(best.name)}</b></p><p>${sdFmt(first)}</p></div>`;
+    }).join("");
+    h += sdTrades(W.tradeoffs);
+  } else if (key === "risk") {
+    const R = (A.risk || []).map((r, i) => [r, i]);
+    h += `<p class="sd-lead">Where this design strains under load, and what happens when a part fails. Press Show to see the part on the board.</p>`;
+    [["bottleneck", "Bottlenecks", "How we handle it"], ["failure", "Failure scenarios", "What happens"]].forEach(([kind, title, then]) => {
+      const L = R.filter(([r]) => r.kind === kind);
+      if (!L.length) return;
+      h += `<h3 class="desc-h">${title}</h3><div class="ar-risks">` + L.map(([r, i]) => `<div class="ar-risk ${kind}${ar.risk === i ? " on" : ""}"><div class="ar-risk-h"><span class="ar-tag">${kind === "failure" ? "Failure" : "Bottleneck"}</span><b>${esc8(sdLabel(r.node))}</b><button type="button" class="link-btn" data-arrisk="${i}">${ar.risk === i ? "Shown on the board" : "Show"}</button></div><p>${sdFmt(r.what)}</p><p class="ar-then"><b>${then}:</b> ${sdFmt(r.then)}</p></div>`).join("") + `</div>`;
+    });
+  } else if (key === "take") {
+    h += `<p class="sd-lead">What to say about this design in the interview. Each one is a point an interviewer listens for.</p><ol class="ar-take">${(A.takeaways || []).map((t) => `<li>${sdFmt(t)}</li>`).join("")}</ol>`;
+    if (A.solves) h += `<div class="ar-problem"><b>Say it in one breath</b><p>${sdFmt(A.solves)}</p></div>`;
+    h += chLessonCta("problem", sd.id);
+  }
+  body.innerHTML = h;
+  chCtaBind(body);
+  const toBoard = () => {
+    const c = $8("#ar-canvas");
+    if (c) c.scrollIntoView({ block: "nearest", behavior: RM4 ? "auto" : "smooth" });
+  };
+  const cur = () => {
+    const seq = arSeq(P);
+    return ar.k ? seq[ar.k - 1] : null;
+  };
+  body.querySelectorAll("[data-ark]").forEach((b) => b.onclick = () => {
+    arStop();
+    arGo(+b.dataset.ark, true);
+    toBoard();
+  });
+  body.querySelectorAll("[data-arsel]").forEach((b) => b.onclick = () => {
+    ar.sel = b.dataset.arsel;
+    arDraw(cur(), false);
+    body.querySelectorAll("[data-arsel]").forEach((x) => x.classList.toggle("on", x === b));
+    toBoard();
+  });
+  body.querySelectorAll("[data-arevo]").forEach((b) => b.onclick = () => {
+    arStop();
+    const v = +b.dataset.arevo;
+    ar.k = 0;
+    ar.risk = null;
+    ar.evo = v < 0 ? null : v;
+    arGo(0, false);
+    ar.evo = v < 0 ? null : v;
+    arDraw(null, false);
+    arTab();
+    toBoard();
+  });
+  body.querySelectorAll("[data-arrisk]").forEach((b) => b.onclick = () => {
+    arStop();
+    const v = +b.dataset.arrisk;
+    ar.k = 0;
+    ar.evo = null;
+    arGo(0, false);
+    ar.risk = v;
+    ar.sel = P.arch.risk[v].node;
+    arDraw(null, false);
+    arTab();
+    toBoard();
+  });
+  body.querySelectorAll("[data-arwatch]").forEach((b) => b.onclick = () => sdScenario(+b.dataset.arwatch, true));
+}
+
+export {
+  SD_CATALOG,
+  SD_PSTAGES,
+  SD_STAGES,
+  SD_CONCEPT_CATALOG,
+  AI_PSTAGES,
+  AI_CATALOG,
+  AI_STAGES,
+  AI_CONCEPT_CATALOG,
+  SD_KIND,
+  SD_RIG,
+  PL_CAP,
+  PL_MS,
+  PL_COST,
+  chSaved,
+  chLessonCta,
+  chCtaBind,
+  ar,
+  AR_TABS,
+  arStop,
+  arReset,
+  arNodes,
+  arSeq,
+  arOpen,
+  arShow,
+  arRender,
+  arPlay,
+  arSyncPlay,
+  arGo,
+  arEvolution,
+  arTraffic,
+  arStyle,
+  arFlowsOf,
+  arDraw,
+  arFly,
+  arNote,
+  arCaption,
+  arTab,
+  sdUI,
+  sdDrawerHtml,
+  sdDrawerList,
+  sdTopics,
+  sdApplyUI,
+  sdSetPanel,
+  sdSetFocus,
+  sdRefit,
+  sdWireFocus,
+  SD_JOURNEY,
+  sdJKey,
+  sdJDefended,
+  sdJGoals,
+  sdJFailSims,
+  sdJourney,
+  sdJourneyBind,
+  EVO_W,
+  EVO_H,
+  EVO_USERS,
+  EVO_OK,
+  evN,
+  evU,
+  evDB,
+  evZoned,
+  evServices,
+  evRegions,
+  EVO_STAGES,
+  evo,
+  evDesign,
+  evSolve,
+  evCost,
+  evHeld,
+  evCeiling,
+  evWhy,
+  evUsers,
+  evUsersS,
+  evStart,
+  EVO_MIN,
+  EVO_MAX,
+  evStop,
+  evOpen,
+  evHalt,
+  evSync,
+  evGo,
+  evMount,
+  evControls,
+  evUpdate,
+  evGuide,
+  sdDeckNext,
+  sdNextDeck,
+  AI_GPUS,
+  AI_MODELS,
+  AI_MEM_USE,
+  AI_BW_EFF,
+  AI_MFU,
+  AI_MAX_BATCH,
+  AI_STATIC_CTX,
+  aiKvPerToken,
+  aiServe,
+  aiFmt,
+  AI_SEEN_KEY,
+  aiSeen,
+  aiLessons,
+  aiOpenDeck,
+  AI_SHARD,
+  AI_VEC_RAM,
+  AI_VEC_META,
+  AI_VEC_BUSY,
+  AI_VEC_BOOK,
+  AI_VEC_BW,
+  AI_VEC_NET,
+  AI_ENCODERS,
+  AI_ENC_MFU,
+  AI_QUERY_TOKENS,
+  AI_ENC_WAIT,
+  aiVector,
+  aiEmbed,
+  aiRerank,
+  AI_LORA_SLOW,
+  AI_LORA_MATS,
+  aiGuard,
+  aiLora,
+  PL_TICK,
+  PL_KEEP,
+  pl,
+  plCfg,
+  plNodes,
+  plSet,
+  plReset,
+  plCacheLabel,
+  plInvolved,
+  plModel,
+  plFmt,
+  plSlider,
+  plUnslider,
+  plRender,
+  plBadgeY,
+  plDrawDiagram,
+  plDots,
+  plTick,
+  plBox,
+  plChaos,
+  plSpark,
+  plCharts,
+  plGoalMet,
+  plGoals,
+  plSay,
+  plNarrate,
+  plStart,
+  plStop,
+  OP_BEATS,
+  OPS,
+  op,
+  opSave,
+  opStop,
+  opHas,
+  opMixQ,
+  opFmtS,
+  opStart,
+  opDraw,
+  opUnlocked,
+  opControls,
+  opTick,
+  opUpdate,
+  opMark,
+  opCelebrate,
+  opChart,
+  opTrack,
+  opBeat,
+  opBeatLive,
+  opNextConcept,
+  opLbToggle,
+  opGauss,
+  OP_K,
+  OP_ZIPF,
+  opDbInit,
+  OP_DB_MODEL,
+  opDbLayout,
+  opDbSolve,
+  opDbTick,
+  opDbKill,
+  OP_DB_NUMS,
+  OP_DB_CTL,
+  opDbSay,
+  sd,
+  SD_GRADE,
+  SD_MOVED,
+  sdId,
+  SD_CSECTIONS,
+  sdIsC,
+  sdSections,
+  SD_DECKS,
+  sdD,
+  sdDeckOf,
+  sdDeckTab,
+  sdCatalog,
+  sdStore,
+  SD_W,
+  SD_H,
+  NW,
+  NH,
+  SD_DEPTH,
+  SD_SCALE,
+  SD_LBL,
+  SD_DATA,
+  SD_WORK,
+  SD_HALF,
+  SD_TOP,
+  SD_BOT,
+  SD_Y0,
+  SD_VH,
+  sdScaleOf,
+  sdUseScale,
+  sdDataTag,
+  sdDataY,
+  sdViewBox,
+  sdMinH,
+  SD_MIN,
+  sdGear,
+  SD_ART,
+  sdWrap,
+  SD_ART_S,
+  sdRigTint,
+  sdGlyph,
+  sdIcon,
+  sdFace,
+  sdFit,
+  sdRx,
+  sdResizeT,
+  sdFmt,
+  sdProb,
+  sdStop,
+  sdNeeds,
+  renderDesign,
+  designDraw,
+  sdProblemList,
+  sdConceptList,
+  sdOpen,
+  sdOpenNow,
+  sdRenderProb,
+  sdScenario,
+  sdPlay,
+  sdPause,
+  sdSyncPlay,
+  sdState,
+  sdKey,
+  sdTime,
+  sdMsFmt,
+  sdTotal,
+  sdToolsFor,
+  sdAkey,
+  sdGo,
+  sdNextUp,
+  sdFacts,
+  sdBudget,
+  sdReveal,
+  sdStatsMost,
+  sdStatsHold,
+  sdStatsPlace,
+  sdBubbled,
+  sdBar,
+  sdAsks,
+  sdAsk,
+  sdHeldLine,
+  sdAskResult,
+  sdWords,
+  sdLabel,
+  sdClip,
+  sdShape,
+  sdBlock,
+  sdWire,
+  sdDraw,
+  sdStepView,
+  sdPort,
+  sdSizeStepView,
+  sdFitKey,
+  sdFitBoard,
+  sdBB,
+  sdLblBB,
+  sdUnion,
+  sdCamera,
+  sdStatsHtml,
+  SD_WF,
+  sdWfKind,
+  sdWfMount,
+  sdWaterfall,
+  SD_TAGW,
+  sdTagLines,
+  sdTag,
+  sdTagBox,
+  sdNodeBox,
+  sdOverlap,
+  sdChipSpot,
+  sdBubble,
+  sdFly,
+  sdList,
+  sdWatch,
+  sdChoose,
+  sdTrades,
+  sdDeeper,
+  sdLinks,
+  sdLesson,
+  sdRenderWalk,
+  sdRestart,
+  sdKeys
+};

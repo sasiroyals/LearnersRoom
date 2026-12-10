@@ -19,7 +19,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
 async function site(browser, opts) {
   const ctx = await browser.newContext(opts);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
-  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   return { ctx, page, errors };
@@ -28,7 +28,7 @@ async function site(browser, opts) {
 (async () => {
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const { ctx, page, errors } = await site(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
-  await page.goto('http://lr.test/#/databases');
+  await page.goto('https://lr.test/#/databases');
   await page.waitForTimeout(300);
 
   // 1
@@ -134,7 +134,7 @@ async function site(browser, opts) {
     const s = await site(browser, { viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: name !== 'dark' });
     if (dark) await s.page.addInitScript(() => localStorage.setItem('lr.theme', 'dark'));
     for (const id of ['why-nosql', 'document-db', 'quorum']) {
-      await s.page.goto('http://lr.test/#/nosql/' + id);
+      await s.page.goto('https://lr.test/#/nosql/' + id);
       await s.page.waitForSelector('#nq-player .nq-canvas');
       await s.page.waitForTimeout(1500);
       const over = await s.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

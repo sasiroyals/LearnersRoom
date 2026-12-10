@@ -2,20 +2,23 @@
    (00c-loader.js) is fetched first. Every page registers in PAGES from its own bundle, the course and Practice
    (25z-course-start.js) and System Design (12z-sd-start.js) too. The state every page reads (mode, lang, the running
    animations) lives here. */
-let mode = 'lesson';
-let lang = store.get('cs.lang');
+import { $, lrEmit, store } from './00-core.js';
+import { lrNavigated, lrPageNeeds, lrWith } from './00c-loader.js';
+export let mode = 'lesson';
+export let lang = store.get('cs.lang');
 if(lang!=='py' && lang!=='java') lang = 'py';
-function modeNone(){ mode = ''; }   /* no page drawn yet: a deep link waits for its track (99-start.js) */
-function langSet(lg){ lang = lg; store.set('cs.lang', lg); }
-let running = [], paused = false, timers = [];
-function setPaused(v){ paused = v; }
-function stopAnims(){ running.forEach(a=>{ try{a.cancel();}catch(e){} }); running=[]; timers.forEach(clearTimeout); timers=[]; document.querySelectorAll('.chip-fly').forEach(n=>n.remove()); }
-/* PAGES[name] = {el:'#id', render(), stop(), home(), fromTab(), area(), tab, route() or hash(), open(rest), search(add)} */
-const PAGES = {};
+export function modeNone(){ mode = ''; }   /* no page drawn yet: a deep link waits for its track (99-start.js) */
+export function langSet(lg){ lang = lg; store.set('cs.lang', lg); }
+export let running = [], paused = false, timers = [];
+export function setPaused(v){ paused = v; }
+export function stopAnims(){ running.forEach(a=>{ try{a.cancel();}catch(e){} }); running=[]; timers.forEach(clearTimeout); timers=[]; document.querySelectorAll('.chip-fly').forEach(n=>n.remove()); }
+/* PAGES[name] = {el:'#id', render(), stop(), home(), fromTab(), area(), tab, route() or hash(), open(rest), search(add)}.
+   Home registers too (18-home.js), so this file needs nothing from the pages it switches between. */
+export const PAGES = {};
 /* addresses a bundle answers itself: lrRoute(pattern, go(match)), read by the router (16-router.js routeApply) */
-const LR_ROUTES = [];
-function lrRoute(re, go){ LR_ROUTES.push({re, go}); }   /* set just before setMode('design') to open the AI System Design deck */
-function setMode(m){
+export const LR_ROUTES = [];
+export function lrRoute(re, go){ LR_ROUTES.push({re, go}); }   /* set just before setMode('design') to open the AI System Design deck */
+export function setMode(m){
   const need = lrPageNeeds(m);
   if(need) return lrWith(need, ()=> setMode(m));
   lrNavigated();
@@ -25,7 +28,7 @@ function setMode(m){
   lrEmit('mode', m);
   return r;
 }
-function modeDraw(m, was){
+export function modeDraw(m, was){
   mode = m;
   const tabOf = PAGES[m] && PAGES[m].tab || m;
   document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tabOf); t.tabIndex = t.dataset.mode===tabOf?0:-1; });
@@ -33,8 +36,7 @@ function modeDraw(m, was){
   Object.entries(PAGES).forEach(([k, P])=>{ const el = $(P.el); if(el) el.hidden = k!==m; if(k!==m && was===k && P.stop) P.stop(); });
   document.body.dataset.mode = m;
   if(m!=='auth' && /^#\/(login|signup)$/.test(location.hash)) history.replaceState(null,'',location.pathname + location.search);
-  if(m!=='home' && typeof hrStop==='function') hrStop();
-  if(m==='home'){ stopAnims(); renderHome(); return; }
+  if(m==='home'){ stopAnims(); PAGES.home.render(); return; }
   if(m==='auth'){ stopAnims(); return; }
   if(PAGES[m]){ stopAnims(); PAGES[m].render(); }
 }

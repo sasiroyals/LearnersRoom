@@ -5,7 +5,13 @@
 /* ---------- the decision tree ---------- */
 /* ns: [{id, p, t, res:'hit'|'gone'|'', el, ec}] in the order the calls happened. Leaves get x in that order and a parent
    sits over its children, so a new leaf only ever pushes later nodes to the right. */
-function btLay(ns){
+import { esc } from './00-core.js';
+import { alAdd, alCells, scChip, scFly } from './20k-scenes.js';
+import { alDef, alRint, pyList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { lxOut, lxScene, lxTray } from './26c-0-kit.js';
+import { grDistinct } from './26c-9-greedy.js';
+export function btLay(ns){
   const kids = {}; ns.forEach(n=>{ if(n.p!=null) (kids[n.p] = kids[n.p] || []).push(n.id); });
   const pos = {}; let leaf = 0, deep = 0;
   const walk = (id, d)=>{ deep = Math.max(deep, d); const ks = kids[id] || [];
@@ -14,7 +20,7 @@ function btLay(ns){
   if(ns.length) walk(ns[0].id, 0);
   return {pos, leaves:leaf, deep};
 }
-function btScene(s, o={}){
+export function btScene(s, o={}){
   if(!s.ns.length) return '<p class="lx-note">no calls yet</p>';
   const L = btLay(s.ns), GX = o.gx || 58, GY = o.gy || 74, X0 = 40, Y0 = 30, open = new Set(s.path || []);
   const wOf = t => Math.max(38, 14 + 8.6*String(t).length);
@@ -23,11 +29,11 @@ function btScene(s, o={}){
   const links = s.ns.filter(n=> n.p!=null).map(n=> ({a:'t' + n.p, b:'t' + n.id, cls:'u ' + (n.ec || '') + (open.has(n.id) ? ' on' : ''), label:n.el || ''}));
   return lxScene(nodes, links, {w:X0*2 + Math.max(0, L.leaves - 1)*GX, h:Y0*2 + L.deep*GY, label:o.label || 'Tree of decisions', key:o.key, scale:o.scale || .8});
 }
-const BT_KEY = [['cur', 'this call'], ['box', 'answer found'], ['gone', 'dead end']], BT_KEY2 = BT_KEY.slice(0, 2);
-const btNode = (ns, p, t, el, ec)=>{ const n = {id:ns.length, p, t, res:'', el:el || '', ec:ec || ''}; ns.push(n); return n; };
-const btSnap = ns => ns.map(n=> Object.assign({}, n));
-const pyNested = a => '[' + a.map(x=> pyList(x)).join(', ') + ']';
-const btSet = a => a.length ? a.join(',') : '∅';
+export const BT_KEY = [['cur', 'this call'], ['box', 'answer found'], ['gone', 'dead end']], BT_KEY2 = BT_KEY.slice(0, 2);
+export const btNode = (ns, p, t, el, ec)=>{ const n = {id:ns.length, p, t, res:'', el:el || '', ec:ec || ''}; ns.push(n); return n; };
+export const btSnap = ns => ns.map(n=> Object.assign({}, n));
+export const pyNested = a => '[' + a.map(x=> pyList(x)).join(', ') + ']';
+export const btSet = a => a.length ? a.join(',') : '∅';
 
 /* ---------- 1. Subsets: take it or leave it ---------- */
 alDef({ id:'subsets', group:'Backtracking', title:'All subsets: take it or leave it',
@@ -133,7 +139,7 @@ print subsets(nums)                          #@call`,
 });
 
 /* ---------- 2. Permutations: pick any unused number next ---------- */
-function permCount(n){ let call = 0, cmp = 0; const used = Array(n).fill(false); let len = 0;
+export function permCount(n){ let call = 0, cmp = 0; const used = Array(n).fill(false); let len = 0;
   const go = ()=>{ call++; if(len===n) return; for(let i = 0; i < n; i++){ cmp++; if(!used[i]){ used[i] = true; len++; go(); len--; used[i] = false; } } }; go(); return {call, cmp}; }
 alDef({ id:'permutations', group:'Backtracking', title:'All orders: permutations',
   blurb:'Fill the positions one at a time with any number not used yet, then undo and try the next one.',
@@ -253,7 +259,7 @@ print permutations(nums)                      #@call`,
 });
 
 /* ---------- 3. Combinations: choose k, never go backwards ---------- */
-function combCount(n, k){ let call = 0, len = 0; const go = s=>{ call++; if(len===k) return; for(let x = s; x <= n; x++){ len++; go(x + 1); len--; } }; go(1); return {call}; }
+export function combCount(n, k){ let call = 0, len = 0; const go = s=>{ call++; if(len===k) return; for(let x = s; x <= n; x++){ len++; go(x + 1); len--; } }; go(1); return {call}; }
 alDef({ id:'combinations', group:'Backtracking', title:'Choose k of n: combinations',
   blurb:'Pick k numbers from 1 to n where order does not matter, by only ever picking numbers bigger than the last one.',
   time:'O(k · C(n, k))', space:'O(k)', ops:'Function calls', opk:'call',
@@ -361,7 +367,7 @@ print combine(n, k)                          #@call`,
 });
 
 /* ---------- 4. Combination sum: reuse allowed, cut when over ---------- */
-function csRun(cands, target){ let call = 0, cmp = 0; const go = (s, left)=>{ call++; if(left===0) return; for(let i = s; i < cands.length; i++){ cmp++; if(cands[i] <= left) go(i, left - cands[i]); } }; go(0, target); return {call, cmp}; }
+export function csRun(cands, target){ let call = 0, cmp = 0; const go = (s, left)=>{ call++; if(left===0) return; for(let i = s; i < cands.length; i++){ cmp++; if(cands[i] <= left) go(i, left - cands[i]); } }; go(0, target); return {call, cmp}; }
 alDef({ id:'combo-sum', group:'Backtracking', title:'Combination sum: reach a target',
   blurb:'Find every way to add numbers (each can be used again) up to a target. A branch stops as soon as a number is too big.',
   time:'O(k^(t/m)) in the worst case', space:'O(t/m)', ops:'Function calls', opk:'call',
@@ -476,7 +482,7 @@ print combo_sum(cands, target)                 #@call`,
 });
 
 /* ---------- 5. N-Queens: one queen per row, slide along until safe ---------- */
-function nqRun(n){ let call = 0, cmp = 0, sol = 0; const cols = [];
+export function nqRun(n){ let call = 0, cmp = 0, sol = 0; const cols = [];
   const safe = c =>{ const r = cols.length; for(let pr = 0; pr < r; pr++){ cmp++; const pc = cols[pr]; if(pc===c || Math.abs(c - pc)===r - pr) return false; } return true; };
   const go = ()=>{ call++; if(cols.length===n){ sol++; return 1; } let t = 0; for(let c = 0; c < n; c++){ if(safe(c)){ cols.push(c); t += go(); cols.pop(); } } return t; };
   go(); return {call, cmp, sol}; }
@@ -598,16 +604,16 @@ print solve(n, [])                           #@call`,
 });
 
 /* ---------- 6. Sudoku (4 × 4): fill, check, undo ---------- */
-const SU_RE = /^[0-4.\s]+$/;
-const suGrid = s => s.replace(/\s+/g, '').split('').map(ch=> ch==='.' ? 0 : +ch);
-const suOk = (g, i, d, cnt)=>{ const r = Math.floor(i/4), c = i % 4, br = r - r % 2, bc = c - c % 2;
+export const SU_RE = /^[0-4.\s]+$/;
+export const suGrid = s => s.replace(/\s+/g, '').split('').map(ch=> ch==='.' ? 0 : +ch);
+export const suOk = (g, i, d, cnt)=>{ const r = Math.floor(i/4), c = i % 4, br = r - r % 2, bc = c - c % 2;
   for(let k = 0; k < 4; k++){ if(cnt) cnt.n++; if(g[r*4 + k]===d) return r*4 + k; if(g[k*4 + c]===d) return k*4 + c; if(g[(br + (k >> 1))*4 + bc + (k & 1)]===d) return (br + (k >> 1))*4 + bc + (k & 1); } return -1; };
-function suCheck(I){ const g = suGrid(I.grid); if(g.length!==16) return 'Grid: give exactly 16 cells (digits 1 to 4, or . for empty).';
+export function suCheck(I){ const g = suGrid(I.grid); if(g.length!==16) return 'Grid: give exactly 16 cells (digits 1 to 4, or . for empty).';
   for(let i = 0; i < 16; i++) if(g[i]){ const d = g[i]; g[i] = 0; const clash = suOk(g, i, d); g[i] = d; if(clash >= 0) return `Grid: the ${d}s clash with each other already.`; } return ''; }
-function suRun(g0){ const g = [...g0], cnt = {n:0}; let call = 0, ok = 0;
+export function suRun(g0){ const g = [...g0], cnt = {n:0}; let call = 0, ok = 0;
   const go = ()=>{ call++; const i = g.indexOf(0); if(i < 0) return true; for(let d = 1; d <= 4; d++){ ok++; if(suOk(g, i, d)===-1){ g[i] = d; if(go()) return true; g[i] = 0; } } return false; };
   const solved = go(); return {call, cmp:ok, solved, g}; }
-const SU_SOL = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1];
+export const SU_SOL = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1];
 alDef({ id:'sudoku', group:'Backtracking', title:'Sudoku (4 × 4): fill, check, undo',
   blurb:'Find the first empty cell, try 1 to 4 there, keep a digit that breaks no rule, and undo it if the rest gets stuck.',
   time:'O(4^e) worst case', space:'O(e)', ops:'Digit checks', opk:'cmp',
@@ -734,9 +740,9 @@ print the grid if solve(grid) works        #@call`,
 });
 
 /* ---------- 7. Word search: follow the letters, mark the path, unmark on the way back ---------- */
-const WS_IN = [{k:'board', label:'Board (rows)', type:'str', def:'ABCE SFCS ADEE', max:24, re:/^[A-Z]{1,5}( [A-Z]{1,5}){0,4}$/, reMsg:'use capital letters, rows of equal length separated by spaces'}, {k:'word', label:'Word', type:'str', def:'ABCCED', max:8, re:/^[A-Z]+$/, reMsg:'use capital letters'}];
-const wsRows = s => s.trim().split(/\s+/);
-function wsRun(rows, word){ const b = rows.map(r=> r.split('')), R = b.length, C = b[0].length; let call = 0;
+export const WS_IN = [{k:'board', label:'Board (rows)', type:'str', def:'ABCE SFCS ADEE', max:24, re:/^[A-Z]{1,5}( [A-Z]{1,5}){0,4}$/, reMsg:'use capital letters, rows of equal length separated by spaces'}, {k:'word', label:'Word', type:'str', def:'ABCCED', max:8, re:/^[A-Z]+$/, reMsg:'use capital letters'}];
+export const wsRows = s => s.trim().split(/\s+/);
+export function wsRun(rows, word){ const b = rows.map(r=> r.split('')), R = b.length, C = b[0].length; let call = 0;
   const dfs = (r, c, k)=>{ call++; if(k===word.length) return true; if(r < 0 || c < 0 || r >= R || c >= C || b[r][c]!==word[k]) return false;
     const ch = b[r][c]; b[r][c] = '#'; const hit = dfs(r + 1, c, k + 1) || dfs(r - 1, c, k + 1) || dfs(r, c + 1, k + 1) || dfs(r, c - 1, k + 1); b[r][c] = ch; return hit; };
   for(let r = 0; r < R; r++) for(let c = 0; c < C; c++) if(dfs(r, c, 0)) return {call, hit:true}; return {call, hit:false}; }
@@ -857,7 +863,7 @@ print exist(board, word)                     #@call`,
 });
 
 /* ---------- 8. Decision tree exploration: can some of these add up to the target? ---------- */
-function ssRun(nums, t){ let call = 0; const go = (i, left)=>{ call++; if(left===0) return true; if(i===nums.length || left < 0) return false; return go(i + 1, left - nums[i]) || go(i + 1, left); }; const hit = go(0, t); return {call, hit}; }
+export function ssRun(nums, t){ let call = 0; const go = (i, left)=>{ call++; if(left===0) return true; if(i===nums.length || left < 0) return false; return go(i + 1, left - nums[i]) || go(i + 1, left); }; const hit = go(0, t); return {call, hit}; }
 alDef({ id:'subset-sum', group:'Backtracking', title:'Explore a decision tree: can some numbers make the target?',
   blurb:'Walk the yes/no tree of "use this number or not", cut a branch as soon as it overshoots, and stop at the first answer.',
   time:'O(2ⁿ) worst case', space:'O(n)', ops:'Function calls', opk:'call',

@@ -14,18 +14,28 @@
    ran it (content/sql/runs, one bundle per level, sql-r<n>). The engine (4.8 MB, about 190 MB of memory) is fetched
    when the learner opens "Your SQL", started when they type, and every Run after that is live. A lesson whose saved
    SQL is the learner's own, or that has no recorded run, runs live from the start. */
-const SQL_RUNS = {};   /* recorded runs by lesson id, filled by the sql-r<n> bundles */
-function lrSqlRuns(R){ Object.assign(SQL_RUNS, R); }
+import { $, esc, lrMark, store } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { lrHas, lrNeed, lrWith } from './00c-loader.js';
+import { sqInline } from './00e-ui.js';
+import { DS_EASE, DS_ICON, dsCodeHidden, dsReduce } from './20k-kit.js';
+import { dbMorph } from './39-db-fx.js';
+import { sqlFmt, sqlLabDb, sqlLib } from './41-sql-db.js';
+import { SQL_ORDER, sq, sqDone, sqGo, sqLevelOf, sqOpen, sqP, sqSave } from './42-sql-page.js';
+import { SQL_SIMS, sqObserve } from './45-sql-sims.js';
+import { SQL_CONCEPTS, SQL_DATASETS, SQL_RUN_AT } from './gen/sql.js';
+export const SQL_RUNS = {};   /* recorded runs by lesson id, filled by the sql-r<n> bundles */
+export function lrSqlRuns(R){ Object.assign(SQL_RUNS, R); }
 /* the lesson's recorded run, or null when it has none (or a test asks for live runs: window.LR_SQL_LIVE) */
-function sqRecorded(C){
+export function sqRecorded(C){
   const n = SQL_RUN_AT[C.id];
   if(n==null || window.LR_SQL_LIVE) return Promise.resolve(null);
   return lrNeed('sql-r' + n).then(()=> SQL_RUNS[C.id] || null, e=>{ console.warn('The recorded run could not be fetched, so the lesson runs live:', e && e.message); return null; });
 }
-const SQ_GUIDE = [['takeaways', 'Takeaways'], ['test', 'Test yourself'], ['try', 'Try it']];
-const sqx = { player:null, ch:'takeaways', focus:false };
-function sqlLessonStop(){ if(sqx.player){ sqx.player.kill(); sqx.player = null; } }
-function sqlRenderLesson(){
+export const SQ_GUIDE = [['takeaways', 'Takeaways'], ['test', 'Test yourself'], ['try', 'Try it']];
+export const sqx = { player:null, ch:'takeaways', focus:false };
+export function sqlLessonStop(){ if(sqx.player){ sqx.player.kill(); sqx.player = null; } }
+export function sqlRenderLesson(){
   const C0 = SQL_CONCEPTS[sq.id], n = SQL_RUN_AT[C0.id];
   /* the recorded run's bundle comes first, so the lesson is drawn once, with its stage: drawing a loading line that
      the stage then pushes down moved the caption and controls (layout shift 0.26 on a phone, B12) */
@@ -60,8 +70,8 @@ function sqlRenderLesson(){
   sqx.player = sqPlayer($('#sq-player'), C);
 }
 /* `code` in lesson text becomes code; everything else is escaped */
-function sqFocus(on){ sqx.focus = on; const l = $('#sql .ds-lesson'); if(l) l.classList.toggle('focus', on); const u = $('#sq-unfocus'); if(u) u.hidden = !on; const b = $('#sq-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
-function sqGuide(C){
+export function sqFocus(on){ sqx.focus = on; const l = $('#sql .ds-lesson'); if(l) l.classList.toggle('focus', on); const u = $('#sq-unfocus'); if(u) u.hidden = !on; const b = $('#sq-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
+export function sqGuide(C){
   const box = $('#sql'), tabs = box.querySelector('.ds-gtabs'), body = box.querySelector('#sq-chbody');
   const parts = SQ_GUIDE.filter(([c])=> c!=='test' || (C.quiz && C.quiz.length));
   if(!parts.some(p=> p[0]===sqx.ch)) sqx.ch = 'takeaways';
@@ -77,7 +87,7 @@ function sqGuide(C){
     t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); const n = T[(i + d + T.length) % T.length]; sqx.ch = n.dataset.ch; sqGuide(C); box.querySelector('#sq-gt-' + sqx.ch).focus(); }; });
   const tr = body.querySelector('#sq-try'); if(tr) tr.onclick = ()=>{ const ds = C.play_ds || 'shop'; sq.ds = ds; store.set('lr.sql.ds', ds); store.set('lr.sql.ed.' + ds, C.play || sqx.player.sql); sqGo('play'); };
 }
-function sqQuiz(C, el){
+export function sqQuiz(C, el){
   const saved = sqP(C.id).quiz || {};
   el.innerHTML = `<ol class="sq-quiz">${C.quiz.map((q, i)=> `<li><p>${sqInline(q.q)}</p><div class="sq-qo" role="group">${q.opts.map((o, j)=> `<button type="button" class="sq-qb${saved[i]!=null ? (j===q.a ? ' ok' : j===saved[i] ? ' no' : '') : ''}" data-q="${i}" data-o="${j}" ${saved[i]!=null ? 'disabled' : ''}>${sqInline(o)}</button>`).join('')}</div>
     <p class="sq-qwhy" ${saved[i]!=null ? '' : 'hidden'}>${saved[i]===q.a ? '<b>Right.</b> ' : saved[i]!=null ? '<b>Not quite.</b> ' : ''}${sqInline(q.why)}</p></li>`).join('')}</ol>`;
@@ -86,7 +96,7 @@ function sqQuiz(C, el){
 
 /* ---------- scene pieces ---------- */
 /* a table card. t: {name, cap, cols:[name], keys:{col:'pk'|'fk'}, rows:[{k, v:[...], cls, cc:{i:cls}, tag}], cls, empty} */
-function sqTbl(t){
+export function sqTbl(t){
   const cols = t.cols.length;
   return `<div class="sq-t ${t.cls || ''}" ${t.fx ? `data-fx="${esc(t.fx)}"` : ''}><p class="sq-t-h"><span>${esc(t.name)}</span>${t.cap ? `<small>${esc(t.cap)}</small>` : ''}</p>
     <div class="sq-t-g" style="--n:${cols}" role="table" aria-label="${esc(t.name)}">
@@ -95,17 +105,17 @@ function sqTbl(t){
         : `<div class="sq-t-r none"><span>${esc(t.empty || 'no rows')}</span></div>`}
     </div></div>`;
 }
-const sqArrow = (label)=> `<div class="sq-arw" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg>${label ? `<span>${esc(label)}</span>` : ''}</div>`;
-function sqStage(items, o={}){ return `<div class="sq-stage ${o.cls || ''}">${o.top || ''}<div class="sq-row">${items.join('')}</div>${o.under || ''}</div>`; }
+export const sqArrow = (label)=> `<div class="sq-arw" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg>${label ? `<span>${esc(label)}</span>` : ''}</div>`;
+export function sqStage(items, o={}){ return `<div class="sq-stage ${o.cls || ''}">${o.top || ''}<div class="sq-row">${items.join('')}</div>${o.under || ''}</div>`; }
 /* the statement being run, and what PostgreSQL answered */
-function sqStmtCard(sql, st){
+export function sqStmtCard(sql, st){
   return `<div class="sq-stc ${st ? st.kind : ''}" data-k="stmt"><pre>${esc(sql)}</pre>${st ? `<p class="sq-stc-r">${st.kind==='bad' ? '<b>Rejected</b> ' : st.kind==='ok' ? '<b>Done</b> ' : ''}${esc(st.msg)}</p>` : ''}</div>`;
 }
 /* the order PostgreSQL works through a SELECT, which is not the order it is written in */
-const SQ_ORDER = [['from', 'FROM'], ['where', 'WHERE'], ['group', 'GROUP BY'], ['having', 'HAVING'], ['select', 'SELECT'], ['distinct', 'DISTINCT'], ['order', 'ORDER BY'], ['limit', 'LIMIT']];
+export const SQ_ORDER = [['from', 'FROM'], ['where', 'WHERE'], ['group', 'GROUP BY'], ['having', 'HAVING'], ['select', 'SELECT'], ['distinct', 'DISTINCT'], ['order', 'ORDER BY'], ['limit', 'LIMIT']];
 
 /* ---------- the player ---------- */
-function sqPlayer(host, C){
+export function sqPlayer(host, C){
   const P = { C, sql:store.get('lr.sql.q.' + C.id) || C.sql, run:null, i:0, play:false, timer:0, alive:true, busy:false, err:'', recorded:false };
   const canRecord = ()=> SQL_RUN_AT[C.id]!=null && !window.LR_SQL_LIVE;
   const q = s => host.querySelector(s);
@@ -239,8 +249,8 @@ function sqPlayer(host, C){
   return P;
 }
 /* light SQL highlighting for the side panel */
-const SQ_KW = /\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|AS|ON|JOIN|LEFT|RIGHT|FULL|OUTER|INNER|CROSS|GROUP|BY|ORDER|HAVING|LIMIT|OFFSET|DISTINCT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|PRIMARY|KEY|REFERENCES|FOREIGN|UNIQUE|CHECK|DEFAULT|CONSTRAINT|INDEX|DROP|ALTER|ADD|COLUMN|BEGIN|COMMIT|ROLLBACK|WITH|RECURSIVE|UNION|ALL|EXISTS|CASE|WHEN|THEN|ELSE|END|OVER|PARTITION|ASC|DESC|NULLS|FIRST|LAST|BETWEEN|LIKE|ILIKE|COALESCE|SCHEMA|RETURNING|TRUE|FALSE|EXPLAIN|ANALYZE|USING|CASCADE|ROWS|PRECEDING|FOLLOWING|CURRENT|ROW|UNBOUNDED|INTERSECT|EXCEPT|LATERAL|INTEGER|TEXT|NUMERIC|DATE|BOOLEAN|SERIAL|VARCHAR|TIMESTAMP|SMALLINT|BIGINT|CHAR)\b/gi;
-function sqHl(t){
+export const SQ_KW = /\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|AS|ON|JOIN|LEFT|RIGHT|FULL|OUTER|INNER|CROSS|GROUP|BY|ORDER|HAVING|LIMIT|OFFSET|DISTINCT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|PRIMARY|KEY|REFERENCES|FOREIGN|UNIQUE|CHECK|DEFAULT|CONSTRAINT|INDEX|DROP|ALTER|ADD|COLUMN|BEGIN|COMMIT|ROLLBACK|WITH|RECURSIVE|UNION|ALL|EXISTS|CASE|WHEN|THEN|ELSE|END|OVER|PARTITION|ASC|DESC|NULLS|FIRST|LAST|BETWEEN|LIKE|ILIKE|COALESCE|SCHEMA|RETURNING|TRUE|FALSE|EXPLAIN|ANALYZE|USING|CASCADE|ROWS|PRECEDING|FOLLOWING|CURRENT|ROW|UNBOUNDED|INTERSECT|EXCEPT|LATERAL|INTEGER|TEXT|NUMERIC|DATE|BOOLEAN|SERIAL|VARCHAR|TIMESTAMP|SMALLINT|BIGINT|CHAR)\b/gi;
+export function sqHl(t){
   const parts = []; let rest = t;
   const cm = rest.indexOf('--'); let tail = '';
   if(cm >= 0 && (rest.slice(0, cm).split("'").length % 2===1)){ tail = `<span class="c">${esc(rest.slice(cm))}</span>`; rest = rest.slice(0, cm); }

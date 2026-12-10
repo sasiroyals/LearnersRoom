@@ -2,15 +2,22 @@
    table filling in and the values the new cell is made from flying into it. */
 
 /* a 2D table drawn as rows of cells; o: {rl: row labels, cl: column labels, cls(r, c), kp: key prefix} */
-function dpGrid(rows, o={}){
+import { esc } from './00-core.js';
+import { alCells, alPtr, scChip, scFly } from './20k-scenes.js';
+import { alDef, alRint, pyList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { lxScene, lxTray } from './26c-0-kit.js';
+import { grJ, grPy } from './26c-9-greedy.js';
+import { pyNested } from './26c-a-backtrack.js';
+export function dpGrid(rows, o={}){
   const head = o.cl ? `<div class="lx-rowl"><i></i>${alCells(o.cl, {noIdx:1, small:1, label:'Columns', cls:o.ccls || {}})}</div>` : '';
   const body = rows.map((row, r)=>{ const cls = {}; row.forEach((_, c)=>{ const k = o.cls ? o.cls(r, c) : ''; if(k) cls[c] = k; });
     return `<div class="lx-rowl"><i>${esc(o.rl ? String(o.rl[r]) : '')}</i>${alCells(row, {cls, keys:row.map((_, c)=> `${o.kp || 'd'}${r}-${c}`), noIdx:1, small:1, label:'Row ' + (o.rl ? o.rl[r] : r)})}</div>`; }).join('');
   return `<div class="lx-grid">${head}${body}</div>`;
 }
-const dpCopy = t => t.map(r=> [...r]);
-const DP_STR = (k, label, def, max)=> ({k, label, type:'str', def, max, re:/^[a-z]+$/, reMsg:'use lowercase letters'});
-const dpWord = n => dsRange(n).map(i=> 'abcde'[(i*7) % 5]).join('');
+export const dpCopy = t => t.map(r=> [...r]);
+export const DP_STR = (k, label, def, max)=> ({k, label, type:'str', def, max, re:/^[a-z]+$/, reMsg:'use lowercase letters'});
+export const dpWord = n => dsRange(n).map(i=> 'abcde'[(i*7) % 5]).join('');
 
 /* ---------- 1. Climbing stairs ---------- */
 alDef({ id:'climb', group:'Dynamic programming', title:'Climbing stairs: count the ways',
@@ -152,7 +159,7 @@ print rob(houses)                            #@call`,
 });
 
 /* ---------- 3. 0/1 knapsack ---------- */
-const KN_IN = [{k:'items', label:'Items (value-weight)', type:'pairs', def:'6-1, 10-2, 12-3', min:1, max:4}, {k:'cap', label:'Bag holds', type:'int', def:'5', lo:1, hi:8}];
+export const KN_IN = [{k:'items', label:'Items (value-weight)', type:'pairs', def:'6-1, 10-2, 12-3', min:1, max:4}, {k:'cap', label:'Bag holds', type:'int', def:'5', lo:1, hi:8}];
 alDef({ id:'knapsack', group:'Dynamic programming', title:'0/1 knapsack: take an item or leave it',
   blurb:'Each item goes in whole or not at all. Fill a table: the best value using the first i items in a bag of size c.',
   time:'O(n · W)', space:'O(n · W)', ops:'Comparisons', opk:'cmp',
@@ -511,8 +518,8 @@ print edit(a, b)                               #@call`,
 });
 
 /* ---------- 7. Grid DP: cheapest path moving right or down ---------- */
-const GD_IN = [{k:'nums', label:'Costs, row by row', type:'ints', def:'1, 3, 1, 1, 5, 1, 4, 2, 1', min:1, max:16, lo:0, hi:99}, {k:'w', label:'Columns per row', type:'int', def:'3', lo:1, hi:4}];
-const gdRows = I=> dsRange(I.nums.length/I.w).map(r=> I.nums.slice(r*I.w, r*I.w + I.w));
+export const GD_IN = [{k:'nums', label:'Costs, row by row', type:'ints', def:'1, 3, 1, 1, 5, 1, 4, 2, 1', min:1, max:16, lo:0, hi:99}, {k:'w', label:'Columns per row', type:'int', def:'3', lo:1, hi:4}];
+export const gdRows = I=> dsRange(I.nums.length/I.w).map(r=> I.nums.slice(r*I.w, r*I.w + I.w));
 alDef({ id:'grid-path', group:'Dynamic programming', title:'Cheapest path through a grid',
   blurb:'Move only right or down from the top-left to the bottom-right. The cheapest way into each square comes from the cheaper of the square above or to the left.',
   time:'O(R · C)', space:'O(R · C)', ops:'Comparisons', opk:'cmp',

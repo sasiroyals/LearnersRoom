@@ -2,6 +2,11 @@
    shown with labelled cards. Values keep their identity (data-k) so every move glides. */
 
 /* ---------------- Heap sort ---------------- */
+import { esc } from './00-core.js';
+import { alAdd, alCells, alPtr, scFly, scHeap } from './20k-scenes.js';
+import { alDef, alRint, pyList, pyStrList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { lxTray } from './26c-0-kit.js';
 alDef({ id:'heap-sort', group:'Sorting', title:'Heap sort',
   blurb:'Arrange the list as a max-heap, so the largest value is at the top. Swap it to the end, repair the heap, and repeat.',
   time:'O(n log n)', space:'O(1)', ops:'Comparisons', opk:'cmp',
@@ -410,10 +415,10 @@ print bucket_sort(nums)                      #@call`,
 });
 
 /* ---------------- Stable and in-place: sorting labelled cards ---------------- */
-const CARD_L = 'abcdefghijkl';
-const cardsPy = a => '[' + a.map((v, i)=> `[${v}, "${CARD_L[i]}"]`).join(', ') + ']';
-const cardsJ = a => '{' + a.map(v=> v).join(', ') + '}';
-function cardSort(stable){ return {
+export const CARD_L = 'abcdefghijkl';
+export const cardsPy = a => '[' + a.map((v, i)=> `[${v}, "${CARD_L[i]}"]`).join(', ') + ']';
+export const cardsJ = a => '{' + a.map(v=> v).join(', ') + '}';
+export function cardSort(stable){ return {
   group:'Sorting', title: stable ? 'Insertion sort on labelled cards' : 'Selection sort on labelled cards',
   blurb: stable ? 'Cards carry a number and a letter. Insertion sort never moves a card past an equal one, so equal numbers keep their letter order.' : 'Cards carry a number and a letter. Selection sort swaps across long distances, so two equal numbers can swap their order.',
   time:'O(n²)', space:'O(1)', ops:'Comparisons', opk:'cmp',

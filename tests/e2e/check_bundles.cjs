@@ -30,6 +30,12 @@ const EXTRA = { '#/dsa/150': ['i150'], '#/dsa/150/pair-for-target/solve': ['i150
 const manifest = JSON.parse(fs.readFileSync(path.join(site.ROOT, 'index.html'), 'utf8').match(/<script type="application\/json" id="lr-data">(.*?)<\/script>/s)[1]).bundles;
 const closure = (b, out = new Set()) => { if (!b || out.has(b)) return out; out.add(b); manifest[b].deps.forEach(d => closure(d, out)); return out; };
 const pageBundle = p => Object.keys(manifest).find(b => manifest[b].pages.includes(p));
+// Phase 2B: a bundle is an entry file plus the chunks it imports (shared with other bundles). Requests are file names;
+// a bundle counts as fetched when its entry file is, and a route may fetch only the files of the bundles it needs.
+const entryOf = Object.fromEntries(Object.entries(manifest).map(([b, M]) => [M.src.replace(/^b\//, ''), b]));
+const bundlesIn = files => files.map(f => f.startsWith('shell.') ? 'shell' : entryOf[f]).filter(Boolean);
+const filesOf = bs => new Set([...bs].flatMap(b => b === 'shell' ? [] : manifest[b].files.map(f => f.replace(/^b\//, ''))));
+const notShell = files => files.filter(f => !f.startsWith('shell.'));
 
 const bad = [];
 let checked = 0;
@@ -45,7 +51,7 @@ async function open(browser, s, hash, setup, waitUntil = 'load') {
   const errs = [], fetched = [];
   page.on('pageerror', e => errs.push(String(e).slice(0, 300)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text().slice(0, 300)); });
-  page.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) fetched.push(u.pathname.split('/')[2].split('.')[0]); });
+  page.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) fetched.push(u.pathname.split('/')[2]); });
   await page.goto(s.base + '/' + hash, { waitUntil });
   return { ctx, page, errs, fetched };
 }
@@ -64,21 +70,21 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     const st = await page.evaluate(() => ({ mode, retry: !!document.getElementById('lr-retry'), shown: (() => { const P = PAGES[mode]; const el = P && P.el ? document.querySelector(P.el) : document.querySelector('#home'); return !!(el && el.offsetParent && el.innerText.trim().length > 20); })() }));
     const allowed = new Set(['shell', ...closure(pageBundle(want))].concat((EXTRA[hash] || []).flatMap(b => [...closure(b)])));
     // a course lesson brings its own chapter's recorded runs, and may fetch the next chapter ahead (build.py course_split)
-    const lesson = hash.match(/^#\/learn\/(?:py|java)\/([\w-]+)$/), co = fetched.filter(b => /^co-/.test(b));
+    const lesson = hash.match(/^#\/learn\/(?:py|java)\/([\w-]+)$/), co = bundlesIn(fetched).filter(b => /^co-/.test(b));
     if (lesson) {
       const own = await page.evaluate(id => lrLessonBundle(id), lesson[1]);
       if (!co.includes(own)) bad.push(`${hash}: did not fetch its chapter's bundle ${own} (${co.join(' ')})`);
       if (co.length > 2) bad.push(`${hash}: fetched ${co.length} chapter bundles (its own and the next at most): ${co.join(' ')}`);
       co.forEach(b => allowed.add(b));
     }
-    const extra = fetched.filter(b => !allowed.has(b));
+    const ok = filesOf(allowed), extra = notShell(fetched).filter(f => !ok.has(f));
     if (await page.evaluate(() => startDeep && window.__sawHome)) bad.push(`${hash}: drew Home before its page (a deep link must not flash Home)`);
-    if (hash === '#/' && fetched.some(b => b !== 'shell')) bad.push(`Home fetched bundles: ${fetched.join(' ')}`);
+    if (hash === '#/' && notShell(fetched).length) bad.push(`Home fetched bundles: ${fetched.join(' ')}`);
     if (st.mode !== want) bad.push(`${hash}: page ${st.mode}, expected ${want}`);
     if (!st.shown && want !== 'home') bad.push(`${hash}: the ${want} page is empty`);
     if (st.retry) bad.push(`${hash}: shows "Try again"`);
-    if (extra.length) bad.push(`${hash}: fetched bundles it does not need: ${extra.join(' ')}`);
-    if (new Set(fetched).size !== fetched.length) bad.push(`${hash}: fetched a bundle twice: ${fetched.join(' ')}`);
+    if (extra.length) bad.push(`${hash}: fetched files of bundles it does not need: ${extra.join(' ')}`);
+    if (new Set(fetched).size !== fetched.length) bad.push(`${hash}: fetched a file twice: ${fetched.join(' ')}`);
     errs.forEach(e => bad.push(`${hash}: ${e}`));
     checked++;
     await ctx.close();
@@ -92,7 +98,7 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     // few ms of browser scheduling on a loaded CPU could look the same as fetching in sequence.
     const HOLD = 400;
     const { ctx, page, errs } = await open(browser, s, '#/dsa/150/pair-for-target', async c => {
-      c.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) seen.push({ b: u.pathname.split('/')[2].split('.')[0], t: Date.now() }); });
+      c.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) { const b = bundlesIn([u.pathname.split('/')[2]])[0]; if (b) seen.push({ b, t: Date.now() }); } });
       await c.route(/\/b\/(?!shell\.)/, async r => { await new Promise(ok => setTimeout(ok, HOLD)); await r.fallback(); });
     });
     await settled(page);
@@ -215,11 +221,11 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     await first.close();
     const page = await ctx.newPage();
     const fetched = [];
-    page.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) fetched.push(u.pathname.split('/')[2].split('.')[0]); });
+    page.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) fetched.push(u.pathname.split('/')[2]); });
     await page.goto(s.base + '/#/');
     await page.waitForTimeout(6000);
-    if (!saveData && !fetched.includes('sql')) bad.push(`prefetch: the last track (sql) was not fetched while Home was idle (fetched: ${fetched.join(' ') || 'nothing'})`);
-    if (saveData && fetched.some(b => b !== 'shell')) bad.push(`prefetch: fetched ${fetched.join(' ')} although the browser asked to save data`);
+    if (!saveData && !bundlesIn(fetched).includes('sql')) bad.push(`prefetch: the last track (sql) was not fetched while Home was idle (fetched: ${fetched.join(' ') || 'nothing'})`);
+    if (saveData && notShell(fetched).length) bad.push(`prefetch: fetched ${fetched.join(' ')} although the browser asked to save data`);
     if (await page.evaluate(() => mode) !== 'home') bad.push('prefetch: left Home');
     checked++;
     await ctx.close();
@@ -242,13 +248,14 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     await first.close();
     const page = await ctx.newPage(), fetched = [], errs = [];
     page.on('pageerror', e => errs.push(String(e)));
-    page.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) fetched.push(u.pathname.split('/')[2].split('.')[0]); });
+    page.on('request', q => { const u = new URL(q.url()); if (u.pathname.startsWith('/b/')) fetched.push(u.pathname.split('/')[2]); });
     await page.goto(s.base + '/#/plan');
     await page.waitForSelector('.pl-head', { timeout: 15000 }).catch(() => errs.push('My Plan did not open'));
     await settled(page).catch(() => {});
     const done = await page.evaluate(() => JSON.parse(store.get('lr.plan')).tasks.filter(t => t.done).map(t => t.ref));
-    const extra = fetched.filter(b => !want.includes(b)), missing = want.filter(b => !fetched.includes(b));
-    if (extra.length || missing.length) bad.push(`My Plan (${topics.join('+')}): fetched ${fetched.join(' ')}, expected ${want.join(' ')}`);
+    const okf = filesOf(want), got = bundlesIn(fetched);
+    const extra = notShell(fetched).filter(f => !okf.has(f)), missing = want.filter(b => !got.includes(b));
+    if (extra.length || missing.length) bad.push(`My Plan (${topics.join('+')}): fetched ${got.join(' ')} (+ ${extra.length} files of other bundles), expected ${want.join(' ')}`);
     if (!done.includes('binary-search')) bad.push(`My Plan (${topics.join('+')}): the DSA lesson finished in its track is not marked done`);
     if (topics.includes('sd') && !await page.evaluate(() => JSON.parse(store.get('lr.plan')).tasks.some(t => t.kind === 'daily'))) bad.push('My Plan with system design: no daily fix task today');
     errs.forEach(e => bad.push(`My Plan (${topics.join('+')}): ${e}`));
@@ -284,8 +291,8 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     const page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', e => errs.push(String(e)));
-    await page.route('http://lr.test/**', r => r.fulfill({ body: site.singleHtml(), contentType: 'text/html' }));
-    await page.goto('http://lr.test/');
+    await page.route('https://lr.test/**', r => r.fulfill({ body: site.singleHtml(), contentType: 'text/html' }));
+    await page.goto('https://lr.test/');
     await page.waitForTimeout(800);
     const diffs = await page.evaluate(() => {
       const out = [], M = LR_META;
