@@ -1551,7 +1551,18 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "sync-async",
   "capacity",
   "connection-pooling",
-  "latency"
+  "latency",
+  "rate-limiting",
+  "bloom-filters",
+  "consistent-hashing",
+  "databases",
+  "geospatial",
+  "indexing",
+  "object-storage",
+  "resharding",
+  "search",
+  "transactions",
+  "unique-ids"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {

@@ -1,9 +1,8 @@
 /* 15z-ops-req.js: Operate it scenarios for the Requests and Capacity chapters (API styles, HTTP, HTTP versions,
    proxies, sync vs async, queueing, connection pools, estimates). Each runs on the chapter's own lab through
    15y-oplab.js; goals read the lab's model. */
-import { OPLAB } from './15y-oplab.js';
+import { OPLAB, opN0 as n0 } from './15y-oplab.js';
 
-const n0 = v=> Math.round(v).toLocaleString('en');
 
 /* ---------- API styles ---------- */
 OPLAB['api-styles'] = {
