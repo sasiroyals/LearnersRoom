@@ -70,6 +70,7 @@ const path = require('path');
         set('rps', 4000); set('rps', 20000); },
       'inside-a-server': () => { set('T', 10); set('T', 200); set('T', 8000); set('model', 'loop'); set('procs', 4); set('io', 300); set('cpu', 20); },
       'networking': () => { set('size', 200); set('size', 5e6); set('loss', 0.05); set('conns', 40000); set('reuse', true); },
+      'handshakes': () => { set('ka', 'on'); set('who', 'next'); set('term', 'edge'); set('pool', 200); set('proto', 'h3'); set('tix', 'on'); set('zr', 'get'); },
       'transport': () => { set('proto', 'quic'); set('proto', 'tcp13'); set('loss', 0.03); set('rtt', 250); set('proto', 'quic0'); },
       'http-versions': () => { set('rtt', 150); set('files', 150); set('loss', 0.02); },
       'proxies': () => { set('buffer', true); set('cache', 0.9); set('tls', true); set('mode', 'forward'); },

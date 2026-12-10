@@ -6,16 +6,26 @@
 //      controls (the scenario's `via`: clicks on the controls the learner sees); no two chapters share scenario text;
 //   4. Run it yourself starts its lab or live traffic without a page error.
 // Chapters without Operate it are listed as failing cases (sd-modes|<id>|no-operate) until each has its own scenario.
-// SD_MODES_ONLY=dns,caching limits the chapters; SD_MODES_THEME=dark runs in the dark theme.
+// SD_MODES_ONLY=dns,caching limits the chapters; SD_MODES_THEME=dark runs in the dark theme; SD_MODES_VP=390x844 sets
+// the window. In every mode the page must not scroll sideways and the mode's main boxes must be on screen.
 const { chromium } = require('playwright');
 const site = require('./lib/site.cjs');
 
 const ONLY = process.env.SD_MODES_ONLY ? process.env.SD_MODES_ONLY.split(',') : null;
 const fails = [], ok = m => console.log('ok   ' + m), fail = (key, m) => { fails.push(key); console.log(`CASE-FAIL ${key}  ${m}`); };
 
+// the page itself never scrolls sideways (a wide picture scrolls inside its own box), and the mode's main boxes have size
+const wide = (page, sel) => page.evaluate(sel => {
+  const over = document.documentElement.scrollWidth - window.innerWidth;
+  const empty = sel.filter(s => { const e = document.querySelector(s); if (!e) return true; const r = e.getBoundingClientRect(); return r.width < 40 || r.height < 20 || r.left < -1 || r.right > window.innerWidth + 1; });
+  return { over, empty };
+}, sel);
+const layout = async (page, key, sel) => { const L = await wide(page, sel); if (L.over > 1) fail(key + '|overflow', `the page scrolls sideways by ${L.over} px`); if (L.empty.length) fail(key + '|layout', 'missing, empty or off screen: ' + L.empty.join(', ')); };
+
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await site.context(browser, { viewport: { width: 1440, height: 900 }, colorScheme: process.env.SD_MODES_THEME === 'dark' ? 'dark' : 'light' });
+  const [vw, vh] = (process.env.SD_MODES_VP || '1440x900').split('x').map(Number);   // SD_MODES_VP=390x844: the same checks on a phone
+  const ctx = await site.context(browser, { viewport: { width: vw, height: vh }, colorScheme: process.env.SD_MODES_THEME === 'dark' ? 'dark' : 'light' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -45,6 +55,7 @@ const fails = [], ok = m => console.log('ok   ' + m), fail = (key, m) => { fails
     // a step may first ask the learner to predict what happens (sd.pending): that counts as Next responding
     const w1 = await page.evaluate(() => ({ k: window.LR_SD.state().k, asked: sd.pending > 0 && !!document.querySelector('#sd .sd-ask, #sd [data-ans], #sd .sd-q') }));
     if (w1.k === w0 && !w1.asked) fail(key + '|watch', `Next did not move the step or ask its question (${w0})`);
+    await layout(page, key + '|watch', ['#sd-ctl']);
 
     // 3. Operate it
     if (order.includes('op')) {
@@ -80,6 +91,7 @@ const fails = [], ok = m => console.log('ok   ' + m), fail = (key, m) => { fails
           const done = await page.waitForSelector('#op-goal.done', { timeout: 15000 }).then(() => true, () => false);
           if (!done) fail(`${key}|${name}|unreached`, 'the goal was not reached through the controls');
         }
+        if (beat === 0 || beat === 5) await layout(page, `${key}|op${beat}`, ['#op-beat', '#op-rig']);
         if (!info.next) break;
         // a goal not reached was reported above; move on so the later beats are still checked
         const moved = await page.evaluate(() => { const n = document.getElementById('op-next'); if (n && !n.disabled) { n.click(); return true; } const sk = document.getElementById('op-skip'); if (sk) { sk.click(); return true; } return false; });
@@ -96,6 +108,7 @@ const fails = [], ok = m => console.log('ok   ' + m), fail = (key, m) => { fails
     await page.click('#sd [data-mode="play"]');
     await page.waitForTimeout(400);
     if (!await page.$('#sd-playground:not([hidden]) > *')) fail(key + '|run', 'Run it yourself shows nothing');
+    await layout(page, key + '|run', ['#sd-playground']);
     if (errors.length > errs0) fail(key + '|errors', errors.slice(errs0).join(' | '));
   }
   await browser.close();
