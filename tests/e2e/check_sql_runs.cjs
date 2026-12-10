@@ -45,6 +45,10 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) fai
     const page2 = await ctx.newPage(), engine2 = [];   // the saved SQL above is the learner's own now
     page2.on('request', r => { if (ENGINE.test(r.url())) engine2.push(r.url()); });
     await page2.goto(site.base + '/#/sql/learn/' + id);
+    // while the engine starts, the step bar is there with no steps yet: its slider still has values (axe aria-required-attr)
+    await page2.waitForSelector('#sq-player .lr-seg');
+    const sl = await page2.evaluate(() => { const e = document.querySelector('#sq-player .lr-seg'); return { now: e.getAttribute('aria-valuenow'), max: e.getAttribute('aria-valuemax'), run: !!(sqx.player && sqx.player.run) }; });
+    ok(sl.now !== null && sl.max !== null, `the step slider has values before the steps are built (now ${sl.now}, max ${sl.max}${sl.run ? ', steps already built' : ''})`);
     await page2.waitForFunction(id => typeof sqx !== 'undefined' && sqx.player && sqx.player.C.id === id && sqx.player.run && !sqx.player.busy, id, { timeout: 120000 });
     ok(await page2.evaluate(() => !sqx.player.recorded && /LIMIT 2/.test(sqx.player.sql)) && engine2.length > 0, "a lesson with the learner's own SQL runs live at open");
     ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

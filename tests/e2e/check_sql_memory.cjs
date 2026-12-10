@@ -17,7 +17,7 @@ const N = +(process.env.SWITCHES || 20), WARM = 4, TABS = +(process.env.TABS || 
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   const tabs = [];
   for (let t = 0; t < TABS; t++) {
-    const page = await ctx.newPage(); const crashed = { v: false }; page.on('crash', () => { crashed.v = true; });
+    const page = await ctx.newPage(); const crashed = { v: false }; page.on('crash', () => { crashed.v = true; if (process.env.CI || process.env.SQLMEM_TRACE) console.log(`  tab ${t + 1} crashed at ${new Date().toISOString()}`); });
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto(site.base + '/#/sql/play/shop');
     await page.waitForFunction(() => window.LR_SQL && window.LR_SQL_PRACTICE && window.LR_SQL_DATA);
@@ -27,14 +27,17 @@ const N = +(process.env.SWITCHES || 20), WARM = 4, TABS = +(process.env.TABS || 
   const plan = await tabs[0].page.evaluate(() => ({ ds: window.LR_SQL_DATA.datasets.map(d => [d.id, d.tables[0]]), pr: window.LR_SQL_PRACTICE.ids() }));
   const seq = []; for (let i = 0; i < N + WARM; i++) seq.push(i % 2 ? ['practice', plan.pr[(i * 7) % plan.pr.length]] : ['play', ...plan.ds[(i / 2) % plan.ds.length]]);
   const measure = async ({ page, cdp }) => {
+    // CI (GitHub's runner) stopped inside this function on 2026-12-09 and 2026-12-10 while it passes locally: with CI set,
+    // each step says when it starts, so the log shows which one never returns
+    const t = Date.now(), say = w => { if (process.env.CI || process.env.SQLMEM_TRACE) console.log(`  measure: ${w} at ${((Date.now() - t) / 1000).toFixed(1)} s`); };
     await page.waitForTimeout(+(process.env.SETTLE || 3000));   // closing the Playground's engine saves to IndexedDB first
-    await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
-    const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]));
+    say('collect garbage'); await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
+    say('metrics'); const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]));
     // the query's result array would keep every engine it saw alive, so it goes in an object group released at once
-    const proto = await cdp.send('Runtime.evaluate', { expression: 'WebAssembly.Memory.prototype', objectGroup: 'lrmem' });
+    say('query WebAssembly memories'); const proto = await cdp.send('Runtime.evaluate', { expression: 'WebAssembly.Memory.prototype', objectGroup: 'lrmem' });
     const objs = await cdp.send('Runtime.queryObjects', { prototypeObjectId: proto.result.objectId, objectGroup: 'lrmem' });
-    const w = await cdp.send('Runtime.callFunctionOn', { objectId: objs.objects.objectId, functionDeclaration: 'function(){ return JSON.stringify([this.length, this.reduce((a, m) => a + m.buffer.byteLength, 0)]); }', returnByValue: true });
-    await cdp.send('Runtime.releaseObjectGroup', { objectGroup: 'lrmem' });
+    say('sum them'); const w = await cdp.send('Runtime.callFunctionOn', { objectId: objs.objects.objectId, functionDeclaration: 'function(){ return JSON.stringify([this.length, this.reduce((a, m) => a + m.buffer.byteLength, 0)]); }', returnByValue: true });
+    await cdp.send('Runtime.releaseObjectGroup', { objectGroup: 'lrmem' }); say('done');
     const [mems, wasm] = JSON.parse(w.result.value);
     const eng = await page.evaluate(() => window.LR_SQL.engines ? window.LR_SQL.engines().join('+') : '');
     return { eng, heap: +(m.JSHeapUsedSize / 1048576).toFixed(1), wasm: +(wasm / 1048576).toFixed(1), mems, nodes: m.Nodes, docs: m.Documents };
