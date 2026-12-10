@@ -250,9 +250,29 @@ if(LR_BUNDLES) Object.entries(LR_BUNDLES).forEach(([b, M])=> M.pages.forEach(p=>
 function lrBundleDone(name){ lrLoaded.add(name); }
 function lrHas(b){ return !LR_BUNDLES || !b || lrLoaded.has(b); }
 function lrPageNeeds(page){ const b = LR_BUNDLES && lrPageOf[page]; return b && !lrLoaded.has(b) ? b : null; }
+/* Addresses that are not simply #/<page>: the bundle that answers them (16-router.js routeApply uses this too) */
+const LR_ROUTE_OF = [[/^#\/(learn|practice)(\/|$)/, 'course'], [/^#\/(ai-)?system-design(\/|$)/, 'sd'],
+  [/^#\/dsa\/150(\/|$)/, 'i150'], [/^#\/interview\/[a-z]+\/mock$/, 'mock']];   /* tabs drawn by another bundle than their page's */
+function lrRouteBundle(h){
+  const own = LR_ROUTE_OF.find(([re])=> re.test(h)), pm = String(h).match(/^#\/([a-z]+)(?:\/(.+))?$/);
+  return own ? (lrHas(own[1]) ? null : own[1]) : pm && lrPageNeeds(pm[1]);
+}
+/* Ask for a bundle and everything it needs at once (link preload, integrity checked), so a track that needs another
+   one does not wait for it to arrive before asking for itself. lrNeed then runs them in order from the cache. */
+function lrPreload(b, seen){
+  seen = seen || new Set();
+  if(!LR_BUNDLES || seen.has(b) || lrHas(b)) return; seen.add(b);
+  const M = LR_BUNDLES[b]; if(!M) return;
+  M.deps.forEach(d=> lrPreload(d, seen));
+  if(lrLoading[b] || document.querySelector('link[rel="preload"][href="' + M.src + '"]')) return;
+  const l = document.createElement('link');
+  l.rel = 'preload'; l.as = 'script'; l.href = M.src; l.integrity = M.sri;
+  document.head.appendChild(l);
+}
 function lrNeed(b){
   if(lrHas(b)) return Promise.resolve();
   if(lrLoading[b]) return lrLoading[b];
+  lrPreload(b);
   const M = LR_BUNDLES[b];
   if(!M) return Promise.reject(new Error('Unknown part of the site: ' + b));
   return lrLoading[b] = Promise.all(M.deps.map(lrNeed)).then(()=> new Promise((ok, no)=>{
@@ -308,6 +328,8 @@ function lrLight(T, ids, keys, bundle){
 function lrHeavy(T, H){
   Object.entries(H).forEach(([id, f])=> Object.entries(f).forEach(([k, v])=> Object.defineProperty(T[id], k, {value: v, writable: true, enumerable: true, configurable: true})));
 }
+/* a deep link (#/learn/py/..., #/dsa/150/...) starts fetching its track now, while the rest of the shell runs */
+if(LR_BUNDLES){ const b = lrRouteBundle(location.hash); if(b) lrPreload(b); }
 
 /* 00d-modes.js: which page is on screen. setMode(m) switches pages; a page whose code is in a bundle not fetched yet
    (00c-loader.js) is fetched first. Every page registers in PAGES from its own bundle, the course and Practice
@@ -434,8 +456,9 @@ lrLate('tony', ['tnAskAbout']);
 /* 00g-monitor.js: real-visitor timings and errors (Phase 2 B5, finding LR2-OPS-001). PREPARED, SWITCHED OFF.
 
    Off unless config/monitor.json exists in the repository (build.py copies it into LR_META.monitor); nothing writes it.
-   Off means off: no observer, no listener, no request. Switching it on needs two owner decisions first: which tool
-   receives the data, and a privacy notice that covers it (docs/phase2/monitoring.md).
+   Off means off: no observer, no listener, no request. The owner chose our own endpoint (/api/v1/rum,
+   infra/cdk/lambda/rum, also off); switching on still needs a privacy notice and the owner's go
+   (docs/phase2/monitoring.md).
 
    When on, one small report per page view is sent when the page is hidden, to the configured address:
      {v, r, d, b, m: {lcp, cls, inp, ttfb}, e: [{k, s, l, x}]}
@@ -1530,11 +1553,9 @@ function routeSync(){
 function lrGo(h){ if(location.hash!==h) history.pushState(null, '', h); routeApply(h); }
 /* the address of the page now on screen, without adding a history entry (an unknown lesson id becomes the course map) */
 function routeTidy(){ const h = routeNow(); if(h && h!=='#/' && h!==location.hash) history.replaceState(null, '', h); lrTitle(); }
-const LR_ROUTE_OF = [[/^#\/(learn|practice)(\/|$)/, 'course'], [/^#\/(ai-)?system-design(\/|$)/, 'sd'],
-  [/^#\/dsa\/150(\/|$)/, 'i150'], [/^#\/interview\/[a-z]+\/mock$/, 'mock']];   /* tabs drawn by another bundle than their page's */
 function routeApply(h){
-  const own = LR_ROUTE_OF.find(([re])=> re.test(h)), pm = h.match(/^#\/([a-z]+)(?:\/(.+))?$/);
-  const need = own ? (lrHas(own[1]) ? null : own[1]) : pm && lrPageNeeds(pm[1]);
+  const pm = h.match(/^#\/([a-z]+)(?:\/(.+))?$/);
+  const need = lrRouteBundle(h);   /* 00c-loader.js */
   if(need) return lrWith(need, ()=>{ routeApply(h); if(location.hash===h) routeTidy(); });
   routing = true;
   try{
