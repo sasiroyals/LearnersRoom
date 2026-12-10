@@ -5,6 +5,8 @@
 //   node tests/e2e/run_all.cjs --shard 2/4          the second of four balanced shards (CI runs four in parallel)
 //   node tests/e2e/run_all.cjs check_sql check_ml   only suites whose file name contains one of these words
 //   node tests/e2e/run_all.cjs --list               print the suites (with their shard) and stop
+//   node tests/e2e/run_all.cjs --csp                every suite under the live report-only content policy; any
+//                                                   violation fails the run (Phase 2 B4, see lib/site.cjs)
 //
 // Suites are found by file name, so a new check_*.cjs runs in CI without editing package.json.
 // expected-failures.json lists suites that are written to fail until a named audit finding is fixed. Such a
@@ -18,10 +20,11 @@ const DIR = __dirname;
 const LIMIT_MS = 30 * 60 * 1000;   // one suite may run at most this long
 
 function parseArgs(argv) {
-  const out = { shard: null, only: [], list: false };
+  const out = { shard: null, only: [], list: false, csp: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--list') out.list = true;
+    else if (a === '--csp') out.csp = true;
     else if (a === '--shard' || a.startsWith('--shard=')) {
       const v = a.includes('=') ? a.split('=')[1] : argv[++i];
       const m = /^(\d+)\/(\d+)$/.exec(v || '');
@@ -77,6 +80,11 @@ async function main() {
   if (at) pick = pick.filter(f => at[f] === args.shard[0]);
   if (args.list) { pick.forEach(f => console.log(`${f}${at ? '  shard ' + at[f] : ''}${expected[f] ? '  expected to fail: ' + expected[f] : ''}`)); return 0; }
   if (!pick.length) { console.error('no suite matches'); return 1; }
+  if (args.csp) {
+    process.env.LR_CSP = '1';
+    process.env.LR_CSP_LOG = path.join(require('os').tmpdir(), `lr-csp-run-${process.pid}.log`);
+    try { fs.unlinkSync(process.env.LR_CSP_LOG); } catch (e) {}
+  }
 
   const results = [];
   for (const f of pick) {
@@ -98,8 +106,20 @@ async function main() {
       ...results.map(r => `| ${r.file} | ${r.status} | ${r.secs} | ${r.last.replace(/\|/g, '\\|').slice(0, 160)} |`)].join('\n');
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
   }
-  return bad.length ? 1 : 0;
+  let cspBad = 0;
+  if (args.csp) {
+    const log = fs.existsSync(process.env.LR_CSP_LOG) ? fs.readFileSync(process.env.LR_CSP_LOG, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
+    // check_xss plants scripts in learner data on purpose; a report there is the policy doing its job
+    const planted = log.filter(v => PLANTS.includes(v.suite)), real = log.filter(v => !PLANTS.includes(v.suite));
+    const distinct = new Map();
+    for (const v of real) { const k = `${v.suite}  ${v.text.replace(/:\d+ /, ' ')}`; distinct.set(k, (distinct.get(k) || 0) + 1); }
+    console.log(`\n=== content policy (report-only): ${real.length} violations (${distinct.size} distinct) in ${results.length} suites; ${planted.length} from planted scripts in ${PLANTS.join(', ')}`);
+    for (const [k, n] of distinct) console.log(`  ${n}x ${k}`);
+    cspBad = real.length;
+  }
+  return bad.length || cspBad ? 1 : 0;
 }
+const PLANTS = ['check_xss.cjs'];
 
 if (require.main === module) {
   main().then(c => process.exit(c), e => { console.error(e.message); process.exit(2); });

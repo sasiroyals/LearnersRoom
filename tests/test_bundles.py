@@ -21,11 +21,22 @@ HOME_BUDGET = 350 * KB
 PAGE_BUDGET = 600 * KB
 
 
-def manifest() -> dict:
+def site_data() -> dict:
+    """The page's JSON block: {"bundles": the manifest, "meta": LR_META} (build.py)."""
     page = (ROOT / "index.html").read_text()
-    m = re.search(r"^const LR_BUNDLES = (\{.*?\});$", page, re.M)
-    assert m, "index.html has no LR_BUNDLES manifest"
+    m = re.search(r'<script type="application/json" id="lr-data">(.*?)</script>', page, re.S)
+    assert m, "index.html has no lr-data block"
     return json.loads(m.group(1))
+
+
+def manifest() -> dict:
+    return site_data()["bundles"]
+
+
+def shell_src() -> str:
+    m = re.search(r'<script src="(b/shell\.[0-9a-f]{10}\.js)" integrity="(sha384-[^"]+)"></script>', (ROOT / "index.html").read_text())
+    assert m, "index.html does not load the shell's code"
+    return m.group(1)
 
 
 def closure(M: dict, b: str) -> list[str]:
@@ -56,7 +67,19 @@ def test_every_bundle_in_the_manifest_is_the_file_it_names():
         assert v["sri"] == "sha384-" + base64.b64encode(hashlib.sha384(data).digest()).decode(), f"{b}: SRI does not match"
         assert v["bytes"] == len(data), f"{b}: size in the manifest is wrong"
         assert data.decode().rstrip().endswith(f'lrBundleDone("{b}");'), f"{b}: does not announce itself"
-    assert sorted(p.name for p in (ROOT / "b").glob("*.js")) == sorted(Path(v["src"]).name for v in M.values()), "b/ holds files the manifest does not name"
+    assert sorted(p.name for p in (ROOT / "b").glob("*.js")) == sorted([Path(v["src"]).name for v in M.values()] + [Path(shell_src()).name]), "b/ holds files the page does not name"
+
+
+def test_the_page_carries_no_inline_code_but_its_two_boot_scripts():
+    """B4: the app's code is b/shell.<hash>.js with integrity, preloaded; the manifest and LR_META are a JSON block."""
+    page = (ROOT / "index.html").read_text()
+    src = shell_src()
+    data = (ROOT / src).read_bytes()
+    assert src == f"b/shell.{hashlib.sha256(data).hexdigest()[:10]}.js"
+    assert f'integrity="sha384-{base64.b64encode(hashlib.sha384(data).digest()).decode()}"' in page
+    assert f'<link rel="preload" href="{src}" as="script"' in page
+    inline = [m.group(1) for m in re.finditer(r"<script>(.*?)</script>", page, re.S)]
+    assert len(inline) == 2 and all(len(x) < 4000 for x in inline), "only the progress move and the first-paint theme are inline"
 
 
 def test_dependencies_exist_and_have_no_cycles():
@@ -89,8 +112,9 @@ def test_every_page_lives_in_exactly_one_bundle():
 
 def test_home_loads_no_bundle_and_fits_its_budget():
     page = (ROOT / "index.html").read_text()
-    assert '<script src="b/' not in page, "the shell must not load a bundle with a script tag"
-    assert gz(ROOT / "index.html") <= HOME_BUDGET
+    loaded = re.findall(r'<script src="(b/[^"]+)"', page)
+    assert loaded == [shell_src()], "the page loads only the shell's code; track bundles come through lrNeed"
+    assert gz(ROOT / "index.html") + gz(ROOT / shell_src()) <= HOME_BUDGET
 
 
 # Pages that read every other track: Tony (answers about any lesson from its library of every track). It breaks the
@@ -121,7 +145,7 @@ def test_build_is_deterministic():
     a, b = _build_digest("1"), _build_digest("4242")
     assert a == b
     M = manifest()
-    assert sorted(k for k in a if k.startswith("b/")) == sorted(v["src"] for v in M.values())
+    assert sorted(k for k in a if k.startswith("b/")) == sorted([v["src"] for v in M.values()] + [shell_src()])
 
 
 def test_single_build_is_one_page_with_no_bundles():

@@ -1,0 +1,153 @@
+"""Security headers and the report-only content policy (Phase 2 B4, rest of LR-SEC-003).
+
+The policy lives in the hosting templates; the page it guards comes from build.py. These tests keep the two in
+step: every script the built page runs inline is allowed by its hash, nothing else runs inline, no report address
+is named (collecting reports needs the owner's approval), and the deploy workflow checks the live headers.
+"""
+import base64
+import hashlib
+import re
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+HOSTING = ROOT / "infra" / "aws" / "learnersroom-hosting.yaml"
+STAGING = ROOT / "infra" / "aws" / "learnersroom-staging.yaml"
+DEPLOY = ROOT / ".github" / "workflows" / "deploy-aws.yml"
+
+
+class Loader(yaml.SafeLoader):
+    pass
+
+
+def _tag(loader, suffix, node):
+    if isinstance(node, yaml.ScalarNode):
+        return {suffix: loader.construct_scalar(node)}
+    if isinstance(node, yaml.SequenceNode):
+        return {suffix: loader.construct_sequence(node, deep=True)}
+    return {suffix: loader.construct_mapping(node, deep=True)}
+
+
+Loader.add_multi_constructor("!", _tag)
+
+
+def load(p):
+    return yaml.load(p.read_text(), Loader=Loader)
+
+
+def items(policy):
+    return {i["Header"].lower(): i["Value"] for i in policy["Properties"]["ResponseHeadersPolicyConfig"]["CustomHeadersConfig"]["Items"]}
+
+
+def directives(csp):
+    out = {}
+    for part in csp.split(";"):
+        words = part.split()
+        if words:
+            out[words[0]] = words[1:]
+    return out
+
+
+HOST = load(HOSTING)
+SITE = HOST["Resources"]["SiteHeaders"]
+SITE_ITEMS = items(SITE)
+CSP_IF = SITE_ITEMS["content-security-policy-report-only"]["If"]
+CSP_API = CSP_IF[1]["Sub"]          # with the accounts API switched on
+CSP = CSP_IF[2]                     # without it (today)
+
+
+def inline_scripts(html):
+    """Bodies of <script> blocks the browser runs (a JSON data block is data, not code)."""
+    out = []
+    for attrs, body in re.findall(r"<script(\b[^>]*)>(.*?)</script>", html, re.S):
+        if "src=" in attrs:
+            continue
+        t = re.search(r'type="([^"]+)"', attrs)
+        if t and t.group(1) not in ("text/javascript", "module"):
+            continue
+        out.append(body)
+    return out
+
+
+def sha(body):
+    return "'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'"
+
+
+def test_the_page_runs_only_inline_scripts_the_policy_allows_by_hash():
+    page = (ROOT / "index.html").read_text(encoding="utf-8")
+    bodies = inline_scripts(page)
+    assert len(bodies) == 2, "the page should carry only the old-address move and the first-paint theme inline"
+    allowed = [w for w in directives(CSP)["script-src"] if w.startswith("'sha256-")]
+    assert sorted(sha(b) for b in bodies) == sorted(allowed), "rebuild changed a boot script: update the hashes in both templates"
+
+
+def test_scripts_never_run_from_inline_text_or_unexpected_hosts():
+    for csp in (CSP, CSP_API):
+        d = directives(csp)
+        assert "'unsafe-inline'" not in d["script-src"]
+        assert set(d["script-src"]) - {w for w in d["script-src"] if w.startswith("'sha256-")} == {
+            "'self'", "https://cdn.jsdelivr.net", "blob:", "'wasm-unsafe-eval'", "'unsafe-eval'"}
+        assert d["object-src"] == ["'none'"] and d["base-uri"] == ["'none'"]
+        assert d["frame-ancestors"] == ["'none'"] and d["default-src"] == ["'self'"]
+
+
+def test_unsafe_eval_is_there_only_for_skulpt():
+    # Skulpt compiles learners' Python to JavaScript with new Function(); nothing else in the site evaluates text.
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "src" / "js").glob("*.js")))
+    assert not re.search(r"(?<![\w.])eval\(|new Function\(|setTimeout\(\s*['\"`]|setInterval\(\s*['\"`]", src)
+
+
+def test_nothing_is_collected():
+    for csp in (CSP, CSP_API):
+        assert "report-uri" not in csp and "report-to" not in csp
+    assert "report-to" not in SITE_ITEMS and "reporting-endpoints" not in SITE_ITEMS
+
+
+def test_the_policy_is_report_only_until_the_owner_enforces_it():
+    assert "content-security-policy" not in SITE_ITEMS
+    assert "content-security-policy-report-only" in SITE_ITEMS
+
+
+def test_the_accounts_api_is_reachable_only_when_switched_on():
+    assert CSP_IF[0] == "HasAccountsApi"
+    assert CSP_API == CSP + " https://${AccountsApiDomain}"
+
+
+def test_the_other_headers_the_audit_found_missing():
+    pp = dict(x.strip().split("=", 1) for x in SITE_ITEMS["permissions-policy"].split(","))
+    for feature in ("camera", "microphone", "geolocation", "payment", "usb"):
+        assert pp[feature] == "()"
+    assert "fullscreen" not in pp and "clipboard-write" not in pp, "simulations go full screen; links are copied"
+    assert SITE_ITEMS["cross-origin-opener-policy"] == "same-origin"
+    sec = SITE["Properties"]["ResponseHeadersPolicyConfig"]["SecurityHeadersConfig"]
+    assert sec["ContentTypeOptions"]["Override"] is True
+    assert sec["FrameOptions"]["FrameOption"] == "DENY"
+    assert sec["ReferrerPolicy"]["ReferrerPolicy"] == "strict-origin-when-cross-origin"
+    hsts = sec["StrictTransportSecurity"]
+    assert hsts["AccessControlMaxAgeSec"] >= 31536000 and hsts["Override"] is True
+
+
+def test_the_site_uses_these_headers_and_the_api_keeps_its_own():
+    dist = HOST["Resources"]["SiteDistribution"]["Properties"]["DistributionConfig"]
+    assert dist["DefaultCacheBehavior"]["ResponseHeadersPolicyId"] == {"Ref": "SiteHeaders"}
+    assert HOST["Outputs"]["SecurityHeaders"]["Value"] == "v2"
+
+
+def test_staging_sends_the_same_policy_and_stays_out_of_search():
+    st = items(load(STAGING)["Resources"]["StagingHeaders"])
+    assert st["content-security-policy-report-only"] == CSP
+    assert st["permissions-policy"] == SITE_ITEMS["permissions-policy"]
+    assert st["cross-origin-opener-policy"] == "same-origin"
+    assert st["x-robots-tag"] == "noindex, nofollow"
+
+
+def test_each_deploy_checks_the_live_headers():
+    wf = yaml.safe_load(DEPLOY.read_text())
+    steps = [s for j in wf["jobs"].values() for s in j["steps"]]
+    run = next(s["run"] for s in steps if "security headers" in s.get("name", ""))
+    for h in ("strict-transport-security", "x-content-type-options", "referrer-policy", "x-frame-options",
+              "content-security-policy-report-only", "permissions-policy", "cross-origin-opener-policy"):
+        assert f"has {h}" in run
+    assert "report-(uri|to)" in run and "sha256" in run
+    assert 'echo "headers=$(out SecurityHeaders)"' in DEPLOY.read_text()

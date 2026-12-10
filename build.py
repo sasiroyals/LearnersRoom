@@ -711,6 +711,10 @@ def ch_for_lessons(challenges: list[dict]) -> dict:
 
 
 def meta_js(ps: list[tuple[str, str]]) -> str:
+    return f"const LR_META = {js_value(meta_value(ps))};\n"
+
+
+def meta_value(ps: list[tuple[str, str]]) -> dict:
     """LR_META: what the shell shows before a track's bundle arrives (Home, the hubs, Practice counts, search), taken
     from the same generated data the bundles carry, so the numbers cannot disagree. Titles and ids only."""
     V = data_values("\n".join(text for name, text in ps if ".0" in name))
@@ -771,7 +775,7 @@ def meta_js(ps: list[tuple[str, str]]) -> str:
             "sd": sorted({c["id"] for c in V["SD_CONCEPT_CATALOG"] + V["AI_CONCEPT_CATALOG"] + V["AI_CATALOG"] if c.get("free")} | {"url-shortener"}),
         },
     }
-    return f"const LR_META = {js_value(meta)};\n"
+    return meta
 
 
 def build(single: bool = False) -> dict[str, str]:
@@ -797,8 +801,21 @@ def build(single: bool = False) -> dict[str, str]:
         pages = sorted(set(re.findall(r"^PAGES\.(\w+)\s*=", text, re.M) + re.findall(r"^PAGES\[['\"](\w+)['\"]\]\s*=", text, re.M)))
         sri = "sha384-" + base64.b64encode(hashlib.sha384(text.encode()).digest()).decode()
         manifest[b] = {"src": path, "sri": sri, "deps": list(deps), "pages": pages, "bytes": len(text.encode())}
-    shell_js = '"use strict";\n' + f"const LR_BUNDLES = {js_value(manifest)};\n" + meta_js(ps) + "\n".join(t for _n, t in groups["shell"])
-    files["index.html"] = page_shell(shell_js, css)
+    # The shell's code is a file too (b/shell.<hash>.js), so the page carries no inline code a content security policy
+    # would have to allow, and the code stays cached when only content changes. The manifest and LR_META travel in
+    # the page as JSON (a data block, never run), because they change with every track.
+    data = json.dumps({"bundles": manifest, "meta": meta_value(ps)}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    shell_js = ('"use strict";\n/* the manifest and LR_META: the JSON block in index.html (build.py) */\n'
+                "const LR_DATA = JSON.parse(document.getElementById('lr-data').textContent);\n"
+                "const LR_BUNDLES = LR_DATA.bundles, LR_META = LR_DATA.meta;\n" + "\n".join(t for _n, t in groups["shell"]) + "\n")
+    digest = hashlib.sha256(shell_js.encode()).hexdigest()
+    path = f"{BUNDLE_DIR}/shell.{digest[:10]}.js"
+    sri = "sha384-" + base64.b64encode(hashlib.sha384(shell_js.encode()).digest()).decode()
+    files[path] = shell_js
+    page = page_shell("", css).replace("<script>\n\n</script>", f'<script type="application/json" id="lr-data">{data}</script>\n<script src="{path}" integrity="{sri}"></script>')
+    if f'<script src="{path}"' not in page:
+        raise SystemExit("src/index.html: the app script must be exactly <script>\\n/*@JS@*/\\n</script>")
+    files["index.html"] = page.replace("</head>", f'<link rel="preload" href="{path}" as="script" integrity="{sri}">\n</head>', 1)
     return files
 
 

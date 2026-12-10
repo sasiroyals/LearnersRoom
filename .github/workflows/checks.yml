@@ -20,6 +20,8 @@ jobs:
       - run: npm install   # acorn: tools/check_modules.cjs (and tests/test_modules.py)
       - name: src/js keeps the bundle rules (no cross-file wrapping, no name declared twice)
         run: node tools/check_modules.cjs
+      - name: no new value reaches innerHTML without esc() or review (LR-SEC-003)
+        run: node tools/check_html_sinks.cjs
       - name: every bundle only calls code it has fetched (lrWith gates, typeof guards, the allowlist)
         run: python build.py --parts "$RUNNER_TEMP/parts" && node tools/check_modules.cjs --bundles "$RUNNER_TEMP/parts"
       - name: index.html matches the sources

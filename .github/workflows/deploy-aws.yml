@@ -62,6 +62,7 @@ jobs:
           echo "dist=$(out DistributionId)"   >> "$GITHUB_OUTPUT"
           echo "url=$(out SiteURL)"           >> "$GITHUB_OUTPUT"
           echo "pre=$(out PrecompressedCopies)" >> "$GITHUB_OUTPUT"
+          echo "headers=$(out SecurityHeaders)" >> "$GITHUB_OUTPUT"
 
       - name: pre-compressed copies of the files CloudFront will not compress (LR2-PERF-001, LR2-PERF-002)
         run: |
@@ -94,7 +95,7 @@ jobs:
           aws s3 sync b "s3://$BUCKET/b" --exclude "*" --include "*.js" \
             --content-type "text/javascript; charset=utf-8" --cache-control "$long"
           # which bundles this deploy's page names, so the prune step keeps them
-          rec="deploys/$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::12}.txt"
+          rec="deploys/$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA:-local}.txt"
           ls b/*.js > deploy-record.txt
           aws s3 cp deploy-record.txt "s3://$BUCKET/$rec" --content-type "text/plain" --cache-control "no-cache"
           # Brotli and gzip copies, uploaded before the page so a new page never points at a missing copy.
@@ -107,12 +108,17 @@ jobs:
             esac
             aws s3 cp "$f" "s3://$BUCKET/$f" --content-type "$type" --content-encoding "$enc" --cache-control "$cache"
           done
-          # Search engines: what to crawl and the one address that is its own document (LR-SEO-001)
-          aws s3 cp robots.txt "s3://$BUCKET/robots.txt" --content-type "text/plain; charset=utf-8" --cache-control "public, max-age=3600"
-          aws s3 cp sitemap.xml "s3://$BUCKET/sitemap.xml" --content-type "application/xml" --cache-control "public, max-age=3600"
           # The page itself: browsers always check for a newer copy.
           aws s3 cp index.html "s3://$BUCKET/index.html" \
             --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+
+      - name: search engines get robots.txt and the sitemap (LR-SEO-001; staging uploads its own "don't index")
+        env:
+          BUCKET: ${{ steps.stack.outputs.bucket }}
+        run: |
+          set -euo pipefail
+          aws s3 cp robots.txt "s3://$BUCKET/robots.txt" --content-type "text/plain; charset=utf-8" --cache-control "public, max-age=3600"
+          aws s3 cp sitemap.xml "s3://$BUCKET/sitemap.xml" --content-type "application/xml" --cache-control "public, max-age=3600"
 
       - name: delete track bundles older than 30 days that none of the last 3 deploys names
         env:
@@ -176,6 +182,36 @@ jobs:
           curl -fsS "$URL/robots.txt" | grep -q "^Sitemap: https://learners-room.com/sitemap.xml"
           curl -fsS "$URL/sitemap.xml" | grep -q "<loc>https://learners-room.com/</loc>"
           echo "Live: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: the site sends its security headers and the report-only content policy (LR-SEC-003, B4)
+        env:
+          URL: ${{ steps.stack.outputs.url }}
+          HEADERS: ${{ steps.stack.outputs.headers }}
+        run: |
+          set -euo pipefail
+          curl -fsS -D head.txt -o page.html "$URL/"
+          has() { grep -qi "^$1:" head.txt || { echo "::error::missing header $1"; return 1; }; }
+          # these came with Managed-SecurityHeadersPolicy before Phase 2 and must never go away
+          has strict-transport-security; has x-content-type-options; has referrer-policy; has x-frame-options
+          if [ "$HEADERS" != "v2" ]; then
+            echo "::warning::The hosting stack does not send the Phase 2 headers yet. Update the learnersroom-hosting stack with infra/aws/learnersroom-hosting.yaml (see infra/aws/README.md)."
+            echo "Security headers: waiting for the hosting stack update" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          has content-security-policy-report-only; has permissions-policy; has cross-origin-opener-policy
+          grep -i "^x-frame-options:" head.txt | grep -qi deny
+          csp=$(grep -i "^content-security-policy-report-only:" head.txt | tr -d '\r')
+          echo "$csp" | grep -q "frame-ancestors 'none'"
+          if echo "$csp" | grep -Eq "report-(uri|to)"; then echo "::error::the policy names a report address; collecting reports needs the owner's approval"; exit 1; fi
+          # each boot script the live page carries is allowed by its hash (else the policy would report it)
+          python3 - "$csp" page.html <<'PY'
+          import base64, hashlib, re, sys
+          csp, page = sys.argv[1], open(sys.argv[2], encoding="utf-8").read()
+          for body in re.findall(r"<script>(.*?)</script>", page, re.S):
+              h = "'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'"
+              assert h in csp, "the content policy does not allow a boot script: " + h
+          PY
+          echo "Security headers: HSTS, nosniff, referrer, frame DENY, Permissions-Policy, COOP, CSP report-only" >> "$GITHUB_STEP_SUMMARY"
 
       - name: the page and the SQL engine data arrive compressed
         env:

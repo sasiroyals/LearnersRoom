@@ -20,6 +20,14 @@ aws s3 sync assets/vendor "s3://$BUCKET/assets/vendor" \
 aws s3 sync assets/vendor "s3://$BUCKET/assets/vendor" \
   --exclude "*" --include "*.wasm" \
   --content-type "application/wasm" --cache-control "$long"
+# Track bundles (build.py, Phase 2): named by their content hash, so a year, immutable. Never --delete here:
+# a tab still running the previous page keeps fetching the bundles it names (old ones are pruned below).
+aws s3 sync b "s3://$BUCKET/b" --exclude "*" --include "*.js" \
+  --content-type "text/javascript; charset=utf-8" --cache-control "$long"
+# which bundles this deploy's page names, so the prune step keeps them
+rec="deploys/$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA:-local}.txt"
+ls b/*.js > deploy-record.txt
+aws s3 cp deploy-record.txt "s3://$BUCKET/$rec" --content-type "text/plain" --cache-control "no-cache"
 # Brotli and gzip copies, uploaded before the page so a new page never points at a missing copy.
 for f in $(find . -name "*.br" -o -name "*.gz" | sed 's|^\./||'); do
   orig=${f%.*}; enc=$([ "${f##*.}" = br ] && echo br || echo gzip)

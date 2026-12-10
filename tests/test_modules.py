@@ -50,3 +50,9 @@ def test_the_bundle_check_catches_an_ungated_call(tmp_path):
     assert r.returncode == 1, r.stdout
     assert "shell -> t: in functions trackDraw (00-shell.js)" in r.stdout
     assert "trackSafe" not in r.stdout   # behind lrWith or a typeof guard
+
+
+@NEEDS_NODE
+def test_no_new_value_reaches_innerhtml_unescaped(tmp_path):
+    r = subprocess.run(["node", str(ROOT / "tools" / "check_html_sinks.cjs")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

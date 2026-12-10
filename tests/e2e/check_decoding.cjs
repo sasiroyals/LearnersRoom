@@ -61,6 +61,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
         await page.goto(B + '/', { timeout: 60000 });
         await page.waitForSelector('#acct > *', { timeout: 60000 });
         const nav = await page.evaluate(() => { const n = performance.getEntriesByType('navigation')[0]; return n ? { decoded: n.decodedBodySize, encoded: n.encodedBodySize } : null; });
+        await page.evaluate(() => lrNeed('sql'));   // the SQL bundle (b/), then its engine
         const x = await page.evaluate(() => window.LR_SQL.lab('', async db => (await db.query('select 41 + 1 as x')).rows[0].x));
         const html = seen.find(s => s.uri === '/index.html'), data = seen.find(s => /pglite\.data$/.test(s.uri));
         if (!nav || nav.decoded !== size) bad.push(`${where}: the page decoded to ${nav && nav.decoded} bytes, not ${size}`);

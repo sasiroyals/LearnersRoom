@@ -173,12 +173,52 @@ Resources:
           CachedMethods: [GET, HEAD]
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
-          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+          ResponseHeadersPolicyId: !Ref SiteHeaders                      # security headers + CSP report-only (B4)
           FunctionAssociations: !If
             - HasDomain
             - - EventType: viewer-request
                 FunctionARN: !GetAtt WwwRedirectFunction.FunctionMetadata.FunctionARN
             - !Ref AWS::NoValue
+
+  # ---------- response headers (Phase 2 B4, rest of LR-SEC-003) ----------
+  # Replaces Managed-SecurityHeadersPolicy on the site: the same HSTS, nosniff and referrer rules, plus
+  # Permissions-Policy, Cross-Origin-Opener-Policy, frame-ancestors, and a Content-Security-Policy in REPORT-ONLY
+  # mode with no report address (nothing is collected; violations show only in the visitor's own console).
+  # Enforcing it needs the owner's approval after a week of clean reports. What the policy allows and why:
+  #   script-src: the shell's code and track bundles (self, with SRI), the two small boot scripts in index.html by
+  #     hash (tests/test_headers.py keeps these in step with the build), Skulpt and Pyodide from jsDelivr (SRI),
+  #     blob: for the Python worker, 'wasm-unsafe-eval' for Pyodide and PGlite, and 'unsafe-eval' ONLY because
+  #     Skulpt turns learners' Python into JavaScript at run time (isolating Skulpt in a worker would drop it).
+  #   style-src 'unsafe-inline': screens set about 180 style="" attributes (positions and colours of simulations).
+  #   connect-src: the site, jsDelivr (Pyodide's files) and the accounts API when it is switched on.
+  SiteHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "learnersroom-site-headers-${AWS::AccountId}"
+        Comment: Learners Room security headers (CSP report-only)
+        SecurityHeadersConfig:
+          # HSTS as Managed-SecurityHeadersPolicy sends it today (1 year, this host only). Adding subdomains or the
+          # preload list is a lasting promise browsers remember, so it is an owner decision (Phase 2 report).
+          StrictTransportSecurity: { AccessControlMaxAgeSec: 31536000, IncludeSubdomains: false, Preload: false, Override: true }
+          XSSProtection: { Protection: true, ModeBlock: true, Override: true }
+          ContentTypeOptions: { Override: true }
+          FrameOptions: { FrameOption: DENY, Override: true }
+          ReferrerPolicy: { ReferrerPolicy: strict-origin-when-cross-origin, Override: true }
+        CustomHeadersConfig:
+          Items:
+            - Header: Content-Security-Policy-Report-Only
+              Override: true
+              Value: !If
+                - HasAccountsApi
+                - !Sub "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-jsmhwyj0NjqsDdw3MoEN3rsQwPceqesZmWuXMs+xniM=' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://cdn.jsdelivr.net https://${AccountsApiDomain}"
+                - "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-jsmhwyj0NjqsDdw3MoEN3rsQwPceqesZmWuXMs+xniM=' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://cdn.jsdelivr.net"
+            - Header: Permissions-Policy
+              Override: true
+              Value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
+            - Header: Cross-Origin-Opener-Policy
+              Override: true
+              Value: same-origin
 
   # ---------- rate limits per address (only when EnableWaf is "yes"; costs money, see the parameter) ----------
   SiteWaf:
@@ -506,3 +546,6 @@ Outputs:
   PrecompressedCopies:
     Description: '"on" when the viewer-request function serves the .br/.gz copies the deploy uploads (needs DomainName)'
     Value: !If [HasDomain, "on", "off"]
+  SecurityHeaders:
+    Description: '"v2" when the site sends the Phase 2 security headers and the report-only content policy (SiteHeaders)'
+    Value: v2

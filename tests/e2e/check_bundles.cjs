@@ -24,7 +24,7 @@ const ROUTES = [
 // bundles a route may fetch besides its page's bundle and that bundle's dependencies
 const EXTRA = { '#/dsa/150': ['i150'], '#/dsa/150/pair-for-target/solve': ['i150'], '#/system-design/url-shortener': ['sd-p'], '#/interview/py/mock': ['mock'], '#/databases': ['sql', 'nosql'], '#/coach': ['mock'] };
 
-const manifest = JSON.parse(fs.readFileSync(path.join(site.ROOT, 'index.html'), 'utf8').match(/^const LR_BUNDLES = (\{.*?\});$/m)[1]);
+const manifest = JSON.parse(fs.readFileSync(path.join(site.ROOT, 'index.html'), 'utf8').match(/<script type="application\/json" id="lr-data">(.*?)<\/script>/s)[1]).bundles;
 const closure = (b, out = new Set()) => { if (!b || out.has(b)) return out; out.add(b); manifest[b].deps.forEach(d => closure(d, out)); return out; };
 const pageBundle = p => Object.keys(manifest).find(b => manifest[b].pages.includes(p));
 
@@ -55,9 +55,9 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     await settled(page).catch(() => errs.push('still fetching after 20 s'));
     await page.waitForTimeout(300);
     const st = await page.evaluate(() => ({ mode, retry: !!document.getElementById('lr-retry'), shown: (() => { const P = PAGES[mode]; const el = P && P.el ? document.querySelector(P.el) : document.querySelector('#home'); return !!(el && el.offsetParent && el.innerText.trim().length > 20); })() }));
-    const allowed = new Set([...closure(pageBundle(want))].concat((EXTRA[hash] || []).flatMap(b => [...closure(b)])));
+    const allowed = new Set(['shell', ...closure(pageBundle(want))].concat((EXTRA[hash] || []).flatMap(b => [...closure(b)])));
     const extra = fetched.filter(b => !allowed.has(b));
-    if (hash === '#/' && fetched.length) bad.push(`Home fetched bundles: ${fetched.join(' ')}`);
+    if (hash === '#/' && fetched.some(b => b !== 'shell')) bad.push(`Home fetched bundles: ${fetched.join(' ')}`);
     if (st.mode !== want) bad.push(`${hash}: page ${st.mode}, expected ${want}`);
     if (!st.shown && want !== 'home') bad.push(`${hash}: the ${want} page is empty`);
     if (st.retry) bad.push(`${hash}: shows "Try again"`);
@@ -161,7 +161,7 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     await page.goto(s.base + '/#/');
     await page.waitForTimeout(6000);
     if (!saveData && !fetched.includes('sql')) bad.push(`prefetch: the last track (sql) was not fetched while Home was idle (fetched: ${fetched.join(' ') || 'nothing'})`);
-    if (saveData && fetched.length) bad.push(`prefetch: fetched ${fetched.join(' ')} although the browser asked to save data`);
+    if (saveData && fetched.some(b => b !== 'shell')) bad.push(`prefetch: fetched ${fetched.join(' ')} although the browser asked to save data`);
     if (await page.evaluate(() => mode) !== 'home') bad.push('prefetch: left Home');
     checked++;
     await ctx.close();
@@ -169,7 +169,7 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
 
   // 7. My Plan opens without the tracks it schedules: a Python-only plan fetches only the plan; a plan with system
   //    design also fetches the Playground (its daily fix). Tasks finished in a track count without that track's code.
-  for (const [topics, want] of [[['py'], ['plan']], [['py', 'dsa', 'sd'], ['plan', 'build', 'sd', 'kit']]]) {
+  for (const [topics, want] of [[['py'], ['shell', 'plan']], [['py', 'dsa', 'sd'], ['shell', 'plan', 'build', 'sd', 'kit']]]) {
     const ctx = await site.context(browser, { viewport: { width: 1280, height: 800 } });
     const first = await ctx.newPage();
     await first.goto(s.base + '/#/');
