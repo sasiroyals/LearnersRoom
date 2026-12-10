@@ -1644,7 +1644,14 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "audit-log",
   "chat",
   "collab-editor",
-  "distributed-cache"
+  "distributed-cache",
+  "email-delivery",
+  "feature-flags",
+  "file-sync",
+  "fraud-check",
+  "id-generator",
+  "inference-router",
+  "inventory-hold"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {

@@ -28,7 +28,7 @@ import {
   sdFit,
   sdFmt,
   sdProb
-} from "./c.6UOBDIKQ.js";
+} from "./c.K5XHXOX2.js";
 import "./c.YFEUQ3I2.js";
 import "./c.726DNYLB.js";
 import {
@@ -5540,6 +5540,424 @@ OPLAB["distributed-cache"] = {
     }
   },
   via: { observe: [["rps", 18e4]], experiment: [["servers", "n2", 2], ["servers", "db", 3]], challenge: [["servers", "n1", 2], ["servers", "n3", 2], ["kill"]] }
+};
+OPLAB["email-delivery"] = {
+  live: true,
+  scene: "Bulk email on the morning of a big sale",
+  start(S) {
+    S.rps = 1500;
+  },
+  beats: {
+    problem: { h: "Thirty million sale emails by noon", body: [
+      "Customers call the send API, which checks the suppression list (people who unsubscribed or bounced) and puts each message on a send queue. Mail senders take messages off the queues and hold an SMTP conversation with the receiving mail server, which is slow: each sender handles only about **400** messages a second.",
+      "This morning several shops start their sale at once. Traffic grows from **1,500** to **6,000** a second."
+    ] },
+    observe: {
+      h: "The sale starts",
+      body: ["Drag the traffic to **6,000** a second. The API copes; look further along."],
+      goalText: "6,000 a second and the mail senders past 100%.",
+      goal: (S, M) => opAt(S, 6e3) && M.util.mta > 1,
+      won: "The senders are at over 300%: accepting mail is fast, handing it to other mail servers is the slow part."
+    },
+    experiment: {
+      h: "Send it all",
+      body: ["Add mail senders (and anything else that needs it) until 6,000 a second has under **1%** errors and a p95 under **400 ms**."],
+      goalText: "6,000 a second, under 1% errors, p95 under 400 ms.",
+      goal: (S, M) => opAt(S, 6e3) && M.err < 0.01 && M.p95 < 400,
+      won: "About eight senders: the queue lets the API accept everything while the senders work through it."
+    },
+    concept: {
+      h: "Accept fast, deliver steadily",
+      body: ["Email delivery splits a fast front from a slow back."],
+      list: [
+        "**Send API:** validates, checks suppression, queues, answers in milliseconds.",
+        "**Send queues:** per customer or per receiving domain, so one big sender or one slow domain does not block others.",
+        "**Mail senders:** throttle per receiving domain, retry soft bounces later, and keep IP reputation healthy.",
+        "**Delivery events:** bounces, opens and complaints feed back into status and the suppression list."
+      ]
+    },
+    why: {
+      h: "Why the queue sits in the middle",
+      body: ["The receiving servers decide how fast mail can go. The queue absorbs the gap between how fast customers submit and how fast the world accepts, so nothing is rejected at the API."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. The send API is <b>${Math.round((M.util.api || 0) * 100)}%</b> busy on ${S.n.api} server${S.n.api === 1 ? "" : "s"}; <b>${S.n.mta}</b> mail senders are <b>${Math.round((M.util.mta || 0) * 100)}%</b> busy. p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "Black Friday",
+      body: ["On Black Friday the platform carries **12,000** a second. Keep errors under **1%** and the p95 under **400 ms** for under **$4,000** a month."],
+      goalText: "12,000 a second, under 1% errors, p95 under 400 ms, under $4,000 a month.",
+      goal: (S, M) => opAt(S, 12e3) && M.err < 0.01 && M.p95 < 400 && M.cost < 4e3,
+      won: "Senders sized to the receiving side's pace, the API with a second server, and nothing to spare that is not needed."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why is each mail sender so much slower than the send API?", o: ["It encrypts every message twice", "It waits on a conversation with the receiving mail server", "It reads the suppression list for every word"], a: 1, why: "SMTP is a back-and-forth with another company's server, which sets the pace." },
+      { q: 'A receiving domain starts rejecting with "try again later". What should senders do?', o: ["Drop those messages", "Slow down for that domain and retry later", "Send faster to get through"], a: 1, why: "Soft bounces are retried with backoff; throttling per domain protects reputation." },
+      { q: "Why check the suppression list before queuing?", o: ["To avoid mailing people who unsubscribed or bounced", "To make queues shorter", "Receiving servers require it"], a: 0, why: "Sending to suppressed addresses breaks the law in many places and ruins sender reputation." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Accept email quickly, queue it per customer or domain, deliver with enough senders at the pace receivers allow, and feed bounces and complaints back into suppression."],
+      say: "The send API validates and checks a suppression list, then enqueues per customer and receiving domain and returns at once. A pool of MTAs drains the queues with per-domain rate limits and retries with backoff for soft bounces. Delivery events update message status and suppression. I scale MTAs from the receiving side's throughput, not the API's."
+    }
+  },
+  via: { observe: [["rps", 6e3]], experiment: [["servers", "mta", 8]], challenge: [["rps", 12e3], ["servers", "api", 2], ["servers", "mta", 15]] }
+};
+OPLAB["feature-flags"] = {
+  live: true,
+  scene: "A shop's flag system during a sale",
+  start(S) {
+    S.rps = 1e4;
+  },
+  beats: {
+    problem: { h: "Flags on every request", body: [
+      "Almost every customer request checks a few feature flags, but the checks run inside the app servers: the SDK keeps the rules in memory. Only rule updates (streamed through the flag relays), snapshot polls and admin changes reach the flag system itself.",
+      "The sale starts and traffic triples from **10,000** to **30,000** a second. The flag team is nervous."
+    ] },
+    observe: {
+      h: "Who feels the sale?",
+      body: ["Drag the traffic to **30,000** a second. Compare the app servers with the flag relays."],
+      goalText: "30,000 a second, app servers past 100%, flag relays below it.",
+      goal: (S, M) => opAt(S, 3e4) && M.util.app > 1 && M.util.relay < 1,
+      won: "The app servers are at nearly 190%; the relays are only at 80%: flag checks cost nothing outside the app."
+    },
+    experiment: {
+      h: "Scale the shop, not the flags",
+      body: ["Add app servers until 30,000 a second has under **1%** errors and a p95 under **100 ms**."],
+      goalText: "30,000 a second, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 3e4) && M.err < 0.01 && M.p95 < 100,
+      won: "Ten app servers and still one relay: the flag service scales with the number of app servers, not with customer traffic."
+    },
+    concept: {
+      h: "Evaluate locally, update by push",
+      body: ["A flag system is built so that checks never leave the process."],
+      list: [
+        "**SDK in each app:** holds all rules in memory; a check is a function call.",
+        "**Change stream and relays:** an admin change is pushed to every SDK within seconds.",
+        "**Snapshot on a CDN:** a starting copy for new servers, and a fallback if the stream is down.",
+        "**Kill switch:** a flag that turns a broken feature off everywhere in seconds, without a deploy."
+      ]
+    },
+    why: {
+      h: "Why the flag service stays tiny",
+      body: ["Load on the flag system is (number of app servers) × (updates), not customer requests. That is why it survives a sale untouched."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second on <b>${S.n.app}</b> app servers (${Math.round((M.util.app || 0) * 100)}%). Flag relays get <b>${opN0(M.load.relay || 0)}</b> a second (${Math.round((M.util.relay || 0) * 100)}%); the admin API gets ${opN0(M.load.api || 0)}.</p>`
+    },
+    challenge: {
+      h: "A chaos test at peak",
+      body: ["At 30,000 a second, **kill a server** and keep errors under **1%**. Look at which tier has no spare: it may not be the big one."],
+      goalText: "30,000 a second, a server killed, under 1% errors.",
+      goal: (S, M) => opAt(S, 3e4) && S.killed && M.err < 0.01,
+      won: "Two relays (and spare app capacity) mean a crash costs nothing; and if every relay died, SDKs would keep the last rules they had."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Traffic doubles. What happens to load on the flag service?", o: ["It doubles", "It barely changes, because checks run in the app's memory", "It drops"], a: 1, why: "Evaluation is local; the flag service only sends updates." },
+      { q: "The change stream goes down for ten minutes. What do apps do?", o: ["Fail every request", "Keep using the last rules they have, and pick up the snapshot or stream when it returns", "Turn every flag off"], a: 1, why: "SDKs fail static: stale rules are better than no rules." },
+      { q: "What makes a kill switch fast?", o: ["A new deploy", "Pushing a flag change to every SDK within seconds", "Restarting app servers"], a: 1, why: "Streaming updates reach every process without a deploy." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Evaluate flags inside the app from in-memory rules, push changes through a stream with a CDN snapshot as fallback, and the flag system stays small however busy the product is."],
+      say: "SDKs in each service hold the full rule set in memory, so evaluation is a local call. Changes go from the admin API to a rules store and a change stream, fanned out by relays to SDKs within seconds; a snapshot on a CDN bootstraps new instances and serves as fallback. If the flag service is down, SDKs keep the last known rules."
+    }
+  },
+  via: { observe: [["rps", 3e4]], experiment: [["servers", "app", 10]], challenge: [["servers", "relay", 2], ["kill"]] }
+};
+OPLAB["file-sync"] = {
+  live: true,
+  scene: "File sync on Monday at 9 a.m.",
+  start(S) {
+    S.rps = 3e3;
+  },
+  beats: {
+    problem: { h: "Every laptop wakes up at once", body: [
+      'Devices ask the file service "anything new?" about their folders; uploads and downloads move file bytes straight to and from blob storage, while the file service only records metadata (names, versions, chunk lists) in the metadata database.',
+      "On Monday at 9 a.m. millions of laptops open at once. Requests jump from **3,000** to **15,000** a second."
+    ] },
+    observe: {
+      h: "9 a.m.",
+      body: ["Drag the traffic to **15,000** a second. Blob storage has a lot of traffic; look for what really breaks."],
+      goalText: "15,000 a second and the metadata database past 100%.",
+      goal: (S, M) => opAt(S, 15e3) && M.util.db > 1,
+      won: 'The metadata database is at 200%: the bytes are not the problem, the "anything new?" questions are.'
+    },
+    experiment: {
+      h: "Answer every device",
+      body: ["Scale until 15,000 a second has under **1%** errors and a p95 under **120 ms**."],
+      goalText: "15,000 a second, under 1% errors, p95 under 120 ms.",
+      goal: (S, M) => opAt(S, 15e3) && M.err < 0.01 && M.p95 < 120,
+      won: "More file servers and metadata nodes; blob storage, carrying all the bytes, did not need anything."
+    },
+    concept: {
+      h: "Metadata and bytes apart",
+      body: ["A sync service keeps two very different kinds of data."],
+      list: [
+        "**Blobs:** files cut into chunks, stored by content hash, so identical chunks are stored once and only changed chunks are uploaded.",
+        "**Metadata:** which chunks make up which version of which file, plus a change log per folder.",
+        '**Sync cursor:** each device remembers where it is in the change log and asks for changes after it, so "anything new?" is a cheap range read, ideally answered by a long poll or a push.'
+      ]
+    },
+    why: {
+      h: "Why bytes skip the file service",
+      body: ["Devices upload and download chunks directly to blob storage with short-lived signed URLs, so the file service only handles small metadata requests."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second. File service <b>${Math.round((M.util.meta || 0) * 100)}%</b> busy on ${S.n.meta} servers, metadata database <b>${Math.round((M.util.db || 0) * 100)}%</b> on ${S.n.db} nodes, blob storage ${opN0(M.load.store || 0)} requests a second.</p>`
+    },
+    challenge: {
+      h: "A company of fifty thousand signs up",
+      body: ["A large company moves all its laptops onto the service: **40,000** requests a second at 9 a.m. Keep errors under **1%** and the p95 under **150 ms** for under **$10,000** a month."],
+      goalText: "40,000 a second, under 1% errors, p95 under 150 ms, under $10,000 a month.",
+      goal: (S, M) => opAt(S, 4e4) && M.err < 0.01 && M.p95 < 150 && M.cost < 1e4,
+      won: "The metadata database is most of the bill and grows with devices: cheaper change checks (push, long poll) save more than any disk."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "A user edits one line of a 1 GB file. What is uploaded?", o: ["The whole 1 GB", "Only the chunks that changed", "Nothing until the device restarts"], a: 1, why: "Content-addressed chunks mean only new chunks are stored and sent." },
+      { q: "Why do uploads go straight to blob storage?", o: ["So the file service does not carry the bytes", "Because the metadata database is too small", "Blob storage is faster at metadata"], a: 0, why: "Signed URLs let devices move bytes directly; the service handles only small requests." },
+      { q: 'What does a device send to ask "anything new?"', o: ["Its whole file list", "Its cursor in the folder's change log", "A hash of every file"], a: 1, why: "The server returns changes after the cursor: a cheap range read." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Separate bytes (content-addressed chunks in blob storage) from metadata (versions and a change log), sync with cursors, and scale the metadata path: that is where devices ask their questions."],
+      say: "Files are split into content-hashed chunks stored in object storage and uploaded directly with signed URLs, so dedup and delta sync come for free. Metadata, file versions, chunk lists and a per-namespace change log, lives in a sharded database. Clients keep a cursor and long-poll or get a push for changes, which keeps the hot metadata path cheap."
+    }
+  },
+  via: { observe: [["rps", 15e3]], experiment: [["servers", "meta", 4], ["servers", "db", 3]], challenge: [["rps", 4e4], ["servers", "meta", 10], ["servers", "db", 7]] }
+};
+OPLAB["fraud-check"] = {
+  live: true,
+  scene: "Fraud scoring on the biggest shopping day",
+  start(S) {
+    S.rps = 2e3;
+  },
+  beats: {
+    problem: { h: "Fifty milliseconds to say yes or no", body: [
+      "Every payment waits for a fraud score before it is approved. The scorer reads live features (how many payments this card made in the last minute, from which countries) and must answer within **50 ms** at the 95th percentile, or checkout slows down for everyone. Payment events also flow to feature builders that keep those features fresh.",
+      "On the biggest shopping day payments go from **2,000** to **10,000** a second."
+    ] },
+    observe: {
+      h: "The rush begins",
+      body: ["Drag the traffic to **10,000** a second and watch the scorer and the p95."],
+      goalText: "10,000 a second and the fraud scorer past 100%.",
+      goal: (S, M) => opAt(S, 1e4) && M.util.score > 1,
+      won: "The scorer is at over 180% and the p95 is in the hundreds of milliseconds: every checkout now waits."
+    },
+    experiment: {
+      h: "Back under 50 ms",
+      body: ["Scale until 10,000 a second has under **1%** errors and a p95 under **50 ms**. The feature builders matter too: stale features are wrong features."],
+      goalText: "10,000 a second, under 1% errors, p95 under 50 ms.",
+      goal: (S, M) => opAt(S, 1e4) && M.err < 0.01 && M.p95 < 50,
+      won: "Five scorers and two feature builders. With only four scorers it works, but at about 92% busy the p95 doubles: a latency budget needs headroom."
+    },
+    concept: {
+      h: "Online scoring, streaming features",
+      body: ["Real-time fraud checks combine a fast path and a fresh path."],
+      list: [
+        "**Scorer:** a model that reads a few live features and returns a score within a strict time budget; if it cannot, a safe fallback rule decides.",
+        "**Live features:** counters and aggregates in an in-memory store, updated by feature builders from the payment stream.",
+        "**Decisions and outcomes:** every score is logged with what happened later (chargeback or not), which is how the next model is trained.",
+        "**Review queue:** borderline payments go to analysts."
+      ]
+    },
+    why: {
+      h: "Why headroom buys latency",
+      body: ["Waiting time grows sharply as a server nears 100% busy. For a strict p95 budget you run scorers at 70 to 80%, not 95%."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second. <b>${S.n.score}</b> scorers at <b>${Math.round((M.util.score || 0) * 100)}%</b>, feature builders ${Math.round((M.util.agg || 0) * 100)}%. p95 <b>${opLiveMs(M.p95)}</b> against a 50 ms budget.</p>`
+    },
+    challenge: {
+      h: "A scorer dies at peak",
+      body: ["At 10,000 a second, **kill a server** and keep the p95 under **50 ms** with under **1%** errors. Prepare first."],
+      goalText: "10,000 a second, a server killed, p95 under 50 ms, under 1% errors.",
+      goal: (S, M) => opAt(S, 1e4) && S.killed && M.err < 0.01 && M.p95 < 50,
+      won: "With a spare scorer the loss is invisible; without one, the p95 would have doubled and every checkout slowed."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "The scorer cannot answer within the budget. What should happen?", o: ["The payment waits until it can", "A fallback rule decides, and the payment continues", "The payment is always declined"], a: 1, why: "A hard time budget with a safe fallback keeps checkout fast." },
+      { q: "Why are features built from a stream instead of queried from the payments database at scoring time?", o: ["Queries would be too slow inside a 50 ms budget", "Streams are cheaper to store", "The database has no payments"], a: 0, why: "Precomputed counters can be read in a millisecond; ad hoc queries cannot." },
+      { q: "Why log every decision with its later outcome?", o: ["For billing", "To train and evaluate the next model", "To make scoring faster"], a: 1, why: "Chargebacks arrive weeks later; joining them to decisions creates training labels." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Score on the payment path within a strict budget with a fallback, read precomputed live features fed by a stream, log decisions with outcomes, and keep headroom because the budget is a tail latency."],
+      say: "The payment service calls a scorer with a hard timeout around 50 ms and a fallback rule if it is exceeded. The scorer reads precomputed features from an in-memory store kept fresh by stream processors over payment events. Every decision is logged and later joined with chargebacks for training. I size scorers for p95, around 70 to 80% utilisation, with N + 1."
+    }
+  },
+  via: { observe: [["rps", 1e4]], experiment: [["servers", "score", 5], ["servers", "agg", 2]], challenge: [["servers", "score", 6], ["kill"]] }
+};
+OPLAB["id-generator"] = {
+  live: true,
+  scene: "Company-wide ID service during a launch",
+  start(S) {
+    S.rps = 2e4;
+  },
+  beats: {
+    problem: { h: "Every write needs an ID first", body: [
+      "Every service asks the ID service for a unique, roughly time-ordered 64-bit ID before it writes. ID servers in two zones build IDs from the time, their own worker number (leased from the worker registry) and a counter, so they never need to talk to each other.",
+      "A product launch will take ID requests from **20,000** to **90,000** a second."
+    ] },
+    observe: {
+      h: "Launch traffic",
+      body: ["Drag the traffic to **90,000** a second. Find what saturates first."],
+      goalText: "90,000 a second and the load balancer past 100%.",
+      goal: (S, M) => opAt(S, 9e4) && M.util.lb > 1,
+      won: "The load balancer is at 180% before the ID servers notice much: generating an ID is so cheap that the front door is the limit."
+    },
+    experiment: {
+      h: "IDs for everyone",
+      body: ["Scale until 90,000 a second has under **1%** errors and a p95 under **20 ms**."],
+      goalText: "90,000 a second, under 1% errors, p95 under 20 ms.",
+      goal: (S, M) => opAt(S, 9e4) && M.err < 0.01 && M.p95 < 20,
+      won: "A second load balancer and a second ID server per zone. The worker registry, consulted only for leases, stays idle."
+    },
+    concept: {
+      h: "IDs without coordination",
+      body: ["A time-based ID packs three parts into 64 bits."],
+      table: [
+        ["Timestamp (41 bits)", "Milliseconds since a chosen start: IDs sort roughly by time."],
+        ["Worker number (10 bits)", "Leased from the registry, so no two servers share one."],
+        ["Sequence (12 bits)", "Counts within one millisecond on one worker: 4,096 IDs per millisecond each."]
+      ]
+    },
+    why: {
+      h: "Why servers never talk to each other",
+      body: ["Uniqueness comes from the worker number, which is leased, not from a shared counter. So adding ID servers adds capacity linearly, and a server failure loses nothing."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} IDs a second. Load balancer ${Math.round((M.util.lb || 0) * 100)}% on ${S.n.lb}, zone A <b>${S.n.ida}</b> ID servers (${Math.round((M.util.ida || 0) * 100)}%), zone B <b>${S.n.idb}</b> (${Math.round((M.util.idb || 0) * 100)}%). Registry ${opN0(M.load.registry || 0)} lease calls a second.</p>`
+    },
+    challenge: {
+      h: "Lose a server, mint no duplicates",
+      body: ["At 90,000 a second, **kill a server** and keep errors under **1%**. Each zone should be able to lose one ID server."],
+      goalText: "90,000 a second, a server killed, under 1% errors.",
+      goal: (S, M) => opAt(S, 9e4) && S.killed && M.err < 0.01,
+      won: "The lost server's worker number expires with its lease; a replacement gets a fresh number, so no ID is ever repeated."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Two ID servers generate IDs in the same millisecond. Why can they not clash?", o: ["They check with each other", "Their worker numbers differ", "The load balancer renumbers them"], a: 1, why: "The worker number is part of the ID, and each is leased to one server." },
+      { q: "A server's clock jumps backwards by 5 ms. What should it do?", o: ["Keep going", "Wait until its clock passes the last timestamp it used, or refuse", "Reset its sequence to zero and continue"], a: 1, why: "Otherwise it could repeat timestamp, worker and sequence." },
+      { q: "Why lease worker numbers instead of hard-coding them?", o: ["So a crashed server's number can be reused safely after its lease expires", "Leases make IDs shorter", "Hard-coded numbers are slower"], a: 0, why: "A lease ties a number to a live server and frees it when the server is gone." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Build IDs from time, a leased worker number and a per-millisecond sequence: no coordination on the hot path, linear scaling, and a plan for clock jumps."],
+      say: "I generate 64-bit Snowflake-style IDs: 41 bits of milliseconds, 10 bits of worker ID leased from a registry like ZooKeeper or etcd, and a 12-bit sequence. Each server generates independently, so it scales linearly; IDs are roughly time-sorted, which keeps index inserts local. A server refuses or waits if its clock moves backwards, and leases ensure a worker ID is never live twice."
+    }
+  },
+  via: { observe: [["rps", 9e4]], experiment: [["servers", "lb", 2], ["servers", "ida", 2], ["servers", "idb", 2]], challenge: [["servers", "ida", 3], ["servers", "idb", 3], ["kill"]] }
+};
+OPLAB["inference-router"] = {
+  live: true,
+  scene: "An AI platform the week a viral app integrates",
+  start(S) {
+    S.rps = 100;
+  },
+  beats: {
+    problem: { h: "Three times the requests by Friday", body: [
+      "Developers call one API; the inference router sends most requests to the **large model** on GPU servers (via per-model request queues) and some to a pool running a **small model**. Each large-model server handles only about **4** requests a second and costs about **$2,500** a month.",
+      "A viral app has just integrated the platform. By Friday traffic goes from **100** to **300** requests a second."
+    ] },
+    observe: {
+      h: "Friday traffic",
+      body: ["Drag the traffic to **300** a second and watch the large-model GPU servers."],
+      goalText: "300 a second and the large-model GPU servers past 100%.",
+      goal: (S, M) => opAt(S, 300) && M.util.gpu > 1,
+      won: "Forty GPU servers are not enough; the small-model pool and the router are fine."
+    },
+    experiment: {
+      h: "Fast enough answers",
+      body: ["Add large-model GPU servers until 300 a second has under **1%** errors and a first-token p95 under **3 s**."],
+      goalText: "300 a second, under 1% errors, p95 under 3 s.",
+      goal: (S, M) => opAt(S, 300) && M.err < 0.01 && M.p95 < 3e3,
+      won: "About 70 GPU servers, $175,000 a month: the large model is the bill."
+    },
+    concept: {
+      h: "Routing by model",
+      body: ["An inference router decides where each request runs."],
+      list: [
+        "**By model:** each model has its own pool and queue; requests wait in their model's queue, not in a shared one.",
+        "**By cost:** easy requests can go to a small model that costs a fraction per answer.",
+        "**By health and load:** route around a busy or failing server; shed or delay low-priority work first.",
+        "**Usage events:** tokens per customer are recorded for billing and quotas."
+      ]
+    },
+    why: {
+      h: "Why a few more GPUs cut the wait so much",
+      body: ["A GPU pool near 100% busy builds a queue, and the first token waits behind it. A little spare capacity shortens the queue far more than it raises the bill."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second. <b>${S.n.gpu}</b> large-model servers at <b>${Math.round((M.util.gpu || 0) * 100)}%</b>, small pool ${Math.round((M.util.small || 0) * 100)}% on ${S.n.small}. p95 ${opLiveMs(M.p95)}, cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "The next launch",
+      body: ["Next month the platform expects **500** a second. Keep errors under **1%**, the p95 under **3 s**, and the bill under **$300,000** a month."],
+      goalText: "500 a second, under 1% errors, p95 under 3 s, under $300,000 a month.",
+      goal: (S, M) => opAt(S, 500) && M.err < 0.01 && M.p95 < 3e3 && M.cost < 3e5,
+      won: "About 115 GPU servers. The cheapest next step would be sending more requests to the small model, which is a routing decision, not a GPU purchase."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why does each model have its own queue?", o: ["So a backlog for one model does not delay requests for another", "Queues are free", "Because the gateway needs it"], a: 0, why: "Separate queues isolate pools: a busy large model does not slow small-model requests." },
+      { q: "The cheapest way to serve more traffic is often…", o: ["Buying more large-model GPUs", "Routing requests that do not need the large model to the small one", "Making the gateway faster"], a: 1, why: "A small model answers easy requests at a fraction of the cost per answer." },
+      { q: "Why does the first token wait grow fast near 100% busy?", o: ["Tokens get longer", "Requests queue for a free slot on a busy server", "The router retries"], a: 1, why: "Queueing delay grows sharply as utilisation nears 1." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ['Route by model, cost and health; give each model its own pool and queue; keep headroom for the first token; and treat "send it to a smaller model" as the first capacity lever.'],
+      say: "The router classifies each request, picks a model by capability and cost, and enqueues it on that model's pool, with health-aware selection and priority-based shedding. Pools are sized from per-server throughput with headroom for time to first token. The cheapest capacity is routing easy traffic to smaller models; usage events per token feed quotas and billing."
+    }
+  },
+  via: { observe: [["rps", 300]], experiment: [["servers", "gpu", 70]], challenge: [["rps", 500], ["servers", "gpu", 116]] }
+};
+OPLAB["inventory-hold"] = {
+  live: true,
+  scene: "A limited sneaker drop at 10:00:00",
+  start(S) {
+    S.rps = 5e3;
+  },
+  beats: {
+    problem: { h: "Ten thousand pairs, half a million people", body: [
+      "Shoppers view the product page (which reads the stock counter), some start checkout, which places a **hold** on one pair for ten minutes, and a few pay. A sweeper releases expired holds back to stock. Each product's counter lives on one counter node.",
+      "At 10:00:00 the drop goes live and traffic leaps from **5,000** to **30,000** a second."
+    ] },
+    observe: {
+      h: "10:00:00",
+      body: ["Drag the traffic to **30,000** a second. Several parts go red; note which ones."],
+      goalText: "30,000 a second with the product pages, checkout and holds database all past 100%.",
+      goal: (S, M) => opAt(S, 3e4) && M.util.pages > 1 && M.util.checkout > 1 && M.util.holds > 1,
+      won: "Pages at 300%, checkout at 190%, holds at 120%. The stock counters, in memory, are still fine."
+    },
+    experiment: {
+      h: "Sell fairly",
+      body: ["Scale until 30,000 a second has under **1%** errors, so nobody loses a pair to a timeout."],
+      goalText: "30,000 a second with under 1% errors.",
+      goal: (S, M) => opAt(S, 3e4) && M.err < 0.01,
+      won: "Eight page servers, three checkout servers and two holds nodes: the counters took the stampede, the database only sees real holds."
+    },
+    concept: {
+      h: "Hold, then pay",
+      body: ["Reservation stops overselling without locking the database for every view."],
+      list: [
+        "**Atomic decrement:** a hold decrements the in-memory counter only if it is above zero, in one step.",
+        "**Hold with an expiry:** the hold is written to the database with a deadline; paying turns it into an order.",
+        "**Sweeper:** expired holds go back to the counter, so abandoned carts do not lock stock forever.",
+        '**Pages read approximate stock:** a slightly stale "few left" is fine; the hold is the real check.'
+      ]
+    },
+    why: {
+      h: "Why the counter takes the crowd",
+      body: ["Hundreds of thousands of page views read one fast counter; only checkouts touch the database. The expensive durable write happens once per real buyer."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second. Stock counters get <b>${opN0(M.load.stock || 0)}</b> a second (${Math.round((M.util.stock || 0) * 100)}%), the holds database <b>${opN0(M.load.holds || 0)}</b> (${Math.round((M.util.holds || 0) * 100)}% on ${S.n.holds}).</p>`
+    },
+    challenge: {
+      h: "The collaboration drop",
+      body: ["A collaboration with a famous artist: **100,000** requests a second. Keep errors under **1%** for under **$10,000** a month. The counter node needs a second server for the first time."],
+      goalText: "100,000 a second, under 1% errors, under $10,000 a month.",
+      goal: (S, M) => opAt(S, 1e5) && M.err < 0.01 && M.cost < 1e4,
+      won: "Counters stay in memory and scale by splitting products (or one hot product's stock) across nodes; only real holds reach the database."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "How does a hold avoid selling the same pair twice?", o: ["It checks the database and then decrements", "It decrements the counter only if it is above zero, atomically", "It asks the payment provider"], a: 1, why: "Check and decrement in one atomic step leaves no gap for a second buyer." },
+      { q: "A shopper abandons checkout. When does the pair return to stock?", o: ["Never", "When the hold expires and the sweeper releases it", "At midnight"], a: 1, why: "Holds carry a deadline, and the sweeper returns expired ones." },
+      { q: "Why may the product page show slightly stale stock?", o: ["It is a bug", "The hold is the real check, so the page can read a cheap, approximate count", "Pages cannot read counters"], a: 1, why: "Accuracy matters at the hold, not on every page view." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Keep stock in a fast counter with atomic decrement, turn a decrement into a hold with an expiry, sweep expired holds back, and let pages read an approximate count."],
+      say: "Stock for a hot item lives in an in-memory counter with an atomic conditional decrement, for example a Redis Lua script, which creates a hold with a TTL in the database. Payment converts the hold into an order; a sweeper returns expired holds. Product pages read a cached, approximate count, so the database only sees real buyers. For extreme drops I split one product's stock across several counters or add a queue in front."
+    }
+  },
+  via: { observe: [["rps", 3e4]], experiment: [["servers", "pages", 8], ["servers", "checkout", 3], ["servers", "holds", 2]], challenge: [["rps", 1e5], ["servers", "pages", 24], ["servers", "stock", 2], ["servers", "checkout", 8], ["servers", "holds", 5], ["servers", "sweeper", 2]] }
 };
 
 // src/js/15z-live-c.js
