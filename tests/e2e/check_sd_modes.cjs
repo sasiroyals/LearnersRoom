@@ -64,6 +64,18 @@ const fails = [], ok = m => console.log('ok   ' + m), fail = (key, m) => { fails
             else if (kind === 'act') await page.click(`#op-ctl [data-lab-act="${a}"]`);
             else if (kind === 'range') await page.$eval(`#op-ctl [data-lab-range="${a}"]`, (r, v) => { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }, b);
             else if (kind === 'wait') await page.waitForTimeout(a);
+            // live traffic chapters: the traffic slider, servers per part (click the part, then Add/Remove), cache, Kill
+            else if (kind === 'rps') await page.$eval('#op-ctl #pl-rps', (r, v) => { r.value = lrMod('sd').plUnslider(v); r.dispatchEvent(new Event('input', { bubbles: true })); }, a);
+            else if (kind === 'servers') {
+              if (!await page.$(`#op-ctl [data-live-count="${a}"]`)) await page.click(`#op-rig [data-pn="${a}"]`);
+              for (let k = 0; k < 200; k++) {
+                const c = await page.$eval(`#op-ctl [data-live-count="${a}"] b`, e => +e.textContent);
+                if (c === b) break;
+                await page.click(`#op-ctl [data-live="${c < b ? 'plus' : 'minus'}"]`);
+              }
+            }
+            else if (kind === 'cache') { if (await page.$eval('#op-ctl [data-live="cache"]', e => e.getAttribute('aria-pressed')) !== String(a)) await page.click('#op-ctl [data-live="cache"]'); }
+            else if (kind === 'kill') await page.click('#op-ctl [data-live="kill"]');
           }
           const done = await page.waitForSelector('#op-goal.done', { timeout: 15000 }).then(() => true, () => false);
           if (!done) fail(`${key}|${name}|unreached`, 'the goal was not reached through the controls');

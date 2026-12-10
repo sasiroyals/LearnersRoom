@@ -166,10 +166,12 @@ import {
   pl,
   plBadgeY,
   plBox,
+  plBoxes,
   plCacheLabel,
   plCfg,
   plChaos,
   plCharts,
+  plDiagram,
   plDots,
   plDrawDiagram,
   plFmt,
@@ -189,6 +191,7 @@ import {
   plStop,
   plTick,
   plUnslider,
+  plVictim,
   renderDesign,
   sd,
   sdAkey,
@@ -303,7 +306,7 @@ import {
   sdWireFocus,
   sdWords,
   sdWrap
-} from "./c.IOBI2AJW.js";
+} from "./c.H7CZZBQ4.js";
 import {
   SD_CONCEPTS
 } from "./c.YFEUQ3I2.js";
@@ -481,10 +484,12 @@ export {
   pl,
   plBadgeY,
   plBox,
+  plBoxes,
   plCacheLabel,
   plCfg,
   plChaos,
   plCharts,
+  plDiagram,
   plDots,
   plDrawDiagram,
   plFmt,
@@ -504,6 +509,7 @@ export {
   plStop,
   plTick,
   plUnslider,
+  plVictim,
   renderDesign,
   sd,
   sdAkey,

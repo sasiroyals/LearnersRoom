@@ -12,8 +12,23 @@ import {
   aiServe,
   aiVector,
   opStart,
-  sdFmt
-} from "./c.IOBI2AJW.js";
+  plBoxes,
+  plCacheLabel,
+  plCfg,
+  plDiagram,
+  plDots,
+  plFmt,
+  plInvolved,
+  plModel,
+  plNodes,
+  plSet,
+  plSlider,
+  plUnslider,
+  plVictim,
+  sdFit,
+  sdFmt,
+  sdProb
+} from "./c.H7CZZBQ4.js";
 import "./c.YFEUQ3I2.js";
 import "./c.726DNYLB.js";
 import {
@@ -4926,6 +4941,7 @@ Object.assign(LABS, {
 });
 
 // src/js/15y-oplab.js
+import { esc as esc13 } from "lr-shell";
 var OPLAB = {};
 var opN0 = (v) => Math.round(v).toLocaleString("en");
 var opMs = (v) => v >= 6e4 ? (v / 6e4).toFixed(1) + " min" : v >= 1e3 ? (v / 1e3).toFixed(1) + " s" : (v < 10 ? v.toFixed(1) : opN0(v)) + " ms";
@@ -4933,12 +4949,10 @@ var opUsd = (v) => v >= 100 ? "$" + opN0(v) : v >= 0.01 ? "$" + v.toFixed(2) : "
 function opLabStart(id) {
   const sc = OPLAB[id];
   if (!sc) return;
-  if (!OPS[id]) OPS[id] = opFromLab(sc);
+  if (!OPS[id]) OPS[id] = sc.live ? opFromLive(sc) : opFromLab(sc);
   opStart(id);
 }
-function opFromLab(sc) {
-  const L = LABS[sc.lab];
-  if (!L) throw new Error("Operate it: no lab " + sc.lab);
+function opBeats(sc) {
   const wrap = (B) => {
     const o = Object.assign({}, B);
     if (B.goal) o.goal = (S, R) => B.goal(S, R.M);
@@ -4949,6 +4963,12 @@ function opFromLab(sc) {
   };
   const beats = {};
   for (const k of Object.keys(sc.beats)) beats[k] = wrap(sc.beats[k]);
+  return beats;
+}
+function opFromLab(sc) {
+  const L = LABS[sc.lab];
+  if (!L) throw new Error("Operate it: no lab " + sc.lab);
+  const beats = opBeats(sc);
   const step = L.dt || 100;
   return {
     lab: sc.lab,
@@ -4997,6 +5017,471 @@ function opFromLab(sc) {
     beats
   };
 }
+var opLiveMs = (v) => v >= 1e4 ? plFmt(v / 1e3) + " s" : plFmt(v) + " ms";
+var opAt = (S, rps) => S.rps >= rps * 0.98;
+function opFromLive(sc) {
+  const beats = opBeats(sc);
+  const fresh = () => {
+    const c = plCfg(), S = { rps: c.rps || 1e3, cache: true, killed: false, sel: null, n: {}, on: true, anim: null, last: null, msg: "" };
+    plInvolved().forEach((id) => S.n[id] = plSet(id).n0);
+    if (sc.start) sc.start(S);
+    return S;
+  };
+  const cached = () => (plCfg().flow || []).some((f) => f.cache);
+  return {
+    lab: "live",
+    scene: sc.scene,
+    model: [sc.note || "The same live model as Run it yourself: each part has servers, each server handles a set number of requests a second and adds a set wait when idle. Traffic follows the flows through the parts; a part past 100% busy drops what it cannot take, and its wait grows sharply as it nears 100%. The p95 adds the waits along the slowest path, and the cost is the servers you run."],
+    init: fresh,
+    solve(S) {
+      const M = plModel(S);
+      S.last = M;
+      M.n = S.n;
+      const bad = M.err > 0.01, slow = M.p95 > (sc.p95 || 300);
+      const nums = [["Traffic", plFmt(S.rps) + " a second"], ["Slowest 5% (p95)", opLiveMs(M.p95), slow ? "bad" : ""], ["Failed requests", (M.err * 100).toFixed(M.err < 0.01 ? 1 : 0) + "%", bad ? "bad" : M.err > 1e-3 ? "warn" : "good"], ["Servers cost", "$" + plFmt(M.cost) + " a month"]];
+      const b = M.busiest, N = plNodes(), u = b ? M.util[b] : 0;
+      const state = !b ? "" : !isFinite(u) ? `**${N[b].label}** has no servers left: everything that needs it fails.` : u > 1 ? `**${N[b].label}** is overloaded at ${Math.round(u * 100)}% and drops what it cannot take.` : u > 0.8 ? `**${N[b].label}** is the busiest part at ${Math.round(u * 100)}%: waits grow fast near 100%.` : `Every part has room: the busiest is **${N[b].label}** at ${Math.round(u * 100)}%.`;
+      return { M, nums, say: sdFmt([S.msg, state].filter(Boolean).join(" ")), series: sc.chart ? sc.chart.of(S, M) : M.p95 };
+    },
+    paint(S, R, el) {
+      const pid = sdProb().id;
+      if (el.dataset.live !== pid || !el.querySelector("#pl-dots")) {
+        el.dataset.live = pid;
+        el.innerHTML = `<div class="sd-canvas pl-canvas" id="pl-canvas">${plDiagram("Click a part to add or remove its servers.")}</div>`;
+        sdFit(el);
+        const inv = new Set(plInvolved());
+        el.querySelectorAll("[data-pn]").forEach((g) => {
+          const f = () => {
+            const id = g.dataset.pn;
+            if (!inv.has(id) || plSet(id).fixed) return;
+            S.sel = S.sel === id ? null : id;
+            if (S.redraw) S.redraw();
+          };
+          g.onclick = f;
+          g.onkeydown = (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              f();
+            }
+          };
+        });
+        plDots(S);
+      }
+      plBoxes(R.M, S);
+    },
+    ctl(el, S, redraw, update) {
+      S.redraw = redraw;
+      const m = S.last || plModel(S), N = plNodes();
+      let box = '<p class="sd-mini">Click a part on the diagram to add or remove its servers.</p>';
+      if (S.sel) {
+        const n = N[S.sel], P = plSet(S.sel), c = S.n[S.sel], u = m.util[S.sel];
+        box = `<div class="pl-sel"><div><b>${esc13(n.label)}</b> <span class="sd-mini">${esc13(n.tools || "")}</span></div>
+          <div class="pl-sel-row"><button type="button" class="btn" data-live="minus" ${c ? "" : "disabled"}>Remove a server</button><span class="pl-count" data-live-count="${esc13(S.sel)}"><b>${c}</b> server${c === 1 ? "" : "s"}</span><button type="button" class="btn" data-live="plus" ${c >= P.max ? "disabled" : ""}>Add a server</button></div>${P.max < 40 && c >= P.max ? `<p class="sd-mini">There can only be ${P.max === 1 ? "one" : P.max} of these. Adding servers cannot fix it.</p>` : ""}
+          <p class="sd-mini">Each server handles about <b>${plFmt(P.cap)}</b> requests a second and adds about <b>${Math.round(P.ms)} ms</b> when not busy, for about $${plFmt(P.cost)} a month. It gets <b>${plFmt(m.load[S.sel] || 0)}</b> a second now${isFinite(u) && u > 0 ? `, so it is <b>${Math.round(u * 100)}%</b> busy` : ""}.</p></div>`;
+      }
+      el.innerHTML = `<div class="pl-ctl">
+          <label class="pl-rps"><span>Traffic</span><input type="range" id="pl-rps" min="0" max="1000" value="${plUnslider(S.rps)}" aria-label="Requests per second"><b id="pl-rps-v">${plFmt(S.rps)} requests a second</b></label>
+          <div class="pl-btns">${cached() ? `<button type="button" class="btn${S.cache ? "" : " off"}" data-live="cache" aria-pressed="${S.cache}">${esc13(plCacheLabel())}: ${S.cache ? "on" : "off"}</button>` : ""}<button type="button" class="btn" data-live="kill" title="Kill one server on the busiest path">Kill a server</button><button type="button" class="btn" data-live="reset">Start again</button></div>
+        </div><div class="pl-box">${box}</div>`;
+      el.querySelector("#pl-rps").oninput = (e) => {
+        S.rps = plSlider(+e.target.value);
+        el.querySelector("#pl-rps-v").textContent = plFmt(S.rps) + " requests a second";
+        S.msg = "";
+        update();
+      };
+      el.querySelectorAll("[data-live]").forEach((b) => b.onclick = () => {
+        const k = b.dataset.live;
+        if (k === "cache") {
+          S.cache = !S.cache;
+          S.msg = S.cache ? `${plCacheLabel()} back on: most requests stop there again.` : `${plCacheLabel()} off: every request goes past it to the parts behind.`;
+        } else if (k === "kill") {
+          const id = plVictim(plModel(S), S);
+          if (id) {
+            S.n[id]--;
+            S.killed = true;
+            S.sel = id;
+            S.msg = S.n[id] ? `A ${N[id].label} server crashed. The ${S.n[id]} left take its share.` : `The only ${N[id].label} server crashed.`;
+          }
+        } else if (k === "reset") {
+          const f = fresh();
+          for (const key of ["rps", "cache", "killed", "sel", "n", "msg"]) S[key] = f[key];
+        } else if (k === "plus") {
+          S.n[S.sel]++;
+          S.msg = "";
+        } else if (k === "minus") {
+          S.n[S.sel]--;
+          S.msg = S.n[S.sel] ? "" : `${N[S.sel].label}: every server is gone.`;
+        }
+        redraw();
+      });
+    },
+    tick: null,
+    chart: sc.chart || { label: "Slowest 5% of requests (p95)", fmt: opLiveMs },
+    beats
+  };
+}
+
+// src/js/15z-live-a.js
+OPLAB["url-shortener"] = {
+  live: true,
+  scene: "lr.example on the day a link goes viral",
+  start(S) {
+    S.rps = 2e3;
+  },
+  beats: {
+    problem: { h: "One link, forty million followers", body: [
+      "A creator with forty million followers posts an **lr.example** short link. Within minutes redirects climb from **2,000** to about **15,000** a second.",
+      "Ninety-nine of every hundred requests are redirects: read a short code, look up the long URL, answer with a 301. One in a hundred creates a new link. The redirect service has two servers; the URL cache sits in front of the database and answers about nine lookups in ten.",
+      "Your job tonight: keep every redirect fast while the link spreads, and know what happens if the cache goes away."
+    ] },
+    observe: {
+      h: "Find the first part to break",
+      body: ["Drag the traffic to about **15,000** a second and watch which part turns red first. It is not the database."],
+      goalText: "Traffic at 15,000 a second and the redirect service past 100%.",
+      goal: (S, M) => opAt(S, 15e3) && M.util.read > 1,
+      won: "Two redirect servers take about 10,000 a second. The cache and database barely notice, because the cache answers 9 in 10 lookups."
+    },
+    experiment: {
+      h: "Scale the busy box",
+      body: ["Click the **Redirect service** and add servers until the redirects at 15,000 a second have under **1%** errors and a p95 under **80 ms**. Watch the cost too."],
+      goalText: "15,000 a second, under 1% errors, p95 under 80 ms.",
+      goal: (S, M) => opAt(S, 15e3) && M.err < 0.01 && M.p95 < 80,
+      won: "Four redirect servers at about 75% busy: the stateless tier scales by adding copies."
+    },
+    concept: {
+      h: "Read path and write path",
+      body: [
+        "A shortener is a **read-heavy** system: about 100 redirects for every link created. So the two paths are built separately and scaled separately."
+      ],
+      list: [
+        "**Redirect path:** stateless servers, a cache-aside lookup (cache first, database on a miss), then a 301 or 302.",
+        "**Write path:** a small service that takes the next ID from a counter, turns it into a short code and stores it once.",
+        "**Hit rate decides the database size:** at 90% hits, the database sees only one lookup in ten. At 0% it sees them all."
+      ]
+    },
+    why: {
+      h: "Why the cache carries the database",
+      body: ["Each redirect that hits the cache never reaches the database. The database load is the traffic times the miss rate, so a cache with a high hit rate turns a huge read load into a small one."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second, cache <b>${S.cache ? "on" : "off"}</b>. The database gets <b>${opN0(M.load.db || 0)}</b> lookups a second on ${S.n.db} server${S.n.db === 1 ? "" : "s"} (${Math.round((M.util.db || 0) * 100)}% busy). p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "The cache cluster restarts",
+      body: ["A bad deploy restarts the URL cache and it comes back empty. Turn the **cache off** to see it, then keep 15,000 redirects a second under **1%** errors **without** the cache, by adding database read replicas."],
+      goalText: "Cache off, 15,000 a second, under 1% errors.",
+      goal: (S, M) => !S.cache && opAt(S, 15e3) && M.err < 0.01,
+      won: "Four database servers do what one did behind the cache: a cold or missing cache multiplies the database load."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Redirects grow 10 times. Which part needs the most new servers?", o: ["The write service", "The redirect service", "The ID counter"], a: 1, why: "Redirects are 99% of the traffic and the redirect service is stateless, so it grows with them. The write path barely changes." },
+      { q: "The cache answers 90% of lookups. Roughly what share of redirects reach the database?", o: ["90%", "10%", "1%"], a: 1, why: "Only the misses reach the database: one in ten." },
+      { q: "Why does an empty cache after a restart hurt even if the cache servers are healthy?", o: ["Every lookup misses until it fills, so the database suddenly sees all the traffic", "Cache servers are slower right after a restart", "Redirects need the cache to create IDs"], a: 0, why: "A cold cache has a 0% hit rate, so the database gets every lookup until popular codes are loaded again." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Split the read path from the write path, scale the stateless redirect tier by adding servers, and size the database for the cache's miss rate, plus a plan for when the cache is cold."],
+      say: "Redirects outnumber writes about a hundred to one, so I scale the stateless redirect tier horizontally and put a cache-aside lookup in front of the database. At a 90% hit rate the database sees a tenth of the reads, but I size for a cold cache too, with read replicas or by warming the cache before traffic hits it."
+    }
+  },
+  via: { observe: [["rps", 15e3]], experiment: [["servers", "read", 4]], challenge: [["cache", false], ["servers", "db", 4]] }
+};
+
+// src/js/15z-live-c.js
+OPLAB["cdn"] = {
+  live: true,
+  scene: "Photo site in Virginia, viewers in Tokyo",
+  start(S) {
+    S.rps = 5e3;
+  },
+  beats: {
+    problem: { h: "A TV show in Tokyo mentions you", body: [
+      "Your photo site runs one origin server in Virginia, 150 ms away from Tokyo. Nine requests in ten are images; the CDN edge in Tokyo keeps copies and answers about **95%** of image requests itself. Pages and API calls always go to the origin.",
+      "A morning show in Japan just mentioned the site. Traffic is about to go from **5,000** to **60,000** a second."
+    ] },
+    observe: {
+      h: "What the edge is doing for you",
+      body: ["Before the rush, switch the **CDN off** for a moment and watch the origin."],
+      goalText: "CDN off and the origin past 100%.",
+      goal: (S, M) => !S.cache && M.util.origin > 1,
+      won: "At only 5,000 a second the origin is already at about 170%: the edge was absorbing nearly all the image traffic."
+    },
+    experiment: {
+      h: "Ride the rush",
+      body: ["Turn the **CDN back on**, drag the traffic to **60,000** a second, and give the origin enough servers for under **1%** errors and a p95 under **150 ms**."],
+      goalText: "CDN on, 60,000 a second, under 1% errors, p95 under 150 ms.",
+      goal: (S, M) => S.cache && opAt(S, 6e4) && M.err < 0.01 && M.p95 < 150,
+      won: "Twelve times the traffic needed only a few origin servers: the origin sees the misses and the API calls, not the hits."
+    },
+    concept: {
+      h: "What a CDN changes",
+      body: ["A CDN is a cache spread across many cities. It changes two numbers at once."],
+      list: [
+        "**Distance:** a hit is answered from Tokyo in a few milliseconds instead of a 150 ms round trip to Virginia.",
+        "**Load:** the origin only sees misses. At a 95% hit rate, 20 image requests become 1.",
+        "**What it cannot cache:** personal pages and API calls still go to the origin, and soon they are most of its work."
+      ]
+    },
+    why: {
+      h: "Why the origin stays small",
+      body: ["Origin load = images × miss rate + everything uncacheable. The hit rate is the lever: going from 95% to 99% cuts image misses five times."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second, CDN <b>${S.cache ? "on" : "off"}</b>. The origin gets <b>${opN0(M.load.origin || 0)}</b> a second on ${S.n.origin} server${S.n.origin === 1 ? "" : "s"}; object storage gets <b>${opN0(M.load.store || 0)}</b>. p95 ${opLiveMs(M.p95)}.</p>`
+    },
+    challenge: {
+      h: "The CDN provider has an outage",
+      body: ["Your CDN provider goes down for an hour in the evening, when traffic is about **20,000** a second. Plan the fallback: with the **CDN off**, keep errors under **1%** at 20,000 a second. Watch object storage as well as the origin."],
+      goalText: "CDN off, 20,000 a second, under 1% errors.",
+      goal: (S, M) => !S.cache && opAt(S, 2e4) && M.err < 0.01,
+      won: "Several times the origin servers, and storage close to its limit, for a third of the traffic: that is why big sites use two CDN providers or a shield cache."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "The image hit rate drops from 95% to 90%. What happens to image traffic at the origin?", o: ["It rises by about 5%", "It doubles", "It stays the same"], a: 1, why: "Misses go from 5% to 10% of image requests: twice as many reach the origin." },
+      { q: "Which requests does a CDN usually not help with?", o: ["Product photos", "A logged-in user's account page", "The site's CSS file"], a: 1, why: "Personal, per-user responses cannot be shared from an edge cache, so they still travel to the origin." },
+      { q: "Why does a viewer in Tokyo see faster images with the CDN on?", o: ["The images are compressed more", "Hits are answered from a nearby edge instead of a 150 ms round trip", "The origin gets faster disks"], a: 1, why: "The edge is close to the viewer, so a hit skips the long trip to Virginia." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["A CDN moves cacheable content close to viewers and shrinks the origin to the misses and the uncacheable calls. Size the origin for the day the CDN is not there."],
+      say: "I put static and image content behind a CDN: hits are served from an edge near the user, so latency drops, and the origin only sees misses plus dynamic calls. At a 95% hit rate that is a twentieth of the image traffic. I still size the origin and object storage for a CDN failure, or use a second provider or an origin shield."
+    }
+  },
+  via: { observe: [["cache", false]], experiment: [["cache", true], ["rps", 6e4], ["servers", "origin", 4]], challenge: [["rps", 2e4], ["cache", false], ["servers", "origin", 8]] }
+};
+OPLAB["scaling"] = {
+  live: true,
+  scene: "A small shop the day it goes on breakfast TV",
+  start(S) {
+    S.rps = 1500;
+  },
+  beats: {
+    problem: { h: "One server and a TV segment", body: [
+      "The shop runs on **one app server** behind a load balancer, with one database. It handles about 2,000 requests a second.",
+      "At 8:15 a breakfast show features the shop. Traffic will jump from **1,500** to about **4,000** a second, and the owner wants to know what next season's **15,000** a second needs."
+    ] },
+    observe: {
+      h: "Find the ceiling",
+      body: ["Drag the traffic to **4,000** a second and watch the single app server."],
+      goalText: "4,000 a second and the app server past 100%.",
+      goal: (S, M) => opAt(S, 4e3) && M.util.app > 1,
+      won: "One server tops out at about 2,000 a second. A bigger machine would only move that ceiling."
+    },
+    experiment: {
+      h: "Scale out",
+      body: ["Click the **App servers** and add identical copies until 4,000 a second has under **1%** errors and a p95 under **100 ms**."],
+      goalText: "4,000 a second, under 1% errors, p95 under 100 ms.",
+      goal: (S, M) => opAt(S, 4e3) && M.err < 0.01 && M.p95 < 100,
+      won: "Identical, stateless copies behind the load balancer add capacity in steps of 2,000 a second."
+    },
+    concept: {
+      h: "Vertical and horizontal",
+      body: ["There are two ways to get more capacity."],
+      table: [
+        ["Vertical (scale up)", "A bigger machine. Simple, no code change, but it has a top size and is still one point of failure."],
+        ["Horizontal (scale out)", "More identical machines behind a load balancer. Needs stateless servers, but grows almost without limit and survives a loss."],
+        ["Shared state", "Every app copy talks to the same database, so it becomes the next limit."]
+      ]
+    },
+    why: {
+      h: "Why adding copies works",
+      body: ["A stateless server keeps nothing between requests, so the load balancer can send any request to any copy. Capacity is copies × what one copy handles."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second over <b>${S.n.app}</b> app server${S.n.app === 1 ? "" : "s"} (${Math.round((M.util.app || 0) * 100)}% busy each). The database is <b>${Math.round((M.util.db || 0) * 100)}%</b> busy on ${S.n.db} server${S.n.db === 1 ? "" : "s"}.</p>`
+    },
+    challenge: {
+      h: "Next season: 15,000 a second",
+      body: ["Plan for **15,000** a second that also survives a crash: set the traffic, give it enough servers, then **kill a server** and keep errors under **1%**. One part other than the app servers will need help."],
+      goalText: "15,000 a second, one server killed, under 1% errors.",
+      goal: (S, M) => opAt(S, 15e3) && S.killed && M.err < 0.01,
+      won: "Ten app servers (one spare) and a second database server: the shared database was the next ceiling."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "What must be true of app servers before you can simply add more copies?", o: ["They must be bigger", "They must keep no user state between requests", "They must each have their own database"], a: 1, why: "Stateless servers let the load balancer send any request to any copy." },
+      { q: "You keep adding app servers but errors stay high. What is the likely reason?", o: ["The load balancer is too slow", "A shared part behind them, like the database, is now the limit", "Too many servers confuse each other"], a: 1, why: "Every copy uses the same database, so it saturates once the app tier is no longer the bottleneck." },
+      { q: "Why run one more server than the traffic needs?", o: ["To make the p95 exactly zero", "So losing one server does not push the others past 100%", "Load balancers need an even number"], a: 1, why: "N + 1 spare capacity absorbs a crash without users seeing errors." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Scale up for quick wins, scale out stateless servers for growth and failure tolerance, keep one spare, and watch the shared database: it is the next limit."],
+      say: "I keep the app tier stateless so I can scale it horizontally behind a load balancer, with N + 1 servers so a crash is invisible. Vertical scaling is a quick fix but has a ceiling and a single point of failure. Once the app tier scales, the shared database becomes the bottleneck, which is where caching, replicas and sharding come in."
+    }
+  },
+  via: { observe: [["rps", 4e3]], experiment: [["servers", "app", 3]], challenge: [["rps", 15e3], ["servers", "app", 10], ["servers", "db", 2], ["kill"]] }
+};
+OPLAB["microservices"] = {
+  live: true,
+  scene: "A shop split into services, Black Friday morning",
+  start(S) {
+    S.rps = 3e3;
+  },
+  beats: {
+    problem: { h: "Three services, one gateway, one big day", body: [
+      "The shop is split into a **catalog** service (70% of traffic is browsing), an **orders** service (20%) and a **payments** service (10%) that calls the card provider. Each has its own database and scales on its own.",
+      "Black Friday opens at 10:00 and traffic will go from **3,000** to **12,000** a second."
+    ] },
+    observe: {
+      h: "Who breaks first",
+      body: ["Drag the traffic to **12,000** a second. Watch all three services."],
+      goalText: "12,000 a second and the catalog service past 100%.",
+      goal: (S, M) => opAt(S, 12e3) && M.util.catalog > 1,
+      won: "Catalog is at nearly 300% while payments is still fine: the services feel very different loads."
+    },
+    experiment: {
+      h: "Scale each service to its own load",
+      body: ["Add servers only where they are needed until 12,000 a second has under **1%** errors and a p95 under **150 ms**. Check the databases too."],
+      goalText: "12,000 a second, under 1% errors, p95 under 150 ms.",
+      goal: (S, M) => opAt(S, 12e3) && M.err < 0.01 && M.p95 < 150,
+      won: "Catalog got the most servers, orders a couple, payments none, and the catalog database a second node."
+    },
+    concept: {
+      h: "What splitting buys and costs",
+      body: ["Microservices split one app by business capability. Each service owns its data and is deployed and scaled on its own."],
+      list: [
+        "**Independent scaling:** browse-heavy traffic grows the catalog, not payments.",
+        "**Independent failure:** a payments problem need not take browsing down.",
+        "**The cost:** more network hops, more things to run and watch, and data that is no longer in one database."
+      ]
+    },
+    why: {
+      h: "Why per-service scaling saves money",
+      body: ["In one big app, every copy carries every feature, so you scale everything for the busiest feature. Split, each service grows to its own share of the traffic."],
+      live: (S, M) => `<p>Now: catalog <b>${S.n.catalog}</b> servers (${Math.round((M.util.catalog || 0) * 100)}%), orders <b>${S.n.orders}</b> (${Math.round((M.util.orders || 0) * 100)}%), payments <b>${S.n.pay}</b> (${Math.round((M.util.pay || 0) * 100)}%). Catalog database ${Math.round((M.util.catdb || 0) * 100)}%, orders database ${Math.round((M.util.odb || 0) * 100)}%.</p>`
+    },
+    challenge: {
+      h: "The flash sale at noon",
+      body: ["At noon a flash sale brings **30,000** a second. Keep errors under **1%** and the p95 under **150 ms**. This time every service and both databases need attention."],
+      goalText: "30,000 a second, under 1% errors, p95 under 150 ms.",
+      goal: (S, M) => opAt(S, 3e4) && M.err < 0.01 && M.p95 < 150,
+      won: "Each service and database sized to its own share: the gateway, shared by all, still has room."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Browsing doubles but orders stay flat. What grows?", o: ["Every service equally", "Mostly the catalog service and its database", "Only the gateway"], a: 1, why: "Each service scales with its own traffic." },
+      { q: "What is a real cost of splitting into services?", o: ["You cannot scale anything", "More network calls and more moving parts to operate", "Every service must use the same database"], a: 1, why: "Calls that were in-process now cross the network, and there are more deployments and dashboards." },
+      { q: "Why does each service own its own database?", o: ["So one service's load or schema change does not break another", "Databases are cheaper in small sizes", "Gateways require it"], a: 0, why: "Owning data keeps services independent: they change and scale without coordinating." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["Split by business capability when parts of the system have different loads, teams or release speeds; scale each part to its own traffic; and accept the extra network and operations cost."],
+      say: "I would split by business capability, catalog, orders and payments, each owning its data, behind an API gateway. That lets me scale the browse-heavy catalog without copying payments, and isolate failures. The trade-off is network hops, distributed data and more to operate, so I only split where loads or teams really differ."
+    }
+  },
+  via: { observe: [["rps", 12e3]], experiment: [["servers", "catalog", 4], ["servers", "orders", 2], ["servers", "catdb", 2]], challenge: [["rps", 3e4], ["servers", "catalog", 9], ["servers", "orders", 4], ["servers", "pay", 3], ["servers", "catdb", 3], ["servers", "odb", 2]] }
+};
+OPLAB["ai-request-path"] = {
+  live: true,
+  scene: "A chat API on H100s, the week a partner launches",
+  start(S) {
+    S.rps = 100;
+  },
+  beats: {
+    problem: { h: "A partner app goes live", body: [
+      "Your chat API runs an 8-billion-parameter model, one copy per H100 server, behind a gateway and a model router. Each request reads about 1,000 tokens and writes about 250. Six GPU servers handle today's **100** requests a second.",
+      "A partner launches their app on Monday and expects to send **200** a second. A GPU server costs about **$5,000 a month**."
+    ] },
+    observe: {
+      h: "See where the time and money go",
+      body: ["Drag the traffic to **200** a second. Compare the gateway and router with the GPU servers."],
+      goalText: "200 a second and the GPU servers past 100%.",
+      goal: (S, M) => opAt(S, 200) && M.util.gpu > 1,
+      won: "The GPU servers are at about 135% while the gateway and router are near idle: in an AI system the model servers are the system."
+    },
+    experiment: {
+      h: "Size the GPU fleet",
+      body: ["Add GPU servers until 200 a second has under **1%** errors and the first token arrives within **600 ms** for 95% of requests."],
+      goalText: "200 a second, under 1% errors, p95 first token under 600 ms.",
+      goal: (S, M) => opAt(S, 200) && M.err < 0.01 && M.p95 < 600,
+      won: "About ten GPU servers: each one about $5,000 a month, so the GPUs are almost the whole bill."
+    },
+    concept: {
+      h: "The anatomy of one call",
+      body: ["A model call passes cheap parts and one expensive one."],
+      list: [
+        "**Gateway:** authentication, rate limits, usage metering. Microseconds of CPU.",
+        "**Router:** picks a model and a server with room. Also cheap.",
+        "**GPU server:** reads the prompt (prefill), then writes tokens one by one (decode). Its capacity in answers a second comes from memory and bandwidth, not from CPU."
+      ]
+    },
+    why: {
+      h: "Why queueing hurts the first token",
+      body: ["A GPU server near 100% busy makes new requests wait for a batch slot, so the first token is delayed long before errors appear. Keeping utilisation around 70 to 80% keeps the first token fast."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} requests a second on <b>${S.n.gpu}</b> GPU servers, each <b>${Math.round((M.util.gpu || 0) * 100)}%</b> busy. p95 first token ${opLiveMs(M.p95)}; the fleet costs <b>$${opN0(M.cost)}</b> a month, about $${(M.cost / Math.max(1, S.rps * 26e5) * 1e3).toFixed(3)} per 1,000 requests.</p>`
+    },
+    challenge: {
+      h: "Monday morning chaos test",
+      body: ["Before the partner goes live, run a chaos test at 200 a second: **kill a server** and keep errors under **1%** with the first-token p95 under **600 ms**. Watch which server the test kills: plan spares for every part, not only the expensive one."],
+      goalText: "200 a second, a server killed, under 1% errors, p95 under 600 ms.",
+      goal: (S, M) => opAt(S, 200) && S.killed && M.err < 0.01 && M.p95 < 600,
+      won: "The test took out the model router: a part that costs $120 a month was the single point of failure in front of $50,000 of GPUs."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Traffic doubles. Which part needs about twice as many servers?", o: ["The gateway", "The model router", "The GPU model servers"], a: 2, why: "The gateway and router barely notice; the GPU servers carry the work and the cost." },
+      { q: "Why does a $120-a-month router need a spare in front of $50,000 of GPUs?", o: ["It does not, routers never fail", "If the only router dies, every request fails no matter how many GPUs are up", "Spares make the GPUs faster"], a: 1, why: "Any part every request passes through is a single point of failure, whatever it costs." },
+      { q: "Why does the first token slow down before errors appear?", o: ["The gateway adds retries", "New requests wait for a slot in a busy server's batch", "Tokens get longer under load"], a: 1, why: "Near full utilisation, requests queue for a batch slot, which delays the first token." },
+      { q: "What mostly sets one GPU server's answers per second?", o: ["Its CPU speed", "The model's size, GPU memory and bandwidth, and the tokens per request", "The gateway's rate limit"], a: 1, why: "Serving capacity comes from the serving maths: model, GPU, prompt and output lengths, batch size." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["In an AI request path, the GPU servers set capacity, latency and almost all of the cost. Size them from the serving maths and keep headroom for the first token, but give every part on the path a spare: the cheap ones fail too."],
+      say: "The request goes gateway, router, GPU server. The first two are cheap; the GPU servers dominate capacity and cost. I size the fleet from the per-server answers a second at the token mix we expect, keep utilisation below about 80% so time to first token stays low, and run at least two of every part on the path, router included, plus a spare GPU server for failures at peak."
+    }
+  },
+  via: { observe: [["rps", 200]], experiment: [["servers", "gpu", 10]], challenge: [["servers", "router", 2], ["kill"]] }
+};
+OPLAB["model-parallelism"] = {
+  live: true,
+  scene: "The premium 70B tier is drowning",
+  start(S) {
+    S.rps = 100;
+  },
+  beats: {
+    problem: { h: "A model that does not fit on one GPU", body: [
+      "The premium tier runs a **70-billion-parameter** model. Its weights alone are about 140 GB, more than one 80 GB H100 holds, so each copy is split across **four** H100s with tensor parallelism. One copy answers about **11** requests a second for about **$20,000** a month.",
+      "Premium launched this morning with six copies, and **100** requests a second are arriving. A third of them fail."
+    ] },
+    observe: {
+      h: "Stop the errors",
+      body: ["Click the **70B on 4 GPUs** part and add copies until **100** a second has under **1%** errors. Watch the first-token time as you go."],
+      goalText: "100 a second with under 1% errors.",
+      goal: (S, M) => opAt(S, 100) && M.err < 0.01,
+      won: "The errors stop at nine or ten copies, but that close to 100% busy the first token takes seconds."
+    },
+    experiment: {
+      h: "Make it feel fast",
+      body: ["Premium users expect the first token within a second. Add copies until the first-token p95 is under **1 s**, and watch what it costs."],
+      goalText: "100 a second, under 1% errors, p95 under 1 s.",
+      goal: (S, M) => opAt(S, 100) && M.err < 0.01 && M.p95 < 1e3,
+      won: "About twelve copies: 48 H100s and about $240,000 a month for 100 requests a second."
+    },
+    concept: {
+      h: "Splitting one model across GPUs",
+      body: ["When a model does not fit on one GPU, it is split. Each way has its own costs."],
+      table: [
+        ["Tensor parallel", "Each layer's matrices are split across GPUs that work together on every token; needs a fast link (NVLink) between them."],
+        ["Pipeline parallel", "Different layers on different GPUs; tokens flow through them like an assembly line."],
+        ["Copies (data parallel)", "Whole copies side by side to serve more traffic. A copy here is four GPUs, so you add capacity four GPUs at a time."]
+      ]
+    },
+    why: {
+      h: "Why a 70B copy costs so much",
+      body: ["Every token reads all 140 GB of weights, so a copy needs the memory and bandwidth of four GPUs and still serves fewer answers than one 8B copy on one GPU."],
+      live: (S, M) => `<p>Now: ${opN0(S.rps)} a second on <b>${S.n.tp4}</b> copies = <b>${S.n.tp4 * 4}</b> H100s, ${Math.round((M.util.tp4 || 0) * 100)}% busy. First token p95 ${opLiveMs(M.p95)}. Cost <b>$${opN0(M.cost)}</b> a month.</p>`
+    },
+    challenge: {
+      h: "Premium doubles",
+      body: ["Sign-ups double to **200** a second. Keep errors under **1%** and the first-token p95 under **1.5 s**, for under **$500,000** a month. Remember one failed GPU takes its whole four-GPU copy offline, so leave room."],
+      goalText: "200 a second, under 1% errors, p95 under 1.5 s, under $500,000 a month.",
+      goal: (S, M) => opAt(S, 200) && M.err < 0.01 && M.p95 < 1500 && M.cost < 5e5,
+      won: "Over twenty copies and more than 80 H100s: big models multiply both the GPUs per copy and the copies you need."
+    },
+    test: { h: "Test yourself", quiz: [
+      { q: "Why is the 70B model split across four GPUs?", o: ["Its weights do not fit in one GPU's memory", "Four GPUs are cheaper than one", "Tensor parallelism makes answers more accurate"], a: 0, why: "About 140 GB of weights in 16-bit does not fit in an 80 GB GPU." },
+      { q: "One GPU in a four-GPU copy fails. What stops serving?", o: ["Only a quarter of that copy", "The whole copy", "Nothing, the other three continue"], a: 1, why: "Every token needs all four shards of the layers, so the copy is down until it is replaced." },
+      { q: "Tensor parallelism needs a very fast link between GPUs because…", o: ["Weights are copied at every request", "The GPUs exchange partial results for every layer of every token", "The router talks to each GPU separately"], a: 1, why: "Each layer's work is split, so the pieces must be combined many times per token." }
+    ] },
+    takeaway: {
+      h: "Takeaway",
+      body: ["A model larger than one GPU is split across several, and that group becomes the unit you scale, fail and pay for. Big models multiply both the GPUs per copy and the copies you need."],
+      say: "A 70B model needs about 140 GB for weights, so I shard each copy across four GPUs with tensor parallelism over NVLink. Capacity then comes in four-GPU copies: I size the number of copies from the per-copy throughput, keep a spare copy because one GPU failure takes a whole copy down, and compare the cost with a smaller or quantized model that fits on fewer GPUs."
+    }
+  },
+  via: { observe: [["servers", "tp4", 10]], experiment: [["servers", "tp4", 12]], challenge: [["rps", 200], ["servers", "tp4", 22]] }
+};
 
 // src/js/15z-ops-ai1.js
 OPLAB["ai-capacity"] = {
@@ -9796,8 +10281,11 @@ export {
   labStart,
   labStop,
   labTiles,
+  opAt,
   opFromLab,
+  opFromLive,
   opLabStart,
+  opLiveMs,
   opMs,
   opN0,
   opUsd,

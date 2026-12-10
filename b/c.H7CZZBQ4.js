@@ -1209,24 +1209,24 @@ function plInvolved() {
   (plCfg().flow || []).forEach((f) => f.path.forEach((id) => s.add(id)));
   return [...s];
 }
-function plModel() {
+function plModel(st = pl) {
   const c = plCfg(), N = plNodes(), load = {}, util = {}, lat = {}, drop = {};
   const flows = (c.flow || []).map((f) => {
-    const hit = pl.cache && f.cache && pl.n[f.cache] > 0 ? f.hit ?? 0.9 : 0;
+    const hit = st.cache && f.cache && st.n[f.cache] > 0 ? f.hit ?? 0.9 : 0;
     const hops = [];
     let share = 1;
     for (const id of f.path) {
-      if (f.cache === id && (!pl.cache || pl.n[id] === 0)) continue;
+      if (f.cache === id && (!st.cache || st.n[id] === 0)) continue;
       hops.push([id, share]);
       if (f.cache === id) share *= 1 - hit;
     }
     return { f, hops, hit };
   });
   flows.forEach(({ f, hops }) => hops.forEach(([id, s]) => {
-    load[id] = (load[id] || 0) + pl.rps * f.share * s;
+    load[id] = (load[id] || 0) + st.rps * f.share * s;
   }));
   Object.keys(load).forEach((id) => {
-    const S = plSet(id), n = S.fixed ? 1 : pl.n[id];
+    const S = plSet(id), n = S.fixed ? 1 : st.n[id];
     if (!n) {
       util[id] = Infinity;
       drop[id] = 1;
@@ -1253,15 +1253,15 @@ function plModel() {
     });
     const avg = l + (f.cache && hit ? hit * hitL + (1 - hit) * missL : missL);
     const tail = l + missL;
-    served += pl.rps * f.share * ok;
-    total += pl.rps * f.share;
+    served += st.rps * f.share * ok;
+    total += st.rps * f.share;
     latSum += avg * f.share;
     worst = Math.max(worst, tail);
   });
   const err = total ? Math.max(0, 1 - served / total) : 0;
   const busiest = Object.keys(util).filter((id) => !plSet(id).fixed).sort((a, b) => util[b] - util[a])[0];
   const p95 = Math.round(Math.max(latSum * 1.3, worst * (err > 1e-3 ? 1.6 : 1.15)));
-  const cost = plInvolved().reduce((a, id) => a + (plSet(id).fixed ? 0 : plSet(id).cost * pl.n[id]), 0);
+  const cost = plInvolved().reduce((a, id) => a + (plSet(id).fixed ? 0 : plSet(id).cost * st.n[id]), 0);
   return { load, util, lat, drop, served: Math.round(served), err, p95, cost, busiest, flows };
 }
 function plFmt(n) {
@@ -1315,20 +1315,9 @@ function plBadgeY(n) {
   return below > SD_Y0 + SD_VH - 14 ? n.y - SD_WORK : below;
 }
 function plDrawDiagram() {
-  sdUseScale(sdProb());
-  const P = sdProb(), N = plNodes(), inv = new Set(plInvolved());
-  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="Live architecture of ${esc5(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
-  P.edge.forEach(([a, b]) => {
-    const w = sdWire(N[a], N[b]), on = inv.has(a) && inv.has(b);
-    h += `<path class="sd-pipe ${on ? "used" : ""}" d="${w.d}"/><path class="sd-edge ${on ? "used" : ""}" d="${w.d}"/>`;
-  });
-  h += `<g id="pl-dots"></g>`;
-  P.node.forEach((n) => {
-    h += `<g class="sd-node k-${n.kind} ${inv.has(n.id) ? "" : "pl-idle"}" data-pn="${n.id}" tabindex="0" role="button" aria-label="${esc5(n.label)}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>` + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${plBadgeY(n)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : "") + `</g>`;
-  });
-  h += `</svg>`;
-  $5("#pl-canvas").innerHTML = `<div class="sd-stage">${h}</div><p class="sd-hint">Click a part to add or remove servers.</p>`;
+  $5("#pl-canvas").innerHTML = plDiagram("Click a part to add or remove servers.");
   sdFit($5("#pl-canvas"));
+  const inv = new Set(plInvolved());
   $5("#pl-canvas").querySelectorAll("[data-pn]").forEach((g) => {
     const f = () => {
       if (!inv.has(g.dataset.pn) || plSet(g.dataset.pn).fixed) return;
@@ -1345,24 +1334,39 @@ function plDrawDiagram() {
   });
   plDots();
 }
-function plDots() {
-  if (pl.anim) cancelAnimationFrame(pl.anim);
+function plDiagram(hint) {
+  sdUseScale(sdProb());
+  const P = sdProb(), N = plNodes(), inv = new Set(plInvolved());
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="Live architecture of ${esc5(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  P.edge.forEach(([a, b]) => {
+    const w = sdWire(N[a], N[b]), on = inv.has(a) && inv.has(b);
+    h += `<path class="sd-pipe ${on ? "used" : ""}" d="${w.d}"/><path class="sd-edge ${on ? "used" : ""}" d="${w.d}"/>`;
+  });
+  h += `<g id="pl-dots"></g>`;
+  P.node.forEach((n) => {
+    h += `<g class="sd-node k-${n.kind} ${inv.has(n.id) ? "" : "pl-idle"}" data-pn="${n.id}" tabindex="0" role="button" aria-label="${esc5(n.label)}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>` + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${plBadgeY(n)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : "") + `</g>`;
+  });
+  h += `</svg>`;
+  return `<div class="sd-stage">${h}</div><p class="sd-hint">${esc5(hint)}</p>`;
+}
+function plDots(st = pl) {
+  if (st.anim) cancelAnimationFrame(st.anim);
   const N = plNodes(), g = $5("#pl-dots");
   if (!g) return;
   const t0 = performance.now();
   const frame = (t) => {
-    if (!pl.on || !$5("#pl-dots")) return;
-    const m = pl.last;
+    if (!st.on || !g.isConnected) return;
+    const m = st.last;
     if (!m) {
-      pl.anim = requestAnimationFrame(frame);
+      st.anim = requestAnimationFrame(frame);
       return;
     }
     let h = "";
     m.flows.forEach(({ f, hops }, fi) => {
-      const per = Math.max(1, Math.min(6, Math.round(Math.log10(Math.max(10, pl.rps * f.share))) - 1));
+      const per = Math.max(1, Math.min(6, Math.round(Math.log10(Math.max(10, st.rps * f.share))) - 1));
       for (let i = 0; i < hops.length - 1; i++) {
         const src = hops[i][0] === f.cache && i && !f.through ? hops[i - 1][0] : hops[i][0];
-        const a = N[src], b = N[hops[i + 1][0]], load = pl.rps * f.share * hops[i + 1][1];
+        const a = N[src], b = N[hops[i + 1][0]], load = st.rps * f.share * hops[i + 1][1];
         if (load < 1) continue;
         const w = sdWire(a, b), bad = (m.drop[hops[i + 1][0]] || 0) > 0.02, speed = 900 + 200 * i;
         const nd = Math.max(1, Math.round(per * Math.min(1, hops[i + 1][1] * 1.5)));
@@ -1373,9 +1377,9 @@ function plDots() {
       }
     });
     g.innerHTML = h;
-    pl.anim = requestAnimationFrame(frame);
+    st.anim = requestAnimationFrame(frame);
   };
-  pl.anim = requestAnimationFrame(frame);
+  st.anim = requestAnimationFrame(frame);
 }
 function plTick(now) {
   const m = plModel();
@@ -1392,19 +1396,22 @@ function plTick(now) {
     cb.setAttribute("aria-pressed", pl.cache);
     cb.classList.toggle("off", !pl.cache);
   }
+  plBoxes(m);
+  plBox(m);
+  plCharts(m);
+  plGoals(m);
+  plNarrate(m);
+}
+function plBoxes(m, st = pl) {
   plInvolved().forEach((id) => {
     const g = document.querySelector(`[data-pn="${id}"]`), u = m.util[id], b = $5("#pl-b-" + id);
     if (!g) return;
     const lvl = !isFinite(u) ? "dead" : u > 1 ? "over" : u > 0.75 ? "warm" : u > 0 ? "ok" : "idle";
     g.classList.remove("pl-ok", "pl-warm", "pl-over", "pl-dead", "pl-sel");
     g.classList.add("pl-" + lvl);
-    if (pl.sel === id) g.classList.add("pl-sel");
-    if (b) b.textContent = !isFinite(u) ? "all servers down" : `${pl.n[id]} × · ${u === void 0 ? "idle" : Math.round(u * 100) + "% busy"}`;
+    if (st.sel === id) g.classList.add("pl-sel");
+    if (b) b.textContent = !isFinite(u) ? "all servers down" : `${st.n[id]} × · ${u === void 0 ? "idle" : Math.round(u * 100) + "% busy"}`;
   });
-  plBox(m);
-  plCharts(m);
-  plGoals(m);
-  plNarrate(m);
 }
 function plBox(m) {
   const box = $5("#pl-box");
@@ -1427,10 +1434,12 @@ function plBox(m) {
     plTick(true);
   };
 }
+function plVictim(m, st = pl) {
+  const ids = plInvolved().filter((id) => !plSet(id).fixed && st.n[id] > 0 && (m.load[id] || 0) > 0).sort((a, b) => (m.util[b] || 0) - (m.util[a] || 0));
+  return ids.find((i) => plNodes()[i].kind === "service") || ids[0];
+}
 function plChaos() {
-  const m = pl.last || plModel();
-  const ids = plInvolved().filter((id2) => !plSet(id2).fixed && pl.n[id2] > 0 && (m.load[id2] || 0) > 0).sort((a, b) => (m.util[b] || 0) - (m.util[a] || 0));
-  const id = ids.find((i) => plNodes()[i].kind === "service") || ids[0];
+  const id = plVictim(pl.last || plModel());
   if (!id) return;
   pl.n[id]--;
   pl.killed = true;
@@ -1622,7 +1631,14 @@ var OP_LABS = /* @__PURE__ */ new Set([
   "gpu-autoscaling",
   "gpu-memory",
   "kv-paging",
-  "quantization"
+  "quantization",
+  /* live traffic chapters (15z-live-*.js) */
+  "cdn",
+  "scaling",
+  "microservices",
+  "ai-request-path",
+  "model-parallelism",
+  "url-shortener"
 ]);
 var op = { id: null, L: null, S: null, beat: 0, timer: 0, R: null, hist: [], held: 0, quiz: {}, layoutKey: "" };
 function opSave(patch) {
@@ -4467,9 +4483,12 @@ export {
   plRender,
   plBadgeY,
   plDrawDiagram,
+  plDiagram,
   plDots,
   plTick,
+  plBoxes,
   plBox,
+  plVictim,
   plChaos,
   plSpark,
   plCharts,
