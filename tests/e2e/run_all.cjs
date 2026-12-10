@@ -9,12 +9,14 @@
 //                                                   violation fails the run (Phase 2 B4, see lib/site.cjs)
 //
 // Suites are found by file name, so a new check_*.cjs runs in CI without editing package.json.
-// expected-failures.json lists suites that are written to fail until a named audit finding is fixed. Such a
-// suite must fail (it is reported as "expected failure"); if it starts passing, the run fails until its entry is
-// removed, so a fix cannot hide behind an old marker. timings.json holds measured seconds per suite for balancing.
+// expected-failures.json lists suites that are written to fail until a named audit finding is fixed, with the exact
+// failing cases (see lib/cases.cjs). Such a suite must fail on exactly those cases: a new failing case, a listed case
+// that now passes, or a crash (no case list) fails the run, so neither a new problem nor a fix can hide behind an old
+// marker. timings.json holds measured seconds per suite for balancing.
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { parse } = require('./lib/cases.cjs');
 
 const DIR = __dirname;
 const LIMIT_MS = 30 * 60 * 1000;   // one suite may run at most this long
@@ -66,7 +68,7 @@ function run(file) {
     child.on('close', code => {
       clearTimeout(timer);
       const last = out.trim().split('\n').filter(Boolean).pop() || '';
-      resolve({ file, code: code == null ? 1 : code, secs: Math.round((Date.now() - t0) / 1000), last });
+      resolve({ file, code: code == null ? 1 : code, secs: Math.round((Date.now() - t0) / 1000), last, out });
     });
   });
 }
@@ -78,7 +80,7 @@ async function main() {
   const at = args.shard ? shardOf(all, timings, args.shard[1]) : null;
   let pick = all.filter(f => !args.only.length || args.only.some(w => f.includes(w)));
   if (at) pick = pick.filter(f => at[f] === args.shard[0]);
-  if (args.list) { pick.forEach(f => console.log(`${f}${at ? '  shard ' + at[f] : ''}${expected[f] ? '  expected to fail: ' + expected[f] : ''}`)); return 0; }
+  if (args.list) { pick.forEach(f => console.log(`${f}${at ? '  shard ' + at[f] : ''}${expected[f] ? '  expected to fail: ' + expected[f].finding : ''}`)); return 0; }
   if (!pick.length) { console.error('no suite matches'); return 1; }
   if (args.csp) {
     process.env.LR_CSP = '1';
@@ -88,18 +90,20 @@ async function main() {
 
   const results = [];
   for (const f of pick) {
-    console.log(`\n=== ${f}${expected[f] ? ` (expected to fail until ${expected[f]} is fixed)` : ''}`);
+    console.log(`\n=== ${f}${expected[f] ? ` (expected to fail on ${expected[f].cases.length} cases until ${expected[f].finding} is fixed)` : ''}`);
     const r = await run(f);
-    r.status = expected[f] ? (r.code ? 'expected failure' : 'UNEXPECTED PASS') : (r.code ? 'FAILED' : 'passed');
+    r.status = expected[f] ? judge(r, expected[f]) : (r.code ? 'FAILED' : 'passed');
+    delete r.out;
     results.push(r);
   }
 
   const w = Math.max(...results.map(r => r.file.length));
   const lines = results.map(r => `${r.file.padEnd(w)}  ${r.status.padEnd(16)} ${String(r.secs).padStart(4)} s  ${r.last.slice(0, 140)}`);
   console.log('\n=== summary\n' + lines.join('\n'));
-  const bad = results.filter(r => r.status === 'FAILED' || r.status === 'UNEXPECTED PASS');
+  const bad = results.filter(r => r.status !== 'passed' && r.status !== 'expected failure');
   results.filter(r => r.status === 'UNEXPECTED PASS').forEach(r =>
-    console.log(`${r.file} now passes: remove it from tests/e2e/expected-failures.json (${expected[r.file]}).`));
+    console.log(`${r.file} now passes: remove it from tests/e2e/expected-failures.json (${expected[r.file].finding}).`));
+  results.filter(r => r.notes).forEach(r => console.log(`${r.file}:\n  ${r.notes.join('\n  ')}`));
   console.log(`${results.length - bad.length} of ${results.length} suites as expected${bad.length ? `; ${bad.length} not: ${bad.map(r => r.file).join(', ')}` : ''}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
     const md = ['| suite | result | seconds | last line |', '|---|---|---|---|',
@@ -110,18 +114,34 @@ async function main() {
   if (args.csp) {
     const log = fs.existsSync(process.env.LR_CSP_LOG) ? fs.readFileSync(process.env.LR_CSP_LOG, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
     // check_xss plants scripts in learner data on purpose; a report there is the policy doing its job
-    const planted = log.filter(v => PLANTS.includes(v.suite)), real = log.filter(v => !PLANTS.includes(v.suite));
+    const planted = log.filter(v => PLANTS.includes(v.suite));
+    const tooling = log.filter(v => !PLANTS.includes(v.suite) && (TOOLING[v.suite] || []).some(re => re.test(v.text)));
+    const real = log.filter(v => !PLANTS.includes(v.suite) && !tooling.includes(v));
     const distinct = new Map();
     for (const v of real) { const k = `${v.suite}  ${v.text.replace(/:\d+ /, ' ')}`; distinct.set(k, (distinct.get(k) || 0) + 1); }
-    console.log(`\n=== content policy (report-only): ${real.length} violations (${distinct.size} distinct) in ${results.length} suites; ${planted.length} from planted scripts in ${PLANTS.join(', ')}`);
+    console.log(`\n=== content policy (report-only): ${real.length} violations (${distinct.size} distinct) in ${results.length} suites; ${planted.length} from planted scripts in ${PLANTS.join(', ')}; ${tooling.length} from test tools (${Object.keys(TOOLING).join(', ')})`);
     for (const [k, n] of distinct) console.log(`  ${n}x ${k}`);
     cspBad = real.length;
   }
   return bad.length || cspBad ? 1 : 0;
 }
 const PLANTS = ['check_xss.cjs'];
+// axe-core is test tooling, not the site: the suite injects it as an inline script, and axe fetches the font stylesheet
+// to read its rules. The same pages load under the policy in the other suites, where these would still count.
+const TOOLING = { 'check_axe.cjs': [/^report script-src-elem inline\b/, /^report connect-src https:\/\/fonts\.googleapis\.com\//] };
+
+// An expected-failure suite passes the run only when it fails on exactly its listed cases.
+function judge(r, E) {
+  const got = parse(r.out);
+  if (!r.code) return got.failing.length ? 'FAILED' : 'UNEXPECTED PASS';
+  if (got.checked == null) { r.notes = ['ended without its case list: it crashed or stopped before checking (see the log above)']; return 'FAILED'; }
+  const extra = got.failing.filter(k => !E.cases.includes(k)), fixed = E.cases.filter(k => !got.failing.includes(k));
+  r.notes = [...extra.map(k => `new failing case: ${k}`), ...fixed.map(k => `now passes, remove from expected-failures.json: ${k}`)];
+  if (!r.notes.length) delete r.notes;
+  return extra.length ? 'FAILED' : fixed.length ? 'CASES NOW PASS' : 'expected failure';
+}
 
 if (require.main === module) {
   main().then(c => process.exit(c), e => { console.error(e.message); process.exit(2); });
 }
-module.exports = { parseArgs, shardOf, suites };
+module.exports = { parseArgs, shardOf, suites, judge };

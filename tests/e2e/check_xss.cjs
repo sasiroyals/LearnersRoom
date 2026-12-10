@@ -9,7 +9,7 @@
 // A probe fails if any payload runs (it counts into window.__xss) or leaves a live element (img[src=x], <svg> with
 // an onload) in the page. Page errors caused by tampered values are listed, not failed: they are robustness notes.
 const { chromium } = require('playwright');
-const { serve, context } = require('./lib/site.cjs');
+const { serve, context, loadAll } = require('./lib/site.cjs');
 
 const P = `"'><img src=x onerror="window.__xss=(window.__xss||0)+1"><svg onload="window.__xss=(window.__xss||0)+1">`;
 const ROUTES = ['#/', '#/learn/py', '#/learn/py/py-print', '#/practice/py', '#/dsa', '#/dsa/learn/binary-search', '#/dsa/150', '#/dsa/150/best-trade',
@@ -46,6 +46,7 @@ const HOSTILE_IDS = ['#/learn/py/', '#/practice/py/', '#/dsa/learn/', '#/dsa/150
 
   // ---- 1. real keys from every module, then every string in them replaced
   await page.goto(B + '/'); await page.waitForTimeout(300);
+  await loadAll(page);
   await page.evaluate(() => { LR_COURSE.map('py'); LR_COURSE.open('py-print'); });
   await page.evaluate(() => LR_COURSE.go(LR_COURSE.trace().length)); await page.waitForTimeout(200);
   for (const [h, sc] of [['#/dsa/learn/binary-search', '#dsa'], ['#/sql/learn/select', '#sql'], ['#/nosql/quorum', '#nosql'], ['#/learnml/bayes', '#learnml'], ['#/llms/bpe', '#llms']]) await toEnd(h, sc);

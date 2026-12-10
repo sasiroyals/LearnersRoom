@@ -7,6 +7,7 @@
 // SWEEP=full walks every lesson; otherwise one lesson in SWEEP_EVERY (default 8) per module, always including the
 // first. SWEEP_ONLY=dsa,course limits the modules. SWEEP_OUT=file.json saves the per-step results.
 const fs = require('fs');
+const { loadAll } = require('./site.cjs');
 
 const KIT = (name, scope, list, route) => ({ name, scope, list, route, kind: 'kit' });
 const MODULES = [
@@ -176,6 +177,7 @@ const full = b => !!(b && b.full);
 async function sweepModule(page, base, M, opts = {}) {
   await page.goto(base + '/');
   await page.waitForTimeout(400);
+  await loadAll(page);   // the split build loads tracks on first use; the walk below calls their code directly
   const every = opts.full ? 1 : opts.every || 8;
   let lessons;
   if (M.kind === 'course') {

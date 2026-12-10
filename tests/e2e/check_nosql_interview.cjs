@@ -22,6 +22,7 @@ const server = http.createServer((req, res) => {
 let fails = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
 
+const { loadAll } = require('./lib/site.cjs');
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const B = `http://127.0.0.1:${server.address().port}`;
@@ -58,6 +59,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   await page.fill(`[data-nqians="${id}"]`, 'EX sets a TTL; plain SET clears it.');
   await page.click(`[data-nqishow="${id}"]`); await page.waitForSelector(`#nqi-${id} .sqi-a`);
   await page.click(`[data-nqitick="${id}"][value="0"]`); await page.click(`[data-nqirate="${id}"][data-r="part"]`);
+  await loadAll(page);   // the split build loads each track on first use; the checks below call several tracks' code
   const st = await page.evaluate(i => ({ r: window.LR_IQ.rate(i), a: window.LR_IQ.answer(i) }), id);
   ok(st.r && st.r.r === 'part' && (st.a.ticks || []).join() === '0' && /plain SET/.test(st.a.t || ''), 'answer, ticks and rating are kept');
   const q = Q.find(x => x.id === id);

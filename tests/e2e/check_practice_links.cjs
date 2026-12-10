@@ -8,7 +8,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { ROOT, serve, context } = require('./lib/site.cjs');
+const { ROOT, serve, context, loadAll } = require('./lib/site.cjs');
 
 const probs = [];
 for (const f of fs.readdirSync(path.join(ROOT, 'content', 'problems')).filter(f => f.endsWith('.toml')).sort()) {
@@ -24,6 +24,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'content', 'problems')).filter(f 
   const page = await (await context(browser, { viewport: { width: 1440, height: 900 } })).newPage();
   const errs = []; page.on('pageerror', e => errs.push(String(e)));
   await page.goto(base + '/#/practice/py');
+  await loadAll(page);   // the walk below opens every track's code directly
   await page.waitForFunction(() => window.LR_WS && window.LR_COURSE && window.LR_DSA);
 
   // 1. problem -> lesson

@@ -5,6 +5,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const { serve, context } = require('./lib/site.cjs');
+const { report } = require('./lib/cases.cjs');
 
 const AXE = require.resolve('axe-core/axe.min.js');
 const SCREENS = {
@@ -32,7 +33,8 @@ const CONDITIONS = [
   const site = await serve();
   const browser = await chromium.launch();
   const only = process.env.AXE_ONLY ? process.env.AXE_ONLY.split(',') : null;
-  const all = {}, bad = [];
+  const all = {}, bad = [], cases = [];
+  let checked = 0;
   for (const C of CONDITIONS) {
     const ctx = await context(browser, C.opts);
     await ctx.addInitScript(t => { try { localStorage.setItem('lr.theme', t); } catch (e) {} }, C.theme);
@@ -56,9 +58,15 @@ const CONDITIONS = [
     console.log(`\n${C.name}: ${screens.length} of ${Object.keys(res).length} screens have critical or serious violations`);
     Object.entries(rules).sort((a, b) => b[1] - a[1]).forEach(([r, n]) => console.log(`  ${r}: ${n} nodes`));
     if (screens.length) bad.push(`${C.name}: critical or serious violations on ${screens.join(', ')}`);
+    // one case per condition, screen and rule (the key leaves out node counts, which move with content)
+    for (const [name, v] of Object.entries(res)) {
+      checked++;
+      for (const x of v) if (x.impact === 'critical' || x.impact === 'serious') cases.push({ key: `${C.name} | ${name} | ${x.id}` });
+    }
   }
   if (process.env.AXE_OUT) fs.writeFileSync(process.env.AXE_OUT, JSON.stringify(all, null, 1));
   await browser.close(); site.close();
+  report(cases, checked);
   if (bad.length) { console.log(bad.join('\n')); console.log(`axe: ${bad.length} conditions with problems`); process.exit(1); }
   console.log('axe: no critical or serious violations on the key screens in desktop light, desktop dark and phone light');
 })().catch(e => { console.error(e); process.exit(1); });

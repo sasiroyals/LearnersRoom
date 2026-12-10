@@ -12,7 +12,7 @@
 //   migration   an old password profile (SHA-256 hash) loses the hash, keeps its id and work, and opens without one;
 //   wording     no password field, no "continue anywhere", and the page says a profile is not a secure account.
 const chromium = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=firefox or webkit: the same checks in that engine
-const { serve, context } = require('./lib/site.cjs');
+const { serve, context, loadAll } = require('./lib/site.cjs');
 
 // keys that belong to the browser itself (LR_KEYS.device in src/js/00b-learner.js), not to a learner
 const DEVICE = /^lr\.(users|session|acct|switch|theme|cloud|flash|moved|ai|bak|schema)(\.|$)/;
@@ -76,7 +76,8 @@ const TONY_A = 'zebra mnemonic 4417 what is a hash table', TONY_B = 'okapi 9031 
   if (!/Profile on this browser, no password/.test(await page.textContent('#acct-menu'))) bad.push('the account menu does not say this is a profile on this browser');
   await page.keyboard.press('Escape');
   const before = await storage();
-  await page.evaluate(() => { LR_COURSE.map('py'); LR_COURSE.open('py-print'); });
+  await loadAll(page);   // the split build loads each track on first use; the checks below call several tracks' code
+    await page.evaluate(() => { LR_COURSE.map('py'); LR_COURSE.open('py-print'); });
   await page.evaluate(() => LR_COURSE.go(LR_COURSE.trace().length)); await page.waitForTimeout(200);
   await toEnd('#/dsa/learn/binary-search', '#dsa');
   await toEnd('#/sql/learn/select', '#sql');

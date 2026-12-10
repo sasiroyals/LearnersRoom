@@ -159,6 +159,8 @@ const path = require('path');
     if (await page.$('#sd-back')) await page.click('#sd-back');
     await page.click(`[data-cat="${cat}"]`);
     await page.click(`.pset-row[data-sd="${id}"]`);
+    /* the split build fetches a lesson's bundle on first open: wait until the board is drawn */
+    await page.waitForFunction(() => !document.body.classList.contains('lr-fetching') && document.querySelector('#sd-back'), null, { timeout: 20000 });
     if (await page.$('[data-mode="op"][aria-selected="true"]')) {
       /* the "Operate it" lab opens first: it must render its rig, controls and guide, then the test walks the steps */
       if (!(await page.$('#op #op-rig svg')) || !(await page.$('#op-ctl input, #op-ctl button')) || !(await page.$('#op-beat'))) bad.push(`${id}: operate lab did not render`);

@@ -31,7 +31,7 @@ def test_ci_shards_cover_every_suite_exactly_once():
     m = re.search(r"shard: \[([\d, ]+)\]", CHECKS)
     assert m, "the browser job runs as a matrix of shards"
     n = len(m.group(1).split(","))
-    assert f"run_all.cjs --shard ${{{{ matrix.shard }}}}/{n}" in CHECKS
+    assert f"run_all.cjs --csp --shard ${{{{ matrix.shard }}}}/{n}" in CHECKS   # every suite under the report-only policy (B4)
     assert "fail-fast: false" in CHECKS
     seen = [f for i in range(1, n + 1) for f in listed("--shard", f"{i}/{n}")]
     assert sorted(seen) == sorted(p.name for p in E2E.glob("check_*.cjs"))
@@ -39,9 +39,29 @@ def test_ci_shards_cover_every_suite_exactly_once():
 
 def test_expected_failures_name_real_suites_and_findings():
     exp = json.loads((E2E / "expected-failures.json").read_text())
-    for suite, finding in exp.items():
+    for suite, e in exp.items():
         assert (E2E / suite).exists(), suite
-        assert re.fullmatch(r"LR2?-[A-Z0-9]+-\d{3}( \+ LR2?-[A-Z0-9]+-\d{3})*", finding), finding
+        assert set(e) == {"finding", "cases"}, suite
+        assert re.fullmatch(r"LR2?-[A-Z0-9]+-\d{3}( \+ LR2?-[A-Z0-9]+-\d{3})*", e["finding"]), e["finding"]
+        # failures are tracked case by case (lib/cases.cjs), never as a whole suite
+        assert e["cases"] and e["cases"] == sorted(set(e["cases"])), suite
+        assert "report(" in (E2E / suite).read_text(), f"{suite} must print its failing cases"
+
+
+def test_run_all_judges_expected_failures_by_case():
+    js = r'''
+      const { judge } = require('./tests/e2e/run_all.cjs');
+      const E = { finding: 'X', cases: ['a', 'b'] };
+      const out = (fail, n = 5) => fail.map(k => 'CASE-FAIL ' + k).join('\n') + (n == null ? '' : '\nCASES-CHECKED ' + n);
+      console.log(JSON.stringify([
+        judge({ code: 1, out: out(['a', 'b']) }, E),
+        judge({ code: 1, out: out(['a', 'b', 'c']) }, E),
+        judge({ code: 1, out: out(['a']) }, E),
+        judge({ code: 1, out: 'TypeError: boom' }, E),
+        judge({ code: 0, out: out([]) }, E),
+      ]));'''
+    got = json.loads(subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+    assert got == ["expected failure", "FAILED", "CASES NOW PASS", "FAILED", "UNEXPECTED PASS"]
 
 
 def test_deploy_waits_for_checks_on_main():
@@ -69,4 +89,35 @@ def test_browser_job_has_the_runner_files_that_suites_tamper_with():
     assert "npm pack skulpt@1.2.0 pyodide@0.29.5" in job
     for name in ("SKULPT_DIR", "PYODIDE_DIR"):
         assert re.search(rf"echo \"{name}=[^\"]+\" >> \$GITHUB_ENV", job), f"{name} is not set for the browser suites"
-    assert job.index("GITHUB_ENV") < job.index("run_all.cjs --shard")
+    assert job.index("GITHUB_ENV") < job.index("run_all.cjs --csp --shard")
+
+
+def test_lighthouse_budgets_are_the_briefs_and_misses_are_tracked_exactly():
+    """Phase 2 B9: tools/lighthouse_budget.cjs checks the brief's budgets; a miss must be listed, a fixed miss unlisted."""
+    js = r'''
+      const L = require('./tools/lighthouse_budget.cjs');
+      const m = (score, lcp, tbt, cls, bytes) => ({ median: { score, lcp, tbt, cls, bytes } });
+      const ok = { mobile: { home: m(90, 2000, 100, 0, 200 * 1024), lesson: m(80, 2000, 100, 0, 500 * 1024), i150: m(80, 2000, 100, 0, 500 * 1024) },
+                   desktop: { home: m(95, 900, 10, 0, 200 * 1024), lesson: m(95, 900, 10, 0, 500 * 1024), i150: m(95, 900, 10, 0, 500 * 1024) } };
+      const bad = JSON.parse(JSON.stringify(ok)); bad.mobile.home.median.score = 79; bad.mobile.lesson.median.lcp = 2600; bad.desktop.home.median.bytes = 351 * 1024;
+      const keys = l => l.filter(c => !c.pass).map(c => c.key);
+      console.log(JSON.stringify({ all: L.cases(ok).length, passOk: keys(L.cases(ok)), bad: keys(L.cases(bad)),
+        judgeNew: L.judge(L.cases(bad), { misses: {} }), judgeKnown: L.judge(L.cases(bad), { misses: { 'mobile | home | score': 'x', 'mobile | lesson | lcp': 'x', 'desktop | home | bytes': 'x' } }),
+        judgeFixed: L.judge(L.cases(ok), { misses: { 'mobile | home | score': 'x' } }), median: [L.median([3, 1, 2]), L.median([4, 1, 2, 3])] }));'''
+    got = json.loads(subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+    assert got["all"] == 6 + 3 * 2 * 3 + 2   # score on 3 pages per preset, LCP/TBT/CLS on 3 pages x 2 presets, Home bytes on 2
+    assert got["passOk"] == []
+    assert sorted(got["bad"]) == ["desktop | home | bytes", "mobile | home | score", "mobile | lesson | lcp"]
+    assert len(got["judgeNew"]["unexpected"]) == 3 and got["judgeKnown"]["unexpected"] == [] and got["judgeKnown"]["fixed"] == []
+    assert got["judgeFixed"]["fixed"] == ["mobile | home | score"]
+    assert got["median"] == [2, 2.5]
+    src = (ROOT / "tools" / "lighthouse_budget.cjs").read_text()
+    for budget in ("['score', 'mobile', ['home'], 80]", "['score', 'mobile', ['lesson', 'i150'], 70]", "['score', 'desktop', ['home', 'lesson', 'i150'], 90]",
+                   "['lcp', 'both', 'all', 2500]", "['tbt', 'both', 'all', 200]", "['cls', 'both', 'all', 0.1]", "['bytes', 'both', ['home'], 350 * KB]"):
+        assert budget in src, budget
+    known = json.loads((ROOT / "tools" / "lighthouse-known-misses.json").read_text())
+    assert set(known) == {"note", "misses"}
+    for key, why in known["misses"].items():
+        assert re.fullmatch(r"(mobile|desktop) \| (home|lesson|i150) \| (score|lcp|tbt|cls|bytes)", key), key
+        assert re.search(r"LR2?-[A-Z0-9]+-\d{3}", why), why
+    assert "lighthouse_budget.cjs" in CHECKS and "lighthouse" in json.loads((ROOT / "package.json").read_text())["devDependencies"]

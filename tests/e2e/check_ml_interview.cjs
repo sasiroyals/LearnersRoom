@@ -22,6 +22,7 @@ async function site(browser, opts) {
   return { page, errors };
 }
 
+const { loadAll } = require('./lib/site.cjs');
 (async () => {
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const { page, errors } = await site(browser, { viewport: { width: 1440, height: 900 } });
@@ -79,6 +80,7 @@ async function site(browser, opts) {
   ok(iq.includes('Machine Learning'), 'the Interview section has an ML topic');
   ok(/1 of \d+ practised/.test(iq), 'the ML topic shows the progress saved on the ML page');
   // 5
+  await loadAll(page);   // the split build loads each track on first use; the checks below call several tracks' code
   const tk = await page.evaluate(() => { const K = LR_TONY_KB, docs = K.ready().docs, top = q => { const r = K.search(q, { k: 1 })[0]; return r ? (r.doc || r).ref : ''; };
     return { lessons: docs.filter(d => /^track\/ml-course:[a-z0-9-]+:idea$/.test(d.ref) && !/:(ch|code):/.test(d.ref)).length, ex: docs.filter(d => /^track\/ml-course:(ch|code):/.test(d.ref)).length,
       iq: docs.filter(d => d.kind === 'iq' && d.id.startsWith('mli-')).length,
