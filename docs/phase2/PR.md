@@ -55,6 +55,9 @@ closely related fix, oldest first:
 | 968aa81 | LR-PERF-001 | SQL lesson drawn once with its stage; the stage keeps its tallest step's height. | `check_sql_runs` phone layout shift 0.304 before, 0.004 after |
 | 39b6c71 | LR-SEC-003 | The SQL stage's step view recorded as a reviewed HTML write. | `check_html_sinks.cjs` |
 | 17571f7 | LR2-A11Y-001 | The step slider has values from the start (axe flapped on lessons still loading); SQL memory suite traces its steps on CI. | `check_sql_runs` slider check fails before; `check_axe` |
+| a521ee9 | Docs | This text: today's commits and numbers. | |
+| 18ee70a | B9 | Two Lighthouse misses CI now meets are removed, so they are enforced; CI's numbers next to the local ones. | `lighthouse` job |
+| 12b18db | LR2-FUNC-006 | `check_sql_memory` counts WebAssembly memories through weak references: the heap walk it used crashed GitHub's runner. | with the one-engine fix switched off it reports 2 engines (382 MB) and fails |
 
 ## Budgets (B12)
 
@@ -104,9 +107,9 @@ and after. Phone = Lighthouse's slow 4G with a 4x slower CPU. Full tables, range
 - ES modules (B3): not converted. Navigation events and the no-wrapping check are done. The owner chose one full
   conversion as its own next phase (`docs/phase2/module-lifecycle.md`).
 - `'unsafe-eval'` stays in the content policy for Skulpt until Skulpt runs in a worker (proposal, about 2 days).
-- `check_sql_memory` has never passed on GitHub's runner (it stopped after 30 minutes on PR 122; the tab crashes while
-  measuring on this PR) and passes locally (20 switches, one engine, no crash). The suite now prints each measuring step
-  on CI to find where it stops; no assertion changed.
+- `mobile | i150 | tbt` sits on the 200 ms line on CI (169 / 251 / 280 ms in three runs): the Lighthouse job can fail on
+  a run where it is met, because a listed miss that is met must be removed. The fix is the next speed step (split DSA
+  by chapter).
 - Lab numbers only: no real phone, no field data (monitoring is off).
 - Interview own-words recall (103 of 150) and Tony's held-out top-1 (27 of 48) are unchanged from the closeout.
 
