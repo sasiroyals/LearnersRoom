@@ -51,6 +51,19 @@ function snap(o) {
   if (o.kind === 'course') { bar = document.querySelector('#co-ctl, #course .lr-steps'); stage = document.querySelector('#course'); say = document.querySelector('#co-cap'); }
   else if (o.kind === 'sd') { bar = document.querySelector('#sd-ctl'); stage = document.querySelector('#sd-canvas') && document.querySelector('#sd-canvas').closest('.sd-watch, .sd-watchbody, #sd') || document.querySelector('#sd'); say = document.querySelector('#sd-cap'); }
   else { bar = [...root.querySelectorAll('.lr-steps')].find(e => e.offsetParent); stage = bar && bar.parentElement; say = stage && stage.querySelector('.ds-say'); }
+  /* System Design: what a part says (a step's talk) shows in a speech bubble on the board, or, when no spot near the part
+     leaves the other names clear, in the caption. Which of the two depends on the text's measured size, which differs
+     between machines (CI failed on one lesson where the golden copy had the bubble), so the words are recorded once as
+     `talk` from wherever they are visible, and both places are left out of the caption and stage text. A step whose
+     talk is visible in neither place records none and differs from the golden copy. */
+  let talk, hid = [];
+  if (o.kind === 'sd') {
+    const bub = document.querySelector('#sd-bubble'), line = say && say.querySelector('.sd-talk');
+    const words = e => { const w = e.querySelector('b'); return norm((w ? w.textContent.replace(/:\s*$/, '') : '') + ': ' + [...e.childNodes].filter(n => n !== w).map(n => n.textContent).join(' ')); };
+    talk = bub && !bub.hidden && bub.getClientRects().length ? words(bub) : line && !line.classList.contains('sr-only') && line.getClientRects().length ? words(line) : '';
+    hid = [bub, line].filter(Boolean).map(e => [e, e.style.cssText]);
+    hid.forEach(([e]) => e.style.setProperty('display', 'none', 'important'));
+  }
   const b = bar && (bar.classList.contains('lr-steps') ? bar : bar.querySelector('.lr-steps')) || bar;
   const btn = s => { const x = b && b.querySelector(`[data-s="${s}"]`); return x ? (x.disabled ? 0 : 1) : null; };
   const out = {
@@ -62,8 +75,8 @@ function snap(o) {
   };
   if (stage) {
     const clone = stage.cloneNode(true);
-    clone.querySelectorAll('.lr-steps, svg, script, style, .lr-retry').forEach(e => e.remove());
-    out.text = norm(stage.innerText === undefined ? clone.textContent : (() => { const t = []; const w = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && (n.parentElement.closest('.lr-steps, svg, script, style') ? NodeFilter.FILTER_REJECT : (n.parentElement.offsetParent || n.parentElement.closest('pre, code') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT)) }); while (w.nextNode()) t.push(w.currentNode.nodeValue); return t.join(' '); })());
+    clone.querySelectorAll('.lr-steps, svg, script, style, .lr-retry, #sd-bubble, .sd-talk').forEach(e => e.remove());
+    out.text = norm(stage.innerText === undefined ? clone.textContent : (() => { const t = []; const w = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && (n.parentElement.closest('.lr-steps, svg, script, style, #sd-bubble, .sd-talk') ? NodeFilter.FILTER_REJECT : (n.parentElement.offsetParent || n.parentElement.closest('pre, code') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT)) }); while (w.nextNode()) t.push(w.currentNode.nodeValue); return t.join(' '); })());
     out.svg = [...stage.querySelectorAll('svg text')].map(t => norm(t.textContent)).filter(Boolean).join(' | ');
     const st = [];
     for (const e of stage.querySelectorAll('[class]')) {
@@ -78,6 +91,8 @@ function snap(o) {
   }
   const ask = (say && say.querySelector('.sd-ask')) || (stage && stage.querySelector('.sd-ask, .ds-ask'));
   if (ask) out.ask = norm(ask.innerText);
+  if (talk !== undefined && !o.gate) out.talk = talk;   /* while a guess-first question holds the step, the caption is the question; the shown step's talk is in its own record */
+  hid.forEach(([e, css]) => { e.style.cssText = css; });
   return out;
 }
 
@@ -172,7 +187,7 @@ async function runSD(page, base, which) {
       for (let k = 1; k <= sims[j]; k++) {
         const held = await page.evaluate(k => { window.LR_SD.go(k); return window.LR_SD.state().k !== k; }, k);
         if (held) {
-          rec.push({ j, k, gate: await page.evaluate(snap, { kind: 'sd', scope: '#sd' }) });
+          rec.push({ j, k, gate: await page.evaluate(snap, { kind: 'sd', scope: '#sd', gate: true }) });
           await page.evaluate(k => { const a = document.querySelector('#sd-cap [data-a]'); if (a) a.click(); window.LR_SD.go(k); }, k);
           await page.waitForTimeout(40);
         }

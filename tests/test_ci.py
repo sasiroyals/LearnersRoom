@@ -103,13 +103,16 @@ def test_lighthouse_budgets_are_the_briefs_and_misses_are_tracked_exactly():
       const keys = l => l.filter(c => !c.pass).map(c => c.key);
       console.log(JSON.stringify({ all: L.cases(ok).length, passOk: keys(L.cases(ok)), bad: keys(L.cases(bad)),
         judgeNew: L.judge(L.cases(bad), { misses: {} }), judgeKnown: L.judge(L.cases(bad), { misses: { 'mobile | home | score': 'x', 'mobile | lesson | lcp': 'x', 'desktop | home | bytes': 'x' } }),
-        judgeFixed: L.judge(L.cases(ok), { misses: { 'mobile | home | score': 'x' } }), median: [L.median([3, 1, 2]), L.median([4, 1, 2, 3])] }));'''
+        judgeFixed: L.judge(L.cases(ok), { misses: { 'desktop | home | bytes': 'x' } }), median: [L.median([3, 1, 2]), L.median([4, 1, 2, 3])],
+        reportOnly: [...L.REPORT_ONLY] }));'''
     got = json.loads(subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
     assert got["all"] == 6 + 3 * 2 * 3 + 2   # score on 3 pages per preset, LCP/TBT/CLS on 3 pages x 2 presets, Home bytes on 2
     assert got["passOk"] == []
     assert sorted(got["bad"]) == ["desktop | home | bytes", "mobile | home | score", "mobile | lesson | lcp"]
-    assert len(got["judgeNew"]["unexpected"]) == 3 and got["judgeKnown"]["unexpected"] == [] and got["judgeKnown"]["fixed"] == []
-    assert got["judgeFixed"]["fixed"] == ["mobile | home | score"]
+    # owner 2026-12-11: phone budgets are measured and reported but never fail the job; desktop misses still do
+    assert got["reportOnly"] == ["mobile"]
+    assert got["judgeNew"]["unexpected"] == ["desktop | home | bytes"] and got["judgeKnown"]["unexpected"] == [] and got["judgeKnown"]["fixed"] == []
+    assert got["judgeFixed"]["fixed"] == ["desktop | home | bytes"]
     assert got["median"] == [2, 2.5]
     src = (ROOT / "tools" / "lighthouse_budget.cjs").read_text()
     for budget in ("['score', 'mobile', ['home'], 80]", "['score', 'mobile', TRACKS, 70]", "['score', 'desktop', ['home', 'lesson', 'i150'], 90]",
@@ -118,7 +121,7 @@ def test_lighthouse_budgets_are_the_briefs_and_misses_are_tracked_exactly():
     known = json.loads((ROOT / "tools" / "lighthouse-known-misses.json").read_text())
     assert set(known) == {"note", "misses"}
     for key, why in known["misses"].items():
-        assert re.fullmatch(r"(mobile|desktop) \| (home|lesson|i150|java|practice|dsa|sd|sql|nosql|ml|llm|build|aisd|mock|tony) \| (score|lcp|tbt|cls|bytes)", key), key
+        assert re.fullmatch(r"desktop \| (home|lesson|i150|java|practice|dsa|sd|sql|nosql|ml|llm|build|aisd|mock|tony) \| (score|lcp|tbt|cls|bytes)", key), key
         assert re.search(r"LR2?-[A-Z0-9]+-\d{3}", why), why
     # Phase 2B: every track has a page, and every track page has the mobile score budget (>= 70)
     pages = json.loads(subprocess.run(["node", "-e", "console.log(JSON.stringify(Object.keys(require('./tools/lighthouse_budget.cjs').PAGES)))"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
