@@ -1,6 +1,7 @@
 // A long learning session in one tab (Phase 2B mandatory addition 6). A learner moves between every track for a long
 // time without reloading: lessons in each track, Important 150, the Playground, Tony, the interview; runs their own
-// Python again and again, queries SQL again and again, asks Tony, and leaves pages while they are still loading.
+// Python again and again, queries SQL again and again (switching between the Playground database and a lesson's
+// scratch database), starts and stops simulations, asks Tony, and leaves pages while they are still loading.
 // At the end a profile switch happens in the middle of a Python run.
 //
 // Each cycle visits every route below once. After each cycle the tab goes to the home page, waits, forces garbage
@@ -10,7 +11,8 @@
 //   JS heap grew by at most 10% + 8 MB, DOM nodes and event listeners by at most 10%, and frames, workers,
 //   WebAssembly memories and live intervals did not grow; no request stayed open at a sample; no page error; every
 //   Python run and SQL query in the loop returned its answer; after the profile switch the old run's output does not
-//   appear and the new profile has none of the old one's work. Also, over all samples after warm-up, the least-squares
+//   appear and the new profile has none of the old one's work; the last Python runs and SQL queries take at most
+//   2x + 300 ms of the first ones. Also, over all samples after warm-up, the least-squares
 //   growth per cycle is at most 100 DOM nodes, 20 event listeners and 1 MB of JS heap.
 // Options: LONG_MIN=60 (run for this many minutes; default: CYCLES), CYCLES=6 (default), ROWS=1 (print every sample).
 const { chromium } = require('playwright');
@@ -66,7 +68,7 @@ const PROBE = () => {
 
   await page.goto(site.base + '/#/');
   await page.waitForFunction(() => window.LR_BUNDLES !== undefined && typeof window.lrNeed === 'function');
-  const S = [], t0 = Date.now(); let cycle = 0, switches = 0, runs = 0, queries = 0, asks = 0, left = 0;
+  const S = [], t0 = Date.now(); let cycle = 0, switches = 0, runs = 0, queries = 0, asks = 0, left = 0, sims = 0; const pyMs = [], sqlMs = [];
   const more = () => LONG_MIN ? Date.now() - t0 < LONG_MIN * 60000 : cycle < CYCLES;
   while (more()) {
     for (const [i, h] of ROUTES.entries()) {
@@ -75,12 +77,23 @@ const PROBE = () => {
       await go(h); switches++;
       await settle(h === '#/tony' ? 1500 : 900);
       if (h.startsWith('#/learn/py/')) {
-        const out = await page.evaluate(() => window.runPy('total = 0\nfor i in range(2000):\n    total += i\nprint(total)\n')).catch(e => 'ERR ' + e.message);
+        const t = Date.now(); const out = await page.evaluate(() => window.runPy('total = 0\nfor i in range(2000):\n    total += i\nprint(total)\n')).catch(e => 'ERR ' + e.message); pyMs.push(Date.now() - t);
         runs++; if (!/1999000/.test(JSON.stringify(out))) bad.push(`cycle ${cycle + 1}: a Python run did not return its answer: ${JSON.stringify(out).slice(0, 120)}`);
       }
       if (h.startsWith('#/sql/')) {
-        const r = await page.evaluate(async () => { const db = await window.LR_SQL.play(); return JSON.stringify(await window.LR_SQL.run(db, 'SELECT 6 * 7 AS answer')); }).catch(e => 'ERR ' + e.message);
+        /* switch databases every time: the Playground's stored database, then a lesson's scratch database (each
+           closes the other engine) */
+        const t = Date.now();
+        const r = await page.evaluate(async lab => { const q = 'SELECT 6 * 7 AS answer';
+          if (lab) return JSON.stringify(await window.LR_SQL.lab('CREATE TABLE t (x int); INSERT INTO t VALUES (1);', db => window.LR_SQL.run(db, q)));
+          const db = await window.LR_SQL.play(); return JSON.stringify(await window.LR_SQL.run(db, q)); }, queries % 2 === 1).catch(e => 'ERR ' + e.message);
+        sqlMs.push(Date.now() - t);
         queries++; if (!/42/.test(r)) bad.push(`cycle ${cycle + 1}: a SQL query did not return its answer: ${String(r).slice(0, 120)}`);
+      }
+      /* start and stop the simulation on stepped lessons */
+      if (/^#\/(dsa\/learn|system-design\/caching|learnml|llms|nosql)/.test(h)) {
+        const play = page.locator('[data-s="play"]:visible').first();
+        if (await play.count()) { await play.click().catch(() => {}); await settle(700); await play.click().catch(() => {}); sims++; }
       }
       if (h === '#/tony') {
         await page.locator('#cx-text').waitFor({ timeout: 20000 });
@@ -122,9 +135,12 @@ const PROBE = () => {
       return xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0); };
     for (const [k, lim] of [['nodes', 100], ['listeners', 20], ['heapMB', 1]]) { const g = slope(k); if (g > lim) bad.push(`${k} grow by ${g.toFixed(1)} per cycle (limit ${lim})`); }
   }
+  /* execution stays responsive: the last runs are not slower than the first ones (2x + 300 ms of slack for noise) */
+  for (const [k, a] of [['Python run', pyMs], ['SQL query', sqlMs]]) if (a.length >= 6) { const f = med(a.slice(1, 4)), l = med(a.slice(-3)); if (l > f * 2 + 300) bad.push(`${k} slowed from ${f} ms to ${l} ms`); }
+  if (CYCLES >= 3 && !sims) bad.push('no simulation was started and stopped');
   if (errors.length) bad.push('page errors: ' + errors.slice(0, 3).join(' | '));
   const L = S[S.length - 1] || {};
-  console.log(`long session: ${((Date.now() - t0) / 60000).toFixed(1)} min, ${cycle} cycles, ${switches} page switches, ${left} left while loading, ${runs} Python runs, ${queries} SQL queries, ${asks} Tony questions; ` +
+  console.log(`long session: ${((Date.now() - t0) / 60000).toFixed(1)} min, ${cycle} cycles, ${switches} page switches, ${left} left while loading, ${runs} Python runs, ${queries} SQL queries, ${asks} Tony questions, ${sims} simulation starts/stops (Python ${med(pyMs.slice(-3))} ms, SQL ${med(sqlMs.slice(-3))} ms at the end); ` +
     `heap ${S.length > WARM ? m(first, 'heapMB') + ' -> ' + m(last, 'heapMB') + ' MB' : '-'}, nodes ${L.nodes}, listeners ${L.listeners}, frames ${L.frames}, workers ${L.workers}, wasm ${L.wasm}, intervals ${L.intervals}, long tasks ${L.longTasks} (${L.longMs} ms)`);
   if (process.env.OUT) fs.writeFileSync(process.env.OUT, JSON.stringify({ samples: S, bad }, null, 1));
   await browser.close(); site.close();
