@@ -4,23 +4,17 @@
 # written and verified.
 
 [[track]]
-id = "maths"
-title = "The maths you need"
-blurb = "Vectors, matrices, chance, averages, slopes and the downhill walk that trains every model. No maths background needed."
-lessons = [
-  "linear-algebra", "vectors", "matrices", "matrix-multiplication", "dot-product",
-  "probability", "conditional-probability", "bayes",
-  "mean-median-variance", "standard-deviation", "normal-distribution",
-  "derivatives", "partial-derivatives", "gradients", "loss-functions", "gradient-descent",
-]
-
-[[track]]
 id = "how"
-title = "How machine learning works"
-blurb = "Examples in, rule out: features and labels, the training loop, learning rates, scaling, train and test, overfitting and its cures, and the first classifiers."
+title = "Start here: how machine learning works"
+blurb = "Watch a model learn first, then examples in, rule out: features and labels, the training loop, learning rates, scaling, train and test, overfitting and its cures, and the first classifiers. Each maths idea comes right before the model that needs it."
+# LR2-EDU-006 (owner chose the reorder): watch a model learn first, then each maths lesson right before its first use
 lessons = [
-  "what-is-ml", "features-and-labels", "supervised-learning", "unsupervised-learning", "regression-vs-classification",
-  "training-loop", "linear-regression", "learning-rate", "batch-size", "feature-scaling", "feature-engineering",
+  "what-is-ml", "training-loop", "features-and-labels", "supervised-learning", "unsupervised-learning",
+  "regression-vs-classification",
+  "linear-algebra", "vectors", "dot-product", "probability", "mean-median-variance", "loss-functions",
+  "linear-regression",
+  "derivatives", "partial-derivatives", "gradients", "gradient-descent", "learning-rate", "batch-size",
+  "standard-deviation", "feature-scaling", "feature-engineering",
   "train-test-split", "overfitting", "bias-variance", "regularization", "logistic-regression", "decision-boundary",
 ]
 
@@ -29,9 +23,10 @@ id = "algorithms"
 title = "The classic algorithms"
 blurb = "Neighbours, naive Bayes, trees, forests, boosting, SVMs and kernels, then clustering, PCA, lasso, anomaly detection and recommenders, each trained live."
 lessons = [
-  "k-nearest-neighbours", "naive-bayes", "decision-trees", "split-quality", "random-forests", "gradient-boosting",
-  "svm", "kernel-trick",
-  "k-means", "hierarchical-clustering", "dbscan", "pca", "lasso", "anomaly-detection", "recommender-systems",
+  "k-nearest-neighbours", "conditional-probability", "bayes", "naive-bayes", "decision-trees", "split-quality",
+  "random-forests", "gradient-boosting", "svm", "kernel-trick",
+  "k-means", "hierarchical-clustering", "dbscan", "matrices", "pca", "lasso", "normal-distribution",
+  "anomaly-detection", "recommender-systems",
 ]
 
 [[track]]
@@ -48,6 +43,20 @@ id = "deep"
 title = "Deep learning"
 blurb = "One neuron, activations, layers, backpropagation, training, optimisers, initialisation, dropout, batch norm, convolutions, CNNs, recurrent networks, LSTMs and attention, all trained live."
 lessons = [
-  "perceptron", "activation-functions", "neural-networks", "backpropagation", "training-a-network", "optimizers", "weight-initialisation",
+  "perceptron", "activation-functions", "matrix-multiplication", "neural-networks", "backpropagation", "training-a-network", "optimizers", "weight-initialisation",
   "dropout", "batch-normalisation", "convolution", "convolutional-networks", "recurrent-networks", "lstm", "attention",
+]
+
+# The maths path, kept as a reference: the same lessons, in the order of the maths. They are taught in the tracks
+# above, each right before the first model that needs it, so this track adds nothing to the lesson order.
+[[track]]
+id = "maths"
+ref = true
+title = "The maths you need (reference)"
+blurb = "Vectors, matrices, chance, averages, slopes and the downhill walk that trains every model, in one place. Each lesson also sits in the path above, right before the first model that uses it."
+lessons = [
+  "linear-algebra", "vectors", "matrices", "matrix-multiplication", "dot-product",
+  "probability", "conditional-probability", "bayes",
+  "mean-median-variance", "standard-deviation", "normal-distribution",
+  "derivatives", "partial-derivatives", "gradients", "loss-functions", "gradient-descent",
 ]

@@ -27,8 +27,10 @@ import { ML_DATA } from './gen/ml.ML_DATA.js';
 let mlInputsOpen = false;
 export const MLD = ML_DATA;
 export const ML_LES = {}; MLD.lessons.forEach(L=> ML_LES[L.id] = L);
-export const ML_ORDER = MLD.tracks.flatMap(t=> t.lessons);
-export const mlTrackOf = id => MLD.tracks.find(t=> t.lessons.includes(id));
+/* LR2-EDU-006: the maths path is a reference track (ref): its lessons are taught inside the other tracks */
+export const ML_TRACKS = MLD.tracks.filter(t=> !t.ref);
+export const ML_ORDER = ML_TRACKS.flatMap(t=> t.lessons);
+export const mlTrackOf = id => ML_TRACKS.find(t=> t.lessons.includes(id));
 export const ml = { tab:'learn', chId:null, id:null, ch:'story', focus:false, open:{}, q:'', player:null, quiz:null };
 export const mlP = id => { try{ return JSON.parse(store.get('lr.ml.' + id) || 'null') || {}; }catch(e){ return {}; } };
 export const mlSave = (id, f)=>{ const p = mlP(id); f(p); p.at = Date.now(); store.set('lr.ml.' + id, JSON.stringify(p)); };
@@ -166,7 +168,7 @@ export function mlIndex(){
     <ol class="ds-mods">${MLD.tracks.map((t, i)=>{
       const rows = mlRows(t); if(ml.q && !rows) return '';
       const open = ml.q || ml.open[t.id] || (ml.open[t.id]===undefined && i===0), done = t.lessons.filter(mlDone).length;
-      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${t.id}" aria-expanded="${!!open}">${lrRing('ds-mn', String(i + 1).padStart(2, '0'), done, t.lessons.length)}<span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
+      return `<li class="ds-mod${open ? ' open' : ''}${t.ref ? ' ds-ref' : ''}"><button type="button" class="ds-mh" data-mod="${t.id}" aria-expanded="${!!open}">${lrRing('ds-mn', t.ref ? 'ref' : String(i + 1).padStart(2, '0'), done, t.lessons.length)}<span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
         <span class="ds-mc"><span class="tnum">${done}/${t.lessons.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
@@ -294,7 +296,7 @@ export function renderMl(){
   }
   const c = mlCounts(), nx = mlNext();
   const lede = 'From the maths you need to models that learn. Every lesson trains or calculates for real in your browser: change the data, the settings or the starting point and watch what happens.';
-  const facts = [[MLD.lessons.length, 'lessons'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']];
+  const facts = [[MLD.lessons.length, 'lessons'], [ML_TRACKS.length, ML_TRACKS.length===1 ? 'track' : 'tracks']];
   const tabs = ML_TABS.filter(t=> mlTabReady(t[0])), learn = ml.tab==='learn';
   const head = learn ? dbHero({id:'ml-hero-v', kick:'Course 1 · Machine Learning', title:'Machine Learning, from the maths up', lede, facts, done:c.done, all:c.all,
       next: nx ? {attr:`data-les="${nx.id}"`, text:`${nx.why}: ${ML_LES[nx.id].title}`} : null})
@@ -369,7 +371,7 @@ export function mlKbOpen(x){
 }
 /* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
 lrTrack({id:'ml-course',
-  stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [ML_INTERVIEW.length, 'interview questions'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
+  stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [ML_INTERVIEW.length, 'interview questions'], [ML_TRACKS.length, ML_TRACKS.length===1 ? 'track' : 'tracks']],
   progress:()=>{ const c = mlCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },
   next:()=>{ const n = mlNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${ML_LES[n.id].title}` : ''; },

@@ -581,11 +581,17 @@ def load_ml() -> dict:
             if lesson["id"] in lessons:
                 raise SystemExit(f"{path.name}: duplicate ML lesson id {lesson['id']!r}")
             lessons[lesson["id"]] = lesson
-    order = [x for t in cur["track"] for x in t["lessons"]]
+    # a track with ref = true (the maths path) lists lessons taught in other tracks: it adds nothing to the order
+    order = [x for t in cur["track"] if not t.get("ref") for x in t["lessons"]]
     missing = [x for x in order if x not in lessons]
     if missing:
         raise SystemExit(f"content/ml/curriculum.toml lists lessons that have no lesson file: {missing}")
-    tracks = [{"id": t["id"], "title": t["title"], "blurb": t["blurb"], "lessons": list(t["lessons"])} for t in cur["track"]]
+    if len(order) != len(set(order)):
+        raise SystemExit("content/ml/curriculum.toml: a lesson is taught in two tracks")
+    stray = [x for t in cur["track"] if t.get("ref") for x in t["lessons"] if x not in order]
+    if stray:
+        raise SystemExit(f"content/ml/curriculum.toml: reference lessons not taught in any track: {stray}")
+    tracks = [{"id": t["id"], "title": t["title"], "blurb": t["blurb"], "lessons": list(t["lessons"]), **({"ref": True} if t.get("ref") else {})} for t in cur["track"]]
     ch_path = folder / "challenges.toml"
     challenges = load_toml(ch_path)["challenge"] if ch_path.exists() else []
     ids = [c["id"] for c in challenges]
@@ -941,7 +947,7 @@ def track_stats(V: dict) -> dict:
     return {
         "sql": [[len(sql_order), "lessons"], [len(V["SQL_DATASETS"]), "practice databases"]] + ([[len(V["SQL_PROBLEMS"]), "problems"]] if V["SQL_PROBLEMS"] else []),
         "nosql": [x for x in [[len(nq["lessons"]), "lessons"], [len(nq.get("problems", [])), "problems"], [len(V["NOSQL_INTERVIEW"]), "interview questions"]] if x[0]],
-        "ml-course": [[len(ml["lessons"]), "lessons"], [len(ml.get("challenges", [])) + len(ml.get("code", [])), "exercises"], [len(V["ML_INTERVIEW"]), "interview questions"], word(len(ml["tracks"]), "track", "tracks")],
+        "ml-course": [[len(ml["lessons"]), "lessons"], [len(ml.get("challenges", [])) + len(ml.get("code", [])), "exercises"], [len(V["ML_INTERVIEW"]), "interview questions"], word(len([t for t in ml["tracks"] if not t.get("ref")]), "track", "tracks")],
         "ai-sd": [[len(V["AI_CONCEPT_CATALOG"]), "concepts"]] + ([[len(V["AI_CATALOG"]), "design problems"]] if V["AI_CATALOG"] else []),
         "llm-how": [[len(lm["lessons"]), "lessons"], word(len(lm["tracks"]), "track", "tracks")],
     }
