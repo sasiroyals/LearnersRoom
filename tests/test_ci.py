@@ -121,3 +121,19 @@ def test_lighthouse_budgets_are_the_briefs_and_misses_are_tracked_exactly():
         assert re.fullmatch(r"(mobile|desktop) \| (home|lesson|i150) \| (score|lcp|tbt|cls|bytes)", key), key
         assert re.search(r"LR2?-[A-Z0-9]+-\d{3}", why), why
     assert "lighthouse_budget.cjs" in CHECKS and "lighthouse" in json.loads((ROOT / "package.json").read_text())["devDependencies"]
+
+
+def test_every_ci_job_has_a_time_limit_and_failed_suites_leave_evidence():
+    """Phase 2B (12): no job can run for GitHub's 6-hour default, and failed browser suites upload their traces."""
+    import yaml
+    wf = yaml.safe_load((ROOT / '.github' / 'workflows' / 'checks.yml').read_text())
+    for name, job in wf['jobs'].items():
+        assert 0 < job.get('timeout-minutes', 0) <= 90, f'job {name} has no time limit of at most 90 minutes'
+    steps = wf['jobs']['browser']['steps']
+    up = [s for s in steps if str(s.get('uses', '')).startswith('actions/upload-artifact@')]
+    assert up and up[0].get('if') == 'failure()' and 'lr-diag' in up[0]['with']['path']
+    run = next(s for s in steps if 'run_all.cjs' in str(s.get('run', '')))
+    assert 'LR_DIAG_ROOT' in run.get('env', {}) and '--no-diag' not in run['run']
+    runner = (ROOT / 'tests' / 'e2e' / 'run_all.cjs').read_text()
+    assert "detached: true" in runner and "process.kill(-child.pid" in runner, 'a timed-out suite must take its browsers with it'
+    assert 'flaky' in runner and 'the first result stands' in runner, 'the evidence run must never turn a failure into a pass'
