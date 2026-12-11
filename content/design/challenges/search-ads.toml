@@ -6,7 +6,7 @@ minutes = 50
 experience = ["senior", "staff"]
 topics = ["Strict latency budget", "Async logging", "Slow dependencies"]
 concepts = ["latency", "caching", "stream processing"]
-lessons = ["problem:ad-clicks", "concept:latency", "concept:caching", "concept:stream-processing"]
+lessons = ["problem:ad-clicks", "concept:latency", "concept:caching", "concept:stream-processing", "problem:fraud-check"]
 brief = """A search engine shows a few ads beside its results, chosen by the words searched. The ad service gets 100,000 requests a second, 200,000 at the peak, and it has a hard budget: the results page will not wait, so ads that are not ready in time are simply not shown, and that is lost revenue. Nine in ten requests pick ads; one in ten records that an ad was shown or clicked, which the advertiser is billed for. The ad index sometimes has a slow day, and the slow end of the latency curve is what matters here, not the average."""
 functional = [
   "Given the search words, return the best ads for them.",

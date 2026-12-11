@@ -71,6 +71,22 @@ for (const f of fs.readdirSync(path.join(ROOT, 'content', 'problems')).filter(f 
     if (await page.locator('#tryit:not([hidden])').count()) bad.push(`${rv}: Escape did not close the side editor`);
   }
 
+  // 3. LR2-UX-001: a Python lesson with no problem of its own ends with "Now try it" on its own program
+  const own = await page.evaluate(rv => window.LR_COURSE.lessons('py').map(l => l.id).filter(id => !rv.includes(id)), Object.keys(byReview));
+  for (const id of own) {
+    const got = await page.evaluate(id => {
+      window.LR_COURSE.open(id);
+      window.LR_COURSE.go(window.LR_COURSE.trace().length);
+      const b = document.querySelector('#co-cap #co-tryown');
+      if (!b || b.offsetParent === null) return null;
+      b.click();
+      return { open: !!document.querySelector('#tryit:not([hidden])'), t: (document.querySelector('#ty-t') || {}).textContent, code: (document.querySelector('#ty-code') || {}).value || '' };
+    }, id);
+    if (!got || !got.open || !got.code.trim()) bad.push(`${id}: no working "Now try it" on its own program: ${JSON.stringify(got)}`);
+    await page.keyboard.press('Escape');
+  }
+  console.log(`checked ${own.length} Python lessons without a problem`);
+
   if (errs.length) bad.push('page errors: ' + errs.slice(0, 3).join(' | '));
   await browser.close(); close();
   console.log(`checked ${probs.length} problems and ${Object.keys(byReview).length} lessons`);

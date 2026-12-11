@@ -948,15 +948,17 @@ def first_wins(pairs) -> dict:
 
 def ch_for_lessons(challenges: list[dict]) -> dict:
     """24d-challenges.js chForLesson for every lesson a challenge lists: the challenge whose first lesson it is (one made
-    from a lesson first), else for a concept any challenge that lists it."""
+    from a lesson first), else any challenge that lists it. The third value is 1 when the challenge is the same system
+    as a problem lesson (LR2-UX-001: every design problem offers a challenge, the related ones say so)."""
     def pick(cs):
         return next((c for c in cs if c.get("source") == "lesson"), cs[0] if cs else None)
     out = {}
     for key in sorted({k for c in challenges for k in c.get("lessons") or []}):
         listed = [c for c in challenges if key in (c.get("lessons") or [])]
-        c = pick([x for x in listed if x["lessons"][0] == key]) or (pick(listed) if key.startswith("concept:") else None)
+        first = pick([x for x in listed if x["lessons"][0] == key])
+        c = first or pick(listed)
         if c:
-            out[key] = [c["id"], c["title"]]
+            out[key] = [c["id"], c["title"], 1 if first else 0]
     return out
 
 

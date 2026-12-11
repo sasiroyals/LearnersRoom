@@ -185,3 +185,17 @@ def test_challenge(path):
         check_design(a, "alt " + a["name"])
     for b in d["bad"]:
         check_design(b, "bad " + b["name"])
+
+
+def test_every_design_problem_offers_a_challenge():
+    """LR2-UX-001: each System Design problem links to a playground challenge (the same system when one exists)."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    import build
+    chs = [tomllib.loads(p.read_text()) for p in sorted((ROOT / "content/design/challenges").glob("*.toml"))]
+    chl = build.ch_for_lessons(chs)
+    probs = [p["id"] for p in tomllib.loads((ROOT / "content/design/catalog.toml").read_text())["problem"]]
+    missing = [p for p in probs if "problem:" + p not in chl]
+    assert not missing, missing
+    same = [p for p in probs if chl["problem:" + p][2]]
+    assert len(same) >= 24, "problems with a challenge of the same system must keep it"

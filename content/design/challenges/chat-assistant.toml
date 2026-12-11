@@ -6,7 +6,7 @@ minutes = 25
 experience = ["entry", "mid"]
 topics = ["AI serving", "GPU capacity", "Token streaming"]
 concepts = ["tokens and cost", "continuous batching", "GPU capacity planning"]
-lessons = ["problem:rag-chat", "concept:ai-request-path", "concept:tokens-cost", "concept:ai-capacity", "concept:streaming-tokens"]
+lessons = ["problem:rag-chat", "concept:ai-request-path", "concept:tokens-cost", "concept:ai-capacity", "concept:streaming-tokens", "problem:inference-router"]
 brief = """A company runs its own 8B open-weight chat model on rented H100 GPUs instead of paying per token. On an ordinary afternoon 100 requests a second arrive, 95 of them chat messages and the rest people renaming or deleting saved conversations; after a newsletter it is 150 a second, and on launch day 200. A typical message carries about 1,000 tokens of prompt (the conversation so far) and gets about 250 tokens back, streamed as they are made. Each message first loads the conversation so far from a store, so people can come back to it. Size the fleet so people see the first words quickly, nothing is refused on launch day, and losing a zone does not take the assistant down."""
 functional = [
   "Answer chat messages with the 8B model, streaming tokens as they are generated.",

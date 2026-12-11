@@ -13,7 +13,7 @@ import { ar, arDraw, arOpen, arReset, arSeq, arShow, arStop } from './12a-arch.j
 import { sdDrawerHtml, sdTopics, sdUI, sdWireFocus } from './12b-focus.js';
 import { SD_JOURNEY, sdJourney, sdJourneyBind } from './12c-journey.js';
 import { EVO_STAGES, evOpen, evStop } from './12d-evolution.js';
-import { chCtaBind, chLessonCta } from './12y-sd-build-cta.js';
+import { chCtaBind, chLessonCta, chTopBtn } from './12y-sd-build-cta.js';
 import { sdNextDeck } from './12z-sd-start.js';
 import { plStart, plStop } from './13-play.js';
 import { RIG_GLYPH, RIG_KINDS } from './17-rig.js';
@@ -284,6 +284,7 @@ export function sdRenderProb(){
     <span class="lr-crumb">${crumb}</span>
     <span class="spacer"></span>
     <div class="ws-tools sd-tools">
+      ${isC ? '' : chTopBtn('problem', sd.id)}
       <button type="button" class="ghost ws-btn" id="sd-panel-t" aria-pressed="${sdUI.panel}" aria-controls="sd-walkpanel" title="Show or hide the ${isC?'lesson':'ten steps'} beside the simulation (W)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg><span>${isC?'Lesson':'Ten steps'}</span></button>
       <button type="button" class="ghost ws-btn" id="sd-focus-t" aria-pressed="${sdUI.focus}" title="Focus: hide everything but this topic (F)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>${sdUI.focus?'Exit focus':'Focus'}</span></button>
     </div>
@@ -312,6 +313,7 @@ export function sdRenderProb(){
     <div class="desc-body sd-body" id="sd-body"></div>
   </section>`;
   $('#sd-back').onclick = ()=>{ sd.view = 'list'; renderDesign(); };
+  chCtaBind(root.querySelector('.sd-tools'));
   $('#sd-prev').onclick = ()=> ri>0 && sdOpen(ready[ri-1].id);
   $('#sd-next').onclick = ()=> ri<ready.length-1 && sdOpen(ready[ri+1].id);
   sdWireFocus();
