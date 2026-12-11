@@ -3,6 +3,8 @@ import {
   TK_FLOOR,
   TK_KIND_NAME,
   TK_KIND_PRIOR,
+  TK_MAYBE,
+  TK_NOT_STUDY,
   TK_TEXT,
   lrTonyText,
   tkAdd,
@@ -17,7 +19,9 @@ import {
   tkHash,
   tkIndex,
   tkJoin,
+  tkMaybe,
   tkNeedB,
+  tkNotStudy,
   tkOf,
   tkOpen,
   tkOpenTrackItem,
@@ -28,7 +32,7 @@ import {
   tkTermAsked,
   tkText,
   tkWithText
-} from "./c.PERHB3JX.js";
+} from "./c.RGDWCX5F.js";
 import "./c.YPEVFT47.js";
 import {
   tkTokens
@@ -69,8 +73,16 @@ function tbExcerpt(d, max = 420) {
   return t;
 }
 function tbLibrary(q, opts = {}) {
+  if (tkNotStudy(q)) return { kind: "none", near: [], off: true };
   const hits = tkSearch(q, Object.assign({ k: 3, spoilers: false, secBoost: { idea: 1.5, term: 1.3, how: 1.1, cost: 0.7, check: 0.7, mistakes: 0.8 } }, opts));
-  if (!tkCovered(hits[0])) return { kind: "none", near: tkSearch(q, { k: 6 }).filter((h) => h.cover >= 0.34 && tkOpen(h.doc.ref)).slice(0, 3).map((h) => ({ ref: h.doc.ref, title: tkOpen(h.doc.ref).t, module: h.doc.module })) };
+  const nearOf = (hs) => hs.filter((h) => tkOpen(h.doc.ref)).map((h) => ({ ref: h.doc.ref, title: tkOpen(h.doc.ref).t, module: h.doc.module }));
+  if (!tkCovered(hits[0])) {
+    if (tkMaybe(hits[0])) {
+      const seen = /* @__PURE__ */ new Set();
+      return { kind: "unsure", near: nearOf([hits[0], ...tkSearch(q, { k: 6 }).filter((h) => h.cover >= 0.34)]).filter((x) => !seen.has(x.ref) && seen.add(x.ref)).slice(0, 3) };
+    }
+    return { kind: "none", near: nearOf(tkSearch(q, { k: 6 }).filter((h) => h.cover >= 0.34)).slice(0, 3) };
+  }
   const top = hits[0].score, keep = hits.filter((h) => h.score >= top * 0.55 && tkCovered(h)).slice(0, 3);
   return { kind: "library", parts: keep.map((h) => ({ ref: h.doc.ref, title: h.doc.title, module: h.doc.module, sec: h.doc.sec, text: tbExcerpt(h.doc), code: h.doc.sec === "idea" && h.doc.kind === "lesson" ? tkCode(h.doc) : "", term: h.doc.kind === "term" })), conf: top };
 }
@@ -635,7 +647,9 @@ async function tnSend(text) {
   if (intent === "review-design" && !c.attach) return tnDesignStart(c);
   const a = await tkWithText(() => tbLibrary(text), tnLooking);
   if (a.kind === "library") return tnLibraryAnswer(c, text, a);
+  if (a.kind === "unsure" && a.near.length) return tnSay(c, { text: "I am not sure the Learners Room library answers exactly that, so I will not quote an answer. These look closest:", card: { type: "open", items: a.near } });
   if (!a.near.length && tnMissing("suggest")) await tnNeed("suggest");
+  if (a.off) return tnSay(c, { text: "That is outside what I can help with: I answer questions about what Learners Room teaches. Pick a topic, or ask me about one:", card: { type: "actions", quiet: 1, items: tnTopicSuggest().map((t) => ({ label: t, do: "teach", topic: t })) } });
   if (a.near.length) return tnSay(c, { text: "I did not find that in the Learners Room library, so I will not guess at an answer. The nearest things the site has:", card: { type: "open", items: a.near } });
   return tnSay(c, { text: "I did not find that in the Learners Room library. Try other words for it, or pick a topic:", card: { type: "actions", quiet: 1, items: tnTopicSuggest().map((t) => ({ label: t, do: "teach", topic: t })) } });
 }
@@ -839,6 +853,8 @@ export {
   TK_FLOOR,
   TK_KIND_NAME,
   TK_KIND_PRIOR,
+  TK_MAYBE,
+  TK_NOT_STUDY,
   TK_TEXT,
   TN_CHATS,
   TN_ICON,
@@ -871,7 +887,9 @@ export {
   tkHash,
   tkIndex,
   tkJoin,
+  tkMaybe,
   tkNeedB,
+  tkNotStudy,
   tkOf,
   tkOpen,
   tkOpenTrackItem,

@@ -271,6 +271,25 @@ export function tkCovered(h){
   if(!h || h.unknown >= TK_FLOOR.unknown) return false;
   return h.score >= TK_FLOOR.score && h.cover >= TK_FLOOR.cover || h.score >= TK_FLOOR.strong && h.cover >= TK_FLOOR.strongCover;
 }
+/* Between "answered" and "not covered" (Phase 3): the best passage scores well and holds 40% of the question's
+   words (a third let "the queue at the passport office" through: the Phase 2 held-out floor), but not enough to quote it as the answer. Tony says it is unsure and offers the closest items to open,
+   instead of telling a learner the site does not cover something it may well cover. Measured on the developer's own
+   questions only (tools/tony_gate/); the sealed set 3 is scored once at the end. */
+export const TK_MAYBE = {score:11, cover:0.4};
+export const tkMaybe = h=> !!h && h.unknown < TK_FLOOR.unknown && h.score >= TK_MAYBE.score && h.cover >= TK_MAYBE.cover;
+/* Not a study question at all: a request to do something in the world ("book me a flight", "send an email to my
+   boss", "write me a poem") or small talk about the learner or Tony. Words of the lessons can match these ("book",
+   "email", "order"), so they are refused before the library is searched. */
+export const TK_NOT_STUDY = [
+  /^\s*(please\s+)?(book|order|buy|call|text|remind|get)\s+(me|us|my)\b|^\s*(please\s+)?book\s+(an?\s+)?(flight|hotel|room|ticket|taxi|cab|appointment|seat|table for)\b/i,
+  /^\s*(please\s+)?translate\s+(this|that|it|the following)\b|^\s*(please\s+)?translate\b.*\binto\s+(english|spanish|french|german|hindi|telugu|tamil|chinese|japanese|italian|portuguese|arabic|russian|korean)\b/i,
+  /^\s*(please\s+)?send\s+(an?\s+|my\s+)?(email|message|text|sms)\s+to\b/i,
+  /^\s*(please\s+)?(write|draft|compose|make|create|plan)\s+(me\s+)?(an?\s+|my\s+)?(poem|story|song|essay|joke|letter|cover letter|resume|cv|email|speech|workout|meal|diet|recipe|tweet)\b/i,
+  /^\s*(please\s+)?summari[sz]e\s+(this|that|my|the attached)\s+(pdf|article|email|document|paragraph|text|news|book|video|page|file)\b/i,
+  /\btell me a joke\b|\b(can|will|would) you be my\b|\bare you (an? )?(human|real|alive|robot|person|better than)\b|\bwhat'?s my name\b|\bdo you (like|love|enjoy)\b|\bwhat is your (favourite|favorite)\b/i,
+  /\bi\s*('m|\s+am|\s+feel|\s+am feeling|'m feeling)\s+(so\s+|really\s+|very\s+)?(bored|tired|sleepy|hungry|nervous|stressed)\b/i,
+];
+export const tkNotStudy = q=> TK_NOT_STUDY.some(re=> re.test(String(q)));
 export function tkTermAsked(ql, tl){ const core = ql.replace(/^\s*(what('s| is| are)|define|meaning of|explain)\s+(an?\s+|the\s+)?/, '').replace(/[?.!]+\s*$/, '').trim(); return core===tl || core===tl + 's' || core + 's'===tl; }
 /* every passage of one item, e.g. tkOf('dsa/binary-search') */
 export function tkOf(ref){ tkReady(); return TK.docs.filter(d=> d.ref===ref && lrCanSee(d.kind, d.id, d.tier)); }
@@ -301,4 +320,4 @@ export function tkOpenTrackItem(t, id){
 export const TK_KIND_PRIOR = {iq:0.8, problem:0.8, i150:0.85, build:0.95};
 export const TK_KIND_NAME = {lesson:'Lesson', problem:'Practice problem', dsa:'DSA lesson with simulation', i150:'Important 150', sd:'System Design', build:'Playground challenge', iq:'Interview question', term:'Glossary', track:'Lesson'};
 
-window.LR_TONY_KB = { export: tkExport, withText: tkWithText, search: tkSearch, covered: tkCovered, floor: TK_FLOOR, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version(){ return tkReady().ver; }, get size(){ return tkReady().docs.length; } };
+window.LR_TONY_KB = { export: tkExport, withText: tkWithText, search: tkSearch, covered: tkCovered, maybe: tkMaybe, notStudy: tkNotStudy, floor: TK_FLOOR, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version(){ return tkReady().ver; }, get size(){ return tkReady().docs.length; } };

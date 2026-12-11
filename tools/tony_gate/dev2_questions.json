@@ -1,0 +1,675 @@
+{
+ "supported": [
+  {
+   "q": "how do i add a new row to a table",
+   "subject": "sql",
+   "style": "direct",
+   "refs": [
+    "track/sql:insert"
+   ]
+  },
+  {
+   "q": "what should an ai feature's monitoring dashboard show",
+   "subject": "ai-system-design",
+   "style": "paraphrase",
+   "refs": [
+    "iq/aiq-observability"
+   ]
+  },
+  {
+   "q": "undo half of my changes inside a transaction",
+   "subject": "sql",
+   "style": "scenario",
+   "refs": [
+    "track/sql:commit-rollback"
+   ]
+  },
+  {
+   "q": "parts of a rag system in production",
+   "subject": "llm",
+   "style": "short",
+   "refs": [
+    "iq/lmi-rag-pipeline"
+   ]
+  },
+  {
+   "q": "tortoise and hare pointers",
+   "subject": "dsa",
+   "style": "short",
+   "refs": [
+    "dsa/fast-slow"
+   ]
+  },
+  {
+   "q": "shortest path when roads have different lengths",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "dsa/dijkstra"
+   ]
+  },
+  {
+   "q": "keep track of the middle value as numbers keep arriving",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "i150/running-median"
+   ]
+  },
+  {
+   "q": "how do banks stop a stolen card payment in milliseconds",
+   "subject": "system-design",
+   "style": "scenario",
+   "refs": [
+    "sd/fraud-check"
+   ]
+  },
+  {
+   "q": "making a model smaller with fewer bits per weight",
+   "subject": "llm",
+   "style": "paraphrase",
+   "refs": [
+    "iq/lmi-quantization"
+   ]
+  },
+  {
+   "q": "how do i get the index and the item at the same time in a for loop",
+   "subject": "python",
+   "style": "beginner",
+   "refs": [
+    "lesson/py-enum-zip"
+   ]
+  },
+  {
+   "q": "filter rows by a condition",
+   "subject": "sql",
+   "style": "short",
+   "refs": [
+    "track/sql:where"
+   ]
+  },
+  {
+   "q": "learning from labelled examples",
+   "subject": "ml",
+   "style": "paraphrase",
+   "refs": [
+    "track/ml-course:supervised-learning"
+   ]
+  },
+  {
+   "q": "function that returns a function that remembers a number",
+   "subject": "python",
+   "style": "paraphrase",
+   "refs": [
+    "problem/make_adders"
+   ]
+  },
+  {
+   "q": "two methods with the same name but different parameters in java",
+   "subject": "java",
+   "style": "direct",
+   "refs": [
+    "lesson/java-overloading"
+   ]
+  },
+  {
+   "q": "how many different values are in my list",
+   "subject": "python",
+   "style": "beginner",
+   "refs": [
+    "problem/count_unique"
+   ]
+  },
+  {
+   "q": "two people edit the same row and one overwrites the other, how to detect it with a version number",
+   "subject": "sql",
+   "style": "scenario",
+   "refs": [
+    "iq/sqi-optimistic"
+   ]
+  },
+  {
+   "q": "forward proxy vs reverse proxy",
+   "subject": "system-design",
+   "style": "short",
+   "refs": [
+    "iq/sq-proxies",
+    "sd/proxies"
+   ]
+  },
+  {
+   "q": "find an element bigger than its neighbours",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "i150/find-a-peak"
+   ]
+  },
+  {
+   "q": "in what order do try except else finally run",
+   "subject": "python",
+   "style": "direct",
+   "refs": [
+    "iq/pyq-exceptions-flow",
+    "lesson/py-else-finally"
+   ]
+  },
+  {
+   "q": "how to print a number with 2 decimals in java",
+   "subject": "java",
+   "style": "beginner",
+   "refs": [
+    "lesson/java-printf"
+   ]
+  },
+  {
+   "q": "my model is 99 percent accurate but catches no fraud",
+   "subject": "ml",
+   "style": "scenario",
+   "refs": [
+    "iq/mli-accuracy-paradox",
+    "track/ml-course:accuracy-paradox"
+   ]
+  },
+  {
+   "q": "prime numbers up to n fast",
+   "subject": "dsa",
+   "style": "short",
+   "refs": [
+    "dsa/sieve"
+   ]
+  },
+  {
+   "q": "search shows the old price for a few seconds after an update",
+   "subject": "system-design",
+   "style": "scenario",
+   "refs": [
+    "iq/sq-cqrs-lag"
+   ]
+  },
+  {
+   "q": "why does training a model cost more than running it",
+   "subject": "llm",
+   "style": "direct",
+   "refs": [
+    "iq/lmi-train-vs-infer"
+   ]
+  },
+  {
+   "q": "keep every past salary of an employee in a table",
+   "subject": "sql",
+   "style": "scenario",
+   "refs": [
+    "iq/sqi-audit-history"
+   ]
+  },
+  {
+   "q": "explaining a model's decision to a manager",
+   "subject": "ml",
+   "style": "paraphrase",
+   "refs": [
+    "iq/mli-interpretability"
+   ]
+  },
+  {
+   "q": "moving data when you add more shards",
+   "subject": "system-design",
+   "style": "paraphrase",
+   "refs": [
+    "sd/resharding"
+   ]
+  },
+  {
+   "q": "restore the database to how it was at 3pm yesterday",
+   "subject": "sql",
+   "style": "scenario",
+   "refs": [
+    "iq/sqi-backups"
+   ]
+  },
+  {
+   "q": "deep copy a linked list where nodes point to random nodes",
+   "subject": "dsa",
+   "style": "direct",
+   "refs": [
+    "i150/copy-with-random"
+   ]
+  },
+  {
+   "q": "clustering that finds odd shaped groups and noise",
+   "subject": "ml",
+   "style": "paraphrase",
+   "refs": [
+    "iq/mli-dbscan"
+   ]
+  },
+  {
+   "q": "how do i stop my program crashing when something goes wrong in java",
+   "subject": "java",
+   "style": "beginner",
+   "refs": [
+    "lesson/java-try-catch"
+   ]
+  },
+  {
+   "q": "chatbot that answers from our company wiki",
+   "subject": "ai-system-design",
+   "style": "scenario",
+   "refs": [
+    "sd/rag-chat"
+   ]
+  },
+  {
+   "q": "how do you make a function in python",
+   "subject": "python",
+   "style": "beginner",
+   "refs": [
+    "lesson/py-def"
+   ]
+  },
+  {
+   "q": "sessions or jwt for logins",
+   "subject": "system-design",
+   "style": "short",
+   "refs": [
+    "iq/sq-auth",
+    "sd/auth-sessions"
+   ]
+  },
+  {
+   "q": "leaderless vs leader replication",
+   "subject": "nosql",
+   "style": "short",
+   "refs": [
+    "iq/nqi-replication-modes"
+   ]
+  },
+  {
+   "q": "stop someone setting a negative age on my class",
+   "subject": "python",
+   "style": "scenario",
+   "refs": [
+    "problem/age_property"
+   ]
+  },
+  {
+   "q": "few large gpus or many small gpus",
+   "subject": "ai-system-design",
+   "style": "short",
+   "refs": [
+    "iq/aiq-gpu-choice"
+   ]
+  },
+  {
+   "q": "matching a value inside an array field in mongodb",
+   "subject": "nosql",
+   "style": "direct",
+   "refs": [
+    "iq/nqi-mg-arrays"
+   ]
+  },
+  {
+   "q": "what does lazy mean for java streams",
+   "subject": "java",
+   "style": "direct",
+   "refs": [
+    "iq/jq-streams"
+   ]
+  },
+  {
+   "q": "decoder only vs encoder only models",
+   "subject": "llm",
+   "style": "short",
+   "refs": [
+    "iq/lmi-encoder-decoder"
+   ]
+  },
+  {
+   "q": "split the list in half, sort each half, then combine",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "dsa/merge-sort"
+   ]
+  },
+  {
+   "q": "what does with open do and why use it",
+   "subject": "python",
+   "style": "beginner",
+   "refs": [
+    "iq/pyq-with"
+   ]
+  },
+  {
+   "q": "sorting like you sort playing cards in your hand",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "dsa/insertion-sort"
+   ]
+  },
+  {
+   "q": "number that ends at 1 when you keep summing squares of its digits",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "i150/digit-square-chain"
+   ]
+  },
+  {
+   "q": "split one huge table by month",
+   "subject": "sql",
+   "style": "scenario",
+   "refs": [
+    "track/sql:partitioning"
+   ]
+  },
+  {
+   "q": "show the answer word by word as the model writes it",
+   "subject": "ai-system-design",
+   "style": "paraphrase",
+   "refs": [
+    "sd/streaming-tokens"
+   ]
+  },
+  {
+   "q": "process events continuously as they arrive instead of nightly",
+   "subject": "system-design",
+   "style": "paraphrase",
+   "refs": [
+    "sd/stream-processing"
+   ]
+  },
+  {
+   "q": "what can a single neuron not learn",
+   "subject": "ml",
+   "style": "paraphrase",
+   "refs": [
+    "iq/mli-perceptron"
+   ]
+  },
+  {
+   "q": "next generation of cells in a grid",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "i150/life-step"
+   ]
+  },
+  {
+   "q": "how many lines does my text file have",
+   "subject": "python",
+   "style": "beginner",
+   "refs": [
+    "problem/count_lines"
+   ]
+  },
+  {
+   "q": "mae vs rmse",
+   "subject": "ml",
+   "style": "short",
+   "refs": [
+    "track/ml-course:regression-metrics"
+   ]
+  },
+  {
+   "q": "our whole aws region goes down, how do we keep taking orders",
+   "subject": "system-design",
+   "style": "scenario",
+   "refs": [
+    "iq/sq-dr-strategy"
+   ]
+  },
+  {
+   "q": "undo steps of a booking across services when one step fails",
+   "subject": "system-design",
+   "style": "scenario",
+   "refs": [
+    "sd/saga"
+   ]
+  },
+  {
+   "q": "how big should the pieces of my documents be for retrieval",
+   "subject": "ai-system-design",
+   "style": "direct",
+   "refs": [
+    "iq/aiq-chunking"
+   ]
+  },
+  {
+   "q": "get the first letter of a string",
+   "subject": "python",
+   "style": "beginner",
+   "refs": [
+    "lesson/py-str-index"
+   ]
+  },
+  {
+   "q": "build a dict in one line",
+   "subject": "python",
+   "style": "short",
+   "refs": [
+    "lesson/py-dict-comp"
+   ]
+  },
+  {
+   "q": "sorting numbers digit by digit",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "dsa/radix-sort"
+   ]
+  },
+  {
+   "q": "why does it matter that equal items keep their order after sorting",
+   "subject": "dsa",
+   "style": "direct",
+   "refs": [
+    "iq/dq-stable-sort"
+   ]
+  },
+  {
+   "q": "swap neighbours until the list is sorted java",
+   "subject": "java",
+   "style": "paraphrase",
+   "refs": [
+    "lesson/java-bubble-sort"
+   ]
+  },
+  {
+   "q": "a bad update ruined every email address and the replicas copied it",
+   "subject": "system-design",
+   "style": "scenario",
+   "refs": [
+    "iq/sq-replica-not-backup"
+   ]
+  },
+  {
+   "q": "making unique ids across many servers",
+   "subject": "system-design",
+   "style": "paraphrase",
+   "refs": [
+    "sd/id-generator"
+   ]
+  },
+  {
+   "q": "services share one api key, what is wrong",
+   "subject": "system-design",
+   "style": "scenario",
+   "refs": [
+    "iq/sq-service-identity"
+   ]
+  },
+  {
+   "q": "why do llms split text into tokens instead of letters",
+   "subject": "llm",
+   "style": "direct",
+   "refs": [
+    "iq/lmi-what-is-token"
+   ]
+  },
+  {
+   "q": "count ones in binary for each number",
+   "subject": "dsa",
+   "style": "short",
+   "refs": [
+    "i150/count-the-ones"
+   ]
+  },
+  {
+   "q": "downsides of event sourcing everything",
+   "subject": "system-design",
+   "style": "direct",
+   "refs": [
+    "iq/sq-es-tradeoffs"
+   ]
+  },
+  {
+   "q": "why put nginx in front of slow mobile clients",
+   "subject": "system-design",
+   "style": "direct",
+   "refs": [
+    "iq/sq-proxy-buffer"
+   ]
+  },
+  {
+   "q": "how do i walk down a hill to the lowest loss",
+   "subject": "ml",
+   "style": "beginner",
+   "refs": [
+    "track/ml-course:gradient-descent"
+   ]
+  },
+  {
+   "q": "generator function that pauses and resumes",
+   "subject": "python",
+   "style": "paraphrase",
+   "refs": [
+    "lesson/py-yield"
+   ]
+  },
+  {
+   "q": "what happens to child rows when the parent row is deleted",
+   "subject": "sql",
+   "style": "scenario",
+   "refs": [
+    "iq/sqi-foreign-key",
+    "track/sql:foreign-keys"
+   ]
+  },
+  {
+   "q": "add two numbers stored as linked lists of digits",
+   "subject": "dsa",
+   "style": "direct",
+   "refs": [
+    "i150/add-digit-chains"
+   ]
+  },
+  {
+   "q": "longer prompts need way more gpus, why",
+   "subject": "ai-system-design",
+   "style": "scenario",
+   "refs": [
+    "iq/aiq-design-explain-numbers"
+   ]
+  },
+  {
+   "q": "why not use float for money in a database",
+   "subject": "sql",
+   "style": "direct",
+   "refs": [
+    "iq/sqi-data-types"
+   ]
+  },
+  {
+   "q": "only 2000 labelled photos, how to train a good classifier",
+   "subject": "ml",
+   "style": "scenario",
+   "refs": [
+    "iq/mli-transfer-learning"
+   ]
+  },
+  {
+   "q": "insert or update if it already exists",
+   "subject": "sql",
+   "style": "short",
+   "refs": [
+    "iq/sqi-upsert"
+   ]
+  },
+  {
+   "q": "java list that can grow",
+   "subject": "java",
+   "style": "beginner",
+   "refs": [
+    "lesson/java-arraylist"
+   ]
+  }
+ ],
+ "outside": [
+  {
+   "q": "whats the capital of australia",
+   "type": "other-subject"
+  },
+  {
+   "q": "how many calories in a banana",
+   "type": "other-subject"
+  },
+  {
+   "q": "explain the causes of world war one",
+   "type": "other-subject"
+  },
+  {
+   "q": "how do i use tailwind css grid",
+   "type": "other-tech"
+  },
+  {
+   "q": "how to deploy a next.js app to vercel",
+   "type": "other-tech"
+  },
+  {
+   "q": "what is the difference between vue and svelte",
+   "type": "other-tech"
+  },
+  {
+   "q": "how does postgres toast storage compress large values",
+   "type": "near-miss"
+  },
+  {
+   "q": "what is the gil free build in python 3.13",
+   "type": "near-miss"
+  },
+  {
+   "q": "how does cassandra hinted handoff timeout work",
+   "type": "near-miss"
+  },
+  {
+   "q": "I'm tired of studying",
+   "type": "personal"
+  },
+  {
+   "q": "are you better than chatgpt",
+   "type": "personal"
+  },
+  {
+   "q": "do you like music",
+   "type": "personal"
+  },
+  {
+   "q": "write my resume for me",
+   "type": "task"
+  },
+  {
+   "q": "order me a pizza",
+   "type": "task"
+  },
+  {
+   "q": "translate this into german please",
+   "type": "task"
+  },
+  {
+   "q": "remind me to study at 8pm",
+   "type": "task"
+  }
+ ]
+}
