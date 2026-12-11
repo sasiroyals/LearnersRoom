@@ -9,7 +9,7 @@ import {
   cxStartTimer,
   cxStopTimer,
   renderInterview
-} from "./c.JNE353JO.js";
+} from "./c.FFCDM34B.js";
 import "./c.MYMF6FYF.js";
 import "./c.ERDPVABR.js";
 import "./c.YAR7P6A5.js";
@@ -25,7 +25,7 @@ import {
   tkTokens
 } from "./c.FVECSCLZ.js";
 import "./c.DFV54LCO.js";
-import "./c.5T4375W2.js";
+import "./c.EAW4THWO.js";
 
 // src/js/30-coach.js
 import { LR_META as LR_META2 } from "lr-shell";

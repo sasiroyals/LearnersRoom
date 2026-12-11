@@ -8,7 +8,7 @@ import {
   nqPara,
   nqPlayer,
   nqTry
-} from "./c.OHESZ5BY.js";
+} from "./c.ILYZUHZI.js";
 import {
   DB_MACHINES,
   DB_RIGS,
@@ -19,8 +19,8 @@ import {
   dbMorph,
   dbStreak,
   dbThumb
-} from "./c.SQK4MQFP.js";
-import "./c.5T4375W2.js";
+} from "./c.OAG2N5Y3.js";
+import "./c.EAW4THWO.js";
 
 // src/js/gen/css.nosql.js
 lrStyle("nosql", `/* nosql.css: the NoSQL and Distributed Databases module (#/nosql). Extends the DSA lesson desk; existing tokens only. */

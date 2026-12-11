@@ -89,7 +89,7 @@ function snap(o) {
     const line = stage.querySelector('.ln.active, #co-code .is-ran, #co-code .is-call, #co-code .is-err, #co-code .is-next');
     out.line = line ? norm(line.textContent) : '';
   }
-  const ask = (say && say.querySelector('.sd-ask')) || (stage && stage.querySelector('.sd-ask, .ds-ask'));
+  const ask = (say && say.querySelector('.sd-ask')) || (stage && stage.querySelector('.sd-ask, .ds-ask, .lr-guess'));
   if (ask) out.ask = norm(ask.innerText);
   if (talk !== undefined && !o.gate) out.talk = talk;   /* while a guess-first question holds the step, the caption is the question; the shown step's talk is in its own record */
   hid.forEach(([e, css]) => { e.style.cssText = css; });
@@ -106,6 +106,14 @@ async function walkKit(page, scope, kind = 'kit') {
   for (let guard = 0; guard < 500; guard++) {
     const s = await page.evaluate(snap, { kind, scope });
     steps.push(s);
+    if (s.ask && await page.evaluate(sc => !!document.querySelector(sc + ' .lr-guess'), scope)) {   // LR2-EDU-008: a lesson's one guess
+      await page.evaluate(sc => document.querySelector(sc + ' .lr-guess [data-g="0"]').click(), scope);
+      await page.waitForTimeout(60);
+      steps.push({ feedback: await page.evaluate(sc => document.querySelector(sc + ' .lr-guess-r').innerText.replace(/\s+/g, ' ').trim(), scope) });
+      await page.evaluate(sc => document.querySelector(sc + ' .lr-guess [data-gx="go"]').click(), scope);
+      await page.waitForTimeout(90);
+      continue;
+    }
     if (s.ask) {   // a guess-first question: answer with the first option and record the feedback
       const fb = await page.evaluate(sc => { const a = document.querySelector(sc + ' .sd-ask [data-a], ' + sc + ' .ds-ask [data-a]'); if (!a) return null; a.click(); return true; }, scope);
       if (fb) { await page.waitForTimeout(80); steps.push({ feedback: (await page.evaluate(snap, { kind, scope })).say }); }

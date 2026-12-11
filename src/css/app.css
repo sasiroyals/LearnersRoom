@@ -2015,7 +2015,7 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 @media (max-width:640px){
   .co-nowline:not(:empty){display:flex;gap:8px;align-items:baseline;position:sticky;top:0;z-index:3;padding:7px 12px;background:var(--code-bg);border-bottom:1px solid var(--line);font:400 13px/1.45 var(--f-mono);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .co-nowline code{min-width:0;overflow:hidden;text-overflow:ellipsis}
-  .co-nl-h{flex:none;font:600 11.5px var(--f-body);color:var(--accent)}
+  .co-nl-h{flex:none;font:600 11.5px var(--f-body);color:var(--ref)}
   .co-right .lr-stagecard{display:flex;flex-direction:column}
   .co-right .lr-stagecard>.co-ctl{order:1}.co-right .lr-stagecard>.co-cap{order:2}
   .co-bubble{display:none!important}
@@ -5180,3 +5180,15 @@ body.lr-fetching{cursor:progress}
 .lr-adv-tag{font:600 11px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line-2);border-radius:6px;padding:1px 6px}
 .lr-adv-b{padding:0 12px 10px}
 .lr-adv-b>:first-child{margin-top:0}
+/* LR2-EDU-008: one guess in a lesson's normal path (20k-kit.js kitGuessGate) */
+.lr-guess{margin:0 0 10px;padding:12px 14px;border:1px solid var(--ref);border-radius:12px;background:var(--ref-soft)}
+.lr-guess-k{margin:0;font:600 12.5px var(--f-body);color:var(--ref)}
+.lr-guess-q{margin:4px 0 8px;font-size:15px;line-height:1.5}
+.lr-guess-o{display:flex;flex-wrap:wrap;gap:8px}
+.lr-guess-o .btn.ok{border-color:var(--good,#1a7f4b);color:var(--good,#1a7f4b)}
+.lr-guess-o .btn.no{border-color:var(--bad,#b42318);color:var(--bad,#b42318)}
+.lr-guess-r{margin:8px 0 0;font-size:14px;line-height:1.5}
+.lr-guess-r .good{color:var(--good,#1a7f4b);font-weight:600}.lr-guess-r .bad{color:var(--bad,#b42318);font-weight:600}
+.lr-guess-x{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.lr-guess code{font:500 .88em var(--f-mono);background:var(--code-bg);border-radius:4px;padding:0 4px}
+.ds-say>.lr-guess{grid-column:1/-1}

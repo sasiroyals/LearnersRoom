@@ -19,7 +19,7 @@ import { ivOpen, tryOpen } from './00f-late.js';
 import { dsDone, dsP } from './07d-meta.js';
 import { lrGo, routeSync } from './16-router.js';
 import { sx } from './19-search.js';
-import { DS_EASE, DS_ICON, dsCodeHidden, dsMorph, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { DS_EASE, DS_ICON, dsCodeHidden, dsMorph, dsNarrow, dsReduce, dsTabKeys, kitGuessGate, kitQuizGuess } from './20k-kit.js';
 import { AL_EV, AL_OPS, alFind, alJava, alParse, alProgram, alTrace } from './21-algo.js';
 import { DS_LABS } from './26b-dsa-bigo.js';
 import { dsp, dspOpen, dspRender } from './28-dsa-play.js';
@@ -394,7 +394,7 @@ export function dsRenderLesson(){
   };
   wireNav();
   box.querySelectorAll('.ds-lh [data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les, 'story'));
-  dsCentre(L, true);
+  dsCentre(L, false);   /* LR2-EDU-008: a lesson waits for Play on open */
   dsGuide(L);
 }
 /* focus mode: only the simulation (and its controls) stays on screen */
@@ -446,8 +446,18 @@ export function dsCentre(L, autoplay){
     onStep:(P, st)=>{ if(P.L) dsNow(P, st); else dsNowNaive(P, st); },
     onLoad:()=>{ if(ds.ch==='test') dsGuide(L); },
     onEnd:()=>{ if(main && !dsP(L.id).watched){ dsSave(L.id, p=>{ p.watched = 1; }); } }});
+  if(main) kitGuessGate(ds.player, host, P=> dsGuessPick(L, P));
   const calm = typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(autoplay && !calm) ds.player.start();
+}
+/* the guess in a DSA lesson's normal path: its first live prediction on the real run (what the next step does), else
+   a fixed prediction or the first question, half way through */
+export function dsGuessPick(L, P){
+  const S = P.run.steps, n = S.length, mid = Math.max(1, Math.floor((n - 1)/2));
+  for(let j = 1; j < n - 1; j++){ const d = P.predictAt(j); if(d) return {j, q:d.p.q, why:d.p.why, opts:d.opts, kick:'Guess what happens next'}; }
+  const f = (L.predict || []).find(p=> p.choice);
+  if(f && n > 2) return {j:mid, q:f.q, why:f.why, kick:'Guess before you go on', opts:f.choice.map((c, i)=> ({label:c, ok:i===f.answer}))};
+  return n > 2 ? kitQuizGuess(L.quiz, mid) : null;
 }
 /* while the natural approach plays, the step card says so */
 export function dsNowNaive(P, st){
@@ -553,7 +563,7 @@ export function dsTryPredict(L, k, box){
     const r = box.querySelector('.ds-ask-r'); r.hidden = false;
     r.innerHTML = `<span class="${x.ok ? 'good' : 'bad'}">${x.ok ? 'Right.' : 'Not this time.'}</span> ${esc(d.p.why)} <button type="button" class="btn-ink sm" data-a2="go">See it happen</button>`;
     dsSave(L.id, p=>{ p.pred = p.pred || {right:0, of:0}; p.pred.of++; if(x.ok) p.pred.right++; });
-    r.querySelector('[data-a2="go"]').onclick = ()=>{ if(P.alive) P.go(d.j + 1); };
+    r.querySelector('[data-a2="go"]').onclick = ()=>{ if(P.alive) (P.goRaw || P.go)(d.j + 1); };
     r.querySelector('[data-a2="go"]').focus();
   });
   box.querySelector('[data-o]').focus();

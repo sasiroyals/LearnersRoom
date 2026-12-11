@@ -26,6 +26,7 @@ import {
   IQ_ANS,
   IQ_RATE,
   IQ_RATES,
+  KIT_GUESS,
   alAdd,
   alCells,
   alPtr,
@@ -39,6 +40,9 @@ import {
   dsTabKeys,
   iqJ,
   iqSet,
+  kitGuessGate,
+  kitGuessOn,
+  kitQuizGuess,
   nqBm25,
   nqRrf,
   nqWords,
@@ -54,7 +58,7 @@ import {
   scStack,
   scWatch,
   scWrap
-} from "./c.5T4375W2.js";
+} from "./c.EAW4THWO.js";
 export {
   DS_EASE,
   DS_ICON,
@@ -64,6 +68,7 @@ export {
   IV_EQ,
   IV_LABEL,
   IV_PHRASE,
+  KIT_GUESS,
   SD_GLOSSARY,
   TK_STOP,
   TK_SYN,
@@ -89,6 +94,9 @@ export {
   ivTerms,
   ivToks,
   ivWords,
+  kitGuessGate,
+  kitGuessOn,
+  kitQuizGuess,
   nqBm25,
   nqRrf,
   nqWords,

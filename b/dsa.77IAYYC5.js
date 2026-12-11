@@ -56,6 +56,7 @@ import {
   dsFocus,
   dsGo,
   dsGrowth,
+  dsGuessPick,
   dsGuide,
   dsHero,
   dsHeroDraw,
@@ -115,7 +116,7 @@ import {
   srSync,
   srTick,
   srWork
-} from "./c.DTTFCFEO.js";
+} from "./c.ZJJO4PQO.js";
 import {
   DSA_LESSONS
 } from "./c.Z5HP2ZQG.js";
@@ -127,7 +128,7 @@ import {
   scChip,
   scFly,
   scHeap
-} from "./c.5T4375W2.js";
+} from "./c.EAW4THWO.js";
 
 // src/js/26-dsa-code.js
 var jArr = (a) => "new int[]{" + a.join(", ") + "}";
@@ -17964,6 +17965,7 @@ export {
   dsFocus,
   dsGo,
   dsGrowth,
+  dsGuessPick,
   dsGuide,
   dsHero,
   dsHeroDraw,

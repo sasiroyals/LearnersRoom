@@ -13,12 +13,14 @@ import {
   dsNarrow,
   dsReduce,
   dsTabKeys,
+  kitGuessGate,
+  kitQuizGuess,
   scChip,
   scFly,
   scQueue,
   scStack,
   scWrap
-} from "./c.5T4375W2.js";
+} from "./c.EAW4THWO.js";
 
 // src/js/21-algo.js
 import { esc } from "lr-shell";
@@ -2200,7 +2202,7 @@ function dsRenderLesson() {
   };
   wireNav();
   box.querySelectorAll(".ds-lh [data-les]").forEach((b) => b.onclick = () => dsOpen(b.dataset.les, "story"));
-  dsCentre(L, true);
+  dsCentre(L, false);
   dsGuide(L);
 }
 function dsFocus(on) {
@@ -2312,8 +2314,19 @@ function dsCentre(L, autoplay) {
       }
     }
   });
+  if (main) kitGuessGate(ds.player, host, (P) => dsGuessPick(L, P));
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (autoplay && !calm) ds.player.start();
+}
+function dsGuessPick(L, P) {
+  const S = P.run.steps, n = S.length, mid = Math.max(1, Math.floor((n - 1) / 2));
+  for (let j = 1; j < n - 1; j++) {
+    const d = P.predictAt(j);
+    if (d) return { j, q: d.p.q, why: d.p.why, opts: d.opts, kick: "Guess what happens next" };
+  }
+  const f = (L.predict || []).find((p) => p.choice);
+  if (f && n > 2) return { j: mid, q: f.q, why: f.why, kick: "Guess before you go on", opts: f.choice.map((c, i) => ({ label: c, ok: i === f.answer })) };
+  return n > 2 ? kitQuizGuess(L.quiz, mid) : null;
 }
 function dsNowNaive(P, st) {
   const el = $("#ds-now");
@@ -2471,7 +2484,7 @@ function dsTryPredict(L, k, box) {
       if (x.ok) p.pred.right++;
     });
     r.querySelector('[data-a2="go"]').onclick = () => {
-      if (P.alive) P.go(d.j + 1);
+      if (P.alive) (P.goRaw || P.go)(d.j + 1);
     };
     r.querySelector('[data-a2="go"]').focus();
   });
@@ -2862,6 +2875,7 @@ export {
   dsNow,
   dsGuide,
   dsCentre,
+  dsGuessPick,
   dsNowNaive,
   dsShow,
   dsP2,

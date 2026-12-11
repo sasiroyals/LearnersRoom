@@ -4,11 +4,11 @@ import {
   nqFmt,
   nqPlayer,
   nqTry
-} from "./c.OHESZ5BY.js";
+} from "./c.ILYZUHZI.js";
 import {
   dbHero,
   dbThumb
-} from "./c.SQK4MQFP.js";
+} from "./c.OAG2N5Y3.js";
 import {
   LLM_DATA
 } from "./c.VBURCYJR.js";
@@ -25,8 +25,10 @@ import {
   dsReduce,
   dsTabKeys,
   iqJ,
-  iqSet
-} from "./c.5T4375W2.js";
+  iqSet,
+  kitGuessGate,
+  kitQuizGuess
+} from "./c.EAW4THWO.js";
 
 // src/js/60-llm-0-engine.js
 var LM = LLM_DATA;
@@ -4268,7 +4270,7 @@ function lmCentre(L) {
       });
     }
   });
-  if (!dsReduce()) lmS.player.start();
+  kitGuessGate(lmS.player, $("#lm-player"), (P) => P.run.steps.length > 2 ? kitQuizGuess(L.quiz, Math.max(1, Math.floor((P.run.steps.length - 1) / 2))) : null);
 }
 function lmGuide(L) {
   const box = $("#llms"), ci = LM_GUIDE.findIndex((c) => c[0] === lmS.ch), k = LM_ORDER.indexOf(L.id);

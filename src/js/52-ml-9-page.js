@@ -13,7 +13,7 @@ import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { lrAreaBack, lrTrack } from './07a-catalog.js';
 import { routeSync } from './16-router.js';
-import { DS_ICON, dsAfter, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { DS_ICON, dsAfter, dsNarrow, dsReduce, dsTabKeys, kitGuessGate, kitQuizGuess } from './20k-kit.js';
 import { dbBump } from './39-db-fx.js';
 import { dbHero } from './39-db-look.js';
 import { ML } from './52-ml-0-engine.js';
@@ -224,7 +224,7 @@ export function mlCentre(L){
   ml.player = mlPlayer($('#ml-player'), L.sim, {focused:ml.focus, onFocus:()=> mlFocus(!ml.focus),
     onStep:(P, st)=>{ const el = $('#ml-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Why this step</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
     onEnd:()=>{ if(!mlP(L.id).watched) mlSave(L.id, p=>{ p.watched = 1; }); }});
-  if(!dsReduce()) ml.player.start();
+  kitGuessGate(ml.player, $('#ml-player'), P=> P.run.steps.length > 2 ? kitQuizGuess(L.quiz, Math.max(1, Math.floor((P.run.steps.length - 1)/2))) : null);   /* LR2-EDU-008: waits for Play */
 }
 export function mlGuide(L){
   const box = $('#learnml'), ci = ML_GUIDE.findIndex(c=> c[0]===ml.ch), k = ML_ORDER.indexOf(L.id);

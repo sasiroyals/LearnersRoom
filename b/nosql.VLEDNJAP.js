@@ -4,13 +4,13 @@ import {
   nqFmt,
   nqPlayer,
   nqTry
-} from "./c.OHESZ5BY.js";
+} from "./c.ILYZUHZI.js";
 import {
   dbHero,
   dbMachine,
   dbMorph,
   dbThumb
-} from "./c.SQK4MQFP.js";
+} from "./c.OAG2N5Y3.js";
 import {
   NOSQL_DATA
 } from "./c.UFUYP7ME.js";
@@ -24,14 +24,15 @@ import {
   IQ_RATES,
   dsAfter,
   dsNarrow,
-  dsReduce,
   dsTabKeys,
   iqJ,
   iqSet,
+  kitGuessGate,
+  kitQuizGuess,
   nqBm25,
   nqRrf,
   nqWords
-} from "./c.5T4375W2.js";
+} from "./c.EAW4THWO.js";
 
 // src/js/40-nosql-0-doc.js
 var NQ_TYPE_ORDER = { null: 1, number: 2, string: 3, object: 4, array: 5, oid: 6, bool: 7, date: 8, regex: 9 };
@@ -8995,7 +8996,7 @@ function nqCentre(L) {
       });
     }
   });
-  if (!dsReduce()) nq.player.start();
+  kitGuessGate(nq.player, host, (P) => P.run.steps.length > 2 ? kitQuizGuess(L.quiz, Math.max(1, Math.floor((P.run.steps.length - 1) / 2))) : null);
 }
 function nqGuide(L) {
   const box = $3("#nosql"), ci = NQ_GUIDE.findIndex((c) => c[0] === nq.ch), k = NQ_ORDER.indexOf(L.id);

@@ -17,7 +17,7 @@ import { PAGES, mode, setMode } from './00d-modes.js';
 import { sqInline } from './00e-ui.js';
 import { lrAreaBack, lrTrack } from './07a-catalog.js';
 import { routeSync } from './16-router.js';
-import { DS_ICON, dsAfter, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { DS_ICON, dsAfter, dsNarrow, dsReduce, dsTabKeys, kitGuessGate, kitQuizGuess } from './20k-kit.js';
 import { dbBump, dbMorph } from './39-db-fx.js';
 import { dbHero, dbMachine, dbThumb } from './39-db-look.js';
 import { DB_CHAPTER, nqPackets, nqPlayer, nqTry } from './39-db-player.js';
@@ -136,7 +136,7 @@ export function nqCentre(L){
   nq.player = nqPlayer(host, L.sim, {sims:NQ_SIMS, engines:NQ_ENGINES, focused:nq.focus, onFocus:()=> nqFocus(!nq.focus),
     onStep:(P, st)=>{ const el = $('#nq-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Why this step</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
     onEnd:()=>{ if(!nqP(L.id).watched) nqSave(L.id, p=>{ p.watched = 1; }); }});
-  if(!dsReduce()) nq.player.start();
+  kitGuessGate(nq.player, host, P=> P.run.steps.length > 2 ? kitQuizGuess(L.quiz, Math.max(1, Math.floor((P.run.steps.length - 1)/2))) : null);   /* LR2-EDU-008: waits for Play */
 }
 export function nqGuide(L){
   const box = $('#nosql'), ci = NQ_GUIDE.findIndex(c=> c[0]===nq.ch), k = NQ_ORDER.indexOf(L.id);

@@ -11,7 +11,7 @@ import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { lrAreaBack, lrTrack } from './07a-catalog.js';
 import { routeSync } from './16-router.js';
-import { DS_ICON, dsAfter, dsMorph, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { DS_ICON, dsAfter, dsMorph, dsNarrow, dsReduce, dsTabKeys, kitGuessGate, kitQuizGuess } from './20k-kit.js';
 import { dbHero, dbThumb } from './39-db-look.js';
 import { DB_CHAPTER, nqPlayer, nqTry } from './39-db-player.js';
 import { LM, LMM, LM_CTX, LM_V, lmBpe, lmBpeEncode, lmDraw, lmFilter, lmForward, lmMap, lmNext, lmPrompt, lmRng, lmWords } from './60-llm-0-engine.js';
@@ -129,7 +129,7 @@ export function lmCentre(L){
   lmS.player = nqPlayer($('#lm-player'), L.sim, {sims:LM_SIMS, engines:LM_ENGINES, focused:lmS.focus, onFocus:()=> lmFocus(!lmS.focus),
     onStep:(P, st)=>{ const el = $('#lm-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Why this step</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
     onEnd:()=>{ if(!lmP(L.id).watched) lmSave(L.id, p=>{ p.watched = 1; }); }});
-  if(!dsReduce()) lmS.player.start();
+  kitGuessGate(lmS.player, $('#lm-player'), P=> P.run.steps.length > 2 ? kitQuizGuess(L.quiz, Math.max(1, Math.floor((P.run.steps.length - 1)/2))) : null);   /* LR2-EDU-008: waits for Play */
 }
 export function lmGuide(L){
   const box = $('#llms'), ci = LM_GUIDE.findIndex(c=> c[0]===lmS.ch), k = LM_ORDER.indexOf(L.id);

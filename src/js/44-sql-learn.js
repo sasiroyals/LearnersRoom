@@ -18,7 +18,7 @@ import { $, esc, lrMark, store } from './00-core.js';
 import { lrFitOn, lrSteps } from './00a-steps.js';
 import { lrHas, lrNeed, lrWith } from './00c-loader.js';
 import { sqInline } from './00e-ui.js';
-import { DS_EASE, DS_ICON, dsCodeHidden, dsReduce } from './20k-kit.js';
+import { DS_EASE, DS_ICON, dsCodeHidden, dsReduce, kitGuessGate, kitQuizGuess } from './20k-kit.js';
 import { dbMorph } from './39-db-fx.js';
 import { sqlFmt, sqlLabDb, sqlLib } from './41-sql-db.js';
 import { SQL_ORDER, sq, sqDone, sqGo, sqLevelOf, sqOpen, sqP, sqSave } from './42-sql-page.js';
@@ -68,6 +68,7 @@ export function sqlRenderLesson(){
   on('#sq-unfocus', ()=> sqFocus(false));
   sqGuide(C);
   sqx.player = sqPlayer($('#sq-player'), C);
+  kitGuessGate(sqx.player, $('#sq-player'), P=> P.run.steps.length > 2 ? kitQuizGuess(C.quiz, Math.max(1, Math.floor((P.run.steps.length - 1)/2))) : null);
 }
 /* `code` in lesson text becomes code; everything else is escaped */
 export function sqFocus(on){ sqx.focus = on; const l = $('#sql .ds-lesson'); if(l) l.classList.toggle('focus', on); const u = $('#sq-unfocus'); if(u) u.hidden = !on; const b = $('#sq-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
@@ -173,7 +174,7 @@ export function sqPlayer(host, C){
       P.run = run; P.sql = sql; P.i = 0; P.recorded = !!rec; P.badge(); P.fit();
       if(user){ if(sql===C.sql) store.set('lr.sql.q.' + C.id, ''); else store.set('lr.sql.q.' + C.id, sql); }
       P.code(); P.counters(); P.go(0);
-      if(user || (!dsReduce() && !P.started)){ P.started = true; P.start(); }
+      if(user){ P.started = true; P.start(); }   /* LR2-EDU-008: the lesson's own run waits for Play */
     }catch(e){
       if(!P.alive) return;
       err.textContent = e && e.message || String(e); err.hidden = false;

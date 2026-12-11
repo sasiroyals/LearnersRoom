@@ -147,6 +147,82 @@ function nqRrf(lists, k) {
   lists.forEach((L) => L.forEach((id, r) => sc.set(id, (sc.get(id) || 0) + 1 / (k + r + 1))));
   return [...sc.entries()].map(([id, s]) => ({ id, s })).sort((a, b) => b.s - a.s || (a.id < b.id ? -1 : 1));
 }
+var KIT_GUESS = "lr.dsa.guess.off";
+var kitGuessOn = () => store.get(KIT_GUESS) !== "1";
+var kitFmt = (s) => esc(String(s || "")).replace(/`([^`]+)`/g, "<code>$1</code>");
+function kitQuizGuess(Q, at) {
+  const x = (Q || [])[0];
+  if (!x || !x.opts) return null;
+  return { j: at, q: x.q, why: x.why, kick: "Check yourself before you go on", opts: x.opts.map((o, i) => ({ label: o, ok: i === x.a })) };
+}
+function kitGuessGate(P, host, pick) {
+  const go = P.go;
+  let G = null, run = null, done = false;
+  const say = () => host.querySelector(".ds-say");
+  const clear = () => {
+    const c = host.querySelector(".lr-guess");
+    if (c) c.remove();
+  };
+  const ask = () => {
+    clear();
+    const box = say();
+    if (!box) return false;
+    const el = document.createElement("div");
+    el.className = "lr-guess";
+    el.setAttribute("role", "group");
+    el.setAttribute("aria-label", "Guess before you look");
+    el.innerHTML = `<p class="lr-guess-k">${esc(G.kick || "Guess before you look")}</p><p class="lr-guess-q">${kitFmt(G.q)}</p>
+      <div class="lr-guess-o">${G.opts.map((x, i) => `<button type="button" class="btn" data-g="${i}">${kitFmt(x.label)}</button>`).join("")}</div>
+      <p class="lr-guess-r" hidden></p>
+      <p class="lr-guess-x"><button type="button" class="link-btn inline" data-gx="skip">Skip this one</button> · <button type="button" class="link-btn inline" data-gx="off">Turn off guesses</button></p>`;
+    box.prepend(el);
+    box.scrollTop = 0;
+    const on = () => {
+      clear();
+      done = true;
+      go(P.i + 1);
+    };
+    el.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => {
+      const x = G.opts[+b.dataset.g];
+      el.querySelectorAll("[data-g]").forEach((y) => {
+        y.disabled = true;
+        if (G.opts[+y.dataset.g].ok) y.classList.add("ok");
+      });
+      if (!x.ok) b.classList.add("no");
+      const r = el.querySelector(".lr-guess-r");
+      r.hidden = false;
+      r.innerHTML = `<span class="${x.ok ? "good" : "bad"}">${x.ok ? "Right." : "Not quite."}</span> ${kitFmt(G.why)} <button type="button" class="btn-ink sm" data-gx="go">See it happen</button>`;
+      r.querySelector('[data-gx="go"]').onclick = on;
+      r.querySelector('[data-gx="go"]').focus();
+      el.querySelector(".lr-guess-x").hidden = true;
+    });
+    el.querySelector('[data-gx="skip"]').onclick = on;
+    el.querySelector('[data-gx="off"]').onclick = () => {
+      store.set(KIT_GUESS, "1");
+      if (Auth && Auth.save) Auth.save();
+      on();
+    };
+    return true;
+  };
+  P.go = (i, ...rest) => {
+    if (!done && P.run && i === P.i + 1 && kitGuessOn()) {
+      if (run !== P.run) {
+        run = P.run;
+        G = pick(P) || null;
+      }
+      if (G && P.i === G.j && P.i < P.run.steps.length - 1) {
+        if (P.stop) P.stop();
+        if (P.sync) P.sync();
+        if (ask()) return;
+      }
+    }
+    if (i !== P.i + 1 || done) clear();
+    return go(i, ...rest);
+  };
+  P.guess = () => G;
+  P.goRaw = go;
+  return P;
+}
 
 // src/js/20k-scenes.js
 function scArcs(arcs) {
@@ -330,5 +406,9 @@ export {
   iqSet,
   nqWords,
   nqBm25,
-  nqRrf
+  nqRrf,
+  KIT_GUESS,
+  kitGuessOn,
+  kitQuizGuess,
+  kitGuessGate
 };

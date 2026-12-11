@@ -1,9 +1,10 @@
 // Checks the DSA lesson desk in a real browser, for every lesson:
-//   1. the live simulation sits in the centre (to the right of the guide column) and starts stepping on its own,
+//   1. the live simulation sits in the centre (to the right of the guide column) and waits for Play (LR2-EDU-008),
 //   2. every guide part (Story, Cost, Test yourself, Takeaways) renders on the left without restarting the simulation,
 //   3. the natural-approach switch swaps what the centre shows, and the curriculum drawer opens and closes with Esc,
 //   4. on a phone the simulation comes before the guide, and nothing throws along the way,
-//   5. playback is never interrupted: once playing, a lesson runs to its last step with no question in the stage,
+//   5. once playing, a lesson stops at most once, for its one guess (owner chose it, Phase 3), then runs to its
+//      last step; Skip and "Turn off guesses" never block, and with guesses off nothing stops it,
 //   6. predictions are asked only from "Test yourself", on the real run, and "See it happen" plays that step,
 //   7. the code panel collapses and returns, focus mode hides both side panels, and the step card follows the run.
 const { chromium } = require('playwright');
@@ -32,7 +33,7 @@ const path = require('path');
     if (!lab) {
       if (!(await page.locator('#ds-main .ds-stage').count())) bad.push(`${id}: no simulation in the centre`);
       const playing = await page.evaluate(() => window.LR_DSA.state.player && window.LR_DSA.state.player.play);
-      if (!playing) bad.push(`${id}: the simulation did not start on its own`);
+      if (playing) bad.push(`${id}: the simulation started playing on open`);
     }
     await page.evaluate(() => { if (window.LR_DSA.state.player) window.LR_DSA.state.player.mark = 1; });
     for (const ch of ['cost', 'test', 'takeaways', 'story']) {
@@ -52,27 +53,54 @@ const path = require('path');
       }
     }
   }
-  /* 5. uninterrupted playback */
+  /* 5. playback with the one guess */
   if (await page.locator('text=/predict what happens/i').count()) bad.push('a "predict what happens" button is still on the page');
-  for (const id of ids) {
+  let guessed = 0, skipped = 0;
+  for (const [n0, id] of ids.entries()) {
     const lab = await page.evaluate(i => !!window.LR_DSA.labs[window.LR_DSA.lessons.find(L => L.id === i).sims[0]], id);
     if (lab) continue;
     await page.evaluate(i => window.LR_DSA.open(i, 'story'), id);
-    const r = await page.evaluate(() => new Promise(res => {
-      const P = window.LR_DSA.state.player; P.speed = 64; let stalls = 0;
+    const play = () => page.evaluate(() => new Promise(res => {
+      const P = window.LR_DSA.state.player; P.speed = 64; let stalls = 0; P.start();
       const iv = setInterval(() => {
         const end = P.i === P.run.steps.length - 1;
         if (document.querySelector('#ds-main .ds-ask')) { clearInterval(iv); res('a question appeared in the stage'); }
         if (end) { clearInterval(iv); res(''); }
-        else if (!P.play) { clearInterval(iv); res(`playback stopped by itself at step ${P.i + 1}`); }
+        else if (!P.play) { clearInterval(iv); res(document.querySelector('#ds-main .lr-guess') ? 'guess' : `playback stopped by itself at step ${P.i + 1}`); }
         else if (++stalls > 400) { clearInterval(iv); res('did not reach the end in time'); }
       }, 25);
     }));
+    let r = await play();
+    if (r === 'guess') {
+      const G = await page.evaluate(() => { const P = window.LR_DSA.state.player, g = P.guess(); return { at: P.i, j: g.j, n: g.opts.length, ok: g.opts.filter(x => x.ok).length }; });
+      if (G.at !== G.j || G.n < 2 || G.ok !== 1) bad.push(`${id}: the guess is malformed ${JSON.stringify(G)}`);
+      if (n0 % 2) { await page.click('#ds-main .lr-guess [data-gx="skip"]'); skipped++; }
+      else { await page.click('#ds-main .lr-guess [data-g="0"]'); if (!(await page.locator('#ds-main .lr-guess .ok').count())) bad.push(`${id}: the guess shows no right answer`); await page.click('#ds-main .lr-guess [data-gx="go"]'); guessed++; }
+      if (await page.evaluate(() => window.LR_DSA.state.player.i) !== G.at + 1) bad.push(`${id}: answering the guess did not move on one step`);
+      r = await play();
+      if (r === 'guess') r = 'the guess came back after it was answered';
+    } else if (!r) bad.push(`${id}: no guess in the lesson's normal path`);
     if (r) bad.push(`${id}: ${r}`);
     const now = await page.locator('#ds-now').textContent();
     const n = await page.evaluate(() => window.LR_DSA.state.player.run.steps.length);
     if (!now.includes(`${n} of ${n}`)) bad.push(`${id}: the step card did not follow the simulation to its last step`);
     if (!(await page.evaluate(() => window.LR_DSA.done(window.LR_DSA.state.id)))) bad.push(`${id}: watching to the end was not recorded`);
+  }
+  /* 5b. "Turn off guesses": nothing stops playback afterwards, in any lesson */
+  {
+    const first = ids.find(i => i === 'binary-search');
+    await page.evaluate(i => window.LR_DSA.open(i, 'story'), first);
+    await page.evaluate(() => { const P = window.LR_DSA.state.player; P.go(P.guess() ? 0 : 0, true); });
+    const j = await page.evaluate(() => { const P = window.LR_DSA.state.player; P.go(0, true); for (let k = 0; k < P.run.steps.length && !document.querySelector('#ds-main .lr-guess'); k++) P.go(P.i + 1); return !!document.querySelector('#ds-main .lr-guess'); });
+    if (!j) bad.push('binary-search: no guess when stepping with Next');
+    else await page.click('#ds-main .lr-guess [data-gx="off"]');
+    for (const id of ['linear-search', 'binary-search']) {
+      await page.evaluate(i => window.LR_DSA.open(i, 'story'), id);
+      const r = await page.evaluate(() => new Promise(res => { const P = window.LR_DSA.state.player; P.speed = 64; P.start(); let s = 0;
+        const iv = setInterval(() => { if (P.i === P.run.steps.length - 1) { clearInterval(iv); res(''); } else if (!P.play) { clearInterval(iv); res('stopped at step ' + (P.i + 1) + ' with guesses off'); } else if (++s > 400) { clearInterval(iv); res('slow'); } }, 25); }));
+      if (r) bad.push(`${id}: ${r}`);
+    }
+    await page.evaluate(() => localStorage.removeItem('lr.dsa.guess.off'));
   }
   /* 6. predictions on demand */
   let asked = 0;
@@ -96,6 +124,7 @@ const path = require('path');
       asked++;
     }
   }
+  console.log(`guesses: ${guessed} answered, ${skipped} skipped`);
   /* 7. code panel and focus mode */
   await page.evaluate(() => window.LR_DSA.open('binary-search', 'story'));
   await page.click('#ds-player .ds-stage-top [data-a="code"]');
@@ -127,5 +156,5 @@ const path = require('path');
   await browser.close();
   errors.forEach(e => bad.push('page error: ' + e));
   if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
-  console.log(`DSA lessons: ${ids.length} lessons keep the live simulation in the centre with the guide on the left, play to the end without interruption, and ${asked} predictions open only on request`);
+  console.log(`DSA lessons: ${ids.length} lessons keep the live simulation in the centre with the guide on the left, wait for Play, stop once for their guess, then play to the end, and ${asked} predictions open only on request`);
 })();

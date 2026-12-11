@@ -80,7 +80,7 @@ function measure(o) {
     pic = document.querySelector('#sd-canvas .sd-svg');
     line = null;
   }
-  const gate = o.kind === 'course' ? !!document.querySelector('#co-cap .sd-ask') : o.kind === 'sd' ? !!document.querySelector('#sd-cap .sd-ask') : false;
+  const gate = o.kind === 'course' ? !!document.querySelector('#co-cap .sd-ask') : o.kind === 'sd' ? !!document.querySelector('#sd-cap .sd-ask') : !!document.querySelector(o.scope + ' .lr-guess');
   return { next: box(next), exp: box(exp), pic: box(pic), line: line ? box(line) : null, gate, vw, vh, top, bottom };
 }
 
@@ -117,8 +117,15 @@ async function stepKit(page, M, id) {
       nx.click(); return true;
     }, [ctl.toString(), M.scope]);
     if (!moved) break;
-    await page.waitForFunction(([sc, k]) => { const bar = [...document.querySelectorAll(sc + ' .lr-steps')].find(e => e.offsetParent); return bar && +bar.dataset.k !== k; }, [M.scope, k], { timeout: 4000 }).catch(() => {});
+    await page.waitForFunction(([sc, k]) => { const bar = [...document.querySelectorAll(sc + ' .lr-steps')].find(e => e.offsetParent); return (bar && +bar.dataset.k !== k) || !!document.querySelector(sc + ' .lr-guess'); }, [M.scope, k], { timeout: 4000 }).catch(() => {});
     await page.waitForTimeout(60);
+    // LR2-EDU-008: the lesson's one guess holds the step; it is measured as a gate, then skipped
+    if (await page.evaluate(sc => !!document.querySelector(sc + ' .lr-guess'), M.scope)) {
+      await page.evaluate(toTop, M.scope);
+      out.push({ k, ...(await page.evaluate(measure, { kind: M.kind, scope: M.scope, ins })), gate: true });
+      await page.evaluate(sc => document.querySelector(sc + ' .lr-guess [data-gx="skip"]').click(), M.scope);
+      await page.waitForTimeout(60);
+    }
   }
   return out;
 }
