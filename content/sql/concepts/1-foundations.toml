@@ -111,9 +111,22 @@ opts = ["None: keys can change freely", "Every other table that refers to the ol
 a = 1
 why = "A primary key is what other tables point at. A value that changes forces changes everywhere it is used, which is why stable ids are the usual choice."
 
+[[concept.quiz]]
+q = "Members 1 and 2 are both called Ines. What does `SELECT count(*) FROM members WHERE name = 'Ines'` return?"
+opts = ["2", "1, because the second Ines is refused", "An error"]
+a = 0
+why = "Only the primary key (member_id) must be unique. Two rows may share a name as long as their ids differ."
+run = '''
+CREATE TABLE members (member_id integer PRIMARY KEY, name text NOT NULL, city text);
+INSERT INTO members VALUES (1, 'Ines', 'Porto'), (2, 'Ines', 'Lyon');
+SELECT count(*) FROM members WHERE name = 'Ines';
+'''
+rows = [["2"]]
+
 [[concept]]
 id = "relational-architecture"
 title = "Inside a relational database"
+mistake = "Thinking the database reads the whole table for every query. With a key or an index the planner can go straight to the rows it needs; EXPLAIN shows which way it chose."
 sim = "arch"
 keywords = ["parser", "planner", "executor", "buffer", "pages", "wal", "architecture"]
 setup = """
@@ -147,9 +160,20 @@ opts = ["The parser", "The planner", "The executor"]
 a = 0
 why = "The grammar is checked first. `SELEC` is not a keyword, so the statement never reaches the planner. Try it with Your SQL."
 
+[[concept.quiz]]
+q = "What plan does `EXPLAIN (COSTS OFF) SELECT title FROM books WHERE book_id = 1234` show?"
+opts = ["An index scan on the primary key, straight to one row", "A sequential scan of all 2,000 books", "No plan: EXPLAIN runs the query instead"]
+a = 0
+why = "book_id is the primary key, so it has an index. The planner uses it to jump to the one row instead of reading every page."
+run = '''
+EXPLAIN (COSTS OFF) SELECT title FROM books WHERE book_id = 1234;
+'''
+rows = [["Index Scan using books_pkey on books"], ["  Index Cond: (book_id = 1234)"]]
+
 [[concept]]
 id = "what-is-a-database"
 title = "What is a database?"
+mistake = "Treating a database like a shared spreadsheet and checking the data only in the app. Rules such as CHECK, NOT NULL and keys belong in the table, where every program that writes must obey them."
 sim = "script"
 keywords = ["dbms", "storage", "persist", "introduction"]
 setup = ""
@@ -189,9 +213,33 @@ expect = "error"
 say = "**Answer.** A question in SQL: how many watts per room? The database works out the answer from the rows it holds."
 expect = "ok"
 
+[[concept.quiz]]
+q = "Lamps: kitchen 9 W, hall 5 W, kitchen 12 W. What does `SELECT room, sum(watts) FROM lamps GROUP BY room ORDER BY room` return?"
+opts = ["hall 5, kitchen 21", "kitchen 9, hall 5, kitchen 12", "26"]
+a = 0
+why = "The database adds up the watts per room and sorts the rooms by name: one row per room."
+run = '''
+CREATE TABLE lamps (lamp_id integer PRIMARY KEY, room text NOT NULL, watts integer NOT NULL CHECK (watts > 0));
+INSERT INTO lamps VALUES (1, 'kitchen', 9), (2, 'hall', 5), (3, 'kitchen', 12);
+SELECT room, sum(watts) FROM lamps GROUP BY room ORDER BY room;
+'''
+rows = [["hall", "5"], ["kitchen", "21"]]
+
+[[concept.quiz]]
+q = "Why does the database refuse a lamp with -40 watts, when a spreadsheet would take it?"
+opts = ["The table has the rule CHECK (watts > 0), and the database checks it on every write", "Negative numbers cannot be stored in an integer column", "The room 'study' does not exist yet"]
+a = 0
+why = "Rules written into the table are enforced for every program that writes to it. An integer column can hold -40; the CHECK rule is what says no."
+run = '''
+CREATE TABLE lamps (lamp_id integer PRIMARY KEY, room text NOT NULL, watts integer NOT NULL CHECK (watts > 0));
+INSERT INTO lamps VALUES (4, 'study', -40);
+'''
+error = "violates check constraint"
+
 [[concept]]
 id = "tables-rows-columns"
 title = "Tables, rows and columns"
+mistake = "Relying on the order rows happen to come back in. A table is a set of rows; only ORDER BY promises an order."
 sim = "script"
 keywords = ["table", "row", "column", "record", "field", "tuple"]
 setup = ""
@@ -245,6 +293,26 @@ expect = "ok"
 [[concept.steps]]
 say = "`SELECT` reads the rows back with only the two columns asked for. The table itself is unchanged."
 expect = "ok"
+
+[[concept.quiz]]
+q = "After `ALTER TABLE trains ADD COLUMN platform integer` and setting platform 4 for train 101 only, what does `SELECT train_no, platform FROM trains ORDER BY train_no` show?"
+opts = ["101: 4, 205: NULL, 318: NULL", "101: 4, 205: 0, 318: 0", "Only train 101"]
+a = 0
+why = "A new column starts as NULL (no value) in every existing row. Only the row you updated has a platform."
+run = '''
+CREATE TABLE trains (train_no integer PRIMARY KEY, origin text NOT NULL, destination text NOT NULL, departs time NOT NULL);
+INSERT INTO trains VALUES (101, 'Porto', 'Lisbon', '07:15'), (205, 'Lisbon', 'Faro', '09:40'), (318, 'Porto', 'Braga', '10:05');
+ALTER TABLE trains ADD COLUMN platform integer;
+UPDATE trains SET platform = 4 WHERE train_no = 101;
+SELECT train_no, platform FROM trains ORDER BY train_no;
+'''
+rows = [["101", "4"], ["205", "NULL"], ["318", "NULL"]]
+
+[[concept.quiz]]
+q = "Does a table give its rows back in the order they were inserted?"
+opts = ["Not reliably: without ORDER BY the order is not promised", "Yes, always", "Yes, always sorted by the primary key"]
+a = 0
+why = "A table is a set of rows. Small tables often come back in insert order, but updates, deletes and plans can change it. Only ORDER BY promises an order."
 
 [[concept]]
 id = "data-types"
@@ -301,6 +369,27 @@ expect = "ok"
 [[concept.steps]]
 say = "Types make arithmetic meaningful: a price doubles exactly, and adding 7 to a date gives the date a week later."
 expect = "ok"
+
+[[concept.quiz]]
+q = "price is `numeric(6,2)`. What is stored when you insert 49.999?"
+opts = ["50.00", "49.99", "An error: too many decimals"]
+a = 0
+why = "numeric(6,2) keeps two decimals and rounds the rest, so 49.999 becomes 50.00. It does not cut the digits off."
+run = '''
+INSERT INTO tickets VALUES (1, '12A', 49.999, '2026-03-14', true);
+SELECT price FROM tickets;
+'''
+rows = [["50.00"]]
+
+[[concept.quiz]]
+q = "Why is `INSERT INTO tickets VALUES (4, '3F', 30, '2026-02-30', false)` refused?"
+opts = ["February 30 is not a real date, and a date column checks that", "Seat codes must be exactly three characters", "30 is not a valid price"]
+a = 0
+why = "A date column only takes real calendar dates. Text would have accepted '2026-02-30' without a word."
+run = '''
+INSERT INTO tickets VALUES (4, '3F', 30, '2026-02-30', false);
+'''
+error = "out of range"
 
 [[concept]]
 id = "foreign-keys"
@@ -367,6 +456,32 @@ pre = "Author 3 has no poems."
 say = "Nothing points at author 3, so the delete is allowed."
 expect = "ok"
 
+[[concept.quiz]]
+q = "Poems 10, 11 and 12 point at authors 1, 1 and 2; poem 13 tries author 7, who does not exist. How many poems are in the table afterwards?"
+opts = ["3: the poem for author 7 is refused", "4: the database stores it anyway", "0: one bad row undoes them all"]
+a = 0
+why = "Each INSERT is checked on its own. The three with real authors are stored; the one pointing at a missing author is refused."
+run = '''
+CREATE TABLE poems (poem_id integer PRIMARY KEY, title text NOT NULL, author_id integer NOT NULL REFERENCES authors(author_id));
+INSERT INTO poems VALUES (10, 'Under one small star', 1);
+INSERT INTO poems VALUES (11, 'Clouds', 1);
+INSERT INTO poems VALUES (12, 'The remains', 2);
+SELECT count(*) FROM poems;
+'''
+rows = [["3"]]
+
+[[concept.quiz]]
+q = "Why does `DELETE FROM authors WHERE author_id = 1` fail, while deleting author 3 works?"
+opts = ["Poems still point at author 1; author 3 has none", "Author 1 was inserted first", "Authors can never be deleted"]
+a = 0
+why = "Deleting author 1 would leave poems pointing at nobody, so the foreign key refuses it. Author 3 has no poems, so nothing would be orphaned."
+run = '''
+CREATE TABLE poems (poem_id integer PRIMARY KEY, title text NOT NULL, author_id integer NOT NULL REFERENCES authors(author_id));
+INSERT INTO poems VALUES (10, 'Under one small star', 1);
+DELETE FROM authors WHERE author_id = 1;
+'''
+error = "violates foreign key constraint"
+
 [[concept]]
 id = "unique-constraints"
 title = "Unique constraints"
@@ -419,9 +534,31 @@ expect = "error"
 say = "A constraint can cover several columns. Adding it checks every existing row; they all pass, so it is accepted."
 expect = "ok"
 
+[[concept.quiz]]
+q = "Player 2 already has no email (NULL). After inserting player 5, also with email NULL, how many players have no email?"
+opts = ["2: NULLs never clash with each other", "1: the second NULL is refused", "0"]
+a = 0
+why = "UNIQUE compares values, and NULL means unknown, so two NULLs are not duplicates. (PostgreSQL can be told otherwise with NULLS NOT DISTINCT.)"
+run = '''
+INSERT INTO players VALUES (5, 'saltmarsh', NULL, 'blue');
+SELECT count(*) FROM players WHERE email IS NULL;
+'''
+rows = [["2"]]
+
+[[concept.quiz]]
+q = "`INSERT INTO players VALUES (4, 'quietfox', 'other@example.com', 'blue')` fails. Which rule stops it?"
+opts = ["username is UNIQUE and quietfox is taken", "player_id 4 already exists", "team must be unique"]
+a = 0
+why = "quietfox already belongs to player 1, and username has a UNIQUE constraint. The id, email and team are all fine."
+run = '''
+INSERT INTO players VALUES (4, 'quietfox', 'other@example.com', 'blue');
+'''
+error = "duplicate key value violates unique constraint"
+
 [[concept]]
 id = "composite-keys"
 title = "Composite keys"
+mistake = "Giving a link table only its own id as the key and no rule on the pair. Then the same student can be enrolled in the same course twice."
 sim = "script"
 links = true
 keywords = ["composite", "compound key", "multi-column", "junction"]
@@ -465,6 +602,30 @@ expect = "error"
 [[concept.steps]]
 say = "Cyd joins Statistics: a new pair, accepted."
 expect = "ok"
+
+[[concept.quiz]]
+q = "After `INSERT INTO enrolments VALUES (1, 'DB1', 'A'), (1, 'ST2', NULL), (2, 'DB1', 'B')`, how many enrolments does student 1 have?"
+opts = ["2", "1: a student can appear only once", "3"]
+a = 0
+why = "The key is the pair (student_id, course_code). Student 1 may appear in many rows as long as each course is different."
+run = '''
+CREATE TABLE enrolments (student_id integer REFERENCES students(student_id), course_code text REFERENCES courses(course_code), grade text, PRIMARY KEY (student_id, course_code));
+INSERT INTO enrolments VALUES (1, 'DB1', 'A'), (1, 'ST2', NULL), (2, 'DB1', 'B');
+SELECT count(*) FROM enrolments WHERE student_id = 1;
+'''
+rows = [["2"]]
+
+[[concept.quiz]]
+q = "Why is `(1, 'DB1', 'C')` refused when `(1, 'ST2', NULL)` was fine?"
+opts = ["The pair (1, DB1) already exists; the key is the pair, not each column alone", "Student 1 already has a grade", "Grades must be unique"]
+a = 0
+why = "A composite key makes the combination unique. Student 1 with ST2 is a new pair; student 1 with DB1 is a repeat."
+run = '''
+CREATE TABLE enrolments (student_id integer REFERENCES students(student_id), course_code text REFERENCES courses(course_code), grade text, PRIMARY KEY (student_id, course_code));
+INSERT INTO enrolments VALUES (1, 'DB1', 'A');
+INSERT INTO enrolments VALUES (1, 'DB1', 'C');
+'''
+error = "duplicate key value violates unique constraint"
 
 [[concept]]
 id = "relationships"
@@ -538,9 +699,34 @@ expect = "ok"
 say = "Bastian is in two clubs and Chess has two members. Every pairing is its own row, with two lines out of it."
 expect = "ok"
 
+[[concept.quiz]]
+q = "Amara (person 1) has two phone rows. What does `SELECT count(*) FROM phones WHERE person_id = 1` return?"
+opts = ["2: one person, many phones", "1: each person has one phone", "0"]
+a = 0
+why = "phones.person_id is a plain foreign key with no UNIQUE, so many phone rows may point at the same person: one-to-many."
+run = '''
+CREATE TABLE phones (phone_id integer PRIMARY KEY, person_id integer NOT NULL REFERENCES people(person_id), number text NOT NULL);
+INSERT INTO phones VALUES (1, 1, '555-0101'), (2, 1, '555-0177'), (3, 3, '555-0143');
+SELECT count(*) FROM phones WHERE person_id = 1;
+'''
+rows = [["2"]]
+
+[[concept.quiz]]
+q = "Why does `passports.person_id` have UNIQUE as well as REFERENCES?"
+opts = ["UNIQUE makes it one-to-one: a person can have at most one passport row", "REFERENCES only works on unique columns", "It makes inserts faster"]
+a = 0
+why = "REFERENCES says the person must exist; UNIQUE says each person appears once. Together they make one-to-one, so a second passport for person 1 is refused."
+run = '''
+CREATE TABLE passports (passport_no text PRIMARY KEY, person_id integer NOT NULL UNIQUE REFERENCES people(person_id));
+INSERT INTO passports VALUES ('P-881', 1);
+INSERT INTO passports VALUES ('P-999', 1);
+'''
+error = "duplicate key value violates unique constraint"
+
 [[concept]]
 id = "schemas"
 title = "Database schemas"
+mistake = "Forgetting where search_path points, then reading or creating a table in the wrong schema. In scripts that matter, write the schema name: sales.tickets."
 sim = "script"
 keywords = ["schema", "namespace", "search_path", "public"]
 setup = ""
@@ -594,6 +780,38 @@ expect = "ok"
 say = "So plain `tickets` means `support.tickets`: one row, the login problem."
 expect = "ok"
 
+[[concept.quiz]]
+q = "Both schemas have a table called tickets. What does `SELECT count(*) FROM sales.tickets` return?"
+opts = ["2", "3: both tables together", "An error: the name is ambiguous"]
+a = 0
+why = "sales.tickets names exactly one table. The schema name in front removes any doubt about which tickets you mean."
+run = '''
+CREATE SCHEMA sales;
+CREATE SCHEMA support;
+CREATE TABLE sales.tickets (ticket_id integer PRIMARY KEY, amount numeric(8,2) NOT NULL);
+CREATE TABLE support.tickets (ticket_id integer PRIMARY KEY, problem text NOT NULL);
+INSERT INTO sales.tickets VALUES (1, 120.00), (2, 45.50);
+INSERT INTO support.tickets VALUES (1, 'Login fails');
+SELECT count(*) FROM sales.tickets;
+'''
+rows = [["2"]]
+
+[[concept.quiz]]
+q = "After `SET search_path TO support`, which table does `SELECT * FROM tickets` read?"
+opts = ["support.tickets", "sales.tickets, because it was made first", "Both tables"]
+a = 0
+why = "A name without a schema is looked up along the search_path, and now that path is just support."
+run = '''
+CREATE SCHEMA sales;
+CREATE SCHEMA support;
+CREATE TABLE sales.tickets (ticket_id integer PRIMARY KEY, amount numeric(8,2) NOT NULL);
+CREATE TABLE support.tickets (ticket_id integer PRIMARY KEY, problem text NOT NULL);
+INSERT INTO support.tickets VALUES (1, 'Login fails');
+SET search_path TO support;
+SELECT problem FROM tickets;
+'''
+rows = [["Login fails"]]
+
 [[concept]]
 id = "select"
 title = "SELECT: choose the columns and compute new ones"
@@ -635,9 +853,20 @@ opts = ["Both are integers, so the division drops the fraction", "PostgreSQL rou
 a = 0
 why = "Integer divided by integer gives an integer in PostgreSQL. Make one side a decimal (`60.0`) or cast it: `minutes::numeric / 60`."
 
+[[concept.quiz]]
+q = "What does `SELECT rider, fare * 0.9 AS member_fare FROM trips WHERE trip_id = 1` return?"
+opts = ["Dev | 8.010", "Dev | 8.90", "Dev | 8"]
+a = 0
+why = "8.90 × 0.9 is worked out per row: 8.010. Multiplying two decimals adds their decimal places, so PostgreSQL shows three."
+run = '''
+SELECT rider, fare * 0.9 AS member_fare FROM trips WHERE trip_id = 1;
+'''
+rows = [["Dev", "8.010"]]
+
 [[concept]]
 id = "insert"
 title = "INSERT: add rows"
+mistake = "Inserting without naming the columns (`INSERT INTO notes VALUES (...)`). When someone adds a column later, such INSERTs break or put values in the wrong place."
 sim = "script"
 keywords = ["insert", "values", "returning", "default", "add row"]
 setup = """
@@ -680,6 +909,26 @@ expect = "error"
 [[concept.steps]]
 say = "`INSERT … SELECT` copies every row of `archive` across. `RETURNING` reports the ids PostgreSQL gave them: note the gap left by the refused row."
 expect = "ok"
+
+[[concept.quiz]]
+q = "What does `INSERT INTO notes (title) VALUES ('Call the plumber') RETURNING note_id, pinned, created_on` give back?"
+opts = ["1, false, 2026-05-01", "NULL, NULL, NULL", "An error: pinned and created_on are missing"]
+a = 0
+why = "Columns you leave out get their defaults: the identity counter starts at 1, pinned defaults to false and created_on to 2026-05-01."
+run = '''
+INSERT INTO notes (title) VALUES ('Call the plumber') RETURNING note_id, pinned, created_on;
+'''
+rows = [["1", "false", "2026-05-01"]]
+
+[[concept.quiz]]
+q = "Why does `INSERT INTO notes (pinned) VALUES (true)` fail?"
+opts = ["title is NOT NULL and has no default", "A new note cannot be pinned", "note_id must be given by hand"]
+a = 0
+why = "Leaving title out means it gets its default, and it has none, so it would be NULL. NOT NULL refuses that."
+run = '''
+INSERT INTO notes (pinned) VALUES (true);
+'''
+error = "null value in column \"title\""
 
 [[concept]]
 id = "update"
@@ -732,6 +981,27 @@ pre = "Rooms being cleaned get ready and gain an extra bed."
 say = "Two columns change in one statement for every matching row."
 expect = "ok"
 
+[[concept.quiz]]
+q = "After `UPDATE rooms SET rate = rate * 1.10 WHERE floor = 1`, what are the rates of rooms 101 and 102?"
+opts = ["88.00 and 66.00", "80.00 and 60.00", "Every room is 10% dearer"]
+a = 0
+why = "Only rows on floor 1 match, and each new rate is worked out from that row's old rate: 80 × 1.10 and 60 × 1.10."
+run = '''
+UPDATE rooms SET rate = rate * 1.10 WHERE floor = 1;
+SELECT room_no, rate FROM rooms WHERE floor = 1 ORDER BY room_no;
+'''
+rows = [["101", "88.00"], ["102", "66.00"]]
+
+[[concept.quiz]]
+q = "`UPDATE rooms SET rate = rate - 200 WHERE room_no = 301` would make the rate negative. What happens to room 301?"
+opts = ["Nothing: the CHECK (rate > 0) refuses the whole statement", "Its rate becomes 0", "Its rate becomes -101"]
+a = 0
+why = "An UPDATE that breaks a rule is refused completely; the row keeps its old value."
+run = '''
+UPDATE rooms SET rate = rate - 200 WHERE room_no = 301;
+'''
+error = "violates check constraint"
+
 [[concept]]
 id = "delete"
 title = "DELETE: remove rows"
@@ -779,9 +1049,32 @@ say = "The playlist is gone, and because the foreign key says `ON DELETE CASCADE
 why = "Without CASCADE, PostgreSQL would have refused, as it did in the foreign keys lesson."
 expect = "ok"
 
+[[concept.quiz]]
+q = "After `DELETE FROM playlists WHERE name = 'Focus'`, how many tracks are left?"
+opts = ["4: Focus's two tracks go with it", "6: tracks are a different table", "An error: tracks still point at Focus"]
+a = 0
+why = "tracks.list_id says ON DELETE CASCADE, so deleting a playlist deletes its tracks too. Without CASCADE the delete would have been refused."
+run = '''
+DELETE FROM playlists WHERE name = 'Focus';
+SELECT count(*) FROM tracks;
+'''
+rows = [["4"]]
+
+[[concept.quiz]]
+q = "`DELETE FROM tracks WHERE title = 'Nothing like this'` matches no row. What happens?"
+opts = ["It succeeds and deletes 0 rows", "It fails with an error", "It deletes every track"]
+a = 0
+why = "A WHERE that matches nothing is not an error; the statement simply reports DELETE 0."
+run = '''
+DELETE FROM tracks WHERE title = 'Nothing like this';
+SELECT count(*) FROM tracks;
+'''
+rows = [["6"]]
+
 [[concept]]
 id = "order-by"
 title = "ORDER BY: sort the result"
+mistake = "Sorting on a column with ties (Bo and Esi both ran 38.75) and expecting a fixed order. Add a second column, such as name, to break ties."
 sim = "pipeline"
 keywords = ["sort", "order", "asc", "desc", "nulls first", "nulls last"]
 setup = """
@@ -816,6 +1109,16 @@ opts = ["Clubs A to Z, and inside each club the slowest first", "Everything desc
 a = 0
 why = "Each key has its own direction. `club` has none, so it's ascending; `DESC` applies only to minutes, which orders runners within each club."
 
+[[concept.quiz]]
+q = "Cyd has no time (NULL). Where does Cyd appear in `SELECT name FROM runners ORDER BY minutes, name`?"
+opts = ["Last", "First", "Not at all"]
+a = 0
+why = "When sorting ascending, PostgreSQL puts NULL after every value. Write NULLS FIRST if you want it at the top."
+run = '''
+SELECT name FROM runners ORDER BY minutes, name;
+'''
+rows = [["Bo"], ["Esi"], ["Gaia"], ["Finn"], ["Asha"], ["Dag"], ["Cyd"]]
+
 [[concept]]
 id = "limit-offset"
 title = "LIMIT and OFFSET: pages of results"
@@ -845,6 +1148,22 @@ mistake = "Paging without ORDER BY. Rows can shift between pages, so users see s
 play = "SELECT product_id, name, price\nFROM products\nORDER BY price DESC\nLIMIT 5 OFFSET 5;"
 play_ds = "shop"
 
+[[concept.quiz]]
+q = "Most liked first, 3 per page: what does page 2 (`LIMIT 3 OFFSET 3`) show?"
+opts = ["gus, dag, ivo", "jia, cy, fay", "dag, ivo, ama"]
+a = 0
+why = "Sorted by likes: jia 61, cy 57, fay 41 fill page 1. OFFSET 3 skips them, so page 2 is gus 30, dag 22, ivo 18."
+run = '''
+SELECT author FROM posts ORDER BY likes DESC LIMIT 3 OFFSET 3;
+'''
+rows = [["gus"], ["dag"], ["ivo"]]
+
+[[concept.quiz]]
+q = "Why does a page deep in the list, say OFFSET 50000, get slow?"
+opts = ["The database still finds and throws away every row before the page", "OFFSET is done by the app, not the database", "It does not get slower"]
+a = 0
+why = "OFFSET n means produce n rows and skip them. For deep pages, remember the last value seen and ask for rows after it instead (keyset paging)."
+
 [[concept]]
 id = "distinct"
 title = "DISTINCT: remove duplicate rows"
@@ -873,6 +1192,26 @@ takeaways = ["DISTINCT applies to the whole selected row, not one column.", "Add
 mistake = "Adding DISTINCT to make a wrong join 'look right'. The extra rows are a sign the join condition is missing something."
 play = "SELECT DISTINCT city\nFROM customers\nORDER BY city;"
 play_ds = "shop"
+
+[[concept.quiz]]
+q = "What does `SELECT DISTINCT country FROM visits ORDER BY country` return?"
+opts = ["Japan, Peru", "Seven rows, one per visit", "Japan, Japan, Peru"]
+a = 0
+why = "DISTINCT keeps one copy of each different row. With only the country column, there are two different rows."
+run = '''
+SELECT DISTINCT country FROM visits ORDER BY country;
+'''
+rows = [["Japan"], ["Peru"]]
+
+[[concept.quiz]]
+q = "In `SELECT DISTINCT city, year FROM visits`, are Kyoto 2023 and Kyoto 2025 one row or two?"
+opts = ["Two: DISTINCT compares whole rows, and the years differ", "One: DISTINCT works on the first column", "None: both are removed as duplicates"]
+a = 0
+why = "DISTINCT looks at all the selected columns together. Rows count as duplicates only if every column matches."
+run = '''
+SELECT count(*) FROM (SELECT DISTINCT city, year FROM visits) AS d WHERE city = 'Kyoto';
+'''
+rows = [["2"]]
 
 [[concept]]
 id = "null-handling"

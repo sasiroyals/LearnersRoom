@@ -69,6 +69,16 @@ opts = ["It stays, because it already ran", "It is undone along with everything 
 a = 1
 why = "Atomic means all or nothing. After an error the transaction can only be rolled back, and even COMMIT turns into a rollback."
 
+[[concept.quiz]]
+q = "Ada has 60. What does `UPDATE accounts SET balance = balance - 80 WHERE id = 1` do?"
+opts = ["Sets her balance to -20", "Fails: the CHECK (balance >= 0) rule refuses it", "Sets her balance to 0"]
+a = 1
+why = "Consistency: the CHECK constraint is checked on every new row, and -20 breaks it. The statement fails and changes nothing."
+run = '''
+UPDATE accounts SET balance = balance - 80 WHERE id = 1;
+'''
+error = "violates check constraint"
+
 [[concept]]
 id = "transactions"
 title = "Transactions: several changes, one decision"
@@ -124,9 +134,24 @@ opts = ["The new value", "The old value", "An error until A commits"]
 a = 1
 why = "B reads the last committed version. A's new version is stamped with a transaction that hasn't committed, so it doesn't count for B yet."
 
+[[concept.quiz]]
+q = "Ada sends Bo 30 in one transaction. What is `sum(balance)` after COMMIT?"
+opts = ["150", "120", "180"]
+a = 0
+why = "30 leaves Ada and 30 reaches Bo in the same transaction, so the total is still 100 + 50 = 150. Nobody can ever see the moment in between."
+run = '''
+BEGIN;
+UPDATE accounts SET balance = balance - 30 WHERE id = 1;
+UPDATE accounts SET balance = balance + 30 WHERE id = 2;
+COMMIT;
+SELECT sum(balance) FROM accounts;
+'''
+rows = [["150"]]
+
 [[concept]]
 id = "commit-rollback"
 title = "COMMIT, ROLLBACK and savepoints"
+mistake = "Thinking ROLLBACK TO SAVEPOINT ends the transaction. It only rewinds to the savepoint; the transaction is still open, holding its locks, until you COMMIT or ROLLBACK."
 sim = "versions"
 keywords = ["commit", "rollback", "savepoint", "rollback to savepoint", "subtransaction"]
 setup = """
@@ -193,6 +218,22 @@ opts = ["The whole transaction", "Only the work done after s", "Only the last st
 a = 1
 why = "A savepoint is a bookmark. Rolling back to it discards what came after and keeps what came before."
 
+[[concept.quiz]]
+q = "Ada has 100. BEGIN; take 20; SAVEPOINT s; take 10; ROLLBACK TO SAVEPOINT s; COMMIT. What is her balance?"
+opts = ["70", "80", "100"]
+a = 1
+why = "Rolling back to s undoes only the 10 taken after it. The 20 taken before the savepoint is kept and committed."
+run = '''
+BEGIN;
+UPDATE accounts SET balance = balance - 20 WHERE id = 1;
+SAVEPOINT s;
+UPDATE accounts SET balance = balance - 10 WHERE id = 1;
+ROLLBACK TO SAVEPOINT s;
+COMMIT;
+SELECT balance FROM accounts WHERE id = 1;
+'''
+rows = [["80"]]
+
 [[concept]]
 id = "isolation-levels"
 title = "Isolation levels: how much you see of others"
@@ -255,9 +296,20 @@ opts = ["The old value", "B's new value", "An error"]
 a = 1
 why = "READ COMMITTED takes a new snapshot for each statement, so the second read sees B's committed change."
 
+[[concept.quiz]]
+q = "What isolation level does a new PostgreSQL transaction get by default?"
+opts = ["READ UNCOMMITTED", "READ COMMITTED", "SERIALIZABLE"]
+a = 1
+why = "Unless you ask for another level, each statement sees the data committed before it started: READ COMMITTED."
+run = '''
+SHOW transaction_isolation;
+'''
+rows = [["read committed"]]
+
 [[concept]]
 id = "dirty-reads"
 title = "Dirty reads: never in PostgreSQL"
+mistake = "Choosing READ UNCOMMITTED to make reads faster or avoid waiting. In PostgreSQL readers never wait for writers anyway, and the level quietly behaves as READ COMMITTED."
 sim = "sessions"
 engine = "model"
 keywords = ["dirty read", "read uncommitted", "uncommitted data"]
@@ -321,9 +373,21 @@ opts = ["Yes, that's what the level is for", "No, it behaves like READ COMMITTED
 a = 1
 why = "PostgreSQL implements READ UNCOMMITTED as READ COMMITTED. Uncommitted versions are never visible to other sessions."
 
+[[concept.quiz]]
+q = "A session runs `BEGIN ISOLATION LEVEL READ UNCOMMITTED`. What does PostgreSQL do?"
+opts = ["Refuses the command with an error", "Accepts the name but behaves as READ COMMITTED", "Accepts it, and dirty reads become possible"]
+a = 1
+why = "SHOW reports 'read uncommitted', so the command is accepted. But PostgreSQL implements it as READ COMMITTED: you never see another session's uncommitted rows."
+run = '''
+BEGIN ISOLATION LEVEL READ UNCOMMITTED;
+SHOW transaction_isolation;
+'''
+rows = [["read uncommitted"]]
+
 [[concept]]
 id = "non-repeatable-reads"
 title = "Non-repeatable reads: the same row, a new value"
+mistake = "Reading a value, computing with it in the app, then writing it back, assuming it hasn't changed. Another session can commit in between; use REPEATABLE READ, SELECT … FOR UPDATE, or one UPDATE that computes in place (price = price + 6)."
 sim = "sessions"
 engine = "model"
 keywords = ["non-repeatable read", "read committed", "fuzzy read"]
@@ -378,9 +442,16 @@ opts = ["READ UNCOMMITTED", "READ COMMITTED", "REPEATABLE READ"]
 a = 2
 why = "REPEATABLE READ keeps the first snapshot for the whole transaction, so A keeps seeing 30."
 
+[[concept.quiz]]
+q = "Under READ COMMITTED, A reads the kettle at 30, B commits 36, A reads again. What does A see?"
+opts = ["30", "36", "An error"]
+a = 1
+why = "Each statement under READ COMMITTED takes a fresh look at committed data, so the second read sees B's 36. That changed answer is the non-repeatable read."
+
 [[concept]]
 id = "phantom-reads"
 title = "Phantom reads: new rows appear"
+mistake = "Checking 'is the room free?' with a SELECT and then inserting the booking, assuming no one can insert in between. Two sessions can both see it free; let a unique constraint or SERIALIZABLE catch the clash."
 sim = "sessions"
 engine = "model"
 keywords = ["phantom read", "phantom", "range", "repeatable read"]
@@ -433,6 +504,12 @@ q = "What separates a phantom read from a non-repeatable read?"
 opts = ["Phantoms are about new or deleted rows matching a search", "Phantoms only happen with DELETE", "There is no difference"]
 a = 0
 why = "A non-repeatable read is a known row changing value. A phantom is the set of matching rows changing."
+
+[[concept.quiz]]
+q = "In PostgreSQL, which isolation level already stops phantom reads?"
+opts = ["READ COMMITTED", "REPEATABLE READ", "None, you need a table lock"]
+a = 1
+why = "PostgreSQL's REPEATABLE READ reads from one snapshot for the whole transaction, so rows inserted by others never appear in it. The SQL standard would allow phantoms there; PostgreSQL is stricter."
 
 [[concept]]
 id = "optimistic-locking"
@@ -491,6 +568,18 @@ q = "An optimistic-locking UPDATE reports 0 rows updated. What does it mean?"
 opts = ["The row was deleted or someone saved a newer version first", "The database is locked", "The update will apply later"]
 a = 0
 why = "The WHERE included the version you read. 0 rows means that version no longer exists, so the app must reload."
+
+[[concept.quiz]]
+q = "Two saves both use `WHERE id = 1 AND version = 1`: first price 32, then price 28. What is stored afterwards?"
+opts = ["price 28, version 2", "price 32, version 2", "price 28, version 3"]
+a = 1
+why = "The first save matches and bumps the version to 2. The second still says version = 1, matches no row, and changes nothing: 32 and version 2 stay."
+run = '''
+UPDATE products SET price = 32, version = version + 1 WHERE id = 1 AND version = 1;
+UPDATE products SET price = 28, version = version + 1 WHERE id = 1 AND version = 1;
+SELECT price, version FROM products WHERE id = 1;
+'''
+rows = [["32", "2"]]
 
 [[concept]]
 id = "pessimistic-locking"
@@ -558,6 +647,12 @@ q = "B runs SELECT … FOR UPDATE on a row A has locked. What happens?"
 opts = ["B gets an error at once", "B waits until A commits or rolls back", "B reads the row and continues"]
 a = 1
 why = "Row locks make conflicting lockers and writers wait. B continues once A's transaction ends."
+
+[[concept.quiz]]
+q = "What does `FOR UPDATE SKIP LOCKED` do when another session holds a row?"
+opts = ["Waits for the lock", "Leaves that row out and returns the next free one", "Raises an error at once"]
+a = 1
+why = "SKIP LOCKED passes over rows someone else has locked. It's how many workers can each grab a different free seat or job without queuing behind each other."
 
 [[concept]]
 id = "deadlocks"
@@ -631,6 +726,16 @@ opts = ["Raise the lock timeout", "Lock the accounts in a fixed order, such as l
 a = 1
 why = "If every transaction locks rows in the same order, nobody can hold the second lock while waiting for the first, so a cycle can't form."
 
+[[concept.quiz]]
+q = "A transfer locks both accounts with `SELECT id FROM accounts WHERE id IN (2, 1) ORDER BY id FOR UPDATE`. In what order do the rows come back?"
+opts = ["2, then 1", "1, then 2", "Any order"]
+a = 1
+why = "ORDER BY id makes every transfer take the locks lowest id first, whatever order the ids were written in. With one fixed order, two transfers can't each hold what the other needs."
+run = '''
+SELECT id FROM accounts WHERE id IN (2, 1) ORDER BY id FOR UPDATE;
+'''
+rows = [["1"], ["2"]]
+
 [[concept]]
 id = "mvcc"
 title = "MVCC: readers never wait for writers"
@@ -696,6 +801,17 @@ opts = ["Overwrites it in place", "Stamps it as ended (xmax) and leaves it for V
 a = 1
 why = "MVCC keeps the old version so existing snapshots can still read it. VACUUM frees it once no one can."
 
+[[concept.quiz]]
+q = "Ada's row is at ctid (0,1). After `UPDATE accounts SET balance = 90 WHERE id = 1`, where is her row?"
+opts = ["Still at (0,1), changed in place", "At (0,3): a new version; the old one waits for VACUUM", "Nowhere until COMMIT"]
+a = 1
+why = "An UPDATE writes a whole new row version, here in the next free slot (0,3), and marks the old one as ended. Readers that started earlier can still see the old version."
+run = '''
+UPDATE accounts SET balance = 90 WHERE id = 1;
+SELECT ctid FROM accounts WHERE id = 1;
+'''
+rows = [["(0,3)"]]
+
 [[concept]]
 id = "write-ahead-logging"
 title = "Write-ahead log: write it down first"
@@ -746,6 +862,12 @@ opts = ["When the table pages are on disk", "When its WAL records are flushed to
 a = 1
 why = "PostgreSQL can rebuild any page change from the WAL, so a flushed log is enough for durability."
 
+[[concept.quiz]]
+q = "Why is writing the WAL at commit faster than writing every changed table page?"
+opts = ["The WAL only lives in memory", "It is one sequential append instead of many scattered page writes", "It skips the disk flush"]
+a = 1
+why = "The WAL is appended to the end of one file, which disks do quickly. Changed table pages are written later, in the background; after a crash the WAL replays them."
+
 [[concept]]
 id = "connection-pooling"
 title = "Connection pooling: reuse, don't reconnect"
@@ -772,6 +894,12 @@ q = "A pool of 3 connections serves 8 requests. What happens to requests 4 to 8?
 opts = ["They are refused", "They wait briefly for a free connection", "They open their own connections"]
 a = 1
 why = "A pool queues requests until a connection is handed back. Nobody pays the cost of connecting."
+
+[[concept.quiz]]
+q = "Why is opening a fresh PostgreSQL connection for every request slow?"
+opts = ["Each one starts a server process and authenticates", "Connections share one CPU core", "Every query has to be recompiled"]
+a = 0
+why = "A new connection means a network handshake, authentication and a new backend process. A pool pays that once and hands the same connections out again and again."
 
 [[concept]]
 id = "read-replicas"
@@ -836,9 +964,16 @@ opts = ["The write failed", "The replica hadn't applied the change yet", "Replic
 a = 1
 why = "Replication is usually asynchronous, so a replica can be a moment behind the primary."
 
+[[concept.quiz]]
+q = "Which read is safe to send to a replica?"
+opts = ["A user loading the page they just edited", "A public list where a second of delay is fine", "A balance check right before a payment"]
+a = 1
+why = "Replicas can be slightly behind. That's fine for data where a moment's delay doesn't matter, but reads that must see the latest write go to the primary."
+
 [[concept]]
 id = "replication"
 title = "Replication: shipping the log"
+mistake = "Treating replication lag as zero. Under load an async replica can fall seconds or minutes behind; monitor the lag, because a failover loses whatever it hadn't applied."
 sim = "nodes"
 engine = "model"
 nodes = ["primary", "replica"]
@@ -888,6 +1023,12 @@ opts = ["Nothing is ever lost", "That last commit may be missing on the replica"
 a = 1
 why = "Async means the primary didn't wait for the replica, so the newest changes may not have arrived."
 
+[[concept.quiz]]
+q = "What does the primary stream to a replica?"
+opts = ["Its write-ahead log (WAL) records", "Copies of every changed table file", "The SQL statements users typed"]
+a = 0
+why = "The replica replays the same WAL records the primary wrote for crash safety, so it ends up byte-for-byte the same, change by change."
+
 [[concept]]
 id = "partitioning"
 title = "Partitioning: one table, many pieces"
@@ -930,6 +1071,16 @@ q = "A table is partitioned by `day`. Which query benefits from pruning?"
 opts = ["WHERE kind = 'buy'", "WHERE day >= '2026-12-01'", "ORDER BY id"]
 a = 1
 why = "Pruning works on the partition key. Only a condition on `day` tells PostgreSQL which partitions to skip."
+
+[[concept.quiz]]
+q = "`events_p` is split by quarter. Which partitions does `WHERE day >= '2026-12-01'` read?"
+opts = ["All four", "Only events_q4", "events_q3 and events_q4"]
+a = 1
+why = "The planner compares the filter with each partition's range and prunes the three that can't match, so only the Q4 piece is scanned."
+run = '''
+EXPLAIN (COSTS OFF) SELECT count(*) FROM events_p WHERE day >= '2026-12-01';
+'''
+rows = [["Aggregate"], ["  ->  Seq Scan on events_q4 events_p"], ["        Filter: (day >= '2026-12-01'::date)"]]
 
 [[concept]]
 id = "sharding"
@@ -979,6 +1130,12 @@ q = "Users are sharded by user_id. Which query touches only one shard?"
 opts = ["SELECT * FROM users WHERE country = 'DE'", "SELECT * FROM users WHERE user_id = 42", "SELECT count(*) FROM users"]
 a = 1
 why = "Only the query that names the shard key can be routed to a single shard."
+
+[[concept.quiz]]
+q = "Rows go to shard `user_id % 3`. Which change is hardest later?"
+opts = ["Adding a fourth shard, since most rows must move", "Adding a new user", "Reading one user by id"]
+a = 0
+why = "Switching to `% 4` changes the shard for about three quarters of the users, so their rows must be copied across servers. That's why systems use many small virtual shards or consistent hashing."
 
 [[concept]]
 id = "failover"
@@ -1048,6 +1205,12 @@ opts = ["The newest commits the replica hadn't applied", "The whole database", "
 a = 0
 why = "The promoted replica has everything it applied before the crash, and nothing after."
 
+[[concept.quiz]]
+q = "How do you stop the old primary from taking writes after a failover?"
+opts = ["Fence it: shut it down or block its writes before promoting the replica", "Wait for it to notice on its own", "Nothing; two primaries are fine"]
+a = 0
+why = "If the old primary comes back and accepts writes, two servers diverge (split brain). Fencing makes sure only the promoted replica can write."
+
 [[concept]]
 id = "backup-recovery"
 title = "Backup and point-in-time recovery"
@@ -1105,6 +1268,12 @@ q = "Why isn't a replica enough to recover from an accidental DELETE?"
 opts = ["Replicas are too slow", "The replica applies the same DELETE moments later", "Replicas can't be read"]
 a = 1
 why = "Replication copies every change, mistakes included. Point-in-time recovery from a backup and the log can stop before the mistake."
+
+[[concept.quiz]]
+q = "Point-in-time recovery restores a base backup, then does what?"
+opts = ["Replays the archived WAL up to the moment you choose", "Copies the data from a replica", "Re-runs the application’s requests"]
+a = 0
+why = "The base backup is a snapshot; the archived WAL holds every change since. Replaying it up to just before the bad DELETE brings the data back to that moment."
 
 [[concept]]
 id = "migrations"
@@ -1174,3 +1343,14 @@ q = "Why add a new required column as nullable first?"
 opts = ["Nullable columns are faster", "Existing rows have no value yet; backfill, then add NOT NULL", "NOT NULL can't be added later"]
 a = 1
 why = "Existing rows would break the rule at once. Add it nullable, fill it, then enforce it."
+
+[[concept.quiz]]
+q = "`ALTER TABLE users ADD COLUMN plan text NOT NULL DEFAULT 'free'` on a table with rows. What happens?"
+opts = ["It fails like the email column did", "It works, and existing rows get ’free’", "It works, but existing rows get NULL"]
+a = 1
+why = "With a default, every existing row has a value, so NOT NULL is satisfied at once. Without a default the same command fails, because the old rows would be NULL."
+run = '''
+ALTER TABLE users ADD COLUMN plan text NOT NULL DEFAULT 'free';
+SELECT plan FROM users ORDER BY id;
+'''
+rows = [["free"], ["free"]]

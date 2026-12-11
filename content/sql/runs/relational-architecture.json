@@ -1,5 +1,5 @@
 {
- "key": "9d28914f1ee3a8ec",
+ "key": "71c2736d1cdf005d",
  "run": {
   "steps": [
    {
@@ -56,7 +56,7 @@
    },
    {
     "view": "<div class=\"sq-arch\"><div class=\"sq-ap  done \" data-ap=\"client\"><b>Your app</b><span>sends SQL text</span></div><div class=\"sq-ap  done \" data-ap=\"parser\"><b>Parser</b><span>checks the grammar</span></div><div class=\"sq-ap  done \" data-ap=\"analyzer\"><b>Analyzer</b><span>looks up tables and columns</span></div><div class=\"sq-ap  done \" data-ap=\"planner\"><b>Planner</b><span>chooses a plan</span></div><div class=\"sq-ap on  \" data-ap=\"executor\"><b>Executor</b><span>runs the plan</span><i class=\"sq-pkt\" data-k=\"pkt\">1 rows</i></div><div class=\"sq-ap   \" data-ap=\"buffers\"><b>Buffer cache</b><span>pages kept in memory</span></div><div class=\"sq-ap   \" data-ap=\"pages\"><b>Data pages</b><span>8 KB blocks on disk</span></div></div>",
-    "note": "The executor runs the plan step by step and produces 1 row in 0.300 ms.",
+    "note": "The executor runs the plan step by step and produces 1 row in 0.400 ms.",
     "label": "execute",
     "c": {
      "pages": 4,

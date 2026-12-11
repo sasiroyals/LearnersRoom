@@ -1,5 +1,5 @@
 {
- "key": "07b64362d7eeab46",
+ "key": "baabefb3a5068107",
  "run": {
   "steps": [
    {
@@ -47,7 +47,7 @@
     "note": "<b>as written</b>: PostgreSQL's plan starts with <b>Seq Scan</b>. It read <b>18 pages</b>, estimated cost 59.82, and returned 8 rows."
    },
    {
-    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>every run, side by side</span></p>\n    <div class=\"sq-t-g\" style=\"--n:6\" role=\"table\" aria-label=\"every run, side by side\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">condition</span><span role=\"columnheader\">plan</span><span role=\"columnheader\">pages read</span><span role=\"columnheader\">est. cost</span><span role=\"columnheader\">rows</span><span role=\"columnheader\">time this run</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:as written\"><span role=\"cell\" class=\" \">as written</span><span role=\"cell\" class=\" \">Sort → Aggregate → Seq Scan</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" \">59.82</span><span role=\"cell\" class=\" \">8</span><span role=\"cell\" class=\" \">0.600 ms</span></div>\n    </div></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:as written\"><span class=\"l\">as written</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">18 pages</span></div></div></div></div>",
+    "view": "<div class=\"sq-stage \"><div class=\"sq-row\"><div class=\"sq-t res\" ><p class=\"sq-t-h\"><span>every run, side by side</span></p>\n    <div class=\"sq-t-g\" style=\"--n:6\" role=\"table\" aria-label=\"every run, side by side\">\n      <div class=\"sq-t-r hd\" role=\"row\"><span role=\"columnheader\">condition</span><span role=\"columnheader\">plan</span><span role=\"columnheader\">pages read</span><span role=\"columnheader\">est. cost</span><span role=\"columnheader\">rows</span><span role=\"columnheader\">time this run</span></div>\n      <div class=\"sq-t-r \" role=\"row\" data-k=\"cmp:as written\"><span role=\"cell\" class=\" \">as written</span><span role=\"cell\" class=\" \">Sort → Aggregate → Seq Scan</span><span role=\"cell\" class=\" \">18</span><span role=\"cell\" class=\" \">59.82</span><span role=\"cell\" class=\" \">8</span><span role=\"cell\" class=\" \">0.800 ms</span></div>\n    </div></div><div class=\"sq-bars\"><div class=\"sq-vbar \" data-k=\"bar:as written\"><span class=\"l\">as written</span><span class=\"t\"><i style=\"width:100.0%\"></i></span><span class=\"v tnum\">18 pages</span></div></div></div></div>",
     "lines": [],
     "label": "compare",
     "c": {

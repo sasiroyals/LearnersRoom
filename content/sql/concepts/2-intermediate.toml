@@ -89,6 +89,16 @@ opts = ["Each branch, then separately each genre", "Each pair of branch and genr
 a = 1
 why = "Rows go together only when they match on every listed column, so you get one group per (branch, genre) pair, such as (Riverside, crime)."
 
+[[concept.quiz]]
+q = "What does `SELECT branch, count(*) FROM loans GROUP BY branch ORDER BY branch` return?"
+opts = ["Hilltop 2, Old Town 2, Riverside 4", "Eight rows, one per loan", "Riverside 4 only"]
+a = 0
+why = "GROUP BY makes one row per branch, and count(*) counts the loans that fell into each group."
+run = '''
+SELECT branch, count(*) FROM loans GROUP BY branch ORDER BY branch;
+'''
+rows = [["Hilltop", "2"], ["Old Town", "2"], ["Riverside", "4"]]
+
 [[concept]]
 id = "having"
 title = "HAVING: filter the groups"
@@ -129,6 +139,16 @@ q = "Where should `drink <> 'tea'` go if you only want to count drinks that are 
 opts = ["In WHERE, so tea rows are dropped before grouping", "In HAVING, after grouping", "Either: they always give the same answer"]
 a = 0
 why = "It is a test on single rows, so it belongs in WHERE. In HAVING it would be an error, because `drink` is neither grouped nor aggregated."
+
+[[concept.quiz]]
+q = "Mo served 3 drinks, Ana 4 and Jun 2. Which baristas does the lesson's query (HAVING count(*) >= 3, most takings first) return?"
+opts = ["Ana, then Mo", "Ana, Mo and Jun", "Only Ana"]
+a = 0
+why = "HAVING drops whole groups after they are counted. Jun's group has 2 rows, so it goes; Ana took 13.00 and Mo 9.40."
+run = '''
+SELECT barista FROM sales GROUP BY barista HAVING count(*) >= 3 ORDER BY sum(price) DESC;
+'''
+rows = [["Ana"], ["Mo"]]
 
 [[concept]]
 id = "inner-join"
@@ -174,6 +194,16 @@ opts = ["Once, with NULL gig columns", "Nowhere", "Once per gig in the table"]
 a = 1
 why = "An inner join keeps only pairs that pass the ON test. Low Tide has no pair, so it is left out. A LEFT JOIN would keep it with NULLs."
 
+[[concept.quiz]]
+q = "How many rows does the lesson's INNER JOIN of bands and gigs return?"
+opts = ["4: one per gig that has a band", "5: one per gig", "8: every band with every gig"]
+a = 0
+why = "Gig 13 has no band (NULL), so it matches nothing and drops out; Low Tide has no gigs and drops out too. Four pairs match."
+run = '''
+SELECT count(*) FROM bands b JOIN gigs g ON g.band_id = b.band_id;
+'''
+rows = [["4"]]
+
 [[concept]]
 id = "left-join"
 title = "LEFT JOIN: keep every row on the left"
@@ -214,6 +244,16 @@ q = "How do you list only the bands that have no gigs?"
 opts = ["`... LEFT JOIN gigs g ON ... WHERE g.gig_id IS NULL`", "`... JOIN gigs g ON ... WHERE g.gig_id IS NULL`", "`... LEFT JOIN gigs g ON ... WHERE g.gig_id = NULL`"]
 a = 0
 why = "The LEFT JOIN keeps unmatched bands with NULL gig columns, and `IS NULL` picks exactly those. An inner join never has them, and `= NULL` is never true."
+
+[[concept.quiz]]
+q = "How many rows does the lesson's LEFT JOIN (bands on the left) return?"
+opts = ["5: Low Tide appears once, with NULL gig columns", "4: only the bands with gigs", "8"]
+a = 0
+why = "Paper Kites has two gigs, Moth Choir and Sundial one each, and Low Tide is kept once with NULLs because it is on the left."
+run = '''
+SELECT count(*) FROM bands b LEFT JOIN gigs g ON g.band_id = b.band_id;
+'''
+rows = [["5"]]
 
 [[concept]]
 id = "right-join"
@@ -256,6 +296,16 @@ opts = ["`gigs g LEFT JOIN bands b ON g.band_id = b.band_id`", "`bands b LEFT JO
 a = 0
 why = "Swapping the tables and the direction keeps the same side whole: every gig is kept either way. Only the column order in `SELECT *` would differ."
 
+[[concept.quiz]]
+q = "In the RIGHT JOIN, what band name does the Open mic night get?"
+opts = ["NULL", "The row is left out", "Paper Kites"]
+a = 0
+why = "Every gig on the right is kept. The open mic has no band, so the band columns are NULL."
+run = '''
+SELECT b.name FROM bands b RIGHT JOIN gigs g ON g.band_id = b.band_id WHERE g.venue = 'Open mic night';
+'''
+rows = [["NULL"]]
+
 [[concept]]
 id = "full-outer-join"
 title = "FULL OUTER JOIN: keep both sides"
@@ -293,6 +343,16 @@ opts = ["`in_pantry` is NULL", "`on_list` is NULL", "Both are NULL"]
 a = 0
 why = "Eggs and lemons are only on the shopping list, so the pantry side of their rows is NULL. Both sides are never NULL at once: every row comes from at least one table."
 
+[[concept.quiz]]
+q = "How many rows does the lesson's FULL JOIN of pantry and shopping_list return?"
+opts = ["6", "4", "8"]
+a = 0
+why = "Rice and oats match (2 rows), lentils and honey are only in the pantry (2), eggs and lemons only on the list (2)."
+run = '''
+SELECT count(*) FROM pantry p FULL JOIN shopping_list s ON s.item = p.item;
+'''
+rows = [["6"]]
+
 [[concept]]
 id = "cross-join"
 title = "CROSS JOIN: every combination"
@@ -329,6 +389,16 @@ opts = ["4", "0", "1"]
 a = 1
 why = "4 × 0 = 0. With nothing on one side there is nothing to pair with."
 
+[[concept.quiz]]
+q = "How many rows does `sizes CROSS JOIN colours` return?"
+opts = ["9", "6", "3"]
+a = 0
+why = "Every size is paired with every colour: 3 × 3."
+run = '''
+SELECT count(*) FROM sizes CROSS JOIN colours;
+'''
+rows = [["9"]]
+
 [[concept]]
 id = "self-join"
 title = "Self join: a table joined to itself"
@@ -364,6 +434,16 @@ opts = ["Join volunteers to itself, then GROUP BY the mentor and count", "Use DI
 a = 0
 why = "`SELECT m.name, count(*) FROM volunteers v JOIN volunteers m ON m.vol_id = v.mentor_id GROUP BY m.name` joins each volunteer to their mentor, then counts the rows per mentor."
 
+[[concept.quiz]]
+q = "Who is Kofi's mentor in the lesson's result?"
+opts = ["Omar", "Rhea", "NULL"]
+a = 0
+why = "Kofi's mentor_id is 2, and the second copy of the table (m) finds vol_id 2: Omar."
+run = '''
+SELECT m.name FROM volunteers v LEFT JOIN volunteers m ON m.vol_id = v.mentor_id WHERE v.name = 'Kofi';
+'''
+rows = [["Omar"]]
+
 [[concept]]
 id = "subqueries"
 title = "Subqueries: a query inside a query"
@@ -398,6 +478,16 @@ q = "What happens if the subquery after `km >` returns two rows?"
 opts = ["PostgreSQL compares with both", "PostgreSQL raises an error", "It uses the first row"]
 a = 1
 why = "A comparison like `>` needs one value. If the subquery returns more than one row, PostgreSQL stops with \"more than one row returned by a subquery used as an expression\"."
+
+[[concept.quiz]]
+q = "The average ride is 21.5 km. Which riders does the lesson's query return, longest first?"
+opts = ["Dima, Bree, Cato", "Dima, Bree", "Every rider"]
+a = 0
+why = "The inner query runs once and gives 21.5. Rides of 40.0, 31.5 and 22.0 km are above it."
+run = '''
+SELECT rider FROM rides WHERE km > (SELECT avg(km) FROM rides) ORDER BY km DESC;
+'''
+rows = [["Dima"], ["Bree"], ["Cato"]]
 
 [[concept]]
 id = "correlated-subqueries"
@@ -437,6 +527,16 @@ opts = ["Both of them", "Only the first one", "Neither"]
 a = 0
 why = "The test is `seconds = min(seconds)` for that event, and it is true for both rows, so both are kept. Ties are kept, not broken."
 
+[[concept.quiz]]
+q = "Who does the lesson's query return?"
+opts = ["Joss and Lars", "Only Joss", "Only Lars"]
+a = 0
+why = "For each row the inner query finds the fastest time in that row's own event: Joss is fastest in the 100m, Lars in the 400m."
+run = '''
+SELECT athlete FROM results r WHERE seconds = (SELECT min(seconds) FROM results r2 WHERE r2.event = r.event) ORDER BY event;
+'''
+rows = [["Joss"], ["Lars"]]
+
 [[concept]]
 id = "union"
 title = "UNION and UNION ALL: stack two results"
@@ -473,6 +573,16 @@ q = "dee@mail.test signed up for the event twice. How many times is it in the UN
 opts = ["Once", "Twice", "Three times"]
 a = 1
 why = "UNION ALL keeps every row from both queries. Dee appears twice in event_signups and not in newsletter, so twice in total. UNION would keep it once."
+
+[[concept.quiz]]
+q = "How many emails does the lesson's UNION return?"
+opts = ["4", "7", "5"]
+a = 0
+why = "UNION removes duplicates: ada, bo, cy and dee. UNION ALL would keep all 7 rows."
+run = '''
+SELECT count(*) FROM (SELECT email FROM newsletter UNION SELECT email FROM event_signups) AS u;
+'''
+rows = [["4"]]
 
 [[concept]]
 id = "exists-in"
@@ -514,6 +624,16 @@ opts = ["One book's author_id is NULL, so every NOT IN test is UNKNOWN", "NOT IN
 a = 0
 why = "`4 NOT IN (1, 3, 1, NULL)` means 4<>1 AND 4<>3 AND 4<>1 AND 4<>NULL, and the last part is UNKNOWN, so the whole test is never TRUE."
 
+[[concept.quiz]]
+q = "Which authors does the lesson's EXISTS query return?"
+opts = ["Ama Sule and Wren Hale", "All four authors", "Wren Hale twice, and Ama Sule"]
+a = 0
+why = "EXISTS only asks whether at least one book matches, so Wren Hale appears once even with two books."
+run = '''
+SELECT name FROM authors a WHERE EXISTS (SELECT 1 FROM books b WHERE b.author_id = a.author_id) ORDER BY name;
+'''
+rows = [["Ama Sule"], ["Wren Hale"]]
+
 [[concept]]
 id = "case"
 title = "CASE: if-then-else inside a query"
@@ -549,6 +669,16 @@ q = "What size does a parcel of exactly 5.00 kg get?"
 opts = ["medium", "large", "NULL"]
 a = 1
 why = "5.00 < 1 is false and 5.00 < 5 is false, so neither WHEN matches and the ELSE gives 'large'."
+
+[[concept.quiz]]
+q = "How many parcels does the lesson's CASE call 'medium'?"
+opts = ["2", "3", "1"]
+a = 0
+why = "3.20 kg and 1.10 kg are at least 1 and under 5. 5.00 is not under 5, so it is large."
+run = '''
+SELECT count(*) FROM parcels WHERE CASE WHEN weight_kg < 1 THEN 'small' WHEN weight_kg < 5 THEN 'medium' ELSE 'large' END = 'medium';
+'''
+rows = [["2"]]
 
 [[concept]]
 id = "cte"
@@ -591,6 +721,16 @@ q = "Where can `per_stop` be used?"
 opts = ["Only in the statement whose WITH defines it", "In every later query in the session", "Only inside another CTE"]
 a = 0
 why = "A CTE belongs to one statement. After that statement ends, the name is gone."
+
+[[concept.quiz]]
+q = "What does the lesson's query return?"
+opts = ["Market Sq 3, Library 2, Station 2", "Market Sq 3 only", "Seven rows, one per departure"]
+a = 0
+why = "per_stop has one row per stop; all three have at least 2 buses, sorted by buses, then by name."
+run = '''
+WITH per_stop AS (SELECT stop, count(*) AS buses FROM departures GROUP BY stop) SELECT stop, buses FROM per_stop WHERE buses >= 2 ORDER BY buses DESC, stop;
+'''
+rows = [["Market Sq", "3"], ["Library", "2"], ["Station", "2"]]
 
 [[concept]]
 id = "recursive-cte"
@@ -636,6 +776,16 @@ opts = ["The rows found in round 1: photos and music", "Every row found so far",
 a = 0
 why = "Each round reads only the rows the previous round found. Round 1 found photos and music, so round 2 looks for their children: holiday, scans and jazz."
 
+[[concept.quiz]]
+q = "What depth does the folder beach get?"
+opts = ["3", "2", "4"]
+a = 0
+why = "home is 0, photos 1, holiday 2, and beach, inside holiday, is 3: one round per level."
+run = '''
+WITH RECURSIVE tree AS (SELECT folder_id, name, 0 AS depth FROM folders WHERE parent_id IS NULL UNION ALL SELECT f.folder_id, f.name, t.depth + 1 FROM folders f JOIN tree t ON f.parent_id = t.folder_id) SELECT depth FROM tree WHERE name = 'beach';
+'''
+rows = [["3"]]
+
 [[concept]]
 id = "window-functions"
 title = "Window functions: a value from related rows"
@@ -676,6 +826,19 @@ opts = ["2, one per city", "7, one per reading", "1"]
 a = 1
 why = "A window function never removes rows. Each of the 7 readings comes back with its city's high next to it."
 
+[[concept.quiz]]
+q = "What is city_high on Oslo's day 1?"
+opts = ["7", "4", "22"]
+a = 0
+why = "The window is all of Oslo's rows, whose highest temperature is 7. Each row keeps its own temp_c beside it."
+run = '''
+SELECT city_high FROM (
+  SELECT day, max(temp_c) OVER (PARTITION BY city) AS city_high
+  FROM readings WHERE city = 'Oslo'
+) t WHERE day = 1;
+'''
+rows = [["7"]]
+
 [[concept]]
 id = "row-number"
 title = "ROW_NUMBER: number the rows"
@@ -712,6 +875,16 @@ opts = ["The same number", "Different numbers, in no promised order", "NULL"]
 a = 1
 why = "row_number always gives distinct numbers. With a tie, which one gets the lower number is not defined, so add a tie-breaker such as ticket to the ORDER BY."
 
+[[concept.quiz]]
+q = "At the parking desk, which place does ticket 104 (arrived at 11) get?"
+opts = ["3", "6", "2"]
+a = 0
+why = "Numbering restarts for each desk. At parking, 102 came at 4, 106 at 7 and 104 at 11."
+run = '''
+SELECT place FROM (SELECT ticket, row_number() OVER (PARTITION BY desk ORDER BY arrived) AS place FROM queue) AS q WHERE ticket = 104;
+'''
+rows = [["3"]]
+
 [[concept]]
 id = "rank-dense-rank"
 title = "RANK and DENSE_RANK: places with ties"
@@ -747,6 +920,16 @@ opts = ["3", "5", "4"]
 a = 1
 why = "Four rows are strictly ahead of it, so rank = 1 + 4 = 5. Its dense_rank is 3, because there are three different scores up to and including 35."
 
+[[concept.quiz]]
+q = "Scores 42, 42, 38, 38, 35, 29. What dense_rank does Night Shift (35) get?"
+opts = ["3", "5", "4"]
+a = 0
+why = "dense_rank leaves no gaps: 42 is 1, 38 is 2, 35 is 3. rank would give 5."
+run = '''
+SELECT dense_rank FROM (SELECT team, dense_rank() OVER (ORDER BY points DESC) AS dense_rank FROM quiz_night) AS r WHERE team = 'Night Shift';
+'''
+rows = [["3"]]
+
 [[concept]]
 id = "lead-lag"
 title = "LAG and LEAD: look at the row before or after"
@@ -780,6 +963,16 @@ q = "What does `lead(kwh) OVER (ORDER BY day)` give for day 6?"
 opts = ["10.1", "NULL", "8.2"]
 a = 1
 why = "Day 6 is the last row, so there is no row after it and lead gives NULL."
+
+[[concept.quiz]]
+q = "What is the change on day 3?"
+opts = ["-1.6", "1.6", "NULL"]
+a = 0
+why = "Day 3 used 7.4 kWh and the day before 9.0, so the change is 7.4 − 9.0. Only day 1 has NULL, with no day before it."
+run = '''
+SELECT change FROM (SELECT day, kwh - lag(kwh) OVER (ORDER BY day) AS change FROM meter) AS m WHERE day = 3;
+'''
+rows = [["-1.6"]]
 
 [[concept]]
 id = "running-totals"
@@ -820,3 +1013,13 @@ q = "What is Teo's saved_so_far in week 3, when he saves 0?"
 opts = ["0", "30", "NULL"]
 a = 1
 why = "The frame is weeks 1 to 3: 5 + 25 + 0 = 30. A zero week keeps the total where it was."
+
+[[concept.quiz]]
+q = "What is Ola's saved_so_far in week 3?"
+opts = ["65", "30", "75"]
+a = 0
+why = "The running sum adds Ola's weeks 1 to 3: 20 + 15 + 30. Week 4 is not in the frame yet."
+run = '''
+SELECT saved FROM (SELECT saver, week, sum(amount) OVER (PARTITION BY saver ORDER BY week) AS saved FROM savings) AS s WHERE saver = 'Ola' AND week = 3;
+'''
+rows = [["65"]]
