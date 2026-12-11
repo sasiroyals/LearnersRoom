@@ -9,7 +9,7 @@
 // The budgets are the brief's; they are not tuned to today's numbers. A budget the site does not meet yet is listed in
 // tools/lighthouse-known-misses.json with the finding it belongs to and is reported every run with its number. The
 // job fails on any miss that is not listed, and on a listed miss that now passes (so the list is kept exact), the
-// same rule as tests/e2e/expected-failures.json.
+// same rule as tests/e2e/expected-failures.json. Phone (mobile) budgets are report only (REPORT_ONLY below).
 // Lab numbers on a shared CI machine move from run to run; the median of several runs is what is compared.
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
@@ -31,6 +31,11 @@ const BUDGETS = [
   ['bytes', 'both', ['home'], 350 * KB],
 ];
 const MORE_IS_BETTER = { score: true };
+// Owner decision 2026-12-11: the site is used mostly on desktops and laptops, so the phone (mobile preset) numbers are
+// measured and reported every run but never fail the job. Desktop budgets still fail it. Phone results also vary with
+// the speed of the CI machine (Lighthouse slows its CPU by a fixed 4x), which made this job pass or fail by runner.
+const REPORT_ONLY = new Set(['mobile']);
+const blocking = key => !REPORT_ONLY.has(key.split(' | ')[0]);
 
 function args() {
   const a = process.argv.slice(2), o = { dist: a[0], runs: 3, out: null };
@@ -81,6 +86,7 @@ function cases(results) {
 }
 
 function judge(list, known) {
+  list = list.filter(c => blocking(c.key));
   const failing = list.filter(c => !c.pass).map(c => c.key);
   const listed = Object.keys(known.misses || {});
   return { failing, unexpected: failing.filter(k => !listed.includes(k)), fixed: listed.filter(k => list.some(c => c.key === k) && !failing.includes(k)) };
@@ -106,15 +112,18 @@ async function main() {
     const list = cases(results), known = JSON.parse(fs.readFileSync(path.join(__dirname, 'lighthouse-known-misses.json'), 'utf8'));
     const j = judge(list, known);
     const show = c => `${c.key}: ${c.key.endsWith('bytes') ? Math.round(c.value / KB) + ' KB' : c.key.endsWith('cls') ? c.value.toFixed(3) : Math.round(c.value)} (budget ${c.key.endsWith('bytes') ? c.limit / KB + ' KB' : c.limit})`;
-    console.log(`\n${list.length} budgets, ${list.length - j.failing.length} met`);
-    list.filter(c => !c.pass).forEach(c => console.log(`  ${j.unexpected.includes(c.key) ? 'MISS (new)' : `known miss (${known.misses[c.key]})`}  ${show(c)}`));
+    const gate = list.filter(c => blocking(c.key)), phone = list.filter(c => !blocking(c.key));
+    console.log(`\n${gate.length} desktop budgets (these fail the job), ${gate.length - j.failing.length} met`);
+    gate.filter(c => !c.pass).forEach(c => console.log(`  ${j.unexpected.includes(c.key) ? 'MISS (new)' : `known miss (${known.misses[c.key]})`}  ${show(c)}`));
+    console.log(`${phone.length} phone budgets (report only, never fail the job), ${phone.filter(c => c.pass).length} met`);
+    phone.filter(c => !c.pass).forEach(c => console.log(`  phone, over budget  ${show(c)}`));
     j.fixed.forEach(k => console.log(`  now met, remove from tools/lighthouse-known-misses.json: ${k}`));
     if (o.out) fs.writeFileSync(o.out, JSON.stringify({ results, budgets: list }, null, 1));
     if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['| budget | median | limit | result |', '|---|---|---|---|',
-      ...list.map(c => `| ${c.key} | ${show(c).split(': ')[1].split(' (')[0]} | ${c.key.endsWith('bytes') ? c.limit / KB + ' KB' : c.limit} | ${c.pass ? 'met' : j.unexpected.includes(c.key) ? '**MISS**' : 'known miss'} |`)].join('\n') + '\n');
+      ...list.map(c => `| ${c.key} | ${show(c).split(': ')[1].split(' (')[0]} | ${c.key.endsWith('bytes') ? c.limit / KB + ' KB' : c.limit} | ${c.pass ? 'met' : !blocking(c.key) ? 'over (report only)' : j.unexpected.includes(c.key) ? '**MISS**' : 'known miss'} |`)].join('\n') + '\n');
     return j.unexpected.length || j.fixed.length ? 1 : 0;
   } finally { server.kill(); }
 }
 
 if (require.main === module) main().then(c => process.exit(c), e => { console.error(e); process.exit(2); });
-module.exports = { cases, judge, median, BUDGETS, PAGES };
+module.exports = { cases, judge, median, BUDGETS, PAGES, REPORT_ONLY };
