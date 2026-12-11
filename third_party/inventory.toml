@@ -326,6 +326,18 @@ copyright = "Copyright (c) 2018 GitHub, Inc. and contributors"
 modified = "No."
 
 [[dep]]
+name = "actions/upload-artifact"
+version = "ea165f8d65b6e75b540449e92b4886f43607fa02"
+use = "build"
+what = "GitHub Actions step (release v4.6.2, pinned by commit): uploads test evidence when a CI suite fails."
+declared_in = ".github/workflows"
+source = "https://github.com/actions/upload-artifact"
+licence = "MIT"
+licence_from = "LICENSE in github.com/actions/upload-artifact"
+copyright = "Copyright (c) 2018 GitHub, Inc. and contributors"
+modified = "No."
+
+[[dep]]
 name = "aws-actions/configure-aws-credentials"
 version = "61815dcd50bd041e203e49132bacad1fd04d2708"
 use = "build"

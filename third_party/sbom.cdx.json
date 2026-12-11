@@ -779,6 +779,37 @@
     },
     {
       "type": "library",
+      "bom-ref": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "name": "actions/upload-artifact",
+      "version": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2018 GitHub, Inc. and contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/actions/upload-artifact"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "build"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No."
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708",
       "name": "aws-actions/configure-aws-credentials",
       "version": "61815dcd50bd041e203e49132bacad1fd04d2708",
