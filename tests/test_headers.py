@@ -103,13 +103,34 @@ def test_the_page_never_evaluates_text():
 
 RUN = HOST["Resources"]["RunFrameHeaders"]
 RUN_ITEMS = items(RUN)
+# CloudFront's own security headers: it refuses them in CustomHeadersConfig (400 InvalidRequest "... is a security
+# header and cannot be set as custom header"), which rolled back the first Phase 2B stack update.
+CF_SECURITY_HEADERS = {"content-security-policy", "strict-transport-security", "x-content-type-options",
+                       "x-frame-options", "referrer-policy", "x-xss-protection"}
+
+
+def run_csp(policy):
+    return policy["Properties"]["ResponseHeadersPolicyConfig"]["SecurityHeadersConfig"]["ContentSecurityPolicy"]
+
+
+def test_no_response_headers_policy_sets_a_cloudfront_security_header_as_a_custom_header():
+    for name, tmpl in (("hosting", HOST), ("staging", load(STAGING))):
+        for rid, r in tmpl["Resources"].items():
+            if r.get("Type") != "AWS::CloudFront::ResponseHeadersPolicy":
+                continue
+            custom = set(items(r)) if r["Properties"]["ResponseHeadersPolicyConfig"].get("CustomHeadersConfig") else set()
+            assert not custom & CF_SECURITY_HEADERS, f"{name} {rid}: {sorted(custom & CF_SECURITY_HEADERS)} must go in SecurityHeadersConfig"
+            sec = r["Properties"]["ResponseHeadersPolicyConfig"].get("SecurityHeadersConfig", {})
+            if "ContentSecurityPolicy" in sec:
+                assert len(sec["ContentSecurityPolicy"]["ContentSecurityPolicy"]) <= 1783, "CloudFront limit"
 
 
 def test_the_runner_frame_is_sandboxed_by_its_headers_too():
     """Phase 2B: assets/run/ gets its own headers. The page frames it with sandbox="allow-scripts"; the header's own
     sandbox directive keeps it on an opaque origin even when opened on its own, only the site may frame it, and it has no
     network but blob: addresses. Enforced, not report-only."""
-    csp = RUN_ITEMS["content-security-policy"]
+    assert run_csp(RUN)["Override"] is True
+    csp = run_csp(RUN)["ContentSecurityPolicy"]
     d = directives(csp)
     assert d["sandbox"] == ["allow-scripts"], "never allow-same-origin together with scripts"
     assert d["frame-ancestors"] == ["'self'"] and d["default-src"] == ["'none'"] and d["connect-src"] == ["blob:"]
@@ -123,7 +144,7 @@ def test_the_runner_frame_is_sandboxed_by_its_headers_too():
     run = [b for b in dist["CacheBehaviors"] if isinstance(b, dict) and b.get("PathPattern") == "/assets/run/*"]
     assert len(run) == 1 and run[0]["ResponseHeadersPolicyId"] == {"Ref": "RunFrameHeaders"} and run[0]["TargetOriginId"] == "site-bucket"
     st = load(STAGING)["Resources"]
-    assert items(st["StagingRunFrameHeaders"])["content-security-policy"] == csp
+    assert run_csp(st["StagingRunFrameHeaders"])["ContentSecurityPolicy"] == csp
 
 
 def test_the_runner_frame_page_runs_only_its_pinned_boot_script():
