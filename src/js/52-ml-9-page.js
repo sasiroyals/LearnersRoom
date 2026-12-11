@@ -359,11 +359,17 @@ export function mlKb(){
   });
   return out;
 }
+/* where a passage of mlKb opens, from its id alone ("<lesson>:idea", "ch:<id>", "code:<id>:solution") */
+export function mlKbOpen(x){
+  const [a, b] = String(x).split(':');
+  if(a==='ch' || a==='code'){ if(!b) return false; mlChOpen(b); return true; }
+  if(!ML_LES[a]) return false; mlOpen(a); return true;
+}
 /* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
 lrTrack({id:'ml-course',
   stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [ML_INTERVIEW.length, 'interview questions'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
   progress:()=>{ const c = mlCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },
   next:()=>{ const n = mlNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${ML_LES[n.id].title}` : ''; },
-  visual:el=> mlLive(el), kb:mlKb});
+  visual:el=> mlLive(el), kb:mlKb, kbOpen:mlKbOpen});
 window.LR_ML = { data:MLD, sims:ML_SIMS, engine:ML, state:ml, open:mlOpen, tab:mlTab, player:()=> ml.player, tween:mlTween };

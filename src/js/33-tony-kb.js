@@ -291,7 +291,10 @@ export function tkOpen(ref){
 }
 /* a catalog passage that opens a place inside its track: load the track, then ask it (kb()) where that is */
 export function tkOpenTrackItem(t, id){
-  const go = ()=>{ let items = []; try{ items = t.kb() || []; }catch(e){}
+  /* kbOpen(item id) opens a passage's place from its id alone: kb() reads every lesson's text, which a track split
+     into per-lesson bundles (build.py heavy_split) has not downloaded */
+  const go = ()=>{ if(typeof t.kbOpen==='function' && t.kbOpen(id.slice(t.id.length + 1))) return;
+    let items = []; try{ items = t.kb() || []; }catch(e){}
     const x = items.find(x=> t.id + ':' + x.id===id); if(x && typeof x.open==='function') x.open(); else lrOpenTrack(t.id); };
   const b = LR_BUNDLES && t.bundle; return b ? lrWith(b, go) : (typeof t.kb==='function' ? go() : lrOpenTrack(t.id));
 }

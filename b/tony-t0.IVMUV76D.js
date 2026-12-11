@@ -1,6 +1,6 @@
 import {
   lrTonyText
-} from "./c.OL43Q6ZT.js";
+} from "./c.2VLAPRFQ.js";
 import "./c.2HIDPKJC.js";
 import "./c.OIIEGUVQ.js";
 import "./c.DFV54LCO.js";

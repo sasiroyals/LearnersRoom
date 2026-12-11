@@ -6908,6 +6908,17 @@ function mlKb() {
   });
   return out;
 }
+function mlKbOpen(x) {
+  const [a, b] = String(x).split(":");
+  if (a === "ch" || a === "code") {
+    if (!b) return false;
+    mlChOpen(b);
+    return true;
+  }
+  if (!ML_LES[a]) return false;
+  mlOpen(a);
+  return true;
+}
 lrTrack({
   id: "ml-course",
   stats: () => [[MLD.lessons.length, "lessons"], [(MLD.challenges || []).length + (MLD.code || []).length, "exercises"], [ML_INTERVIEW.length, "interview questions"], [MLD.tracks.length, MLD.tracks.length === 1 ? "track" : "tracks"]],
@@ -6924,7 +6935,8 @@ lrTrack({
     return n ? `${n.why === "Start here" ? "Start" : "Continue"}: ${ML_LES[n.id].title}` : "";
   },
   visual: (el) => mlLive(el),
-  kb: mlKb
+  kb: mlKb,
+  kbOpen: mlKbOpen
 });
 window.LR_ML = { data: MLD, sims: ML_SIMS, engine: ML, state: ml, open: mlOpen, tab: mlTab, player: () => ml.player, tween: mlTween };
 
@@ -7405,6 +7417,7 @@ export {
   mlIndex,
   mlInterviewRender,
   mlKb,
+  mlKbOpen,
   mlLegend,
   mlLineTxt,
   mlLive,

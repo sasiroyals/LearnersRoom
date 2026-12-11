@@ -377,6 +377,7 @@ function tkOpen(ref) {
 }
 function tkOpenTrackItem(t, id) {
   const go = () => {
+    if (typeof t.kbOpen === "function" && t.kbOpen(id.slice(t.id.length + 1))) return;
     let items = [];
     try {
       items = t.kb() || [];

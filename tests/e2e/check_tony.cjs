@@ -117,6 +117,18 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const locked = await page.evaluate(() => { window.LR_ACCESS.previewLocks(true); const hits = window.LR_TONY_KB.search('consistent hashing ring', { k: 10 }).concat(window.LR_TONY_KB.search('dynamic programming knapsack', { k: 10 })); const leak = hits.filter(h => !window.LR_ACCESS.canSee(h.doc.kind, h.doc.id, h.doc.tier)).length; const tiers = hits.map(h => h.doc.tier); window.LR_ACCESS.previewLocks(false); return { leak, tiers }; });
   if (locked.leak || locked.tiers.includes('premium')) bad.push('with locks on, Tony\'s search returned premium content: ' + locked.tiers.join(','));
 
+  // a source in a track split into per-lesson bundles (Phase 2B) opens its lesson from the passage id alone (kbOpen),
+  // without reading the other lessons' text; a fresh page so no lesson bundle is loaded yet. The console-error hook
+  // above catches any lesson field read before its bundle arrived.
+  {
+    const p2 = await ctx.newPage(); const errs2 = [];
+    p2.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errs2.push(m.text()); });
+    await p2.goto('https://lr.test/#/tony'); await p2.waitForFunction(() => window.LR_TONY_KB);
+    await p2.evaluate(() => { window.LR_TONY_KB.ready(); window.LR_TONY_KB.open('track/ml-course:gradient-descent:idea').go(); });
+    await p2.waitForFunction(() => document.body.dataset.mode === 'learnml' && location.hash.includes('gradient-descent'), null, { timeout: 15000 }).catch(() => bad.push('a Tony source for an ML lesson did not open that lesson: ' + p2.url()));
+    if (errs2.length) bad.push('opening an ML lesson from Tony logged errors: ' + errs2.join(' | '));
+    await p2.close();
+  }
   // 3. a library answer: labelled, with real sources, and nothing sent anywhere
   await page.fill('#cx-text', 'what is a hash table');
   await page.press('#cx-text', 'Enter');
