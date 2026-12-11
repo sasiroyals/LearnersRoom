@@ -12,7 +12,7 @@ planned = ["Hello main", "Statements and comments", "A runtime error"]
 id = "java-hello"
 name = "Hello main"
 title = "Where does a Java program start?"
-idea = "Every Java program lives inside a class. Running it starts at `main`, and the lines inside main run from top to bottom. `System.out.println` prints a line."
+idea = "Every Java program lives inside a class. Running it starts at `main`, and the lines inside main run from top to bottom. `System.out.println` prints a line. Ignore the words around main (`public static void ... String[] args`) for now: they are needed on every program, and later lessons explain each one."
 analogy = "The class is the building, main is the front door: every visit starts there."
 code = '''
 public class Main {

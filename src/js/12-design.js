@@ -3,7 +3,7 @@
    interview walkthrough). Both are data: content/design/*.toml become SD_CATALOG and SD_PROBLEMS, and
    content/design/concepts/*.toml become SD_STAGES, SD_CONCEPT_CATALOG and SD_CONCEPTS (injected by build.py). */
 import { LR_META } from './gen/meta.js';
-import { $, RM, esc, lrEmit, lrMark, store } from './00-core.js';
+import { $, RM, esc, lrAdv, lrEmit, lrMark, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
 import { lrHas, lrMaybe, lrMod, lrWith } from './00c-loader.js';
 import { mode, setMode } from './00d-modes.js';
@@ -947,7 +947,11 @@ export function sdLesson(P, key){
     h += L.idea.map((p,i)=>`<p class="${i?'sd-para':'sd-lead'}">${sdFmt(p)}</p>`).join('');
     if(L.flow) h += `<h3 class="desc-h">${esc(L.flow_title || 'The whole idea in one line')}</h3><ol class="sd-strip">${L.flow.map((f,i)=>`<li><span class="sd-n">${i+1}</span><b>${esc(f.t)}</b><span>${sdFmt(f.d)}</span></li>`).join('')}</ol>`;
     if(P.analogy) h += `<div class="sd-analogy"><b>In everyday terms</b><p>${sdFmt(P.analogy)}</p></div>`;
-    if(L.key) h += `<h3 class="desc-h">Words to know</h3><dl class="sd-keys">${L.key.map(k=>`<div><dt>${esc(k.term)}</dt><dd>${sdFmt(k.means)}</dd></div>`).join('')}</dl>`;
+    if(L.key){ // LR2-EDU-007: terms marked advanced wait behind a closed disclosure
+      const kd = ks=> `<dl class="sd-keys">${ks.map(k=>`<div><dt>${esc(k.term)}</dt><dd>${sdFmt(k.means)}</dd></div>`).join('')}</dl>`;
+      const core = L.key.filter(k=> !k.advanced), more = L.key.filter(k=> k.advanced);
+      h += `<h3 class="desc-h">Words to know</h3>${kd(core)}` + (more.length ? lrAdv(`${more.length} more terms: ${esc(more.map(k=> k.term).join(', '))}`, kd(more)) : '');
+    }
     if(L.numbers) h += `<h3 class="desc-h">Numbers worth remembering</h3>${sdList(L.numbers,'nums')}`;
     h += sdLinks(P.id);
   } else if(key==='how'){

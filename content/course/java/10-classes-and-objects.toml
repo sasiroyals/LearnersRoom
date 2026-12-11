@@ -6,13 +6,91 @@ title = "Classes and objects"
 level = "oop"
 book = "Head First Java, ch. 2"
 about = "A class is a blueprint; new builds an object on the heap."
-planned = ["A class is a blueprint", "Constructors", "this", "Two references, one object", "null and lost objects"]
+planned = ["A class and one object", "Two objects, two references", "Constructors", "this", "Two references, one object", "null and lost objects"]
 
 [[lesson]]
 id = "java-class-blueprint"
-name = "A class is a blueprint"
-title = "A class is a blueprint"
-idea = "A class says what every object of that kind knows (fields) and does (methods). new builds an object on the heap, and each object keeps its own field values."
+name = "A class and one object"
+title = "A class and one object"
+idea = "A class says what every object of that kind knows (its fields) and does (its methods). `new` builds one object from the class, with its own field values."
+analogy = "A class is the blueprint for a house. The blueprint isn't a house; `new` builds one real house from it."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Dog rex = new Dog("Rex");
+        rex.bark();
+    }
+}
+
+class Dog {
+    String name;
+
+    Dog(String name) {
+        this.name = name;
+    }
+
+    void bark() {
+        System.out.println(name + " says woof");
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a Dog named Rex; rex refers to it.", "Ask rex to bark.", "End of main.", "End of Main.", "", "Blueprint for a Dog:", "Every dog has a name.", "", "When a dog is built, with a name:", "Copy the name into this dog's field.", "End of the setup.", "", "bark: what a dog does:", "Show this dog's name and \"says woof\".", "End of bark.", "End of Dog."]
+words = ["class", "object", "field"]
+recap = "One Dog class, one `new Dog(\"Rex\")`: one object whose name field holds \"Rex\". `rex.bark()` ran bark on that object, so `name` meant Rex's name. The next lesson builds a second dog from the same class."
+
+[lesson.step."call.new Dog"]
+talk = "A blank Dog. My name is null for now."
+who = "this"
+say = "`new Dog(\"Rex\")` builds one **object** from the Dog **class**: a blank Dog whose **field** `name` starts at the default, `null`. Then the setup code below it fills it in."
+
+[lesson.step.12]
+talk = "My name field is now \"Rex\"."
+who = "this"
+say = "`this.name = name` copies the value into the object's field. The object keeps it after the setup finishes."
+
+[lesson.step.3]
+talk = "I refer to the Rex object."
+who = "rex"
+say = "The object is ready. The variable rex is how main reaches it."
+
+[lesson.step."call.bark"]
+talk = "bark runs on the Rex object."
+who = "this"
+say = "`rex.bark()` runs Dog's bark method on the object rex refers to."
+
+[lesson.step.16]
+talk = "Printed: Rex says woof"
+who = "out"
+say = "Inside bark, `name` means the name field of this object, which holds \"Rex\"."
+
+[[lesson.ask]]
+line = 12
+q = "this.name = name is about to run. What does the new object's name field hold right now?"
+options = ["null", "\"Rex\"", "name"]
+answer = 0
+why = "A new object's fields start at their default values, and for a String that is null. This line is what fills it in."
+
+[[lesson.ask]]
+line = 4
+q = "rex.bark() is about to run. What will it print?"
+options = ["Rex says woof", "null says woof", "name says woof"]
+answer = 0
+why = "The setup stored \"Rex\" in the object's name field, and bark reads that field."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+Dog d = new Dog("Ace");
+d.bark();'''
+options = ["Ace says woof", "d says woof", "null says woof"]
+answer = 0
+why = ["Right. The object's name field holds \"Ace\", and bark prints it.", "Not quite. d is the variable's name; bark prints the object's name field.", "Not quite. The setup code filled in the name before bark ran."]
+
+[[lesson]]
+id = "java-two-objects"
+name = "Two objects, two references"
+title = "Two objects, two references"
+idea = "Every `new` builds a separate object from the same class. Each variable holds a reference, an arrow to its own object, so each object keeps its own field values while sharing the class's methods."
 analogy = "A class is the blueprint for a house. You can build many houses from one blueprint, and painting one house red does not paint the others."
 code = '''
 public class Main {
@@ -37,7 +115,7 @@ class Dog {
 }
 '''
 pseudo = ["The program's class, Main.", "The program starts here.", "Build a Dog named Rex; rex refers to it.", "Build a Dog named Fido; fido refers to it.", "Ask rex to bark.", "Ask fido to bark.", "End of main.", "End of Main.", "", "Blueprint for a Dog:", "Every dog has a name.", "", "When a dog is built, with a name:", "Copy the name into this dog's field.", "End of the constructor.", "", "bark: what a dog does:", "Show this dog's name and \"says woof\".", "End of bark.", "End of Dog."]
-words = ["class", "object", "field", "method", "constructor", "this", "heap", "stack", "reference"]
+words = ["constructor", "this", "reference"]
 recap = "One Dog class, two `new Dog(...)` calls, two separate objects on the heap. Each kept its own name, so `bark()` printed a different line for each, because inside bark, `name` means the name of the object the method was called on."
 
 [lesson.step."call.new Dog"]

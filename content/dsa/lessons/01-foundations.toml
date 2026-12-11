@@ -11,11 +11,12 @@ how = ["Count the basic steps the program takes for n items.", "Keep only the pa
 level = "Beginner"
 needs = []
 sims = ["bigo-lab"]
-goals = ["Say how the work of an algorithm grows as its input grows", "Rank O(1), O(log n), O(n), O(n log n), O(n²), O(2ⁿ) and O(n!)", "Tell counting operations apart from measuring time"]
+goals = ["Say how the work of an algorithm grows as its input grows", "Put O(1), O(log n), O(n) and O(n²) in order, from slowest growing to fastest", "Tell counting operations apart from measuring time"]
 problem = "Your friend wrote two programs that both find a name in a phone book. On 10 names both feel instant. Which one will still be fast with 10 million names?"
 natural = "The natural answer is to time them. But a stopwatch measures your laptop, your other open tabs and the input you happened to pick, not the method. Run it again tomorrow and you get different numbers."
 limit = "Timing small inputs hides the difference that matters. A method that does n² steps and one that does n steps look the same at n = 10 (100 against 10 steps is a blink either way) and are worlds apart at n = 1,000,000."
-idea = "Count the basic steps instead, as a formula in n, and keep only the part that grows fastest. 3n² + 5n + 20 becomes O(n²): for big n the n² term is all that matters, and constant factors depend on the machine anyway. Big-O is an upper bound (at most this fast growth), Big-Omega a lower bound (at least), and Big-Theta both at once."
+idea = "Count the basic steps instead, as a formula in n, and keep only the part that grows fastest. 3n² + 5n + 20 becomes O(n²): for big n the n² term is all that matters, and constant factors depend on the machine anyway."
+advanced = { title = "Big-Omega and Big-Theta", text = "Big-O is an upper bound: the work grows at most this fast. Big-Omega is a lower bound (at least this fast), and Big-Theta says both at once. Interviews and this course mostly use Big-O." }
 [lesson.cost]
 derive = ["Drop constants: 5n and n grow the same way, so both are O(n).", "Drop smaller terms: n² + n is O(n²), because n² / (n² + n) gets closer to 1 as n grows.", "Halving every step reaches 1 after log₂ n steps: that is where O(log n) comes from.", "Doing an O(n) step for each of n items is O(n × n) = O(n²)."]
 space = "Space is counted the same way: how many extra values an algorithm keeps as n grows. The input itself is usually not counted."

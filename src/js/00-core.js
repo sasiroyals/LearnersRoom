@@ -27,3 +27,6 @@ export function lrRing(cls, label, done, total){
   const p = total ? Math.min(1, done / total) : 0;
   return `<span class="${cls} lr-ring tnum${total && done >= total ? ' full' : ''}" style="--p:${p.toFixed(3)}"${total ? ` title="${done} of ${total} done"` : ''}>${esc(label)}</span>`;
 }
+/* LR2-EDU-007: material beyond what a first lesson needs sits behind a closed, clearly marked "Advanced" disclosure.
+   title and body are HTML the caller has already escaped. */
+export const lrAdv = (title, body)=> `<details class="lr-adv"><summary><span class="lr-adv-tag">Advanced</span> ${title}</summary><div class="lr-adv-b">${body}</div></details>`;

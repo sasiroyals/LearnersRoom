@@ -29,7 +29,7 @@ rex.learn('sit')
 print(rex.tricks, fido.tricks)
 '''
 pseudo = ["Define a blueprint called Dog.", "When a Dog is built, run this with the new dog and a name:", "Store the name on the dog.", "Give the dog its own empty tricks list.", "", "Define learn: a dog learns a trick:", "Add the trick to this dog's list.", "", "Build a Dog named Rex; call it rex.", "Build a Dog named Fido; call it fido.", "Teach rex the trick 'sit'.", "Show both dogs' tricks lists."]
-words = ["class", "object", "method", "self", "attribute", "frame"]
+words = ["class", "object", "self"]
 recap = "Dog is one blueprint, but `Dog('Rex')` and `Dog('Fido')` built two separate objects, each with its own name and its own tricks list. `rex.learn('sit')` ran learn with self tied to Rex, so only Rex's list changed."
 
 [lesson.step.1]
