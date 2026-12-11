@@ -1,6 +1,6 @@
 // The Machine Learning module (#/learnml, src/js/52-ml-*.js). Checks:
 //   1. the AI and ML header tab and its hub (#/ai) list the course (the AI tab stays lit inside it), and #/learnml lists every lesson with a picture,
-//   2. every lesson opens with its simulation playing on its own, the label above the stage names what computes it,
+//   2. every lesson opens with its simulation waiting for Play (LR2-EDU-008), the label above the stage names what computes it,
 //      the right panel shows the step's arithmetic, and the guide's five parts all render,
 //   3. every "Try it" button sets the simulation's inputs and replays it from the first step,
 //   4. changing an input from the stage recomputes; Reset restores the defaults,
@@ -48,7 +48,7 @@ const stepOf = page => page.evaluate(() => { const P = LR_ML.player(); return P 
     sims: Object.fromEntries(Object.entries(LR_ML.sims).map(([k, S]) => [k, { engine: S.engine, controls: S.controls.map(c => ({ k: c.k, type: c.type, def: c.def })) }])) }));
   await page.evaluate(() => document.querySelectorAll('#learnml .ds-mh[aria-expanded="false"]').forEach(b => b.click()));
   await page.waitForTimeout(600);
-  const rows = await page.$$eval('#learnml .ds-topics [data-les]', b => b.map(x => x.dataset.les));
+  const rows = await page.$$eval('#learnml .ds-mod:not(.ds-ref) .ds-topics [data-les]', b => b.map(x => x.dataset.les));   // the maths reference track repeats taught lessons
   ok(rows.length === data.lessons.length && data.lessons.every(L => rows.includes(L.id)), `the index lists all ${data.lessons.length} lessons`);
   ok(await page.$$eval('#learnml .db-thumb .ml-svg, #learnml .db-thumb .ml-sc', x => x.length) >= Math.min(8, rows.length), 'lesson tiles show their own simulation as a picture');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'ml-index.png') });
@@ -58,7 +58,8 @@ const stepOf = page => page.evaluate(() => { const P = LR_ML.player(); return P 
     await page.evaluate(id => { location.hash = '#/learnml/' + id; }, L.id);
     await page.waitForSelector('#ml-player .ml-stage');
     const i0 = await stepOf(page);
-    await page.waitForFunction(i => LR_ML.player() && LR_ML.player().i > i, i0, { timeout: 7000 }).then(() => ok(true, `${L.id}: plays on its own`), () => ok(false, `${L.id}: plays on its own`));
+    await page.waitForTimeout(700);
+    ok(await page.evaluate(i => LR_ML.player() && !LR_ML.player().play && LR_ML.player().i === i, i0), `${L.id}: waits for Play on open`);
     const label = (await page.textContent('#ml-player .nq-model')).trim();
     ok(label.length > 4 && /maths|data|training/i.test(label), `${L.id}: the stage says what computes it ("${label.split(/(?=[A-Z][a-z]+ )/)[0].slice(0, 30)}")`);
     ok(await page.$('#ml-player .ml-canvas svg, #ml-player .ml-canvas .ml-mat') !== null, `${L.id}: the stage draws a picture`);
@@ -81,6 +82,7 @@ const stepOf = page => page.evaluate(() => { const P = LR_ML.player(); return P 
   await page.evaluate(() => { location.hash = '#/learnml/gradient-descent'; });
   await page.waitForSelector('#ml-player .ml-stage');
   await page.evaluate(() => LR_ML.player().stop());
+  if (await page.getAttribute('#ml-player [data-a="inputs"]', 'aria-expanded') !== 'true') await page.click('#ml-player [data-a="inputs"]');   // LR2-VIS-001: inputs fold away until asked
   await page.click('#ml-player .nq-seg button[data-v="0.12"]');
   ok(await page.evaluate(() => { const P = LR_ML.player(); return P.p.rate === '0.12' && /diverged/.test(P.run.steps[P.run.steps.length - 1].note); }), 'choosing a learning rate that is too big really diverges');
   await page.click('#ml-player [data-reset]');
