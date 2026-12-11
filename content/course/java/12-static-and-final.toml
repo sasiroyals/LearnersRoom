@@ -55,6 +55,34 @@ options = ["1", "100"]
 answer = 0
 why = ["Right. One per class.", "Not quite. That would be an instance field."]
 
+[lesson.step."call.new Ticket"]
+talk = "My number starts at 0."
+who = "this"
+say = "Each Ticket object gets its own `number`. `sold` is static: one copy for the whole class, not stored in this object."
+
+[lesson.step."15"]
+talk = "sold is now 1."
+say = "`sold++` changes the one shared counter that belongs to the Ticket class."
+
+[lesson.step."16"]
+talk = "My number is 1."
+who = "this"
+say = "The new ticket copies the current count into its own field."
+
+[lesson.step."15.2"]
+talk = "sold is now 2."
+say = "The second constructor call bumps the same shared counter: it remembered 1 from the first ticket."
+
+[lesson.step."16.2"]
+talk = "My number is 2."
+who = "this"
+say = "Each object has its own number, but they all share sold."
+
+[lesson.step."16.3"]
+talk = "My number is 3."
+who = "this"
+say = "Three tickets, three numbers, and one sold count of 3."
+
 [[lesson]]
 id = "java-static-method"
 name = "static methods"

@@ -104,21 +104,47 @@ export function lrFitStage(from){
   st.classList.add('lr-fit');
   lrFitZoom(st);
 }
-// A picture taller or wider than the fitted canvas (a 9-row table, a deep tree) is drawn smaller rather than cut
-// or hidden behind a scrollbar: its zoom is the share that fits, never below LR_FIT_ZMIN (then the canvas scrolls).
-const LR_FIT_ZMIN = .6;
+// A picture taller or wider than the fitted canvas (a 9-row table, a deep tree) is drawn smaller rather than cut:
+// its zoom is the share that fits. Below LR_FIT_ZMIN the text would be too small to read, so instead the picture
+// keeps its size, the canvas scrolls, and the item the step is about (.cur, .match, ...) is scrolled into view.
+const LR_FIT_ZMIN = .7;
+const LR_FIT_FOCUS = '.cur, .on, .match, .fresh, .new, .rejected, .hit, .now';
+function lrFitShare(cv){
+  const cs = getComputedStyle(cv), py = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), px = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  return Math.min((cv.clientHeight - py) / Math.max(1, cv.scrollHeight - py), (cv.clientWidth - px) / Math.max(1, cv.scrollWidth - px));
+}
 function lrFitZoom(st){
   const cv = st.querySelector(':scope>.ds-canvas');
   if(!cv) return;
   const kids = [...cv.children];
-  kids.forEach(k=>{ k.style.zoom = ''; });
+  kids.forEach(k=>{ k.style.zoom = ''; k.style.maxWidth = ''; });
   if(!st.classList.contains('lr-fit')) return;
-  const cs = getComputedStyle(cv), py = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), px = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-  const zh = (cv.clientHeight - py) / Math.max(1, cv.scrollHeight - py), zw = (cv.clientWidth - px) / Math.max(1, cv.scrollWidth - px);
-  const z = Math.min(zh, zw);
-  if(z >= .995) return;
-  const zz = Math.max(LR_FIT_ZMIN, Math.floor(z * 100) / 100);
-  kids.forEach(k=>{ k.style.zoom = String(zz); });
+  let z = lrFitShare(cv);
+  if(z >= .998) return;
+  if(z >= LR_FIT_ZMIN){
+    // zoom does not scale every box exactly (fixed gaps, borders), so measure again and tighten a few times
+    let zz = Math.floor(z * 100) / 100;
+    for(let i = 0; i < 6 && zz >= LR_FIT_ZMIN; i++){
+      kids.forEach(k=>{ k.style.zoom = String(zz); });
+      const more = lrFitShare(cv);
+      if(more >= .998) return;
+      zz = Math.min(zz - .02, Math.floor(zz * more * 100) / 100);
+    }
+    // a picture drawn to the canvas width (an svg with a viewBox) keeps its height under zoom; narrow it instead
+    kids.forEach(k=>{ k.style.zoom = ''; });
+    let w = Math.floor(z * 100);
+    for(let i = 0; i < 3 && w >= LR_FIT_ZMIN * 100; i++){
+      kids.forEach(k=>{ k.style.maxWidth = w + '%'; });
+      const more = lrFitShare(cv);
+      if(more >= .998) return;
+      w = Math.floor(w * more);
+    }
+    kids.forEach(k=>{ k.style.maxWidth = ''; });
+  }
+  const f = cv.querySelector(LR_FIT_FOCUS);
+  if(!f) return;
+  const r = f.getBoundingClientRect(), c = cv.getBoundingClientRect();
+  if(r.top < c.top || r.bottom > c.bottom) cv.scrollTop += r.top - c.top - Math.max(8, (c.height - r.height) / 2);
 }
 let lrFitQueued = 0;
 const lrFitAll = ()=>{ if(lrFitQueued) return; lrFitQueued = requestAnimationFrame(()=>{ lrFitQueued = 0; document.querySelectorAll('.ds-centre .ds-stage .lr-steps, .co-right .lr-stagecard .lr-steps').forEach(lrFitStage); }); };

@@ -52,6 +52,26 @@ options = ["Animal a = new Dog();", "Dog d = new Animal();"]
 answer = 0
 why = ["Right. Every Dog is an Animal.", "Not quite. Not every Animal is a Dog."]
 
+[lesson.step."call.new Dog"]
+talk = "I'm a new Dog."
+who = "this"
+say = "A Dog object, which also has an Animal part."
+
+[lesson.step."call.sound"]
+talk = "I'm still a Dog."
+who = "this"
+say = "a is an Animal variable, but the object is a Dog, so Dog's sound() runs."
+
+[lesson.step."13"]
+talk = "I return \"Woof\"."
+who = "this"
+say = "Through a you can call sound() (Animal knows it), but not fetch(), which only Dog has."
+
+[lesson.step."4"]
+talk = "Printed: Woof"
+who = "out"
+say = "The variable's type limits what you may call; the object decides what runs."
+
 [[lesson]]
 id = "java-dispatch"
 name = "Dynamic dispatch"
@@ -101,6 +121,36 @@ options = ["The variable type (Animal)", "The object's class (Cow)"]
 answer = 1
 why = ["Not quite. That only decides what compiles.", "Right."]
 
+[lesson.step."call.new Cat"]
+talk = "I'm a new Cat."
+who = "this"
+say = "A Cat object is made and passed straight to speak()."
+
+[lesson.step."call.speak"]
+talk = "I'm an Animal variable, pointing at a Cat."
+who = "a"
+say = "speak's parameter type is Animal. The compiler only knows that much."
+
+[lesson.step."13.2"]
+talk = "I return \"Meow\"."
+who = "this"
+say = "While the program runs, Java looks at the real object, a Cat, and runs Cat's sound()."
+
+[lesson.step."call.speak.2"]
+talk = "Now I point at a Cow."
+who = "a"
+say = "Same method, same parameter type, a different object."
+
+[lesson.step."14.2"]
+talk = "I return \"Moo\"."
+who = "this"
+say = "The same line `a.sound()` ran Cow's version. The object decides, not the variable's type: **dynamic dispatch**."
+
+[lesson.step."3.2"]
+talk = "Printed: Moo"
+who = "out"
+say = "One call site, two behaviours."
+
 [[lesson]]
 id = "java-instanceof"
 name = "instanceof and casting"
@@ -146,6 +196,41 @@ Dog d = (Dog) a;'''
 options = ["d is a Dog", "ClassCastException"]
 answer = 1
 why = ["Not quite. The object is a Cat.", "Right. Check with instanceof first."]
+
+[lesson.step."call.new Dog"]
+talk = "I'm a new Dog."
+who = "this"
+say = "The array will hold a Dog and a Cat, both typed as Animal."
+
+[lesson.step."3"]
+talk = "I hold a Dog and a Cat."
+who = "pets"
+say = "The array's type is Animal[], so the compiler only knows each item is some kind of Animal."
+
+[lesson.step."4"]
+talk = "a points at the Dog."
+who = "a"
+say = "Through an Animal variable you can't call fetch(); Animal has no such method."
+
+[lesson.step."15.2"]
+talk = "Printed: fetching!"
+who = "out"
+say = "d is typed as Dog, so fetch() is allowed and runs."
+
+[lesson.step."4.2"]
+talk = "a points at the Cat."
+who = "a"
+say = "The second item."
+
+[lesson.step."5.2"]
+talk = "Not a Dog."
+who = "a"
+say = "`a instanceof Dog d` is false for a Cat, so no d is made and the else branch runs. No risky cast, no ClassCastException."
+
+[lesson.step."8"]
+talk = "Printed: not a dog"
+who = "out"
+say = "The check kept the Cat away from fetch()."
 
 [[lesson]]
 id = "java-poly-array"
@@ -199,3 +284,38 @@ for (Shape s : shapes) total += s.area();'''
 options = ["Nothing", "Add an if for Triangle"]
 answer = 0
 why = ["Right. That is the point of polymorphism.", "Not quite. Triangle just overrides area."]
+
+[lesson.step."call.new Square"]
+talk = "side is 2.0."
+who = "side"
+say = "A Square is built; its Shape part is set up first."
+
+[lesson.step."call.new Circle"]
+talk = "r is 1.0."
+who = "r"
+say = "A Circle, also a Shape."
+
+[lesson.step."3"]
+talk = "I hold a Square and a Circle."
+who = "shapes"
+say = "A Shape[] can hold any mix of Shape's children."
+
+[lesson.step."17"]
+talk = "I return 4.0."
+who = "this"
+say = "s is a Square, so Square's area() ran: 2 * 2."
+
+[lesson.step."6"]
+talk = "total is 4.0."
+who = "total"
+say = "The loop doesn't know which kind of shape it has."
+
+[lesson.step."call.area.2"]
+talk = "I'm the Circle."
+who = "this"
+say = "The same call `s.area()` now runs Circle's version."
+
+[lesson.step."23"]
+talk = "I return 3.14."
+who = "this"
+say = "3.14 * 1 * 1. Each object did its own thing."

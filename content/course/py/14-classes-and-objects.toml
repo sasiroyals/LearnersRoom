@@ -444,3 +444,23 @@ print(A())'''
 options = ["Nothing", "Something like <__main__.A object at 0x...>", "An error"]
 answer = 1
 why = ["Not quite. print always shows something.", "Right. A default description with the memory address.", "Not quite. It works, just not nicely."]
+
+[lesson.step."4"]
+talk = "My title is 'Dune', my pages 412."
+who = "self"
+say = "The book's data is stored, but print doesn't know how to show a Book yet."
+
+[lesson.step."7"]
+talk = "I return 'Dune (412 pages)'."
+who = "self"
+say = "`__str__` builds the friendly text from the object's own attributes."
+
+[lesson.step."call.__str__.2"]
+talk = "Asked again, by str()."
+who = "self"
+say = "`str(b)` calls the same `__str__` method that print used."
+
+[lesson.step."11"]
+talk = "I hold 'Dune (412 pages)'."
+who = "text"
+say = "The friendly text is now an ordinary string you can store or join."

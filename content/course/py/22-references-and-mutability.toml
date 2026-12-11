@@ -185,6 +185,41 @@ options = ["1", "2"]
 answer = 1
 why = ["Not quite. The default list kept the 1.", "Right. Shared default list."]
 
+[lesson.step."call.add_bad"]
+talk = "I'm the default list, empty."
+who = "box"
+say = "This list was made once, when `def add_bad` ran, not now."
+
+[lesson.step."2"]
+talk = "I hold ['a']."
+who = "box"
+say = "append changes the default list itself."
+
+[lesson.step."2.2"]
+talk = "I hold ['a', 'b']."
+who = "box"
+say = "The second call got the same default list, still holding 'a'. Defaults are shared by every call."
+
+[lesson.step."11"]
+talk = "Printed: ['a', 'b'] ['a', 'b']"
+who = "out"
+say = "Both results are the very same list, so both print with two items."
+
+[lesson.step."call.add_good"]
+talk = "box is None."
+who = "box"
+say = "add_good uses None as its default: nothing is shared."
+
+[lesson.step."7.2"]
+talk = "I'm a brand-new empty list."
+who = "box"
+say = "The second call makes its own new list. That's the fix."
+
+[lesson.step."12"]
+talk = "Printed: ['a'] ['b']"
+who = "out"
+say = "Each call got its own list."
+
 [[lesson]]
 id = "py-func-change-list"
 name = "Changing a list inside a function"
@@ -232,3 +267,18 @@ print(x)'''
 options = ["5", "6"]
 answer = 0
 why = ["Right. n = n + 1 only changes f's local n.", "Not quite. Assignment inside f does not reach x."]
+
+[lesson.step."call.change"]
+talk = "I point at the same list as data."
+who = "items"
+say = "The parameter gets the same arrow as data, not a copy of the list."
+
+[lesson.step."2"]
+talk = "I hold ['a', 'x'] now."
+who = "data"
+say = "append changed the list itself, so the caller's data sees the change."
+
+[lesson.step."call.replace"]
+talk = "I point at data's list too."
+who = "items"
+say = "Same start as before."

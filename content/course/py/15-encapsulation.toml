@@ -134,6 +134,26 @@ options = ["9", "<bound method>", "An error"]
 answer = 0
 why = ["Right. Reading the property runs it.", "Not quite. @property calls it for you.", "Not quite. No brackets needed."]
 
+[lesson.step."3"]
+talk = "My r is 2."
+who = "self"
+say = "The circle stores only its radius. The area is never stored; it is worked out when asked for."
+
+[lesson.step."7"]
+talk = "3.14 * 2 * 2 = 12.56."
+who = "self"
+say = "`c.area` had no brackets, yet the method ran and its result came back."
+
+[lesson.step."11"]
+talk = "My r is 10 now."
+who = "c"
+say = "Only r changed. area isn't stored, so there is nothing stale to update."
+
+[lesson.step."7.2"]
+talk = "3.14 * 10 * 10 = 314.0."
+who = "self"
+say = "Reading `c.area` again works it out from the new r: always up to date."
+
 [[lesson]]
 id = "py-setter"
 name = "Setters that check"

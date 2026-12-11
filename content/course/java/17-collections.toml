@@ -103,6 +103,26 @@ options = ["ArrayList<int> a", "ArrayList<Integer> a"]
 answer = 1
 why = ["Not quite. Generics need object types.", "Right."]
 
+[lesson.step."6"]
+talk = "My slot 0 holds 7."
+who = "fixed"
+say = "The array always has exactly 3 slots; the others keep the default 0."
+
+[lesson.step."7"]
+talk = "I'm an empty ArrayList."
+who = "grows"
+say = "Size 0, but it can grow as items are added."
+
+[lesson.step."8"]
+talk = "I hold 7."
+who = "grows"
+say = "add puts the value at the end. The int 7 is boxed into an Integer object."
+
+[lesson.step."10"]
+talk = "I hold 7, 8, 9."
+who = "grows"
+say = "The list keeps growing; an array would need a new, bigger array for this."
+
 [[lesson]]
 id = "java-hashmap"
 name = "HashMap"
@@ -231,6 +251,36 @@ Map<String, Integer> m = new ___<>();'''
 options = ["HashMap", "TreeMap"]
 answer = 1
 why = ["Not quite. HashMap has no order.", "Right."]
+
+[lesson.step."6"]
+talk = "I'm an empty TreeMap."
+who = "scores"
+say = "A TreeMap keeps its keys in sorted order."
+
+[lesson.step."8"]
+talk = "Ann is placed before Cy."
+who = "scores"
+say = "Keys are sorted as they go in, not kept in the order they were added."
+
+[lesson.step."11"]
+talk = "I'm the pair Ann: 9."
+who = "e"
+say = "entrySet() gives each key and value together, alphabetically by key."
+
+[lesson.step."13"]
+talk = "total is 9."
+who = "total"
+say = "e.getValue() reads the value of this pair."
+
+[lesson.step."12.2"]
+talk = "Printed: Bo: 7"
+who = "out"
+say = "The next pair in key order."
+
+[lesson.step."13.3"]
+talk = "total is 24."
+who = "total"
+say = "9 + 7 + 8: every value was visited once."
 
 [[lesson]]
 id = "java-sort-list"

@@ -88,6 +88,26 @@ options = ["The whole file as one string", "A list of lines"]
 answer = 0
 why = ["Right. read() returns everything at once.", "Not quite. That is readlines()."]
 
+[lesson.step."2"]
+talk = "Three lines are written."
+who = "f"
+say = "`f.write` puts the text into list.txt, with \\n marking the end of each line."
+
+[lesson.step."1.2"]
+talk = "I'm closed now."
+who = "f"
+say = "Leaving the `with` block closed the file for us, so it is safe to read."
+
+[lesson.step."5"]
+talk = "line is 'eggs\\n'."
+who = "line"
+say = "Each round gives one line of the file, still ending in its newline."
+
+[lesson.step."6.3"]
+talk = "I hold eggs, milk, bread."
+who = "items"
+say = "`.strip()` removed the newlines before each line was added."
+
 [[lesson]]
 id = "py-with"
 name = "with closes the file"

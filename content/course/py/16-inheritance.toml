@@ -60,6 +60,26 @@ options = ["A", "An error: B has no hi"]
 answer = 0
 why = ["Right. B inherits hi from A.", "Not quite. B gets everything A has."]
 
+[lesson.step."call.__init__"]
+talk = "I'm a new Dog, named 'Rex'."
+who = "self"
+say = "Dog has no `__init__` of its own, so Python uses Animal's."
+
+[lesson.step."6"]
+talk = "Printed: Rex eats"
+who = "out"
+say = "eat lives in Animal, but a Dog can use it: the child inherited it."
+
+[lesson.step."call.fetch"]
+talk = "I'm Rex the Dog."
+who = "self"
+say = "fetch is Dog's own method. Only Dogs have it, not every Animal."
+
+[lesson.step."10"]
+talk = "Printed: Rex fetches"
+who = "out"
+say = "A child class adds its own methods on top of the ones it inherits."
+
 [[lesson]]
 id = "py-override"
 name = "Overriding a method"
@@ -109,6 +129,21 @@ options = ["2", "3", "4"]
 answer = 1
 why = ["Not quite. A's f still returns 1 for A objects.", "Right. 1 + 2.", "Not quite. Only B objects use B's f."]
 
+[lesson.step."call.speak"]
+talk = "I'm a plain Animal."
+who = "self"
+say = "a is an Animal, so Python finds speak in Animal."
+
+[lesson.step."3"]
+talk = "I return '...'."
+who = "self"
+say = "The parent's version."
+
+[lesson.step."7"]
+talk = "I return 'Meow'."
+who = "self"
+say = "c is a Cat. Python checks Cat first, finds speak there, and never looks at Animal's: Cat **overrides** it."
+
 [[lesson]]
 id = "py-super"
 name = "super()"
@@ -153,6 +188,21 @@ print(d.name)'''
 options = ["'Rex'", "AttributeError: no name"]
 answer = 1
 why = ["Not quite. Only Animal's __init__ stores name.", "Right. Dog's own __init__ replaced Animal's and never set name."]
+
+[lesson.step."call.__init__"]
+talk = "I'm a new, empty Dog."
+who = "self"
+say = "Dog's own `__init__` runs first, with name and breed."
+
+[lesson.step."3"]
+talk = "My name is 'Rex'."
+who = "self"
+say = "The parent's `__init__` set up its part of the object: the name."
+
+[lesson.step."7"]
+talk = "Back in Dog's __init__."
+who = "self"
+say = "`super().__init__(name)` has finished. Now the child adds what only Dogs have."
 
 [[lesson]]
 id = "py-multilevel"
@@ -207,6 +257,24 @@ print(C().f())'''
 options = ["A", "An error"]
 answer = 0
 why = ["Right. C, then B, then A.", "Not quite. Python searches all the way up."]
+
+[lesson.step."15"]
+talk = "I'm a new SportsCar."
+who = "s"
+say = "SportsCar, Car, Vehicle: a chain of three classes."
+
+[lesson.step."call.top_speed"]
+talk = "I'm the SportsCar."
+who = "self"
+say = "top_speed is defined right on SportsCar, so Python finds it at the first place it looks."
+
+[lesson.step."9"]
+talk = "'car', from Car."
+say = "SportsCar has no kind(), so Python looked one step up, in Car, and stopped there. Vehicle's kind() is never reached."
+
+[lesson.step."3"]
+talk = "4, from Vehicle."
+say = "wheels() is in neither SportsCar nor Car, so Python went all the way up to Vehicle."
 
 [[lesson]]
 id = "py-isinstance"

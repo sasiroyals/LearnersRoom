@@ -208,6 +208,20 @@ options = ["a and b", "1 and 2", "('a', 1) and ('b', 2)"]
 answer = 0
 why = ["Right. Looping over a dict gives its keys.", "Not quite. Use .values() for those.", "Not quite. Use .items() for pairs."]
 
+[lesson.step."3"]
+talk = "Printed: Ann 9"
+who = "out"
+say = "`.items()` gave the key and its value together."
+
+[lesson.step."2.2"]
+talk = "name is 'Bo', score is 7."
+who = "name"
+say = "Pairs come out in the order they were added."
+
+[lesson.step."2.4"]
+talk = "No pairs left."
+say = "Every key was visited once, so the loop ends."
+
 [[lesson]]
 id = "py-dict-count"
 name = "Counting with a dictionary"
@@ -248,6 +262,21 @@ for ch in 'abba':
 options = ["1", "2", "4"]
 answer = 1
 why = ["Not quite. b appears twice.", "Right. 'abba' has two b's.", "Not quite. That is the length of the whole word."]
+
+[lesson.step."2"]
+talk = "I'm an empty dict."
+who = "counts"
+say = "Each word will become a key, with how often it appears as its value."
+
+[lesson.step."4.2"]
+talk = "I hold cat: 1, dog: 1."
+who = "counts"
+say = "'dog' was new, so `get('dog', 0)` gave 0, and 0 + 1 = 1."
+
+[lesson.step."4.4"]
+talk = "I hold cat: 3, dog: 1."
+who = "counts"
+say = "The third 'cat'. Every word was visited once, and each count is complete."
 
 [[lesson]]
 id = "py-dict-nested"

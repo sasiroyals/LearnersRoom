@@ -56,6 +56,31 @@ options = ["a", "b", "a b"]
 answer = 1
 why = ["Not quite. The division fails first.", "Right.", "Not quite. The rest of the try is skipped."]
 
+[lesson.step."3"]
+talk = "I hold \"12\", \"abc\" and \"7\"."
+who = "inputs"
+say = "Two of these are numbers and one isn't. parseInt will fail on the bad one."
+
+[lesson.step."7"]
+talk = "total is 12."
+who = "total"
+say = "parseInt(\"12\") worked, so the catch block is skipped."
+
+[lesson.step."7.2"]
+talk = "s is \"abc\": not a number."
+who = "s"
+say = "parseInt throws NumberFormatException. The `total +=` never happens; Java jumps to the matching catch."
+
+[lesson.step."7.3"]
+talk = "total is 19."
+who = "total"
+say = "The loop carried on with \"7\". One bad input cost one item, not the whole program."
+
+[lesson.step."12"]
+talk = "Printed: total 19"
+who = "out"
+say = "The program finished normally, because the exception was caught."
+
 [[lesson]]
 id = "java-finally"
 name = "finally"
@@ -101,6 +126,31 @@ divide(1, 0);'''
 options = ["1", "2"]
 answer = 1
 why = ["Not quite. It runs on success too.", "Right."]
+
+[lesson.step."call.divide"]
+talk = "a is 10, b is 2."
+who = "b"
+say = "A division that works."
+
+[lesson.step."4"]
+talk = "Printed: 5"
+who = "out"
+say = "No exception, so the catch block is skipped."
+
+[lesson.step."8"]
+talk = "Printed: done with 10/2"
+who = "out"
+say = "`finally` runs even though nothing went wrong."
+
+[lesson.step."4.2"]
+talk = "b is 0: / by zero!"
+who = "b"
+say = "`a / b` throws ArithmeticException. Java leaves the try at once and looks for a matching catch."
+
+[lesson.step."6"]
+talk = "Printed: cannot divide by 0"
+who = "out"
+say = "The catch handled the error. Next, finally runs, as it does on every path."
 
 [[lesson]]
 id = "java-throw"
@@ -154,6 +204,20 @@ options = ["throw", "raise"]
 answer = 0
 why = ["Right.", "Not quite. raise is Python."]
 
+[lesson.step."3"]
+talk = "age is 30, not negative."
+who = "age"
+say = "A fine value, so the throw is skipped."
+
+[lesson.step."4"]
+talk = "age is -2: I throw."
+who = "age"
+say = "`throw` stops checkAge right here. No value is returned."
+
+[lesson.step."12"]
+talk = "No value for b."
+say = "The exception arrived at line 12, so b is never set and line 13 is skipped. Java jumps to the catch."
+
 [[lesson]]
 id = "java-custom-exception"
 name = "Custom exceptions"
@@ -205,6 +269,26 @@ options = ["Exception", "RuntimeException"]
 answer = 1
 why = ["Not quite. Exception subclasses are checked.", "Right. RuntimeException is unchecked."]
 
+[lesson.step."3"]
+talk = "amount is 80, more than 50."
+who = "amount"
+say = "Not enough money, so line 4 builds and throws our own exception."
+
+[lesson.step."20"]
+talk = "My message is \"need 30 more\"."
+who = "this"
+say = "`super(message)` hands the text to Exception, which stores it for getMessage()."
+
+[lesson.step."4"]
+talk = "Thrown!"
+who = "amount"
+say = "withdraw stops here; `return balance - amount` never runs."
+
+[lesson.step."12"]
+talk = "I'm the InsufficientFunds exception."
+who = "e"
+say = "The catch names our class, so it matches."
+
 [[lesson]]
 id = "java-exc-stack"
 name = "Exceptions travel up the stack"
@@ -254,3 +338,28 @@ code = '''
 options = ["It is ignored", "The program stops and prints the stack trace"]
 answer = 1
 why = ["Not quite. Java never ignores it.", "Right."]
+
+[lesson.step."call.total"]
+talk = "I hold \"4\" and \"x\"."
+who = "items"
+say = "main calls total inside a try. total itself has no try."
+
+[lesson.step."3"]
+talk = "I return 4."
+who = "s"
+say = "parse(\"4\") works."
+
+[lesson.step."9"]
+talk = "sum is 4."
+who = "sum"
+say = "The first item is added."
+
+[lesson.step."3.2"]
+talk = "s is \"x\": not a number."
+who = "s"
+say = "parseInt throws. parse has no catch, so its frame is abandoned; so is total's, which has no catch either."
+
+[lesson.step."16"]
+talk = "Caught here, in main."
+who = "e"
+say = "The exception passed through parse and total and stopped at main's catch. total never reached `return sum`."

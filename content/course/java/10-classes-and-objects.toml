@@ -163,6 +163,21 @@ options = ["Yes, void", "No, none at all"]
 answer = 1
 why = ["Not quite. Writing void would make it a normal method.", "Right."]
 
+[lesson.step."14"]
+talk = "My title is \"Dune\"."
+who = "this"
+say = "`this.title = title`: the field of the new object gets the parameter's value."
+
+[lesson.step."15"]
+talk = "My pages are 412."
+who = "this"
+say = "Both fields are filled. Now `new` hands the finished object to a."
+
+[lesson.step."19"]
+talk = "My title is \"Emma\"; pages stay 0."
+who = "this"
+say = "This constructor sets only the title. An int field nobody sets keeps its default, 0."
+
 [[lesson]]
 id = "java-this"
 name = "this"
@@ -215,6 +230,31 @@ options = ["To tell the field apart from the parameter", "It is never needed"]
 answer = 0
 why = ["Right. Without this, name = name assigns the parameter to itself.", "Not quite. Here it is."]
 
+[lesson.step."call.new Counter"]
+talk = "My count starts at 0."
+who = "this"
+say = "A new Counter. Every object gets its own count field."
+
+[lesson.step."call.new Counter.2"]
+talk = "I'm a second Counter."
+who = "this"
+say = "b's object, separate from a's, with its own count."
+
+[lesson.step."16"]
+talk = "My count is 1."
+who = "this"
+say = "`this.count++` changed the count of the object click was called on: a's."
+
+[lesson.step."16.2"]
+talk = "My count is 2."
+who = "this"
+say = "Called on a again, so this is a's object again."
+
+[lesson.step."16.3"]
+talk = "My count is 1."
+who = "this"
+say = "Same method, but called on b, so this is b's object. a's count stays 2."
+
 [[lesson]]
 id = "java-two-refs"
 name = "Two references, one object"
@@ -266,6 +306,21 @@ options = ["1", "3"]
 answer = 0
 why = ["Right. Only one new.", "Not quite. Copying a reference makes no object."]
 
+[lesson.step."4"]
+talk = "My name is \"Rex\"."
+who = "a"
+say = "One Dog object, reached through a."
+
+[lesson.step."6"]
+talk = "I'm called \"Max\" now."
+who = "b"
+say = "b and a point at the same Dog, so changing it through b changes what a sees too."
+
+[lesson.step."8"]
+talk = "Another Dog, also named \"Rex\"."
+who = "c"
+say = "A separate object that happens to hold the same name."
+
 [[lesson]]
 id = "java-null"
 name = "null and lost objects"
@@ -313,3 +368,18 @@ System.out.println(s.length());'''
 options = ["Prints 0", "NullPointerException"]
 answer = 1
 why = ["Not quite. There is no String to ask.", "Right."]
+
+[lesson.step."call.new Ball.2"]
+talk = "I'm a second Ball."
+who = "this"
+say = "Two Ball objects now, one for each variable."
+
+[lesson.step."4"]
+talk = "red and blue point at different Balls."
+who = "blue"
+say = "Each variable holds its own reference."
+
+[lesson.step."7"]
+talk = "Printed: true"
+who = "out"
+say = "red still points at a Ball. The first Ball has no references left, so the garbage collector may free it."

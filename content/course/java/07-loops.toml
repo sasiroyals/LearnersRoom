@@ -53,6 +53,21 @@ options = ["2", "4"]
 answer = 0
 why = ["Right. i goes 0, 2, 4.", "Not quite. i goes up by 2."]
 
+[lesson.step."4"]
+talk = "count is 3: 3 > 0 is true."
+who = "count"
+say = "The condition is checked before each round. True, so the block runs."
+
+[lesson.step."6"]
+talk = "count is 2."
+who = "count"
+say = "`count--` changes the value the condition depends on. Without it the loop would never stop."
+
+[lesson.step."4.4"]
+talk = "count is 0: 0 > 0 is false."
+who = "count"
+say = "The condition is false for the first time, so Java skips past the loop."
+
 [[lesson]]
 id = "java-do-while"
 name = "do-while loop"
@@ -136,6 +151,25 @@ options = ["4", "5", "6"]
 answer = 1
 why = ["Not quite. 0 to 4 is five values.", "Right. 0, 1, 2, 3, 4.", "Not quite. 5 < 5 is false."]
 
+[lesson.step."5"]
+talk = "sum is 1."
+who = "sum"
+say = "The first round: i is 1."
+
+[lesson.step."4.2"]
+talk = "i is 2."
+who = "i"
+say = "After each round the update `i++` runs, then the condition `i <= 4` is checked."
+
+[lesson.step."5.3"]
+talk = "sum is 6."
+who = "sum"
+say = "1 + 2 + 3 so far."
+
+[lesson.step."4.5"]
+talk = "i is 5: 5 <= 4 is false."
+say = "The condition fails, so the loop ends and Java goes on to line 7."
+
 [[lesson]]
 id = "java-foreach"
 name = "Enhanced for loop"
@@ -174,6 +208,21 @@ for (String n : names) { n = "X"; }'''
 options = ["Yes", "No, n is a copy of each item"]
 answer = 1
 why = ["Not quite. n = \"X\" only changes the loop variable.", "Right. Use a normal for with an index to change slots."]
+
+[lesson.step."6"]
+talk = "letters is 3."
+who = "letters"
+say = "\"Ann\".length() is 3."
+
+[lesson.step."5.2"]
+talk = "n is \"Bo\"."
+who = "n"
+say = "The loop hands over the next item. There is no index to manage."
+
+[lesson.step."6.3"]
+talk = "letters is 7."
+who = "letters"
+say = "3 + 2 + 2. Every item was visited once."
 
 [[lesson]]
 id = "java-nested-for"
@@ -215,6 +264,51 @@ for (int i = 0; i < 4; i++)
 options = ["9", "20"]
 answer = 1
 why = ["Not quite. Multiply, do not add.", "Right. 4 × 5."]
+
+[lesson.step."3"]
+talk = "row is 1."
+who = "row"
+say = "The outer loop starts its first round."
+
+[lesson.step."4"]
+talk = "line starts empty."
+who = "line"
+say = "A fresh line for every row."
+
+[lesson.step."6"]
+talk = "line is \"1 \"."
+who = "line"
+say = "row 1 * col 1 = 1. The inner loop is on its first round."
+
+[lesson.step."6.2"]
+talk = "line is \"1 2 \"."
+who = "line"
+say = "row 1 * col 2 = 2. The inner loop has done both columns."
+
+[lesson.step."8"]
+talk = "Printed: 1 2"
+who = "out"
+say = "The inner loop finished completely before the outer loop moves on."
+
+[lesson.step."3.2"]
+talk = "row is 2."
+who = "row"
+say = "Outer round 2. The inner loop will run fully again, starting from col = 1."
+
+[lesson.step."5.4"]
+talk = "col is back to 1."
+who = "col"
+say = "The inner loop restarts from the beginning for every outer round."
+
+[lesson.step."6.4"]
+talk = "line is \"2 4 \"."
+who = "line"
+say = "2 * 1 and 2 * 2."
+
+[lesson.step."8.3"]
+talk = "Printed: 3 6"
+who = "out"
+say = "3 outer rounds × 2 inner rounds: the inner body ran 6 times."
 
 [[lesson]]
 id = "java-break"
@@ -261,6 +355,31 @@ options = ["012", "0123", "0123456789"]
 answer = 0
 why = ["Right. It stops when i is 3, before printing.", "Not quite. The break comes before the print.", "Not quite. break stops it early."]
 
+[lesson.step."6"]
+talk = "nums[0] is 4, not over 10."
+who = "i"
+say = "The if is false, so the loop moves on to the next index."
+
+[lesson.step."6.2"]
+talk = "nums[1] is 9, not over 10."
+who = "i"
+say = "Still not over 10."
+
+[lesson.step."6.3"]
+talk = "nums[2] is 15: over 10!"
+who = "i"
+say = "Found one, so the body of the if runs."
+
+[lesson.step."7"]
+talk = "found is 15."
+who = "found"
+say = "Store the answer. The next line leaves the loop."
+
+[lesson.step."11"]
+talk = "Printed: first over 10: 15"
+who = "out"
+say = "Thanks to break, the 2 at index 3 was never even looked at."
+
 [[lesson]]
 id = "java-continue"
 name = "continue"
@@ -304,3 +423,37 @@ for (int i = 0; i < 4; i++) {
 options = ["023", "0"]
 answer = 0
 why = ["Right. Only 1 is skipped.", "Not quite. continue does not end the loop."]
+
+[lesson.step."5"]
+talk = "i is 1: odd."
+who = "i"
+say = "1 % 2 is 1, not 0, so continue is skipped and the number is added."
+
+[lesson.step."8"]
+talk = "total is 1."
+who = "total"
+say = "The first odd number is added."
+
+[lesson.step."5.2"]
+talk = "i is 2: even."
+who = "i"
+say = "2 % 2 == 0 is true, so the next line is continue."
+
+[lesson.step."8.2"]
+talk = "total is 4."
+who = "total"
+say = "1 + 3. The even 2 was skipped."
+
+[lesson.step."6.2"]
+talk = "i is 4: skip again."
+who = "i"
+say = "continue jumps to the update i++; `total += i` is skipped for this round."
+
+[lesson.step."8.3"]
+talk = "total is 9."
+who = "total"
+say = "1 + 3 + 5: only the odd numbers."
+
+[lesson.step."4.6"]
+talk = "i is 6: 6 <= 5 is false."
+say = "continue only skipped single rounds; the loop ends normally when the condition fails."

@@ -226,3 +226,18 @@ code = '''
 options = ["s += piece in a loop", "sb.append(piece) in a loop"]
 answer = 1
 why = ["Not quite. That copies the whole String each time.", "Right."]
+
+[lesson.step."5"]
+talk = "My text is \"1,\"."
+who = "sb"
+say = "append adds to the same object in place: no new String is made."
+
+[lesson.step."5.2"]
+talk = "My text is \"1,2,\"."
+who = "sb"
+say = "Still the one StringBuilder, growing."
+
+[lesson.step."5.3"]
+talk = "My text is \"1,2,3,\"."
+who = "sb"
+say = "Each round appended two pieces, chained with dots because append returns the builder."

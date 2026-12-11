@@ -95,6 +95,51 @@ options = ["['a', 'b']", "['a']", "A generator object"]
 answer = 0
 why = ["Right. list() keeps asking until the generator ends.", "Not quite. It runs to the second yield too.", "Not quite. list() collects the values."]
 
+[lesson.step."2"]
+talk = "n is 1."
+who = "n"
+say = "The first next() runs the body from the top until it reaches a yield."
+
+[lesson.step."4"]
+talk = "I hand out 1 and pause."
+who = "n"
+say = "`yield n` gives 1 to the for loop and freezes this frame: n and the current line are kept."
+
+[lesson.step."7"]
+talk = "x is 1."
+who = "x"
+say = "The for loop received the yielded value."
+
+[lesson.step."5"]
+talk = "n is 2."
+who = "n"
+say = "The generator carried on right after the yield, where it had paused."
+
+[lesson.step."4.2"]
+talk = "I hand out 2 and pause again."
+who = "n"
+say = "Each yield hands out one value; nothing is worked out ahead of time."
+
+[lesson.step."call.count_up.3"]
+talk = "n is still 2."
+who = "n"
+say = "Resuming again: the frame kept n = 2 between the two next() calls."
+
+[lesson.step."4.3"]
+talk = "I hand out 3."
+who = "n"
+say = "The third value goes to the loop."
+
+[lesson.step."5.3"]
+talk = "n is 4."
+who = "n"
+say = "n is now past the limit."
+
+[lesson.step."3.4"]
+talk = "4 <= 3 is False: I'm done."
+who = "n"
+say = "The while loop ends and the function returns. For a generator that means no more values, so the for loop stops."
+
 [[lesson]]
 id = "py-genexpr"
 name = "Generator expressions"
@@ -174,3 +219,23 @@ x = list(zip([1, 2, 3], ['a']))'''
 options = ["1", "3"]
 answer = 0
 why = ["Right. zip stops at the shorter list.", "Not quite. There is only one letter to pair with."]
+
+[lesson.step."3"]
+talk = "i is 1, name is 'Ann'."
+who = "i"
+say = "enumerate gives a counter with each item; `start=1` makes it count from 1."
+
+[lesson.step."3.2"]
+talk = "i is 2, name is 'Bo'."
+who = "i"
+say = "No index to manage by hand."
+
+[lesson.step."5"]
+talk = "'Ann' is paired with 90."
+who = "score"
+say = "zip takes one item from each list at the same position."
+
+[lesson.step."6.2"]
+talk = "Printed: Bo 75"
+who = "out"
+say = "The second pair. zip stops when the shorter list runs out."

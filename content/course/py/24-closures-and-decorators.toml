@@ -57,6 +57,26 @@ options = ["5", "<function f>"]
 answer = 0
 why = ["Right. g() calls the same function.", "Not quite. The brackets call it."]
 
+[lesson.step."call.shout"]
+talk = "text is 'hi'."
+who = "text"
+say = "`yell('hi')` calls shout: yell and shout are two names for one function."
+
+[lesson.step."2"]
+talk = "'hi' becomes 'HI!'."
+who = "text"
+say = "shout returns the upper-case text with an exclamation mark."
+
+[lesson.step."call.whisper"]
+talk = "text is 'HELLO'."
+who = "text"
+say = "Inside speak, `style(text)` calls whatever function style refers to: here, whisper."
+
+[lesson.step."8"]
+talk = "I pass on 'hello...'."
+who = "style"
+say = "speak didn't know which function it would get; it just called the one it was handed."
+
 [[lesson]]
 id = "py-closure"
 name = "Closures"
@@ -103,6 +123,40 @@ print(g())'''
 options = ["hi", "An error: msg is gone"]
 answer = 0
 why = ["Right. f remembers msg.", "Not quite. That is what closures are for."]
+
+[lesson.step."call.make_multiplier"]
+talk = "n is 2."
+who = "n"
+say = "make_multiplier runs with n = 2. It will build a new function and hand it back."
+
+[lesson.step."2"]
+talk = "I'm a new function, made inside this call."
+who = "times"
+say = "`def times` makes a function while make_multiplier is running, so times can see this call's n."
+
+[lesson.step."4"]
+talk = "I'm handed back to the caller."
+who = "times"
+say = "make_multiplier is finishing, but the function it returns keeps a link to n = 2. That remembered n is the **closure**."
+
+[lesson.step."call.make_multiplier.2"]
+talk = "n is 3 this time."
+who = "n"
+say = "A second call, with its own n. It will make a different times function."
+
+[lesson.step."3"]
+talk = "5 * 2 = 10."
+who = "x"
+say = "double remembers n = 2 from the call that made it, long after that call returned."
+
+[lesson.step."call.times.2"]
+talk = "n is 3 for me."
+who = "n"
+say = "triple runs the same code, but its closure holds n = 3."
+
+[lesson.step."3.2"]
+talk = "5 * 3 = 15."
+say = "Same function body, a different remembered n, so a different answer."
 
 [[lesson]]
 id = "py-decorator"
@@ -164,6 +218,16 @@ say = "Python builds the function `greet` from these lines. Instead of storing i
 talk = "announce handed back wrapper."
 say = "`announce(greet)` has finished and handed back `wrapper`. That is what gets stored under the name greet on the next step, so calling greet will really call wrapper."
 
+[lesson.step."3"]
+talk = "Printed: -- calling greet"
+who = "out"
+say = "wrapper runs its own code before calling the original greet."
+
+[lesson.step."4"]
+talk = "result is 'Hi Ada'."
+who = "result"
+say = "wrapper called the original greet (kept as func) and stored what it returned."
+
 [[lesson]]
 id = "py-nonlocal"
 name = "nonlocal"
@@ -214,3 +278,38 @@ outer()'''
 options = ["n becomes 1", "UnboundLocalError"]
 answer = 1
 why = ["Not quite. n += 1 makes n local to inner.", "Right. inner's n has no value yet."]
+
+[lesson.step."2"]
+talk = "count is 0."
+who = "count"
+say = "count is a local name of this call to make_counter."
+
+[lesson.step."3"]
+talk = "I'm the click function."
+who = "click"
+say = "click is made inside make_counter, so it can reach count."
+
+[lesson.step."7"]
+talk = "I'm handed back."
+who = "click"
+say = "make_counter returns click. Its call is over, but click keeps count alive."
+
+[lesson.step."5"]
+talk = "count is 1."
+who = "count"
+say = "`nonlocal count` made `count += 1` change the outer count instead of creating a new local one."
+
+[lesson.step."6"]
+talk = "I'm 1, handed back."
+who = "count"
+say = "Line 10 doesn't keep the result; the count itself is stored in the closure."
+
+[lesson.step."5.2"]
+talk = "count is 2."
+who = "count"
+say = "The second click starts from 1, not from 0: the outer count was kept between calls."
+
+[lesson.step."5.3"]
+talk = "count is 3."
+who = "count"
+say = "Third click. Every call to c changes the same remembered count."
