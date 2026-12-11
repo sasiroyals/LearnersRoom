@@ -1,9 +1,11 @@
 /* 20k-kit.js: what several tracks share: the DSA lesson icons, the motion helper that morphs one picture into the next,
    tab keys, and the interview rating store each track's Interview tab writes. Bundle "kit" (build.py). */
 /* On phones and small tablets the lesson stacks: the simulation first, then the guide. */
-import { lrEmit, store } from './00-core.js';
+import { esc, lrEmit, store } from './00-core.js';
 import { Auth } from './10-auth.js';
 import { scFlyAll, scWatch } from './20k-scenes.js';
+/* LR2-EDU-011: "after X, Y" under a lesson's title: what to learn first, as links (build.py turns `needs` into `after`) */
+export function dsAfter(L){ const a = L && L.after || []; return a.length ? ` · after ${a.map(x=> `<a class="ds-after" href="${esc(x.h)}">${esc(x.t)}</a>`).join(', ')}` : ''; }
 export function dsNarrow(){ return typeof matchMedia==='function' && matchMedia('(max-width:980px)').matches; }
 export const DS_ICON = {
   back:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',

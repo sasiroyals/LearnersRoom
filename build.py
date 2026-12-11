@@ -489,6 +489,46 @@ def shims_js() -> str:
 NOSQL_BEFORE = "40-nosql-0-doc.js"  # the NoSQL module's curriculum, lessons, problems and interview questions
 
 
+# LR2-EDU-011: NoSQL, ML and LLM lessons name what to learn first (`needs`), like DSA lessons. A plain id is a
+# lesson of the same module and must come earlier in its order; "ml:", "nosql:", "llm:", "dsa:" or "sql:" names a
+# lesson of another module. build.py turns them into `after` links (title + route) so a page needs no other module.
+NEEDS_ROUTE = {"nosql": "#/nosql/", "ml": "#/learnml/", "llm": "#/llms/", "dsa": "#/dsa/learn/", "sql": "#/sql/learn/"}
+
+
+def lesson_titles(mod: str) -> dict:
+    """id -> title for a module's lessons (for cross-module `needs`)"""
+    if mod in ("nosql", "ml", "llm"):
+        return {L["id"]: L["title"] for path in sorted((CONTENT / mod / "lessons").glob("*.toml")) for L in load_toml(path)["lesson"]}
+    if mod == "dsa":
+        return {L["id"]: L["title"] for path in sorted((CONTENT / "dsa" / "lessons").glob("*.toml")) for L in load_toml(path).get("lesson", [])}
+    if mod == "sql":
+        return {L["id"]: L["title"] for path in sorted((CONTENT / "sql" / "concepts").glob("*.toml")) for L in load_toml(path).get("concept", [])}
+    raise SystemExit(f"unknown module in needs: {mod}")
+
+
+def resolve_needs(mod: str, lessons: list) -> None:
+    order = {L["id"]: i for i, L in enumerate(lessons)}
+    titles = {L["id"]: L["title"] for L in lessons}
+    others: dict = {}
+    for i, L in enumerate(lessons):
+        after = []
+        for n in L.get("needs", []):
+            if ":" in n:
+                m, x = n.split(":", 1)
+                if m not in others:
+                    others[m] = lesson_titles(m)
+                if x not in others[m]:
+                    raise SystemExit(f"content/{mod}: {L['id']} needs {n}, which is not a lesson")
+                after.append({"t": others[m][x], "h": NEEDS_ROUTE[m] + x})
+            else:
+                if n not in order:
+                    raise SystemExit(f"content/{mod}: {L['id']} needs {n}, which is not a lesson")
+                if order[n] >= i:
+                    raise SystemExit(f"content/{mod}: {L['id']} needs {n}, which comes later in the order")
+                after.append({"t": titles[n], "h": NEEDS_ROUTE[mod] + n})
+        L["after"] = after
+
+
 def load_nosql() -> dict:
     """content/nosql: curriculum.toml (tracks and lesson order), lessons/*.toml, problems/*.toml (interview/*.toml is
     emitted as NOSQL_INTERVIEW by interview_js)"""
@@ -504,7 +544,9 @@ def load_nosql() -> dict:
     tracks = [{"id": t["id"], "title": t["title"], "blurb": t["blurb"], "lessons": list(t["lessons"])} for t in cur["track"]]
     order = [x for t in tracks for x in t["lessons"]]
     gather = lambda sub, key: [x for path in sorted((folder / sub).glob("*.toml")) for x in load_toml(path).get(key, [])] if (folder / sub).is_dir() else []
-    return {"tracks": tracks, "lessons": [lessons[x] for x in order], "problems": gather("problems", "problem")}
+    out = [lessons[x] for x in order]
+    resolve_needs("nosql", out)
+    return {"tracks": tracks, "lessons": out, "problems": gather("problems", "problem")}
 
 
 def nosql_js() -> str:
@@ -545,7 +587,9 @@ def load_ml() -> dict:
     bad = [c["id"] for c in code if c["lesson"] not in lessons or len(c["tests"]) < 3]
     if bad:
         raise SystemExit(f"content/ml/code.toml: exercises with a missing lesson or fewer than 3 tests: {bad}")
-    return {"tracks": tracks, "lessons": [lessons[x] for x in order], "challenges": challenges, "code": code}
+    out = [lessons[x] for x in order]
+    resolve_needs("ml", out)
+    return {"tracks": tracks, "lessons": out, "challenges": challenges, "code": code}
 
 
 def ml_js() -> str:
@@ -572,7 +616,9 @@ def load_llm() -> dict:
     model = json.loads((folder / "tiny-model.json").read_text())
     corpus = [x for x in (folder / "corpus.txt").read_text().split("\n") if x]
     gather = lambda sub, key: [x for path in sorted((folder / sub).glob("*.toml")) for x in load_toml(path).get(key, [])] if (folder / sub).is_dir() else []
-    return {"tracks": tracks, "lessons": [lessons[x] for x in order], "model": model, "corpus": corpus,
+    out = [lessons[x] for x in order]
+    resolve_needs("llm", out)
+    return {"tracks": tracks, "lessons": out, "model": model, "corpus": corpus,
             "tokText": (folder / "tokenizer-text.txt").read_text(), "problems": gather("problems", "problem"),
             "kb": load_toml(folder / "kb.toml") if (folder / "kb.toml").exists() else None}
 
