@@ -22,8 +22,8 @@ import {
   ivWords,
   tkTokens
 } from "./c.OIIEGUVQ.js";
-import "./c.HA7CIJDO.js";
 import "./c.DFV54LCO.js";
+import "./c.HA7CIJDO.js";
 
 // src/js/30-coach.js
 import { LR_META as LR_META2 } from "lr-shell";

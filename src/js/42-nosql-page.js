@@ -12,6 +12,7 @@
    simulation reached its last step, quiz answers. */
 import { $, esc, lrMark, lrRing, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
+import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { sqInline } from './00e-ui.js';
 import { lrAreaBack, lrTrack } from './07a-catalog.js';
@@ -24,7 +25,7 @@ import { NQ_ENGINES, NQ_SIMS } from './41-nosql-0-kit.js';
 import { nqPlayRender } from './42a-nosql-play.js';
 import { nqOpenProblem, nqPracticeRender, nqRenderProblem } from './42b-nosql-practice.js';
 import { nqInterviewRender, nqOpenQuestion } from './42c-nosql-interview.js';
-import { NOSQL_DATA } from './gen/nosql.js';
+import { NOSQL_DATA } from './gen/nosql.NOSQL_DATA.js';
 export const NQ = NOSQL_DATA;
 export const NQ_LES = {}; NQ.lessons.forEach(L=> NQ_LES[L.id] = L);
 export const NQ_ORDER = NQ.tracks.flatMap(t=> t.lessons);
@@ -190,7 +191,12 @@ export function renderNosql(){
   const box = $('#nosql'); if(!box) return;
   nqStop();
   if(!nqTabReady(nq.tab)) nq.tab = 'learn';
-  if(nq.tab==='learn' && nq.id && NQ_LES[nq.id]) return nqRenderLesson();
+  if(nq.tab==='learn' && nq.id && NQ_LES[nq.id]){
+    /* a lesson's text arrives in its own bundle (build.py heavy_split, nq-l-<n>): fetched first */
+    const b = NQ_LES[nq.id]._b, id = nq.id;
+    if(b && !lrHas(b)) return lrWith(b, ()=>{ if(mode==='nosql' && nq.tab==='learn' && nq.id===id) renderNosql(); });
+    return nqRenderLesson();
+  }
   if(nq.tab==='practice' && nq.prob && typeof nqRenderProblem==='function') return nqRenderProblem();
   let body = '';
   if(nq.tab==='learn') body = nqIndex();

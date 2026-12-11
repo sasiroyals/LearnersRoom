@@ -10,7 +10,7 @@
      answer. It does not write text; no language model runs in this track.
    Production systems use neural embedding models and an LLM to write the answer; the retrieval steps are the same. */
 import { lmBpe, lmBpeEncode, lmRng } from './60-llm-0-engine.js';
-import { LLM_DATA } from './gen/llm.js';
+import { LLM_DATA } from './gen/llm.LLM_DATA.js';
 
 export const RAG = LLM_DATA.kb;
 export const RAG_STOP = new Set(('a an and are as at be been but by can could did do does for from get got had has have how i if in into is it its ' +

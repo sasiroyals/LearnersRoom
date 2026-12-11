@@ -39,6 +39,7 @@ async function site(browser, opts) {
   ok(w0 > 0 && w1 !== w0, `the hub card's picture is live: the model writes another word (${w0} → ${w1} words)`);
   await page.evaluate(() => { location.hash = '#/llms'; });
   await page.waitForSelector('#llms .ds-mods');
+  await page.evaluate(() => lrNeed('lm-l'));   // every lesson's text (Phase 2B: one bundle per lesson, lm-l brings them all) (test hook below)
   const data = await page.evaluate(() => ({ tracks: LR_LLM.data.tracks, lessons: LR_LLM.data.lessons.map(L => ({ id: L.id, title: L.title, sim: L.sim, tries: L.tries, quiz: L.quiz.length })), sims: Object.fromEntries(Object.entries(LR_LLM.sims).map(([k, S]) => [k, { engine: S.engine, controls: S.controls.map(c => ({ k: c.k, type: c.type, opts: c.opts ? c.opts.map(o => o[0]) : null, def: c.def })) }])) }));
   const rows = await page.$$eval('#llms [data-lmles]:not(.ds-cont)', b => b.map(x => x.dataset.lmles));
   await page.$$eval('#llms [data-lmmod]', b => b.forEach(x => { if (x.getAttribute('aria-expanded') !== 'true') x.click(); }));

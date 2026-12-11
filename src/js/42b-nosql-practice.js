@@ -20,7 +20,7 @@ import { nqCanon } from './40-nosql-0-doc.js';
 import { NQ_ENGINES } from './41-nosql-0-kit.js';
 import { NQ_LES, nq, nqOpen, renderNosql } from './42-nosql-page.js';
 import { NP_FRESH, NP_VIEW, npExec, npOutHtml, npPlain } from './42a-nosql-play.js';
-import { NOSQL_DATA as NQ } from './gen/nosql.js';
+import { NOSQL_DATA as NQ } from './gen/nosql.NOSQL_DATA.js';
 export const nqp = { lvl:'all', eng:'all', only:false, out:null, verdict:null, hints:0, show:false, hl:null, db:null };
 export const NQP_LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
 export const NQP_ENG = {mongo:'MongoDB', redis:'Redis', ddb:'DynamoDB'};

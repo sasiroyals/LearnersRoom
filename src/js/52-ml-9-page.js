@@ -9,6 +9,7 @@
    reached its last step, quiz answers. */
 import { $, esc, lrMark, lrRing, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
+import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { lrAreaBack, lrTrack } from './07a-catalog.js';
 import { routeSync } from './16-router.js';
@@ -21,7 +22,7 @@ import { mlPlayRender, mlPlayStop, mlplGoalText } from './52-ml-9a-play.js';
 import { mlChLeave, mlChOpen, mlPracticeRender } from './52-ml-9b-practice.js';
 import { mlInterviewRender } from './52-ml-9c-interview.js';
 import { ML_INTERVIEW } from './gen/interview.ML_INTERVIEW.js';
-import { ML_DATA } from './gen/ml.js';
+import { ML_DATA } from './gen/ml.ML_DATA.js';
 export const MLD = ML_DATA;
 export const ML_LES = {}; MLD.lessons.forEach(L=> ML_LES[L.id] = L);
 export const ML_ORDER = MLD.tracks.flatMap(t=> t.lessons);
@@ -283,7 +284,12 @@ export function renderMl(){
   const box = $('#learnml'); if(!box) return;
   mlStop();
   if(!mlTabReady(ml.tab)) ml.tab = 'learn';
-  if(ml.tab==='learn' && ml.id && ML_LES[ml.id]) return mlRenderLesson();
+  if(ml.tab==='learn' && ml.id && ML_LES[ml.id]){
+    /* a lesson's text arrives in its own bundle (build.py heavy_split, ml-l-<n>): fetched first */
+    const b = ML_LES[ml.id]._b, id = ml.id;
+    if(b && !lrHas(b)) return lrWith(b, ()=>{ if(mode==='learnml' && ml.tab==='learn' && ml.id===id) renderMl(); });
+    return mlRenderLesson();
+  }
   const c = mlCounts(), nx = mlNext();
   const lede = 'From the maths you need to models that learn. Every lesson trains or calculates for real in your browser: change the data, the settings or the starting point and watch what happens.';
   const facts = [[MLD.lessons.length, 'lessons'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']];

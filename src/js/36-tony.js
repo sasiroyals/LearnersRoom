@@ -59,7 +59,7 @@ export function tnSay(c, m){ c.msgs.push(Object.assign({role:'tony', at:Date.now
 /* ---------- the page ---------- */
 /* Tony no longer brings every track with it (33-tony-kb.js builds its library ahead of time). The actions that read
    a track's own data (quiz questions, the plan, your Important 150 code, your designs) fetch those tracks first. */
-export const TN_QUIZ_B = ['course', 'dsa', 'dsa-l', 'sd-c', 'ai-c', 'sql', 'ml', 'interview'];   /* every question the site already grades (tbQuizPool), shown with iqT */
+export const TN_QUIZ_B = ['course', 'dsa', 'dsa-l', 'sd-c', 'ai-c', 'sql', 'ml', 'ml-l', 'interview'];   /* every question the site already grades (tbQuizPool), shown with iqT */
 export const TN_NEEDS = {quiz:TN_QUIZ_B, learn:['course', 'dsa'], suggest:['course', 'dsa'], code:['i150', 'i150-p'], design:['build', 'ch'],
   attach:['i150', 'i150-p', 'build', 'ch'], plan:['course', 'dsa', 'i150', 'sd', 'plan'], interview:['interview']};
 export const tnMissing = k=> (TN_NEEDS[k] || []).some(b=> !lrHas(b));

@@ -35,6 +35,7 @@ async function site(browser, opts) {
   ok(await page.isVisible('#hub') && (await page.textContent('#hub')).includes('NoSQL and Distributed Databases'), 'the Databases hub lists the NoSQL track');
   await page.evaluate(() => { location.hash = '#/nosql'; });
   await page.waitForSelector('#nosql .ds-mods');
+  await page.evaluate(() => lrNeed('nq-l'));   // every lesson's text (Phase 2B: one bundle per lesson, nq-l brings them all) (test hook below)
   const data = await page.evaluate(() => ({ tracks: LR_NOSQL.data.tracks, lessons: LR_NOSQL.data.lessons.map(L => ({ id: L.id, title: L.title, sim: L.sim, tries: L.tries, quiz: L.quiz.length })), sims: Object.fromEntries(Object.entries(LR_NOSQL.sims).map(([k, S]) => [k, { engine: S.engine, controls: S.controls.map(c => ({ k: c.k, type: c.type, opts: c.opts ? c.opts.map(o => o[0]) : null, def: c.def })) }])) }));
   const rows = await page.$$eval('#nosql [data-les]:not(.ds-cont)', b => b.map(x => x.dataset.les));
   ok(data.lessons.length >= 14 && data.lessons.every(L => rows.includes(L.id)), `the index lists all ${data.lessons.length} lessons`);

@@ -11,7 +11,7 @@
 
    The model reads whole words, not BPE pieces, so each of its 60 vocabulary entries can be named on screen. It knows
    only what the corpus says. It is not a chatbot and is never presented as one. */
-import { LLM_DATA } from './gen/llm.js';
+import { LLM_DATA } from './gen/llm.LLM_DATA.js';
 export const LM = LLM_DATA;
 export const LMM = LM.model;
 export const LM_V = LMM.vocab;

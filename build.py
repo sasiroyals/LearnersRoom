@@ -590,7 +590,7 @@ GENERATED = {  # source file -> the generated part placed just before it (named 
 }
 
 
-SPLIT_PARTS = {"interview_js", "design_js", "dsa_js", "i150_js", "challenges_js"}   # generated parts whose values go to different bundles (see BUNDLES)
+SPLIT_PARTS = {"interview_js", "design_js", "dsa_js", "i150_js", "challenges_js", "nosql_js", "ml_js", "llm_js"}   # generated parts whose values go to different bundles (see BUNDLES)
 # System Design's content: the list pages need each concept's and problem's title, summary and diagram; the lesson
 # itself (learn, walk, sim, arch, play) is two thirds of the bytes. Those fields go to their own bundles, one per
 # deck and kind, fetched when a lesson opens (12-design.js sdOpen). In the single-file build they follow at once.
@@ -601,13 +601,20 @@ HEAVY = {"SD_PROBLEMS": ("walk", "sim", "arch", "play"), "SD_CONCEPTS": ("learn"
          # an Architecture Playground challenge's brief tabs, traffic, tests and reference design (the library lists,
          # filters and searches by the rest; the daily challenge picks from "bad")
          "CH_DATA": ("reference", "check", "alt", "hints", "traffic", "functional", "nonfunctional", "limits"),
+         # NoSQL's, ML's and LLMs' lessons (in <X>_DATA.lessons, HEAVY_PATH): everything but what the lists show
+         "NOSQL_DATA": ("analogy", "avoid", "costs", "explore", "idea", "mistakes", "problem", "quiz", "real", "tries", "use", "watch", "what", "why"),
+         "ML_DATA": ("analogy", "explore", "idea", "mistakes", "problem", "quiz", "real", "tries", "uses", "watch", "what", "why"),
+         "LLM_DATA": ("analogy", "avoid", "costs", "explore", "idea", "mistakes", "problem", "quiz", "real", "tries", "use", "watch", "what", "why"),
          "I150": ("help", "java", "py", "tests", "hints", "steps", "start_java", "idea", "mistakes", "start_py", "natural", "spec", "rules", "why")}
 HEAVY_BUNDLE = {("SD_PROBLEMS", False): "sd-p", ("SD_PROBLEMS", True): "ai-p", ("SD_CONCEPTS", False): "sd-c", ("SD_CONCEPTS", True): "ai-c",
-                ("DSA_LESSONS", False): "dsa-l", ("I150", False): "i150-p", ("CH_DATA", False): "ch"}
+                ("DSA_LESSONS", False): "dsa-l", ("I150", False): "i150-p", ("CH_DATA", False): "ch",
+                ("NOSQL_DATA", False): "nq-l", ("ML_DATA", False): "ml-l", ("LLM_DATA", False): "lm-l"}
+# a value whose records are not the value itself but one of its fields: <X>_DATA = {tracks, lessons: [...], ...}
+HEAVY_PATH = {"NOSQL_DATA": "lessons", "ML_DATA": "lessons", "LLM_DATA": "lessons"}
 # each deck's family: its slots and umbrella are listed in the family's second manifest (b/more-<family>.<hash>.js),
 # its slots need the family's track, and a lesson's address (00c-loader.js lrPreloadItem) names its item as
 # "<family>:<id>"
-HEAVY_FAMILY = {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150", "ch": "build"}
+HEAVY_FAMILY = {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150", "ch": "build", "nq-l": "nosql", "ml-l": "ml", "lm-l": "llm"}
 
 
 HEAVY_SLOTS = 160   # bundle slots per deck (Phase 2B: one per lesson; build() refuses a lesson beyond them)
@@ -625,7 +632,8 @@ def heavy_split(name: str, chunk: str, var: str, added: bool) -> list[tuple[str,
     m = re.match(r"(?:const (\w+) = |Object\.assign\((\w+), )", line)
     value, _end = json.JSONDecoder().raw_decode(line, m.end())
     keys, bundle = HEAVY[var], HEAVY_BUNDLE[(var, added)]
-    fam = HEAVY_FAMILY[bundle]
+    fam, path = HEAVY_FAMILY[bundle], HEAVY_PATH.get(var)
+    whole, value = value, (value[path] if path else value)   # the records: the value itself, or its field `path`
     if len(value) > HEAVY_SLOTS:
         raise SystemExit(f"build.py: {var} has {len(value)} lessons, more than HEAVY_SLOTS ({HEAVY_SLOTS})")
     recs = list(enumerate(value)) if isinstance(value, list) else list(value.items())   # (key, record)
@@ -633,11 +641,14 @@ def heavy_split(name: str, chunk: str, var: str, added: bool) -> list[tuple[str,
     def thin(r):
         return {**{f: v for f, v in r.items() if f not in keys}, **({"chapters": len(r["sim"])} if var.startswith("SD_") and "sim" in r else {})}
     light = [thin(r) for r in value] if isinstance(value, list) else {k: thin(r) for k, r in recs}
+    if path:
+        light = {**whole, path: light}
     lead = f"Object.assign({var}, {js_value(light)});\n" if added else f"const {var} = {js_value(light)};\n"
+    T = f"{var}.{path}" if path else var
     HEAVY_ITEMS.update({f"{bundle}-{n}": f"{fam}:{r['id'] if isinstance(value, list) else k}" for n, (k, r) in enumerate(recs)})
-    marks = "".join(f"lrLight({var}, {js_value([k])}, {js_value(list(keys))}, {json.dumps(f'{bundle}-{n}')});\n" for n, (k, _r) in enumerate(recs))
+    marks = "".join(f"lrLight({T}, {js_value([k])}, {js_value(list(keys))}, {json.dumps(f'{bundle}-{n}')});\n" for n, (k, _r) in enumerate(recs))
     return [(name, head + lead + marks)] + [
-        (f"{name}.heavy.{n}", f"lrHeavy({var}, {js_value({str(k): {f: r[f] for f in keys if f in r}})});\n") for n, (k, r) in enumerate(recs)]
+        (f"{name}.heavy.{n}", f"lrHeavy({T}, {js_value({str(k): {f: r[f] for f in keys if f in r}})});\n") for n, (k, r) in enumerate(recs)]
 
 
 # The course: the chapter lists, Home, search and My Plan need each lesson's id, name, title and idea; the lesson page
@@ -842,7 +853,7 @@ def data_values(text: str) -> dict:
     out: dict = {}
     dec = json.JSONDecoder()
     for line in text.splitlines():
-        m = re.match(r"(?:const (\w+) = |Object\.assign\((\w+), |lrHeavy\((\w+), )", line)
+        m = re.match(r"(?:const (\w+) = |Object\.assign\((\w+), |lrHeavy\(([\w.]+), )", line)
         if not m:
             continue
         value, _end = dec.raw_decode(line, m.end())
@@ -854,8 +865,9 @@ def data_values(text: str) -> dict:
             by_id = {l["id"]: l for chs in out["COURSE"].values() for c in chs for l in c["lessons"]}
             for rid, fields in value.items():
                 by_id[rid].update(fields)
-        else:   # the fields heavy_split() moved out of each record (a list's by its place), put back
-            T = out[m.group(3)]
+        else:   # the fields heavy_split() moved out of each record (a list's by its place; HEAVY_PATH: X.field), put back
+            var, _, path = m.group(3).partition(".")
+            T = out[var][path] if path else out[var]
             for rid, fields in value.items():
                 T[int(rid) if isinstance(T, list) else rid].update(fields)
     return out
@@ -1008,7 +1020,7 @@ def gen_modules(ps: list[tuple[str, str]]) -> dict[str, str]:
     light: dict[str, list[str]] = {}
     for n, t in ps:
         if not is_hand(n):
-            for var in sorted(set(re.findall(r"\blrLight\((\w+), ", t))):
+            for var in sorted(set(re.findall(r"\blrLight\((\w+)(?:\.\w+)?, ", t))):   # X or X.field (HEAVY_PATH)
                 light.setdefault(var, []).append(gen_name(n))
     out = {}
     for name, text in ps:
@@ -1019,13 +1031,13 @@ def gen_modules(ps: list[tuple[str, str]]) -> dict[str, str]:
             if re.search(rf"\b{fn}\(", text):
                 imports.setdefault(mod, set()).add(fn)
         own = set(re.findall(r"^const (\w+) = ", text, re.M))
-        for var in re.findall(r"(?:Object\.assign|lrHeavy|lrLight)\((\w+), ", text):
+        for var in re.findall(r"(?:Object\.assign|lrHeavy|lrLight)\((\w+)(?:\.\w+)?, ", text):
             if var not in own:
                 imports.setdefault(f"./{declared[var]}.js", set()).add(var)
         head = "".join(f"import {{ {', '.join(sorted(n))} }} from '{m}';\n" for m, n in sorted(imports.items()))
         # lrHeavy fills records that lrLight made: the parts that make them run first (in the one-file page too, where
         # bundles run in list order, not dependency order)
-        for var in sorted(set(re.findall(r"\blrHeavy\((\w+), ", text))):
+        for var in sorted(set(re.findall(r"\blrHeavy\((\w+)(?:\.\w+)?, ", text))):
             head += "".join(f"import './{lm}.js';\n" for lm in light.get(var, []) if lm != gen_name(name))
         out[gen_name(name)] = head + re.sub(r"^const (\w+) = ", r"export const \1 = ", text, flags=re.M)
     out["shims"] = f"export const SHIMS = {shims_js()};\n"

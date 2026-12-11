@@ -15,7 +15,7 @@ import { DS_ICON } from './20k-kit.js';
 import { mlNum, mlPctS } from './52-ml-1-kit.js';
 import { ML_LES, ml, mlOpen, renderMl } from './52-ml-9-page.js';
 import { MLPL_MODELS, MLPL_SAMPLE2, MLPL_SETS, mlPlayRender, mlpl, mlplChStart, mlplGoalText, mlplMeets, mlplMetrics, mlplSecond } from './52-ml-9a-play.js';
-import { ML_DATA as MLD } from './gen/ml.js';
+import { ML_DATA as MLD } from './gen/ml.ML_DATA.js';
 export const ML_CH = (MLD.challenges || []), ML_CH_BY = Object.fromEntries(ML_CH.map(c=> [c.id, c]));
 export const ML_CH_LEVELS = ['Easy', 'Medium', 'Hard'];
 export const mlChDone = id => { try{ return !!(JSON.parse(store.get('lr.ml.ch.' + id) || 'null') || {}).solved; }catch(e){ return false; } };

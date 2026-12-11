@@ -43,6 +43,7 @@ const stepOf = page => page.evaluate(() => { const P = LR_ML.player(); return P 
   await page.click('#hub button[data-lr-track="ml-course"]');
   await page.waitForSelector('#learnml .ds-mods');
   ok(page.url().endsWith('#/learnml'), 'the card opens #/learnml');
+  await page.evaluate(() => lrNeed('ml-l'));   // every lesson's text (Phase 2B: one bundle per lesson, ml-l brings them all) (test hook below)
   const data = await page.evaluate(() => ({ lessons: LR_ML.data.lessons.map(L => ({ id: L.id, title: L.title, sim: L.sim, tries: L.tries, quiz: L.quiz.length })),
     sims: Object.fromEntries(Object.entries(LR_ML.sims).map(([k, S]) => [k, { engine: S.engine, controls: S.controls.map(c => ({ k: c.k, type: c.type, def: c.def })) }])) }));
   await page.evaluate(() => document.querySelectorAll('#learnml .ds-mh[aria-expanded="false"]').forEach(b => b.click()));

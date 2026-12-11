@@ -18,7 +18,7 @@ import { NQ_LES, nq, nqGo, nqOpen, nqStop, renderNosql } from './42-nosql-page.j
 import { NP_FRESH, np, npExec } from './42a-nosql-play.js';
 import { nqOpenProblem, nqpById } from './42b-nosql-practice.js';
 import { NOSQL_INTERVIEW } from './gen/interview.NOSQL_INTERVIEW.js';
-import { NOSQL_DATA as NQ } from './gen/nosql.js';
+import { NOSQL_DATA as NQ } from './gen/nosql.NOSQL_DATA.js';
 NQ.interview = NOSQL_INTERVIEW;
 NOSQL_INTERVIEW.forEach(q=>{ q.lessons = (q.see || []).filter(s=> s.startsWith('nosql/')).map(s=> s.slice(6)); });
 export const nqi = { lvl:'all', area:'all', open:{} };

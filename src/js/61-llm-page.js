@@ -7,6 +7,7 @@
    Progress lives in localStorage like the rest of the site (lr.llm.<lesson id>): guide parts seen, whether the
    simulation reached its last step, quiz answers. */
 import { $, esc, lrMark, lrRing, store } from './00-core.js';
+import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { lrAreaBack, lrTrack } from './07a-catalog.js';
 import { routeSync } from './16-router.js';
@@ -185,7 +186,12 @@ export function renderLlm(){
   const box = $('#llms'); if(!box) return;
   lmStop();
   if(!lmTabReady(lmS.tab)) lmS.tab = 'learn';
-  if(lmS.tab==='learn' && lmS.id && LM_LES[lmS.id]) return lmRenderLesson();
+  if(lmS.tab==='learn' && lmS.id && LM_LES[lmS.id]){
+    /* a lesson's text arrives in its own bundle (build.py heavy_split, lm-l-<n>): fetched first */
+    const b = LM_LES[lmS.id]._b, id = lmS.id;
+    if(b && !lrHas(b)) return lrWith(b, ()=>{ if(mode==='llms' && lmS.tab==='learn' && lmS.id===id) renderLlm(); });
+    return lmRenderLesson();
+  }
   const c = lmCounts(), nx = lmNextLesson(), tabs = LM_TABS.filter(t=> lmTabReady(t[0]));
   const lede = 'How a language model turns text into numbers, pays attention, learns and writes, and how to build real applications on one. Every lesson runs real maths on a tiny model you can open up.';
   const facts = [[LM.lessons.length, 'lessons'], [LM.tracks.length, LM.tracks.length===1 ? 'track' : 'tracks'], [(LM.problems || []).length, 'exercises'], [LLM_INTERVIEW.length, 'interview questions'], [LMM.params.toLocaleString('en-US'), 'weights you can inspect']].filter(x=> x[0]);

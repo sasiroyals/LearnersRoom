@@ -61,7 +61,8 @@ export function lrMore(fam){
   }).catch(e=>{ delete lrMoreP[fam]; throw e; });
 }
 /* a lesson's address: fetch its own bundle with the track's (the bundle needs the track, so one wave) */
-const LR_ITEM_ROUTES = [[/^#\/(?:ai-)?system-design\/([\w-]+)/, 'sd'], [/^#\/dsa\/learn\/([\w-]+)/, 'dsa'], [/^#\/dsa\/150\/([\w-]+)/, 'i150'], [/^#\/build\/c\/([\w-]+)/, 'build']];
+const LR_ITEM_ROUTES = [[/^#\/(?:ai-)?system-design\/([\w-]+)/, 'sd'], [/^#\/dsa\/learn\/([\w-]+)/, 'dsa'], [/^#\/dsa\/150\/([\w-]+)/, 'i150'], [/^#\/build\/c\/([\w-]+)/, 'build'],
+  [/^#\/nosql\/([\w-]+)/, 'nosql'], [/^#\/learnml\/([\w-]+)/, 'ml'], [/^#\/llms\/([\w-]+)/, 'llm']];
 export function lrPreloadItem(h){
   if(!LR_MORE) return;
   for(const [re, fam] of LR_ITEM_ROUTES){

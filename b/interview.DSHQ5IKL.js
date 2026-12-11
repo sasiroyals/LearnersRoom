@@ -42,8 +42,8 @@ import "./c.YAR7P6A5.js";
 import "./c.3FCVMPUU.js";
 import "./c.DTVL73OJ.js";
 import "./c.OIIEGUVQ.js";
-import "./c.HA7CIJDO.js";
 import "./c.DFV54LCO.js";
+import "./c.HA7CIJDO.js";
 export {
   CX_IVS,
   CX_LIVE,
