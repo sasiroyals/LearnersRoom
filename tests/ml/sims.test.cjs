@@ -10,8 +10,9 @@ const files = fs.readdirSync(JS).filter(f => /^52-ml-[0-8]/.test(f)).sort();
 const ctx = { console, esc: s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), dsReduce: () => true };
 const SIMS = require('../lib/esm.cjs').load(files, { keep: /^52-ml-/, ctx }).ML_SIMS;
 
-/* a tiny TOML reader is not needed: build.py already turned the lessons into JSON (src/js/gen/ml.js) */
-const DATA = require('../e2e/lib/site.cjs').genValue('ML_DATA');
+/* a tiny TOML reader is not needed: build.py already turned the lessons into data (src/js/gen/ml.ML_DATA.js). Loaded as a
+   module so each lesson's per-lesson part (gen/ml.ML_DATA.heavy.N.js: tries, steps) joins up; the light file alone has none. */
+const DATA = require('../lib/esm.cjs').load(['gen/ml.ML_DATA.js']).ML_DATA;
 
 let fails = 0, checks = 0;
 const ok = (c, msg) => { checks++; if (!c) { fails++; console.log('FAIL ' + msg); } };
