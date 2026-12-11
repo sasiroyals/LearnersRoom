@@ -144,6 +144,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install numpy scikit-learn pandas
+      - run: npm ci   # esbuild: tests/lib/esm.cjs bundles the ES modules for the simulation tests
+      - name: generated lesson data (src/js/gen, read by the simulation tests)
+        run: python build.py
       - name: maths engine and code samples match NumPy and scikit-learn
         run: python tests/ml/check_ml.py
       - name: every simulation input and every "Try it" line

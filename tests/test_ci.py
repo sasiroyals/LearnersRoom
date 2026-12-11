@@ -141,3 +141,26 @@ def test_every_ci_job_has_a_time_limit_and_failed_suites_leave_evidence():
     runner = (ROOT / 'tests' / 'e2e' / 'run_all.cjs').read_text()
     assert "detached: true" in runner and "process.kill(-child.pid" in runner, 'a timed-out suite must take its browsers with it'
     assert 'flaky' in runner and 'the first result stands' in runner, 'the evidence run must never turn a failure into a pass'
+
+
+def _jobs(text):
+    """{job name: its text} for one workflow file (jobs are the two-space keys under `jobs:`)."""
+    body = text.split("\njobs:\n", 1)[1]
+    parts = re.split(r"(?m)^  ([a-z][\w-]*):\n", body)
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
+def test_every_job_that_builds_or_bundles_installs_esbuild_first():
+    """build.py and tests/lib/esm.cjs bundle with esbuild since Phase 2B; a job without `npm ci` fails with
+    ERR_MODULE_NOT_FOUND (the ml-oracles job and both deploys did, the first time Phase 2B reached main)."""
+    for wf in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        for name, job in _jobs(wf.read_text()).items():
+            uses = [m.start() for m in re.finditer(r"python3? build\.py|tests/ml/sims\.test\.cjs|tests/ml/play\.test\.cjs|tests/nosql/\w+\.test\.cjs", job)]
+            if uses:
+                ci = job.find("npm ci")
+                assert 0 <= ci < min(uses), f"{wf.name} job {name}: run `npm ci` before build.py or the bundled tests"
+
+
+def test_ml_simulation_tests_have_the_generated_lesson_data():
+    job = _jobs(CHECKS)["ml-oracles"]
+    assert job.index("run: python build.py") < job.index("tests/ml/sims.test.cjs"), "src/js/gen is not committed: build it first"
