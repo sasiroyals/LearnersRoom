@@ -3,7 +3,7 @@ import {
   curProblem,
   openProblem,
   renderPractice
-} from "./c.NGOCG2GG.js";
+} from "./c.KCJAO5ZL.js";
 import {
   pr,
   runPy

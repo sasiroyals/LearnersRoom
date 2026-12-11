@@ -2,6 +2,7 @@
    tab keys, and the interview rating store each track's Interview tab writes. Bundle "kit" (build.py). */
 /* On phones and small tablets the lesson stacks: the simulation first, then the guide. */
 import { esc, lrEmit, store } from './00-core.js';
+import { lrFitStage } from './00a-steps.js';
 import { Auth } from './10-auth.js';
 import { scFlyAll, scWatch } from './20k-scenes.js';
 /* LR2-EDU-011: "after X, Y" under a lesson's title: what to learn first, as links (build.py turns `needs` into `after`) */
@@ -97,15 +98,16 @@ export function kitQuizGuess(Q, at){
 export function kitGuessGate(P, host, pick){
   const go = P.go; let G = null, run = null, done = false;
   const say = ()=> host.querySelector('.ds-say');
-  const clear = ()=>{ const c = host.querySelector('.lr-guess'); if(c) c.remove(); };
+  /* the card takes room from the picture: fit the stage again so the picture is drawn smaller, not cut (LR2-VIS-001) */
+  const fit = ()=>{ const b = host.querySelector('.lr-steps'); if(b) lrFitStage(b); };
+  const clear = ()=>{ const c = host.querySelector('.lr-guess'); if(c){ c.remove(); fit(); } };
   const ask = ()=>{
     clear(); const box = say(); if(!box) return false;
     const el = document.createElement('div'); el.className = 'lr-guess'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Guess before you look');
-    el.innerHTML = `<p class="lr-guess-k">${esc(G.kick || 'Guess before you look')}</p><p class="lr-guess-q">${kitFmt(G.q)}</p>
-      <div class="lr-guess-o">${G.opts.map((x, i)=> `<button type="button" class="btn" data-g="${i}">${kitFmt(x.label)}</button>`).join('')}</div>
-      <p class="lr-guess-r" hidden></p>
-      <p class="lr-guess-x"><button type="button" class="link-btn inline" data-gx="skip">Skip this one</button> · <button type="button" class="link-btn inline" data-gx="off">Turn off guesses</button></p>`;
-    box.prepend(el); box.scrollTop = 0;
+    el.innerHTML = `<p class="lr-guess-k"><span>${esc(G.kick || 'Guess before you look')}</span><span class="lr-guess-x"><button type="button" class="link-btn inline" data-gx="skip">Skip this one</button> · <button type="button" class="link-btn inline" data-gx="off">Turn off guesses</button></span></p><p class="lr-guess-q">${kitFmt(G.q)}</p>
+      <div class="lr-guess-o">${G.opts.map((x, i)=> `<button type="button" class="btn sm" data-g="${i}">${kitFmt(x.label)}</button>`).join('')}</div>
+      <p class="lr-guess-r" hidden></p>`;
+    box.prepend(el); box.scrollTop = 0; fit();
     const on = ()=>{ clear(); done = true; go(P.i + 1); };
     el.querySelectorAll('[data-g]').forEach(b=> b.onclick = ()=>{
       const x = G.opts[+b.dataset.g];

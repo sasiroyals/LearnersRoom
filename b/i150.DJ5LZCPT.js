@@ -6,7 +6,7 @@ import {
   dsModOf,
   dsOpen,
   renderDsa
-} from "./c.BI4ADQES.js";
+} from "./c.BAG3E5WF.js";
 import {
   I150
 } from "./c.XDRXMGVM.js";
@@ -22,7 +22,7 @@ import {
   dsMorph,
   dsNarrow,
   dsReduce
-} from "./c.EAW4THWO.js";
+} from "./c.RWPEW3MO.js";
 import {
   pyJudgeSend,
   pyJudgeStart,

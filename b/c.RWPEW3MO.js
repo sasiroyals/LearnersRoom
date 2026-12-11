@@ -3,6 +3,7 @@ import { esc as esc2 } from "lr-shell";
 
 // src/js/20k-kit.js
 import { esc, lrEmit, store } from "lr-shell";
+import { lrFitStage } from "lr-shell";
 import { Auth } from "lr-shell";
 function dsAfter(L) {
   const a = L && L.after || [];
@@ -159,9 +160,16 @@ function kitGuessGate(P, host, pick) {
   const go = P.go;
   let G = null, run = null, done = false;
   const say = () => host.querySelector(".ds-say");
+  const fit = () => {
+    const b = host.querySelector(".lr-steps");
+    if (b) lrFitStage(b);
+  };
   const clear = () => {
     const c = host.querySelector(".lr-guess");
-    if (c) c.remove();
+    if (c) {
+      c.remove();
+      fit();
+    }
   };
   const ask = () => {
     clear();
@@ -171,12 +179,12 @@ function kitGuessGate(P, host, pick) {
     el.className = "lr-guess";
     el.setAttribute("role", "group");
     el.setAttribute("aria-label", "Guess before you look");
-    el.innerHTML = `<p class="lr-guess-k">${esc(G.kick || "Guess before you look")}</p><p class="lr-guess-q">${kitFmt(G.q)}</p>
-      <div class="lr-guess-o">${G.opts.map((x, i) => `<button type="button" class="btn" data-g="${i}">${kitFmt(x.label)}</button>`).join("")}</div>
-      <p class="lr-guess-r" hidden></p>
-      <p class="lr-guess-x"><button type="button" class="link-btn inline" data-gx="skip">Skip this one</button> · <button type="button" class="link-btn inline" data-gx="off">Turn off guesses</button></p>`;
+    el.innerHTML = `<p class="lr-guess-k"><span>${esc(G.kick || "Guess before you look")}</span><span class="lr-guess-x"><button type="button" class="link-btn inline" data-gx="skip">Skip this one</button> · <button type="button" class="link-btn inline" data-gx="off">Turn off guesses</button></span></p><p class="lr-guess-q">${kitFmt(G.q)}</p>
+      <div class="lr-guess-o">${G.opts.map((x, i) => `<button type="button" class="btn sm" data-g="${i}">${kitFmt(x.label)}</button>`).join("")}</div>
+      <p class="lr-guess-r" hidden></p>`;
     box.prepend(el);
     box.scrollTop = 0;
+    fit();
     const on = () => {
       clear();
       done = true;

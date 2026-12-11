@@ -57,7 +57,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'content', 'problems')).filter(f 
       }
       window.LR_COURSE.open(rv);
       window.LR_COURSE.go(window.LR_COURSE.trace().length);
-      return [...document.querySelectorAll('#co-cap [data-pprob]')].filter(b => b.offsetParent !== null).map(b => b.dataset.pprob);
+      return [...document.querySelectorAll('#co-endcard [data-pprob]')].filter(b => b.offsetParent !== null).map(b => b.dataset.pprob);
     }, [rv, isDsa]);
     const want = ps.map(p => p.id).sort();
     if (JSON.stringify(offered.slice().sort()) !== JSON.stringify(want)) { bad.push(`${rv}: offers ${JSON.stringify(offered)}, wanted ${JSON.stringify(want)}`); continue; }
@@ -77,7 +77,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'content', 'problems')).filter(f 
     const got = await page.evaluate(id => {
       window.LR_COURSE.open(id);
       window.LR_COURSE.go(window.LR_COURSE.trace().length);
-      const b = document.querySelector('#co-cap #co-tryown');
+      const b = document.querySelector('#co-endcard #co-tryown');
       if (!b || b.offsetParent === null) return null;
       b.click();
       return { open: !!document.querySelector('#tryit:not([hidden])'), t: (document.querySelector('#ty-t') || {}).textContent, code: (document.querySelector('#ty-code') || {}).value || '' };

@@ -142,10 +142,10 @@ import {
   sqpSetup,
   sqpState,
   sqx
-} from "./c.7QT23ISJ.js";
-import "./c.OAG2N5Y3.js";
+} from "./c.XZLJ2FZK.js";
+import "./c.QAXUBL3Y.js";
 import "./c.MYMF6FYF.js";
-import "./c.EAW4THWO.js";
+import "./c.RWPEW3MO.js";
 
 // src/js/46-sql-sims2.js
 import { esc } from "lr-shell";

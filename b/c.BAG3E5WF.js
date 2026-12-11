@@ -20,7 +20,7 @@ import {
   scQueue,
   scStack,
   scWrap
-} from "./c.EAW4THWO.js";
+} from "./c.RWPEW3MO.js";
 
 // src/js/21-algo.js
 import { esc } from "lr-shell";

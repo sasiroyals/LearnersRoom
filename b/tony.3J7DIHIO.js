@@ -38,7 +38,7 @@ import {
 import "./c.DFV54LCO.js";
 import {
   DS_ICON
-} from "./c.EAW4THWO.js";
+} from "./c.RWPEW3MO.js";
 
 // src/js/34-tony-brain.js
 import { store } from "lr-shell";

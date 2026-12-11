@@ -4,13 +4,13 @@ import {
   nqFmt,
   nqPlayer,
   nqTry
-} from "./c.ILYZUHZI.js";
+} from "./c.TBPN7QVX.js";
 import {
   dbHero,
   dbMachine,
   dbMorph,
   dbThumb
-} from "./c.OAG2N5Y3.js";
+} from "./c.QAXUBL3Y.js";
 import {
   NOSQL_DATA
 } from "./c.UFUYP7ME.js";
@@ -32,7 +32,7 @@ import {
   nqBm25,
   nqRrf,
   nqWords
-} from "./c.EAW4THWO.js";
+} from "./c.RWPEW3MO.js";
 
 // src/js/40-nosql-0-doc.js
 var NQ_TYPE_ORDER = { null: 1, number: 2, string: 3, object: 4, array: 5, oid: 6, bool: 7, date: 8, regex: 9 };
@@ -4449,10 +4449,11 @@ NQ_SIMS["mongo-arrays"] = {
   controls: [{ k: "q", type: "seg", label: "Query", opts: [["plain", '"ratings.user" and "ratings.stars"'], ["elem", "$elemMatch"], ["all", "$all"], ["size", "$size"], ["one", 'tags: "outdoor"']], def: "plain" }],
   run(p) {
     const c = mgShop(), Q = MG_ARRAY_Q[p.q], f = Q.f, steps = [], res = [];
-    const show = (d) => ({ _id: d._id, name: d.name, tags: d.tags, ratings: d.ratings });
+    const lists = p.q === "plain" || p.q === "elem" ? "ratings" : "tags", show = (d) => ({ _id: d._id, name: d.name, [lists]: d[lists] });
+    const F = lists === "tags" ? ["_id", "name", "tags"] : ["name"];
     const view = (cur, hi, ok) => ({ cols: [
-      { id: "c", title: "products", cap: "8 documents", docs: c.docs.filter((d) => !res.includes(d)).map((d) => ({ d: show(d), full: true, k: mgKey(d), hi: d === cur ? hi : [], cls: d === cur ? ok ? "cur" : "fail cur" : "" })) },
-      { id: "r", title: "result", cap: `${res.length} matched`, gate: Q.say.split(":")[0], docs: res.map((d) => ({ d: show(d), full: true, k: mgKey(d), cls: d === cur ? "new" : "" })) }
+      { id: "c", title: "products", cap: "8 documents", cls: lists === "tags" ? "" : "mg-inline", docs: c.docs.filter((d) => !res.includes(d)).map((d) => ({ d: d === cur || lists === "tags" ? show(d) : { name: d.name }, full: d === cur, fields: F, k: mgKey(d), hi: d === cur ? hi : [], cls: d === cur ? ok ? "cur" : "fail cur" : "" })) },
+      { id: "r", title: "result", cap: `${res.length} matched`, gate: Q.say.split(":")[0], docs: res.map((d) => ({ d: d === cur || lists === "tags" ? show(d) : { name: d.name }, full: d === cur, fields: F, k: mgKey(d), cls: d === cur ? "new" : "" })) }
     ] });
     steps.push({ note: `${esc3(Q.say)}: <code>${esc3(nqShow(f, 0))}</code>. Watch which list elements make each document match.`, view: view(), log: [[`db.products.find(${nqShow(f, 0)})`, "…"]] });
     for (const d of c.docs) {

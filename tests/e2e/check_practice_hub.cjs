@@ -95,7 +95,7 @@ print(json.dumps(out))`], { cwd: ROOT }).toString());
   await page.waitForFunction(id => window.LR_COURSE && co.view === 'lesson' && co.id === id && coLesson(), P.review);
   await page.evaluate(() => window.LR_COURSE.go(window.LR_COURSE.trace().length));
   const lessonHash = await page.evaluate(() => location.hash);
-  const btn = page.locator(`#co-cap [data-pprob="${P.id}"]`);
+  const btn = page.locator(`#co-endcard [data-pprob="${P.id}"]`);
   if (!await btn.count()) bad.push(`lesson ${P.review} does not offer ${P.id}`);
   else {
     await btn.focus(); await page.keyboard.press('Enter'); await page.waitForSelector('#tryit:not([hidden])');
@@ -144,7 +144,7 @@ print(json.dumps(out))`], { cwd: ROOT }).toString());
     await page.goto(base + '/#/learn/py/' + P.review);
     await page.waitForFunction(id => window.LR_COURSE && co.view === 'lesson' && co.id === id && coLesson(), P.review);
     await page.evaluate(() => window.LR_COURSE.go(window.LR_COURSE.trace().length));
-    await page.locator(`#co-cap [data-pprob="${P.id}"]`).click(); await page.waitForSelector('#tryit.in');
+    await page.locator(`#co-endcard [data-pprob="${P.id}"]`).click(); await page.waitForSelector('#tryit.in');
     await page.waitForTimeout(350);
     const g = await page.evaluate(() => { const r = document.querySelector('#tryit').getBoundingClientRect(), b = document.querySelector('#ty-submit').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, sb: b.bottom, sw: document.documentElement.scrollWidth }; });
     if (g.l < -1 || g.r > w + 1 || g.b > h + 1) bad.push(`${w}x${h}: side editor sticks out ${JSON.stringify(g)}`);

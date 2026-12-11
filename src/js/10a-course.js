@@ -149,6 +149,7 @@ export function coRenderLesson(){
           <div class="co-code" id="co-code"></div>
           ${l.try && l.try.length ? `<div class="co-tries" role="tablist" aria-label="Versions of the program"><span class="co-tries-h">Change the program</span><button type="button" role="tab" data-try="-1">Original</button>${l.try.map((t,j)=>`<button type="button" role="tab" data-try="${j}">${esc(t.label)}</button>`).join('')}</div>` : ''}
         </div>
+        <section class="co-endcard" id="co-endcard" aria-label="End of the lesson" hidden></section>
       </div>
       <div class="co-right">
         <div class="lr-stagecard">
@@ -261,7 +262,15 @@ export function coCaption(k, asks){
   if(st.ev==='error') h += `<div class="co-err"><b>${esc(st.error||'Error')}</b><p>${lg==='py' ? 'Python' : 'Java'} stops at the first error. Read the last line of the message first: it names the kind of error and why.</p></div>`;
   const words = coWords(k);
   if(words.length) h += `<dl class="sd-words"><span class="sd-words-h">Words to know</span>${words.map(w=>`<div><dt>${esc(w.term)}</dt><dd>${coFmt(w.means)}</dd></div>`).join('')}</dl>`;
-  if(k===n) h += coEnd();
+  /* LR2-VIS-002: the end of the lesson (what just happened, the check, what to try next) sits under the code, not in
+     the caption: the caption keeps only the step's own words, so the stage still fits a laptop screen */
+  const end = $('#co-endcard');
+  if(k===n && end){
+    h += `<p class="co-endnote">The program is finished. What just happened, a check question and what to try next are under the code.</p>`;
+    const at = co.id + '|' + co.tryIdx, first = end.hidden || end.dataset.at!==at;
+    end.innerHTML = coEnd(); end.hidden = false; end.dataset.at = at;
+    if(first){ const r = end.getBoundingClientRect(); if(r.top > innerHeight - 60) end.scrollIntoView({block:'nearest', behavior:'smooth'}); }
+  } else if(end){ end.hidden = true; end.innerHTML = ''; end.dataset.at = ''; }
   cap.innerHTML = h;
   coBindEnd();
 }
@@ -430,8 +439,8 @@ export function coEnd(){
   return h;
 }
 export function coBindEnd(){
-  document.querySelectorAll('#co-cap [data-check]').forEach(b=> b.onclick = ()=>{ co.check = +b.dataset.check; coCaption(co.k, coAskAt()); });
-  document.querySelectorAll('#co-cap [data-pprob]').forEach(b=> b.onclick = ()=> tryOpen({prob:b.dataset.pprob}));
+  document.querySelectorAll('#co-endcard [data-check]').forEach(b=> b.onclick = ()=>{ co.check = +b.dataset.check; coCaption(co.k, coAskAt()); });
+  document.querySelectorAll('#co-endcard [data-pprob]').forEach(b=> b.onclick = ()=> tryOpen({prob:b.dataset.pprob}));
   const ow = $('#co-tryown'); if(ow){ const {l} = coLesson(); ow.onclick = ()=> tryOpen({code:l.code.replace(/^\n/, ''), title:'Lesson: ' + l.title, py:true}); }
   const nb = $('#co-next-end'); if(nb){ const {l, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id); nb.onclick = ()=> coOpen(all[i+1].l.id); }
 }

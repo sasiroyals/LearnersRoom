@@ -35,7 +35,7 @@ import "./c.DFV54LCO.js";
 import {
   nqBm25,
   nqRrf
-} from "./c.EAW4THWO.js";
+} from "./c.RWPEW3MO.js";
 
 // src/js/15-labs.js
 import { $, esc } from "lr-shell";

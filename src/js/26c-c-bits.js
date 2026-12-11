@@ -370,7 +370,10 @@ print powers_of_two(nums)                #@call`,
   view(s){
     const cls = {}; if(s.i!=null) cls[s.i] = s.ok===true ? 'found' : s.ok===false ? 'bad' : 'cur';
     const n = s.i!=null ? s.a[s.i] : null;
-    const rows = n!=null ? `${bxBits(n, {w:12, name:'n', key:'n'})}${bxBits(n ? n - 1 : 0, {w:12, name:'n − 1', key:'m', show:n - 1})}${bxBits(n ? n & (n - 1) : 0, {w:12, name:'n & (n − 1)', key:'r', cls:()=> s.ok===true ? 'on' : ''})}` : '';
+    /* as many bits as the largest number needs (at least 8): twelve bits for [8, 12, 1, 64] wrap each row onto three
+       lines, and the picture no longer fits a laptop screen (LR2-VIS-001) */
+    const w = Math.max(8, Math.max(0, ...s.a).toString(2).length);
+    const rows = n!=null ? `${bxBits(n, {w, name:'n', key:'n'})}${bxBits(n ? n - 1 : 0, {w, name:'n − 1', key:'m', show:n - 1})}${bxBits(n ? n & (n - 1) : 0, {w, name:'n & (n − 1)', key:'r', cls:()=> s.ok===true ? 'on' : ''})}` : '';
     return `<div class="lx-wrap">${lxTray('Numbers', s.a, {cls, keys:s.a.map((_, k)=> 'pt' + k), small:1})}${rows}${lxOut('powers of two', s.out, {keys:s.out.map((_, k)=> 'po' + k), fresh:!!s.fly})}${scFly(s.fly)}</div>`;
   },
   gen:n=> ({nums:dsRange(n).map(i=> i)}),

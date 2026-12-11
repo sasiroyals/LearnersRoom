@@ -8,7 +8,7 @@ import {
   nqPara,
   nqPlayer,
   nqTry
-} from "./c.ILYZUHZI.js";
+} from "./c.TBPN7QVX.js";
 import {
   DB_MACHINES,
   DB_RIGS,
@@ -19,8 +19,8 @@ import {
   dbMorph,
   dbStreak,
   dbThumb
-} from "./c.OAG2N5Y3.js";
-import "./c.EAW4THWO.js";
+} from "./c.QAXUBL3Y.js";
+import "./c.RWPEW3MO.js";
 
 // src/js/gen/css.nosql.js
 lrStyle("nosql", `/* nosql.css: the NoSQL and Distributed Databases module (#/nosql). Extends the DSA lesson desk; existing tokens only. */
@@ -227,10 +227,13 @@ lrStyle("nosql", `/* nosql.css: the NoSQL and Distributed Databases module (#/no
 .mg-col>header small,.mg-ixl>header small,.mg-grid>header small,.mg-shard>header small,.mg-router>header small{font:400 11px var(--f-mono);color:var(--muted)}
 .mg-col-b{display:grid;gap:6px;padding:10px}
 .mg-col-b>.nq-doc{max-width:none;min-width:0}
+.mg-col.mg-inline>.mg-col-b{display:flex;flex-wrap:wrap;align-content:flex-start}.mg-col.mg-inline>.mg-col-b>.nq-doc{flex:1 0 100%}   /* name-only chips side by side, the open document across */
 .mg-gate{align-self:center;flex:none;margin-top:40px}
 .mg-none{margin:4px 0;font:italic 12px var(--f-mono);color:var(--muted)}
 .mg-chip{display:flex;flex-wrap:wrap;gap:2px 10px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);font:12px/1.5 var(--f-mono);transition:opacity .3s var(--ease),background-color .3s var(--ease),border-color .3s var(--ease)}
 .mg-f{white-space:nowrap}.mg-f i{font-style:normal;color:var(--muted);margin-right:4px}
+.ds-stage.lr-fit .mg-f{white-space:normal;min-width:0}   /* a long list in a chip wraps rather than widening the picture (LR2-VIS-001) */
+.ds-stage.lr-fit .mg-flow>.mg-gate{grid-auto-flow:row;flex:0 1 auto;max-width:150px}.ds-stage.lr-fit .mg-flow>.mg-gate span{text-align:center;border-radius:10px}   /* a long gate label wraps under its arrow */
 .mg-f.hi{background:var(--hl);border-radius:4px;padding:0 3px}
 .mg-f.new{background:var(--good-soft);color:var(--good);border-radius:4px;padding:0 3px}
 .mg-chip.cur,.nq-doc.cur{border-color:var(--ref);box-shadow:0 0 0 3px var(--ref-soft)}

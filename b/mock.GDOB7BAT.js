@@ -9,7 +9,7 @@ import {
   cxStartTimer,
   cxStopTimer,
   renderInterview
-} from "./c.FFCDM34B.js";
+} from "./c.LK7MZOCN.js";
 import "./c.MYMF6FYF.js";
 import "./c.ERDPVABR.js";
 import "./c.YAR7P6A5.js";
@@ -25,7 +25,7 @@ import {
   tkTokens
 } from "./c.FVECSCLZ.js";
 import "./c.DFV54LCO.js";
-import "./c.EAW4THWO.js";
+import "./c.RWPEW3MO.js";
 
 // src/js/30-coach.js
 import { LR_META as LR_META2 } from "lr-shell";
@@ -102,6 +102,67 @@ function ivContradicts(raw, point) {
     return u.length > 0 && u.every(Boolean);
   });
 }
+var IV_OPP = [
+  ["grow", "shrink"],
+  ["large", "small"],
+  ["big", "small"],
+  ["huge", "tiny"],
+  ["increase", "decrease"],
+  ["early", "late"],
+  ["early", "last"],
+  ["first", "last"],
+  ["min", "max"],
+  ["minimum", "maximum"],
+  ["once", "every"],
+  ["never", "always"],
+  ["true", "false"],
+  ["sorted", "unsorted"],
+  ["mutable", "immutable"],
+  ["synchronous", "asynchronous"],
+  ["before", "after"],
+  ["high", "low"],
+  ["more", "less"],
+  ["more", "fewer"],
+  ["fast", "slow"],
+  ["local", "global"],
+  ["stable", "unstable"],
+  ["overfit", "underfit"],
+  ["optimistic", "pessimistic"],
+  ["ascending", "descending"],
+  ["below", "above"],
+  ["avoid", "cause"],
+  ["help", "hurt"],
+  ["cheap", "expensive"],
+  ["cost", "free"],
+  ["block", "allow"],
+  ["shared", "separate"],
+  ["inner", "outer"],
+  ["availability", "consistency"],
+  ["never", "briefly"]
+];
+var IV_NOPE = /* @__PURE__ */ new Set(["longer", "more", "need", "one"]);
+var ivHasW = (t, w) => new RegExp(`\\b${w}(s|es|d|ed|ing|er|est|r|st|ly)?\\b`).test(t);
+var ivBig = (t) => (String(t).toLowerCase().match(/o\(\s*[^)]{1,14}\)/g) || []).map((x) => x.replace(/\s+/g, ""));
+var ivNums = (t) => (String(t).toLowerCase().replace(/o\(\s*[^)]{1,14}\)/g, " ").match(/\b\d+(?:[.,]\d+)?%?/g) || []).map((x) => x.replace(",", ""));
+function ivWrongDetail(raw, point) {
+  const P = " " + String(point).toLowerCase() + " ", keys = new Set(ivKey(point));
+  const clauses = String(raw || "").toLowerCase().replace(/[’']/g, "").split(/[.;!?]+(?=\s|$)|\n+|\bbut\b|\bwhile\b|\bwhereas\b|\bhowever\b/).filter((c) => ivTerms(c).some((w) => keys.has(w)));
+  if (!clauses.length) return false;
+  const neg = (c, w) => new RegExp(`\\b(not|no|never|isnt|arent|doesnt|dont|cannot|cant)\\s+(\\w+\\s+){0,2}${w}`).test(c);
+  for (const [a, b] of IV_OPP) for (const [x, y] of [[a, b], [b, a]]) {
+    if (!ivHasW(P, x) || ivHasW(P, y)) continue;
+    if (clauses.some((c) => ivHasW(c, y) && !neg(c, y)) && !clauses.some((c) => ivHasW(c, x))) return true;
+  }
+  const nx = P.match(/\b(?:no|never|not|without)\s+([a-z][a-z-]{3,})(?:\s+([a-z][a-z-]{3,}))?/);
+  if (nx) {
+    const w = IV_NOPE.has(nx[1]) && nx[2] ? nx[2] : nx[1], st = w.slice(0, Math.max(4, w.length - 2)), on = clauses.filter((c) => c.includes(st));
+    if (on.length && on.every((c) => !new RegExp(`\\b(no|not|never|without|isnt|arent|doesnt|dont|cannot|cant|nor|if|when|unless|wrong|bug\\w*|fail\\w*|remov\\w*|avoid\\w*|eliminat\\w*|prevent\\w*|stop\\w*|free of|get rid|drop\\w*|break\\w*|split\\w*)\\b`).test(c))) return true;
+  }
+  const pb = ivBig(point), ab = clauses.flatMap(ivBig);
+  if (pb.length && ab.length && !ab.some((x) => pb.includes(x))) return true;
+  const pn = ivNums(point), an = clauses.flatMap(ivNums);
+  return pn.length > 0 && an.length > 0 && !an.some((x) => pn.includes(x));
+}
 var IV_TRAP_SKIP = /* @__PURE__ */ new Set(["say", "saying", "claim", "claiming", "think", "thinking", "answer", "answering", "believ", "believe", "assum", "assume", "assuming"]);
 function ivJudgeAns(q, text, asked) {
   const raw = String(text || ""), T = ivToks(raw), Q = ivToks(q.q + " " + (q.code || "") + " " + (asked || ""));
@@ -129,7 +190,7 @@ function ivJudgeAns(q, text, asked) {
       cov[i] = false;
       return;
     }
-    if (ivContradicts(raw, q.points[i])) {
+    if (ivContradicts(raw, q.points[i]) || ivWrongDetail(raw, q.points[i])) {
       cov[i] = false;
       contra.push(i);
     }
@@ -997,6 +1058,7 @@ export {
   IV_ALIGN,
   IV_LINK,
   IV_NEG,
+  IV_OPP,
   IV_PROBE_SKIP,
   IV_STEP_NAMES,
   IV_TRAP_SKIP,
@@ -1045,5 +1107,6 @@ export {
   ivStuffed,
   ivTradeQ,
   ivUses,
-  ivWordList
+  ivWordList,
+  ivWrongDetail
 };

@@ -1,7 +1,7 @@
 import {
   dbBump,
   dbHero
-} from "./c.OAG2N5Y3.js";
+} from "./c.QAXUBL3Y.js";
 import {
   ML_DATA
 } from "./c.XQQXRSOC.js";
@@ -20,7 +20,7 @@ import {
   iqSet,
   kitGuessGate,
   kitQuizGuess
-} from "./c.EAW4THWO.js";
+} from "./c.RWPEW3MO.js";
 import {
   explainError,
   pyIsReady,

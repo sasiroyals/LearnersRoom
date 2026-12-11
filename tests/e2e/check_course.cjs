@@ -42,7 +42,7 @@ const path = require('path');
           steps++;
         }
         if (!(await page.isDisabled('#co-fw'))) bad.push(`${id}: Next still enabled at the end`);
-        if (t < 0 && !(await page.$('#co-cap .co-check'))) bad.push(`${id}: no final check`);
+        if (t < 0 && !(await page.$('#co-endcard .co-check'))) bad.push(`${id}: no final check`);
       }
       lessons++;
     }
