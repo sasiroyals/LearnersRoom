@@ -49,3 +49,24 @@ def test_pages_show_the_links():
     assert "export function dsAfter" in kit
     for f in ("42-nosql-page.js", "52-ml-9-page.js", "61-llm-page.js"):
         assert "dsAfter(" in (ROOT / "src" / "js" / f).read_text(), f
+
+
+def test_dsa_lessons_come_after_what_they_need():
+    """LR2-EDU-004 (owner chose the reorder): Foundations keeps beginner lessons only, and the build refuses a lesson
+    placed before one it needs."""
+    _, lessons = build.load_dsa()
+    found = [L for L in lessons if L["module"] == "foundations"]
+    assert found and all(L["level"] == "Beginner" for L in found), [(L["id"], L["level"]) for L in found]
+    ids = [L["id"] for L in lessons]
+    assert ids.index("merge-sort") == ids.index("insertion-sort") + 1
+    assert next(L for L in lessons if L["id"] == "dyn-array")["module"] == "arrays"
+    bad = [dict(lessons[0], needs=[lessons[1]["id"]])] + lessons[1:]
+    with pytest.raises(SystemExit, match="comes later"):
+        build.dsa_order_check(bad)
+
+
+def test_dsa_reorder_changes_no_free_lesson():
+    """Moving lessons between DSA modules must not change which lessons are free (pricing is the owner's call)."""
+    _, lessons = build.load_dsa()
+    free = [L["id"] for L in lessons if L["module"] == "foundations" or L["id"] in build.DSA_FREE_MOVED]
+    assert sorted(free) == sorted(["big-o", "factorial", "dyn-array", "merge-sort", "references"])

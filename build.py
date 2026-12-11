@@ -370,7 +370,22 @@ def load_dsa() -> tuple[dict, list]:
         data = load_toml(path)
         for lesson in data["lesson"]:
             lessons.append(dict(lesson, module=data["module"]))
+    dsa_order_check(lessons)
     return curriculum, lessons
+
+
+DSA_FREE_MOVED = ("dyn-array", "merge-sort")   # LR2-EDU-004 moved them out of Foundations
+
+
+def dsa_order_check(lessons: list) -> None:
+    """LR2-EDU-004: no DSA lesson comes before a lesson it needs."""
+    order = {L["id"]: i for i, L in enumerate(lessons)}
+    for i, L in enumerate(lessons):
+        for n in L.get("needs", []):
+            if n not in order:
+                raise SystemExit(f"content/dsa: {L['id']} needs {n}, which is not a lesson")
+            if order[n] >= i:
+                raise SystemExit(f"content/dsa: {L['id']} needs {n}, which comes later in the order")
 
 
 def dsa_js() -> str:
@@ -1022,7 +1037,8 @@ def meta_value(ps: list[tuple[str, str]]) -> dict:
         "chl": ch_for_lessons(V["CH_DATA"]),
         # free previews (07b-access.js lrTierOf): the same rules, worked out here so the shell needs no track data
         "free": {
-            "dsa": [L["id"] for L in V["DSA_LESSONS"] if L.get("module") == "foundations"],
+            # the lessons Foundations held before the Phase 3 reorder stay free: moving a lesson changes no access
+            "dsa": [L["id"] for L in V["DSA_LESSONS"] if L.get("module") == "foundations" or L["id"] in DSA_FREE_MOVED],
             "i150": [p["id"] for p in V["I150"] if p.get("level") == "Easy"][:4],
             "sd": sorted({c["id"] for c in V["SD_CONCEPT_CATALOG"] + V["AI_CONCEPT_CATALOG"] + V["AI_CATALOG"] if c.get("free")} | {"url-shortener"}),
         },

@@ -149,57 +149,6 @@ mistakes = ["No tie-breaker", "Using a sorted list", "Popping when empty"]
 related = ["Task scheduler", "Process tasks using servers", "Single-threaded CPU"]
 
 [[lesson]]
-id = "heapify"
-title = "Heapify"
-what = "Turning any list into a heap in place, by fixing parents from the bottom up."
-need = "Pushing n values one by one costs O(n log n). Heapify builds the same kind of heap in O(n), which matters for big lists."
-how = ["Leaves are already tiny heaps", "Start at the last parent", "Sink it until it is no bigger than its children", "Move to the previous parent, up to the root"]
-analogy = "tidying a company chart from the bottom: fix each small team first, then the departments above them, then the top."
-level = "Advanced"
-needs = ["heap-delete"]
-sims = ["heapify"]
-naive = "heap-push"
-goals = ["Fix parents from the last one up", "Reuse sift-down", "Explain why it is O(n)"]
-problem = "Turn [9, 5, 7, 1, 8, 2, 6, 3] into a min heap."
-natural = "Start with an empty heap and push the values one by one. Watch the swaps add up in the natural approach."
-limit = "Each push may climb log₂ n levels: O(n log n) in the worst case."
-idea = "Half the values are leaves and never move. Most of the rest are near the bottom and sink only a level or two. That adds up to less than n swaps."
-[lesson.why]
-loop = "Everything after this position is already a small heap."
-sift = "Compare the value with its children."
-cmp = "Is this child smaller than the smallest so far? If so, it becomes the smallest."
-swap = "The smaller child moves up; the value sinks a level."
-stop = "Smaller than both children: this small heap is fixed."
-[lesson.pitfall]
-loop = "Starting from the root goes the wrong way: the parts below must already be heaps."
-swap = "Swapping with the bigger child breaks the rule for the other one."
-[[lesson.predict]]
-at = "cmp"
-opts = [{label = "Swap down", tags = ["swap"]}, {label = "Stop here", tags = ["stop"]}, {label = "Check the other child", tags = ["cmp"]}]
-q = "What happens next?"
-why = "Look for a child smaller than the value."
-[lesson.cost]
-derive = ["About n/2 values are leaves: 0 swaps.", "About n/4 can sink 1 level, n/8 two levels, and so on.", "n/4 · 1 + n/8 · 2 + n/16 · 3 + … is less than n: O(n)."]
-space = "O(1)"
-[[lesson.quiz]]
-q = "Which position does heapify start from?"
-opts = ["0", "The last position", "The last parent, n // 2 - 1", "The middle"]
-a = 2
-why = "Positions after it are leaves."
-[[lesson.quiz]]
-q = "Why is heapify faster than pushing one by one?"
-opts = ["It uses less memory", "Most values sit near the bottom and barely move", "It sorts first", "It is not faster"]
-a = 1
-why = "Only a few values have far to sink."
-[lesson.cheat]
-use = "Building a heap from data you already have: heapq.heapify(list)."
-spot = "'build a heap', 'heap sort', 'top k from a big list'."
-time = "O(n)"
-space = "O(1)"
-mistakes = ["Starting at the root", "Sinking with the wrong child", "Thinking it costs n log n"]
-related = ["Kth largest element in an array", "Sort an array"]
-
-[[lesson]]
 id = "heap-insert"
 title = "Heap insertion"
 what = "Adding a value to a heap: put it at the end, then let it climb while it is smaller than its parent."
@@ -299,6 +248,57 @@ time = "O(log n)"
 space = "O(1)"
 mistakes = ["Swapping with the wrong child", "Shifting the list", "Popping an empty heap"]
 related = ["Last stone weight", "Sort an array"]
+
+[[lesson]]
+id = "heapify"
+title = "Heapify"
+what = "Turning any list into a heap in place, by fixing parents from the bottom up."
+need = "Pushing n values one by one costs O(n log n). Heapify builds the same kind of heap in O(n), which matters for big lists."
+how = ["Leaves are already tiny heaps", "Start at the last parent", "Sink it until it is no bigger than its children", "Move to the previous parent, up to the root"]
+analogy = "tidying a company chart from the bottom: fix each small team first, then the departments above them, then the top."
+level = "Advanced"
+needs = ["heap-delete"]
+sims = ["heapify"]
+naive = "heap-push"
+goals = ["Fix parents from the last one up", "Reuse sift-down", "Explain why it is O(n)"]
+problem = "Turn [9, 5, 7, 1, 8, 2, 6, 3] into a min heap."
+natural = "Start with an empty heap and push the values one by one. Watch the swaps add up in the natural approach."
+limit = "Each push may climb log₂ n levels: O(n log n) in the worst case."
+idea = "Half the values are leaves and never move. Most of the rest are near the bottom and sink only a level or two. That adds up to less than n swaps."
+[lesson.why]
+loop = "Everything after this position is already a small heap."
+sift = "Compare the value with its children."
+cmp = "Is this child smaller than the smallest so far? If so, it becomes the smallest."
+swap = "The smaller child moves up; the value sinks a level."
+stop = "Smaller than both children: this small heap is fixed."
+[lesson.pitfall]
+loop = "Starting from the root goes the wrong way: the parts below must already be heaps."
+swap = "Swapping with the bigger child breaks the rule for the other one."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Swap down", tags = ["swap"]}, {label = "Stop here", tags = ["stop"]}, {label = "Check the other child", tags = ["cmp"]}]
+q = "What happens next?"
+why = "Look for a child smaller than the value."
+[lesson.cost]
+derive = ["About n/2 values are leaves: 0 swaps.", "About n/4 can sink 1 level, n/8 two levels, and so on.", "n/4 · 1 + n/8 · 2 + n/16 · 3 + … is less than n: O(n)."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "Which position does heapify start from?"
+opts = ["0", "The last position", "The last parent, n // 2 - 1", "The middle"]
+a = 2
+why = "Positions after it are leaves."
+[[lesson.quiz]]
+q = "Why is heapify faster than pushing one by one?"
+opts = ["It uses less memory", "Most values sit near the bottom and barely move", "It sorts first", "It is not faster"]
+a = 1
+why = "Only a few values have far to sink."
+[lesson.cheat]
+use = "Building a heap from data you already have: heapq.heapify(list)."
+spot = "'build a heap', 'heap sort', 'top k from a big list'."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Starting at the root", "Sinking with the wrong child", "Thinking it costs n log n"]
+related = ["Kth largest element in an array", "Sort an array"]
 
 [[lesson]]
 id = "top-k"

@@ -7,7 +7,7 @@ version = 1
 id = "foundations"
 n = 1
 title = "Foundations"
-blurb = "How to measure an algorithm, and what happens when a function calls itself."
+blurb = "How to measure an algorithm, how values live in memory, and what happens when a function calls itself."
 needs = []
 [[module.topic]]
 name = "Big-O notation"
@@ -25,9 +25,6 @@ lesson = "big-o"
 name = "Logarithmic growth"
 lesson = "big-o"
 [[module.topic]]
-name = "Amortized complexity"
-lesson = "dyn-array"
-[[module.topic]]
 name = "Memory and references"
 lesson = "references"
 [[module.topic]]
@@ -36,9 +33,6 @@ lesson = "factorial"
 [[module.topic]]
 name = "Call stack"
 lesson = "factorial"
-[[module.topic]]
-name = "Divide and conquer"
-lesson = "merge-sort"
 
 [[module]]
 id = "arrays"
@@ -52,6 +46,9 @@ lesson = "array-max"
 [[module.topic]]
 name = "Insertion and deletion"
 lesson = "array-edit"
+[[module.topic]]
+name = "Amortized complexity"
+lesson = "dyn-array"
 [[module.topic]]
 name = "Two pointers"
 lesson = "two-pointers"
@@ -165,6 +162,9 @@ name = "Insertion sort"
 lesson = "insertion-sort"
 [[module.topic]]
 name = "Merge sort"
+lesson = "merge-sort"
+[[module.topic]]
+name = "Divide and conquer"
 lesson = "merge-sort"
 [[module.topic]]
 name = "Quick sort"
@@ -312,14 +312,14 @@ lesson = "max-heap"
 name = "Priority queues"
 lesson = "priority-queue"
 [[module.topic]]
-name = "Heapify"
-lesson = "heapify"
-[[module.topic]]
 name = "Heap insertion"
 lesson = "heap-insert"
 [[module.topic]]
 name = "Heap deletion"
 lesson = "heap-delete"
+[[module.topic]]
+name = "Heapify"
+lesson = "heapify"
 [[module.topic]]
 name = "Top-K problems"
 lesson = "top-k"
