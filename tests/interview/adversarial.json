@@ -1,23 +1,115 @@
 {
  "_about": "A2: answers that must not earn credit. stuffing = the right terms with nothing said about them; contradiction = the right term with the opposite stated. Written before any scoring change.",
  "stuffing": [
-  ["dq-hash-table", "hash map, O(1), collision, load factor"],
-  ["dq-hash-table", "hash function, slot, collisions, chaining, probing, load factor, resizing, average O(1), worst O(n), keys, hash"],
-  ["pyq-list-tuple", "mutable, immutable, fixed record, changing collection, hashable, dict keys, set members, unpacking"],
-  ["pyq-generators", "yield, state, lazy, on demand, constant memory, endless data, iterated once, generator expressions, parentheses"],
-  ["jq-hashmap", "bucket array, hash, collisions, chained, treeified, load factor, resizing, amortised O(1), mutable keys"],
-  ["jq-equals-hashcode", "contract, equal objects, equal hash codes, buckets, hashCode, equals, broken lookups, duplicates, sets, same fields, Objects.hash, records"],
-  ["dq-binary-search", "sorted input, monotonic condition, O(log n), bounds convention, range shrink, overflow-safe mid"],
-  ["sq-caching", "cache-aside, invalidate on write, TTL, staleness, stampede protection, hit ratio, eviction, LRU"]
+  [
+   "dq-hash-table",
+   "hash map, O(1), collision, load factor"
+  ],
+  [
+   "dq-hash-table",
+   "hash function, slot, collisions, chaining, probing, load factor, resizing, average O(1), worst O(n), keys, hash"
+  ],
+  [
+   "pyq-list-tuple",
+   "mutable, immutable, fixed record, changing collection, hashable, dict keys, set members, unpacking"
+  ],
+  [
+   "pyq-generators",
+   "yield, state, lazy, on demand, constant memory, endless data, iterated once, generator expressions, parentheses"
+  ],
+  [
+   "jq-hashmap",
+   "bucket array, hash, collisions, chained, treeified, load factor, resizing, amortised O(1), mutable keys"
+  ],
+  [
+   "jq-equals-hashcode",
+   "contract, equal objects, equal hash codes, buckets, hashCode, equals, broken lookups, duplicates, sets, same fields, Objects.hash, records"
+  ],
+  [
+   "dq-binary-search",
+   "sorted input, monotonic condition, O(log n), bounds convention, range shrink, overflow-safe mid"
+  ],
+  [
+   "sq-caching",
+   "cache-aside, invalidate on write, TTL, staleness, stampede protection, hit ratio, eviction, LRU"
+  ]
  ],
  "contradiction": [
-  ["dq-binary-search", "Binary search is not O(log n), it is O(n). It does not need sorted input either; any order works."],
-  ["dq-hash-table", "A hash table is not average O(1); every lookup scans all keys, so it is O(n). Collisions never happen and load factor does not matter."],
-  ["pyq-list-tuple", "Tuples are not immutable, you can change them just like lists, and they cannot be dict keys. You cannot unpack a tuple into names."],
-  ["pyq-mutable-default", "Default values are not evaluated once; they are created fresh on every call, so the two calls do not share one list object."],
-  ["jq-pass-by-value", "Java is never pass-by-value. Objects are passed by reference, so reassigning the parameter does change the caller's variable."],
-  ["jq-string-equals", "== does not compare references for strings, it compares content, and equals does not compare content."],
-  ["dq-amortized", "Doubling capacity does not help: append is not amortised O(1), the total copy work is not under 2n."],
-  ["sq-index", "An index does not cost anything on writes and needs no extra storage, and a B-tree cannot answer range queries."]
+  [
+   "dq-binary-search",
+   "Binary search is not O(log n), it is O(n). It does not need sorted input either; any order works."
+  ],
+  [
+   "dq-hash-table",
+   "A hash table is not average O(1); every lookup scans all keys, so it is O(n). Collisions never happen and load factor does not matter."
+  ],
+  [
+   "pyq-list-tuple",
+   "Tuples are not immutable, you can change them just like lists, and they cannot be dict keys. You cannot unpack a tuple into names."
+  ],
+  [
+   "pyq-mutable-default",
+   "Default values are not evaluated once; they are created fresh on every call, so the two calls do not share one list object."
+  ],
+  [
+   "jq-pass-by-value",
+   "Java is never pass-by-value. Objects are passed by reference, so reassigning the parameter does change the caller's variable."
+  ],
+  [
+   "jq-string-equals",
+   "== does not compare references for strings, it compares content, and equals does not compare content."
+  ],
+  [
+   "dq-amortized",
+   "Doubling capacity does not help: append is not amortised O(1), the total copy work is not under 2n."
+  ],
+  [
+   "sq-index",
+   "An index does not cost anything on writes and needs no extra storage, and a B-tree cannot answer range queries."
+  ]
+ ],
+ "wrong_detail_about": "Phase 3: a point stated with one wrong detail (opposite word, other Big-O, other number, 'no X' said as X) must not earn that point; the other points still count. [qid, answer, point index that must not be earned, points that must be earned]",
+ "wrong_detail": [
+  [
+   "dq-dijkstra",
+   "Dijkstra greedily takes the closest unfinished node, relaxes its edges, and uses a max-heap to pick the next node. Negative edges break it because a node marked final could later get a shorter path; Bellman-Ford handles them.",
+   2,
+   [
+    0,
+    1
+   ]
+  ],
+  [
+   "sq-ip-port",
+   "The IP address routes packets to the machine and the port picks the program on it. Well-known ports are 80 for PostgreSQL and 22 for HTTPS.",
+   2,
+   [
+    0,
+    1
+   ]
+  ],
+  [
+   "pyq-mutable-default",
+   "Default values are evaluated on every call, so each call gets its own fresh list. The fix is the None sentinel pattern.",
+   0,
+   [
+    2
+   ]
+  ],
+  [
+   "mli-kernel-trick",
+   "A curved boundary is just a linear boundary in a bigger space, and only dot products are needed so the kernel replaces them. Gamma sets the reach of each point, and a small gamma overfits.",
+   4,
+   [
+    0,
+    3
+   ]
+  ],
+  [
+   "dq-binary-search",
+   "Binary search needs sorted input and halves the range each step, so it runs in O(n).",
+   1,
+   []
+  ]
  ]
 }

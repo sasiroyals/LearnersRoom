@@ -88,6 +88,39 @@ export function ivContradicts(raw, point){
   return terms.some(m=>{ const inPoint = ivUses(point, m); if(inPoint.some(Boolean)) return false;
     const u = ivUses(raw, m); return u.length > 0 && u.every(Boolean); });
 }
+/* A point stated with a wrong detail (Phase 3 false credit): the answer uses the point's words but swaps one for its
+   opposite ("dot products shrink", "a max-heap", "evaluated on every call"), or names a different Big-O or a
+   different number ("well-known ports 80 and 22") in the sentences about that point. Checked clause by clause, only
+   where the clause shares a key word with the point and the point itself does not use both words of the pair. */
+export const IV_OPP = [['grow', 'shrink'], ['large', 'small'], ['big', 'small'], ['huge', 'tiny'], ['increase', 'decrease'], ['early', 'late'],
+  ['early', 'last'], ['first', 'last'], ['min', 'max'], ['minimum', 'maximum'], ['once', 'every'], ['never', 'always'], ['true', 'false'],
+  ['sorted', 'unsorted'], ['mutable', 'immutable'], ['synchronous', 'asynchronous'], ['before', 'after'], ['high', 'low'], ['more', 'less'],
+  ['more', 'fewer'], ['fast', 'slow'], ['local', 'global'], ['stable', 'unstable'], ['overfit', 'underfit'], ['optimistic', 'pessimistic'],
+  ['ascending', 'descending'], ['below', 'above'], ['avoid', 'cause'], ['help', 'hurt'], ['cheap', 'expensive'], ['cost', 'free'],
+  ['block', 'allow'], ['shared', 'separate'], ['inner', 'outer'], ['availability', 'consistency'], ['never', 'briefly']];
+const IV_NOPE = new Set(['longer', 'more', 'need', 'one']);
+const ivHasW = (t, w)=> new RegExp(`\\b${w}(s|es|d|ed|ing|er|est|r|st|ly)?\\b`).test(t);
+const ivBig = t=> (String(t).toLowerCase().match(/o\(\s*[^)]{1,14}\)/g) || []).map(x=> x.replace(/\s+/g, ''));
+const ivNums = t=> (String(t).toLowerCase().replace(/o\(\s*[^)]{1,14}\)/g, ' ').match(/\b\d+(?:[.,]\d+)?%?/g) || []).map(x=> x.replace(',', ''));
+export function ivWrongDetail(raw, point){
+  const P = ' ' + String(point).toLowerCase() + ' ', keys = new Set(ivKey(point));
+  const clauses = String(raw || '').toLowerCase().replace(/[’']/g, '').split(/[.;!?]+(?=\s|$)|\n+|\bbut\b|\bwhile\b|\bwhereas\b|\bhowever\b/)
+    .filter(c=> ivTerms(c).some(w=> keys.has(w)));
+  if(!clauses.length) return false;
+  const neg = (c, w)=> new RegExp(`\\b(not|no|never|isnt|arent|doesnt|dont|cannot|cant)\\s+(\\w+\\s+){0,2}${w}`).test(c);
+  for(const [a, b] of IV_OPP) for(const [x, y] of [[a, b], [b, a]]){
+    if(!ivHasW(P, x) || ivHasW(P, y)) continue;
+    if(clauses.some(c=> ivHasW(c, y) && !neg(c, y)) && !clauses.some(c=> ivHasW(c, x))) return true;
+  }
+  /* a point that says "no X" ("no transitive dependency"): every clause about X says X without a no, never, remove... */
+  const nx = P.match(/\b(?:no|never|not|without)\s+([a-z][a-z-]{3,})(?:\s+([a-z][a-z-]{3,}))?/);
+  if(nx){ const w = IV_NOPE.has(nx[1]) && nx[2] ? nx[2] : nx[1], st = w.slice(0, Math.max(4, w.length - 2)), on = clauses.filter(c=> c.includes(st));
+    if(on.length && on.every(c=> !new RegExp(`\\b(no|not|never|without|isnt|arent|doesnt|dont|cannot|cant|nor|if|when|unless|wrong|bug\\w*|fail\\w*|remov\\w*|avoid\\w*|eliminat\\w*|prevent\\w*|stop\\w*|free of|get rid|drop\\w*|break\\w*|split\\w*)\\b`).test(c))) return true; }
+  const pb = ivBig(point), ab = clauses.flatMap(ivBig);
+  if(pb.length && ab.length && !ab.some(x=> pb.includes(x))) return true;
+  const pn = ivNums(point), an = clauses.flatMap(ivNums);
+  return pn.length > 0 && an.length > 0 && !an.some(x=> pn.includes(x));
+}
 export const IV_TRAP_SKIP = new Set(['say', 'saying', 'claim', 'claiming', 'think', 'thinking', 'answer', 'answering', 'believ', 'believe', 'assum', 'assume', 'assuming']);
 export function ivJudgeAns(q, text, asked){
   const raw = String(text || ''), T = ivToks(raw), Q = ivToks(q.q + ' ' + (q.code || '') + ' ' + (asked || ''));
@@ -112,7 +145,7 @@ export function ivJudgeAns(q, text, asked){
   });
   /* a list of terms earns nothing; a point whose terms are only ever negated is not earned */
   const list = ivStuffed(raw), contra = [];
-  cov.forEach((c, i)=>{ if(!c) return; if(list){ cov[i] = false; return; } if(ivContradicts(raw, q.points[i])){ cov[i] = false; contra.push(i); } });
+  cov.forEach((c, i)=>{ if(!c) return; if(list){ cov[i] = false; return; } if(ivContradicts(raw, q.points[i]) || ivWrongDetail(raw, q.points[i])){ cov[i] = false; contra.push(i); } });
   const hit = cov.filter(Boolean).length, good = new Set(ivKey(q.points.join(' ') + ' ' + (q.answer || '')));
   const tr = q.trap ? ivKey(q.trap).filter(w=> !IV_TRAP_SKIP.has(w) && !Q.has(w) && !good.has(w)) : [];
   const th = tr.filter(w=> T.has(w)).length;
