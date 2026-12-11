@@ -83,6 +83,7 @@ import {
   coLoopAt,
   coNote,
   coNoteAt,
+  coNowLine,
   coObj,
   coObjName,
   coObjSize,
@@ -237,7 +238,7 @@ import {
   wsSetFocus,
   wsSync,
   wsToggleNotes
-} from "./c.YYIP4XUJ.js";
+} from "./c.NGOCG2GG.js";
 import {
   loadSkulpt,
   pr
@@ -439,6 +440,7 @@ export {
   coLoopAt,
   coNote,
   coNoteAt,
+  coNowLine,
   coObj,
   coObjName,
   coObjSize,

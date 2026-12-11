@@ -123,21 +123,23 @@ function lrFitZoom(st){
   if(z >= .998) return;
   if(z >= LR_FIT_ZMIN){
     // zoom does not scale every box exactly (fixed gaps, borders), so measure again and tighten a few times
-    let zz = Math.floor(z * 100) / 100;
+    let zz = Math.floor(z * 100) / 100, was = z;
     for(let i = 0; i < 6 && zz >= LR_FIT_ZMIN; i++){
       kids.forEach(k=>{ k.style.zoom = String(zz); });
       const more = lrFitShare(cv);
       if(more >= .998) return;
+      if(more < was + .005) break;   // zoom changes nothing here (a picture sized by its width): narrow it instead
+      was = more;
       zz = Math.min(zz - .02, Math.floor(zz * more * 100) / 100);
     }
     // a picture drawn to the canvas width (an svg with a viewBox) keeps its height under zoom; narrow it instead
     kids.forEach(k=>{ k.style.zoom = ''; });
     let w = Math.floor(z * 100);
-    for(let i = 0; i < 3 && w >= LR_FIT_ZMIN * 100; i++){
+    for(let i = 0; i < 6 && w >= LR_FIT_ZMIN * 100; i++){
       kids.forEach(k=>{ k.style.maxWidth = w + '%'; });
       const more = lrFitShare(cv);
       if(more >= .998) return;
-      w = Math.floor(w * more);
+      w = Math.min(w - 3, Math.floor(w * more));
     }
     kids.forEach(k=>{ k.style.maxWidth = ''; });
   }

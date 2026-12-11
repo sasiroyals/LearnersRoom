@@ -1935,6 +1935,7 @@ function coRenderLesson() {
       </div>
       <div class="co-right">
         <div class="lr-stagecard">
+          <div class="co-nowline" id="co-nowline" aria-hidden="true"></div>
           <div class="co-stage" id="co-stage">
             <div class="sd-floor" aria-hidden="true"></div>
             <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
@@ -2071,11 +2072,19 @@ function coGo(k, animate) {
   co.pending = 0;
   co.k = k;
   coDraw(k, animate && !RM3);
+  coNowLine(k);
   coCaption(k, asks);
   coButtons(n);
   if (k === n && co.tryIdx < 0) {
     store2.set("lr.course.done." + co.id, "1");
   }
+}
+function coNowLine(k) {
+  const el = $5("#co-nowline");
+  if (!el) return;
+  const T2 = coTrace(), st = k ? T2[k - 1] : null, nx = T2[k], lines = coCode().replace(/^\n/, "").split("\n");
+  const at = st ? st.line : nx ? nx.line : 0, src = at ? (lines[at - 1] || "").trim() : "";
+  el.innerHTML = at ? `<span class="co-nl-h">${st ? "Ran" : "Next"} line ${at}</span><code>${coHl(src, coLesson().lg)}</code>` : "";
 }
 function coButtons(n) {
   if (!co.bar || !co.bar.el.isConnected) return;
@@ -3917,6 +3926,7 @@ export {
   coAskAt,
   coNote,
   coGo,
+  coNowLine,
   coButtons,
   coStepTitle,
   coCaption,

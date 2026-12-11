@@ -152,6 +152,7 @@ export function coRenderLesson(){
       </div>
       <div class="co-right">
         <div class="lr-stagecard">
+          <div class="co-nowline" id="co-nowline" aria-hidden="true"></div>
           <div class="co-stage" id="co-stage">
             <div class="sd-floor" aria-hidden="true"></div>
             <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
@@ -213,9 +214,18 @@ export function coGo(k, animate){
   if(k===co.k+1 && asks[k] && !(akey in co.answers) && co.tryIdx<0){ co.pending = k; coStop(); coSyncPlay(); coDraw(co.k, false); return coAsk(asks[k]); }
   co.pending = 0; co.k = k;
   coDraw(k, animate && !RM);
+  coNowLine(k);
   coCaption(k, asks);
   coButtons(n);
   if(k===n && co.tryIdx<0){ store.set('lr.course.done.'+co.id, '1'); }
+}
+/* LR2-VIS-003 (phone, light): the line that just ran, pinned above the picture, so the code and the memory are seen
+   together on a small screen where the full code sits further down. Hidden on wider screens by CSS. */
+export function coNowLine(k){
+  const el = $('#co-nowline'); if(!el) return;
+  const T = coTrace(), st = k ? T[k-1] : null, nx = T[k], lines = coCode().replace(/^\n/, '').split('\n');
+  const at = st ? st.line : nx ? nx.line : 0, src = at ? (lines[at-1] || '').trim() : '';
+  el.innerHTML = at ? `<span class="co-nl-h">${st ? 'Ran' : 'Next'} line ${at}</span><code>${coHl(src, coLesson().lg)}</code>` : '';
 }
 export function coButtons(n){
   if(!co.bar || !co.bar.el.isConnected) return;

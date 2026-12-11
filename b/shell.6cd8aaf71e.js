@@ -537,26 +537,28 @@ function lrFitZoom(st) {
   let z = lrFitShare(cv);
   if (z >= 0.998) return;
   if (z >= LR_FIT_ZMIN) {
-    let zz = Math.floor(z * 100) / 100;
+    let zz = Math.floor(z * 100) / 100, was = z;
     for (let i = 0; i < 6 && zz >= LR_FIT_ZMIN; i++) {
       kids.forEach((k) => {
         k.style.zoom = String(zz);
       });
       const more = lrFitShare(cv);
       if (more >= 0.998) return;
+      if (more < was + 5e-3) break;
+      was = more;
       zz = Math.min(zz - 0.02, Math.floor(zz * more * 100) / 100);
     }
     kids.forEach((k) => {
       k.style.zoom = "";
     });
     let w = Math.floor(z * 100);
-    for (let i = 0; i < 3 && w >= LR_FIT_ZMIN * 100; i++) {
+    for (let i = 0; i < 6 && w >= LR_FIT_ZMIN * 100; i++) {
       kids.forEach((k) => {
         k.style.maxWidth = w + "%";
       });
       const more = lrFitShare(cv);
       if (more >= 0.998) return;
-      w = Math.floor(w * more);
+      w = Math.min(w - 3, Math.floor(w * more));
     }
     kids.forEach((k) => {
       k.style.maxWidth = "";
