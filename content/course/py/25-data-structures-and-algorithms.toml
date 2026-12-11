@@ -310,3 +310,93 @@ memo = {}'''
 options = ["Memory for speed", "Speed for memory"]
 answer = 0
 why = ["Right. It stores answers to avoid repeating work.", "Not quite. It uses more memory to save time."]
+
+[lesson.step."1"]
+talk = "I'm an empty dict."
+who = "memo"
+say = "memo will remember each answer once it is worked out: n → fib(n)."
+
+[lesson.step."call.fib"]
+talk = "n is 6."
+who = "n"
+say = "The first call. memo is still empty, so nothing is known yet."
+
+[lesson.step."4"]
+talk = "6 isn't in me."
+who = "memo"
+say = "Check memo first. Nothing is stored for 6, so carry on and work it out."
+
+[lesson.step."6"]
+talk = "n is 6, not below 2."
+who = "n"
+say = "Not a base case, so line 8 will call fib(5) and then fib(4)."
+
+[lesson.step."call.fib.2"]
+talk = "n is 5."
+who = "n"
+say = "Going down: each call asks for n - 1 first, so the stack grows all the way to fib(1)."
+
+[lesson.step."call.fib.6"]
+talk = "n is 1."
+who = "n"
+say = "The stack is now 6 frames deep: fib(6) down to fib(1)."
+
+[lesson.step."7"]
+talk = "I return 1."
+who = "n"
+say = "**Base case**: fib(1) is 1. Base cases aren't stored; they are already instant."
+
+[lesson.step."7.2"]
+talk = "I return 0."
+who = "n"
+say = "fib(0) is 0, the other base case."
+
+[lesson.step."9"]
+talk = "I return memo[2], which is 1."
+who = "n"
+say = "The answer just stored is handed back to fib(3)."
+
+[lesson.step."8.2"]
+talk = "I now hold 3: 2."
+who = "memo"
+say = "fib(3) = fib(2) + fib(1) = 1 + 1, stored as well."
+
+[lesson.step."call.fib.9"]
+talk = "n is 2, asked for again."
+who = "n"
+say = "fib(4) needs fib(2). Without memo this would start a whole new tree of calls."
+
+[lesson.step."4.9"]
+talk = "2 is in me."
+who = "memo"
+say = "The check on line 4 finds the stored answer."
+
+[lesson.step."8.3"]
+talk = "I now hold 4: 3."
+who = "memo"
+say = "fib(4) = fib(3) + fib(2) = 2 + 1."
+
+[lesson.step."call.fib.10"]
+talk = "n is 3, already known."
+who = "n"
+say = "fib(5) needs fib(3), which memo has, so this call will be short."
+
+[lesson.step."5.2"]
+talk = "memo[3] is 2, returned straight away."
+who = "n"
+say = "Again a dictionary lookup instead of a whole subtree of calls."
+
+[lesson.step."8.4"]
+talk = "I now hold 5: 5."
+who = "memo"
+say = "fib(5) = fib(4) + fib(3) = 3 + 2."
+
+[lesson.step."8.5"]
+talk = "I now hold 6: 8."
+who = "memo"
+say = "fib(6) = fib(5) + fib(4) = 5 + 3 = 8. Every value from 2 to 6 was worked out exactly once."
+
+[lesson.step."11"]
+talk = "Printed: 8"
+who = "out"
+say = "With memo, fib(6) took 11 calls. Without it, the same answer takes 25."

@@ -51,7 +51,10 @@ function measure(o) {
         L = Math.max(L, q.left); T = Math.max(T, q.top); R = Math.min(R, q.right); B = Math.min(B, q.bottom);
       }
     }
-    const full = r.left >= L - 1 && r.right <= R + 1 && r.top >= T - 1 && r.bottom <= B + 1;
+    // a picture that scrolls inside its own box (the fitted lesson stage) only counts when nothing in it is cut off
+    const ov = getComputedStyle(el), scrolls = /(auto|scroll|hidden|clip)/.test(ov.overflowY + ov.overflowX);
+    const cut = scrolls && (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2);
+    const full = !cut && r.left >= L - 1 && r.right <= R + 1 && r.top >= T - 1 && r.bottom <= B + 1;
     const any = r.right > L && r.left < R && r.bottom > T && r.top < B;
     return { exists: true, full, any, y: Math.round(r.top + scrollY) };
   };

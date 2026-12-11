@@ -80,8 +80,47 @@ export function lrSteps(el, o){
       B.play.textContent = S.playing ? 'Pause' : end ? 'Replay' : 'Play';
       B.play.disabled = S.held || !n;
       B.play.setAttribute('aria-pressed', S.playing);
-      layout(); draw();
+      layout(); draw(); lrFitStage(el);
     }
   };
   return api;
 }
+
+/* LR2-VIS-001 / VIS-002 / VIS-004: on a laptop or desktop screen a lesson's stage (DSA, SQL, NoSQL, ML, LLM,
+   Important 150, and the Python and Java course) is exactly as tall as the window below it, so the picture, the
+   step's words and the step bar are all on screen without scrolling and Next never moves. The picture takes what is
+   left; the words sit above the step bar (CSS .lr-fit). */
+const LR_FIT_SEL = '.ds-centre .ds-stage, .co-right .lr-stagecard';
+const LR_FIT_MIN = {w:1024, h:600};
+/* true when the stage holding `el` is fitted to the window (so it must not reserve height of its own) */
+export function lrFitOn(el){ const st = el && el.closest && el.closest(LR_FIT_SEL); return !!st && innerWidth >= LR_FIT_MIN.w && innerHeight >= LR_FIT_MIN.h && document.fullscreenElement!==st; }
+export function lrFitStage(from){
+  const st = from && from.closest && from.closest(LR_FIT_SEL);
+  if(!st) return;
+  if(!lrFitOn(st)){ st.classList.remove('lr-fit'); st.style.removeProperty('--fit-h'); return; }
+  const top = st.getBoundingClientRect().top + scrollY;
+  const h = Math.max(460, Math.round(innerHeight - top - 16));
+  if(st.style.getPropertyValue('--fit-h')!==h + 'px') st.style.setProperty('--fit-h', h + 'px');
+  st.classList.add('lr-fit');
+  lrFitZoom(st);
+}
+// A picture taller or wider than the fitted canvas (a 9-row table, a deep tree) is drawn smaller rather than cut
+// or hidden behind a scrollbar: its zoom is the share that fits, never below LR_FIT_ZMIN (then the canvas scrolls).
+const LR_FIT_ZMIN = .6;
+function lrFitZoom(st){
+  const cv = st.querySelector(':scope>.ds-canvas');
+  if(!cv) return;
+  const kids = [...cv.children];
+  kids.forEach(k=>{ k.style.zoom = ''; });
+  if(!st.classList.contains('lr-fit')) return;
+  const cs = getComputedStyle(cv), py = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), px = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const zh = (cv.clientHeight - py) / Math.max(1, cv.scrollHeight - py), zw = (cv.clientWidth - px) / Math.max(1, cv.scrollWidth - px);
+  const z = Math.min(zh, zw);
+  if(z >= .995) return;
+  const zz = Math.max(LR_FIT_ZMIN, Math.floor(z * 100) / 100);
+  kids.forEach(k=>{ k.style.zoom = String(zz); });
+}
+let lrFitQueued = 0;
+const lrFitAll = ()=>{ if(lrFitQueued) return; lrFitQueued = requestAnimationFrame(()=>{ lrFitQueued = 0; document.querySelectorAll('.ds-centre .ds-stage .lr-steps, .co-right .lr-stagecard .lr-steps').forEach(lrFitStage); }); };
+addEventListener('resize', lrFitAll);
+document.addEventListener('fullscreenchange', lrFitAll);

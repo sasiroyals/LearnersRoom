@@ -152,6 +152,18 @@ options = ["f = deco(f)", "deco = f(deco)"]
 answer = 0
 why = ["Right.", "Not quite. The decorator receives the function."]
 
+[lesson.step."9"]
+talk = "First, find the decorator: announce."
+say = "Python reads `@announce` and looks up `announce`. It does not call it yet: the function it will decorate is defined on the next line."
+
+[lesson.step."10"]
+talk = "greet is built, but not stored yet."
+say = "Python builds the function `greet` from these lines. Instead of storing it under the name greet straight away, it hands it to the decorator."
+
+[lesson.step."9.2"]
+talk = "announce handed back wrapper."
+say = "`announce(greet)` has finished and handed back `wrapper`. That is what gets stored under the name greet on the next step, so calling greet will really call wrapper."
+
 [[lesson]]
 id = "py-nonlocal"
 name = "nonlocal"

@@ -1901,6 +1901,8 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .lr-stagecard .co-out{display:flex;gap:12px;align-items:baseline;border:0;border-top:1px solid var(--line);border-radius:0;padding:8px 14px}
 .lr-stagecard .co-out pre{margin:0;flex:1;min-width:0}
 .lr-stagecard .co-svg{max-height:calc(100vh - 340px);min-height:220px}
+/* LR2-VIS-002: the step's words sit under the picture, inside the stage card, beside the code */
+.lr-stagecard .co-cap{border:0;border-top:1px solid var(--line);border-radius:0;min-height:0}
 .lr-strip .co-topic{position:relative;flex:none;border:0;border-radius:0;background:transparent;padding:12px 10px;font-size:13.5px;color:var(--muted);white-space:nowrap}
 .lr-strip button.co-topic:hover{background:transparent;color:var(--ink)}
 .lr-strip .co-topic.done{background:transparent;color:var(--ink-2)}
@@ -3423,7 +3425,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-nmods li.here>.ds-nm{color:var(--ref)}
 .ds-nav .ds-topics{display:block;padding:0 8px 6px 20px;margin:0}
 .ds-nav .ds-t>button,.ds-nav .ds-t.later{padding:6px 8px;font-size:13px}.ds-nav .ds-tl{display:none}
-.ds-lv{margin:0 0 6px;font-size:13px;color:var(--muted)}
+.ds-lv{margin:0 0 6px;font-size:13px;color:var(--muted)}.ds-lv .ds-after{color:var(--ref);text-decoration:none}.ds-lv .ds-after:hover{text-decoration:underline}
 .ds-lh h1{font:500 clamp(26px,3vw,36px)/1.1 var(--f-serif);letter-spacing:-.02em;margin:0 0 14px}
 .ds-chn{font:500 11px var(--f-mono);color:var(--muted);margin-right:6px}
 .ds-chnav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
@@ -3498,6 +3500,30 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-mini-c{margin:8px 2px 0;font-size:13px;color:var(--muted)}.ds-mini-c b{font:600 14px var(--f-mono);color:var(--ink);margin-left:4px}
 .ds-stage:fullscreen{display:flex;flex-direction:column;border-radius:0;overflow:auto}
 .ds-stage:fullscreen .ds-canvas{flex:1}
+/* LR2-VIS-001 / VIS-004: on laptops and desktops the stage is as tall as the window below it (lrFitStage sets
+   --fit-h): the step bar stays at the bottom and the step's words sit just above it (as tall as they need, up to
+   about two fifths of the stage); the picture takes the rest. Everything is on screen together and Next never moves. */
+@media (min-width:1024px) and (min-height:600px){
+  .ds-stage.lr-fit{display:flex;flex-direction:column;height:var(--fit-h)}
+  .ds-stage.lr-fit>*{flex:none}
+  .ds-stage.lr-fit>.ds-canvas{flex:1 1 0;min-height:0;overflow:auto;padding:16px 20px 12px;scrollbar-width:thin;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;container:lr-cv / size}
+  /* the picture fits the box: drawings shrink with it, and drawn data (cells, nodes, bars) take a smaller size when
+     the box is short, through the --cwmax every DSA drawing is sized from */
+  .ds-stage.lr-fit>.ds-canvas>*{flex:0 1 auto;min-height:0;max-width:100%}
+  .ds-stage.lr-fit>.ds-canvas>:is(div,section,figure,ul,ol,table){width:100%}
+  .ds-stage.lr-fit>.ds-canvas>svg,.ds-stage.lr-fit>.ds-canvas .al-svg{max-height:100%}
+  .ds-stage.lr-fit>.ds-say{flex:0 1 auto;min-height:96px;max-height:42%;overflow:auto;scrollbar-width:thin}
+  @container lr-cv (max-height:540px){.ds-canvas>*{--cwmax:50px}}
+  @container lr-cv (max-height:470px){.ds-canvas>*{--cwmax:42px}}
+  @container lr-cv (max-height:400px){.ds-canvas>*{--cwmax:36px}}
+  @container lr-cv (max-height:340px){.ds-canvas>*{--cwmax:32px}}
+  .lr-stagecard.lr-fit{display:flex;flex-direction:column;height:var(--fit-h)}
+  .lr-stagecard.lr-fit>*{flex:none}
+  .lr-stagecard.lr-fit>.co-stage{flex:1 1 0;min-height:0}
+  .lr-stagecard.lr-fit .co-svg{height:100%;max-height:none;min-height:0}
+  .lr-stagecard.lr-fit>.co-cap{flex:0 1 auto;min-height:120px;max-height:46%;overflow:auto;scrollbar-width:thin}
+}
 .ds-simsw{margin-bottom:14px}
 .ds-labhost{min-width:0}
 
@@ -3514,6 +3540,9 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-analogy{margin:0 0 16px;font-size:15px;line-height:1.6;color:var(--ink-2)}.ds-analogy span{color:var(--ink);font-weight:500}
 .ds-now{border:1px solid var(--line);border-left:3px solid var(--ref);border-radius:12px;background:var(--surface);padding:12px 16px;margin:0 0 16px;display:grid;gap:8px}
 .ds-now[hidden]{display:none}
+/* LR2-VIS-005: the step's words are said once, under the picture; the guide's card keeps only the why and the common mistake */
+.ds-guide .ds-now-w{display:none}
+.ds-guide .ds-now:not(:has(.ds-now-y)){display:none}
 .ds-now p{margin:0}
 .ds-now-h{display:flex;justify-content:space-between;font-size:12.5px;font-weight:500;color:var(--muted)}
 .ds-now-w{font-size:15.5px;line-height:1.55;color:var(--ink)}

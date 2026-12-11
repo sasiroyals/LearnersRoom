@@ -120,7 +120,7 @@ ask = [
   {line = 11, q = "What will evenSquares be?", options = ["[4, 16, 36]", "[2, 4, 6]"], answer = 0, why = "Each even number was squared."},
 ]
 
-[lesson.step.6]
+[lesson.step."9"]
 talk = "I point at a new list [4, 16, 36]."
 who = "evenSquares"
 say = "filter, then map, then collect: a **stream** pipeline."
@@ -132,6 +132,18 @@ nums.stream().filter(n -> n > 2).toList();'''
 options = ["Yes", "No"]
 answer = 1
 why = ["Not quite. Streams build new results.", "Right."]
+
+[lesson.step."6"]
+talk = "Start a pipeline over nums."
+say = "`nums.stream()` starts a pipeline over the six numbers. The lines below describe what to do with each one."
+
+[lesson.step."7"]
+talk = "Keep only the even numbers."
+say = "`filter` keeps the items for which `n % 2 == 0` is true. Nothing has run yet: a stream only describes its steps until a final operation asks for the result."
+
+[lesson.step."8"]
+talk = "Then square each one."
+say = "`map` adds a second step: each number that passed the filter becomes `n * n`. Still nothing has run; `toList()` on the next line runs the whole pipeline."
 
 [[lesson]]
 id = "java-method-ref"

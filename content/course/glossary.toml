@@ -60,7 +60,7 @@ means = "The area of memory where objects live. They stay there while something 
 
 [[word]]
 term = "stack"
-means = "The pile of frames for the method calls that are running. A new call goes on top; when it returns, it comes off."
+means = "The pile of frames for the function (or method) calls that are running. A new call goes on top; when it returns, it comes off."
 
 [[word]]
 term = "reference"

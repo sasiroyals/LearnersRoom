@@ -11,7 +11,7 @@ import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { lrAreaBack, lrTrack } from './07a-catalog.js';
 import { routeSync } from './16-router.js';
-import { DS_ICON, dsMorph, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { DS_ICON, dsAfter, dsMorph, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
 import { dbHero, dbThumb } from './39-db-look.js';
 import { DB_CHAPTER, nqPlayer, nqTry } from './39-db-player.js';
 import { LM, LMM, LM_CTX, LM_V, lmBpe, lmBpeEncode, lmDraw, lmFilter, lmForward, lmMap, lmNext, lmPrompt, lmRng, lmWords } from './60-llm-0-engine.js';
@@ -108,9 +108,9 @@ export function lmRenderLesson(){
       <div class="lr-pn"><button type="button" class="lr-pn-b" id="lm-pl" ${k > 0 ? '' : 'disabled'}>${DS_ICON.prev}<span>Previous lesson</span></button><button type="button" class="lr-pn-b" id="lm-nl" ${k < LM_ORDER.length - 1 ? '' : 'disabled'}><span>Next lesson</span>${DS_ICON.next}</button></div></div>
     <div class="ds-desk">
       <div class="ds-guide" id="lm-guide" aria-label="Understand the concept">
-        <header class="ds-lh"><p class="ds-lv">${esc(L.level)} · ${esc(t.title)}</p><h1>${esc(L.title)}</h1></header>
+        <header class="ds-lh"><p class="ds-lv">${esc(L.level)} · ${esc(t.title)}${dsAfter(L)}</p><h1>${esc(L.title)}</h1></header>
         <div class="ds-basics"><section><h2>In one sentence</h2><p>${esc(L.what)}</p></section><section><h2>In everyday terms</h2><p>${esc(L.analogy)}</p></section></div>
-        <section class="ds-now" id="lm-now" aria-label="Right now" aria-live="polite"></section>
+        <section class="ds-now" id="lm-now" aria-label="Why this step" aria-live="polite"></section>
         <div class="ds-gpart"><div class="ds-gtabs" role="tablist" aria-label="Lesson guide"></div><div class="ds-chbody" id="lm-chbody" role="tabpanel"></div><div class="ds-chnav" id="lm-chnav"></div></div>
       </div>
       <main class="ds-centre" id="lm-main" aria-label="Live simulation"><div class="ds-ctop"><button type="button" class="ds-tb ds-unfocus" id="lm-unfocus" ${lmS.focus ? '' : 'hidden'}>${DS_ICON.side}<span>Show the guide</span></button></div><div id="lm-player"></div></main>
@@ -127,7 +127,7 @@ export function lmFocus(on){ lmS.focus = on; const les = $('#llms .nq-lesson'); 
 export function lmCentre(L){
   if(lmS.player) lmS.player.kill();
   lmS.player = nqPlayer($('#lm-player'), L.sim, {sims:LM_SIMS, engines:LM_ENGINES, focused:lmS.focus, onFocus:()=> lmFocus(!lmS.focus),
-    onStep:(P, st)=>{ const el = $('#lm-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
+    onStep:(P, st)=>{ const el = $('#lm-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Why this step</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
     onEnd:()=>{ if(!lmP(L.id).watched) lmSave(L.id, p=>{ p.watched = 1; }); }});
   if(!dsReduce()) lmS.player.start();
 }

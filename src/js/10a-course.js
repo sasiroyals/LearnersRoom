@@ -149,7 +149,6 @@ export function coRenderLesson(){
           <div class="co-code" id="co-code"></div>
           ${l.try && l.try.length ? `<div class="co-tries" role="tablist" aria-label="Versions of the program"><span class="co-tries-h">Change the program</span><button type="button" role="tab" data-try="-1">Original</button>${l.try.map((t,j)=>`<button type="button" role="tab" data-try="${j}">${esc(t.label)}</button>`).join('')}</div>` : ''}
         </div>
-        <div class="co-cap" id="co-cap" aria-live="polite"></div>
       </div>
       <div class="co-right">
         <div class="lr-stagecard">
@@ -159,6 +158,7 @@ export function coRenderLesson(){
             <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
           </div>
           <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre><span class="co-rec" title="Made by running this program once with the real ${lg==='java'?'JDK':'Python'} when the site was built; you watch that run step by step">Recorded from a real run</span></div>
+          <div class="co-cap" id="co-cap" aria-live="polite"></div>
           <div class="co-ctl" id="co-ctl"></div>
         </div>
       </div>
@@ -275,17 +275,69 @@ export function coAuto(k){
   const T = coTrace(), st = T[k-1], pv = k>1 ? T[k-2] : {frames:[], heap:{}, out:''};
   const top = st.frames[st.frames.length-1];
   if(st.ev==='call') return {label: top.name, talk: `A new frame for ${top.name}${top.vars.length ? ', with ' + top.vars.map(([n,v])=>n+' = '+coText(v, st)).join(', ') : ''}.`, say: `The call jumps into <code>${esc(top.name)}</code>. It gets a fresh frame for its own variables, on top of the caller's.`};
-  if(st.ev==='return') return {label: top.name, talk: top.ret ? `Done. I hand back ${coText(top.ret, st)}.` : 'Done. Back to the caller.', say: `The method is finished. Its frame is removed and the program continues where the call was made.`};
+  if(st.ev==='return') return {label: top.name, talk: top.ret ? `Done. I hand back ${coText(top.ret, st)}.` : 'Done. Back to the caller.', say: `The ${coKind(top)} is finished. Its frame is removed and the program continues where the call was made.`};
+  if(st.ev==='error') return {label:'Error', talk:`${st.error}. Nobody caught it.`, say:`Nothing caught <b>${esc(String(st.error).split(':')[0])}</b>, so it left every waiting frame and the program stopped on this line. The lines after it never run.`};
   const ch = coChanges(pv, st);
   if(st.raised) return {label:'Exception', talk:`${st.raised}. Leaving ${esc(top.name)}.`, say:`<b>${esc(st.raised.split(':')[0])}</b> was raised and nothing in <code>${esc(top.name)}</code> catches it, so this frame is abandoned and the error travels back to the caller.`};
   if(st.caught) return {label:'Exception', talk:`Caught: ${st.caught}.`, say:`This line raised <b>${esc(st.caught.split(':')[0])}</b>. Instead of crashing, ${coLesson().lg==='java' ? 'Java jumped to the <code>catch</code>' : 'Python jumped to the <code>except</code>'} block that matches it, on line ${st.next}.`};
   const q = coQuestion(st);
   if(q) return q(ch);
+  const flow = !ch.length && st.out.length===(pv.out||'').length ? coQuiet(st, pv, T, k) : null;
+  if(flow) return flow;
   if(st.out.length > (pv.out||'').length && !ch.length){ const printed = st.out.slice((pv.out||'').length).replace(/\n$/,''); return {label:'Output', talk:`Printed: ${printed}`, say:'The line printed its result in the output box.'}; }
   if(ch.length){ const c = ch[0]; return {label: c.label, talk: c.talk, say: c.say + coPointsAt(st, c.who)}; }
   if(st.ev==='end') return {label: top ? top.name : 'Program', talk: 'That was the last line. The program is finished.', say: 'Nothing is left to run. Look over the stage: it shows everything the program made.'};
   return {label: top ? top.name : 'Program', talk: 'Nothing in memory changed on this line.', say: 'This line ran, but it did not make or change any variable or object.'};
 }
+/* "function" in Python (a "method" when it belongs to a class), "method" or "constructor" in Java (LR2-EDU-002) */
+export function coKind(fr){
+  const java = coLesson().lg==='java', n = fr && fr.name || '';
+  if(java) return /^new /.test(n) ? 'constructor' : 'method';
+  return fr && (fr.vars || []).some(([v])=> v==='self') ? 'method' : 'function';
+}
+/* LR2-EDU-002: lines that change nothing in memory still do something: say what (control flow, a finished call, an
+   import, a file write). Returns null when none of these fits; the plain "nothing changed" sentence is the last resort. */
+export function coQuiet(st, pv, T, k){
+  const {lg} = coLesson(), java = lg==='java', P = java ? 'Java' : 'Python';
+  const src = coCode().split('\n'), raw = src[st.line-1] || '', s = raw.trim();
+  const ind = t => (t||'').length - (t||'').trimStart().length;
+  const nx = st.next ? (src[st.next-1] || '') : '', inside = st.next > st.line && ind(nx) > ind(raw);
+  const c = t => `<code>${esc(t)}</code>`;
+  /* the most recent error in this run, for except / catch lines */
+  const lastErr = ()=>{ for(let i = k - 1; i >= 0; i--){ const e = T[i].caught || T[i].raised; if(e) return String(e).split(':')[0]; } return ''; };
+  /* back on the line that made a call, which has now finished */
+  if(pv.ev==='return' && pv.next===st.line){
+    const fr = pv.frames[pv.frames.length-1], nm = fr.name.replace(/^new /, ''), kind = coKind(fr);
+    if(nx.trim().startsWith('.')) return {label: nm, talk:`${nm} handed something back; the chain carries on with it.`, say:`The ${kind} ${c(nm)} has finished and handed back its result. Nothing stores it yet: the next call in the chain, on line ${st.next}, works on it straight away.`};
+    const kept = fr.ret && !(fr.ret.p==='None' || fr.ret.p==='null') ? `It handed back ${esc(coText(fr.ret, pv))}, and this line does not keep it, so that value is dropped.` : java ? (kind==='constructor' ? '' : `It is a ${c('void')} method, so there is no value to keep.`) : `It handed back ${c('None')}, which nothing keeps.`;
+    return {label: nm, talk:`Back from ${nm}.`, say:`The call to ${c(nm)} is complete and its frame is gone, so the program is back on line ${st.line}. ${kept} Whatever the ${kind} changed inside objects stays changed; the stage already shows it.`.replace(/\s+/g, ' ').trim()};
+  }
+  if(/^try\s*(:|\{)/.test(s)) return {label:'try', talk:'Trying the lines below.', say:`${P} starts the ${c('try')} block. If any line inside it raises an error, ${P} leaves the block at once and looks for a matching ${c(java ? 'catch' : 'except')}; if nothing goes wrong, those blocks are skipped.`};
+  let m;
+  if((m = s.match(/^except\s+\(?([\w., ]+?)\)?(\s+as\s+\w+)?\s*:$/)) || (m = s.match(/^(?:\}\s*)?catch\s*\(\s*([\w.| ]+?)\s+\w+\s*\)/))){
+    const want = m[1].trim(), err = lastErr();
+    return inside ? {label:'Exception', talk:`It is ${want}: handled here.`, say:`The error ${err ? 'is <b>' + esc(err) + '</b>, which' : ''} matches ${c(want)}, so this block runs and the program carries on instead of crashing.`.replace(/error\s+matches/, 'error matches')}
+      : {label:'Exception', talk:`Not ${want}. Try the next one.`, say:`The error ${err ? 'is <b>' + esc(err) + '</b>, not' : 'is not'} ${c(want)}, so ${P} skips this block and checks the next ${c(java ? 'catch' : 'except')}.`};
+  }
+  if((m = s.match(/^match\s+(.+?)\s*:$/))){ const v = coVarText(st, m[1]);
+    return {label:'match', talk:`What is ${m[1]}?${v ? ' ' + v + '.' : ''}`, say:`${c('match')} takes ${c(m[1])}${v ? ' (' + esc(v) + ')' : ''} and compares it with each ${c('case')} below, top to bottom, until one fits.`}; }
+  if((m = s.match(/^case\s+(.+?)\s*:$/))) return inside ? {label:'case', talk:`It fits ${m[1]}.`, say:`The value fits ${c(m[1])}, so this case's block runs; the cases below it are skipped.`}
+      : {label:'case', talk:`Not ${m[1]}.`, say:`The value does not fit ${c(m[1])}, so ${P} moves on to the next ${c('case')}.`};
+  if((m = s.match(/^from\s+([\w.]+)\s+import\s+(.+)$/))) return {label:'import', talk:`Now I can use ${m[2]}.`, say:`${P} loads the ${c(m[1])} module and makes ${m[2].split(/\s*,\s*/).map(c).join(', ')} usable by name in this program. Modules are not drawn on the stage, so the picture stays the same.`};
+  if((m = s.match(/^import\s+([\w.]+)/))) return {label:'import', talk:`Now I can use ${m[1]}.`, say:`${P} loads the ${c(m[1])} module, so this program can use what is inside it as ${c(m[1] + '.name')}. Modules are not drawn on the stage, so the picture stays the same.`};
+  if(/^continue\s*;?$/.test(s)) return {label:'continue', talk:'Skip the rest of this round.', say:`${c('continue')} skips the rest of the loop body. The loop goes straight back to line ${st.next} for its next round.`};
+  if(/^break\s*;?$/.test(s)) return {label:'break', talk:'Leave the loop now.', say:`${c('break')} ends the loop at once, even though it could have gone round again. The program carries on at line ${st.next}.`};
+  if(/^pass$/.test(s)) return {label:'pass', talk:'Nothing to do here.', say:`${c('pass')} does nothing: it only holds the place where a block must be.`};
+  if((m = s.match(/^(\w+)\.write\(/))) return {label:'File', talk:'Written to the file.', say:`${c(m[1] + '.write()')} adds the text to the file. The file lives on the disk, not in the program's memory, so the stage does not change.`};
+  /* the middle of a value written over several lines: it is stored once the last line of it is read */
+  const before = (src[st.line-2] || '').trim();
+  if(/^[\[\{('"\d]/.test(s) || /[,(\[{]$/.test(before)) return {label:'Reading', talk:'Still reading the value.', say:`This line is part of a value that starts higher up and spans several lines. ${P} stores it once the whole value has been read.`};
+  /* an assignment that wrote back what was already there */
+  if(/^[\w\[\]., ]+\s=[^=]/.test(s) && !/[{(]\s*$/.test(s) && !/\bswitch\b|\bnew\b/.test(s)) return {label:'Same value', talk:'Same values as before.', say:'This assignment ran, but it put back the values that were already there (here both sides name the same thing), so nothing on the stage changes.'};
+  return null;
+}
+export function coVarText(st, name){ const fr = st.frames[st.frames.length-1]; const v = fr && fr.vars.find(([n])=> n===name); return v ? coText(v[1], st) : ''; }
+
 /* Lines that ask a question (if, elif, while, for): say which way the program went, from where it went next. */
 export function coQuestion(st){
   if(st.ev!=='line' || !st.next) return null;

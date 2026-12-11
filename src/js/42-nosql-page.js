@@ -17,7 +17,7 @@ import { PAGES, mode, setMode } from './00d-modes.js';
 import { sqInline } from './00e-ui.js';
 import { lrAreaBack, lrTrack } from './07a-catalog.js';
 import { routeSync } from './16-router.js';
-import { DS_ICON, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { DS_ICON, dsAfter, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
 import { dbBump, dbMorph } from './39-db-fx.js';
 import { dbHero, dbMachine, dbThumb } from './39-db-look.js';
 import { DB_CHAPTER, nqPackets, nqPlayer, nqTry } from './39-db-player.js';
@@ -114,9 +114,9 @@ export function nqRenderLesson(){
       <div class="lr-pn"><button type="button" class="lr-pn-b" id="nq-pl" ${k > 0 ? '' : 'disabled'}>${DS_ICON.prev}<span>Previous lesson</span></button><button type="button" class="lr-pn-b" id="nq-nl" ${k < NQ_ORDER.length - 1 ? '' : 'disabled'}><span>Next lesson</span>${DS_ICON.next}</button></div></div>
     <div class="ds-desk">
       <div class="ds-guide" id="nq-guide" aria-label="Understand the concept">
-        <header class="ds-lh"><p class="ds-lv">${esc(L.level)} · ${esc(t.title)}</p><h1>${esc(L.title)}</h1></header>
+        <header class="ds-lh"><p class="ds-lv">${esc(L.level)} · ${esc(t.title)}${dsAfter(L)}</p><h1>${esc(L.title)}</h1></header>
         <div class="ds-basics"><section><h2>In one sentence</h2><p>${esc(L.what)}</p></section><section><h2>In everyday terms</h2><p>${esc(L.analogy)}</p></section></div>
-        <section class="ds-now" id="nq-now" aria-label="Right now" aria-live="polite"></section>
+        <section class="ds-now" id="nq-now" aria-label="Why this step" aria-live="polite"></section>
         <div class="ds-gpart"><div class="ds-gtabs" role="tablist" aria-label="Lesson guide"></div><div class="ds-chbody" id="nq-chbody" role="tabpanel"></div><div class="ds-chnav" id="nq-chnav"></div></div>
       </div>
       <main class="ds-centre" id="nq-main" aria-label="Live simulation"><div class="ds-ctop"><button type="button" class="ds-tb ds-unfocus" id="nq-unfocus" ${nq.focus ? '' : 'hidden'}>${DS_ICON.side}<span>Show the guide</span></button></div><div id="nq-player"></div></main>
@@ -134,7 +134,7 @@ export function nqCentre(L){
   if(nq.player) nq.player.kill();
   const host = $('#nq-player');
   nq.player = nqPlayer(host, L.sim, {sims:NQ_SIMS, engines:NQ_ENGINES, focused:nq.focus, onFocus:()=> nqFocus(!nq.focus),
-    onStep:(P, st)=>{ const el = $('#nq-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
+    onStep:(P, st)=>{ const el = $('#nq-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Why this step</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
     onEnd:()=>{ if(!nqP(L.id).watched) nqSave(L.id, p=>{ p.watched = 1; }); }});
   if(!dsReduce()) nq.player.start();
 }

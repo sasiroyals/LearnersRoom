@@ -52,6 +52,25 @@ options = ["ZeroDivisionError", "IndexError", "KeyError"]
 answer = 1
 why = ["Not quite. Nothing is divided.", "Right. There is no slot 5.", "Not quite. KeyError is for dictionaries."]
 
+[lesson.step."2"]
+talk = "b is 2, so 10 / 2 works."
+who = "b"
+say = "divide returns 5.0 to average, which returns it to line 7."
+
+[lesson.step."2.2"]
+talk = "b is 0: division by zero!"
+who = "b"
+say = "`a / b` raises ZeroDivisionError. divide has no try, so the error leaves divide right away."
+
+[lesson.step."5.2"]
+talk = "count is 0; my call failed."
+who = "count"
+say = "The error arrives in average, on line 5. average has no try either, so the error keeps travelling out."
+
+[lesson.step."8"]
+talk = "No one caught it."
+say = "The error reached the main program uncaught, so Python stops and prints the traceback. Line 9 never runs."
+
 [[lesson]]
 id = "py-try"
 name = "try and except"
@@ -98,6 +117,36 @@ except ZeroDivisionError:
 options = ["a", "b", "a and b"]
 answer = 1
 why = ["Not quite. Line 2 fails, so line 3 is skipped.", "Right. The rest of the try block is skipped.", "Not quite. print('a') never runs."]
+
+[lesson.step."1"]
+talk = "I hold three texts: '12', 'abc', '7'."
+who = "texts"
+say = "Two of these are numbers and one isn't. `int()` will fail on the bad one."
+
+[lesson.step."5"]
+talk = "n is 12."
+who = "n"
+say = "`int('12')` worked, so the try block carries on to the next line."
+
+[lesson.step."6"]
+talk = "total is 12."
+who = "total"
+say = "No error, so the except block is skipped entirely."
+
+[lesson.step."5.2"]
+talk = "t is 'abc'. int() can't read me."
+who = "t"
+say = "`int('abc')` raises ValueError. Python leaves the try block at once: line 6 is skipped, and total stays 12."
+
+[lesson.step."7"]
+talk = "That was a ValueError: it matches."
+who = "t"
+say = "The except clause names ValueError, the kind just raised, so its block runs instead of the program crashing."
+
+[lesson.step."6.2"]
+talk = "total is 19."
+who = "total"
+say = "After the except, the loop carried on with '7'. The error cost one item, not the whole program."
 
 [[lesson]]
 id = "py-multi-except"
@@ -147,6 +196,37 @@ except KeyError:
 options = ["key is printed", "The ValueError is not caught and the program stops"]
 answer = 1
 why = ["Not quite. int('x') raises ValueError, not KeyError.", "Right. Only matching excepts catch an error."]
+
+[lesson.step."call.safe_get"]
+talk = "i is 0."
+who = "i"
+say = "First call: items[0] is 5, so 100 // 5 should work."
+
+[lesson.step."3"]
+talk = "100 // 5 = 20, returned."
+say = "Nothing went wrong, so neither except block runs."
+
+[lesson.step."3.2"]
+talk = "My slot 1 holds 0."
+who = "items"
+say = "`100 // 0` raises ZeroDivisionError. Python leaves the try and checks the except blocks from the top."
+
+[lesson.step."4"]
+talk = "IndexError? No."
+say = "The first except is for IndexError. That isn't what was raised, so Python moves on to the next one."
+
+[lesson.step."6"]
+talk = "ZeroDivisionError? Yes."
+say = "The second except matches the error, so its block runs."
+
+[lesson.step."3.3"]
+talk = "i is 9, but I only have 2 slots."
+who = "items"
+say = "`items[9]` raises IndexError before any division happens."
+
+[lesson.step."4.2"]
+talk = "IndexError? Yes."
+say = "This time the first except matches, so its block runs and the second one is never checked."
 
 [[lesson]]
 id = "py-else-finally"
@@ -201,6 +281,31 @@ options = ["1", "2", "3"]
 answer = 1
 why = ["Not quite. else and finally both run.", "Right. b and c.", "Not quite. except does not run: there was no error."]
 
+[lesson.step."call.check"]
+talk = "text is '4'."
+who = "text"
+say = "A text that is a number: the try block should succeed."
+
+[lesson.step."3"]
+talk = "n is 4."
+who = "n"
+say = "`int('4')` worked. No exception, so the except block is skipped and else runs."
+
+[lesson.step."7"]
+talk = "Printed: 4 doubled is 8"
+who = "out"
+say = "`else:` runs only when the try block raised nothing."
+
+[lesson.step."3.2"]
+talk = "text is 'hi': int() fails."
+who = "text"
+say = "ValueError is raised, so Python jumps to the matching except. The else block won't run this time."
+
+[lesson.step."9.2"]
+talk = "Printed: checked hi"
+who = "out"
+say = "`finally:` ran again, after the error was handled. It runs on every path."
+
 [[lesson]]
 id = "py-raise"
 name = "raise"
@@ -250,6 +355,25 @@ options = ["caught", "Nothing, the program crashes"]
 answer = 0
 why = ["Right. The exception travelled out of f and was caught.", "Not quite. The except matches KeyError."]
 
+[lesson.step."2"]
+talk = "age is 30, not below 0."
+who = "age"
+say = "A fine value, so the raise on line 3 is skipped."
+
+[lesson.step."3"]
+talk = "age is -2: I raise ValueError."
+who = "age"
+say = "`raise` stops set_age right here. Line 4 never runs and nothing is returned."
+
+[lesson.step."8"]
+talk = "No value for b."
+say = "The error comes back to line 8 inside the try, so b is never assigned. Python looks for a matching except."
+
+[lesson.step."9"]
+talk = "I am the error, with its message."
+who = "e"
+say = "`as e` names the caught exception, so its message can be printed."
+
 [[lesson]]
 id = "py-custom-exc"
 name = "Custom exceptions"
@@ -295,3 +419,17 @@ code = '''
 options = ["class Oops(Exception): pass", "def Oops(): raise"]
 answer = 0
 why = ["Right. A class that inherits from Exception.", "Not quite. An exception is a class, not a function."]
+
+[lesson.step."5"]
+talk = "amount is 80, more than 50."
+who = "amount"
+say = "Not enough money, so line 6 raises our own error type."
+
+[lesson.step."6"]
+talk = "I raise NotEnoughMoney."
+say = "Raised like any built-in error, with a message saying how much is missing. withdraw stops here."
+
+[lesson.step."11"]
+talk = "I'm the NotEnoughMoney error."
+who = "e"
+say = "The except names our class, so it matches. A clear name says exactly what went wrong."

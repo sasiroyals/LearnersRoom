@@ -134,6 +134,14 @@ options = ["3", "1"]
 answer = 0
 why = ["Right.", "Not quite. values() lists all of them."]
 
+[lesson.step."4"]
+talk = "Which case is MEDIUM?"
+say = "The **switch** looks at `s`, which is MEDIUM, and goes to the case with that name. Inside a switch on an enum you write just `MEDIUM`, not `Size.MEDIUM`."
+
+[lesson.step."6"]
+talk = "MEDIUM fits: the price is 3."
+say = "`case MEDIUM -> 3` matches, so 3 becomes the value of the whole switch. SMALL and LARGE are skipped."
+
 [[lesson]]
 id = "java-builder"
 name = "The builder pattern"

@@ -195,7 +195,7 @@ ask = [
   {line = 12, q = "What is a == b?", options = ["True", "False"], answer = 0, why = "The generated __eq__ compares fields, and they match."},
 ]
 
-[lesson.step.3]
+[lesson.step."4.2"]
 talk = "I am Item. Python wrote my __init__ for me."
 who = "Item"
 say = "`@dataclass` read the field list and added the special methods."
@@ -216,3 +216,15 @@ print(P(1, 2))'''
 options = ["P(x=1, y=2)", "<P object at 0x...>"]
 answer = 0
 why = ["Right. Dataclasses get a readable repr.", "Not quite. That is a plain class without __repr__."]
+
+[lesson.step."3"]
+talk = "@dataclass waits for the class below."
+say = "A decorator line runs first, to look up `dataclass`. The class it will change is read next."
+
+[lesson.step."4"]
+talk = "Reading the class body: name, price, qty."
+say = "Python reads the class body first: three fields with their types, and `qty` has a default of 1. Nothing is stored under the name Item yet."
+
+[lesson.step."3.2"]
+talk = "Now @dataclass gets the finished class."
+say = "With the body read, Python hands the class to `dataclass`, which writes `__init__`, `__repr__` and `__eq__` from the field list."

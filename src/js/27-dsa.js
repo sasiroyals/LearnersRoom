@@ -368,7 +368,7 @@ export function dsRenderLesson(){
           <section><h2>A real-world example</h2><p>${esc(L.analogy[0].toUpperCase() + L.analogy.slice(1))}</p></section>
           <section><h2>How it works</h2><ol class="ds-how">${L.how.map(h=> `<li>${esc(h)}</li>`).join('')}</ol></section>
         </div>
-        <section class="ds-now" id="ds-now" aria-label="Right now" aria-live="polite"></section>
+        <section class="ds-now" id="ds-now" aria-label="Why this step" aria-live="polite"></section>
         <div class="ds-gpart">
           <div class="ds-gtabs" role="tablist" aria-label="Lesson guide"></div>
           <div class="ds-chbody" id="ds-chbody" role="tabpanel"></div>
@@ -410,7 +410,7 @@ export function dsNow(P, st){
   const el = $('#ds-now'); if(!el || !P || !P.L) return;
   /* the step in plain words: what the picture shows now, and why it matters. The code stays in the code panel. */
   const L = P.L, S = P.run.steps, why = dsWhyFor(L, S, P.i);
-  el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${S.length}</span></p>
+  el.innerHTML = `<p class="ds-now-h"><span>Why this step</span><span class="tnum">${P.i + 1} of ${S.length}</span></p>
     <p class="ds-now-w">${st.note}</p>${why ? `<p class="ds-now-y">${esc(why)}</p>` : ''}`;
 }
 /* the left column: one part of the guide at a time, so the simulation never moves */

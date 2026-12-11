@@ -171,6 +171,16 @@ options = ["5", "10", "An error"]
 answer = 1
 why = ["Not quite. __init__ stores n * 2.", "Right. self.n = 5 * 2.", "Not quite. This is fine Python."]
 
+[lesson.step."call.__init__.2"]
+talk = "I'm a brand-new, empty Point."
+who = "self"
+say = "A second object. This time self is the new Point for q, not p: the same code fills a different object."
+
+[lesson.step."3.2"]
+talk = "My x is 7."
+who = "self"
+say = "`self.x = x` stores 7 on the second object. p's x is still 2."
+
 [[lesson]]
 id = "py-methods"
 name = "Methods"
@@ -219,6 +229,31 @@ print(C().hi())'''
 options = ["hi", "An error: hi needs an argument"]
 answer = 0
 why = ["Right. self is passed automatically.", "Not quite. Python passes the object as self for you."]
+
+[lesson.step."call.__init__"]
+talk = "I'm a new, empty Counter."
+who = "self"
+say = "`Counter()` builds an object and runs `__init__` on it straight away."
+
+[lesson.step."3"]
+talk = "My count starts at 0."
+who = "self"
+say = "`__init__` gives the new object its starting data."
+
+[lesson.step."6"]
+talk = "My count is 1 now."
+who = "self"
+say = "`self.count += 1` changes the data stored on c itself, because self is c."
+
+[lesson.step."7"]
+talk = "I return 1."
+who = "self"
+say = "The method hands back the new count. Line 10 doesn't keep the result, so it is simply dropped."
+
+[lesson.step."7.2"]
+talk = "I return 2."
+who = "self"
+say = "This time line 11 stores the result in n. The count was kept on the object between the two calls."
 
 [[lesson]]
 id = "py-change-attr"
@@ -272,6 +307,26 @@ options = ["1", "6"]
 answer = 1
 why = ["Not quite. Line 5 changed x.", "Right. 1 + 5."]
 
+[lesson.step."call.__init__"]
+talk = "I'm a new Account for 'Ada'."
+who = "self"
+say = "`Account('Ada')` runs `__init__`, which stores the owner and a starting balance."
+
+[lesson.step."4"]
+talk = "My balance starts at 0."
+who = "self"
+say = "Every new account starts empty; from here on only `deposit` should change the balance."
+
+[lesson.step."call.deposit"]
+talk = "amount is 50."
+who = "amount"
+say = "`a.deposit(50)` runs the method with self tied to a."
+
+[lesson.step."7.2"]
+talk = "My balance is 70 now."
+who = "self"
+say = "The second deposit adds 20 to the 50 already stored: the object keeps its data between calls."
+
 [[lesson]]
 id = "py-class-attr"
 name = "Class attributes"
@@ -322,6 +377,26 @@ print(y.n)'''
 options = ["1", "5"]
 answer = 1
 why = ["Not quite. y has no n of its own; it reads the class's n.", "Right. Changing A.n changes it for every object."]
+
+[lesson.step."call.__init__"]
+talk = "I'm a new Student, still empty."
+who = "self"
+say = "self is the new object. `school` and `count` aren't copied onto it; they stay on the class."
+
+[lesson.step."6"]
+talk = "My name is 'Ann'."
+who = "self"
+say = "`self.name` belongs to this one object only."
+
+[lesson.step."7"]
+talk = "I count 1 student now."
+who = "Student"
+say = "`Student.count += 1` changes the one value shared by the class, not anything on self."
+
+[lesson.step."7.2"]
+talk = "I count 2 students now."
+who = "Student"
+say = "Ben's `__init__` bumps the same shared counter. Both objects see one count."
 
 [[lesson]]
 id = "py-str-method"

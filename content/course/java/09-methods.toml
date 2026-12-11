@@ -259,3 +259,28 @@ static int f(int n) { return f(n - 1); }'''
 options = ["A base case", "A return type"]
 answer = 0
 why = ["Right. It will never stop: StackOverflowError.", "Not quite. int is there."]
+
+[lesson.step."3"]
+talk = "n is 4, more than 1."
+who = "n"
+say = "Not the base case, so line 6 runs: 4 * factorial(3). The multiplication must wait for the call."
+
+[lesson.step."call.factorial.2"]
+talk = "n is 3."
+who = "n"
+say = "A new frame on the **stack** for factorial(3). The frame for 4 waits underneath."
+
+[lesson.step."4"]
+talk = "I return 1."
+who = "n"
+say = "**Base case**: n is 1. Now the waiting frames can multiply, top first."
+
+[lesson.step."6"]
+talk = "2 * 1 = 2."
+who = "n"
+say = "The frame for 2 gets 1 back and returns 2."
+
+[lesson.step."6.3"]
+talk = "4 * 6 = 24."
+who = "n"
+say = "The first frame gets 6 from factorial(3) and returns 24 to main."
