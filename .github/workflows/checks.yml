@@ -109,10 +109,10 @@ jobs:
         run: BROWSER=firefox SD_VP=1440x900 node tests/e2e/check_sd_workspace.cjs
 
   lighthouse:
-    # Phase 2 B9: Home, a lesson and an Important 150 problem, mobile and desktop, median of 3 runs each, against the
+    # Phase 2 B9 (Phase 2B: one page of every track): Home and 14 track pages, mobile and desktop, median of 3 runs each, against the
     # Phase 2 budgets (tools/lighthouse_budget.cjs). Fails on a miss not listed in tools/lighthouse-known-misses.json
     # and on a listed miss that now passes.
-    timeout-minutes: 40   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
+    timeout-minutes: 75   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

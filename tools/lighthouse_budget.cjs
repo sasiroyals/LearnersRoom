@@ -1,4 +1,4 @@
-// Lighthouse budgets in CI (Phase 2 B9): Home, one lesson and one Important 150 problem, mobile and desktop.
+// Lighthouse budgets in CI (Phase 2 B9; Phase 2B: every track): Home and one page of every track, mobile and desktop.
 //
 //   python3 build.py && python3 tools/precompress.py --out /tmp/dist     the site as CloudFront serves it
 //   node tools/lighthouse_budget.cjs /tmp/dist [--runs 3] [--out results.json]
@@ -17,11 +17,16 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const PAGES = { home: '/', lesson: '/#/learn/py/py-print', i150: '/#/dsa/150/pair-for-target' };
+const PAGES = { home: '/', lesson: '/#/learn/py/py-print', i150: '/#/dsa/150/pair-for-target',
+  /* Phase 2B: every track (LR-PERF-001: Lighthouse >= 70 on each mobile track), the pages of the phase's own measurements */
+  java: '/#/learn/java/java-hello', practice: '/#/practice/py/banner', dsa: '/#/dsa/learn/binary-search', sd: '/#/system-design/url-shortener',
+  sql: '/#/sql/learn/what-is-a-database', nosql: '/#/nosql/why-nosql', ml: '/#/learnml/linear-algebra', llm: '/#/llms/what-is-nlp',
+  build: '/#/build/c/url-shortener', aisd: '/#/ai-system-design/ai-request-path', mock: '/#/interview/py/mock', tony: '/#/tony' };
+const TRACKS = Object.keys(PAGES).filter(k => k !== 'home');
 const KB = 1024;
 // [check, preset, pages, test(median) -> number, limit, unit]; one budget = one case key "preset | page | check"
 const BUDGETS = [
-  ['score', 'mobile', ['home'], 80], ['score', 'mobile', ['lesson', 'i150'], 70], ['score', 'desktop', ['home', 'lesson', 'i150'], 90],
+  ['score', 'mobile', ['home'], 80], ['score', 'mobile', TRACKS, 70], ['score', 'desktop', ['home', 'lesson', 'i150'], 90],
   ['lcp', 'both', 'all', 2500], ['tbt', 'both', 'all', 200], ['cls', 'both', 'all', 0.1],
   ['bytes', 'both', ['home'], 350 * KB],
 ];

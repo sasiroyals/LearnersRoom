@@ -112,14 +112,18 @@ def test_lighthouse_budgets_are_the_briefs_and_misses_are_tracked_exactly():
     assert got["judgeFixed"]["fixed"] == ["mobile | home | score"]
     assert got["median"] == [2, 2.5]
     src = (ROOT / "tools" / "lighthouse_budget.cjs").read_text()
-    for budget in ("['score', 'mobile', ['home'], 80]", "['score', 'mobile', ['lesson', 'i150'], 70]", "['score', 'desktop', ['home', 'lesson', 'i150'], 90]",
+    for budget in ("['score', 'mobile', ['home'], 80]", "['score', 'mobile', TRACKS, 70]", "['score', 'desktop', ['home', 'lesson', 'i150'], 90]",
                    "['lcp', 'both', 'all', 2500]", "['tbt', 'both', 'all', 200]", "['cls', 'both', 'all', 0.1]", "['bytes', 'both', ['home'], 350 * KB]"):
         assert budget in src, budget
     known = json.loads((ROOT / "tools" / "lighthouse-known-misses.json").read_text())
     assert set(known) == {"note", "misses"}
     for key, why in known["misses"].items():
-        assert re.fullmatch(r"(mobile|desktop) \| (home|lesson|i150) \| (score|lcp|tbt|cls|bytes)", key), key
+        assert re.fullmatch(r"(mobile|desktop) \| (home|lesson|i150|java|practice|dsa|sd|sql|nosql|ml|llm|build|aisd|mock|tony) \| (score|lcp|tbt|cls|bytes)", key), key
         assert re.search(r"LR2?-[A-Z0-9]+-\d{3}", why), why
+    # Phase 2B: every track has a page, and every track page has the mobile score budget (>= 70)
+    pages = json.loads(subprocess.run(["node", "-e", "console.log(JSON.stringify(Object.keys(require('./tools/lighthouse_budget.cjs').PAGES)))"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+    assert set(pages) == {"home", "lesson", "i150", "java", "practice", "dsa", "sd", "sql", "nosql", "ml", "llm", "build", "aisd", "mock", "tony"}
+    assert "const TRACKS = Object.keys(PAGES).filter(k => k !== 'home');" in src
     assert "lighthouse_budget.cjs" in CHECKS and "lighthouse" in json.loads((ROOT / "package.json").read_text())["devDependencies"]
 
 
