@@ -511,6 +511,20 @@ export function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ 
 
 /* ---------- the view ---------- */
 export const RIG_SVG = 'http://www.w3.org/2000/svg';
+/* One set of page-wide listeners for every picture: the picture being panned and the one in full
+   screen are remembered here, so mounting a picture again never adds window listeners (each mount
+   used to add three that kept every old picture alive). */
+let rigPan = null, rigFull = null;
+if(typeof window!=='undefined'){
+  window.addEventListener('pointermove', e=>{
+    const R = rigPan; if(!R || !R.drag) return;
+    const b = R.svg.getBoundingClientRect(), dx = (e.clientX - R.drag.x)/b.width*R.view.w, dy = (e.clientY - R.drag.y)/b.height*R.view.h;
+    if(Math.abs(e.clientX - R.drag.x) + Math.abs(e.clientY - R.drag.y) > 4){ R.moved = true; R.host.classList.add('panning'); }
+    if(R.moved) Rig.setView(R, {x:R.drag.v.x - dx, y:R.drag.v.y - dy, w:R.view.w, h:R.view.h});
+  });
+  window.addEventListener('pointerup', ()=>{ const R = rigPan; rigPan = null; if(R && R.drag){ R.drag = null; R.host.classList.remove('panning'); setTimeout(()=> R.moved = false, 0); } });
+  document.addEventListener('fullscreenchange', ()=>{ const R = rigFull; if(!R) return; R.host.classList.toggle('is-full', document.fullscreenElement===R.fullEl); Rig.syncFullBtn(R); if(!document.fullscreenElement) rigFull = null; });
+}
 export const Rig = {
   /* opts: {nodes:[{id, kind, x, y, label, n}], edges:[[a,b]], w, h, label, onNode(id, el), tools: true|false, compact} */
   mount(host, opts){
@@ -687,15 +701,8 @@ export const Rig = {
       if(R.o.editing && e.target.closest('.rig-n, .rig-port')) return;
       if(e.button!==0) return;
       if(e.pointerType==='touch' && !host.classList.contains('is-full')) return;   /* let a finger scroll the page */
-      R.drag = {x:e.clientX, y:e.clientY, v:Object.assign({}, R.view)}; R.moved = false;
+      R.drag = {x:e.clientX, y:e.clientY, v:Object.assign({}, R.view)}; R.moved = false; rigPan = R;
     });
-    window.addEventListener('pointermove', e=>{
-      if(!R.drag) return;
-      const b = svg.getBoundingClientRect(), dx = (e.clientX - R.drag.x)/b.width*R.view.w, dy = (e.clientY - R.drag.y)/b.height*R.view.h;
-      if(Math.abs(e.clientX - R.drag.x) + Math.abs(e.clientY - R.drag.y) > 4){ R.moved = true; host.classList.add('panning'); }
-      if(R.moved) Rig.setView(R, {x:R.drag.v.x - dx, y:R.drag.v.y - dy, w:R.view.w, h:R.view.h});
-    });
-    window.addEventListener('pointerup', ()=>{ if(R.drag){ R.drag = null; host.classList.remove('panning'); setTimeout(()=> R.moved = false, 0); } });
     svg.addEventListener('dblclick', e=>{ if(!e.target.closest('.rig-n')) Rig.setView(R, R.base); });
     host.addEventListener('keydown', e=>{
       if(e.target.closest('input, textarea')) return;
@@ -704,11 +711,10 @@ export const Rig = {
       else if(e.key==='0'){ Rig.setView(R, R.base); e.preventDefault(); }
       else if(e.key==='Escape' && host.classList.contains('is-full') && !document.fullscreenElement){ Rig.fullscreen(R); }
     });
-    document.addEventListener('fullscreenchange', ()=>{ host.classList.toggle('is-full', document.fullscreenElement===R.fullEl); Rig.syncFullBtn(R); });
   },
   fullscreen(R){
     /* full screen covers the whole lab (picture and controls) when the host sits inside one */
-    const el = R.o.fullEl || R.host; R.fullEl = el;
+    const el = R.o.fullEl || R.host; R.fullEl = el; rigFull = R;
     if(document.fullscreenElement){ document.exitFullscreen(); return; }
     if(el.requestFullscreen && !el.classList.contains('is-full-css')){
       el.requestFullscreen().then(()=>{ R.host.classList.add('is-full'); el.classList.add('rig-fullhost'); }).catch(()=> Rig.cssFull(R, el));
