@@ -37,6 +37,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          node-version: 22
+
+      - run: npm ci   # build.py bundles with esbuild (Phase 2B): the exact version in package-lock.json
+        if: steps.ready.outputs.ok == 'true'
+
       - name: index.html matches the sources
         if: steps.ready.outputs.ok == 'true'
         run: python build.py --check
