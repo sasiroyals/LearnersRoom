@@ -53,8 +53,38 @@ export function tkExpand(q){
   return extra;
 }
 /* ---------- matching what the candidate said ---------- */
-export const ivToks = s => { const t = new Set(tkTokens(String(s || ''))); tkExpand(s).forEach(x=> tkTokens(x).forEach(w=> t.add(w))); return t; };
-export const ivKey = s => [...new Set(tkTokens(String(s || '')).filter(w=> w.length > 3 && !/^\d+$/.test(w)))];
+/* Interview answers are judged on ideas, not on the bank's wording (Phase 2B step 8). Both the key point and the
+   answer pass through the same three steps, so neither side is favoured:
+     ivPhrase  plain phrasings of a technical idea become its term ("can't be changed" -> immutable, "least recently
+               used" -> lru); the negative phrasings are rewritten before the positive ones so "cannot be changed" is
+               never read as "changed"
+     ivRoot    word forms meet (immutability / immutable, staleness / stale, written / write, amortised / amortized)
+     IV_EQ     a small table of words that name the same idea in these banks (expiry / ttl, ratio / rate)
+   Words that only label a point ("versus", "benefits", "such as") are not key terms (IV_LABEL). */
+export const IV_PHRASE = [
+  [/\b(cannot|can ?not|cant|can't|unable to|never) (be )?(changed|modified|edited|mutated|altered)\b/g, ' immutable '],
+  [/\b(cannot|can ?not|cant|can't) (change|modify|mutate)\b/g, ' immutable '],
+  [/\b(can|could) (be )?(changed|modified|edited|mutated|altered)( in place)?\b/g, ' mutable '],
+  [/\bleast[\s-]+recently[\s-]+used\b/g, ' lru '], [/\bleast[\s-]+frequently[\s-]+used\b/g, ' lfu '],
+  [/\btime[\s-]+to[\s-]+live\b/g, ' ttl '], [/\bround brackets\b/g, ' parentheses '], [/\bsquare brackets\b/g, ' square_brackets '],
+  [/\bon demand\b|\bwhen (it is |it's )?needed\b|\buntil (it is |it's )?needed\b|\bonly when asked\b/g, ' lazily '],
+  [/\bsingle point of failure\b/g, ' spof '], [/\bpoints? (at|to) the same object\b|\bsame object in memory\b/g, ' same_object reference '],
+  [/\bin memory\b/g, ' memory '], [/\bback[\s-]?off\b/g, ' backoff '], [/\bround[\s-]?trip\b/g, ' roundtrip '],
+];
+export const IV_EQ = {written:'writ', wrote:'writ', expiry:'ttl', expir:'ttl', expiration:'ttl', expires:'ttl', ratio:'rate', brace:'bracket',
+  growabl:'grow', resizabl:'grow', amortis:'amortiz', amortiz:'amortiz', optimis:'optimiz', normalis:'normaliz', initialis:'initializ', serialis:'serializ',
+  quick:'fast', faster:'fast', quicker:'fast', slower:'slow', larger:'big', bigger:'big', smaller:'small', cheaper:'cheap', copi:'copy'};
+export const IV_LABEL = new Set(['versu', 'versus', 'benefit', 'such']);
+export function ivRoot(w){
+  let r = w;
+  if(r.length > 7) r = r.replace(/(iveness|fulness|ousness|ization|isation|ational|ness|ities|ity|ments|ment)$/, '');
+  if(r.length > 5) r = r.replace(/(abil|ibil)$/, m=> m.slice(0, 2) + 'l').replace(/e$/, '');
+  return IV_EQ[r] || IV_EQ[w] || r;
+}
+export const ivPhrase = s => { let t = ' ' + String(s || '').toLowerCase().replace(/[’']/g, "'") + ' '; IV_PHRASE.forEach(([re, to])=> t = t.replace(re, to)); return t; };
+export const ivTerms = s => tkTokens(ivPhrase(s)).map(ivRoot);
+export const ivToks = s => { const t = new Set(ivTerms(s)); tkExpand(s).forEach(x=> ivTerms(x).forEach(w=> t.add(w))); return t; };
+export const ivKey = s => [...new Set(ivTerms(s).filter(w=> w.length > 3 && !/^\d+$/.test(w) && !IV_LABEL.has(w)))];
 /* a point counts as covered when enough of its key terms appear */
 export function ivCovers(T, point, raw){
   const k = ivKey(point);
@@ -67,5 +97,12 @@ export function ivCovers(T, point, raw){
   }
   const need = Math.min(3, Math.max(1, Math.ceil(k.length * 0.4)));
   return k.filter(w=> T.has(w)).length >= need;
+}
+/* "I could not judge this point" (Phase 2B step 8): the answer uses some of the point's own terms (not ones the question
+   supplied) but not enough to say the point was made. It earns nothing, and the learner is told it could not be
+   judged rather than that it was missed. */
+export function ivPartial(T, point, Q){
+  const k = ivKey(point).filter(w=> !(Q && Q.has(w)));
+  return k.length >= 2 && k.some(w=> T.has(w));
 }
 export const ivWords = s => (String(s || '').match(/[A-Za-z0-9']+/g) || []).length;

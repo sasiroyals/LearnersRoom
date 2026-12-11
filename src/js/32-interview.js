@@ -16,7 +16,7 @@ import { metaSd } from './07d-meta.js';
 import { cxJ, cxRef } from './07e-refs.js';
 import { routeSync } from './16-router.js';
 import { IQ_ANS, IQ_RATE, IQ_RATES, iqJ, iqSet } from './20k-kit.js';
-import { ivCovers, ivToks, ivWords } from './20k-text.js';
+import { ivCovers, ivPartial, ivToks, ivWords } from './20k-text.js';
 import { IQ_DATA } from './gen/interview.IQ_DATA.js';
 import { SQL_INTERVIEW } from './gen/interview.SQL_INTERVIEW.js';
 import { NOSQL_INTERVIEW } from './gen/interview.NOSQL_INTERVIEW.js';
@@ -199,18 +199,19 @@ export function iqEndRound(){
 
 /* ---------- which key points a written answer mentions, by rule ---------- */
 export function iqFbHtml(Q, fb, stale){
-  const got = Q.points.filter((_, i)=> fb.cov[i]), miss = Q.points.filter((_, i)=> !fb.cov[i]);
+  const un = fb.un || [], got = Q.points.filter((_, i)=> fb.cov[i]), unsure = Q.points.filter((_, i)=> !fb.cov[i] && un.includes(i)), miss = Q.points.filter((_, i)=> !fb.cov[i] && !un.includes(i));
   const cls = !miss.length ? 'good' : got.length * 2 >= Q.points.length ? 'mid' : 'bad';
   return `<div class="ds-card iq-fbc" role="status"><div class="iq-fbh"><span class="ds-kick">Key points in your answer</span><em class="cx-vd ${cls}">${got.length} of ${Q.points.length}</em></div>
     ${got.length ? `<p><b>Mentioned:</b> ${got.map(iqT).join('; ')}.</p>` : ''}
+    ${unsure.length ? `<p><b>Could not judge:</b> ${unsure.map(iqT).join('; ')}. Your answer uses some of the words, but not enough for me to tell whether you made the point.</p>` : ''}
     ${miss.length ? `<p><b>Not found:</b> ${miss.map(iqT).join('; ')}.</p>` : ''}
     <p class="cx-mini">Checked by matching each point's key terms in what you typed${stale ? '. You have changed your answer since; check again' : ''}. A point made in very different words can be missed, so compare with the strong answer and tick what you really covered.</p></div>`;
 }
 export function iqCheck(Q){
   const ta = $('#iq-text'), text = (ta ? ta.value : '').trim();
   if(ivWords(text) < 4){ toast('Write your answer first: a couple of sentences is enough.'); if(ta) ta.focus(); return; }
-  const T = ivToks(text), cov = Q.points.map(p=> ivCovers(T, p, text));
-  iqSet(IQ_ANS, Q.id, a=>{ const t = new Set(a.ticks || []); cov.forEach((c, i)=>{ if(c) t.add(i); }); return Object.assign(a, {t:ta.value, ticks:[...t].sort((x, y)=> x - y), fb:{cov, of:text, at:Date.now()}}); });
+  const T = ivToks(text), cov = Q.points.map(p=> ivCovers(T, p, text)), QT = ivToks(Q.q), un = Q.points.map((p, i)=> i).filter(i=> !cov[i] && ivPartial(T, Q.points[i], QT));
+  iqSet(IQ_ANS, Q.id, a=>{ const t = new Set(a.ticks || []); cov.forEach((c, i)=>{ if(c) t.add(i); }); return Object.assign(a, {t:ta.value, ticks:[...t].sort((x, y)=> x - y), fb:{cov, un, of:text, at:Date.now()}}); });
   iq.open[Q.id] = true; renderInterview();
   const out = $('#iq-fbout'); if(out) out.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'nearest'});
 }

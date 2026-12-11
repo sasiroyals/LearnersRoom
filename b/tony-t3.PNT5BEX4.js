@@ -1,8 +1,8 @@
 import {
   lrTonyText
-} from "./c.2VLAPRFQ.js";
+} from "./c.EULK6B4G.js";
 import "./c.2HIDPKJC.js";
-import "./c.OIIEGUVQ.js";
+import "./c.FVECSCLZ.js";
 import "./c.DFV54LCO.js";
 
 // src/js/gen/tony.text.3.js

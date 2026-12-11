@@ -1,15 +1,22 @@
 import {
+  IV_EQ,
+  IV_LABEL,
+  IV_PHRASE,
   TK_STOP,
   TK_SYN,
   TK_SYN_BY,
   ivCovers,
   ivKey,
+  ivPartial,
+  ivPhrase,
+  ivRoot,
+  ivTerms,
   ivToks,
   ivWords,
   tkExpand,
   tkStem,
   tkTokens
-} from "./c.OIIEGUVQ.js";
+} from "./c.FVECSCLZ.js";
 import {
   SD_GLOSSARY
 } from "./c.DFV54LCO.js";
@@ -53,6 +60,9 @@ export {
   IQ_ANS,
   IQ_RATE,
   IQ_RATES,
+  IV_EQ,
+  IV_LABEL,
+  IV_PHRASE,
   SD_GLOSSARY,
   TK_STOP,
   TK_SYN,
@@ -71,6 +81,10 @@ export {
   iqSet,
   ivCovers,
   ivKey,
+  ivPartial,
+  ivPhrase,
+  ivRoot,
+  ivTerms,
   ivToks,
   ivWords,
   nqBm25,

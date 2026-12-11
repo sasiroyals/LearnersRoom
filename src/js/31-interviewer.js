@@ -23,7 +23,7 @@ import { lrCanSee } from './07b-access.js';
 import { ivP, ivSolved } from './07d-meta.js';
 import { CX_ICON, cxMd, cxRef, cxWireMd } from './07e-refs.js';
 import { Auth } from './10-auth.js';
-import { ivCovers, ivKey, ivToks, ivWords, tkTokens } from './20k-text.js';
+import { ivCovers, ivKey, ivPartial, ivTerms, ivToks, ivWords, tkTokens } from './20k-text.js';
 import { CX_IV_KINDS, cxClock, cxIvElapsed, cxIvRedraw, cxIvSave, cxLogs, cxRenderInterview } from './30-coach.js';
 import { CX_IVS, CX_LIVE, IQ_BY, IV_NEEDS, cx, cxStartTimer, cxStopTimer } from './32-interview.js';
 import { IQ_DATA } from './gen/interview.IQ_DATA.js';
@@ -84,7 +84,7 @@ export function ivContradicts(raw, point){
   /* the point's terms: its key words, else its Big-O ("O(log n)" is one term), else its code pieces */
   const keys = ivKey(point), big = keys.length ? [] : tkTokens(point).filter(x=> x.startsWith('bigo_'));
   const bits = keys.length || big.length ? [] : String(point).toLowerCase().split(/\s+/).filter(w=> w.length > 1 && /[^a-z]/.test(w));
-  const terms = keys.length ? keys.map(k=> w=> tkTokens(w).includes(k)) : big.length ? big.map(k=> w=> w===k) : bits.map(bt=> w=> w.includes(bt.replace(/[^a-z0-9_=()]/g, '')) && w.length > 0);
+  const terms = keys.length ? keys.map(k=> w=> ivTerms(w).includes(k)) : big.length ? big.map(k=> w=> w===k) : bits.map(bt=> w=> w.includes(bt.replace(/[^a-z0-9_=()]/g, '')) && w.length > 0);
   return terms.some(m=>{ const inPoint = ivUses(point, m); if(inPoint.some(Boolean)) return false;
     const u = ivUses(raw, m); return u.length > 0 && u.every(Boolean); });
 }
@@ -118,7 +118,8 @@ export function ivJudgeAns(q, text, asked){
   const th = tr.filter(w=> T.has(w)).length;
   /* a known mistake costs the whole question (ivAnsFrac), so it is only called one when the answer is not at least half right */
   const trap = tr.length >= 2 && th >= Math.max(2, Math.ceil(tr.length * 0.5)) && hit < q.points.length * .5;
-  return {cov, rel:hit > 0, trap, list, contra, own:own.length, words:ivWords(raw)};
+  const unsure = list ? [] : q.points.map((pt, i)=> i).filter(i=> !cov[i] && !contra.includes(i) && ivPartial(T, q.points[i], Q));
+  return {cov, rel:hit > 0, trap, list, contra, unsure, own:own.length, words:ivWords(raw)};
 }
 /* the share of a question's key points an answer showed. An answer that repeats the question's known mistake earns
    nothing for that question (Phase 2 A2): the points it got right sit next to a wrong statement an interviewer would
@@ -314,7 +315,7 @@ export function ivRespond(L, text){
     const asked = (L.msgs.filter(m=> m.r==='i').slice(-1)[0] || {}).t || '';
     if(L.step==='q'){
       const J = ivJudgeAns(q, text, asked), cov = J.cov;
-      E.ans[q.id] = {t:text, cov, words:J.words, rel:J.rel, trap:J.trap, list:J.list, contra:J.contra.map(i=> q.points[i]), asked};
+      E.ans[q.id] = {t:text, cov, words:J.words, rel:J.rel, trap:J.trap, list:J.list, contra:J.contra.map(i=> q.points[i]), un:J.unsure, asked};
       if(cov.some(c=> !c) && q.follow){ L.step = 'follow'; say.push(`Okay. ${q.follow}`); }
       else ivNextQ(L, say);
     } else if(L.step==='follow'){
@@ -560,7 +561,9 @@ export function ivScore(L){
     if(L.kind==='python') dim('Code reading and writing', code==null ? 0 : ivFrac(code), code==null ? 'No code question came up in this interview.' : `On the questions with code you covered ${Math.round(code * 100)}% of the key points.`);
     comm(rel.length, done.length, {ramble: wpp > 60});
     const trapLine = q => A[q.id].trap ? ` Your answer sounded like a common mistake: ${q.trap.charAt(0).toLowerCase() + q.trap.slice(1)}` : A[q.id].list ? ' You listed terms without saying anything about them; say what each one does and why.' : (A[q.id].contra || []).length ? ` You said the opposite of: ${A[q.id].contra[0].toLowerCase()}.` : '';
-    done.slice().sort((x, y)=> !!A[y.id].trap - !!A[x.id].trap).forEach(q=>{ const a = A[q.id], miss = q.points.filter((_, i)=> !(a.cov2 || a.cov)[i]); if(!miss.length && !a.trap) S.push(`"${q.q}": every key point covered.`); else I.push(`"${q.q}":${trapLine(q)}${miss.length ? `${a.trap ? ' Say instead' : ' Also say'}: ${miss.slice(0, 2).map(x=> x.toLowerCase()).join('; ')}.` : ''}`); });
+    done.slice().sort((x, y)=> !!A[y.id].trap - !!A[x.id].trap).forEach(q=>{ const a = A[q.id], c = a.cov2 || a.cov, un = a.trap || a.cov2 ? [] : (a.un || []).map(i=> q.points[i]), miss = q.points.filter((pt, i)=> !c[i] && !un.includes(pt));
+      if(!miss.length && !un.length && !a.trap) S.push(`"${q.q}": every key point covered.`);
+      else I.push(`"${q.q}":${trapLine(q)}${miss.length ? `${a.trap ? ' Say instead' : ' Also say'}: ${miss.slice(0, 2).map(x=> x.toLowerCase()).join('; ')}.` : ''}${un.length ? ` I could not judge from your words whether you made ${un.length===1 ? 'this point' : 'these points'}, so ${un.length===1 ? 'it earns' : 'they earn'} nothing yet: ${un.slice(0, 2).map(x=> x.toLowerCase()).join('; ')}. Compare with the strong answer.` : ''}`); });
     if(!S.length && rel.length) S.push(`${rel.length} of your answers were about what was asked.`);
     done.filter(q=> (A[q.id].cov2 || A[q.id].cov).some(c=> !c)).forEach(q=> (q.see || []).slice(0, 1).forEach(s=>{ const i = s.indexOf('/'); next.push({kind:s.slice(0, i), ref:s.slice(i + 1), why:'For: ' + q.q}); }));
   }

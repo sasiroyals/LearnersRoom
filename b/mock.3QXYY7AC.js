@@ -9,7 +9,7 @@ import {
   cxStartTimer,
   cxStopTimer,
   renderInterview
-} from "./c.NZMKVIW5.js";
+} from "./c.7LGLYA4T.js";
 import "./c.MYMF6FYF.js";
 import "./c.ERDPVABR.js";
 import "./c.YAR7P6A5.js";
@@ -18,10 +18,12 @@ import "./c.DTVL73OJ.js";
 import {
   ivCovers,
   ivKey,
+  ivPartial,
+  ivTerms,
   ivToks,
   ivWords,
   tkTokens
-} from "./c.OIIEGUVQ.js";
+} from "./c.FVECSCLZ.js";
 import "./c.DFV54LCO.js";
 import "./c.HA7CIJDO.js";
 
@@ -92,7 +94,7 @@ function ivUses(raw, match) {
 function ivContradicts(raw, point) {
   const keys = ivKey(point), big = keys.length ? [] : tkTokens(point).filter((x) => x.startsWith("bigo_"));
   const bits = keys.length || big.length ? [] : String(point).toLowerCase().split(/\s+/).filter((w) => w.length > 1 && /[^a-z]/.test(w));
-  const terms = keys.length ? keys.map((k) => (w) => tkTokens(w).includes(k)) : big.length ? big.map((k) => (w) => w === k) : bits.map((bt) => (w) => w.includes(bt.replace(/[^a-z0-9_=()]/g, "")) && w.length > 0);
+  const terms = keys.length ? keys.map((k) => (w) => ivTerms(w).includes(k)) : big.length ? big.map((k) => (w) => w === k) : bits.map((bt) => (w) => w.includes(bt.replace(/[^a-z0-9_=()]/g, "")) && w.length > 0);
   return terms.some((m) => {
     const inPoint = ivUses(point, m);
     if (inPoint.some(Boolean)) return false;
@@ -136,7 +138,8 @@ function ivJudgeAns(q, text, asked) {
   const tr = q.trap ? ivKey(q.trap).filter((w) => !IV_TRAP_SKIP.has(w) && !Q.has(w) && !good.has(w)) : [];
   const th = tr.filter((w) => T.has(w)).length;
   const trap = tr.length >= 2 && th >= Math.max(2, Math.ceil(tr.length * 0.5)) && hit < q.points.length * 0.5;
-  return { cov, rel: hit > 0, trap, list, contra, own: own.length, words: ivWords(raw) };
+  const unsure = list ? [] : q.points.map((pt, i) => i).filter((i) => !cov[i] && !contra.includes(i) && ivPartial(T, q.points[i], Q));
+  return { cov, rel: hit > 0, trap, list, contra, unsure, own: own.length, words: ivWords(raw) };
 }
 var ivAnsFrac = (q, a) => !a || a.trap ? 0 : (a.cov2 || a.cov).filter(Boolean).length / Math.max(1, q.points.length);
 function ivBigO(s) {
@@ -413,7 +416,7 @@ function ivRespond(L, text) {
     const asked = (L.msgs.filter((m) => m.r === "i").slice(-1)[0] || {}).t || "";
     if (L.step === "q") {
       const J = ivJudgeAns(q, text, asked), cov = J.cov;
-      E.ans[q.id] = { t: text, cov, words: J.words, rel: J.rel, trap: J.trap, list: J.list, contra: J.contra.map((i) => q.points[i]), asked };
+      E.ans[q.id] = { t: text, cov, words: J.words, rel: J.rel, trap: J.trap, list: J.list, contra: J.contra.map((i) => q.points[i]), un: J.unsure, asked };
       if (cov.some((c) => !c) && q.follow) {
         L.step = "follow";
         say.push(`Okay. ${q.follow}`);
@@ -823,9 +826,9 @@ function ivScore(L) {
     comm(rel.length, done.length, { ramble: wpp > 60 });
     const trapLine = (q) => A[q.id].trap ? ` Your answer sounded like a common mistake: ${q.trap.charAt(0).toLowerCase() + q.trap.slice(1)}` : A[q.id].list ? " You listed terms without saying anything about them; say what each one does and why." : (A[q.id].contra || []).length ? ` You said the opposite of: ${A[q.id].contra[0].toLowerCase()}.` : "";
     done.slice().sort((x, y) => !!A[y.id].trap - !!A[x.id].trap).forEach((q) => {
-      const a = A[q.id], miss = q.points.filter((_, i) => !(a.cov2 || a.cov)[i]);
-      if (!miss.length && !a.trap) S.push(`"${q.q}": every key point covered.`);
-      else I.push(`"${q.q}":${trapLine(q)}${miss.length ? `${a.trap ? " Say instead" : " Also say"}: ${miss.slice(0, 2).map((x) => x.toLowerCase()).join("; ")}.` : ""}`);
+      const a = A[q.id], c = a.cov2 || a.cov, un = a.trap || a.cov2 ? [] : (a.un || []).map((i) => q.points[i]), miss = q.points.filter((pt, i) => !c[i] && !un.includes(pt));
+      if (!miss.length && !un.length && !a.trap) S.push(`"${q.q}": every key point covered.`);
+      else I.push(`"${q.q}":${trapLine(q)}${miss.length ? `${a.trap ? " Say instead" : " Also say"}: ${miss.slice(0, 2).map((x) => x.toLowerCase()).join("; ")}.` : ""}${un.length ? ` I could not judge from your words whether you made ${un.length === 1 ? "this point" : "these points"}, so ${un.length === 1 ? "it earns" : "they earn"} nothing yet: ${un.slice(0, 2).map((x) => x.toLowerCase()).join("; ")}. Compare with the strong answer.` : ""}`);
     });
     if (!S.length && rel.length) S.push(`${rel.length} of your answers were about what was asked.`);
     done.filter((q) => (A[q.id].cov2 || A[q.id].cov).some((c) => !c)).forEach((q) => (q.see || []).slice(0, 1).forEach((s) => {

@@ -131,6 +131,17 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (!(fbs.ticks || []).includes(0)) bad.push('a found point was not ticked');
   if (!new RegExp(`\\d of ${Q.points.length}`).test(fbText) || !/matching/.test(fbText)) bad.push('the key-point check does not show the count or say it is term matching: ' + fbText);
 
+  // Phase 2B step 8: one word of a point is not the point. The check says it could not judge that point; it does not
+  // earn it, and it does not call it "not found" either.
+  {
+    const qw = new Set(Q.q.toLowerCase().match(/[a-z]+/g));
+    const i = Q.points.findIndex(p => (p.toLowerCase().match(/[a-z]{5,}/g) || []).filter(w => !qw.has(w)).length >= 2);
+    const word = (Q.points[i].toLowerCase().match(/[a-z]{5,}/g) || []).filter(w => !qw.has(w))[0];
+    await page.fill('#iq-text', `I remember the word ${word} from the lesson, but I am not sure about the rest.`);
+    await page.click('#iq-fb'); await page.waitForTimeout(300);
+    const t2 = await page.locator('.iq-fbc').innerText(), f2 = (await page.evaluate(() => window.LR_IQ.answer('dq-cycle'))).fb;
+    if (!f2 || f2.cov[i] || !(f2.un || []).includes(i) || !/Could not judge/.test(t2)) bad.push(`one word ("${word}") of point ${i} was not reported as "could not judge": ` + JSON.stringify(f2) + ' ' + t2);
+  }
   // 5. mock interview, set by the topic, no key
   await page.goto('https://lr.test/#/interview/java'); await page.waitForSelector('.iq-list');
   await page.click('[data-iqv="mock"]');

@@ -158,6 +158,15 @@ const trapOf = q => (q.trap || '').replace(/^Saying\s+(that\s+)?/i, '');
     own.filter(x => x.n < x.of).forEach(x => console.log(`  ${x.id}: ${x.n} of ${x.of}; missed: ${x.missed.join(' | ')}`));
     own.forEach(x => { if (x.trap || x.list || x.contra) bad.push(`own-words answer to ${x.id} was marked ${x.trap ? 'a known mistake' : x.list ? 'a list of terms' : 'a contradiction'}`);
       if (x.n < FLOOR[x.id]) bad.push(`own-words answer to ${x.id} earned ${x.n} key points, fewer than the recorded ${FLOOR[x.id]}`); });
+    // Phase 2B step 8: "could not judge". A point the answer only partly words is reported as not judged, never earned;
+    // a list of terms gets no such benefit of the doubt; the Interview section's check shows the three groups.
+    const un = await page.evaluate(L => L.map(([id, t]) => { const q = window.LR_IQ.data.flatMap(x => x.q).find(x => x.id === id), J = window.LR_COACH.judge(id, t, q.q);
+      return { id, un: J.unsure, bad: J.unsure.filter(i => J.cov[i]).length }; }), OWN.concat(ADV.stuffing));
+    const unOwn = un.slice(0, OWN.length).reduce((a, x) => a + x.un.length, 0), unList = un.slice(OWN.length).reduce((a, x) => a + x.un.length, 0);
+    console.log(`could not judge: ${unOwn} key points in the own-words answers; ${unList} in keyword lists`);
+    if (un.some(x => x.bad)) bad.push('a point was both earned and "could not judge"');
+    if (unList) bad.push('a keyword list got "could not judge" points: ' + unList);
+    if (!unOwn) bad.push('no own-words answer had a point it could not judge (the state is never used)');
     console.log(`keyword lists: ${sum(stuff)} of ${of(stuff)} key points; contradictions: ${sum(contra)} of ${of(contra)}`);
     stuff.filter(x => x.n || !x.list).forEach(x => bad.push(`a bare list of terms for ${x.id} earned ${x.n} key points`));
     if (sum(contra) > 7) bad.push(`contradictions earned ${sum(contra)} key points (at most 7)`);

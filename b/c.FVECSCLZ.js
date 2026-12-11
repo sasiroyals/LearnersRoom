@@ -110,12 +110,68 @@ function tkExpand(q) {
   }));
   return extra;
 }
-var ivToks = (s) => {
-  const t = new Set(tkTokens(String(s || "")));
-  tkExpand(s).forEach((x) => tkTokens(x).forEach((w) => t.add(w)));
+var IV_PHRASE = [
+  [/\b(cannot|can ?not|cant|can't|unable to|never) (be )?(changed|modified|edited|mutated|altered)\b/g, " immutable "],
+  [/\b(cannot|can ?not|cant|can't) (change|modify|mutate)\b/g, " immutable "],
+  [/\b(can|could) (be )?(changed|modified|edited|mutated|altered)( in place)?\b/g, " mutable "],
+  [/\bleast[\s-]+recently[\s-]+used\b/g, " lru "],
+  [/\bleast[\s-]+frequently[\s-]+used\b/g, " lfu "],
+  [/\btime[\s-]+to[\s-]+live\b/g, " ttl "],
+  [/\bround brackets\b/g, " parentheses "],
+  [/\bsquare brackets\b/g, " square_brackets "],
+  [/\bon demand\b|\bwhen (it is |it's )?needed\b|\buntil (it is |it's )?needed\b|\bonly when asked\b/g, " lazily "],
+  [/\bsingle point of failure\b/g, " spof "],
+  [/\bpoints? (at|to) the same object\b|\bsame object in memory\b/g, " same_object reference "],
+  [/\bin memory\b/g, " memory "],
+  [/\bback[\s-]?off\b/g, " backoff "],
+  [/\bround[\s-]?trip\b/g, " roundtrip "]
+];
+var IV_EQ = {
+  written: "writ",
+  wrote: "writ",
+  expiry: "ttl",
+  expir: "ttl",
+  expiration: "ttl",
+  expires: "ttl",
+  ratio: "rate",
+  brace: "bracket",
+  growabl: "grow",
+  resizabl: "grow",
+  amortis: "amortiz",
+  amortiz: "amortiz",
+  optimis: "optimiz",
+  normalis: "normaliz",
+  initialis: "initializ",
+  serialis: "serializ",
+  quick: "fast",
+  faster: "fast",
+  quicker: "fast",
+  slower: "slow",
+  larger: "big",
+  bigger: "big",
+  smaller: "small",
+  cheaper: "cheap",
+  copi: "copy"
+};
+var IV_LABEL = /* @__PURE__ */ new Set(["versu", "versus", "benefit", "such"]);
+function ivRoot(w) {
+  let r = w;
+  if (r.length > 7) r = r.replace(/(iveness|fulness|ousness|ization|isation|ational|ness|ities|ity|ments|ment)$/, "");
+  if (r.length > 5) r = r.replace(/(abil|ibil)$/, (m) => m.slice(0, 2) + "l").replace(/e$/, "");
+  return IV_EQ[r] || IV_EQ[w] || r;
+}
+var ivPhrase = (s) => {
+  let t = " " + String(s || "").toLowerCase().replace(/[’']/g, "'") + " ";
+  IV_PHRASE.forEach(([re, to]) => t = t.replace(re, to));
   return t;
 };
-var ivKey = (s) => [...new Set(tkTokens(String(s || "")).filter((w) => w.length > 3 && !/^\d+$/.test(w)))];
+var ivTerms = (s) => tkTokens(ivPhrase(s)).map(ivRoot);
+var ivToks = (s) => {
+  const t = new Set(ivTerms(s));
+  tkExpand(s).forEach((x) => ivTerms(x).forEach((w) => t.add(w)));
+  return t;
+};
+var ivKey = (s) => [...new Set(ivTerms(s).filter((w) => w.length > 3 && !/^\d+$/.test(w) && !IV_LABEL.has(w)))];
 function ivCovers(T, point, raw) {
   const k = ivKey(point);
   if (!k.length) {
@@ -127,6 +183,10 @@ function ivCovers(T, point, raw) {
   const need = Math.min(3, Math.max(1, Math.ceil(k.length * 0.4)));
   return k.filter((w) => T.has(w)).length >= need;
 }
+function ivPartial(T, point, Q) {
+  const k = ivKey(point).filter((w) => !(Q && Q.has(w)));
+  return k.length >= 2 && k.some((w) => T.has(w));
+}
 var ivWords = (s) => (String(s || "").match(/[A-Za-z0-9']+/g) || []).length;
 
 export {
@@ -136,8 +196,15 @@ export {
   TK_SYN,
   TK_SYN_BY,
   tkExpand,
+  IV_PHRASE,
+  IV_EQ,
+  IV_LABEL,
+  ivRoot,
+  ivPhrase,
+  ivTerms,
   ivToks,
   ivKey,
   ivCovers,
+  ivPartial,
   ivWords
 };

@@ -15,9 +15,10 @@ import {
 } from "./c.DTVL73OJ.js";
 import {
   ivCovers,
+  ivPartial,
   ivToks,
   ivWords
-} from "./c.OIIEGUVQ.js";
+} from "./c.FVECSCLZ.js";
 import {
   IQ_ANS,
   IQ_RATE,
@@ -294,10 +295,11 @@ function iqEndRound() {
   toast(`Round done: ${c("good")} had, ${c("part")} partly, ${c("miss")} missed${ids.some((id) => !R[id]) ? ", the rest not rated" : ""}.`);
 }
 function iqFbHtml(Q, fb, stale) {
-  const got = Q.points.filter((_, i) => fb.cov[i]), miss = Q.points.filter((_, i) => !fb.cov[i]);
+  const un = fb.un || [], got = Q.points.filter((_, i) => fb.cov[i]), unsure = Q.points.filter((_, i) => !fb.cov[i] && un.includes(i)), miss = Q.points.filter((_, i) => !fb.cov[i] && !un.includes(i));
   const cls = !miss.length ? "good" : got.length * 2 >= Q.points.length ? "mid" : "bad";
   return `<div class="ds-card iq-fbc" role="status"><div class="iq-fbh"><span class="ds-kick">Key points in your answer</span><em class="cx-vd ${cls}">${got.length} of ${Q.points.length}</em></div>
     ${got.length ? `<p><b>Mentioned:</b> ${got.map(iqT).join("; ")}.</p>` : ""}
+    ${unsure.length ? `<p><b>Could not judge:</b> ${unsure.map(iqT).join("; ")}. Your answer uses some of the words, but not enough for me to tell whether you made the point.</p>` : ""}
     ${miss.length ? `<p><b>Not found:</b> ${miss.map(iqT).join("; ")}.</p>` : ""}
     <p class="cx-mini">Checked by matching each point's key terms in what you typed${stale ? ". You have changed your answer since; check again" : ""}. A point made in very different words can be missed, so compare with the strong answer and tick what you really covered.</p></div>`;
 }
@@ -308,13 +310,13 @@ function iqCheck(Q) {
     if (ta) ta.focus();
     return;
   }
-  const T = ivToks(text), cov = Q.points.map((p) => ivCovers(T, p, text));
+  const T = ivToks(text), cov = Q.points.map((p) => ivCovers(T, p, text)), QT = ivToks(Q.q), un = Q.points.map((p, i) => i).filter((i) => !cov[i] && ivPartial(T, Q.points[i], QT));
   iqSet(IQ_ANS, Q.id, (a) => {
     const t = new Set(a.ticks || []);
     cov.forEach((c, i) => {
       if (c) t.add(i);
     });
-    return Object.assign(a, { t: ta.value, ticks: [...t].sort((x, y) => x - y), fb: { cov, of: text, at: Date.now() } });
+    return Object.assign(a, { t: ta.value, ticks: [...t].sort((x, y) => x - y), fb: { cov, un, of: text, at: Date.now() } });
   });
   iq.open[Q.id] = true;
   renderInterview();

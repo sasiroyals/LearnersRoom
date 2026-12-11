@@ -5,7 +5,7 @@ import {
   tkExpand,
   tkStem,
   tkTokens
-} from "./c.OIIEGUVQ.js";
+} from "./c.FVECSCLZ.js";
 import {
   SD_GLOSSARY
 } from "./c.DFV54LCO.js";
