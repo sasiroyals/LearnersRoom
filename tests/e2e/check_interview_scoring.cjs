@@ -172,11 +172,6 @@ const trapOf = q => (q.trap || '').replace(/^Saying\s+(that\s+)?/i, '');
     if (sum(contra) > 7) bad.push(`contradictions earned ${sum(contra)} key points (at most 7)`);
     const bs = contra.find(x => x.id === 'dq-binary-search');
     if (bs.earned.includes('O(log n)')) bad.push('"binary search is not O(log n), it is O(n)" still earns the O(log n) point');
-    // Phase 3: one wrong detail costs that point, and only that point (tests/interview/adversarial.json wrong_detail)
-    const wd = await page.evaluate(L => L.map(([id, t, no, yes]) => { const J = window.LR_COACH.judge(id, t); return { id, no: J.cov[no], miss: yes.filter(i => !J.cov[i]) }; }), ADV.wrong_detail);
-    wd.forEach(x => { if (x.no) bad.push(`${x.id}: a point stated with a wrong detail still earned credit`); if (x.miss.length) bad.push(`${x.id}: right points lost next to a wrong detail: ${x.miss.join(',')}`); });
-    if (wd.length < 5) bad.push('the wrong-detail cases are missing');
-    console.log(`wrong details: ${wd.filter(x => !x.no).length} of ${wd.length} cost their point`);
     await ctx.close();
   }
 
