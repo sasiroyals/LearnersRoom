@@ -172,14 +172,13 @@ Resources:
           ContentTypeOptions: { Override: true }
           FrameOptions: { FrameOption: SAMEORIGIN, Override: true }
           ReferrerPolicy: { ReferrerPolicy: no-referrer, Override: true }
+          # CloudFront refuses Content-Security-Policy as a custom header (400 InvalidRequest, seen on the first stack update)
+          ContentSecurityPolicy: { ContentSecurityPolicy: "sandbox allow-scripts; frame-ancestors 'self'; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob:; base-uri 'none'; form-action 'none'", Override: true }
         CustomHeadersConfig:
           Items:
             - Header: X-Robots-Tag
               Value: noindex, nofollow
               Override: true
-            - Header: Content-Security-Policy
-              Override: true
-              Value: "sandbox allow-scripts; frame-ancestors 'self'; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob:; base-uri 'none'; form-action 'none'"
             - Header: Permissions-Policy
               Override: true
               Value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"

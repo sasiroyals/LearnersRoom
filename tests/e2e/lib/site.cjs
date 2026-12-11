@@ -33,7 +33,7 @@ function runFrameHeaders() {
   if (runPolicy == null) {
     const t = fs.readFileSync(path.join(ROOT, 'infra', 'aws', 'learnersroom-hosting.yaml'), 'utf8');
     const block = t.slice(t.indexOf('  RunFrameHeaders:'));
-    const m = /Header: Content-Security-Policy\n\s+Override: true\n\s+Value: "([^"]+)"/.exec(block);
+    const m = /ContentSecurityPolicy: \{ ContentSecurityPolicy: "([^"]+)", Override: true \}/.exec(block);
     if (!m) throw new Error('no RunFrameHeaders policy in the hosting template');
     runPolicy = { 'content-security-policy': m[1], 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'no-referrer',
       'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin' };

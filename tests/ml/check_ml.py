@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ROOT / "src" / "js" / "52-ml-0-engine.js"
 
 JS = r"""
-const ML = require(process.argv[1]);
+require(process.argv[1]); const { ML } = require(require('path').join(require('path').dirname(process.argv[1]), '52-ml-0-engine.js'));   // ES modules: the file adds its functions to the engine's ML
 const r = ML.rng(42), xs = Array.from({length: 25}, () => ML.gauss(r) * 3 + 1);
 const A = [[1, 2, 3], [4, 5, 6]], B = [[7, 8], [9, 10], [11, 12]];
 const D = ML.lineData(12, 3, 2, 1.2, 7, 0, 5);
@@ -167,7 +167,7 @@ from scipy.spatial.distance import mahalanobis  # noqa: E402
 ALGO = ROOT / "src" / "js" / "52-ml-0b-algo.js"
 ALGO_JS = r"""
 { /* a block keeps this ML out of the global scope, where the algorithms file looks for the page's ML */
-const ML = require(process.argv[1]);
+require(process.argv[1]); const { ML } = require(require('path').join(require('path').dirname(process.argv[1]), '52-ml-0-engine.js'));   // ES modules: the file adds its functions to the engine's ML
 const B = ML.blobs([[2, 2], [3.5, 3.2]], 25, 1, 4), Mo = ML.moons(30, .2, 6);
 const grid = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) grid.push([-1.5 + 4.5 * i / 8, -1.2 + 3 * j / 8]);
 const nb = ML.nbFit(B.X, B.y);
@@ -244,7 +244,7 @@ from sklearn.neighbors import NearestCentroid  # noqa: E402
 EVAL = ROOT / "src" / "js" / "52-ml-0c-eval.js"
 EVAL_JS = r"""
 {
-const ML = require(process.argv[1]);
+require(process.argv[1]); const { ML } = require(require('path').join(require('path').dirname(process.argv[1]), '52-ml-0-engine.js'));   // ES modules: the file adds its functions to the engine's ML
 const r = ML.rng(3), n = 120, y = Array.from({length:n}, (_, i)=> +(r() < .2)), s = y.map(v=> +(v*.8 + ML.gauss(r)*.7).toFixed(2));
 const pred = ML.threshold(s, .4), c = ML.confusion(y, pred), R = ML.roc(y, s), C = ML.prc(y, s);
 const yr = Array.from({length:30}, (_, i)=> 2 + .5*i + Math.sin(i)), pr = yr.map((v, i)=> v + Math.cos(3*i));
@@ -274,7 +274,7 @@ from scipy.signal import correlate2d  # noqa: E402
 DEEP = ROOT / "src" / "js" / "52-ml-0d-deep.js"
 DEEP_JS = r"""
 {
-const ML = require(process.argv[1]);
+require(process.argv[1]); const { ML } = require(require('path').join(require('path').dirname(process.argv[1]), '52-ml-0-engine.js'));   // ES modules: the file adds its functions to the engine's ML
 const X = [[.5, -1], [1.2, .3], [-.7, .8], [.1, .1], [.9, -.4]], Y = [[1], [0], [1], [0], [1]];
 const nets = [{act:'tanh'}, {act:'relu', bn:true}, {act:'sigmoid', bn:true, out:'linear'}].map(o=>{ const net = ML.mlpInit([2, 3, 3, 1], {...o, seed:3}); net.L.forEach(L=> L.b = L.b.map((_, i)=> .1*i - .05)); net.L.forEach(L=> L.g = L.g.map((_, i)=> 1 + .2*i));
   const F = ML.mlpForward(net, X, {train:true}); return {o, net, out:F.out, loss:ML.mlpLoss(net, F.out, Y), G:ML.mlpBackward(net, F, Y)}; });

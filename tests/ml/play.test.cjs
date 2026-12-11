@@ -64,7 +64,7 @@ for (const set of Object.keys(SETS)) {
   ok(r.cps.map(c => c.at).join() === [0, 4, 8, 13, 17, 21, 25, 29, 33, 38, 42, 46, 50].join(), 'network checkpoints spread over the epochs'); }
 /* 6: the exercises */
 {
-  const CH = require('../e2e/lib/site.cjs').genValue('ML_DATA').challenges || [];
+  const CH = require('../lib/esm.cjs').load(['gen/ml.ML_DATA.js']).ML_DATA.challenges || [];
   ok(CH.length >= 25, `at least 25 exercises (${CH.length})`);
   const lv = l => CH.filter(c => c.level === l).length;
   ok(lv('Easy') >= 5 && lv('Medium') >= 5 && lv('Hard') >= 5, `every level has exercises (${lv('Easy')}/${lv('Medium')}/${lv('Hard')})`);
