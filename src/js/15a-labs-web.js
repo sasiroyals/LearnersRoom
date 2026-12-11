@@ -1,6 +1,9 @@
 /* 15a-labs-web.js: shared pieces for labs, and the labs for "How the web works" and "Storing data". */
 /* 5,800 / 1.2 million / 3.4 billion */
-function labBig(v){
+import { esc } from './00-core.js';
+import { sdFmt } from './12-design.js';
+import { LABS, labMs, labSeg } from './15-labs.js';
+export function labBig(v){
   const a = Math.abs(v);
   if(a >= 1e12) return (Math.round(v/1e11)/10).toLocaleString('en')+' trillion';
   if(a >= 1e9) return (Math.round(v/1e8)/10).toLocaleString('en')+' billion';
@@ -9,27 +12,27 @@ function labBig(v){
   if(a >= 10) return (Math.round(v*10)/10).toLocaleString('en');
   return (Math.round(v*100)/100).toLocaleString('en');
 }
-function labBytes(b){
+export function labBytes(b){
   const u = ['B','KB','MB','GB','TB','PB','EB']; let i = 0;
   while(b >= 1000 && i < u.length-1){ b /= 1000; i++; }
   return (b >= 100 ? Math.round(b) : Math.round(b*10)/10).toLocaleString('en')+' '+u[i];
 }
 /* horizontal bars: rows of [name, value, max, colour, label, note]; colour is ref, good, bad, mute or a wf- kind */
-function labBars(rows, title){
+export function labBars(rows, title){
   return `<div class="lx-bars">${title ? `<div class="lx-h">${title}</div>` : ''}${rows.map(([name, v, max, c, label, note])=>`<div class="lx-row"><span class="lx-name">${esc(name)}${note ? `<small>${esc(note)}</small>` : ''}</span><span class="lx-track"><i class="${(c||'ref').startsWith('wf-') ? c : 'lx-'+(c||'ref')}" style="width:${max ? Math.max(v ? 1 : 0, Math.min(100, v/max*100)) : 0}%"></i><b>${esc(label)}</b></span></div>`).join('')}</div>`;
 }
 /* the working of an estimate: [what, the sum, the answer] */
-function labSheet(rows, title){
+export function labSheet(rows, title){
   return `<div class="lx-sheet">${title ? `<div class="lx-h">${title}</div>` : ''}${rows.map(([what, sum, ans, c])=>`<div class="lx-line${c ? ' '+c : ''}"><span>${esc(what)}</span><code>${esc(sum)}</code><b>${esc(ans)}</b></div>`).join('')}</div>`;
 }
 /* a tile per thing (server, shard, partition): [title, sub, fill 0..1, colour, foot] */
-function labTiles(tiles, cols){
+export function labTiles(tiles, cols){
   return `<div class="lx-tiles" style="--cols:${cols||'auto-fill'}">${tiles.map(([t, sub, fill, c, foot])=>`<div class="lx-tile lx-t-${c||'ok'}"><div class="lx-meter"><i style="height:${Math.round(Math.max(0, Math.min(1, fill))*100)}%"></i></div><b>${esc(t)}</b><span>${esc(sub)}</span>${foot ? `<em>${esc(foot)}</em>` : ''}</div>`).join('')}</div>`;
 }
-const labMsF = ms => ms < 10 ? (Math.round(ms*10)/10)+' ms' : labMs(ms);   /* 0.6 ms, 4.2 ms, 120 ms, 1.40 s */
-const labBtn = (act, text, on = true, main = false)=> `<button type="button" class="btn${main ? ' primary' : ''}" data-lab-act="${act}" ${on ? '' : 'disabled'}>${esc(text)}</button>`;
-const labBtns = (label, html)=> `<div class="lab-grp"><span class="lab-grp-h">${esc(label)}</span><div class="pl-btns">${html}</div></div>`;
-const labRange = (key, label, min, max, step, v, out)=> `<div class="lab-grp lab-wide"><span class="lab-grp-h">${esc(label)}</span><label class="pl-rps"><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-lab-range="${key}" aria-label="${esc(label)}"><b data-lab-out="${key}">${esc(out)}</b></label></div>`;
+export const labMsF = ms => ms < 10 ? (Math.round(ms*10)/10)+' ms' : labMs(ms);   /* 0.6 ms, 4.2 ms, 120 ms, 1.40 s */
+export const labBtn = (act, text, on = true, main = false)=> `<button type="button" class="btn${main ? ' primary' : ''}" data-lab-act="${act}" ${on ? '' : 'disabled'}>${esc(text)}</button>`;
+export const labBtns = (label, html)=> `<div class="lab-grp"><span class="lab-grp-h">${esc(label)}</span><div class="pl-btns">${html}</div></div>`;
+export const labRange = (key, label, min, max, step, v, out)=> `<div class="lab-grp lab-wide"><span class="lab-grp-h">${esc(label)}</span><label class="pl-rps"><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-lab-range="${key}" aria-label="${esc(label)}"><b data-lab-out="${key}">${esc(out)}</b></label></div>`;
 
 Object.assign(LABS, {
 /* ---------- HTTP and APIs: build a request, read the reply ---------- */

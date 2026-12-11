@@ -2,14 +2,18 @@
    Every figure comes from the model in each journey's `note`; the assumptions are stated there, never random. */
 
 /* one row of the timeline: [direction, what, start ms, length ms, colour, off the reply path?] */
-function jrGantt(rows, title){
+import { esc } from './00-core.js';
+import { LABS, labMs, labSeg } from './15-labs.js';
+import { labBig, labMsF } from './15a-labs-web.js';
+import { labNote, labPct } from './15f-labs-found.js';
+export function jrGantt(rows, title){
   const end = Math.max(1, ...rows.map(r=> r[2] + r[3]));
   return `<div class="lx-h">${title}</div><div class="lab-gantt">${rows.map(([dir, name, t, ms, c, off])=>
     `<div class="lg-row${off ? ' skip' : ''}"><span class="lg-name">${dir === 'out' ? '→ ' : dir === 'back' ? '← ' : ''}${esc(name)}${off ? '<small>after the reply: not on the user\'s path</small>' : ''}</span><span class="lg-track"><i class="${c}" style="left:${t/end*100}%;width:${Math.max(ms/end*100, ms ? .8 : 0)}%"></i><b style="left:${Math.min((t+ms)/end*100, 78)}%">${labMsF(ms)}</b></span></div>`).join('')}</div>`
     + `<p class="lx-note"><b>→</b> request on its way in · <b>←</b> response on its way back</p>`;
 }
 /* lay rows end to end; rows marked `par` start with the previous one */
-function jrChain(list){
+export function jrChain(list){
   let t = 0, last = 0;
   return list.map(([dir, name, ms, c, off, par])=>{ const s = par ? last : t; last = s; if(!off) t = s + ms; return [dir, name, s, ms, c, off]; });
 }

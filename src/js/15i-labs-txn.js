@@ -1,5 +1,8 @@
 /* 15i-labs-txn.js: labs for distributed transactions, sagas, the outbox and delivery guarantees.
    Each model is spelled out in its `note`. Assumptions are stated, typical figures, never random. */
+import { LABS, labMs, labSeg } from './15-labs.js';
+import { labBars, labBig, labBytes, labMsF, labTiles } from './15a-labs-web.js';
+import { labNote } from './15f-labs-found.js';
 
 Object.assign(LABS, {
 /* ---------- Two-phase commit ---------- */

@@ -2,15 +2,18 @@
    A problem's [play] section lists request flows (paths through the diagram), optional per-box settings and goals.
    Every tick the model works out each box's load, how busy it is, the latency it adds and the requests it drops,
    then the diagram, the live charts and the goals update. */
-const PL_CAP = {client:1e9, ext:1e9, cdn:1e6, lb:50000, gateway:20000, service:3000, worker:1000, cache:80000, db:4000, queue:20000, stream:50000, store:5000, search:3000, dns:50000};
-const PL_MS  = {client:0, ext:60, cdn:1, lb:1, gateway:1, service:2, worker:5, cache:1, db:5, queue:3, stream:3, store:30, search:20, dns:2};
-const PL_COST = {client:0, ext:0, cdn:400, lb:200, gateway:150, service:120, worker:120, cache:300, db:900, queue:150, stream:400, store:100, search:600, dns:100};
-const PL_TICK = 250, PL_KEEP = 80;
-const pl = { on:false, timer:null, anim:null, rps:0, cache:true, n:{}, killed:false, hist:[], goals:{}, hold:{}, last:null, log:[], sel:null, warned:{} };
+import { $, esc } from './00-core.js';
+import { SD_LBL, SD_VH, SD_WORK, SD_Y0, sdBlock, sdFace, sdFit, sdFmt, sdProb, sdUseScale, sdViewBox, sdWire } from './12-design.js';
+import { PL_CAP, PL_COST, PL_MS } from './12-parts.js';
+import { aiServe } from './70-aisd-0-model.js';
+import { AI_ENC_WAIT, aiEmbed, aiRerank, aiVector } from './70-aisd-1-retrieval.js';
+import { aiGuard } from './70-aisd-2-traffic.js';
+export const PL_TICK = 250, PL_KEEP = 80;
+export const pl = { on:false, timer:null, anim:null, rps:0, cache:true, n:{}, killed:false, hist:[], goals:{}, hold:{}, last:null, log:[], sel:null, warned:{} };
 
-function plCfg(){ return sdProb().play; }
-function plNodes(){ return Object.fromEntries(sdProb().node.map(n=>[n.id,n])); }
-function plSet(id){ const c = plCfg(), o = (c.node||[]).find(x=>x.id===id) || {}, k = plNodes()[id].kind;
+export function plCfg(){ return sdProb().play; }
+export function plNodes(){ return Object.fromEntries(sdProb().node.map(n=>[n.id,n])); }
+export function plSet(id){ const c = plCfg(), o = (c.node||[]).find(x=>x.id===id) || {}, k = plNodes()[id].kind;
   /* serve = {gpu, model, prompt, output, ...}: a GPU model server whose capacity, first-token time and price come from
      the serving maths in 70-aisd-0-model.js, not from a typed-in number */
   const S = o.serve && typeof aiServe==='function' ? aiServe(o.serve) : null;
@@ -29,30 +32,32 @@ function plSet(id){ const c = plCfg(), o = (c.node||[]).find(x=>x.id===id) || {}
   /* with a chunk size it is embedding documents (chunks a second), else short questions */
   if(E) return {cap: o.embed.chunk ? E.chunkS : E.queryS, ms: o.embed.chunk ? 1000*(AI_ENC_WAIT + E.chunk/E.tokS) : E.queryMs, cost: E.usdHour*730, n0: o.n ?? 1, max: o.max ?? 40, fixed:false, embed:E};
   return {cap: o.cap ?? PL_CAP[k], ms: o.ms ?? PL_MS[k], cost: o.cost ?? PL_COST[k], n0: o.n ?? 1, max: o.max ?? 40, fixed: k==='client' || k==='ext'}; }
-function plReset(){
+export function plReset(){
   const c = plCfg(); pl.rps = c.rps || 1000; pl.cache = true; pl.killed = false; pl.hist = []; pl.hold = {}; pl.log = []; pl.warned = {}; pl.sel = null;
   pl.n = {}; plInvolved().forEach(id=> pl.n[id] = plSet(id).n0);
   if(!pl.goals[sdProb().id]) pl.goals[sdProb().id] = {};
 }
-function plCacheLabel(){ const f = (plCfg().flow||[]).find(f=>f.cache); return f ? plNodes()[f.cache].label : 'Cache'; }
-function plInvolved(){ const s = new Set(); (plCfg().flow||[]).forEach(f=> f.path.forEach(id=>s.add(id))); return [...s]; }
+export function plCacheLabel(){ const f = (plCfg().flow||[]).find(f=>f.cache); return f ? plNodes()[f.cache].label : 'Cache'; }
+export function plInvolved(){ const s = new Set(); (plCfg().flow||[]).forEach(f=> f.path.forEach(id=>s.add(id))); return [...s]; }
 
 /* The model: one pass over every flow. */
-function plModel(){
+/* st: the traffic state (rps, cache, n = servers per box); the Run it yourself page passes its own (pl), Operate it
+   (15x-oplive.js) passes the scenario's. */
+export function plModel(st = pl){
   const c = plCfg(), N = plNodes(), load = {}, util = {}, lat = {}, drop = {};
   const flows = (c.flow||[]).map(f=>{
-    const hit = pl.cache && f.cache && pl.n[f.cache] > 0 ? (f.hit ?? .9) : 0;
+    const hit = st.cache && f.cache && st.n[f.cache] > 0 ? (f.hit ?? .9) : 0;
     const hops = []; let share = 1;
     for(const id of f.path){
-      if(f.cache===id && (!pl.cache || pl.n[id]===0)) continue;          /* cache off or dead: skip it */
+      if(f.cache===id && (!st.cache || st.n[id]===0)) continue;          /* cache off or dead: skip it */
       hops.push([id, share]);
       if(f.cache===id) share *= (1-hit);                                   /* hits stop here */
     }
     return {f, hops, hit};
   });
-  flows.forEach(({f, hops})=> hops.forEach(([id, s])=>{ load[id] = (load[id]||0) + pl.rps * f.share * s; }));
+  flows.forEach(({f, hops})=> hops.forEach(([id, s])=>{ load[id] = (load[id]||0) + st.rps * f.share * s; }));
   Object.keys(load).forEach(id=>{
-    const S = plSet(id), n = S.fixed ? 1 : pl.n[id];
+    const S = plSet(id), n = S.fixed ? 1 : st.n[id];
     if(!n){ util[id] = Infinity; drop[id] = 1; lat[id] = 0; return; }
     const u = load[id] / (S.cap * n); util[id] = u;
     drop[id] = u > 1 ? 1 - 1/u : 0;
@@ -67,20 +72,20 @@ function plModel(){
     hops.forEach(([id])=>{ const v = lat[id]; if(before) hitL += v; missL += v; if(id===f.cache) before = false; });
     const avg = l + (f.cache && hit ? hit*hitL + (1-hit)*missL : missL);
     const tail = l + missL;
-    served += pl.rps * f.share * ok; total += pl.rps * f.share; latSum += avg * f.share; worst = Math.max(worst, tail);
+    served += st.rps * f.share * ok; total += st.rps * f.share; latSum += avg * f.share; worst = Math.max(worst, tail);
   });
   const err = total ? Math.max(0, 1 - served/total) : 0;
   const busiest = Object.keys(util).filter(id=>!plSet(id).fixed).sort((a,b)=> util[b]-util[a])[0];
   const p95 = Math.round(Math.max(latSum * 1.3, worst * (err > .001 ? 1.6 : 1.15)));
-  const cost = plInvolved().reduce((a,id)=> a + (plSet(id).fixed ? 0 : plSet(id).cost * pl.n[id]), 0);
+  const cost = plInvolved().reduce((a,id)=> a + (plSet(id).fixed ? 0 : plSet(id).cost * st.n[id]), 0);
   return {load, util, lat, drop, served:Math.round(served), err, p95, cost, busiest, flows};
 }
 
-function plFmt(n){ return n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,'')+'M' : n >= 1e3 ? (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k' : String(Math.round(n)); }
-function plSlider(v){ return Math.round(Math.pow(10, 2 + v/1000*3.3)); }          /* 100 .. ~200,000 requests a second */
-function plUnslider(r){ return Math.round((Math.log10(Math.max(100,r)) - 2)/3.3*1000); }
+export function plFmt(n){ return n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,'')+'M' : n >= 1e3 ? (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k' : String(Math.round(n)); }
+export function plSlider(v){ return Math.round(Math.pow(10, 2 + v/1000*3.3)); }          /* 100 .. ~200,000 requests a second */
+export function plUnslider(r){ return Math.round((Math.log10(Math.max(100,r)) - 2)/3.3*1000); }
 
-function plRender(){
+export function plRender(){
   const P = sdProb(), c = plCfg(), root = $('#sd-playground'); if(!root) return;
   root.innerHTML = `
     <p class="pl-intro">${sdFmt(c.intro || 'Set the traffic and see what breaks.')}</p>
@@ -105,10 +110,19 @@ function plRender(){
 }
 
 /* Badge under the box, or above it when the box sits at the bottom edge of the canvas. */
-function plBadgeY(n){ const below = n.y+SD_LBL+24; return below > SD_Y0+SD_VH-14 ? n.y-SD_WORK : below; }
+export function plBadgeY(n){ const below = n.y+SD_LBL+24; return below > SD_Y0+SD_VH-14 ? n.y-SD_WORK : below; }
 
 /* The diagram: the whole architecture, boxes coloured by how busy they are. */
-function plDrawDiagram(){
+export function plDrawDiagram(){
+  $('#pl-canvas').innerHTML = plDiagram('Click a part to add or remove servers.');
+  sdFit($('#pl-canvas'));
+  const inv = new Set(plInvolved());
+  $('#pl-canvas').querySelectorAll('[data-pn]').forEach(g=>{ const f = ()=>{ if(!inv.has(g.dataset.pn) || plSet(g.dataset.pn).fixed) return; pl.sel = pl.sel===g.dataset.pn ? null : g.dataset.pn; plTick(true); };
+    g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
+  plDots();
+}
+/* the live diagram's markup (the Run it yourself page and Operate it draw the same picture) */
+export function plDiagram(hint){
   sdUseScale(sdProb());
   const P = sdProb(), N = plNodes(), inv = new Set(plInvolved());
   let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="Live architecture of ${esc(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
@@ -120,27 +134,23 @@ function plDrawDiagram(){
       + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${plBadgeY(n)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : '') + `</g>`;
   });
   h += `</svg>`;
-  $('#pl-canvas').innerHTML = `<div class="sd-stage">${h}</div><p class="sd-hint">Click a part to add or remove servers.</p>`;
-  sdFit($('#pl-canvas'));
-  $('#pl-canvas').querySelectorAll('[data-pn]').forEach(g=>{ const f = ()=>{ if(!inv.has(g.dataset.pn) || plSet(g.dataset.pn).fixed) return; pl.sel = pl.sel===g.dataset.pn ? null : g.dataset.pn; plTick(true); };
-    g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
-  plDots();
+  return `<div class="sd-stage">${h}</div><p class="sd-hint">${esc(hint)}</p>`;
 }
 
 /* Moving dots: more dots for more traffic, red ones when that hop is dropping requests. */
-function plDots(){
-  if(pl.anim) cancelAnimationFrame(pl.anim);
+export function plDots(st = pl){
+  if(st.anim) cancelAnimationFrame(st.anim);
   const N = plNodes(), g = $('#pl-dots'); if(!g) return;
   const t0 = performance.now();
   const frame = t=>{
-    if(!pl.on || !$('#pl-dots')) return;
-    const m = pl.last; if(!m){ pl.anim = requestAnimationFrame(frame); return; }
+    if(!st.on || !g.isConnected) return;
+    const m = st.last; if(!m){ st.anim = requestAnimationFrame(frame); return; }
     let h = '';
     m.flows.forEach(({f, hops}, fi)=>{
-      const per = Math.max(1, Math.min(6, Math.round(Math.log10(Math.max(10, pl.rps*f.share))) - 1));
+      const per = Math.max(1, Math.min(6, Math.round(Math.log10(Math.max(10, st.rps*f.share))) - 1));
       for(let i=0;i<hops.length-1;i++){
         const src = hops[i][0]===f.cache && i && !f.through ? hops[i-1][0] : hops[i][0];   /* a cache-aside miss goes on from the service; a CDN (through = true) passes it on itself */
-        const a = N[src], b = N[hops[i+1][0]], load = pl.rps*f.share*hops[i+1][1]; if(load < 1) continue;
+        const a = N[src], b = N[hops[i+1][0]], load = st.rps*f.share*hops[i+1][1]; if(load < 1) continue;
         const w = sdWire(a,b), bad = (m.drop[hops[i+1][0]]||0) > .02, speed = 900 + 200*i;
         const nd = Math.max(1, Math.round(per*Math.min(1, hops[i+1][1]*1.5)));
         for(let d=0; d<nd; d++){ const k = (((t - t0)/speed) + d/nd + fi*.37) % 1, at = w.at(k);
@@ -148,29 +158,33 @@ function plDots(){
       }
     });
     g.innerHTML = h;
-    pl.anim = requestAnimationFrame(frame);
+    st.anim = requestAnimationFrame(frame);
   };
-  pl.anim = requestAnimationFrame(frame);
+  st.anim = requestAnimationFrame(frame);
 }
 
-function plTick(now){
+export function plTick(now){
   const m = plModel(); pl.last = m;
   if(!now || !pl.hist.length) { pl.hist.push({p95:m.p95, served:m.served, err:m.err}); if(pl.hist.length > PL_KEEP) pl.hist.shift(); }
   else pl.hist[pl.hist.length-1] = {p95:m.p95, served:m.served, err:m.err};
   const v = $('#pl-rps-v'); if(v) v.textContent = plFmt(pl.rps) + ' requests a second';
   const cb = $('#pl-cache'); if(cb){ cb.textContent = `${plCacheLabel()}: ${pl.cache ? 'on' : 'off'}`; cb.setAttribute('aria-pressed', pl.cache); cb.classList.toggle('off', !pl.cache); }
-  /* boxes: how many servers and how busy */
-  plInvolved().forEach(id=>{
-    const g = document.querySelector(`[data-pn="${id}"]`), u = m.util[id], b = $('#pl-b-'+id); if(!g) return;
-    const lvl = !isFinite(u) ? 'dead' : u > 1 ? 'over' : u > .75 ? 'warm' : u > 0 ? 'ok' : 'idle';
-    g.classList.remove('pl-ok','pl-warm','pl-over','pl-dead','pl-sel'); g.classList.add('pl-'+lvl); if(pl.sel===id) g.classList.add('pl-sel');
-    if(b) b.textContent = !isFinite(u) ? 'all servers down' : `${pl.n[id]} × · ${u===undefined ? 'idle' : Math.round(u*100)+'% busy'}`;
-  });
+  plBoxes(m);
   plBox(m); plCharts(m); plGoals(m); plNarrate(m);
 }
 
+/* boxes: how many servers and how busy */
+export function plBoxes(m, st = pl){
+  plInvolved().forEach(id=>{
+    const g = document.querySelector(`[data-pn="${id}"]`), u = m.util[id], b = $('#pl-b-'+id); if(!g) return;
+    const lvl = !isFinite(u) ? 'dead' : u > 1 ? 'over' : u > .75 ? 'warm' : u > 0 ? 'ok' : 'idle';
+    g.classList.remove('pl-ok','pl-warm','pl-over','pl-dead','pl-sel'); g.classList.add('pl-'+lvl); if(st.sel===id) g.classList.add('pl-sel');
+    if(b) b.textContent = !isFinite(u) ? 'all servers down' : `${st.n[id]} × · ${u===undefined ? 'idle' : Math.round(u*100)+'% busy'}`;
+  });
+}
+
 /* The selected box: servers, capacity and buttons. */
-function plBox(m){
+export function plBox(m){
   const box = $('#pl-box'); if(!box) return;
   if(!pl.sel){ box.innerHTML = `<p class="sd-mini">Tip: click a box on the diagram to add or remove its servers.</p>`; return; }
   const n = plNodes()[pl.sel], S = plSet(pl.sel), u = m.util[pl.sel];
@@ -182,22 +196,24 @@ function plBox(m){
 }
 
 /* Kill one server on the busiest box that has more than nothing. */
-function plChaos(){
-  const m = pl.last || plModel();
-  const ids = plInvolved().filter(id=> !plSet(id).fixed && pl.n[id] > 0 && (m.load[id]||0) > 0).sort((a,b)=> (m.util[b]||0) - (m.util[a]||0));
-  const id = ids.find(i=> plNodes()[i].kind==='service') || ids[0]; if(!id) return;
+export function plVictim(m, st = pl){
+  const ids = plInvolved().filter(id=> !plSet(id).fixed && st.n[id] > 0 && (m.load[id]||0) > 0).sort((a,b)=> (m.util[b]||0) - (m.util[a]||0));
+  return ids.find(i=> plNodes()[i].kind==='service') || ids[0];
+}
+export function plChaos(){
+  const id = plVictim(pl.last || plModel()); if(!id) return;
   pl.n[id]--; pl.killed = true;
   const n = plNodes()[id];
   plSay(pl.n[id] ? `A ${n.label} server crashed. ${pl.n[id]} left: the others take its share.` : `The only ${n.label} server crashed. Nothing is left to answer those requests!`, 'bad');
   pl.sel = id; plTick(true);
 }
 
-function plSpark(vals, cls, max){
+export function plSpark(vals, cls, max){
   const W = 200, H = 46, mx = max || Math.max(1, ...vals);
   const pts = vals.map((v,i)=> `${(i/(PL_KEEP-1)*W).toFixed(1)},${(H - Math.min(1, v/mx)*(H-4) - 2).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" class="pl-spark ${cls}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
 }
-function plCharts(m){
+export function plCharts(m){
   const el = $('#pl-charts'); if(!el) return;
   const H = pl.hist, p = H.map(x=>x.p95), s = H.map(x=>x.served), e = H.map(x=>x.err*100);
   const pc = m.p95 > 300 ? 'bad' : m.p95 > 120 ? 'warn' : 'good', ec = m.err > .05 ? 'bad' : m.err > .005 ? 'warn' : 'good';
@@ -209,7 +225,7 @@ function plCharts(m){
 }
 
 /* Goals: each must hold for a few seconds to count. */
-function plGoalMet(g, m){
+export function plGoalMet(g, m){
   if(g.rps && pl.rps < g.rps) return false;
   if(g.p95 && m.p95 > g.p95) return false;
   if(g.err !== undefined && m.err*100 > g.err) return false;
@@ -219,7 +235,7 @@ function plGoalMet(g, m){
   if(g.overload && !((m.util[g.overload]||0) > 1)) return false;
   return true;
 }
-function plGoals(m){
+export function plGoals(m){
   const el = $('#pl-goals'), done = pl.goals[sdProb().id], G = plCfg().goal || []; if(!el) return;
   G.forEach((g,i)=>{ if(done[i]) return;
     if(plGoalMet(g, m)){ pl.hold[i] = (pl.hold[i]||0) + 1; if(pl.hold[i]*PL_TICK >= (g.hold ?? 3)*1000){ done[i] = true; plSay(`Goal reached: ${g.text}${g.win ? ' '+g.win : ''}`, 'good'); } }
@@ -230,8 +246,8 @@ function plGoals(m){
 }
 
 /* A running commentary on what is happening. */
-function plSay(t, cls){ pl.log.unshift({t, cls:cls||''}); pl.log = pl.log.slice(0, 4); const el = $('#pl-log'); if(el) el.innerHTML = pl.log.map((x,i)=>`<p class="${x.cls}${i?' old':''}">${sdFmt(x.t)}</p>`).join(''); }
-function plNarrate(m){
+export function plSay(t, cls){ pl.log.unshift({t, cls:cls||''}); pl.log = pl.log.slice(0, 4); const el = $('#pl-log'); if(el) el.innerHTML = pl.log.map((x,i)=>`<p class="${x.cls}${i?' old':''}">${sdFmt(x.t)}</p>`).join(''); }
+export function plNarrate(m){
   plInvolved().forEach(id=>{
     const u = m.util[id], n = plNodes()[id], st = !isFinite(u) ? 'dead' : u > 1 ? 'over' : u > .8 ? 'warm' : 'ok', was = pl.warned[id] || 'ok';
     if(st===was || plSet(id).fixed) return; pl.warned[id] = st;
@@ -241,8 +257,8 @@ function plNarrate(m){
   });
 }
 
-function plStart(){ plStop(); pl.on = true; if(!pl.n || !Object.keys(pl.n).length || pl.pid !== sdProb().id){ pl.pid = sdProb().id; plReset(); } plRender(); pl.timer = setInterval(()=>plTick(false), PL_TICK); }
-function plStop(){ pl.on = false; if(pl.timer){ clearInterval(pl.timer); pl.timer = null; } if(pl.anim){ cancelAnimationFrame(pl.anim); pl.anim = null; } }
+export function plStart(){ plStop(); pl.on = true; if(!pl.n || !Object.keys(pl.n).length || pl.pid !== sdProb().id){ pl.pid = sdProb().id; plReset(); } plRender(); pl.timer = setInterval(()=>plTick(false), PL_TICK); }
+export function plStop(){ pl.on = false; if(pl.timer){ clearInterval(pl.timer); pl.timer = null; } if(pl.anim){ cancelAnimationFrame(pl.anim); pl.anim = null; } }
 
 /* Hook for the end-to-end tests. */
 window.LR_PLAY = { state: ()=>pl, model: ()=>plModel(), cfg: ()=>plCfg(), fixed: id=>plSet(id).fixed, set: r=>{ pl.rps = r; plTick(true); } };

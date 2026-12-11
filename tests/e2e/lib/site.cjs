@@ -25,6 +25,22 @@ function csp() {
   return cspPolicy;
 }
 const cspHeaders = () => CSP_ON ? { 'content-security-policy-report-only': csp() } : {};
+/* Phase 2B: the Python runner frame (assets/run/) is always served with the headers the hosting template prepares for
+   it (RunFrameHeaders: enforced sandboxing policy, SAMEORIGIN framing, no referrer), so every suite that runs Python
+   runs it under them. */
+let runPolicy = null;
+function runFrameHeaders() {
+  if (runPolicy == null) {
+    const t = fs.readFileSync(path.join(ROOT, 'infra', 'aws', 'learnersroom-hosting.yaml'), 'utf8');
+    const block = t.slice(t.indexOf('  RunFrameHeaders:'));
+    const m = /Header: Content-Security-Policy\n\s+Override: true\n\s+Value: "([^"]+)"/.exec(block);
+    if (!m) throw new Error('no RunFrameHeaders policy in the hosting template');
+    runPolicy = { 'content-security-policy': m[1], 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin' };
+  }
+  return runPolicy;
+}
+const headersFor = file => /[\\/]assets[\\/]run[\\/]/.test(file) ? runFrameHeaders() : file.endsWith('.html') ? cspHeaders() : {};
 function cspNote(where, text) {
   fs.appendFileSync(CSP_LOG, JSON.stringify({ suite: path.basename(process.argv[1] || ''), where, text: String(text).slice(0, 400) }) + '\n');
 }
@@ -34,7 +50,7 @@ async function serve() {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const file = path.join(ROOT, p === '/' ? 'index.html' : p);
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', ...(file.endsWith('.html') ? cspHeaders() : {}) });
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', ...headersFor(file) });
     fs.createReadStream(file).pipe(res);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -85,17 +101,17 @@ function siteFile(url) {
 }
 function fulfillSite(r) {
   const f = siteFile(r.request().url());
-  return r.fulfill({ path: f, contentType: TYPES[path.extname(f)] || 'application/octet-stream', headers: f.endsWith('.html') ? cspHeaders() : {} });
+  return r.fulfill({ path: f, contentType: TYPES[path.extname(f)] || 'application/octet-stream', headers: headersFor(f) });
 }
 async function routeSite(target, origin) {
   await target.route(origin.replace(/\/$/, '') + '/**', fulfillSite);
 }
-/* every bundle fetched, for suites that drive a track's functions directly rather than through its address */
-const loadAll = page => page.evaluate(() => LR_BUNDLES ? Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)) : null);
-/* in place of page.setContent(the one-file page): open the split site at http://lr.test/<hash> with every bundle */
+/* every bundle fetched, for suites that drive a track's functions directly, those of the second manifest (Phase 2B: System Design's lesson bundles, 00c-loader.js lrMore) too */
+const loadAll = page => page.evaluate(() => LR_BUNDLES ? lrMore().then(() => Promise.all(Object.keys(LR_BUNDLES).map(lrNeed))) : null);
+/* in place of page.setContent(the one-file page): open the split site at https://lr.test/<hash> with every bundle */
 async function openSite(page, hash = '', opts = {}) {
-  await routeSite(page, 'http://lr.test');
-  await page.goto('http://lr.test/' + hash);
+  await routeSite(page, 'https://lr.test');
+  await page.goto('https://lr.test/' + hash);
   if (opts.all !== false) await loadAll(page);
 }
 /* the whole split site as text: index.html and every bundle (for checks that scan what the site ships) */
@@ -104,4 +120,15 @@ function siteText() {
   return [path.join(ROOT, 'index.html'), ...(fs.existsSync(b) ? fs.readdirSync(b).sort().map(f => path.join(b, f)) : [])].map(f => fs.readFileSync(f, 'utf8')).join('\n');
 }
 
-module.exports = { ROOT, csp, CSP_LOG, serve, context, singleHtml, fulfillSite, routeSite, openSite, loadAll, siteText };
+/* a value build.py generated, as the site ships it: src/js/gen/<module>.js holds `export const NAME = <JSON>;` (run
+   python build.py first). esbuild reprints the bundles' code, so read the data here, not out of b/. */
+function genValue(name) {
+  const dir = path.join(ROOT, 'src', 'js', 'gen'), re = new RegExp('^export const ' + name + ' = (.*);$', 'm');
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.js')).sort()) {
+    const m = re.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
+    if (m) return JSON.parse(m[1]);
+  }
+  throw new Error(name + ' is not in src/js/gen (run python build.py)');
+}
+
+module.exports = { ROOT, TYPES, csp, runFrameHeaders, headersFor, CSP_LOG, serve, context, singleHtml, fulfillSite, routeSite, openSite, loadAll, siteText, genValue };

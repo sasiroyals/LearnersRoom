@@ -32,6 +32,7 @@ const ONLY = process.argv.slice(2);
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('https://lr.test/#/dsa/150');
   await page.waitForSelector('.ix-rows');
+  await page.evaluate(() => lrNeed('i150-p'));   // every problem's help (Phase 2B: one bundle per problem, i150-p brings them all)
 
   // 1. every walkthrough's brute force, counted in the browser
   const res = await page.evaluate(async only => {

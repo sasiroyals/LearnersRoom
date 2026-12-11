@@ -1,29 +1,39 @@
 /* 30-coach.js: shared pieces of what used to be the AI Coach: the mock interview setup and scorecard (the room itself
    is 31-interviewer.js, drawn on the Interview page), small Markdown for Tony and the interviewer, references to site
    content, and adding tasks to My Plan. No language model is used anywhere on the site. */
+import { LR_META } from './gen/meta.js';
+import { $, esc, store } from './00-core.js';
+import { lrMaybe, lrMod, lrWith } from './00c-loader.js';
+import { mode, setMode } from './00d-modes.js';
+import { pd, toast } from './00e-ui.js';
+import { CX_ICON, cxJ, cxMd, cxRef, cxWireMd } from './07e-refs.js';
+import { ivCovers, ivToks } from './20k-text.js';
+import { cxIvStart, cxRenderRoom, cxVerdictClass, cxVerdictText, ivBigO, ivJudgeAns, ivProbe, ivRule, ivScore, ivSdConcepts } from './31-interviewer.js';
+import { CX_IVS, CX_LIVE, IQ_BY, cx, cxIvLive, renderInterview } from './32-interview.js';
+import { IQ_DATA } from './gen/interview.IQ_DATA.js';
 
 
-const cxLogs = k => cxJ(k, []);
+export const cxLogs = k => cxJ(k, []);
 /* ---------- the page ---------- */
 /* the mock interview is drawn on the Interview page; redraw it there */
-function cxIvRedraw(){ if(mode==='interview') renderInterview(); }
+export function cxIvRedraw(){ if(mode==='interview') renderInterview(); }
 
 
 /* ---------- Mock interview ---------- */
-const CX_IV_KINDS = [
+export const CX_IV_KINDS = [
   ['coding', 'Coding', 'A problem from the Important 150. Talk it through, write the code, run the real tests.'],
   ['system', 'System design', 'Design one of the site\'s system design problems, from requirements to deep dives.'],
   ['python', 'Python deep dive', 'Questions on the Python language and its internals, at your level.'],
   ['java', 'Java and OOP deep dive', 'Questions on Java, objects, interfaces, collections and the JVM.'],
 ];
-const CX_DIMS = {
+export const CX_DIMS = {
   coding: ['Problem understanding', 'Approach and algorithm', 'Code correctness', 'Complexity analysis', 'Testing and edge cases', 'Communication'],
   system: ['Requirements and scope', 'Estimates and constraints', 'High-level design', 'Data model and APIs', 'Deep dives and trade-offs', 'Communication'],
   python: ['Language knowledge', 'Depth of understanding', 'Code reading and writing', 'Communication'],
   java: ['Language knowledge', 'Object-oriented design', 'Depth of understanding', 'Communication'],
 };
 /* the setup choices, as buttons (the site uses tabs and chips, not dropdowns) */
-function cxOpts(S){
+export function cxOpts(S){
   const grp = (label, key, items, cls='seg')=> `<div class="cx-og"><span class="cx-ol" id="cx-ol-${key}">${label}</span><div class="${cls==='seg' ? 'seg-tabs cx-seg' : 'cx-chips2'}" role="radiogroup" aria-labelledby="cx-ol-${key}">${items.map(([v, t])=> `<button type="button" role="radio" data-opt="${key}" data-val="${esc(v)}" aria-checked="${String(S[key])===String(v)}">${esc(t)}</button>`).join('')}</div></div>`;
   const lv = [['Easy', 'Easy'], ['Medium', 'Medium'], ['Hard', 'Hard']], mins = grp('Length', 'mins', [20, 30, 45, 60].map(m=> [m, m + ' min']));
   if(S.kind==='coding') return grp('Level', 'level', [['any', 'Any'], ...lv]) + grp('Language', 'lang', [['py', 'Python, tests run here'], ['java', 'Java, read not run']]) + mins
@@ -34,11 +44,11 @@ function cxOpts(S){
   return grp('Level', 'level', [['Easy', 'Junior'], ['Medium', 'Mid-level'], ['Hard', 'Senior']]) + mins
     + grp('Topic', 'track', [['', 'Any topic'], ...[...new Set(((IQ_DATA.find(T=> T.key===lg) || {}).q || []).map(q=> q.area))].map(a=> [a, a])], 'chips');
 }
-function cxIvSave(L){ store.set(CX_LIVE, JSON.stringify(L)); }
-const cxClock = s => Math.floor(s/60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-const cxIvElapsed = L => Math.floor((Date.now() - L.t0)/1000);
+export function cxIvSave(L){ store.set(CX_LIVE, JSON.stringify(L)); }
+export const cxClock = s => Math.floor(s/60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+export const cxIvElapsed = L => Math.floor((Date.now() - L.t0)/1000);
 
-function cxRenderInterview(v){
+export function cxRenderInterview(v){
   const L = cxIvLive();
   if(cx.report) return cxRenderReport(v, cx.report);
   if(L) return cxRenderRoom(v, L);
@@ -55,7 +65,7 @@ function cxRenderInterview(v){
   v.querySelectorAll('[data-rep]').forEach(b=> b.onclick = ()=>{ cx.report = cxLogs(CX_IVS)[+b.dataset.rep]; cxIvRedraw(); });
   $('#cx-start').onclick = ()=> cxIvStart();
 }
-function cxRenderReport(v, R){
+export function cxRenderReport(v, R){
   const sc = ['Not enough evidence', 'Weak', 'Mixed', 'Good', 'Strong'];
   v.innerHTML = `<div class="cx-pad"><article class="cx-rep">
     <div class="lr-subbar cx-repbar"><button type="button" class="lr-back" id="cx-rback">${CX_ICON.back}Interviews</button><span class="lr-crumb">${esc(pd.fmt(pd.key(new Date(R.at)), {weekday:'short', day:'numeric', month:'short', year:'numeric'}))} · ${cxClock(R.secs)} of ${R.mins}:00</span></div>
@@ -74,7 +84,7 @@ function cxRenderReport(v, R){
   cxWireMd(v);
   $('#cx-rback').onclick = ()=>{ cx.report = null; cxIvRedraw(); };
   $('#cx-another').onclick = ()=>{ cx.report = null; cxIvRedraw(); };
-  const tp = $('#cx-toplan'); if(tp) tp.onclick = ()=> lrWith('plan', ()=>{ if(!PL){ plS.draft = plDraft(); plS.step = 0; plS.view = 'setup'; setMode('plan'); return; } const n = cxAddToPlan(R.next.map(x=> ({kind:x.kind, ref:x.ref, why:x.why})), 'Coach: after your ' + R.title + ' interview'); toast(n ? `Added ${n} task${n > 1 ? 's' : ''} to the start of My Plan.` : 'Those are already in My Plan, now at the front.'); tp.disabled = true; tp.textContent = 'In My Plan'; });
+  const tp = $('#cx-toplan'); if(tp) tp.onclick = ()=> lrWith('plan', ()=>{ if(!lrMod('plan').PL){ lrMod('plan').plS.draft = lrMod('plan').plDraft(); lrMod('plan').plS.step = 0; lrMod('plan').plS.view = 'setup'; setMode('plan'); return; } const n = lrMod('plan').cxAddToPlan(R.next.map(x=> ({kind:x.kind, ref:x.ref, why:x.why})), 'Coach: after your ' + R.title + ' interview'); toast(n ? `Added ${n} task${n > 1 ? 's' : ''} to the start of My Plan.` : 'Those are already in My Plan, now at the front.'); tp.disabled = true; tp.textContent = 'In My Plan'; });
 }
 
-window.LR_COACH = { get state(){ return cx; }, md: cxMd, ref: cxRef, conceptsOf: pid=> ivSdConcepts(pid), probe: (id, text)=>{ const q = IQ_BY[id], T = ivToks(text); return ivProbe(q, q.points.map(pt=> ivCovers(T, pt, text)), T); }, addToPlan: (...a)=> typeof cxAddToPlan==='function' ? cxAddToPlan(...a) : 0, planCounts: t=> typeof plReallyDone==='function' ? plReallyDone(t) : null, score: L=> ivScore(L), bigO: ivBigO, sdReq: id=> typeof SD_PROBLEMS!=='undefined' && ((SD_PROBLEMS[id] || {}).walk || {}).req || null, covers: (text, point)=> ivCovers(ivToks(text), point, text), judge: (id, text, asked)=> ivJudgeAns(IQ_BY[id], text, asked), rule: (text, rules)=> ivRule(text, rules) };
+window.LR_COACH = { get state(){ return cx; }, md: cxMd, ref: cxRef, conceptsOf: pid=> ivSdConcepts(pid), probe: (id, text)=>{ const q = IQ_BY[id], T = ivToks(text); return ivProbe(q, q.points.map(pt=> ivCovers(T, pt, text)), T); }, addToPlan: (...a)=> typeof lrMaybe('plan').cxAddToPlan==='function' ? lrMod('plan').cxAddToPlan(...a) : 0, planCounts: t=> typeof lrMaybe('plan').plReallyDone==='function' ? lrMod('plan').plReallyDone(t) : null, score: L=> ivScore(L), bigO: ivBigO, sdReq: id=> typeof lrMaybe('sd').SD_PROBLEMS!=='undefined' && ((lrMod('sd').SD_PROBLEMS[id] || {}).walk || {}).req || null, covers: (text, point)=> ivCovers(ivToks(text), point, text), judge: (id, text, asked)=> ivJudgeAns(IQ_BY[id], text, asked), rule: (text, rules)=> ivRule(text, rules) };

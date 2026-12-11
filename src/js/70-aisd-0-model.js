@@ -21,23 +21,33 @@
 /* GPU spec sheets (NVIDIA, checked 2026-12-08): H100 SXM 80 GB, 3.35 TB/s, 1,979 TFLOPS BF16 with sparsity (989 dense);
    L4 24 GB, 300 GB/s, 242 TFLOPS FP16 with sparsity (121 dense). Hourly prices: AWS us-east-1 on-demand list prices
    checked 2026-12-08: p5.48xlarge (8 × H100) $55.04/h, so $6.88 per GPU; g6.xlarge (1 × L4) $0.8048/h. */
-const AI_GPUS = {
+import { lrOn, store } from './00-core.js';
+import { setMode } from './00d-modes.js';
+import { lrTrack } from './07a-catalog.js';
+import { sd } from './12-design.js';
+import { PL_CAP, PL_COST, PL_MS, SD_KIND, SD_RIG } from './12-parts.js';
+import { sdNextDeck } from './12z-sd-start.js';
+import { SD_PROBLEMS } from './gen/design.SD_PROBLEMS.js';
+import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
+import { AI_CATALOG } from './gen/design.AI_CATALOG.js';
+import { AI_CONCEPT_CATALOG } from './gen/design.AI_CONCEPT_CATALOG.js';
+export const AI_GPUS = {
   h100:{name:'H100', mem:80e9, bw:3.35e12, flops:989e12, usd:6.88, note:'H100 SXM: 80 GB, 3.35 TB/s, 989 dense TFLOPS; $6.88 an hour (one of the 8 GPUs in an AWS p5.48xlarge at $55.04/h)'},
   l4:  {name:'L4',   mem:24e9, bw:300e9,  flops:121e12, usd:0.8048, note:'L4: 24 GB, 300 GB/s, 121 dense TFLOPS; $0.80 an hour (AWS g6.xlarge)'},
 };
 /* model shapes: parameters, layers, KV heads, head size and hidden width, as published for the Llama 3.2 1B and Llama 3 8B and 70B architectures */
-const AI_MODELS = {
+export const AI_MODELS = {
   '1b': {name:'1B model',  params:1.24e9,  layers:16, kvHeads:8, headDim:64,  hidden:2048},
   '8b': {name:'8B model',  params:8.03e9,  layers:32, kvHeads:8, headDim:128, hidden:4096},
   '70b':{name:'70B model', params:70.6e9,  layers:80, kvHeads:8, headDim:128, hidden:8192},
 };
-const AI_MEM_USE = .9, AI_BW_EFF = .8, AI_MFU = .5, AI_MAX_BATCH = 256, AI_STATIC_CTX = 4096;
-const aiKvPerToken = M=> 2 * M.layers * M.kvHeads * M.headDim * 2;      /* bytes: K and V, every layer, 16-bit */
+export const AI_MEM_USE = .9, AI_BW_EFF = .8, AI_MFU = .5, AI_MAX_BATCH = 256, AI_STATIC_CTX = 4096;
+export const aiKvPerToken = M=> 2 * M.layers * M.kvHeads * M.headDim * 2;      /* bytes: K and V, every layer, 16-bit */
 
 /* o: {gpu, model, bits (16|8|4), tp (GPUs per copy), prompt, output (tokens), batching (true|false), paged (true|false),
        batch (run at most this many at once), shared (prompt tokens every request shares, cached once: prefix caching),
        extra (bytes of GPU memory held by something else, such as LoRA adapters)} */
-function aiServe(o){
+export function aiServe(o){
   const G = AI_GPUS[o.gpu || 'h100'], M = AI_MODELS[o.model || '8b'];
   const tp = Math.max(1, o.tp || 1), P = Math.max(1, o.prompt || 1000), O = Math.max(1, o.output || 250), bits = o.bits || 16;
   const paged = o.paged!==false, sh = paged ? Math.max(0, Math.min(o.shared || 0, P - 1)) : 0;
@@ -70,7 +80,7 @@ function aiServe(o){
   };
 }
 /* number formats for this module */
-const aiFmt = {
+export const aiFmt = {
   gb: b=> (b/1e9 >= 100 ? Math.round(b/1e9) : (b/1e9).toFixed(1).replace(/\.0$/, '')) + ' GB',
   mb: b=> b >= 1e9 ? aiFmt.gb(b) : Math.round(b/1e6) + ' MB',
   ms: s=> s >= 10 ? (s >= 120 ? (s >= 600 ? Math.round(s/60) : (s/60).toFixed(1).replace(/\.0$/, '')) + ' min' : Math.round(s) + ' s') : s >= 1 ? s.toFixed(1) + ' s' : Math.round(s*1000) + ' ms',
@@ -89,13 +99,13 @@ Object.assign(PL_MS, {gpu:300, vector:8});
 Object.assign(PL_COST, {gpu:5000, vector:700});
 
 /* ---------- the learning catalog ---------- */
-const AI_SEEN_KEY = 'lr.aisd.opened';
-const aiSeen = ()=>{ try{ return JSON.parse(store.get(AI_SEEN_KEY) || '[]'); }catch(e){ return []; } };
-const aiLessons = ()=> AI_CONCEPT_CATALOG.concat(AI_CATALOG).map(c=> c.id).filter(id=> SD_CONCEPTS[id] || SD_PROBLEMS[id]);
+export const AI_SEEN_KEY = 'lr.aisd.opened';
+export const aiSeen = ()=>{ try{ return JSON.parse(store.get(AI_SEEN_KEY) || '[]'); }catch(e){ return []; } };
+export const aiLessons = ()=> AI_CONCEPT_CATALOG.concat(AI_CATALOG).map(c=> c.id).filter(id=> SD_CONCEPTS[id] || SD_PROBLEMS[id]);
 /* opening an AI lesson counts it as opened (the only progress this module claims) */
 lrOn('sd:open', ()=>{
     if(sd.deck==='ai' && aiLessons().includes(sd.id)){ const s = aiSeen(); if(!s.includes(sd.id)){ s.push(sd.id); store.set(AI_SEEN_KEY, JSON.stringify(s)); } } });
-function aiOpenDeck(cat){ sdDeckNext = 'ai'; sd.cat = cat || 'concepts'; sd.view = 'list'; setMode('design'); }
+export function aiOpenDeck(cat){ sdNextDeck('ai'); sd.cat = cat || 'concepts'; sd.view = 'list'; setMode('design'); }
 /* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
 if(AI_CONCEPT_CATALOG.length) lrTrack({ id:'ai-sd',
   stats:()=> [[AI_CONCEPT_CATALOG.length, 'concepts']].concat(AI_CATALOG.length ? [[AI_CATALOG.length, 'design problems']] : []),
@@ -103,4 +113,4 @@ if(AI_CONCEPT_CATALOG.length) lrTrack({ id:'ai-sd',
   pct:()=>{ const all = aiLessons(); return aiSeen().filter(x=> all.includes(x)).length / Math.max(1, all.length); },
   next:()=>{ const s = aiSeen(), n = AI_CONCEPT_CATALOG.find(c=> SD_CONCEPTS[c.id] && !s.includes(c.id)); return n ? `${s.length ? 'Continue' : 'Start'}: ${n.title}` : ''; },
   open:()=> aiOpenDeck('concepts') });
-window.LR_AISD = { serve: aiServe, gpus: AI_GPUS, models: AI_MODELS, open: aiOpenDeck };
+window.LR_AISD = Object.assign(window.LR_AISD || {}, { serve: aiServe, gpus: AI_GPUS, models: AI_MODELS, open: aiOpenDeck });

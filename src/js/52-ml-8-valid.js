@@ -3,7 +3,11 @@
    which tests/ml/check_ml.py compares with scikit-learn. */
 
 /* ---------- 7. Regression metrics: MAE, RMSE and R² ---------- */
-const ML_FLATS = (()=>{ const r = ML.rng(21), xs = [], ys = []; for(let i = 0; i < 16; i++){ const a = +(30 + 90*(i + r())/16).toFixed(0); xs.push(a); ys.push(+(40 + 2.1*a + 18*ML.gauss(r)).toFixed(0)); } return {xs, ys}; })();
+import { ML } from './52-ml-0-engine.js';
+import { ML_SIMS, mlNum, mlPctS, mlPlot, mlStage } from './52-ml-1-kit.js';
+import { mlLegend } from './52-ml-3-how.js';
+import { mlPolyMse, mlPolyPath, mlWave } from './52-ml-4-fit.js';
+export const ML_FLATS = (()=>{ const r = ML.rng(21), xs = [], ys = []; for(let i = 0; i < 16; i++){ const a = +(30 + 90*(i + r())/16).toFixed(0); xs.push(a); ys.push(+(40 + 2.1*a + 18*ML.gauss(r)).toFixed(0)); } return {xs, ys}; })();
 ML_SIMS['regression-metrics'] = {
   title:'How far off, on average?', engine:'train',
   controls:[{k:'model', type:'seg', label:'Prediction', opts:[['mean', 'Always the average'], ['line', 'Fitted line']], def:'line'}, {k:'odd', type:'seg', label:'One flat priced far off', opts:[['0', 'No'], ['1', 'Yes']], def:'0'}],
@@ -35,8 +39,8 @@ ML_SIMS['regression-metrics'] = {
 };
 
 /* ---------- 8. Cross-validation ---------- */
-const ML_CVDATA = mlWave(30, 9, .3);
-const mlCvScore = (S, deg, lam=0)=> (tr, te)=>{ const m = ML.polyFit(tr.map(i=> S.xs[i]), tr.map(i=> S.ys[i]), deg, lam); return ML.mse(te.map(i=> S.ys[i]), te.map(i=> ML.polyAt(m, S.xs[i]))); };
+export const ML_CVDATA = mlWave(30, 9, .3);
+export const mlCvScore = (S, deg, lam=0)=> (tr, te)=>{ const m = ML.polyFit(tr.map(i=> S.xs[i]), tr.map(i=> S.ys[i]), deg, lam); return ML.mse(te.map(i=> S.ys[i]), te.map(i=> ML.polyAt(m, S.xs[i]))); };
 ML_SIMS['cross-validation'] = {
   title:'Every point gets a turn as the test', engine:'train',
   controls:[{k:'k', type:'seg', label:'Folds', opts:[['3', '3'], ['5', '5'], ['10', '10']], def:'5'}, {k:'deg', type:'seg', label:'Polynomial degree', opts:[['1', '1'], ['3', '3'], ['9', '9']], def:'3'}],
@@ -68,7 +72,7 @@ ML_SIMS['cross-validation'] = {
 };
 
 /* ---------- 9. Learning curves ---------- */
-const ML_LC = mlWave(160, 12, .3), ML_LC_VAL = mlWave(200, 13, .3), ML_LC_N = [10, 15, 20, 30, 45, 70, 100, 160];
+export const ML_LC = mlWave(160, 12, .3), ML_LC_VAL = mlWave(200, 13, .3), ML_LC_N = [10, 15, 20, 30, 45, 70, 100, 160];
 ML_SIMS['learning-curves'] = {
   title:'Would more data help?', engine:'train',
   controls:[{k:'deg', type:'seg', label:'Polynomial degree', opts:[['1', '1 (too simple)'], ['4', '4'], ['9', '9 (very flexible)']], def:'4'}],
@@ -98,7 +102,7 @@ ML_SIMS['learning-curves'] = {
 };
 
 /* ---------- 10. Hyperparameter tuning: a grid of settings, judged by cross-validation ---------- */
-const ML_TUNE = mlWave(40, 17, .3), ML_TUNE_TEST = mlWave(200, 18, .3), ML_TDEGS = [1, 2, 3, 5, 7, 9], ML_TLAMS = [0, .001, .01, .1, 1];
+export const ML_TUNE = mlWave(40, 17, .3), ML_TUNE_TEST = mlWave(200, 18, .3), ML_TDEGS = [1, 2, 3, 5, 7, 9], ML_TLAMS = [0, .001, .01, .1, 1];
 ML_SIMS['hyperparameter-tuning'] = {
   title:'Search the settings, test once', engine:'train',
   controls:[{k:'k', type:'seg', label:'Folds', opts:[['3', '3'], ['5', '5']], def:'5'}],

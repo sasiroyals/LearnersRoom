@@ -1,6 +1,9 @@
 /* 15b-labs-data.js: labs for the "Storing data" stage: sharding, consistent hashing, CAP and transactions. */
-const labHash = s=>{ let h = 2166136261; for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return h >>> 0; };
-const LAB_COLORS = ['#6366F1','#10B981','#F59E0B','#EF4444','#06B6D4','#8B5CF6','#EC4899','#84CC16','#F97316','#64748B'];
+import { esc } from './00-core.js';
+import { LABS, labMs, labSeg } from './15-labs.js';
+import { labBars, labBig, labBtn, labBtns, labBytes, labTiles } from './15a-labs-web.js';
+export const labHash = s=>{ let h = 2166136261; for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return h >>> 0; };
+export const LAB_COLORS = ['#6366F1','#10B981','#F59E0B','#EF4444','#06B6D4','#8B5CF6','#EC4899','#84CC16','#F97316','#64748B'];
 
 Object.assign(LABS, {
 /* ---------- Sharding: pick a key, watch each shard ---------- */

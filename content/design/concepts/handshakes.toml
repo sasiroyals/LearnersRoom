@@ -1,0 +1,345 @@
+id = "handshakes"
+title = "Handshakes and connection management"
+stage = "lifecycle"
+focus = "TCP, TLS, resumption, QUIC, WebSockets and mTLS: what each connection costs and how to reuse it"
+lab = "handshake"
+icon = "lb"
+summary = "Before a server can do any work, the two sides must **set up a connection**: TCP agrees to talk, TLS agrees secret keys and proves who the server is, and sometimes the connection is **upgraded** to a WebSocket or both sides prove who they are with **mutual TLS**. Each setup message costs a **round trip**, and far from the servers a round trip can cost more than the work itself. Good designs set connections up as rarely as possible: they resume sessions, keep connections alive, pool them behind the load balancer, and end TLS close to users."
+analogy = "Calling a bank. The first time, you wait for an answer (TCP), then you prove who you are and they prove they are really the bank (TLS) before you can ask anything. If you call back soon, they remember you and skip most of the checks (resumption). If you just stay on the line, you can ask the next question at once (keep-alive). And bank branches keep a few phone lines to head office open all day, so no one waits for a dial tone (pooling)."
+edge = [["client", "edge"], ["edge", "lb"], ["client", "lb"], ["wifi", "lb"], ["lb", "ca"], ["lb", "app"], ["app", "pay"], ["app", "pool"], ["pool", "db"]]
+
+[[node]]
+id = "client"
+label = "Phone"
+kind = "client"
+tools = "Any browser or app; the operating system runs TCP, the browser or app library runs TLS and QUIC"
+x = 90
+y = 250
+note = "Asha's phone in a city far from the servers: one **round trip** there and back takes about 100 ms. Every handshake message has to cross that distance."
+
+[[node]]
+id = "wifi"
+label = "Attacker on café Wi-Fi"
+kind = "ext"
+tools = "Anyone on the same network: a packet capture tool is enough to copy encrypted packets"
+x = 130
+y = 440
+note = "Cannot read encrypted traffic, but can **copy** packets and send them again. That is enough to cause harm if the server accepts replayed early data."
+
+[[node]]
+id = "edge"
+label = "CDN edge (near users)"
+kind = "cdn"
+tools = "Cloudflare, Amazon CloudFront, Akamai, Fastly"
+x = 330
+y = 90
+note = "A server about 10 ms from the phone. When TLS ends here, the expensive handshakes happen over a short distance, and the edge sends requests on to the origin over connections it keeps open."
+
+[[node]]
+id = "lb"
+label = "Load balancer (TLS)"
+kind = "lb"
+tools = "AWS Application Load Balancer, NGINX, Envoy, HAProxy"
+x = 420
+y = 280
+note = "Ends TLS at the origin: it holds the certificate and private key, staples the OCSP answer, keeps idle connections to clients and a pool of connections to the app servers, and passes WebSocket upgrades through."
+
+[[node]]
+id = "ca"
+label = "Certificate authority"
+kind = "ext"
+tools = "Let's Encrypt, DigiCert, AWS Certificate Manager; inside: a private CA such as AWS Private CA or Vault"
+x = 560
+y = 450
+note = "Signed the server's certificate, so browsers that trust this authority trust the certificate. It also answers **OCSP** questions (is this certificate revoked?), which the load balancer asks ahead of time and staples to its handshake."
+
+[[node]]
+id = "app"
+label = "App server"
+kind = "service"
+tools = "Node.js, Java Spring Boot, Go, Python, behind the load balancer"
+x = 640
+y = 250
+note = "Builds the checkout page (about 40 ms of work). It keeps connections open to the payments service and borrows database connections from the pooler."
+
+[[node]]
+id = "pay"
+label = "Payments service"
+kind = "service"
+tools = "An internal service; mutual TLS through a service mesh such as Istio or Linkerd, or SPIFFE identities"
+x = 850
+y = 110
+note = "Charges cards. It accepts only callers that present a valid certificate from the company's internal CA: **mutual TLS**."
+
+[[node]]
+id = "pool"
+label = "Connection pooler"
+kind = "lb"
+tools = "PgBouncer, Amazon RDS Proxy, HikariCP inside the app"
+x = 700
+y = 430
+note = "Keeps a small set of database connections open and lends them out, so no request pays for a new database connection."
+
+[[node]]
+id = "db"
+label = "Database"
+kind = "db"
+tools = "PostgreSQL, MySQL"
+x = 890
+y = 400
+note = "Each new connection costs handshakes, a login and (in PostgreSQL) a new server process, which is why it is reached through the pooler."
+
+# ---------- chapters ----------
+[[sim]]
+id = "cold12"
+title = "A cold HTTPS request: TCP and TLS 1.2"
+intro = "Asha opens the shop's checkout from a city 100 ms (one round trip) from the servers. Her phone has never talked to this server before, and the server still uses TLS 1.2. Count the round trips before the first byte of the page comes back."
+outro = "Four round trips passed before the first byte: one for TCP, two for TLS 1.2 and one for the request itself. At 100 ms each, that is 400 ms of waiting, ten times the server's 40 ms of work. The next chapters remove these trips one by one."
+data = {client = "no connection yet"}
+stats = {"Round trips" = "0", "Time" = "0 ms", "Encrypted" = "no"}
+step = [
+  {from = "client", to = "lb", msg = "SYN", talk = "Can we talk? My first sequence number is 1000.", say = "**TCP** comes first. A **SYN** asks to open a connection and carries the phone's starting sequence number.", ms = 50, took = "half a round trip"},
+  {from = "lb", to = "client", msg = "SYN-ACK", talk = "Yes. Mine is 5000, and I got your 1000.", say = "The server agrees and sends its own starting number. One round trip has passed and nothing useful has been sent yet.", ms = 50, took = "half a round trip", stats = {"Round trips" = "1", "Time" = "100 ms"}},
+  {from = "client", to = "lb", msg = "ACK + ClientHello", talk = "Connected. Now TLS 1.2: here are the cipher suites I support.", say = "The phone finishes TCP and starts **TLS 1.2** with a **ClientHello**: the versions and cipher suites it supports and a fresh random value.", ms = 50, took = "half a round trip"},
+  {from = "lb", to = "client", msg = "ServerHello + certificate", talk = "Let's use ECDHE with AES-GCM. Here is my certificate and my half of the key exchange.", say = "The server picks the cipher suite and sends its **certificate** and its half of the key exchange (ServerKeyExchange).", ms = 50, took = "half a round trip", stats = {"Round trips" = "2", "Time" = "200 ms"}, ask = {q = "Two round trips have passed. Why can't the phone send its request yet?", options = ["The server is still busy", "In TLS 1.2 the phone must first send its half of the key exchange and both sides must confirm with Finished: one more round trip", "The certificate has not been printed yet"], answer = 1, why = "TLS 1.2 agrees the keys in two round trips. Only after both Finished messages may application data flow."}},
+  {from = "client", to = "lb", msg = "key exchange + Finished", talk = "Here is my half. Finished: this is everything I saw.", say = "The phone sends its half of the key exchange and a **Finished** message: a check that both sides saw exactly the same handshake.", ms = 50, took = "half a round trip"},
+  {from = "lb", to = "client", msg = "Finished", talk = "Same here. We're encrypted.", say = "The server's Finished arrives. Three round trips have passed, and only now may the phone send its request.", ms = 50, took = "half a round trip", stats = {"Round trips" = "3", "Time" = "300 ms", "Encrypted" = "yes"}},
+  {from = "client", to = "lb", msg = "GET /checkout (encrypted)", talk = "At last: my checkout page, please.", say = "The HTTP request finally leaves, encrypted.", ms = 50, took = "half a round trip", ask = {q = "Asha tapped 350 ms ago. How much of that time was the server working?", options = ["Most of it", "None of it: all of it was handshakes and travel", "About half"], answer = 1, why = "The server has not seen the request yet. Every millisecond so far was setup and distance."}},
+  {from = "lb", to = "app", msg = "GET /checkout", talk = "App server, a checkout page please.", say = "The load balancer decrypts the request and passes it to an app server inside the data centre."},
+  {from = "app", to = "lb", msg = "200 OK (page)", talk = "Here is the page.", say = "The app builds the page.", ms = 40, took = "the app's own work"},
+  {from = "lb", to = "client", msg = "first byte of the page", talk = "Here it comes.", say = "The first byte arrives after **4 round trips** plus 40 ms of work: about **440 ms**, of which 400 ms was waiting on the network.", ms = 50, took = "half a round trip", stats = {"Round trips" = "4", "Time" = "440 ms"}, data = {client = "first byte: 440 ms"}},
+]
+
+[[sim]]
+id = "tls13"
+title = "TLS 1.3 and what the certificate proves"
+intro = "Same phone, same distance, now with TLS 1.3. Watch how many round trips the handshake takes, and what the phone checks before it trusts the server."
+outro = "TLS 1.3 sent the key share in the first message, so its handshake took one round trip and the first byte came after three instead of four. Each connection's keys came from a fresh ECDHE exchange, so even a stolen certificate key cannot decrypt this traffic later: that is forward secrecy. TLS 1.3 removed RSA key transport, which did not have it."
+data = {lb = "cert: shop.example"}
+stats = {"Round trips" = "0", "Time" = "0 ms", "Encrypted" = "no"}
+step = [
+  {from = "ca", to = "lb", msg = "OCSP: certificate is good", talk = "Your certificate is not revoked. Signed, valid for 7 days.", say = "Earlier, in the background, the load balancer asked the **certificate authority** whether its certificate is revoked and got a signed answer. It will **staple** that answer to its handshake, so the phone does not have to ask the authority itself.", data = {lb = "OCSP answer stapled"}},
+  {from = "client", to = "lb", msg = "SYN", talk = "Can we talk?", say = "TCP still needs its handshake.", ms = 50, took = "half a round trip"},
+  {from = "lb", to = "client", msg = "SYN-ACK", talk = "Yes.", say = "One round trip for TCP.", ms = 50, took = "half a round trip", stats = {"Round trips" = "1", "Time" = "100 ms"}},
+  {from = "client", to = "lb", msg = "ACK + ClientHello + key share", talk = "TLS 1.3, and here is my X25519 key share already.", say = "In **TLS 1.3** the phone guesses the key exchange (X25519, an elliptic-curve Diffie-Hellman) and sends its **key share** in the very first message.", ms = 50, took = "half a round trip", ask = {q = "What lets TLS 1.3 save a whole round trip?", options = ["Smaller certificates", "The client sends its key share in the first message, so the server can finish the key exchange in its first reply", "It skips encryption for the first request"], answer = 1, why = "TLS 1.2 first agreed which key exchange to use and then did it. TLS 1.3 offers a key share up front, so one round trip is enough."}},
+  {from = "lb", to = "client", msg = "ServerHello + certificate + Finished", talk = "Here is my key share. From here on everything is encrypted, including my certificate.", say = "The server answers with its key share, its certificate, a **CertificateVerify** signature that proves it holds the private key, and Finished. Everything after the ServerHello is already encrypted.", ms = 50, took = "half a round trip", stats = {"Round trips" = "2", "Time" = "200 ms", "Encrypted" = "yes"}},
+  {from = "client", to = "client", msg = "check the certificate", talk = "Chain to a root I trust? Signatures valid? Dates current? Name is shop.example? Stapled OCSP says not revoked? Yes to all.", say = "The phone checks that the **chain** leads to a root in its trust store, every **signature** is valid, the **dates** are current, the **name** matches shop.example and the stapled OCSP answer says **not revoked**.", ms = 2, took = "checking signatures on the phone", ask = {q = "What has the phone now proved?", options = ["That the server is fast", "That it is talking to whoever holds the private key for shop.example, as vouched for by an authority it trusts", "That the page has no bugs"], answer = 1, why = "The certificate binds the name to a public key; CertificateVerify proves the server holds the matching private key."}},
+  {from = "client", to = "lb", msg = "Finished + GET /checkout", talk = "Finished, and here is my request in the same flight.", say = "The phone sends Finished and its request together.", ms = 50, took = "half a round trip", ask = {q = "An attacker records this traffic today and steals the server's private key next year. Can they read today's checkout?", options = ["Yes, the private key unlocks everything", "No: the session keys came from a fresh ECDHE exchange that was thrown away; the certificate key only signed it"], answer = 1, why = "That is forward secrecy. With the old RSA key transport (removed in TLS 1.3), a stolen key could decrypt every recorded session."}},
+  {from = "lb", to = "app", msg = "GET /checkout", talk = "App server, a checkout page please.", say = "Decrypted at the load balancer and passed on."},
+  {from = "app", to = "lb", msg = "200 OK (page)", talk = "Here is the page.", say = "The app builds the page.", ms = 40, took = "the app's own work"},
+  {from = "lb", to = "client", msg = "first byte of the page", talk = "Here it comes.", say = "First byte after **3 round trips** plus 40 ms: about **342 ms**, a round trip faster than TLS 1.2.", ms = 50, took = "half a round trip", stats = {"Round trips" = "3", "Time" = "342 ms"}, data = {client = "first byte: 342 ms"}},
+]
+
+[[sim]]
+id = "resume"
+title = "Resumption, 0-RTT and the replay trap"
+intro = "Asha comes back the next morning. Her phone kept a session ticket from yesterday. Watch it skip the certificate exchange and send its first request early, then watch what someone on the café Wi-Fi can do with early data."
+outro = "Resumption skipped the certificate exchange, and 0-RTT let the first request ride in the first flight. But early data can be sent again by anyone who copied it, and the server cannot tell. Allow 0-RTT only for safe, idempotent requests such as GET, answer 425 Too Early to anything else, and keep idempotency keys on payments as a second guard."
+data = {client = "session ticket (24 h)"}
+stats = {"Round trips" = "0", "Charges for order 7" = "0"}
+step = [
+  {from = "client", to = "lb", msg = "SYN", talk = "Hello again.", say = "Over TCP the connection handshake still comes first.", ms = 50, took = "half a round trip"},
+  {from = "lb", to = "client", msg = "SYN-ACK", talk = "Hello.", say = "One round trip.", ms = 50, took = "half a round trip", stats = {"Round trips" = "1"}},
+  {from = "client", to = "lb", msg = "ClientHello + ticket + early GET /cart", talk = "We met yesterday, here is my ticket. And here is my first request already.", say = "The phone offers yesterday's ticket (a **pre-shared key**). Because the key is already known, it can send its first request as **0-RTT early data** in the same flight.", ms = 50, took = "half a round trip", ask = {q = "What does the session ticket let both sides skip?", options = ["The TCP handshake", "The certificate exchange, and with 0-RTT the wait before the first request", "Encryption"], answer = 1, why = "Both sides already share a key from yesterday, so the server need not prove itself again and the client can encrypt a request immediately."}},
+  {from = "lb", to = "client", msg = "ServerHello + Finished + cart", talk = "Welcome back. Here is your cart already.", say = "The server accepts the ticket, skips the certificate and answers the early request straight away. The first byte arrives after **2 round trips**; over QUIC the TCP round trip disappears too, so it is just 1.", ms = 90, took = "the server's work plus half a round trip", stats = {"Round trips" = "2"}},
+  {from = "client", to = "lb", msg = "early POST /pay $42 (order 7)", talk = "New connection, same ticket. Here is my payment, early.", say = "Now suppose the shop accepts early data on **every** request. Asha opens a new connection and pays for order 7 in the first flight.", ms = 50, took = "half a round trip"},
+  {from = "lb", to = "app", msg = "POST /pay", talk = "A payment.", say = "The load balancer passes the early request on."},
+  {from = "app", to = "pay", msg = "charge $42", talk = "Charge order 7, please.", say = "The card is charged once.", stats = {"Charges for order 7" = "1"}},
+  {from = "wifi", to = "lb", msg = "the same first flight, again", talk = "I copied those packets. Sending them again.", say = "Someone on the same Wi-Fi recorded the encrypted first flight. They cannot read it, but they can **send it again**. Early data arrives before the server has sent anything fresh, so the server cannot tell the copy from the original.", ask = {q = "Why can the server not reject this copy as it would a normal replay?", options = ["It can; TLS always stops replays", "Early data is sent before the server adds anything fresh to the handshake, so the copy is exactly as valid as the original", "The attacker broke the encryption"], answer = 1, why = "Normal TLS data is protected by keys that include the server's fresh random value. 0-RTT data is encrypted only with the resumption key, so a byte-for-byte copy decrypts fine."}},
+  {from = "app", to = "pay", msg = "charge $42 again", talk = "Charge order 7, please.", say = "The app sees an identical, valid payment request and charges the card a second time.", stats = {"Charges for order 7" = "2"}, data = {pay = "order 7 charged twice"}},
+  {from = "lb", to = "wifi", msg = "425 Too Early", talk = "Payments wait for the full handshake.", say = "The fix: accept early data only for **safe, idempotent** requests such as GET. For POST /pay the server answers **425 Too Early** (or ignores the early data) and the phone resends after the handshake completes. Single-use tickets and anti-replay windows also help, but are hard to keep in step across many servers and regions.", data = {lb = "0-RTT: GET only"}},
+]
+
+[[sim]]
+id = "quic"
+title = "QUIC: one round trip, and it survives a network change"
+intro = "The same visit over HTTP/3. QUIC sets up the transport and TLS 1.3 together, and keeps the connection when Asha walks out of the café onto mobile data."
+outro = "QUIC needed one round trip on a first visit and can use 0-RTT on a later one. Its connection ID kept the connection alive across a change of address. Where UDP is blocked, the browser falls back to TCP and TLS 1.3, so servers keep offering HTTP/2 and advertise HTTP/3 with an Alt-Svc header."
+data = {client = "on café Wi-Fi"}
+stats = {"Round trips" = "0", "Handshakes" = "0"}
+step = [
+  {from = "client", to = "lb", msg = "QUIC Initial: ClientHello", talk = "QUIC, with the TLS 1.3 ClientHello and my key share inside.", say = "QUIC runs over UDP and carries the TLS 1.3 handshake inside its own first packets. There is no separate TCP handshake.", ms = 50, took = "half a round trip"},
+  {from = "lb", to = "client", msg = "ServerHello + certificate + Finished", talk = "Here is my key share and my certificate.", say = "One round trip sets up both the transport and the encryption.", ms = 50, took = "half a round trip", stats = {"Round trips" = "1", "Handshakes" = "1"}},
+  {from = "client", to = "lb", msg = "Finished + GET /checkout", talk = "Finished, and my request.", say = "The request leaves after one round trip, not two.", ms = 50, took = "half a round trip", ask = {q = "Before the request leaves on a first visit, how many round trips does QUIC need, compared with TCP + TLS 1.3?", options = ["1 against 2", "0 against 1", "3 against 4"], answer = 0, why = "QUIC merges the transport and TLS handshakes into one round trip."}},
+  {from = "lb", to = "client", msg = "first byte of the page", talk = "Here it comes.", say = "The first byte arrives after **2 round trips** plus the server's work: about 242 ms.", ms = 90, took = "the server's work plus half a round trip", stats = {"Round trips" = "2"}},
+  {from = "client", to = "client", msg = "Wi-Fi to mobile: new address", talk = "I left the café. My IP address just changed.", say = "Asha walks out of the café and her phone switches to mobile data with a new IP address. A TCP connection is named by its addresses and ports, so it would break here and need a new handshake.", data = {client = "on mobile data"}},
+  {from = "client", to = "lb", msg = "same connection ID, new address", talk = "It's still me: same connection ID.", say = "QUIC names the connection by a **connection ID**. The phone keeps sending with the same ID from its new address; the server checks the new path and carries on.", ask = {q = "Why does the QUIC connection survive the change of address?", options = ["The address does not really change", "It is identified by a connection ID, not by the addresses and ports", "QUIC opens a new connection without telling anyone"], answer = 1, why = "Connection IDs let the connection migrate; TCP has no way to do this."}},
+  {from = "client", to = "lb", msg = "next visit: 0-RTT GET /cart", talk = "Tomorrow: my request in the very first packet.", say = "On a later visit QUIC resumes with **0-RTT**: the request rides in the first packet, with the same rule as before, safe requests only.", stats = {"Handshakes" = "1 (resumed after)"}},
+  {from = "client", to = "lb", msg = "QUIC blocked: SYN over TCP", talk = "My office network drops UDP. Falling back to TCP and TLS 1.3.", say = "Some networks block UDP. Browsers race QUIC against TCP or fall back to TCP + TLS 1.3, so a site must keep HTTP/2 working and advertise HTTP/3 with an **Alt-Svc** header.", data = {client = "UDP blocked: TCP"}},
+]
+
+[[sim]]
+id = "reuse"
+title = "Keep-alive, reuse and pooling"
+intro = "Asha has the checkout page open. Her next request, and every hop behind the load balancer, can reuse a connection that is already open instead of shaking hands again. Then a timeout mismatch breaks it."
+outro = "The second request paid one round trip and no setup at all, because every hop reused an open connection: keep-alive at the phone, a pool at the load balancer and a pooler at the database. Reuse only works if the side that closes idle connections first is the one sending requests, so each server's idle timeout must be longer than that of whatever sits in front of it."
+data = {client = "connection open", pool = "20 warm connections"}
+stats = {"Setup round trips" = "0", "Time" = "0 ms", "Errors" = "0"}
+step = [
+  {from = "client", to = "lb", msg = "POST /cart/add (same connection)", talk = "Same connection as the page. Add one more, please.", say = "**Keep-alive**: the phone sends its next request on the connection it already has. No TCP, no TLS, just the request.", ms = 50, took = "half a round trip", ask = {q = "How many round trips of setup does this request pay?", options = ["0", "2", "4"], answer = 0, why = "The connection is already open and encrypted, so only the request and reply cross the distance."}},
+  {from = "lb", to = "app", msg = "on pooled connection #7", talk = "Using connection #7, already open.", say = "The load balancer keeps a **pool** of open connections to each app server and reuses one. A new connection per request would cost a handshake and TCP's slow start every time."},
+  {from = "app", to = "pool", msg = "borrow a connection", talk = "One database connection, please.", say = "The app borrows a warm database connection. A new PostgreSQL connection would cost TCP and TLS handshakes, a login and a new server process."},
+  {from = "pool", to = "db", msg = "INSERT cart_item", talk = "On connection 3, already logged in.", say = "The query runs on a connection that has been open for hours.", ms = 2, took = "a query on a warm connection"},
+  {from = "lb", to = "client", msg = "200 OK", talk = "Added.", say = "The reply arrives after one round trip plus a few milliseconds of work: about **103 ms**, with **no setup** at any hop.", ms = 51, took = "the app's work plus half a round trip", stats = {"Time" = "103 ms"}},
+  {from = "app", to = "app", msg = "close idle connections after 5 s", talk = "Connection #7 has been quiet for 5 seconds. Closing it.", say = "Trouble. The app server closes idle connections after **5 seconds** (a common framework default), but the load balancer keeps them for **60 seconds**.", data = {app = "idle timeout 5 s", lb = "idle timeout 60 s"}},
+  {from = "lb", to = "app", msg = "request on closed connection #7", talk = "Connection #7 is still open, I think. Here's a request.", say = "At 6 seconds the load balancer reuses connection #7, which the app has just closed. The request meets a reset and the user gets a **502 Bad Gateway**.", stats = {"Errors" = "502 on reuse"}, ask = {q = "Which idle timeout should be longer?", options = ["The load balancer's, so it keeps connections ready", "The app server's, so the load balancer always closes first", "They do not matter"], answer = 1, why = "The side that sends requests must be the one that closes idle connections. Otherwise it reuses a connection the other side has already dropped."}},
+  {from = "lb", to = "app", msg = "app 65 s, load balancer 60 s", talk = "Now I always close first.", say = "The rule: each server's idle timeout must be **longer** than that of the thing in front of it. With the app at 65 s and the load balancer at 60 s, nothing reuses a dead connection.", data = {app = "idle timeout 65 s"}, stats = {"Errors" = "0"}},
+]
+
+[[sim]]
+id = "upgrade"
+title = "WebSocket upgrade and mutual TLS between services"
+intro = "The order page shows live delivery status over a WebSocket, and the app asks the payments service to charge the card. Watch how both connections start, and what each needs from the parts in between."
+outro = "The WebSocket began as an ordinary HTTP/1.1 request and became a long-lived two-way connection; the load balancer had to pass the upgrade and tolerate long idle gaps. Inside, mutual TLS let the payments service check the caller's identity, and a pooled mTLS connection spread that handshake over thousands of later charges."
+data = {pay = "callers need a cert"}
+stats = {"Open WebSockets" = "0", "mTLS handshakes" = "0"}
+step = [
+  {from = "client", to = "lb", msg = "GET /live, Upgrade: websocket", talk = "Upgrade: websocket. Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==", say = "A WebSocket starts as an ordinary **HTTP/1.1** request on the existing TLS connection, with **Upgrade: websocket** and a random **Sec-WebSocket-Key**.", ms = 50, took = "half a round trip"},
+  {from = "lb", to = "app", msg = "pass the Upgrade", talk = "This one wants to become a WebSocket.", say = "The load balancer must understand and pass the upgrade. A proxy that strips the Upgrade header, or buffers the reply, breaks WebSockets."},
+  {from = "app", to = "lb", msg = "101 Switching Protocols", talk = "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", say = "The app answers **101 Switching Protocols** with **Sec-WebSocket-Accept**, a hash of the client's key, which proves it really speaks WebSocket."},
+  {from = "lb", to = "client", msg = "101, then status: packed", talk = "Switched. Your order has been packed.", say = "From now on both sides can send messages at any time over the same connection.", ms = 50, took = "half a round trip", stats = {"Open WebSockets" = "1"}, data = {client = "live: order packed"}, ask = {q = "The status channel goes quiet for two minutes and then dies. What is the likely cause?", options = ["WebSockets always expire", "The load balancer's idle timeout (60 s) closed it; send a ping every 30 s or raise the timeout", "The phone ran out of memory"], answer = 1, why = "Idle timeouts at load balancers and NAT routers close quiet connections. Long-lived connections send heartbeats."}},
+  {from = "app", to = "pay", msg = "ClientHello (mTLS)", talk = "Payments, I need to charge a card.", say = "Inside the data centre, the payments service talks only to callers that prove who they are: **mutual TLS**."},
+  {from = "pay", to = "app", msg = "certificate + CertificateRequest", talk = "Here is my certificate. Now show me yours.", say = "Payments sends its own certificate and asks the caller for one."},
+  {from = "app", to = "pay", msg = "my certificate: spiffe://shop/app", talk = "Here is mine, issued by our internal CA, and my signature.", say = "The app presents a certificate from the company's **internal CA** that names its service identity, and signs the handshake to prove it holds the key.", stats = {"mTLS handshakes" = "1"}},
+  {from = "pay", to = "pay", msg = "check identity and permission", talk = "Issued by our CA, not expired, identity is the app, and the app may call /charge. Accepted.", say = "Payments checks the chain to the internal CA and the dates, then uses the **identity** in the certificate to decide whether this caller may charge cards.", ask = {q = "What does mutual TLS add over ordinary TLS?", options = ["Faster encryption", "The server also verifies the client's identity from its certificate", "Compression"], answer = 1, why = "Ordinary TLS authenticates only the server. With mTLS both sides present certificates, so services can trust and authorise each other."}},
+  {from = "app", to = "pay", msg = "charge $42 (reused mTLS connection)", talk = "Same connection: charge order 7.", say = "The handshake cost (signing and checking certificates on both sides) is paid once; a **pooled** mTLS connection carries thousands of later requests. Certificates are short-lived, often a day, and a service mesh such as Istio or Linkerd rotates them automatically.", data = {pay = "order 7 charged"}},
+]
+
+[play]
+intro = "Checkout pages come through the CDN edge and the TLS load balancer; live order status holds WebSockets open; payments go from the app to the payments service over mutual TLS. Push the traffic and see which part runs out first."
+rps = 2000
+flow = [
+  {name = "Checkout pages", share = 0.6, path = ["client", "edge", "lb", "app", "pool", "db"]},
+  {name = "Live order status", share = 0.25, path = ["client", "lb", "app"]},
+  {name = "Payments over mTLS", share = 0.15, path = ["client", "lb", "app", "pay"]},
+]
+node = [
+  {id = "lb", cap = 20000},
+  {id = "app", cap = 2500},
+  {id = "pay", cap = 1500},
+  {id = "pool", cap = 30000, max = 4},
+  {id = "db", cap = 5000, max = 6},
+]
+goal = [
+  {text = "Push traffic until the **App server** passes 100%.", overload = "app", hold = 2, win = "Once connections are reused, handshakes are cheap; the app's own work is what runs out first."},
+  {text = "Serve **10,000** requests a second with p95 under **100 ms** and under **1%** errors.", rps = 10000, p95 = 100, err = 1},
+  {text = "At **4,000** a second, **kill a server** and keep errors under **1%**.", rps = 4000, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Every connection starts with a **handshake**, and every handshake message must cross the network. **TCP** needs one round trip to agree to talk. **TLS 1.2** needs two more to agree keys; **TLS 1.3** needs one, because the client sends its key share up front. **QUIC** (under HTTP/3) sets up transport and TLS 1.3 together in one round trip. The request itself costs one more. On a 100 ms link, TCP + TLS 1.2 waits 400 ms before the first byte; QUIC waits 200 ms.",
+  "The certificate in the TLS handshake proves the server's identity: the phone checks the chain to a trusted root, the signatures, the dates, the name and revocation (an OCSP answer the server staples). Keys come from a fresh **ECDHE** exchange, which gives **forward secrecy**. A returning client can **resume** with a session ticket and skip the certificate exchange; with **0-RTT** it even sends its first request in the first flight. That early data can be **replayed**, so only safe, idempotent requests may use it.",
+  "The cheapest handshake is the one you never do. **Keep-alive** reuses the client's connection for later requests; **pools** reuse connections from the load balancer to app servers and from apps to databases; **ending TLS at an edge** near users makes the remaining handshakes short. Long-lived connections bring their own rules: idle timeouts must be ordered (the server behind must wait longer), **WebSockets** need proxies that pass the Upgrade and allow long idle gaps, and **mutual TLS** between services spreads its extra cost over pooled connections.",
+]
+flow_title = "Round trips before the first byte"
+flow = [
+  {t = "TCP + TLS 1.2, cold", d = "4 round trips"},
+  {t = "TCP + TLS 1.3, cold", d = "3 round trips"},
+  {t = "QUIC, cold", d = "2 round trips"},
+  {t = "QUIC resumed with 0-RTT", d = "1 round trip"},
+  {t = "Kept-alive connection", d = "1 round trip, no setup"},
+]
+key = [
+  {term = "Round trip (RTT)", means = "The time for a message to reach the other side and a reply to come back. Distance sets its minimum."},
+  {term = "TCP three-way handshake", means = "SYN, SYN-ACK, ACK: one round trip to open a TCP connection."},
+  {term = "TLS handshake", means = "Agreeing encryption keys and checking the server's certificate: two round trips in TLS 1.2, one in TLS 1.3."},
+  {term = "Certificate chain", means = "The server's certificate, signed by intermediates, leading to a root the client already trusts."},
+  {term = "OCSP stapling", means = "The server attaches a fresh, signed \"not revoked\" answer from the CA to its handshake."},
+  {term = "Forward secrecy", means = "Each session's keys come from a throwaway ECDHE exchange, so a stolen certificate key cannot decrypt old traffic."},
+  {term = "Session resumption", means = "A returning client uses a ticket (pre-shared key) from an earlier session and skips the certificate exchange."},
+  {term = "0-RTT early data", means = "Data sent in the client's first flight when resuming. Fast, but it can be replayed."},
+  {term = "Keep-alive", means = "Leaving a connection open after a request so the next request skips setup."},
+  {term = "Connection pool", means = "A set of open connections reused across requests, between servers or to a database."},
+  {term = "WebSocket upgrade", means = "An HTTP/1.1 request with Upgrade: websocket answered by 101 Switching Protocols, turning the connection into a two-way channel."},
+  {term = "Mutual TLS (mTLS)", means = "Both sides present certificates, so a service can verify who is calling it."},
+]
+numbers = [
+  "Round trips before the first byte: TCP + TLS 1.2 **4**, TCP + TLS 1.3 **3**, QUIC **2**, resumed with 0-RTT **1** over QUIC (**2** over TCP), kept-alive **1**.",
+  "At **150 ms** a round trip, every handshake round trip you remove saves **150 ms**.",
+  "A full TLS handshake costs the server roughly **1 to 2 ms** of CPU for the signature and key exchange; a resumed one a fraction of that.",
+  "Common idle timeouts: AWS load balancers **60 s**, Node.js keep-alive **5 s** by default. Keep the app's longer than the load balancer's.",
+  "A lost SYN is resent after about **1 s** (TCP's initial retransmission timer), so packet loss hurts setup far more than its percentage suggests.",
+]
+how_intro = "The six chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Count the round trips", text = ["A cold HTTPS request over TCP and TLS 1.2 waits four round trips for its first byte: TCP, two for TLS, one for the request. Far from the servers, that waiting dwarfs the server's work.", "Whenever you estimate latency for distant users, count handshake round trips first."], sim = "cold12"},
+  {title = "TLS 1.3 and trust", text = ["The client sends its key share in the first message, so TLS 1.3 needs one round trip. The certificate is checked against a trusted root, its dates, its name and a stapled revocation answer.", "ECDHE gives forward secrecy, which is why TLS 1.3 dropped RSA key transport."], sim = "tls13"},
+  {title = "Resumption and its trap", text = ["A session ticket skips the certificate exchange; 0-RTT sends the first request in the first flight.", "Early data can be replayed. Allow it only for safe, idempotent requests, answer 425 Too Early to the rest, and keep idempotency keys on anything that changes money or state."], sim = "resume"},
+  {title = "QUIC", text = ["Transport and TLS 1.3 in one round trip, 0-RTT on a repeat visit, and connection IDs that survive a change of network.", "Where UDP is blocked, clients fall back to TCP, so HTTP/2 stays on and HTTP/3 is advertised with Alt-Svc."], sim = "quic"},
+  {title = "Reuse beats speed", text = ["Keep-alive, load balancer pools and database poolers mean most requests pay no setup at all.", "Order idle timeouts so the side that sends requests closes idle connections first: the app server's timeout longer than the load balancer's."], sim = "reuse"},
+  {title = "Long-lived and mutual", text = ["WebSockets start as an HTTP/1.1 Upgrade and need proxies that pass it and tolerate idle gaps, with heartbeats from the app.", "Mutual TLS lets services verify each other; pooled connections and automatic certificate rotation keep its cost low."], sim = "upgrade"},
+]
+choose = [
+  {q = "Shoppers in a region 150 ms away wait almost a second for the first byte of checkout. What do you change first?", option = [
+    {name = "End TLS at an edge near them with TLS 1.3 or HTTP/3, keep connections alive, and pool edge-to-origin connections", grade = "Strong", text = "Each removes whole long-distance round trips, which are most of the wait.", sim = "cold12"},
+    {name = "Make the checkout code faster", grade = "Weak", text = "The server's 40 ms is a small part; the round trips are the problem."},
+    {name = "Turn on 0-RTT for every request", grade = "Weak", text = "Helps returning visitors, but POST /pay in early data can be replayed and charged twice.", sim = "resume"},
+  ]},
+  {q = "Users see occasional 502 errors that track idle periods, not load. Logs show connection resets between the load balancer and app servers. Fix?", option = [
+    {name = "Make the app server's keep-alive timeout longer than the load balancer's idle timeout", grade = "Strong", text = "The load balancer then always closes idle connections first and never reuses one the app dropped.", sim = "reuse"},
+    {name = "Add more app servers", grade = "Weak", text = "The errors are not about capacity."},
+    {name = "Turn off keep-alive between them", grade = "Good", text = "It stops the resets, but every request pays a new connection again."},
+  ]},
+  {q = "Internal services must only accept calls from known services. How?", option = [
+    {name = "Mutual TLS with short-lived certificates from an internal CA, rotated automatically, on pooled connections", grade = "Strong", text = "Identity is checked cryptographically on every connection, and pooling keeps the cost low.", sim = "upgrade"},
+    {name = "Trust anything inside the private network", grade = "Weak", text = "One compromised machine can then call anything."},
+    {name = "A shared API key in every service", grade = "Good", text = "Better than nothing, but one leaked key exposes everything and it is hard to rotate."},
+  ]},
+]
+tradeoffs = [
+  {choice = "0-RTT", pick = "on for safe GET requests only, 425 Too Early for the rest", over = "on for everything", why = "Early data can be replayed; a repeated GET is harmless, a repeated payment is not."},
+  {choice = "Where TLS ends", pick = "at an edge near users, pooled connections to the origin", over = "only at the origin", why = "Handshakes cross the short distance; the long haul runs over connections that are already open. The cost is trusting and paying for the edge provider."},
+  {choice = "Idle timeouts", pick = "app server longer than load balancer, load balancer longer than client keep-alive", over = "defaults everywhere", why = "Whoever sends requests must close idle connections first, or it reuses dead ones."},
+]
+related = ["payments", "chat", "notifications"]
+
+[learn.interview]
+intro = "Handshakes come up whenever latency for distant users matters, in real-time designs that hold connections open, and in security questions about service-to-service trust."
+when = [
+  "In any latency estimate for far-away users: count handshake round trips, then remove them.",
+  "When the design holds connections open (chat, live updates): say keep-alive, idle timeouts and heartbeats.",
+  "When services call each other: mTLS and how its cost is amortised.",
+]
+say = [
+  {weak = "We use HTTPS.", strong = "TLS 1.3 ends at the edge near users, so a cold visit costs two short round trips; the edge reaches the origin over pooled, kept-alive connections."},
+  {weak = "0-RTT makes it faster.", strong = "We allow 0-RTT only for idempotent GETs; anything that changes state gets 425 Too Early and waits for the full handshake, and payments carry idempotency keys."},
+  {weak = "The load balancer handles connections.", strong = "The app's keep-alive timeout is 65 s, longer than the load balancer's 60 s, so the load balancer always closes idle connections first and never reuses a dead one."},
+]
+traps = [
+  "Forgetting that the request itself costs a round trip after the handshakes.",
+  "Turning on 0-RTT for every endpoint.",
+  "Idle timeouts in the wrong order, causing 502s after quiet periods.",
+  "Assuming UDP always works: QUIC needs a TCP fallback.",
+]
+
+[[learn.check]]
+q = "How many round trips before the first byte with TCP + TLS 1.3 on a cold connection?"
+options = ["2", "3", "4"]
+answer = 1
+why = "One for TCP, one for TLS 1.3, one for the request and reply."
+
+[[learn.check]]
+q = "Which requests may use 0-RTT early data?"
+options = ["Any request", "Only safe, idempotent ones such as GET", "Only payments, because they are urgent"]
+answer = 1
+why = "Early data can be replayed. Repeating a GET is harmless; repeating a payment is not."
+
+[[learn.check]]
+q = "The load balancer's idle timeout is 60 s. What should the app server's be?"
+options = ["5 s", "Longer than 60 s", "Exactly 60 s"]
+answer = 1
+why = "The load balancer must close idle connections first, or it will send a request on one the app has dropped."
+
+[[learn.check]]
+q = "What keeps a QUIC connection alive when a phone switches from Wi-Fi to mobile data?"
+options = ["Its connection ID", "A new TLS handshake", "DNS"]
+answer = 0
+why = "QUIC identifies a connection by its ID, not by addresses and ports, so it can move to the new address."
+
+[[learn.check]]
+q = "What does forward secrecy protect against?"
+options = ["Slow handshakes", "A stolen certificate key being used to decrypt previously recorded traffic", "Replayed early data"]
+answer = 1
+why = "Each session's keys came from a throwaway ECDHE exchange, so the long-term key cannot recover them."

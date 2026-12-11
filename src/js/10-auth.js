@@ -4,8 +4,15 @@
    account and follows them to every device. Without that file (GitHub Pages, a copy opened from disk) accounts
    fall back to profiles on this device: a name only, no password, and progress kept in this browser only.
    Which keys are a learner's, and how switching learner keeps them apart, is in 00b-learner.js. */
+import { $, esc, store } from './00-core.js';
+import { LR_KEYS, LR_SESSION, LR_SYNC, lrClearMine, lrDrop, lrMine, lrMineKeys, lrPark, lrRaw, lrRestore, lrSetSession, lrSwitch } from './00b-learner.js';
+import { mode, setMode } from './00d-modes.js';
+import { toast } from './00e-ui.js';
+import { goHome } from './11-boot.js';
+import { routeNow } from './16-router.js';
+import { renderHome } from './18-home.js';
 
-const Auth = (()=>{
+export const Auth = (()=>{
   let user = null, cfg = null, elsewhere = null, ready = null, sync = {state:'idle', at:0}, access = null;
   const subs = [];
   const emit = ()=> subs.forEach(f=>f(user));
@@ -353,12 +360,12 @@ const Auth = (()=>{
    With Google sign-in on (Auth.cloud): Log in / Sign up continue with Google, and the Log in page lists profiles
    made on this browser before, which can be moved into a Google account.
    Without it: #/login lists the profiles on this browser and #/signup adds one (a name only). */
-let authView = 'login', prevMode = 'home';
-const AUTH_TEXT = {
+export let authView = 'login', prevMode = 'home';
+export const AUTH_TEXT = {
   login: {title:'Log in', tab:'Log in', side:'Pick up right where you stopped', sub:'Continue with Google to pick up where you left off, on any device.'},
   signup:{title:'Create your account', tab:'Sign up', side:'Learn to see what your code does', sub:'Use your Google account. Your progress, notes and plan are saved to it, so they follow you to any device.'}
 };
-const PROFILE_TEXT = {
+export const PROFILE_TEXT = {
   login: {title:'Choose your profile', none:'No profiles on this browser yet', tab:'Profiles', side:'One browser, several learners',
           sub:'Each learner on this browser has a profile, so their lessons, notes, practice, interviews and Tony conversations stay apart.',
           sw:'Someone new? <button type="button" data-auth="signup">Add a profile</button>'},
@@ -366,13 +373,13 @@ const PROFILE_TEXT = {
           sub:'Just a name. Your lessons, notes and practice are kept under it on this browser.',
           sw:'Already have a profile here? <button type="button" data-auth="login">Choose it</button>'}
 };
-const PROFILE_NOTE = 'A profile is not a secure account: it has no password, and anyone using this browser can open it. Progress stays in this browser only; nothing is sent to a server.';
-const profIni = n => (n || '?').trim().split(/\s+/).map(w=> w[0]).slice(0, 2).join('').toUpperCase();
-function profileRows(list, move){
+export const PROFILE_NOTE = 'A profile is not a secure account: it has no password, and anyone using this browser can open it. Progress stays in this browser only; nothing is sent to a server.';
+export const profIni = n => (n || '?').trim().split(/\s+/).map(w=> w[0]).slice(0, 2).join('').toUpperCase();
+export function profileRows(list, move){
   const cur = Auth.user && Auth.user.local ? Auth.user.uid : null;
   return list.map(p=> `<li><button type="button" class="au-prof" data-${move ? 'move' : 'prof'}="${esc(p.id)}"${p.id===cur ? ' aria-current="true"' : ''}><span class="au-ini" aria-hidden="true">${esc(profIni(p.name))}</span><span class="au-pn"><b>${esc(p.name)}</b><small>${move ? 'Move its progress into your Google account' : p.id===cur ? 'Open now' : p.created ? 'Added ' + new Date(p.created).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'}) : 'Made on this browser'}</small></span></button></li>`).join('');
 }
-function setAuthView(v){
+export function setAuthView(v){
   authView = v; const su = v==='signup', cloud = Auth.cloud, profs = Auth.profiles;
   const T = cloud ? AUTH_TEXT[v] : PROFILE_TEXT[v];
   /* with Google sign-in, profiles made on this browser before can be moved into a Google account from the Log in page */
@@ -401,8 +408,8 @@ function setAuthView(v){
   ul.querySelectorAll('[data-move]').forEach(b=> b.onclick = ()=> authRun(b, ()=> Auth.moveOld(b.dataset.move)));   /* the page leaves for Google */
 }
 /* the page the learner was on before the log in page, so Google sign-in can bring them back to it */
-let authBack = '';
-function openAuth(v){
+export let authBack = '';
+export function openAuth(v){
   if(mode!=='auth'){ prevMode = mode; const h = typeof routeNow==='function' ? routeNow() : null; authBack = h && h!=='#/' ? h : ''; }
   setMode('auth'); setAuthView(v);
   if(location.hash !== '#/'+v) history.pushState(null,'','#/'+v);
@@ -410,9 +417,9 @@ function openAuth(v){
      send the rest of their typing into the wrong field */
   setTimeout(()=>{ if($('#auth-form').contains(document.activeElement)) return; const f = [$('#au-name'), $('#au-profiles .au-prof'), $('#au-google')].find(e=> e && e.offsetParent); if(f) f.focus({preventScroll:true}); }, 30);
 }
-function authError(m){ const e = $('#au-err'); e.textContent = m; e.hidden = false; }
+export function authError(m){ const e = $('#au-err'); e.textContent = m; e.hidden = false; }
 $('#au-name').addEventListener('input', ()=>{ $('#au-err').hidden = true; });
-async function authRun(btn, f){
+export async function authRun(btn, f){
   $('#au-err').hidden = true; btn.disabled = true; btn.classList.add('busy');
   try{ await f(); }
   catch(err){ console.warn('Account step failed', err); authError(err.friendly || 'Something went wrong. Please try again.'); }
@@ -430,7 +437,7 @@ $('#au-google').onclick = async ()=>{
   try{ await Auth.google(); }   /* the page leaves for Google's sign-in */
   catch(err){ authError(err.friendly || 'Could not start Google sign-in. Please try again.'); b.disabled = false; b.classList.remove('busy'); }
 };
-function afterAuth(r, id, kept){
+export function afterAuth(r, id, kept){
   if(r==='same'){ setMode(prevMode==='auth' ? 'home' : prevMode); history.replaceState(null,'',location.pathname + location.search); return; }
   /* the page starts again, so nothing of the previous learner stays on screen or in memory */
   history.replaceState(null,'',location.pathname + location.search + (authBack || ''));
@@ -439,11 +446,11 @@ function afterAuth(r, id, kept){
 }
 
 /* start the page again after the learner changes, so nothing from the previous learner stays on screen; the message waits in sessionStorage */
-let authLeaving = false;   /* the page is starting again: a question asked now would vanish with it */
-function authReload(msg){ authLeaving = true; try{ sessionStorage.setItem('lr.flash', msg); }catch(e){} location.reload(); }
-function authFlash(){ let m = null; try{ m = sessionStorage.getItem('lr.flash'); sessionStorage.removeItem('lr.flash'); }catch(e){} if(m) toast(m); if(Auth.ready) Auth.ready.then(askSameEmail, ()=>{}); }
+export let authLeaving = false;   /* the page is starting again: a question asked now would vanish with it */
+export function authReload(msg){ authLeaving = true; try{ sessionStorage.setItem('lr.flash', msg); }catch(e){} location.reload(); }
+export function authFlash(){ let m = null; try{ m = sessionStorage.getItem('lr.flash'); sessionStorage.removeItem('lr.flash'); }catch(e){} if(m) toast(m); if(Auth.ready) Auth.ready.then(askSameEmail, ()=>{}); }
 /* after Google sign-in: a profile on this browser was made with the same email. Ask before its work joins the account. */
-function askSameEmail(){
+export function askSameEmail(){
   if(authLeaving) return;
   const p = Auth.takeAsk(); if(!p) return;
   const d = document.createElement('div');
@@ -462,7 +469,7 @@ function askSameEmail(){
 }
 
 /* ---------------- account menu in the header ---------------- */
-function renderAcct(){
+export function renderAcct(){
   const u = Auth.user, el = $('#acct');
   if(!u){
     el.innerHTML = Auth.cloud ? '<span class="acct-tier" title="You are learning as a guest">Guest</span><button class="link-btn" data-go="login">Log in</button><button class="btn-primary sm" data-go="signup">Sign up</button>'
@@ -486,7 +493,7 @@ function renderAcct(){
   const band = $('.cta-band'); if(band) band.hidden = !!u;
 }
 /* where the learner's progress stands with their account, shown under their email in the menu */
-function renderSync(){
+export function renderSync(){
   const el = $('#acct-sync'); if(!el) return;
   const s = Auth.sync;
   el.dataset.s = s.state;
@@ -496,7 +503,7 @@ function renderSync(){
 document.addEventListener('lr-sync', renderSync);
 document.addEventListener('click', e=>{ const m = $('#acct-menu'); if(m && !m.hidden && !e.target.closest('#acct')){ m.hidden = true; $('#acct-btn').setAttribute('aria-expanded', false); } });
 document.addEventListener('keydown', e=>{ const m = $('#acct-menu'); if(e.key==='Escape' && m && !m.hidden){ m.hidden = true; $('#acct-btn').setAttribute('aria-expanded', false); $('#acct-btn').focus(); } });
-function bindGo(root){ root.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=> openAuth(b.dataset.go)); }
+export function bindGo(root){ root.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=> openAuth(b.dataset.go)); }
 bindGo(document);
 Auth.onChange(()=>{ renderAcct(); if(mode==='home') renderHome(); if(mode==='auth') setAuthView(authView); setYouSub(); });
 window.addEventListener('popstate', ()=>{
@@ -508,7 +515,7 @@ window.addEventListener('popstate', ()=>{
 /* ---------------- progress to and from a file ----------------
    Without cloud accounts, progress lives in this browser. These move it to another browser or device:
    the file holds exactly the keys that cloud sync would carry (Auth.progress), nothing else. */
-function progExport(){
+export function progExport(){
   const data = Auth.progress(), n = Object.keys(data).length;
   if(!n){ toast('Nothing to save yet: finish a lesson, a problem or a concept first.'); return; }
   const blob = new Blob([JSON.stringify({app:'learnersroom', version:1, saved:new Date().toISOString(), progress:data}, null, 1)], {type:'application/json'});
@@ -516,7 +523,7 @@ function progExport(){
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(a.href), 1000);
   toast(`Saved ${n} progress item${n===1 ? '' : 's'} to ${a.download}.`);
 }
-function progImport(text){
+export function progImport(text){
   let d; try{ d = JSON.parse(text); }catch(e){ return toast('That file is not a Learners Room progress file: it is not valid JSON.'); }
   if(!d || d.app!=='learnersroom' || typeof d.progress!=='object' || !d.progress) return toast('That file is not a Learners Room progress file.');
   const ok = Object.entries(d.progress).filter(([k, v])=> Auth.syncs(k) && typeof v==='string');
@@ -526,16 +533,16 @@ function progImport(text){
   toast(`Loaded ${ok.length} progress item${ok.length===1 ? '' : 's'}. Refreshing the page.`);
   setTimeout(()=> location.reload(), 1200);
 }
-function progPick(){
+export function progPick(){
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
   inp.onchange = ()=>{ const f = inp.files && inp.files[0]; if(!f) return; f.text().then(progImport, ()=> toast('Could not read that file.')); };
   inp.click();
 }
-function bindProg(root){ if(root) root.querySelectorAll('[data-prog]').forEach(b=> b.onclick = ()=>{ const m = $('#acct-menu'); if(m) m.hidden = true; b.dataset.prog==='export' ? progExport() : progPick(); }); }
+export function bindProg(root){ if(root) root.querySelectorAll('[data-prog]').forEach(b=> b.onclick = ()=>{ const m = $('#acct-menu'); if(m) m.hidden = true; b.dataset.prog==='export' ? progExport() : progPick(); }); }
 window.LR_PROG = { export: progExport, import: progImport };
 /* the home page line under "Your progress": filled in once Auth knows whether Google accounts are on */
-let youSubLocal = null;
-function setYouSub(){
+export let youSubLocal = null;
+export function setYouSub(){
   const el = $('#h-you-sub'); if(!el) return;
   if(youSubLocal===null) youSubLocal = el.innerHTML;
   if(Auth.cloud) el.textContent = Auth.user ? 'Saved to your account as you learn, on every device you sign in on.' : 'Saved in this browser as you learn. Log in with Google to keep it on every device.';
@@ -552,7 +559,7 @@ setYouSub();
   }
   if(window.LR_MOVE_TOO_BIG){
     const h = window.LR_MOVE_TOO_BIG.replace('https://', '');
-    setTimeout(()=>{ toast(`Learners Room now lives at ${h}. Your progress is too large to move by link: use "Save progress to a file" here, then "Load progress from a file" on ${h}.`); clearTimeout(tt); tt = setTimeout(()=> $('#toast').hidden = true, 20000); }, 600);
+    setTimeout(()=>{ toast(`Learners Room now lives at ${h}. Your progress is too large to move by link: use "Save progress to a file" here, then "Load progress from a file" on ${h}.`, 20000); }, 600);
   }
 })();
 /* for the browser tests (tests/e2e/check_two_learners.cjs): who is signed in, the profiles, and the switch steps */

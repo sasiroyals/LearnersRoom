@@ -2,16 +2,21 @@
    Focus mode hides the header and the problem so only the code is left. Notes are kept per problem
    (lr.notes.<id>, synced with the account like the rest of progress). Code autosaves as you type and
    says so. "?" lists every keyboard shortcut. */
-const ws = { focus:false, notes: store.get('lr.notes.open')==='1' };
+import { $, lrOn, store } from './00-core.js';
+import { mode, setMode } from './00d-modes.js';
+import { pr } from './04-tracer.js';
+import { ALL_PROBLEMS, curSel, openBlankEditor, openProblem } from './07-practice.js';
+import { sx } from './19-search.js';
+export const ws = { focus:false, notes: store.get('lr.notes.open')==='1' };
 
-function wsNoteKey(){ const s = curSel(); if(!s) return null; if(s.kind==='problem') return 'lr.notes.' + s.id; if(s.kind==='blank') return 'lr.notes.blank'; return s.id ? 'lr.notes.ex.' + s.id : null; }
-let wsSavedT = 0;
-function wsSaved(){
+export function wsNoteKey(){ const s = curSel(); if(!s) return null; if(s.kind==='problem') return 'lr.notes.' + s.id; if(s.kind==='blank') return 'lr.notes.blank'; return s.id ? 'lr.notes.ex.' + s.id : null; }
+export let wsSavedT = 0;
+export function wsSaved(){
   const el = $('#pr-saved'); if(!el) return;
   clearTimeout(wsSavedT); el.textContent = 'Saving…';
   wsSavedT = setTimeout(()=>{ el.textContent = 'Saved'; wsSavedT = setTimeout(()=>{ el.textContent = ''; }, 1800); }, 350);
 }
-function wsSync(){
+export function wsSync(){
   const k = wsNoteKey(), box = $('#pr-notes'), t = $('#pr-notes-t');
   $('#ws-notes').hidden = !k;
   box.hidden = !(ws.notes && k);
@@ -20,13 +25,13 @@ function wsSync(){
   $('#ws-focus').setAttribute('aria-pressed', String(ws.focus));
   $('#ws-focus').textContent = ws.focus ? 'Exit focus' : 'Focus';
 }
-function wsSetFocus(on){
+export function wsSetFocus(on){
   ws.focus = !!on && mode==='practice' && pr.view!=='list';
   $('#app').classList.toggle('ws-focus', ws.focus);
   wsSync();
   if(ws.focus) $('#pr-code').focus();
 }
-function wsToggleNotes(){
+export function wsToggleNotes(){
   if(!wsNoteKey()) return;
   ws.notes = $('#pr-notes').hidden; store.set('lr.notes.open', ws.notes ? '1' : '0');
   wsSync(); if(ws.notes) $('#pr-notes-t').focus();
@@ -40,7 +45,7 @@ $('#ws-keys').onclick = ()=> wsKeys(true);
 lrOn('render:practice', ()=>{ if((pr.view==='list' || pr.view==='hub') && ws.focus) wsSetFocus(false); else wsSync(); });
 lrOn('mode:leave', m=>{ if(m!=='practice' && ws.focus) wsSetFocus(false); });
 
-const WS_KEYS = [
+export const WS_KEYS = [
   ['Everywhere', [['/', 'Search lessons, problems and labs'], ['Ctrl K', 'Search from anywhere, even while typing'], ['?', 'Show this list'], ['Esc', 'Close a dialog, or leave focus mode']]],
   ['Code editor', [['Ctrl Enter', 'Run the examples, or run your code'], ['Tab', 'Indent four spaces'], ['Alt F', 'Focus mode on or off'], ['Alt N', 'Show or hide your notes']]],
   ['Stepping through code', [['← →', 'Step back and forward']]],
@@ -48,7 +53,7 @@ const WS_KEYS = [
   ['Algorithm visualizers', [['Space', 'Play or pause'], ['← →', 'Step back and forward']]],
   ['Architecture playground', [['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo (Ctrl Y works too)'], ['C', 'Connect the selected part: arrows choose, Enter connects'], ['Ctrl D', 'Duplicate the selected part'], ['Delete', 'Remove the selected part or wire'], ['Alt ←↑→↓', 'Move the selected part'], ['Shift F10', 'Actions for the focused part or wire'], ['Esc', 'Cancel a connection, or clear the selection']]],
 ];
-function wsKeys(open){
+export function wsKeys(open){
   let d = $('#ws-keysbox');
   if(!open){ if(d){ d.remove(); const b = $('#ws-keys'); if(b && b.offsetParent) b.focus(); } return; }
   if(d) return;

@@ -12,11 +12,15 @@ def test_each_runner_script_has_an_integrity_value_matching_our_copy():
     assert sri.main(["--check"]) == 0
 
 
-def test_the_source_loads_scripts_with_integrity_and_cors():
-    tracer = (sri.ROOT / "src/js/04-tracer.js").read_text()
-    assert "s.integrity=sri" in tracer and "s.crossOrigin='anonymous'" in tracer
-    judge = (sri.ROOT / "src/js/29-i150.js").read_text()
-    assert "crypto.subtle.digest('SHA-384'" in judge and "m.sri" in judge
+def test_every_runner_file_is_checked_before_the_frame_gets_it():
+    """Phase 2B: all seven files (not only skulpt.min.js, skulpt-stdlib.js and pyodide.js) go through lrGet, which
+    compares the SHA-384 of the bytes with the pinned value before anything uses them."""
+    bridge = (sri.ROOT / "src/js/04r-runframe.js").read_text()
+    assert "checked(SK[0], PY_SRI[SK[0]])" in bridge.replace("textOf", "checked") and "checked(PYO + n, PY_SRI[PYO + n])" in bridge
+    assert "lrGet(p, sri)" in bridge
+    loader = (sri.ROOT / "src/js/00c-loader.js").read_text()
+    assert "crypto.subtle.digest('SHA-384', buf)" in loader and "does not match its integrity hash: refused" in loader
+    assert {p for p, *_ in sri.FILES} == {f"assets/vendor/{pkg}/{n}" for pkg in ("skulpt-1.2.0", "pyodide-0.29.5") for n in sri.COPIES[pkg]}
 
 
 def test_no_script_comes_from_jsdelivr_any_more():
@@ -28,7 +32,7 @@ def test_no_script_comes_from_jsdelivr_any_more():
 def test_a_changed_copy_fails_the_check(tmp_path, monkeypatch):
     import shutil
     fake = tmp_path / "root"
-    for rel in ["src/js/04-tracer.js", "src/js/29-i150.js"] + [p for p, *_ in sri.FILES] + \
+    for rel in ["src/js/04r-runframe.js"] + [p for p, *_ in sri.FILES] + \
             [f"assets/vendor/{pkg}/{n}" for pkg, files in sri.COPIES.items() for n in files]:
         (fake / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(sri.ROOT / rel, fake / rel)

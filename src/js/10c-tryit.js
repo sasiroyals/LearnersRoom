@@ -6,8 +6,16 @@
    tryOpen({title, code})        free code: Run shows the output
    tryOpen({prob:id})            a practice problem: Run checks the examples, Submit every test
    tryClose()                    closes it; it also closes when the learner leaves the page */
-const ty = { open:false, prob:null, title:'', code:'', from:null, busy:false, res:null, out:null };
-function tyEl(){
+import { $, esc, lrOn, store } from './00-core.js';
+import { lang } from './00d-modes.js';
+import { toast } from './00e-ui.js';
+import { explainError, loadSkulpt, pyIsReady, runPy } from './04-tracer.js';
+import { PROB_BY_ID, draftKey, exIn, exOut, isOutProb, openProblem, prJudge, prOpenCode, testItem } from './07-practice.js';
+import { isSolved, solvedKey } from './07d-meta.js';
+import { Auth } from './10-auth.js';
+import { setLang } from './11-boot.js';
+export const ty = { open:false, prob:null, title:'', code:'', from:null, busy:false, res:null, out:null };
+export function tyEl(){
   let el = document.getElementById('tryit');
   if(el) return el;
   el = document.createElement('aside');
@@ -16,7 +24,7 @@ function tyEl(){
   document.body.appendChild(el);
   return el;
 }
-function tryOpen(o){
+export function tryOpen(o){
   const p = o.prob ? PROB_BY_ID[o.prob] : null;
   if(o.prob && !p) return;
   if(lang==='java' && !p && !o.py){ prOpenCode(o.code || '', o.title || 'Lesson code', o.sel); return; }   /* Java runs in Practice until the Java runner is on */
@@ -30,19 +38,19 @@ function tryOpen(o){
   loadSkulpt().catch(()=>{});
   requestAnimationFrame(()=>{ el.classList.add('in'); const c = $('#ty-code'); if(c) c.focus({preventScroll:true}); });
 }
-function tryClose(){
+export function tryClose(){
   if(!ty.open) return;
   ty.open = false;
   const el = tyEl(); el.classList.remove('in'); el.hidden = true; el.innerHTML = '';
   document.body.classList.remove('tryit-open');
   if(ty.from && document.contains(ty.from)) ty.from.focus({preventScroll:true});
 }
-const TY_ICON = {
+export const TY_ICON = {
   x:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   play:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
   step:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
 };
-function tyRender(){
+export function tyRender(){
   const el = tyEl(), p = ty.prob;
   const story = p ? p.story.split(/\n\n+/).map(x=> `<p>${esc(x)}</p>`).join('') : '';
   const ex = p ? p.tests.slice(0, 2).map((x, k)=> `<div class="ty-ex"><span class="ty-exh">Example ${k + 1}</span><pre>${esc(exIn(p, x))}</pre><span class="ty-exh">${isOutProb(p) ? 'Prints' : 'Returns'}</span><pre>${esc(exOut(p, x))}</pre></div>`).join('') : '';
@@ -76,19 +84,19 @@ function tyRender(){
   $('#ty-full').onclick = ()=>{ const code = ty.code, sel = ty.sel, title = ty.title; tryClose(); if(p){ openProblem(p.id); } else { if(lang!=='py') setLang('py'); prOpenCode(code, title, sel); } };
   tyPaintRes();
 }
-async function tyRun(){
+export async function tyRun(){
   if(ty.busy) return; ty.busy = true;
-  const st = $('#ty-st'); st.textContent = window.Sk ? 'Running…' : 'Loading the Python runner…';
+  const st = $('#ty-st'); st.textContent = pyIsReady() ? 'Running…' : 'Loading the Python runner…';
   try{ const r = await runPy(ty.code); ty.out = r; }
   catch(e){ ty.out = {out:'', error: e.message || String(e), errorType:'Error'}; }
   ty.busy = false; if(!ty.open) return;
   st.textContent = ''; tyPaintRes();
 }
-async function tyJudge(kind){
+export async function tyJudge(kind){
   const p = ty.prob; if(!p || ty.busy) return; ty.busy = true;
   const st = $('#ty-st'), btns = ['#ty-run', '#ty-submit'].map(s=> $(s));
   btns.forEach(b=> b.disabled = true);
-  st.textContent = window.Sk ? (kind==='run' ? 'Running the examples…' : 'Checking every test…') : 'Loading the Python runner…';
+  st.textContent = pyIsReady() ? (kind==='run' ? 'Running the examples…' : 'Checking every test…') : 'Loading the Python runner…';
   let J = null;
   try{ J = await prJudge(p, ty.code, kind); }catch(e){ st.textContent = e.message || String(e); }
   ty.busy = false; if(!ty.open) return;
@@ -105,7 +113,7 @@ async function tyJudge(kind){
   }
   tyPaintRes();
 }
-function tyPaintRes(){
+export function tyPaintRes(){
   const box = $('#ty-res'); if(!box) return;
   const p = ty.prob;
   if(!p){

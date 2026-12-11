@@ -6,15 +6,23 @@
    The model part (mlplData, mlplRun) has no page code, so tests/ml/play.test.cjs can run it in Node. */
 
 /* ---------- data: five seeded two-class datasets, each with three noise levels ---------- */
-const MLPL_SETS = {
+import { esc } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { dsReduce } from './20k-kit.js';
+import { dbBump } from './39-db-fx.js';
+import { ML } from './52-ml-0-engine.js';
+import { ML_ENGINES, mlNum, mlPctS, mlPlot, mlStage, mlTween } from './52-ml-1-kit.js';
+import { ML_CL, mlLegend, mlRegion } from './52-ml-3-how.js';
+import { mlChGoal, mlChJudge } from './52-ml-9b-practice.js';
+export const MLPL_SETS = {
   moons:{name:'Moons', box:[-1.7, 2.7, -1.3, 1.8]},
   circles:{name:'Circles', box:[-3.4, 3.4, -3.4, 3.4]},
   blobs:{name:'Two blobs', box:[-3.6, 3.6, -3.6, 3.6]},
   xor:{name:'XOR', box:[-2.6, 2.6, -2.6, 2.6]},
   spiral:{name:'Spirals', box:[-3.8, 3.8, -3.8, 3.8]},
 };
-const MLPL_NOISE = {low:0, mid:1, high:2};
-function mlplData(set, n, noise, seed){
+export const MLPL_NOISE = {low:0, mid:1, high:2};
+export function mlplData(set, n, noise, seed){
   const r = ML.rng(seed), lv = MLPL_NOISE[noise], per = Math.round(n/2), X = [], y = [], r3 = v=> +v.toFixed(3);
   const push = (a, b, c)=>{ X.push([r3(a), r3(b)]); y.push(c); };
   if(set==='moons'){ const D = ML.moons(per, [.1, .25, .4][lv], seed); return {X:D.X, y:D.y}; }
@@ -28,7 +36,7 @@ function mlplData(set, n, noise, seed){
 }
 
 /* ---------- models: each run is a list of checkpoints; iterative models train towards the next one on demand ---------- */
-const MLPL_MODELS = {
+export const MLPL_MODELS = {
   logistic:{name:'Logistic regression', axis:'gradient steps', ctl:[
     {k:'feat', label:'Features', opts:[['raw', 'x₁, x₂'], ['poly', '+ squares and x₁x₂']], def:'raw'},
     {k:'lr', label:'Learning rate', opts:[['0.1', '0.1'], ['0.5', '0.5'], ['2', '2']], def:'0.5'},
@@ -51,12 +59,12 @@ const MLPL_MODELS = {
     {k:'epochs', label:'Epochs', opts:[['50', '50'], ['200', '200'], ['500', '500']], def:'200'},
     {k:'drop', label:'Dropout', opts:[['0', 'None'], ['0.3', '30%']], def:'0'}]},
 };
-const mlplDefaults = m => Object.fromEntries(MLPL_MODELS[m].ctl.map(c=> [c.k, c.def]));
-const mlplPoly = x => [x[0], x[1], x[0]*x[0], x[1]*x[1], x[0]*x[1]];
-const mlplLogLoss = (y, p)=> ML.mean(y.map((v, i)=>{ const q = Math.min(1 - 1e-12, Math.max(1e-12, p[i])); return -(v*Math.log(q) + (1 - v)*Math.log(1 - q)); }));
+export const mlplDefaults = m => Object.fromEntries(MLPL_MODELS[m].ctl.map(c=> [c.k, c.def]));
+export const mlplPoly = x => [x[0], x[1], x[0]*x[0], x[1]*x[1], x[0]*x[1]];
+export const mlplLogLoss = (y, p)=> ML.mean(y.map((v, i)=>{ const q = Math.min(1 - 1e-12, Math.max(1e-12, p[i])); return -(v*Math.log(q) + (1 - v)*Math.log(1 - q)); }));
 
 /* one run: {cps:[{at, label, prob(x) -> P(class 1)}], ready, advance() trains up to the next checkpoint} */
-function mlplRun(cfg){
+export function mlplRun(cfg){
   const D = mlplData(cfg.set, cfg.n, cfg.noise, cfg.seed), T = mlplData(cfg.set, 200, cfg.noise, cfg.seed + 7919), s = cfg.s, M = MLPL_MODELS[cfg.model];
   const run = {cfg, D, T, cps:[], total:1, axis:M.axis, done:false, advance(){ run.done = true; }};
   const add = (at, label, prob)=>{ const ptr = D.X.map(prob), pte = T.X.map(prob);
@@ -89,9 +97,9 @@ function mlplRun(cfg){
   return run;
 }
 /* accuracy, log loss and the confusion counts of P(class 1) against the labels */
-function mlplScore(y, p){ const pred = p.map(v=> +(v >= .5)), c = ML.confusion(y, pred); return {acc:ML.mean(y.map((v, i)=> +(v===pred[i]))), loss:mlplLogLoss(y, p), c}; }
+export function mlplScore(y, p){ const pred = p.map(v=> +(v >= .5)), c = ML.confusion(y, pred); return {acc:ML.mean(y.map((v, i)=> +(v===pred[i]))), loss:mlplLogLoss(y, p), c}; }
 /* a plain verdict from the two scores */
-function mlplVerdict(tr, te){
+export function mlplVerdict(tr, te){
   const gap = Math.round((tr - te)*1e6)/1e6;
   if(tr < .8 && te < .8) return {kind:'under', tone:'bad', text:`Underfitting: only ${mlPctS(tr, 0)} on the training points. The model is too simple for this shape, or has not trained enough.`};
   if(gap > .07) return {kind:'over', tone:'bad', text:`Overfitting: ${mlPctS(tr, 0)} on the training points but ${mlPctS(te, 0)} on new ones. It has learned the noise, not just the pattern.`};
@@ -99,22 +107,22 @@ function mlplVerdict(tr, te){
 }
 
 /* ---------- challenges: goals on the finished run, checked on the sample shown and on a second sample ---------- */
-const MLPL_SAMPLE2 = 101;
-const mlplMetrics = cp => ({te:cp.te.acc, tr:cp.tr.acc, gap:Math.round((cp.tr.acc - cp.te.acc)*1000)/10});
-const mlplMeets = (m, g)=> g.map(([k, op, v])=> op==='>=' ? m[k] >= v - 1e-9 : m[k] <= v + 1e-9);
-const mlplGoalText = ([k, op, v])=> k==='gap' ? `gap ${op==='>=' ? 'at least' : 'at most'} ${v} points` : `${k==='te' ? 'new points' : 'training points'} ${op==='>=' ? 'at least' : 'at most'} ${mlPctS(v, 0)}`;
+export const MLPL_SAMPLE2 = 101;
+export const mlplMetrics = cp => ({te:cp.te.acc, tr:cp.tr.acc, gap:Math.round((cp.tr.acc - cp.te.acc)*1000)/10});
+export const mlplMeets = (m, g)=> g.map(([k, op, v])=> op==='>=' ? m[k] >= v - 1e-9 : m[k] <= v + 1e-9);
+export const mlplGoalText = ([k, op, v])=> k==='gap' ? `gap ${op==='>=' ? 'at least' : 'at most'} ${v} points` : `${k==='te' ? 'new points' : 'training points'} ${op==='>=' ? 'at least' : 'at most'} ${mlPctS(v, 0)}`;
 /* the settings a challenge starts from: the model's defaults, then the challenge's start */
-function mlplChStart(ch){ const model = (ch.start && ch.start.model) || ch.model || ch.models[0], s = mlplDefaults(model);
+export function mlplChStart(ch){ const model = (ch.start && ch.start.model) || ch.model || ch.models[0], s = mlplDefaults(model);
   Object.entries(ch.start || {}).forEach(([k, v])=>{ if(k!=='model' && k in s) s[k] = String(v); }); return {model, s, n:String(ch.data.n)}; }
 /* the second sample, trained to the end in small slices so the page stays responsive; done(metrics) */
-function mlplSecond(cfg, done){ const r = mlplRun({...cfg, seed:MLPL_SAMPLE2}), step = ()=>{ if(r.done) return done(mlplMetrics(r.cps[r.cps.length - 1])); r.advance(); setTimeout(step, 0); }; step(); return r; }
+export function mlplSecond(cfg, done){ const r = mlplRun({...cfg, seed:MLPL_SAMPLE2}), step = ()=>{ if(r.done) return done(mlplMetrics(r.cps[r.cps.length - 1])); r.advance(); setTimeout(step, 0); }; step(); return r; }
 
 /* ---------- the page ---------- */
-const mlpl = { ch:null, chState:null, set:'moons', noise:'mid', n:'150', seed:1, model:'nn', s:{}, run:null, k:0, timer:0, playing:false, hist:[], bar:null, host:null };
+export const mlpl = { ch:null, chState:null, set:'moons', noise:'mid', n:'150', seed:1, model:'nn', s:{}, run:null, k:0, timer:0, playing:false, hist:[], bar:null, host:null };
 Object.keys(MLPL_MODELS).forEach(m=> mlpl.s[m] = mlplDefaults(m));
-function mlPlayStop(){ clearTimeout(mlpl.timer); mlpl.playing = false; }
-function mlplCfg(){ return {set:mlpl.set, noise:mlpl.noise, n:+mlpl.n, seed:mlpl.seed, model:mlpl.model, s:{...mlpl.s[mlpl.model]}}; }
-function mlPlayRender(host){
+export function mlPlayStop(){ clearTimeout(mlpl.timer); mlpl.playing = false; }
+export function mlplCfg(){ return {set:mlpl.set, noise:mlpl.noise, n:+mlpl.n, seed:mlpl.seed, model:mlpl.model, s:{...mlpl.s[mlpl.model]}}; }
+export function mlPlayRender(host){
   mlpl.host = host; mlPlayStop();
   host.innerHTML = `<div class="ds-ws nq-ws ml-ws ml-play">
     <section class="ds-stage nq-stage ml-stage" aria-label="ML Playground">
@@ -135,15 +143,15 @@ function mlPlayRender(host){
   mlplControls(); mlplHist(); mlplNew();
 }
 /* in a challenge some inputs are locked: the data always, the model unless several are allowed, and the listed settings */
-function mlplLocked(k, x){ const ch = mlpl.ch; if(!ch) return false;
+export function mlplLocked(k, x){ const ch = mlpl.ch; if(!ch) return false;
   if(k==='set' || k==='noise') return true;
   if(k==='n') return !ch.free_n;
   if(k==='model') return ch.models ? !ch.models.includes(x) : true;
   return (ch.fixed || []).includes(k.slice(2)); }
-function mlplSeg(k, label, opts, v){ const all = opts.every(([x])=> mlplLocked(k, x));
+export function mlplSeg(k, label, opts, v){ const all = opts.every(([x])=> mlplLocked(k, x));
   return `<div class="nq-c${all ? ' mlpl-lock' : ''}"><span class="nq-cl">${esc(label)}${all ? ' <span class="mlpl-lk">fixed</span>' : ''}</span><div class="seg nq-seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([x, t])=>{ const lk = mlplLocked(k, x);
     return `<button type="button" role="radio" data-c="${k}" data-v="${esc(x)}" aria-checked="${String(v)===String(x)}"${lk ? ' disabled' : ''}>${esc(t)}</button>`; }).join('')}</div></div>`; }
-function mlplControls(){
+export function mlplControls(){
   const box = mlpl.host.querySelector('.mlpl-ctls'), M = MLPL_MODELS[mlpl.model];
   box.innerHTML = `<div class="mlpl-row">${mlplSeg('set', 'Data', Object.entries(MLPL_SETS).map(([k, d])=> [k, d.name]), mlpl.set)}${mlplSeg('noise', 'Noise', [['low', 'Low'], ['mid', 'Medium'], ['high', 'High']], mlpl.noise)}${mlplSeg('n', 'Training points', [['40', '40'], ['150', '150'], ['300', '300']], mlpl.n)}
       ${mlpl.ch ? '' : `<div class="nq-c"><span class="nq-cl">Sample</span><button type="button" class="btn sm" data-new>New sample <span class="tnum">#${mlpl.seed}</span></button></div>`}</div>
@@ -156,22 +164,22 @@ function mlplControls(){
   box.querySelector('[data-reset]').onclick = ()=>{ if(mlpl.ch){ const st = mlplChStart(mlpl.ch); mlpl.model = st.model; mlpl.n = st.n; mlpl.s[st.model] = st.s; } else mlpl.s[mlpl.model] = mlplDefaults(mlpl.model); mlplControls(); mlplNew(); };
 }
 /* new settings: build the run, show the untrained (or only) checkpoint, then train live */
-function mlplNew(){
+export function mlplNew(){
   mlPlayStop(); let run;
   try{ run = mlplRun(mlplCfg()); }catch(e){ mlpl.run = null; mlpl.host.querySelector('.mlpl-canvas').innerHTML = `<p class="nq-err">These settings could not run: ${esc(e.message)}</p>`; return; }
   mlpl.run = run; if(!run.cps.length) run.advance();
   mlplGo(0, true);
   if(run.total > 1 && !dsReduce()) mlplPlay(); else if(run.total===1) mlplRecord();
 }
-function mlplPlay(){ mlpl.playing = true; mlplSync(); const r = mlpl.run;
+export function mlplPlay(){ mlpl.playing = true; mlplSync(); const r = mlpl.run;
   const tick = ()=>{ if(!mlpl.playing || mlpl.run!==r) return;
     if(mlpl.k >= r.total - 1){ mlPlayStop(); mlplSync(); return; }
     mlplGo(mlpl.k + 1); mlpl.timer = setTimeout(tick, r.cfg.model==='nn' ? 260 : 520); };
   if(mlpl.k >= r.total - 1) mlplGo(0, true);
   mlpl.timer = setTimeout(tick, 300); }
-function mlplSync(){ const r = mlpl.run; if(!mlpl.bar || !r) return; const cp = r.cps[mlpl.k];
+export function mlplSync(){ const r = mlpl.run; if(!mlpl.bar || !r) return; const cp = r.cps[mlpl.k];
   mlpl.bar.sync({k:mlpl.k + 1, n:r.total, playing:mlpl.playing, title:esc(cp ? (r.axis ? `${MLPL_MODELS[r.cfg.model].name}, ${cp.label}` : MLPL_MODELS[r.cfg.model].name) : '')}); }
-function mlplGo(k, still){
+export function mlplGo(k, still){
   const r = mlpl.run; if(!r) return;
   k = Math.max(0, Math.min(r.total - 1, k));
   while(r.cps.length <= k && !r.done) r.advance();
@@ -187,7 +195,7 @@ function mlplGo(k, still){
   if(last) mlplRecord();
 }
 /* a sentence on why this model did what it did, from the settings and the scores */
-function mlplWhy(r, V){
+export function mlplWhy(r, V){
   const s = r.cfg.s, m = r.cfg.model;
   if(m==='knn') return +s.k===1 ? 'With k = 1 every training point owns the space around it, noise included: islands appear around single points.' : +s.k >= 51 ? 'With many neighbours the vote smooths everything out, and small features of the shape get outvoted.' : 'Each point is labelled by a vote of its nearest training points.';
   if(m==='tree') return V.kind==='over' ? 'A deep tree keeps cutting until each box is pure, so it draws boxes around single noisy points.' : V.kind==='under' ? 'A shallow tree can only make a few straight cuts.' : 'Each cut is straight and parallel to an axis, which is why the map is made of boxes.';
@@ -198,7 +206,7 @@ function mlplWhy(r, V){
   const peak = best.te.acc - fin.te.acc >= .015 ? ` The score on new points peaked at ${mlPctS(best.te.acc, 0)} at ${best.label} and then fell: training longer made it worse.` : '';
   return (V.kind==='over' ? 'Many weights and long training on few points: the network bends around the noise. Try dropout, fewer epochs or more points.' : V.kind==='under' ? 'Too few neurons, too low a learning rate or too few epochs to bend the boundary into this shape.' : 'Enough neurons to follow the shape, and the score on new points kept up with the training score.') + peak;
 }
-function mlplSide(r, cp){
+export function mlplSide(r, cp){
   const host = mlpl.host, c = cp.te.c, n = c.tp + c.tn + c.fp + c.fn;
   host.querySelector('.mlpl-calc').innerHTML = [`new points: ${c.tp} + ${c.tn} right, ${c.fp} + ${c.fn} wrong`, `test accuracy = (${c.tp} + ${c.tn}) / ${n} = ${mlPctS(cp.te.acc, 1)}`,
     `training accuracy = ${Math.round(cp.tr.acc*r.D.X.length)} / ${r.D.X.length} = ${mlPctS(cp.tr.acc, 1)}`, `gap = ${mlPctS(cp.tr.acc, 1)} − ${mlPctS(cp.te.acc, 1)} = ${mlNum((cp.tr.acc - cp.te.acc)*100, 1)} points`,
@@ -209,7 +217,7 @@ function mlplSide(r, cp){
   if(typeof dbBump==='function') dbBump(M);
   if(mlpl.ch && typeof mlChGoal==='function') mlChGoal(r, cp);
 }
-function mlplDraw(r, k){
+export function mlplDraw(r, k){
   const cp = r.cps[k], b = MLPL_SETS[r.cfg.set].box, P = mlPlot({W:440, H:420, x:[b[0], b[1]], y:[b[2], b[3]], clip:true, pad:[14, 14, 30, 36]});
   let g = P.axes({nx:4, ny:4, xl:'x₁', yl:'x₂'}) + mlRegion(P, (x, y)=> ({p:cp.prob([x, y])}), 36);
   g += r.T.X.map((x, i)=> P.dot('t' + i, x[0], x[1], 'ml-pt t ' + ML_CL[r.T.y[i]], 2.6)).join('');
@@ -227,7 +235,7 @@ function mlplDraw(r, k){
   return mlStage([[map, 1.35], [`<div class="mlpl-right">${curve}${conf}</div>`, 1, 'ml-pane-html']]);
 }
 /* every finished run goes into the table, newest first, so settings can be compared */
-function mlplRecord(){
+export function mlplRecord(){
   const r = mlpl.run; if(!r || r.recorded) return; r.recorded = true;
   if(mlpl.ch && typeof mlChJudge==='function') mlChJudge(r);
   const cp = r.cps[r.cps.length - 1], M = MLPL_MODELS[r.cfg.model];
@@ -235,7 +243,7 @@ function mlplRecord(){
   mlpl.hist.unshift({cfg:JSON.parse(JSON.stringify(r.cfg)), data:`${MLPL_SETS[r.cfg.set].name}, ${r.cfg.noise==='mid' ? 'medium' : r.cfg.noise} noise, ${r.cfg.n} points, #${r.cfg.seed}`, model:M.name, set, tr:cp.tr.acc, te:cp.te.acc});
   mlpl.hist = mlpl.hist.slice(0, 12); mlplHist();
 }
-function mlplHist(){
+export function mlplHist(){
   const box = mlpl.host && mlpl.host.querySelector('.mlpl-hist'); if(!box) return;
   if(!mlpl.hist.length){ box.innerHTML = '<p class="nq-none">Finished runs appear here, so you can compare settings.</p>'; return; }
   const best = Math.max(...mlpl.hist.map(h=> h.te));

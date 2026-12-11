@@ -65,19 +65,20 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   //     The index must match what the site's content gives today (build.py + tools/tony_index.cjs).
   if (await page.evaluate(() => !!LR_BUNDLES)) {
     const opened = await page.evaluate(() => [...lrLoaded].sort());
-    const extra = opened.filter(b => /^tony-t\d$/.test(b) || ['dsa', 'i150', 'sd-c', 'ai-c', 'sql', 'ml', 'nosql', 'llm', 'interview', 'build'].includes(b));
+    const extra = opened.filter(b => /^(tony-t\d|(sd|ai)-[pc]-\d+|dsa-l(-\d+)?|i150-p(-\d+)?|(nq|ml|lm)-l(-\d+)?)$/.test(b) || ['dsa', 'i150', 'sd-c', 'ai-c', 'sql', 'ml', 'nosql', 'llm', 'interview', 'build'].includes(b));
     if (!opened.includes('tony-idx') || !opened.includes('tony')) bad.push('Tony opened without its index bundles: ' + opened.join(','));
     if (extra.length) bad.push('opening Tony fetched more than the index: ' + extra.join(','));
-    const nA = await page.locator('.cx-m.ai').count();
+    // the answer, not the "Looking it up in the library" bubble (.cx-m.ai.live) shown while a passage shard loads
+    const nA = await page.locator('.cx-m.ai:not(.live)').count();
     await page.fill('#cx-text', 'time complexity of merge sort');
     await page.press('#cx-text', 'Enter');
-    await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length === n, nA + 1);
-    const said = await page.locator('.cx-m.ai').last().innerText();
+    await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai:not(.live)').length === n, nA + 1);
+    const said = await page.locator('.cx-m.ai:not(.live)').last().innerText();
     if (!/O\(n log n\)/.test(said)) bad.push('asked straight after opening, the merge sort answer had no O(n log n): ' + said.slice(0, 160));
     const shards = await page.evaluate(() => [...lrLoaded].filter(b => /^tony-t\d$/.test(b)));
     if (!shards.length || shards.length > 3) bad.push('one answer fetched ' + shards.length + ' passage shards (expected 1 to 3): ' + shards.join(','));
     console.log('lazy: opening Tony loaded ' + opened.join(',') + '; the first answer fetched ' + shards.join(','));
-    const fresh = await page.evaluate(async () => { await Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)); return { built: LR_TONY_IDX && LR_TONY_IDX.ver, now: window.LR_TONY_KB.export().ver }; });
+    const fresh = await page.evaluate(async () => { await lrMore(); await Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)); return { built: LR_TONY_IDX && LR_TONY_IDX.ver, now: window.LR_TONY_KB.export().ver }; });
     if (!fresh.built || fresh.built !== fresh.now) bad.push(`content/tony/index.json is stale (built ${fresh.built}, content now ${fresh.now}): run node tools/tony_index.cjs`);
   }
 
@@ -116,6 +117,18 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const locked = await page.evaluate(() => { window.LR_ACCESS.previewLocks(true); const hits = window.LR_TONY_KB.search('consistent hashing ring', { k: 10 }).concat(window.LR_TONY_KB.search('dynamic programming knapsack', { k: 10 })); const leak = hits.filter(h => !window.LR_ACCESS.canSee(h.doc.kind, h.doc.id, h.doc.tier)).length; const tiers = hits.map(h => h.doc.tier); window.LR_ACCESS.previewLocks(false); return { leak, tiers }; });
   if (locked.leak || locked.tiers.includes('premium')) bad.push('with locks on, Tony\'s search returned premium content: ' + locked.tiers.join(','));
 
+  // a source in a track split into per-lesson bundles (Phase 2B) opens its lesson from the passage id alone (kbOpen),
+  // without reading the other lessons' text; a fresh page so no lesson bundle is loaded yet. The console-error hook
+  // above catches any lesson field read before its bundle arrived.
+  {
+    const p2 = await ctx.newPage(); const errs2 = [];
+    p2.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errs2.push(m.text()); });
+    await p2.goto('https://lr.test/#/tony'); await p2.waitForFunction(() => window.LR_TONY_KB);
+    await p2.evaluate(() => { window.LR_TONY_KB.ready(); window.LR_TONY_KB.open('track/ml-course:gradient-descent:idea').go(); });
+    await p2.waitForFunction(() => document.body.dataset.mode === 'learnml' && location.hash.includes('gradient-descent'), null, { timeout: 15000 }).catch(() => bad.push('a Tony source for an ML lesson did not open that lesson: ' + p2.url()));
+    if (errs2.length) bad.push('opening an ML lesson from Tony logged errors: ' + errs2.join(' | '));
+    await p2.close();
+  }
   // 3. a library answer: labelled, with real sources, and nothing sent anywhere
   await page.fill('#cx-text', 'what is a hash table');
   await page.press('#cx-text', 'Enter');

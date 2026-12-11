@@ -469,6 +469,37 @@
     },
     {
       "type": "library",
+      "bom-ref": "esbuild@0.28.2",
+      "name": "esbuild",
+      "version": "0.28.2",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2020 Evan Wallace",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/evanw/esbuild"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "build"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No."
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "acorn-walk@8.3.4",
       "name": "acorn-walk",
       "version": "8.3.4",
@@ -733,6 +764,37 @@
         {
           "type": "vcs",
           "url": "https://github.com/actions/setup-python"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "build"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No."
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "name": "actions/upload-artifact",
+      "version": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2018 GitHub, Inc. and contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/actions/upload-artifact"
         }
       ],
       "properties": [

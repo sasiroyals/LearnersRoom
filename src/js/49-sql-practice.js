@@ -6,16 +6,25 @@
    problem's own). Both must give the same rows, so an answer that copies numbers from the data can't pass.
    Problems that change data (`check`) are judged by running the `check` query after the learner's SQL.
    ===================================================================== */
-const sqp = { id:null, lvl:'all', only:false, busy:false, out:null, verdict:null };
-const SQP_LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
-const sqpById = id=> SQL_PROBLEMS.find(p=> p.id===id);
-function sqpState(){ try{ return JSON.parse(store.get('lr.sql.prob') || '{}'); }catch(e){ return {}; } }
-function sqpSave(id, patch){ const s = sqpState(); s[id] = Object.assign(s[id] || {}, patch); store.set('lr.sql.prob', JSON.stringify(s)); }
-function sqpNum(p){ return SQL_PROBLEMS.indexOf(p) + 1; }
-function sqlPracticeRoute(){ return sqp.id ? '/' + sqp.id : ''; }
-function sqlPracticeOpen(id){ sqp.id = id && sqpById(id) ? id : null; sqp.out = null; sqp.verdict = null; }
+import { $, esc, store } from './00-core.js';
+import { sqInline } from './00e-ui.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON } from './20k-kit.js';
+import { sqlFmt, sqlLab, sqlRunScript } from './41-sql-db.js';
+import { renderSql, sqGo } from './42-sql-page.js';
+import { spErrBox } from './43-sql-play.js';
+import { sqPl } from './45-sql-sims.js';
+import { SQL_CONCEPTS, SQL_DATASETS, SQL_PROBLEMS } from './gen/sql.js';
+export const sqp = { id:null, lvl:'all', only:false, busy:false, out:null, verdict:null };
+export const SQP_LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
+export const sqpById = id=> SQL_PROBLEMS.find(p=> p.id===id);
+export function sqpState(){ try{ return JSON.parse(store.get('lr.sql.prob') || '{}'); }catch(e){ return {}; } }
+export function sqpSave(id, patch){ const s = sqpState(); s[id] = Object.assign(s[id] || {}, patch); store.set('lr.sql.prob', JSON.stringify(s)); }
+export function sqpNum(p){ return SQL_PROBLEMS.indexOf(p) + 1; }
+export function sqlPracticeRoute(){ return sqp.id ? '/' + sqp.id : ''; }
+export function sqlPracticeOpen(id){ sqp.id = id && sqpById(id) ? id : null; sqp.out = null; sqp.verdict = null; }
 
-function sqlPracticeList(){
+export function sqlPracticeList(){
   if(sqp.id) return sqpPage(sqpById(sqp.id));
   const st = sqpState(), solved = SQL_PROBLEMS.filter(p=> st[p.id] && st[p.id].solved).length;
   const list = SQL_PROBLEMS.filter(p=> (sqp.lvl==='all' || p.level===sqp.lvl) && (!sqp.only || !(st[p.id] && st[p.id].solved)));
@@ -32,7 +41,7 @@ function sqlPracticeList(){
       <button type="button" class="ds-tb" data-sqonly="1" aria-pressed="${sqp.only}">Unsolved only</button></div></div>
     ${groups || '<p class="sq-muted">Every problem here is solved. Clear the filter to see them all.</p>'}`;
 }
-function sqpPage(p){
+export function sqpPage(p){
   const st = sqpState()[p.id] || {}, ds = SQL_DATASETS.find(d=> d.id===p.dataset) || {};
   const i = SQL_PROBLEMS.indexOf(p), prev = SQL_PROBLEMS[i - 1], next = SQL_PROBLEMS[i + 1];
   const hints = p.hints || [], shown = st.hint || 0;
@@ -63,7 +72,7 @@ function sqpPage(p){
       </section>
     </div></div>`;
 }
-function sqlPracticeWire(box){
+export function sqlPracticeWire(box){
   box.querySelectorAll('[data-sqp]').forEach(b=> b.onclick = ()=>{ sqlPracticeOpen(b.dataset.sqp); renderSql(); routeSync(); window.scrollTo(0, 0); });
   box.querySelectorAll('[data-sqlv]').forEach(b=> b.onclick = ()=>{ sqp.lvl = b.dataset.sqlv; renderSql(); });
   box.querySelectorAll('[data-sqonly]').forEach(b=> b.onclick = ()=>{ sqp.only = !sqp.only; renderSql(); });
@@ -84,13 +93,13 @@ function sqlPracticeWire(box){
   box.querySelectorAll('[data-sqpeek]').forEach(b=> b.onclick = ()=>{ const t = b.dataset.sqpeek; ed.value = `${ed.value.replace(/\s*$/, '')}\nSELECT *\nFROM ${t}\nLIMIT 10;`.replace(/^\n/, ''); store.set('lr.sql.pe.' + p.id, ed.value); sqpRun(p, false); });
 }
 /* the setup for one run: the dataset, the problem's own setup, and (for the second check) the changes */
-function sqpSetup(p, changed){
+export function sqpSetup(p, changed){
   const d = SQL_DATASETS.find(x=> x.id===p.dataset);
   const tweak = p.tweak!=null ? p.tweak : d && d.tweak || '';
   return (d ? d.sql + '\n' : '') + (p.setup || '') + '\n' + (changed ? tweak : '');
 }
 /* what an answer produces: the last result with columns, or the `check` query's result after it */
-async function sqpRunOn(p, sql, changed){
+export async function sqpRunOn(p, sql, changed){
   return sqlLab(sqpSetup(p, changed), async db=>{
     const rs = await sqlRunScript(db, sql);
     const bad = rs.find(r=> r.err);
@@ -100,9 +109,9 @@ async function sqpRunOn(p, sql, changed){
     return last ? {res:last, all:rs} : {none:true, all:rs};
   });
 }
-const sqpCell = v=>{ const s = sqlFmt(v); if(s===null) return null; return /^-?\d+(\.\d+)?$/.test(s) ? String(Number(s)) : s; };
-const sqpRowKey = r=> JSON.stringify(r.map(sqpCell));
-function sqpCompare(p, want, got){
+export const sqpCell = v=>{ const s = sqlFmt(v); if(s===null) return null; return /^-?\d+(\.\d+)?$/.test(s) ? String(Number(s)) : s; };
+export const sqpRowKey = r=> JSON.stringify(r.map(sqpCell));
+export function sqpCompare(p, want, got){
   if(got.err) return {ok:false, why:`PostgreSQL rejected your SQL: ${got.err.message}`};
   if(got.none) return {ok:false, why:p.check ? 'Your SQL ran, but the check found nothing to compare.' : 'Your SQL ran but returned no result table. End with the SELECT that answers the question.'};
   const W = want.res, G = got.res;
@@ -117,7 +126,7 @@ function sqpCompare(p, want, got){
   if(!missing.length && !extra.length) return {ok:false, why:'You have the right rows, but not in the order asked for.', W, G};
   return {ok:false, why:`${W.rows.length} rows expected, you returned ${G.rows.length}.${missing.length ? ` ${sqPl(missing.length, 'row')} missing` : ''}${missing.length && extra.length ? ',' : ''}${extra.length ? ` ${sqPl(extra.length, 'row')} that shouldn't be there` : ''}.`, missing, extra, W, G};
 }
-async function sqpRun(p, judge){
+export async function sqpRun(p, judge){
   if(sqp.busy) return;
   const sql = $('#sqp-ed').value;
   if(!sql.replace(/--[^\n]*/g, '').trim()){ $('#sqp-state').textContent = 'Write some SQL first.'; return; }
@@ -144,13 +153,13 @@ async function sqpRun(p, judge){
   if(judge && sqp.verdict && sqp.verdict.ok){ renderSql(); return; }
   $('#sqp-state').textContent = ''; $('#sqp-out').innerHTML = sqpOutHtml();
 }
-function sqpGrid(r, cap){
+export function sqpGrid(r, cap){
   if(!r || !r.fields) return '';
   const show = r.rows.slice(0, 200);
   return `<div class="sq-gridw"><table class="sq-grid"><caption>${esc(cap || sqPl(r.rows.length, 'row'))}${r.rows.length > 200 ? ', first 200 shown' : ''}</caption><thead><tr>${r.fields.map(f=> `<th>${esc(f.name)}</th>`).join('')}</tr></thead>
     <tbody>${show.map(row=> `<tr>${row.map(v=>{ const s = sqlFmt(v); return s===null ? '<td class="null">NULL</td>' : `<td>${esc(s)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
-function sqpOutHtml(){
+export function sqpOutHtml(){
   const v = sqp.verdict, o = sqp.out;
   let h = '';
   if(v){

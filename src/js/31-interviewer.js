@@ -15,8 +15,20 @@
    The scorecard is computed by rules from that evidence: key points are matched by their terms (so an idea put in
    very different words can be missed, and the report says so), test results and hints are counted, and every score
    carries the evidence it came from. Nothing is generated and nothing leaves the browser. */
+import { LR_META } from './gen/meta.js';
+import { $, esc, store } from './00-core.js';
+import { lrMod, lrWith } from './00c-loader.js';
+import { toast } from './00e-ui.js';
+import { lrCanSee } from './07b-access.js';
+import { ivP, ivSolved } from './07d-meta.js';
+import { CX_ICON, cxMd, cxRef, cxWireMd } from './07e-refs.js';
+import { Auth } from './10-auth.js';
+import { ivCovers, ivKey, ivPartial, ivTerms, ivToks, ivWords, tkTokens } from './20k-text.js';
+import { CX_IV_KINDS, cxClock, cxIvElapsed, cxIvRedraw, cxIvSave, cxLogs, cxRenderInterview } from './30-coach.js';
+import { CX_IVS, CX_LIVE, IQ_BY, IV_NEEDS, cx, cxStartTimer, cxStopTimer } from './32-interview.js';
+import { IQ_DATA } from './gen/interview.IQ_DATA.js';
 
-const IV_STEP_NAMES = {
+export const IV_STEP_NAMES = {
   coding: {clarify:'Understand the problem', approach:'Approach', code:'Code and test', edge:'Edge cases', edge2:'Edge cases', complexity:'Complexity', done:'Wrap-up'},
   system: {req:'Requirements', est:'Numbers', data:'Data model and API', hld:'High-level design', deep:'Deep dives', trade:'Trade-off', concept:'Concept check', done:'Wrap-up'},
   python: {q:'Questions', follow:'Questions', done:'Wrap-up'},
@@ -30,8 +42,8 @@ const IV_STEP_NAMES = {
    wrong idea (its `trap`) and is not mostly right is marked as a misconception. Length is never scored. */
 /* each key point, paired with the sentence of the bank's model answer that says it, so an answer that makes the point
    the way the model answer does is credited even when it does not use the point's own words */
-const IV_ALIGN = {};
-function ivAlign(q){
+export const IV_ALIGN = {};
+export function ivAlign(q){
   if(IV_ALIGN[q.id]) return IV_ALIGN[q.id];
   const S = String(q.answer || '').replace(/`[^`]*`/g, ' ').split(/(?<=[.!?:])\s+/).map(x=> ivKey(x)).filter(k=> k.length);
   return IV_ALIGN[q.id] = q.points.map(pt=>{ const pk = ivKey(pt); let best = null, b = 0; S.forEach(k=>{ const o = k.filter(w=> pk.includes(w)).length; if(o > b){ b = o; best = k; } }); return best || []; });
@@ -40,12 +52,12 @@ function ivAlign(q){
    A list of terms is three or more short fragments (three words at most, split at commas, semicolons, full stops and
    line breaks) with no linking word anywhere: no "is", "can", "because", "when", "it", "for", "uses" and the like. A terse statement
    such as "== compares references. equals compares content." is not a list. A list of terms earns no key point. */
-const IV_LINK = new Set(('is are was were be been being am isnt arent wasnt werent means because since so when whenever if unless until ' +
+export const IV_LINK = new Set(('is are was were be been being am isnt arent wasnt werent means because since so when whenever if unless until ' +
   'while whereas then than which that who whose where whether it its they them their this these those you your we our he she ' +
   'can cannot cant could will wont would should must may might does do did doesnt dont didnt has have had hasnt havent ' +
   'no not never only each every for to by instead use uses show shows give gives return returns call calls compare compares follow follows').split(' '));
-const ivWordList = s => (String(s || '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9_]+/g) || []);
-const ivStuffed = raw => {
+export const ivWordList = s => (String(s || '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9_]+/g) || []);
+export const ivStuffed = raw => {
   if(ivWordList(raw).some(x=> IV_LINK.has(x))) return false;
   const fr = String(raw || '').split(/[,;\n]+|\.(?=\s|$)/).map(ivWordList).filter(f=> f.length);
   return fr.length >= 3 && fr.every(f=> f.length <= 3);
@@ -54,8 +66,8 @@ const ivStuffed = raw => {
    contradicted when every place the answer uses one of its terms comes just after a negation in the same clause, and the
    point itself does not negate that term. A negation covers the three words after it. One positive use anywhere
    ("tuples are not mutable, lists are mutable") keeps the point. */
-const IV_NEG = new Set(['not', 'no', 'never', 'isnt', 'arent', 'wasnt', 'werent', 'doesnt', 'dont', 'didnt', 'cant', 'cannot', 'wont', 'wouldnt', 'shouldnt', 'neither', 'nor']);
-function ivUses(raw, match){
+export const IV_NEG = new Set(['not', 'no', 'never', 'isnt', 'arent', 'wasnt', 'werent', 'doesnt', 'dont', 'didnt', 'cant', 'cannot', 'wont', 'wouldnt', 'shouldnt', 'neither', 'nor']);
+export function ivUses(raw, match){
   /* every use of a term: [negated?] per occurrence, clause by clause */
   const out = [];
   String(raw || '').toLowerCase().replace(/[’']/g, '').replace(/o\(\s*([^)]{1,12})\s*\)/g, (m, x)=> ' bigo_' + x.replace(/\s+/g, '') + ' ')
@@ -68,16 +80,16 @@ function ivUses(raw, match){
   });
   return out;
 }
-function ivContradicts(raw, point){
+export function ivContradicts(raw, point){
   /* the point's terms: its key words, else its Big-O ("O(log n)" is one term), else its code pieces */
   const keys = ivKey(point), big = keys.length ? [] : tkTokens(point).filter(x=> x.startsWith('bigo_'));
   const bits = keys.length || big.length ? [] : String(point).toLowerCase().split(/\s+/).filter(w=> w.length > 1 && /[^a-z]/.test(w));
-  const terms = keys.length ? keys.map(k=> w=> tkTokens(w).includes(k)) : big.length ? big.map(k=> w=> w===k) : bits.map(bt=> w=> w.includes(bt.replace(/[^a-z0-9_=()]/g, '')) && w.length > 0);
+  const terms = keys.length ? keys.map(k=> w=> ivTerms(w).includes(k)) : big.length ? big.map(k=> w=> w===k) : bits.map(bt=> w=> w.includes(bt.replace(/[^a-z0-9_=()]/g, '')) && w.length > 0);
   return terms.some(m=>{ const inPoint = ivUses(point, m); if(inPoint.some(Boolean)) return false;
     const u = ivUses(raw, m); return u.length > 0 && u.every(Boolean); });
 }
-const IV_TRAP_SKIP = new Set(['say', 'saying', 'claim', 'claiming', 'think', 'thinking', 'answer', 'answering', 'believ', 'believe', 'assum', 'assume', 'assuming']);
-function ivJudgeAns(q, text, asked){
+export const IV_TRAP_SKIP = new Set(['say', 'saying', 'claim', 'claiming', 'think', 'thinking', 'answer', 'answering', 'believ', 'believe', 'assum', 'assume', 'assuming']);
+export function ivJudgeAns(q, text, asked){
   const raw = String(text || ''), T = ivToks(raw), Q = ivToks(q.q + ' ' + (q.code || '') + ' ' + (asked || ''));
   const qraw = (q.q + ' ' + (q.code || '') + ' ' + (asked || '')).toLowerCase();
   const own = [...new Set(tkTokens(raw))].filter(w=> w.length > 2 && !Q.has(w));
@@ -106,34 +118,35 @@ function ivJudgeAns(q, text, asked){
   const th = tr.filter(w=> T.has(w)).length;
   /* a known mistake costs the whole question (ivAnsFrac), so it is only called one when the answer is not at least half right */
   const trap = tr.length >= 2 && th >= Math.max(2, Math.ceil(tr.length * 0.5)) && hit < q.points.length * .5;
-  return {cov, rel:hit > 0, trap, list, contra, own:own.length, words:ivWords(raw)};
+  const unsure = list ? [] : q.points.map((pt, i)=> i).filter(i=> !cov[i] && !contra.includes(i) && ivPartial(T, q.points[i], Q));
+  return {cov, rel:hit > 0, trap, list, contra, unsure, own:own.length, words:ivWords(raw)};
 }
 /* the share of a question's key points an answer showed. An answer that repeats the question's known mistake earns
    nothing for that question (Phase 2 A2): the points it got right sit next to a wrong statement an interviewer would
    stop at, and the old half credit let a confident wrong answer outscore an honest partial one. */
-const ivAnsFrac = (q, a)=> !a || a.trap ? 0 : (a.cov2 || a.cov).filter(Boolean).length / Math.max(1, q.points.length);
+export const ivAnsFrac = (q, a)=> !a || a.trap ? 0 : (a.cov2 || a.cov).filter(Boolean).length / Math.max(1, q.points.length);
 /* Big-O, normalised, from symbols or words */
-function ivBigO(s){
+export function ivBigO(s){
   let t = ' ' + String(s || '').toLowerCase() + ' ';
   t = t.replace(/\bn\s*log\s*n\b|\bn\s*log\(n\)|linearithmic/g, ' o(nlogn) ').replace(/\bquadratic\b/g, ' o(n^2) ').replace(/\bcubic\b/g, ' o(n^3) ')
     .replace(/\blinear\b/g, ' o(n) ').replace(/\bconstant\b/g, ' o(1) ').replace(/\blogarithmic\b/g, ' o(logn) ').replace(/\bexponential\b/g, ' o(2^n) ');
   t = t.replace(/big\s*o\s*of\s*/g, 'o(').replace(/\s+/g, '').replace(/·|\*|×/g, '').replace(/log₂|log2/g, 'log').replace(/²/g, '^2').replace(/³/g, '^3').replace(/lg/g, 'log');
   return (t.match(/o\([^)]*\)/g) || []).map(x=> x.replace(/\(n\)log/, 'nlog').replace(/log\(n\)/g, 'logn'));
 }
-const ivSame = (a, b)=> !!a && !!b && a===b;
+export const ivSame = (a, b)=> !!a && !!b && a===b;
 
 /* ---------- picking the interview ---------- */
-function ivChoose(S){
+export function ivChoose(S){
   const can = (k, id)=> typeof lrCanSee!=='function' || lrCanSee(k, id);
   if(S.kind==='coding'){
-    let pool = I150.filter(p=> can('i150', p.id) && (S.level==='any' || p.level===S.level) && (S.topic==='all' || p.topic===S.topic));
+    let pool = lrMod('i150').I150.filter(p=> can('i150', p.id) && (S.level==='any' || p.level===S.level) && (S.topic==='all' || p.topic===S.topic));
     const fresh = pool.filter(p=> !ivSolved(p.id) && !ivP(p.id).saw); if(fresh.length) pool = fresh;
     const done = new Set(cxLogs(CX_IVS).map(x=> x.ref)), unseen = pool.filter(p=> !done.has(p.id)); if(unseen.length) pool = unseen;
     return pool.length ? pool[Math.floor(Math.random()*pool.length)] : null;
   }
   if(S.kind==='system'){
-    if(S.sd && SD_PROBLEMS[S.sd] && can('sd', S.sd)) return SD_PROBLEMS[S.sd];
-    const ps = Object.values(SD_PROBLEMS).filter(p=> can('sd', p.id) && (S.level==='any' || p.level===S.level) && p.walk && p.walk.req);
+    if(S.sd && lrMod('sd').SD_PROBLEMS[S.sd] && can('sd', S.sd)) return lrMod('sd').SD_PROBLEMS[S.sd];
+    const ps = Object.values(lrMod('sd').SD_PROBLEMS).filter(p=> can('sd', p.id) && (S.level==='any' || p.level===S.level) && p.walk && p.walk.req);
     return ps.length ? ps[Math.floor(Math.random()*ps.length)] : null;
   }
   const T = IQ_DATA.find(x=> x.key===(S.kind==='python' ? 'py' : 'java')); if(!T) return null;
@@ -146,15 +159,15 @@ function ivChoose(S){
 }
 
 /* ---------- the interviewer's lines ---------- */
-const ivQ = L => IQ_BY[L.qs[L.qi]];
-function ivAskQ(L){ const q = ivQ(L); return `**Question ${L.qi + 1} of ${L.qs.length}.** ${q.q}` + (q.code ? `\n\n\`\`\`${L.kind==='python' ? 'python' : 'java'}\n${q.code.replace(/^\n+|\n+$/g, '')}\n\`\`\`` : ''); }
-function ivHello(L){
-  if(L.kind==='coding'){ const p = I150_BY[L.ref]; return `Hi, thanks for joining. Today's problem is **${p.title}**; it is on the left. Before any code, tell me in your own words what it asks, and ask me anything you need to know about the input.`; }
-  if(L.kind==='system'){ const p = SD_PROBLEMS[L.ref]; return `Hi, thanks for joining. Let's design **${p.title}**. ${p.summary}\n\nWhere would you like to start? Ask me anything you need to know, and tell me the requirements you would write down.`; }
+export const ivQ = L => IQ_BY[L.qs[L.qi]];
+export function ivAskQ(L){ const q = ivQ(L); return `**Question ${L.qi + 1} of ${L.qs.length}.** ${q.q}` + (q.code ? `\n\n\`\`\`${L.kind==='python' ? 'python' : 'java'}\n${q.code.replace(/^\n+|\n+$/g, '')}\n\`\`\`` : ''); }
+export function ivHello(L){
+  if(L.kind==='coding'){ const p = lrMod('i150').I150_BY[L.ref]; return `Hi, thanks for joining. Today's problem is **${p.title}**; it is on the left. Before any code, tell me in your own words what it asks, and ask me anything you need to know about the input.`; }
+  if(L.kind==='system'){ const p = lrMod('sd').SD_PROBLEMS[L.ref]; return `Hi, thanks for joining. Let's design **${p.title}**. ${p.summary}\n\nWhere would you like to start? Ask me anything you need to know, and tell me the requirements you would write down.`; }
   return `Hi, thanks for joining. I have ${L.qs.length} questions on ${L.kind==='python' ? 'Python' : 'Java'}. Answer as you would out loud: what it is, why, and an example.\n\n` + ivAskQ(L);
 }
 /* the best matching answer from a list of {q, a} or strings, or null */
-function ivBest(text, items, get){
+export function ivBest(text, items, get){
   const T = ivToks(text); let best = null, top = 0;
   items.forEach(it=>{ const k = ivKey(get(it)), h = k.filter(w=> T.has(w)).length, s = k.length ? h / Math.sqrt(k.length) : 0; if(h >= 1 && s > top){ top = s; best = it; } });
   return best;
@@ -163,7 +176,7 @@ function ivBest(text, items, get){
 /* answer a clarifying question from a problem's rules. Most rules are constraints such as "1 ≤ len(nums) ≤ 10⁵", which
    share few words with a question, so: the rule whose words best match; else the rule whose names and numbers appear in
    the question; else the rules on the topic asked about (size, value range); else, for "what are the constraints", all. */
-function ivRule(text, rules){
+export function ivRule(text, rules){
   const q = ' ' + String(text).toLowerCase() + ' ', atoms = ru=> [...new Set(String(ru).toLowerCase().match(/[a-z_][a-z0-9_]*|[0-9⁰¹²³⁴⁵⁶⁷⁸⁹]+/g) || [])];
   const has = a=> new RegExp('(^|[^a-z0-9_])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9_])').test(q);
   const top = (items, score, min)=>{ let m = 0, out = []; items.forEach(it=>{ const v = score(it); if(v < min) return; if(v > m + 1e-9){ m = v; out = [it]; } else if(Math.abs(v - m) < 1e-9) out.push(it); }); return out; };
@@ -184,15 +197,15 @@ function ivRule(text, rules){
   if(on.length) return on.join('; ');
   return /\b(constraints?|limits?|inputs?|assum)/i.test(text) ? rules.join('; ') : null;
 }
-const ivAsks = t => /\?\s*$/.test(t) || (/\?/.test(t) && ivWords(t) < 25);
-const ivMoveOn = t => /^\s*(next|move on|let'?s move on|no( more)? questions?|nothing else|that'?s all|no|nope|ok(ay)?|done|ready)\b/i.test(t);
+export const ivAsks = t => /\?\s*$/.test(t) || (/\?/.test(t) && ivWords(t) < 25);
+export const ivMoveOn = t => /^\s*(next|move on|let'?s move on|no( more)? questions?|nothing else|that'?s all|no|nope|ok(ay)?|done|ready)\b/i.test(t);
 
 /* one candidate message in, the interviewer's reply out */
-function ivRespond(L, text){
+export function ivRespond(L, text){
   const E = L.ev, say = [];
   const over = cxIvElapsed(L) > L.mins * 60;
   if(L.kind==='coding'){
-    const p = I150_BY[L.ref];
+    const p = lrMod('i150').I150_BY[L.ref];
     if(L.step==='clarify'){
       if(ivAsks(text)){
         E.asked = (E.asked || 0) + 1;
@@ -248,7 +261,7 @@ function ivRespond(L, text){
       else { L.step = 'done'; say.push('Thanks, that is everything I wanted to cover. Press **Finish** for your scorecard.'); }
     } else say.push('We are done. Press **Finish** for your scorecard.');
   } else if(L.kind==='system'){
-    const p = SD_PROBLEMS[L.ref], w = p.walk || {}, rq = w.req || {};
+    const p = lrMod('sd').SD_PROBLEMS[L.ref], w = p.walk || {}, rq = w.req || {};
     const next = ()=>{
       const order = ['req', 'est', 'data', 'hld', 'deep', 'trade', 'concept', 'done'];
       L.step = order[order.indexOf(L.step) + 1];
@@ -302,7 +315,7 @@ function ivRespond(L, text){
     const asked = (L.msgs.filter(m=> m.r==='i').slice(-1)[0] || {}).t || '';
     if(L.step==='q'){
       const J = ivJudgeAns(q, text, asked), cov = J.cov;
-      E.ans[q.id] = {t:text, cov, words:J.words, rel:J.rel, trap:J.trap, list:J.list, contra:J.contra.map(i=> q.points[i]), asked};
+      E.ans[q.id] = {t:text, cov, words:J.words, rel:J.rel, trap:J.trap, list:J.list, contra:J.contra.map(i=> q.points[i]), un:J.unsure, asked};
       if(cov.some(c=> !c) && q.follow){ L.step = 'follow'; say.push(`Okay. ${q.follow}`); }
       else ivNextQ(L, say);
     } else if(L.step==='follow'){
@@ -314,13 +327,13 @@ function ivRespond(L, text){
   if(over && L.step!=='done'){ say.push('We are over time, so let\'s stop here. Press **Finish** for your scorecard.'); L.step = 'done'; }
   return say.join('\n\n');
 }
-function ivNextQ(L, say){
+export function ivNextQ(L, say){
   L.qi++; L.step = 'q';
   if(L.qi < L.qs.length) say.push('Thanks. ' + ivAskQ(L));
   else { L.step = 'done'; say.push('Thanks, that was the last question. Press **Finish** for your scorecard.'); }
 }
-function ivTradeQ(L){
-  const w = SD_PROBLEMS[L.ref].walk || {}, ts = w.tradeoffs || [];
+export function ivTradeQ(L){
+  const w = lrMod('sd').SD_PROBLEMS[L.ref].walk || {}, ts = w.tradeoffs || [];
   if(!ts.length){ L.step = 'concept'; return ivConceptQ(L); }
   const t = ts[Math.floor(Math.random() * ts.length)]; L.trade = t;
   const [a, b] = Math.random() < .5 ? [t.pick, t.over] : [t.over, t.pick];
@@ -328,11 +341,11 @@ function ivTradeQ(L){
 }
 /* the concepts a design problem leans on: the concept lessons that list it as related */
 /* the concepts whose lesson lists this problem as related (build.py LR_META.sdrel: needs no concept lesson fetched) */
-function ivSdConcepts(pid){ return (LR_META.sdrel[pid] || []).slice(); }
+export function ivSdConcepts(pid){ return (LR_META.sdrel[pid] || []).slice(); }
 /* the concept round: one bank question about a concept this design uses, near the problem's level, not asked in a
    recent interview when another is left. Falls back to questions that point at the problem itself, then to any. */
-function ivConceptQ(L){
-  const p = SD_PROBLEMS[L.ref], cs = ivSdConcepts(p.id).map(c=> 'sd/' + c);
+export function ivConceptQ(L){
+  const p = lrMod('sd').SD_PROBLEMS[L.ref], cs = ivSdConcepts(p.id).map(c=> 'sd/' + c);
   const can = id=> typeof lrCanSee!=='function' || lrCanSee('iq', id);
   const T = IQ_DATA.find(x=> x.key==='sd'), bank = T ? T.q.filter(q=> can(q.id)) : [];
   let pool = bank.filter(q=> (q.see || []).some(s=> cs.includes(s)));
@@ -344,11 +357,11 @@ function ivConceptQ(L){
   const q = pool[Math.floor(Math.random() * pool.length)]; L.cq = q.id;
   return `Before we finish, one concept question. ${q.q}`;
 }
-const IV_PROBE_SKIP = /^(before|after|then|than|with|without|that|this|these|those|when|where|which|while|from|into|onto|each|every|only|more|most|less|also|them|they|their|there|your|have|does|will|would|should|could|must|just|over|under|about|other|same|still|even|much|many|some|very|keeps?|makes?|gets?|uses?|needs?)$/i;
+export const IV_PROBE_SKIP = /^(before|after|then|than|with|without|that|this|these|those|when|where|which|while|from|into|onto|each|every|only|more|most|less|also|them|they|their|there|your|have|does|will|would|should|could|must|just|over|under|about|other|same|still|even|much|many|some|very|keeps?|makes?|gets?|uses?|needs?)$/i;
 /* the follow-up, chosen from what the answer missed: the missed point with the most key terms the candidate did not
    say. If the question's own follow-up is about that point (they share a key term), ask it; otherwise point at the
    missed idea by its own words, without reading the point out. */
-function ivProbe(q, cov, T){
+export function ivProbe(q, cov, T){
   const miss = q.points.filter((pt, i)=> !cov[i]); if(!miss.length) return '';
   const left = pt=> ivKey(pt).filter(w=> !T.has(w));
   const pt = miss.slice().sort((a, b)=> left(b).length - left(a).length)[0];
@@ -358,8 +371,8 @@ function ivProbe(q, cov, T){
 }
 
 /* ---------- the room ---------- */
-function cxIvStart(){ lrWith(['mock', ...(IV_NEEDS[cx.ivSetup.kind] || [])], cxIvStartNow); }
-function cxIvStartNow(){
+export function cxIvStart(){ lrWith(['mock', ...(IV_NEEDS[cx.ivSetup.kind] || [])], cxIvStartNow); }
+export function cxIvStartNow(){
   const S = cx.ivSetup, pick = ivChoose(S);
   if(!pick){ toast('Nothing matches those choices. Try another level or topic.'); return; }
   const L = {id:'iv' + Date.now().toString(36), v:2, kind:S.kind, mins:S.mins, level:S.kind==='coding' || S.kind==='system' ? pick.level : S.level, lang:S.lang, t0:Date.now(), msgs:[], code:'', runs:[], ev:{}};
@@ -370,24 +383,24 @@ function cxIvStartNow(){
   cxIvSave(L); cx.ivChat = L;
   cxIvRedraw();
 }
-function cxIvSay(L, text){
+export function cxIvSay(L, text){
   L.msgs.push({r:'c', t:text, at:Date.now(), s:cxIvElapsed(L), step:L.step});
   const reply = ivRespond(L, text);
   if(reply) L.msgs.push({r:'i', t:reply, at:Date.now()});
   cxIvSave(L); ivLogPaint(L); ivStepLabel(L);
 }
-function ivLogPaint(L){
+export function ivLogPaint(L){
   const log = $('#cx-log'); if(!log) return;
   log.innerHTML = L.msgs.map(m=> m.r==='c' ? `<div class="cx-m me"><div class="cx-b">${esc(m.t).replace(/\n/g, '<br>')}</div></div>`
     : `<div class="cx-m ai"><span class="cx-av" aria-hidden="true"><span class="sig"></span></span><div class="cx-b md">${cxMd(m.t)}</div></div>`).join('');
   cxWireMd(log); log.scrollTop = log.scrollHeight;
 }
-function ivStepLabel(L){ const el = $('#iv-step'); if(el) el.textContent = (IV_STEP_NAMES[L.kind] || {})[L.step] || ''; }
-function cxRenderRoom(v, L){
+export function ivStepLabel(L){ const el = $('#iv-step'); if(el) el.textContent = (IV_STEP_NAMES[L.kind] || {})[L.step] || ''; }
+export function cxRenderRoom(v, L){
   cx.ivChat = L;
   if(L.v!==2){ store.set(CX_LIVE, 'null'); cx.ivChat = null; return cxRenderInterview(v); }  /* an interview started by the old model-based room */
-  const coding = L.kind==='coding', p = coding ? I150_BY[L.ref] : null, sdp = L.kind==='system' ? SD_PROBLEMS[L.ref] : null;
-  const brief = coding ? `<p class="cx-lead">${esc(p.story)}</p><p class="cx-sig"><code>${esc(p.sig)}</code></p>${p.tests.slice(0, 2).map((t, i)=>{ const [a, w] = ivSplit(t); return `<div class="cx-ex"><span>Example ${i + 1}</span>${ivInputs(p, a)}<div class="ix-io-r out"><span>answer</span><code>${esc(ivJson(w))}</code></div></div>`; }).join('')}<ul class="cx-rules">${p.rules.map(r=> `<li>${esc(r)}</li>`).join('')}</ul>`
+  const coding = L.kind==='coding', p = coding ? lrMod('i150').I150_BY[L.ref] : null, sdp = L.kind==='system' ? lrMod('sd').SD_PROBLEMS[L.ref] : null;
+  const brief = coding ? `<p class="cx-lead">${esc(p.story)}</p><p class="cx-sig"><code>${esc(p.sig)}</code></p>${p.tests.slice(0, 2).map((t, i)=>{ const [a, w] = lrMod('i150').ivSplit(t); return `<div class="cx-ex"><span>Example ${i + 1}</span>${lrMod('i150').ivInputs(p, a)}<div class="ix-io-r out"><span>answer</span><code>${esc(lrMod('i150').ivJson(w))}</code></div></div>`; }).join('')}<ul class="cx-rules">${p.rules.map(r=> `<li>${esc(r)}</li>`).join('')}</ul>`
     : sdp ? `<p class="cx-lead">${esc(sdp.summary)}</p><p class="cx-mini">Ask clarifying questions before you design. Use the notes below as your whiteboard: what you write there counts too.</p>`
     : `<p class="cx-lead">${L.qs.length} questions, one at a time.</p><p class="cx-mini">Answer in your own words. Use the notes area for code you want to show.</p>`;
   v.innerHTML = `<div class="cx-iv">
@@ -419,18 +432,18 @@ function cxRenderRoom(v, L){
   form.onsubmit = e=>{ e.preventDefault(); const t = box.value.trim(); if(!t) return; cx.draft = ''; box.value = ''; grow(); cxIvSay(L, t); };
   ivLogPaint(L); ivStepLabel(L);
   const tick = ()=>{ const el = $('#cx-timer'); if(!el){ cxStopTimer(); return; } const s = cxIvElapsed(L); el.textContent = cxClock(s) + ' / ' + L.mins + ':00'; el.classList.toggle('over', s > L.mins*60); };
-  tick(); cxTimerT = setInterval(tick, 1000);
+  tick(); cxStartTimer(tick);
 }
-const cxRunLine = r => r.fail ? 'Could not run: ' + r.fail : r.load ? 'Did not load: ' + r.load : r.limit!=null ? `Test ${r.limit + 1} was stopped after ${IV_LIMIT/1000} s` : `${r.passed} of ${r.total} ${r.all ? 'tests' : 'examples'} pass`;
-async function cxIvRun(L, all){
-  if(cx.running) return; const p = I150_BY[L.ref], tests = all ? p.tests : p.tests.slice(0, IV_EXAMPLES), out = $('#cx-runout');
+export const cxRunLine = r => r.fail ? 'Could not run: ' + r.fail : r.load ? 'Did not load: ' + r.load : r.limit!=null ? `Test ${r.limit + 1} was stopped after ${lrMod('i150').IV_LIMIT/1000} s` : `${r.passed} of ${r.total} ${r.all ? 'tests' : 'examples'} pass`;
+export async function cxIvRun(L, all){
+  if(cx.running) return; const p = lrMod('i150').I150_BY[L.ref], tests = all ? p.tests : p.tests.slice(0, lrMod('i150').IV_EXAMPLES), out = $('#cx-runout');
   cx.running = true; ['#cx-run', '#cx-runall'].forEach(s=>{ const b = $(s); if(b) b.disabled = true; });
-  if(out) out.textContent = ivJ.w ? 'Running…' : 'Starting Python in your browser (about 12 MB the first time)…';
+  if(out) out.textContent = lrMod('i150').ivJ.w ? 'Running…' : 'Starting Python in your browser (about 12 MB the first time)…';
   let r;
-  try{ r = await ivJudge(p, L.code, tests); }catch(e){ r = {fail:e.message, results:[]}; }
+  try{ r = await lrMod('i150').ivJudge(p, L.code, tests); }catch(e){ r = {fail:e.message, results:[]}; }
   cx.running = false; ['#cx-run', '#cx-runall'].forEach(s=>{ const b = $(s); if(b) b.disabled = false; });
   const res = r.results || [], rec = {at:Date.now(), s:cxIvElapsed(L), all, code:L.code, total:tests.length, passed:res.filter(x=> x.ok).length, fail:r.fail, load:r.load, limit:r.limit,
-    bad: res.filter(x=> !x.ok).slice(0, 2).map(x=> ({i:x.i, input:ivJson(ivSplit(p.tests[x.i])[0]), expect:x.expect, got:x.got, err:x.err}))};
+    bad: res.filter(x=> !x.ok).slice(0, 2).map(x=> ({i:x.i, input:lrMod('i150').ivJson(lrMod('i150').ivSplit(p.tests[x.i])[0]), expect:x.expect, got:x.got, err:x.err}))};
   L.runs.push(rec);
   const o2 = $('#cx-runout'); if(o2) o2.textContent = cxRunLine(rec) + (rec.bad.length ? `. First failure: test ${rec.bad[0].i + 1}, expected ${rec.bad[0].expect}, ${rec.bad[0].err ? 'error ' + rec.bad[0].err : 'got ' + rec.bad[0].got}` : '');
   /* the interviewer reacts to real results, during the coding part */
@@ -443,27 +456,27 @@ async function cxIvRun(L, all){
 }
 
 /* ---------- the scorecard, by rules, from the evidence ---------- */
-const ivFrac = f => f >= .75 ? 4 : f >= .5 ? 3 : f >= .25 ? 2 : 1;
+export const ivFrac = f => f >= .75 ? 4 : f >= .5 ? 3 : f >= .25 ? 2 : 1;
 /* Readiness labels (owner decision for LR-FUNC-003): practice feedback, never a hiring decision. Reports saved before
    this change carry the old hire/no-hire words; they are shown with the label they correspond to. */
-const CX_VERDICTS = ['Interview ready', 'Almost ready', 'Needs practice', 'Not ready yet', 'Not enough evidence'];
-const CX_OLD_VERDICT = {'Strong hire':'Interview ready', 'Hire':'Interview ready', 'Lean hire':'Almost ready', 'Lean no hire':'Needs practice', 'No hire':'Not ready yet'};
-const cxVerdictText = v => CX_OLD_VERDICT[v] || v;
-const cxVerdictClass = v => { v = cxVerdictText(v); return v==='Interview ready' ? 'good' : v==='Almost ready' ? 'mid' : /evidence/i.test(v) ? 'none' : 'bad'; };
+export const CX_VERDICTS = ['Interview ready', 'Almost ready', 'Needs practice', 'Not ready yet', 'Not enough evidence'];
+export const CX_OLD_VERDICT = {'Strong hire':'Interview ready', 'Hire':'Interview ready', 'Lean hire':'Almost ready', 'Lean no hire':'Needs practice', 'No hire':'Not ready yet'};
+export const cxVerdictText = v => CX_OLD_VERDICT[v] || v;
+export const cxVerdictClass = v => { v = cxVerdictText(v); return v==='Interview ready' ? 'good' : v==='Almost ready' ? 'mid' : /evidence/i.test(v) ? 'none' : 'bad'; };
 /* the label: the average of the scored dimensions, held down by how much of the technical content was right (K, 0..1).
    Clear explanations or many words cannot lift a wrong or empty interview. */
-function ivReady(m, K){
+export function ivReady(m, K){
   const byM = m >= 3.25 ? 0 : m >= 2.5 ? 1 : m >= 1.75 ? 2 : 3, byK = K >= .7 ? 0 : K >= .5 ? 1 : K >= .25 ? 2 : 3;
   return CX_VERDICTS[Math.max(byM, byK)];
 }
 /* coding and system interviews: a message is on topic when it uses at least three terms of the problem's own reference
    material that the interviewer did not just say */
-function ivOnTopic(L, vocab){
+export function ivOnTopic(L, vocab){
   let prev = '', n = 0, on = 0;
   L.msgs.forEach(m=>{ if(m.r==='i'){ prev = m.t; return; } n++; const P = ivToks(prev); if(new Set(tkTokens(m.t).filter(w=> vocab.has(w) && !P.has(w))).size >= 3) on++; });
   return [on, n];
 }
-function ivScore(L){
+export function ivScore(L){
   const E = L.ev, said = L.msgs.filter(m=> m.r==='c'), D = [], S = [], I = [], next = [];
   const dim = (name, score, evidence)=> D.push({name, score, evidence});
   let K = 0;
@@ -471,7 +484,7 @@ function ivScore(L){
   const comm = (on, n, extra)=> dim('Relevance and clarity', !n ? 0 : ivFrac(on / n) - (extra && extra.ramble ? 1 : 0) || 1,
     !n ? 'You did not answer.' : `${on} of ${n} answers ${n === 1 ? 'was' : 'were'} about what was asked${extra && extra.ramble ? '; your relevant answers used many words for each key point, so the point got lost' : ''}. Length is not scored: a short answer that makes the key points scores as well as a long one.`);
   if(L.kind==='coding'){
-    const p = I150_BY[L.ref], last = L.runs.filter(r=> r.all).slice(-1)[0] || L.runs.slice(-1)[0], want = ivBigO(p.time)[0], wantS = ivBigO(p.space)[0];
+    const p = lrMod('i150').I150_BY[L.ref], last = L.runs.filter(r=> r.all).slice(-1)[0] || L.runs.slice(-1)[0], want = ivBigO(p.time)[0], wantS = ivBigO(p.space)[0];
     dim('Problem understanding', !said.length ? 0 : E.asked && E.restated ? 4 : E.asked ? 3 : E.restated ? 2 : 1,
       `${E.restated ? 'You restated the problem in your own words' : 'You did not restate the problem'}${E.asked ? ` and asked ${E.asked} clarifying question${E.asked > 1 ? 's' : ''}` : ' and asked no clarifying questions'}.`);
     const ap = {first:[4, `You proposed an approach at ${(E.statedT || '').replace(/^o/, 'O')}, the optimal complexity for this problem, first time.`], after:[3, `Your first idea was ${(E.firstT || '').replace(/^o/, 'O')}; after a nudge you reached ${(E.statedT || '').replace(/^o/, 'O')}, the optimal one.`],
@@ -498,9 +511,9 @@ function ivScore(L){
     if(!(last && last.all && last.passed===last.total)) I.push('Run the full tests and fix the failing case before you say you are done.');
     if(!E.asked) I.push('Ask one or two questions about input size and edge cases before you start.');
     if(p.lesson) next.push({kind:'dsa', ref:p.lesson, why:`The ${p.pattern} idea behind this problem, step by step.`});
-    I150.filter(x=> x.pattern===p.pattern && x.id!==p.id && !ivSolved(x.id) && (typeof lrCanSee!=='function' || lrCanSee('i150', x.id))).slice(0, 2).forEach(x=> next.push({kind:'i150', ref:x.id, why:`Same pattern, ${x.level.toLowerCase()}.`}));
+    lrMod('i150').I150.filter(x=> x.pattern===p.pattern && x.id!==p.id && !ivSolved(x.id) && (typeof lrCanSee!=='function' || lrCanSee('i150', x.id))).slice(0, 2).forEach(x=> next.push({kind:'i150', ref:x.id, why:`Same pattern, ${x.level.toLowerCase()}.`}));
   } else if(L.kind==='system'){
-    const p = SD_PROBLEMS[L.ref], w = p.walk || {}, rq = w.req || {}, notes = L.code || '';
+    const p = lrMod('sd').SD_PROBLEMS[L.ref], w = p.walk || {}, rq = w.req || {}, notes = L.code || '';
     const cov = (text, pts)=>{ const all = text + ' ' + notes, T = ivToks(all); const hit = pts.filter(x=> ivCovers(T, x, all)); return [hit.length, pts.length, pts.filter(x=> !ivCovers(T, x, all))]; };
     const reqPts = (rq.functional || []).concat(rq.nonfunctional || []), [rh, rn, rmiss] = cov(E.reqText || '', reqPts);
     dim('Requirements and scope', !E.reqText && !notes ? 0 : Math.min(4, ivFrac(rn ? rh / rn : 0) + (E.asked ? 0 : -1)) || 1, `Your requirements covered ${rh} of ${rn} that this design needs${E.asked ? `, and you asked ${E.asked} clarifying question${E.asked > 1 ? 's' : ''}` : '; you asked no clarifying questions'}.${rmiss[0] ? ' Missing, for example: ' + rmiss[0] : ''}`);
@@ -548,7 +561,9 @@ function ivScore(L){
     if(L.kind==='python') dim('Code reading and writing', code==null ? 0 : ivFrac(code), code==null ? 'No code question came up in this interview.' : `On the questions with code you covered ${Math.round(code * 100)}% of the key points.`);
     comm(rel.length, done.length, {ramble: wpp > 60});
     const trapLine = q => A[q.id].trap ? ` Your answer sounded like a common mistake: ${q.trap.charAt(0).toLowerCase() + q.trap.slice(1)}` : A[q.id].list ? ' You listed terms without saying anything about them; say what each one does and why.' : (A[q.id].contra || []).length ? ` You said the opposite of: ${A[q.id].contra[0].toLowerCase()}.` : '';
-    done.slice().sort((x, y)=> !!A[y.id].trap - !!A[x.id].trap).forEach(q=>{ const a = A[q.id], miss = q.points.filter((_, i)=> !(a.cov2 || a.cov)[i]); if(!miss.length && !a.trap) S.push(`"${q.q}": every key point covered.`); else I.push(`"${q.q}":${trapLine(q)}${miss.length ? `${a.trap ? ' Say instead' : ' Also say'}: ${miss.slice(0, 2).map(x=> x.toLowerCase()).join('; ')}.` : ''}`); });
+    done.slice().sort((x, y)=> !!A[y.id].trap - !!A[x.id].trap).forEach(q=>{ const a = A[q.id], c = a.cov2 || a.cov, un = a.trap || a.cov2 ? [] : (a.un || []).map(i=> q.points[i]), miss = q.points.filter((pt, i)=> !c[i] && !un.includes(pt));
+      if(!miss.length && !un.length && !a.trap) S.push(`"${q.q}": every key point covered.`);
+      else I.push(`"${q.q}":${trapLine(q)}${miss.length ? `${a.trap ? ' Say instead' : ' Also say'}: ${miss.slice(0, 2).map(x=> x.toLowerCase()).join('; ')}.` : ''}${un.length ? ` I could not judge from your words whether you made ${un.length===1 ? 'this point' : 'these points'}, so ${un.length===1 ? 'it earns' : 'they earn'} nothing yet: ${un.slice(0, 2).map(x=> x.toLowerCase()).join('; ')}. Compare with the strong answer.` : ''}`); });
     if(!S.length && rel.length) S.push(`${rel.length} of your answers were about what was asked.`);
     done.filter(q=> (A[q.id].cov2 || A[q.id].cov).some(c=> !c)).forEach(q=> (q.see || []).slice(0, 1).forEach(s=>{ const i = s.indexOf('/'); next.push({kind:s.slice(0, i), ref:s.slice(i + 1), why:'For: ' + q.q}); }));
   }
@@ -560,7 +575,7 @@ function ivScore(L){
   const summary = `${D.filter(d=> d.score >= 3).map(d=> lc(d.name)).join(', ') || 'No area'} ${D.filter(d=> d.score >= 3).length > 1 ? 'were' : 'was'} at a good level; ${D.filter(d=> d.score && d.score < 3).map(d=> lc(d.name)).join(', ') || 'nothing'} need${D.filter(d=> d.score && d.score < 3).length > 1 ? '' : 's'} work.`;
   return {verdict, dims:D, strengths:S.slice(0, 4), improve:I.slice(0, 4), next:N, summary: summary.charAt(0).toUpperCase() + summary.slice(1)};
 }
-function cxIvFinish(L){
+export function cxIvFinish(L){
   const said = L.msgs.filter(m=> m.r==='c').length;
   if(!said){ store.set(CX_LIVE, 'null'); cx.ivChat = null; toast('You had not answered yet, so there is nothing to score.'); cxIvRedraw(); return; }
   cxStopTimer();

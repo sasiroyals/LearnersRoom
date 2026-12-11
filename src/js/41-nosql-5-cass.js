@@ -6,17 +6,22 @@
 
    Pictures: node columns whose partitions and rows are chips (data-k, so a row glides to its new node when a node
    joins, and from the memtable into a new SSTable when it is flushed), and a token ring drawn as coloured arcs. */
+import { nqEsc, nqFmt } from './39-db-player.js';
+import { NqLsm, nqMurmur3, nqQuorumSim, nqRand, nqRebalance, nqRing } from './40-nosql-3-dist.js';
+import { NQ_SIMS, nqStage } from './41-nosql-0-kit.js';
+import { mgChip, mgFlow } from './41-nosql-2-mongo.js';
+import { rdSp } from './41-nosql-4-redis.js';
 
-const CS_COL = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5'];
-const csSp = rdSp;
-const csIx = (nodes, n)=> CS_COL[nodes.indexOf(n) % CS_COL.length];
-const csNodeCol = (nodes, n, docs, o={})=> ({id:'node' + n, title:'node ' + n, cls:[csIx(nodes, n), o.cls].filter(Boolean).join(' '), cap:o.cap, docs, empty:o.empty || 'nothing here'});
-const csChip = (k, parts, cls)=> ({d:{}, k, cls, text:parts.map(([t, key])=> csSp(t, key)).join('')});
-const csFlow = (cols, o={})=> ({cols, cls:'dd-flow cs-flow' + (o.cls ? ' ' + o.cls : ''), legend:o.legend});
-const csDraw = v => v.html || ((v.top || '') + mgFlow(v.cols, v) + (v.legend ? `<p class="dd-legend">${v.legend}</p>` : '') + (v.bottom || ''));
+export const CS_COL = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5'];
+export const csSp = rdSp;
+export const csIx = (nodes, n)=> CS_COL[nodes.indexOf(n) % CS_COL.length];
+export const csNodeCol = (nodes, n, docs, o={})=> ({id:'node' + n, title:'node ' + n, cls:[csIx(nodes, n), o.cls].filter(Boolean).join(' '), cap:o.cap, docs, empty:o.empty || 'nothing here'});
+export const csChip = (k, parts, cls)=> ({d:{}, k, cls, text:parts.map(([t, key])=> csSp(t, key)).join('')});
+export const csFlow = (cols, o={})=> ({cols, cls:'dd-flow cs-flow' + (o.cls ? ' ' + o.cls : ''), legend:o.legend});
+export const csDraw = v => v.html || ((v.top || '') + mgFlow(v.cols, v) + (v.legend ? `<p class="dd-legend">${v.legend}</p>` : '') + (v.bottom || ''));
 
 /* the token ring: coloured arcs (each arc belongs to the node of the token at its clockwise end), token dots, keys */
-function csRing(ring, o={}){
+export function csRing(ring, o={}){
   const C = 210, Y = 175, R = 118, nodes = ring.nodes;
   const pt = (f, r)=>{ const a = f*2*Math.PI - Math.PI/2; return [C + r*Math.cos(a), Y + r*Math.sin(a)]; };
   const arc = (f0, f1, r)=>{ let d = f1 - f0; if(d <= 0) d += 1; if(ring.toks.length===1) d = .9999; const [x0, y0] = pt(f0, r), [x1, y1] = pt(f0 + d, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${d > .5 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
@@ -32,7 +37,7 @@ function csRing(ring, o={}){
 }
 
 /* ---------- 1. The primary key: partition key and clustering columns ---------- */
-const CS_MSGS = (()=>{ const r = nqRand(7), out = []; ['general', 'random', 'dev'].forEach(ch=>{ for(let d=1; d<=3; d++){ const n = 2 + Math.floor(r()*3); for(let i=0;i<n;i++){ const h = 9 + Math.floor(r()*9), m = Math.floor(r()*60); out.push({channel:ch, day:'dec-0' + d, sent:`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, id:'m' + (out.length + 1)}); } } }); return out; })();
+export const CS_MSGS = (()=>{ const r = nqRand(7), out = []; ['general', 'random', 'dev'].forEach(ch=>{ for(let d=1; d<=3; d++){ const n = 2 + Math.floor(r()*3); for(let i=0;i<n;i++){ const h = 9 + Math.floor(r()*9), m = Math.floor(r()*60); out.push({channel:ch, day:'dec-0' + d, sent:`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, id:'m' + (out.length + 1)}); } } }); return out; })();
 NQ_SIMS['cass-keys'] = {
   title:'Choosing the primary key', engine:'dist',
   controls:[{k:'pk', type:'seg', label:'PRIMARY KEY', opts:[['channel', '((channel), day, sent)'], ['bucket', '((channel, day), sent)'], ['id', '((id))']], def:'bucket'}],
@@ -135,7 +140,7 @@ NQ_SIMS['cass-scale'] = {
 };
 
 /* ---------- 5. Queries must name the partition ---------- */
-const CS_ORDERS = (()=>{ const r = nqRand(11), out = []; ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].forEach(c=>{ const n = 2 + Math.floor(r()*3); for(let i=0;i<n;i++) out.push({customer:c, placed:`dec-${String(1 + Math.floor(r()*28)).padStart(2, '0')}`, status: r() < .3 ? 'open' : 'shipped', total: 10 + Math.floor(r()*90)}); }); out.forEach(o=> o.k = o.customer + o.placed); return out; })();
+export const CS_ORDERS = (()=>{ const r = nqRand(11), out = []; ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].forEach(c=>{ const n = 2 + Math.floor(r()*3); for(let i=0;i<n;i++) out.push({customer:c, placed:`dec-${String(1 + Math.floor(r()*28)).padStart(2, '0')}`, status: r() < .3 ? 'open' : 'shipped', total: 10 + Math.floor(r()*90)}); }); out.forEach(o=> o.k = o.customer + o.placed); return out; })();
 NQ_SIMS['cass-query'] = {
   title:'What a query may ask', engine:'dist',
   controls:[{k:'q', type:'seg', label:'Query', opts:[['pk', 'one customer'], ['range', 'one customer, a date range'], ['nopk', 'a date range, any customer'], ['index', 'status = open (secondary index)']], def:'pk'}],
@@ -168,7 +173,7 @@ NQ_SIMS['cass-query'] = {
 };
 
 /* ---------- 6. One table per query ---------- */
-const CS_POSTS = [['ana', 'general', '09:02'], ['ben', 'general', '09:05'], ['ana', 'dev', '09:07'], ['cy', 'dev', '09:12'], ['ben', 'random', '09:20'], ['ana', 'general', '09:31']];
+export const CS_POSTS = [['ana', 'general', '09:02'], ['ben', 'general', '09:05'], ['ana', 'dev', '09:07'], ['cy', 'dev', '09:12'], ['ben', 'random', '09:20'], ['ana', 'general', '09:31']];
 NQ_SIMS['cass-denorm'] = {
   title:'One table per query', engine:'dist',
   controls:[{k:'design', type:'seg', label:'Design', opts:[['one', 'one table: by channel'], ['two', 'two tables: by channel and by user']], def:'two'}],
@@ -193,7 +198,7 @@ NQ_SIMS['cass-denorm'] = {
 };
 
 /* ---------- 7 and 8. Consistency levels, hinted handoff and read repair (the leaderless model) ---------- */
-function csQuorumView(f, key, reps, o={}){
+export function csQuorumView(f, key, reps, o={}){
   const W = 1000, H = 440, cx = 590, cy = 225, R = 170, ids = f.nodes.map(n=> n.id);
   const ms = [{id:'coord', kind:'coord', x:120, y:225, title:'Coordinator', tag:o.tag || ''}];
   f.nodes.forEach((n, i)=>{ const a = -Math.PI/2 + 2*Math.PI*i/ids.length, rep = reps.includes(n.id), d = n.data[key];
@@ -201,8 +206,8 @@ function csQuorumView(f, key, reps, o={}){
       body: rep ? `<span class="nq-v">${d ? nqEsc(d.v) : '–'}</span>${n.hints ? `<span class="nq-chip t-warn">${n.hints} hint${n.hints > 1 ? 's' : ''} kept</span>` : ''}` : (n.hints ? `<span class="nq-chip t-warn">${n.hints} hint${n.hints > 1 ? 's' : ''} kept</span>` : '')}); });
   return nqStage(W, H, ms, f.nodes.filter(n=> reps.includes(n.id)).map(n=> ['coord', n.id, n.up ? 'on' : 'cut']));
 }
-const csMsgs = f => f.msgs.map(m=> ({...m, from: m.from==='client' ? 'coord' : m.from, to: m.to==='client' ? 'coord' : m.to}));
-const CS_CL = {ONE:1, QUORUM:2, ALL:3};
+export const csMsgs = f => f.msgs.map(m=> ({...m, from: m.from==='client' ? 'coord' : m.from, to: m.to==='client' ? 'coord' : m.to}));
+export const CS_CL = {ONE:1, QUORUM:2, ALL:3};
 NQ_SIMS['cass-cl'] = {
   title:'Consistency levels: ONE, QUORUM, ALL', engine:'dist',
   controls:[{k:'w', type:'seg', label:'Write at', opts:[['ONE', 'ONE'], ['QUORUM', 'QUORUM'], ['ALL', 'ALL']], def:'ONE'}, {k:'r', type:'seg', label:'Read at', opts:[['ONE', 'ONE'], ['QUORUM', 'QUORUM'], ['ALL', 'ALL']], def:'ONE'}, {k:'down', type:'seg', label:'Replica down', opts:[['no', 'none'], ['yes', 'one']], def:'no'}],
@@ -248,7 +253,7 @@ NQ_SIMS['cass-repair'] = {
 };
 
 /* ---------- 9 to 12. The storage engine: commit log, memtable, SSTables, Bloom filters, tombstones, compaction ---------- */
-function csLsmView(t, o={}){
+export function csLsmView(t, o={}){
   const row = (r, where)=> csChip(`${r.k}|${r.ts}`, [[r.k, 1], [r.tomb ? 'tombstone' : r.v], ['t' + r.ts]], [r.tomb ? 'dead' : '', (o.hit && o.hit.k===r.k && o.hit.where===where) ? 'fresh' : (o.fresh || []).includes(r.ts) ? 'fresh' : '', (o.gone || []).includes(r.ts) ? 'dim' : ''].filter(Boolean).join(' '));
   const st = where=> o.path ? (o.path.find(x=> x.where===where) || {}) : {};
   const tag = where=>{ const s = st(where); return s.hit ? 'found' : s.skip==='bloom' ? 'skip: filter' : s.skip==='range' ? 'skip: range' : s.falsePositive ? 'false maybe' : s.where ? 'checked' : ''; };

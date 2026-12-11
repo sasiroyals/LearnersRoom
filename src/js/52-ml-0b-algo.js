@@ -3,6 +3,7 @@
 
    Classifiers take X (rows of numbers) and y (class numbers 0, 1, …). Everything is deterministic: where an
    algorithm needs randomness (bootstrap samples, starting points) it takes a seed. */
+import { ML } from './52-ml-0-engine.js';
 (function(M){
   const {sum, mean, dot, sqDist, rng, shuffle, transpose} = M;
   const argmax = a => a.reduce((b, v, i)=> v > a[b] ? i : b, 0);
@@ -205,5 +206,4 @@
 
   Object.assign(M, {argmax, nbFit, nbScores, nbProba, nbPredict, gini, entropy, cuts, treeFit, treeLeaf, treePredict, treeSplits, regTreeFit, regTreeAt, boost,
     forestFit, forestVotes, forestPredict, svmFit, kmeansBest, agglomerate, cutTree, dbscan, symEigen, pca, lasso, gaussFit, als});
-  if(typeof module!=='undefined' && module.exports && typeof ML==='undefined') module.exports = M;
-})(typeof ML!=='undefined' ? ML : require('./52-ml-0-engine.js'));
+})(ML);

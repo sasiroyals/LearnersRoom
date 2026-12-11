@@ -5,7 +5,17 @@
    one prediction question, and the student's own progress. Nothing here is a screenshot. */
 
 /* ---------- the hero rig ---------- */
-const HOME_RIG = {
+import { LR_META } from './gen/meta.js';
+import { $, RM, esc, store } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { lrMaybe, lrMod } from './00c-loader.js';
+import { PAGES, lang, mode, setMode } from './00d-modes.js';
+import { pd } from './00e-ui.js';
+import { coOpen, courseMap, dsOpen, ivOpen, sdOpen } from './00f-late.js';
+import { CATALOG, lrHomeTracks, lrOpenTrack } from './07a-catalog.js';
+import { coDone, coLangName, isSolved, metaLesson, metaLessons, metaSd } from './07d-meta.js';
+import { RIG_KINDS, Rig, RigModel, rigFmt, rigRand } from './17-rig.js';
+export const HOME_RIG = {
   nodes: [
     {id:'users', kind:'client', x:52,  y:134, label:'Shoppers'},
     {id:'lb',    kind:'lb',     x:168, y:134, label:'Load balancer', tools:'AWS ALB, NGINX, HAProxy'},
@@ -16,18 +26,18 @@ const HOME_RIG = {
   edges: [['users','lb'],['lb','app'],['app','cache'],['cache','db'],['app','db']],
 };
 /* on a phone the same parts sit in two rows, so nothing has to shrink below a readable size */
-const HOME_RIG_NARROW = {users:[44,62], lb:[160,62], app:[286,62], cache:[160,196], db:[286,196]};
-const hrNarrow = ()=>{ const h = $('#h-rig'); return !!h && h.clientWidth > 0 && h.clientWidth < 520; };
-const hr = { rig:null, cache:false, kill:false, rps:0, n:3, shape:'' };
-const hrRps = v=> Math.round(200 * Math.pow(150, v/100) / 50) * 50;   /* the slider is logarithmic: 200 to 30,000 a second */
-function hrSpec(){
+export const HOME_RIG_NARROW = {users:[44,62], lb:[160,62], app:[286,62], cache:[160,196], db:[286,196]};
+export const hrNarrow = ()=>{ const h = $('#h-rig'); return !!h && h.clientWidth > 0 && h.clientWidth < 520; };
+export const hr = { rig:null, cache:false, kill:false, rps:0, n:3, shape:'' };
+export const hrRps = v=> Math.round(200 * Math.pow(150, v/100) / 50) * 50;   /* the slider is logarithmic: 200 to 30,000 a second */
+export function hrSpec(){
   const on = hr.cache;
   const nodes = HOME_RIG.nodes.filter(n=> on || n.id!=='cache').map(n=> Object.assign({}, n, n.id==='app' ? {n:hr.n, down: hr.kill ? 1 : 0} : {},
     hr.narrow ? {x:HOME_RIG_NARROW[n.id][0], y:HOME_RIG_NARROW[n.id][1]} : {}));
   const edges = HOME_RIG.edges.filter(([a,b])=> on || (a!=='cache' && b!=='cache'));
   return {nodes, edges, rps:hr.rps, reads:.95};
 }
-function hrMount(){
+export function hrMount(){
   const host = $('#h-rig'); if(!host) return;
   if(hr.rig) Rig.stop(hr.rig);
   hr.shape = ''; hr.narrow = hrNarrow();
@@ -36,7 +46,7 @@ function hrMount(){
     onNode: id=>{ if(id==='app'){ hr.kill = !hr.kill; hrSync(); } else if(id==='cache' || id==='db'){ if(id==='cache'){ hr.cache = false; hrSync(); } } }});
   hrSync();
 }
-function hrSync(){
+export function hrSync(){
   hr.rps = hrRps(+$('#h-rps').value); hr.n = +$('#h-n').value;
   $('#h-rps-o').textContent = rigFmt.rps(hr.rps) + ' a second';
   $('#h-n-o').textContent = hr.n + (hr.kill ? ` (1 down)` : '');
@@ -58,7 +68,7 @@ function hrSync(){
   $('#h-say').innerHTML = hrSay(M, app, db);
   hrChal(M);
 }
-function hrSay(M, app, db){
+export function hrSay(M, app, db){
   const alive = hr.n - (hr.kill ? 1 : 0), capApp = alive * RIG_KINDS.app.cap;
   if(alive <= 0) return `Every app server is down, so the load balancer has nowhere to send requests. <b>All of them fail.</b> Add a server.`;
   if(app.util > 1) return `<b>The app servers are the bottleneck.</b> ${rigFmt.rps(hr.rps)} requests a second arrive and ${alive} server${alive>1?'s':''} can take ${rigFmt.rps(capApp)}. The rest fail. Add servers until each runs under about 70%.`;
@@ -68,14 +78,14 @@ function hrSay(M, app, db){
   if(hr.cache) return `Redis answers 90% of reads in under a millisecond, so Postgres only sees misses and writes: ${rigFmt.rps(db.offered)} a second instead of ${rigFmt.rps(app.served)}.`;
   return `All calm. Each app server runs at ${Math.round(app.util*100)}%. Drag the traffic up until something breaks, then fix it.`;
 }
-function hrBind(){
+export function hrBind(){
   $('#h-rps').oninput = hrSync; $('#h-n').oninput = hrSync;
   $('#h-cache').onclick = ()=>{ hr.cache = !hr.cache; hrSync(); };
   $('#h-kill').onclick = ()=>{ hr.kill = !hr.kill; hrSync(); };
 }
 
 /* ---------- the four tracks ---------- */
-function homeTracks(){
+export function homeTracks(){
   const nConcepts = Object.keys(LR_META.sd.concepts).length, nProblems = Object.keys(LR_META.sd.problems).length;
   const nProbs = LR_META.practice.py.length;
   const count = lg=> ({lessons: metaLessons(lg).length, chapters: LR_META.course[lg].length}), py = count('py'), java = count('java');
@@ -103,10 +113,10 @@ function homeTracks(){
 }
 
 /* ---------- binary search you can step through ---------- */
-const BS_CODE = ['def find(a, target):', '    lo, hi = 0, len(a) - 1', '    while lo <= hi:', '        mid = (lo + hi) // 2', '        if a[mid] == target:', '            return mid', '        if a[mid] < target:', '            lo = mid + 1', '        else:', '            hi = mid - 1', '    return -1'];
-const hb = { a:[3,8,12,17,21,26,30,34,41,47,52,58,63,71,79], target:58, frames:[], k:0, play:0 };
+export const BS_CODE = ['def find(a, target):', '    lo, hi = 0, len(a) - 1', '    while lo <= hi:', '        mid = (lo + hi) // 2', '        if a[mid] == target:', '            return mid', '        if a[mid] < target:', '            lo = mid + 1', '        else:', '            hi = mid - 1', '    return -1'];
+export const hb = { a:[3,8,12,17,21,26,30,34,41,47,52,58,63,71,79], target:58, frames:[], k:0, play:0 };
 /* run the real algorithm and record a frame after every line, with the variables at that moment */
-function bsTrace(a, target){
+export function bsTrace(a, target){
   const F = [], push = (line, v, note)=> F.push(Object.assign({line, note}, v));
   let lo = 0, hi = a.length - 1, mid = null, checks = 0;
   push(1, {lo, hi, mid}, `lo starts at the first index, hi at the last. The answer, if it exists, is somewhere between them.`);
@@ -123,7 +133,7 @@ function bsTrace(a, target){
   push(10, {lo, hi, mid, found:-1, checks}, `${target} is not in the list. It took ${checks} checks to be sure, not ${a.length}.`);
   return F;
 }
-function bsRender(){
+export function bsRender(){
   const f = hb.frames[hb.k], a = hb.a, box = $('#h-bs'); if(!box || !f) return;
   /* the demo redraws above the shared step bar, which stays put */
   if(!box.querySelector('.bs-main')){ box.innerHTML = '<div class="bs-main"></div><div class="bs-ctl"></div>';
@@ -148,9 +158,9 @@ function bsRender(){
   const t = $('#bs-t'); t.onchange = ()=>{ const v = parseInt(t.value, 10); if(!isNaN(v)) bsSet(v); };
   root.querySelectorAll('.bs-c').forEach(b=> b.onclick = ()=> bsSet(+b.dataset.v));
 }
-function bsPause(){ if(hb.play){ clearInterval(hb.play); hb.play = 0; } }
-function bsSet(v){ bsPause(); hb.target = v; hb.frames = bsTrace(hb.a, v); hb.k = 0; bsRender(); }
-function homeAlgo(){
+export function bsPause(){ if(hb.play){ clearInterval(hb.play); hb.play = 0; } }
+export function bsSet(v){ bsPause(); hb.target = v; hb.frames = bsTrace(hb.a, v); hb.k = 0; bsRender(); }
+export function homeAlgo(){
   if(!hb.frames.length) hb.frames = bsTrace(hb.a, hb.target);
   bsRender();
   $('#h-algo-facts').innerHTML = [
@@ -161,14 +171,14 @@ function homeAlgo(){
 }
 
 /* ---------- one prediction ---------- */
-const HOME_PRED = {
+export const HOME_PRED = {
   code: ['a = [1, 2, 3]', 'b = a', 'b.append(4)', 'print(len(a))'],
   options: ['3', '4', 'An error', '[1, 2, 3, 4]'], answer: 1,
   why: '<code>b = a</code> does not copy the list. It gives the same list a second name, so appending through <code>b</code> changes what <code>a</code> sees: four items.',
   lesson: 'py-alias',
 };
-const hp = { pick:null };
-function homePred(){
+export const hp = { pick:null };
+export function homePred(){
   const P = HOME_PRED, root = $('#h-pred'); if(!root) return;
   const done = hp.pick!=null, right = hp.pick===P.answer;
   root.innerHTML = `<div class="hp-card"><div class="hp-h"><span>Predict the output</span><span class="hp-file">aliasing.py</span></div>
@@ -182,7 +192,7 @@ function homePred(){
 }
 
 /* ---------- the student's own progress ---------- */
-function homeYou(){
+export function homeYou(){
   const done = lg=> metaLessons(lg).filter(x=>coDone(x.id)).length, all = lg=> metaLessons(lg).length;
   const solved = LR_META.practice.py.filter(isSolved).length;
   const nProbs = LR_META.practice.py.length;
@@ -204,8 +214,8 @@ function homeYou(){
 
 /* My Plan's line: the plan's own (23-plan.js plHomeItem, which also marks tasks the learner has really finished) once
    the plan is loaded, else the same numbers from the saved plan as it was last saved */
-function homePlanItem(){
-  if(typeof plHomeItem==='function') return plHomeItem();
+export function homePlanItem(){
+  if(typeof lrMaybe('plan').plHomeItem==='function') return lrMod('plan').plHomeItem();
   let P = null; try{ P = JSON.parse(store.get('lr.plan') || 'null'); }catch(e){}
   if(!P || !Array.isArray(P.tasks)) return null;
   const T = pd.today();
@@ -217,12 +227,12 @@ function homePlanItem(){
 }
 
 /* ---------- page ---------- */
-function hrStop(){ bsPause(); hbgStop(); if(hr.rig && hr.rig.raf){ cancelAnimationFrame(hr.rig.raf); hr.rig.raf = 0; } }
+export function hrStop(){ bsPause(); hbgStop(); if(hr.rig && hr.rig.raf){ cancelAnimationFrame(hr.rig.raf); hr.rig.raf = 0; } }
 /* the first screen (the hero's words and action) is drawn at once; the live shop, the paper and the sections further
    down follow in their own tasks after the next frame, so a phone paints the hero and answers taps sooner (Phase 2
    B12: one 450 ms task became several short ones). Leaving Home in between cancels what has not run yet. */
-let hmSeq = 0;
-function renderHome(){
+export let hmSeq = 0;
+export function renderHome(){
   const tok = ++hmSeq;
   homeCta(); homeYou(); homeWire();
   const later = [
@@ -242,14 +252,14 @@ window.addEventListener('resize', ()=>{ if(mode==='home' && hr.rig && hrNarrow()
    last learned in: a course lesson, a System Design concept or problem, a DSA lesson or an Important 150 problem.
    Opening any of those records {k, id, t} in lr.last (00-core.js); DSA and Important 150 progress also carry their own
    times, and older saves without lr.last fall back to the last course lesson, then System Design, then Practice. */
-function homePlace(k, id){
+export function homePlace(k, id){
   if(k==='course'){ const f = metaLesson(id); return f && {where:`${coLangName(f.lg)} course · ${f.name || f.title}`, go: ()=> coOpen(id)}; }
   if(k==='sd'){ const it = metaSd(id); return it && {where:`System Design · ${it.title}`, go: ()=> sdOpen(id)}; }
   if(k==='dsa'){ const t = LR_META.dsa[id]; return t && {where:`DSA · ${t}`, go: ()=> dsOpen(id)}; }
   if(k==='i150'){ const t = LR_META.i150[id]; return t && {where:`Important 150 · ${t}`, go: ()=> ivOpen(id)}; }
   return null;
 }
-function homeResume(){
+export function homeResume(){
   const J = key=>{ try{ return JSON.parse(store.get(key) || 'null'); }catch(e){ return null; } };
   const found = [], add = (k, id, t)=>{ const r = homePlace(k, id); if(r) found.push(Object.assign(r, {t: t || 0})); };
   const last = J('lr.last'); if(last && last.k) add(last.k, last.id, last.t);
@@ -262,7 +272,7 @@ function homeResume(){
   if(solved) return {where:`Practice · ${solved} of ${LR_META.practice.py.length} problems solved`, go: ()=> setMode('practice')};
   return null;
 }
-function homeCta(){
+export function homeCta(){
   const r = homeResume(), b = $('#home-start');
   $('#home-start-t').textContent = r ? 'Continue learning' : 'Start learning';
   b.dataset.state = r ? 'continue' : 'start';
@@ -271,9 +281,9 @@ function homeCta(){
 
 /* ---------- the challenge under the live shop ----------
    Checked against the same RigModel.solve result the numbers above come from, every time the student changes something. */
-const HC = {rps:10000, db:.85, fail:1};
-const HC_V = (()=>{ let v = 0; while(v < 100 && hrRps(v) < HC.rps) v++; return v; })();   /* first slider stop at or above 10,000 a second */
-function hrChal(M){
+export const HC = {rps:10000, db:.85, fail:1};
+export const HC_V = (()=>{ let v = 0; while(v < 100 && hrRps(v) < HC.rps) v++; return v; })();   /* first slider stop at or above 10,000 a second */
+export function hrChal(M){
   const box = $('#h-chal'); if(!box) return;
   const db = M.node.db, alive = hr.n - (hr.kill ? 1 : 0);
   const c = [
@@ -298,14 +308,14 @@ function hrChal(M){
    the live shop's own traffic: they arrive as often as the Traffic slider says and the share that fails in the model
    turns red and stops, the same as on the diagram. Text blocks keep calm paper under them. Nothing moves when the
    student prefers reduced motion. Coordinates are page coordinates: (0,0) is the top-left of the home page. */
-const hbg = { cv:null, w:0, h:0, vw:0, vh:0, dpr:1, nodes:[], edges:[], out:{}, pk:[], acc:0, raf:0, last:0, mx:-1e4, my:-1e4, ox:0, oy:0, ro:null, mo:null, col:{}, tm:0 };
-function hbgColors(){
+export const hbg = { cv:null, w:0, h:0, vw:0, vh:0, dpr:1, nodes:[], edges:[], out:{}, pk:[], acc:0, raf:0, last:0, mx:-1e4, my:-1e4, ox:0, oy:0, ro:null, mo:null, col:{}, tm:0 };
+export function hbgColors(){
   const cs = getComputedStyle($('#home')), v = k=> cs.getPropertyValue(k).trim();
   hbg.col = {wire: v('--hb-wire'), node: v('--hb-node'), near: v('--hb-near'), cross: v('--hb-cross'), sig: v('--sig'), bad: v('--bad')};
 }
 /* where the page's top-left corner is in the window right now */
-function hbgOrigin(){ const home = $('#home'), b = home.getBoundingClientRect(); hbg.ox = b.left; hbg.oy = b.top - home.scrollTop; }
-function hbgLayout(){
+export function hbgOrigin(){ const home = $('#home'), b = home.getBoundingClientRect(); hbg.ox = b.left; hbg.oy = b.top - home.scrollTop; }
+export function hbgLayout(){
   const home = $('#home'), cv = hbg.cv; if(!cv || !home || home.hidden) return;
   hbg.dpr = Math.min(2, window.devicePixelRatio || 1); hbg.vw = innerWidth; hbg.vh = innerHeight;
   cv.width = Math.round(hbg.vw*hbg.dpr); cv.height = Math.round(hbg.vh*hbg.dpr); cv.style.width = hbg.vw+'px'; cv.style.height = hbg.vh+'px';
@@ -344,9 +354,9 @@ function hbgLayout(){
   hbg.nodes = all; hbg.edges = E; hbg.out = out; hbg.cross = C; hbg.pk = [];
   hbgDraw();
 }
-function hbgPt(e, s){ const [x0,y0,x1,y1,x2,y2,x3,y3] = e.p, u = 1-s;
+export function hbgPt(e, s){ const [x0,y0,x1,y1,x2,y2,x3,y3] = e.p, u = 1-s;
   return [u*u*u*x0 + 3*u*u*s*x1 + 3*u*s*s*x2 + s*s*s*x3, u*u*u*y0 + 3*u*u*s*y1 + 3*u*s*s*y2 + s*s*s*y3]; }
-function hbgDraw(){
+export function hbgDraw(){
   const c = hbg.cv && hbg.cv.getContext('2d'); if(!c || !hbg.edges) return;
   /* the page's corner is read again only after a scroll or a layout (hbg.moved), not every frame: reading it forces a
      layout, and the frame loop would do that 60 times a second (Phase 2 B12) */
@@ -371,7 +381,7 @@ function hbgDraw(){
       c.beginPath(); c.arc(x, y, k ? 1.6 : 2.2, 0, Math.PI*2); c.fill(); } });
   c.globalAlpha = 1;
 }
-function hbgFrame(t){
+export function hbgFrame(t){
   hbg.raf = 0;
   if(mode!=='home' || document.hidden) return;
   const dt = hbg.last ? Math.min(.05, (t - hbg.last)/1000) : 0; hbg.last = t;
@@ -395,9 +405,9 @@ function hbgFrame(t){
   hbgDraw();
   hbg.raf = requestAnimationFrame(hbgFrame);
 }
-function hbgKick(){ if(!RM && !hbg.raf && mode==='home'){ hbg.last = 0; hbg.raf = requestAnimationFrame(hbgFrame); } }
-function hbgStop(){ if(hbg.raf){ cancelAnimationFrame(hbg.raf); hbg.raf = 0; } }
-function hbgStart(){
+export function hbgKick(){ if(!RM && !hbg.raf && mode==='home'){ hbg.last = 0; hbg.raf = requestAnimationFrame(hbgFrame); } }
+export function hbgStop(){ if(hbg.raf){ cancelAnimationFrame(hbg.raf); hbg.raf = 0; } }
+export function hbgStart(){
   const home = $('#home'); hbg.cv = $('#h-bg-net'); if(!home || !hbg.cv) return;
   if(!hbg.ro){
     const later = ()=>{ clearTimeout(hbg.tm); hbg.tm = setTimeout(()=>{ if(mode==='home') hbgLayout(); }, 150); };
@@ -421,8 +431,8 @@ function hbgStart(){
 
 /* ---------- the wire under "by running it" ----------
    The site's signature: one ember packet runs along a hairline once, then rests at the end of the line. */
-let hwDone = false;
-function homeWire(){
+export let hwDone = false;
+export function homeWire(){
   const svg = $('.h-wire'); if(!svg) return;
   const w = Math.max(40, Math.round(svg.getBoundingClientRect().width)), d = `M2 8C${w*.2} 8 ${w*.25} 4 ${w*.42} 4S${w*.68} 11 ${w-3} 7`;
   svg.setAttribute('viewBox', `0 0 ${w} 14`); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
@@ -441,8 +451,8 @@ window.addEventListener('resize', ()=>{ if(mode==='home') homeWire(); });
 
 /* ---------- the rail down the page ----------
    Each section has a node on one hairline; the one you are reading takes the ember packet. */
-let hrailIO = null;
-function homeRail(){
+export let hrailIO = null;
+export function homeRail(){
   if(hrailIO || !('IntersectionObserver' in window)) return;
   const secs = [...document.querySelectorAll('#home .h-sec')];
   hrailIO = new IntersectionObserver(()=>{
@@ -452,3 +462,5 @@ function homeRail(){
   }, {threshold:[0, .25, .5, .75, 1], rootMargin:'-40% 0px -50% 0px'});
   secs.forEach(s=> hrailIO.observe(s));
 }
+/* Home is a page like the others (00d-modes.js modeDraw): its hero pauses when another page is drawn */
+PAGES.home = {el:'#home', render: renderHome, stop: hrStop};

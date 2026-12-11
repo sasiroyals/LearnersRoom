@@ -11,30 +11,40 @@
                      and expiry, DynamoDB items.
    limits:           rules about how the answer reads, checked on the learner's last read: stage = "IXSCAN" (an index
                      must be used), max_docs (documents examined), no_sort (no in-memory sort), op = "query" (no scan), max_scanned (items read). */
-const nqp = { lvl:'all', eng:'all', only:false, out:null, verdict:null, hints:0, show:false, hl:null, db:null };
-const NQP_LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
-const NQP_ENG = {mongo:'MongoDB', redis:'Redis', ddb:'DynamoDB'};
-const NQP_TWEAK = {mongo:'other prices, stock and statuses, one more product and one more order', redis:'other values, one more user, set member and leaderboard score', ddb:'three more orders and one changed order'};
+import { $, esc, store } from './00-core.js';
+import { mode, setMode } from './00d-modes.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON } from './20k-kit.js';
+import { dbMorph } from './39-db-fx.js';
+import { nqCanon } from './40-nosql-0-doc.js';
+import { NQ_ENGINES } from './41-nosql-0-kit.js';
+import { NQ_LES, nq, nqOpen, renderNosql } from './42-nosql-page.js';
+import { NP_FRESH, NP_VIEW, npExec, npOutHtml, npPlain } from './42a-nosql-play.js';
+import { NOSQL_DATA as NQ } from './gen/nosql.NOSQL_DATA.js';
+export const nqp = { lvl:'all', eng:'all', only:false, out:null, verdict:null, hints:0, show:false, hl:null, db:null };
+export const NQP_LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
+export const NQP_ENG = {mongo:'MongoDB', redis:'Redis', ddb:'DynamoDB'};
+export const NQP_TWEAK = {mongo:'other prices, stock and statuses, one more product and one more order', redis:'other values, one more user, set member and leaderboard score', ddb:'three more orders and one changed order'};
 (NQ.problems || []).forEach((p, i)=> p.n = i + 1);
-const nqpById = id => (NQ.problems || []).find(p=> p.id===id);
-function nqpState(){ try{ return JSON.parse(store.get('lr.nosql.prob') || '{}'); }catch(e){ return {}; } }
-function nqpSave(id, patch){ const s = nqpState(); s[id] = Object.assign(s[id] || {}, patch); store.set('lr.nosql.prob', JSON.stringify(s)); }
+export const nqpById = id => (NQ.problems || []).find(p=> p.id===id);
+export function nqpState(){ try{ return JSON.parse(store.get('lr.nosql.prob') || '{}'); }catch(e){ return {}; } }
+export function nqpSave(id, patch){ const s = nqpState(); s[id] = Object.assign(s[id] || {}, patch); store.set('lr.nosql.prob', JSON.stringify(s)); }
 
 /* ---------- judging ---------- */
-const nqpCanon = v => JSON.stringify(nqCanon(npPlain(v)));
-function nqpDump(e, db){
+export const nqpCanon = v => JSON.stringify(nqCanon(npPlain(v)));
+export function nqpDump(e, db){
   if(e==='mongo') return [...db.colls.entries()].sort((a, b)=> a[0] < b[0] ? -1 : 1).map(([n, c])=> [n, c.docs.map(d=> nqpCanon(d)).sort(), c.indexes.map(ix=> JSON.stringify([ix.key, !!ix.unique])).sort()]);
   if(e==='redis'){ const r = db.r; return [...r.db.keys()].filter(k=> !r.expired(r.db.get(k))).sort().map(k=>{ const x = r.db.get(k);
     const v = x.type==='set' ? [...x.v].sort() : x.type==='hash' ? [...x.v].sort((a, b)=> a[0] < b[0] ? -1 : 1) : x.type==='zset' ? [...x.v].sort((a, b)=> a[0] < b[0] ? -1 : 1) : x.v;
     return [k, x.type, v, x.exp ? Math.ceil((x.exp - r.now)/1000) : -1]; }); }
   return [...db.t.items.values()].map(it=> nqpCanon(it)).sort();
 }
-const nqpLastRead = outs => [...outs].reverse().find(r=> r.stats && r.stats.read && !r.err);
-function nqpRun(p, src, tw){
+export const nqpLastRead = outs => [...outs].reverse().find(r=> r.stats && r.stats.read && !r.err);
+export function nqpRun(p, src, tw){
   const db = NP_FRESH[p.engine](tw); if(p.setup) npExec(p.engine, db, p.setup);
   const outs = npExec(p.engine, db, src); return {db, outs};
 }
-function nqpSame(p, a, b){
+export function nqpSame(p, a, b){
   if(p.judge==='state') return JSON.stringify(nqpDump(p.engine, a.db))===JSON.stringify(nqpDump(p.engine, b.db));
   const x = nqpLastRead(a.outs), y = nqpLastRead(b.outs); if(!x || !y) return false;
   const ord = y.stats.ordered || p.ordered;
@@ -42,7 +52,7 @@ function nqpSame(p, a, b){
   return norm(x.val)===norm(y.val);
 }
 /* check one answer; returns {ok, why, at:'visible'|'changed'|'limits'|'error', mine, want} */
-function nqpJudge(p, src){
+export function nqpJudge(p, src){
   const res = [];
   for(const tw of [false, true]){
     const mine = nqpRun(p, src, tw), want = nqpRun(p, p.solution, tw);
@@ -68,7 +78,7 @@ function nqpJudge(p, src){
 }
 
 /* ---------- the list ---------- */
-function nqPracticeRender(host){
+export function nqPracticeRender(host){
   const P = NQ.problems || [], st = nqpState(), solved = P.filter(p=> st[p.id] && st[p.id].solved).length;
   const list = P.filter(p=> (nqp.lvl==='all' || p.level===nqp.lvl) && (nqp.eng==='all' || p.engine===nqp.eng) && (!nqp.only || !(st[p.id] && st[p.id].solved)));
   const seg = (k, opts, cur)=> `<div class="seg nqp-seg" role="radiogroup" aria-label="${k}">${opts.map(([v, t])=> `<button type="button" role="radio" data-f="${k}" data-v="${v}" aria-checked="${cur===v}" aria-selected="${cur===v}">${t}</button>`).join('')}</div>`;
@@ -85,12 +95,12 @@ function nqPracticeRender(host){
   $('#nqp-only').onchange = e=>{ nqp.only = e.target.checked; nqPracticeRender(host); };
   host.querySelectorAll('[data-nqp]').forEach(b=> b.onclick = ()=> nqOpenProblem(b.dataset.nqp));
 }
-function nqOpenProblem(id){ if(!nqpById(id)) return; nq.tab = 'practice'; nq.prob = id; nq.id = null; nqp.out = null; nqp.verdict = null; nqp.hints = 0; nqp.show = false; nqp.hl = null; nqp.db = null;
+export function nqOpenProblem(id){ if(!nqpById(id)) return; nq.tab = 'practice'; nq.prob = id; nq.id = null; nqp.out = null; nqp.verdict = null; nqp.hints = 0; nqp.show = false; nqp.hl = null; nqp.db = null;
   if(mode!=='nosql') setMode('nosql'); else { renderNosql(); routeSync(); } scrollTo(0, 0); }
 
 /* ---------- one problem ---------- */
-const nqpEdKey = p => 'lr.nosql.prob.ed.' + p.id;
-function nqRenderProblem(){
+export const nqpEdKey = p => 'lr.nosql.prob.ed.' + p.id;
+export function nqRenderProblem(){
   const box = $('#nosql'), p = nqpById(nq.prob); if(!box) return;
   if(!p){ nq.prob = null; return renderNosql(); }
   const P = NQ.problems, i = P.indexOf(p), prev = P[i - 1], next = P[i + 1], st = nqpState()[p.id] || {};
@@ -135,24 +145,24 @@ function nqRenderProblem(){
   const sh = $('#nqp-show'); if(sh) sh.onclick = ()=>{ nqp.show = true; nqpSave(p.id, {peeked:true}); nqRenderProblem(); };
   nqpDraw(p);
 }
-function nqpRule(L){ const r = [];
+export function nqpRule(L){ const r = [];
   if(L.stage==='IXSCAN') r.push('the final query must use an index (IXSCAN)'); if(L.max_docs!=null) r.push(`examine at most ${L.max_docs} document${L.max_docs===1 ? '' : 's'}`); if(L.no_sort) r.push('no sorting in memory afterwards');
   if(L.op) r.push(`use ${L.op}, not scan`); if(L.max_scanned!=null) r.push(`read at most ${L.max_scanned} item${L.max_scanned===1 ? '' : 's'}`);
   return r.join('; ') + '.'; }
-function nqpRunIt(p){
+export function nqpRunIt(p){
   const src = $('#nqp-ed').value, r = nqpRun(p, src, false);
   nqp.out = r.outs; nqp.db = r.db; nqp.hl = null; r.outs.forEach(o=>{ if(o.H) nqp.hl = o.H; });
   if(!r.outs.length) nqp.out = [{st:'', reply:'', say:'Nothing to run yet: type your commands above.', err:true}];
   nqp.verdict = null; nqpSave(p.id, {tried:true}); nqpDraw(p, true);
 }
-function nqpSubmit(p){
+export function nqpSubmit(p){
   const v = nqpJudge(p, $('#nqp-ed').value);
   nqp.verdict = v; nqp.out = v.mine; const r = nqpRun(p, $('#nqp-ed').value, false); nqp.db = r.db; nqp.hl = null; r.outs.forEach(o=>{ if(o.H) nqp.hl = o.H; });
   nqpSave(p.id, v.ok ? {tried:true, solved:true, at:Date.now()} : {tried:true});
   if(v.ok && !nqp.show){ nqRenderProblem(); return; }
   nqpDraw(p, true);
 }
-function nqpDraw(p, anim){
+export function nqpDraw(p, anim){
   const out = $('#nqp-out'), vd = $('#nqp-verdict'), stEl = $('#nqp-state'); if(!out) return;
   const v = nqp.verdict;
   vd.innerHTML = v ? `<div class="nqp-v ${v.ok ? 'ok' : 'bad'}"><b>${v.ok ? 'Solved.' : v.at==='limits' ? 'Almost.' : 'Not yet.'}</b> ${esc(v.why)}

@@ -20,8 +20,8 @@
    or matches the sort. The explain output says so. */
 
 /* ---------- values and ordering (BSON comparison order) ---------- */
-const NQ_TYPE_ORDER = {null:1, number:2, string:3, object:4, array:5, oid:6, bool:7, date:8, regex:9};
-function nqType(v){
+export const NQ_TYPE_ORDER = {null:1, number:2, string:3, object:4, array:5, oid:6, bool:7, date:8, regex:9};
+export function nqType(v){
   if(v===null || v===undefined) return 'null';
   if(typeof v==='number') return 'number';
   if(typeof v==='string') return 'string';
@@ -32,7 +32,7 @@ function nqType(v){
   if(v && v.$oid) return 'oid';
   return 'object';
 }
-function nqCmp(a, b){
+export function nqCmp(a, b){
   const ta = nqType(a), tb = nqType(b);
   if(ta!==tb) return NQ_TYPE_ORDER[ta] - NQ_TYPE_ORDER[tb];
   switch(ta){
@@ -51,8 +51,8 @@ function nqCmp(a, b){
     default: return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
   }
 }
-const nqEq = (a, b)=> nqType(a)===nqType(b) && nqCmp(a, b)===0;
-function nqClone(v){
+export const nqEq = (a, b)=> nqType(a)===nqType(b) && nqCmp(a, b)===0;
+export function nqClone(v){
   if(v===null || typeof v!=='object') return v;
   if(v instanceof Date) return new Date(v.getTime());
   if(v instanceof RegExp) return new RegExp(v.source, v.flags);
@@ -61,7 +61,7 @@ function nqClone(v){
 }
 
 /* ---------- paths: "address.city" or "items.0.price"; arrays along the way fan out ---------- */
-function nqGet(doc, path){
+export function nqGet(doc, path){
   const parts = path.split('.');
   let cur = doc;
   for(const p of parts){
@@ -76,7 +76,7 @@ function nqGet(doc, path){
 }
 /* every value a query on `path` can match: arrays met on the way are walked element by element (MongoDB's
    implicit array traversal), and an array at the end also matches as a whole */
-function nqCandidates(doc, path){
+export function nqCandidates(doc, path){
   const parts = path.split('.'), out = [];
   const walk = (cur, i, viaArray)=>{
     if(i===parts.length){ out.push({v:cur, present:cur!==undefined}); if(Array.isArray(cur)) cur.forEach(x=> out.push({v:x, present:true, el:true})); return; }
@@ -94,7 +94,7 @@ function nqCandidates(doc, path){
   walk(doc, 0, false);
   return out;
 }
-function nqSet(doc, path, val){
+export function nqSet(doc, path, val){
   const parts = path.split('.'); let cur = doc;
   for(let i=0;i<parts.length - 1;i++){
     const p = parts[i];
@@ -103,15 +103,15 @@ function nqSet(doc, path, val){
   }
   cur[parts[parts.length - 1]] = val;
 }
-function nqUnset(doc, path){
+export function nqUnset(doc, path){
   const parts = path.split('.'); let cur = doc;
   for(let i=0;i<parts.length - 1;i++){ cur = cur && cur[parts[i]]; if(!cur || typeof cur!=='object') return; }
   if(Array.isArray(cur)) cur[+parts[parts.length - 1]] = null; else delete cur[parts[parts.length - 1]];
 }
 
 /* ---------- query matching ---------- */
-const NQ_TYPE_NAMES = {double:'number', int:'number', long:'number', number:'number', string:'string', object:'object', array:'array', bool:'bool', null:'null', date:'date', objectId:'oid', regex:'regex'};
-function nqOpMatch(op, arg, doc, path){
+export const NQ_TYPE_NAMES = {double:'number', int:'number', long:'number', number:'number', string:'string', object:'object', array:'array', bool:'bool', null:'null', date:'date', objectId:'oid', regex:'regex'};
+export function nqOpMatch(op, arg, doc, path){
   const cands = nqCandidates(doc, path);
   const any = f => cands.some(c=> f(c));
   switch(op){
@@ -138,15 +138,15 @@ function nqOpMatch(op, arg, doc, path){
   }
 }
 /* range operators only compare values of the same kind (MongoDB's type bracketing) */
-function nqComparable(a, b){ return nqType(a)===nqType(b) || (a===null && b===null); }
-function nqFieldMatch(doc, path, cond){
+export function nqComparable(a, b){ return nqType(a)===nqType(b) || (a===null && b===null); }
+export function nqFieldMatch(doc, path, cond){
   if(cond instanceof RegExp) return nqOpMatch('$regex', cond, doc, path);
   if(cond && typeof cond==='object' && !Array.isArray(cond) && !(cond instanceof Date) && !cond.$oid && Object.keys(cond).length && Object.keys(cond).every(k=> k[0]==='$')){
     return Object.entries(cond).every(([op, arg])=>{ if(op==='$options') return true; if(op==='$regex') return nqOpMatch('$regex', new RegExp(arg, cond.$options || ''), doc, path); return nqOpMatch(op, arg, doc, path); });
   }
   return nqOpMatch('$eq', cond, doc, path);
 }
-function nqMatch(doc, filter){
+export function nqMatch(doc, filter){
   if(!filter) return true;
   for(const [k, v] of Object.entries(filter)){
     if(k==='$and'){ if(!v.every(f=> nqMatch(doc, f))) return false; continue; }
@@ -161,8 +161,8 @@ function nqMatch(doc, filter){
 
 /* ---------- projection ----------
    Paths are gathered into a tree first, so "items.sku" keeps the shape of the items array (one {sku} per element). */
-function nqPathTree(paths){ const t = {}; for(const p of paths){ let cur = t; const ps = p.split('.'); ps.forEach((k, i)=>{ if(i===ps.length - 1) cur[k] = true; else { if(cur[k]===true) return; cur = cur[k] = cur[k] || {}; } }); } return t; }
-function nqPick(src, tree){
+export function nqPathTree(paths){ const t = {}; for(const p of paths){ let cur = t; const ps = p.split('.'); ps.forEach((k, i)=>{ if(i===ps.length - 1) cur[k] = true; else { if(cur[k]===true) return; cur = cur[k] = cur[k] || {}; } }); } return t; }
+export function nqPick(src, tree){
   const out = {};
   for(const k of Object.keys(src)){
     const t = tree[k]; if(!t) continue;
@@ -173,7 +173,7 @@ function nqPick(src, tree){
   }
   return out;
 }
-function nqDrop(src, tree){
+export function nqDrop(src, tree){
   const out = {};
   for(const k of Object.keys(src)){
     const t = tree[k], v = src[k];
@@ -185,7 +185,7 @@ function nqDrop(src, tree){
   }
   return out;
 }
-function nqProject(doc, proj){
+export function nqProject(doc, proj){
   if(!proj || !Object.keys(proj).length) return nqClone(doc);
   const keys = Object.keys(proj).filter(k=> k!=='_id');
   const isExpr = v => typeof v==='string' || (v && typeof v==='object');
@@ -203,8 +203,8 @@ function nqProject(doc, proj){
 }
 
 /* ---------- expressions (aggregation) ---------- */
-function nqTruthy(v){ return !(v===false || v===null || v===undefined || v===0); }
-function nqExpr(e, doc, vars){
+export function nqTruthy(v){ return !(v===false || v===null || v===undefined || v===0); }
+export function nqExpr(e, doc, vars){
   if(typeof e==='string'){
     if(e.startsWith('$$')){ const [name, ...rest] = e.slice(2).split('.'); const base = vars && vars[name]; return rest.length ? nqGet(base, rest.join('.')) : base; }
     if(e[0]==='$') return nqGet(doc, e.slice(1));
@@ -259,7 +259,7 @@ function nqExpr(e, doc, vars){
 
 /* ---------- updates ---------- */
 /* "items.$[].qty" and "items.$[x].qty" (with arrayFilters) name every element, or every matching element */
-function nqExpandPath(doc, path, filters){
+export function nqExpandPath(doc, path, filters){
   const parts = path.split('.'); const out = [];
   const walk = (cur, i, acc)=>{
     if(i===parts.length){ out.push(acc.join('.')); return; }
@@ -277,7 +277,7 @@ function nqExpandPath(doc, path, filters){
   walk(doc, 0, []);
   return out;
 }
-function nqApplyUpdate(doc, upd, inserting, arrayFilters){
+export function nqApplyUpdate(doc, upd, inserting, arrayFilters){
   const ops = Object.keys(upd);
   if(!ops.length || ops.some(k=> k[0]!=='$')){
     if(ops.some(k=> k[0]==='$')) throw new Error('An update mixes operators and plain fields');
@@ -326,13 +326,13 @@ function nqApplyUpdate(doc, upd, inserting, arrayFilters){
 
 /* ---------- ObjectIds: 12 bytes = 4-byte seconds + 5-byte process id + 3-byte counter, as in the spec.
    Deterministic here (a fixed clock and process id per collection), so every run of a lesson shows the same ids. ---------- */
-function nqOid(sec, n){
+export function nqOid(sec, n){
   const h = (x, w)=> (x>>>0).toString(16).padStart(w, '0').slice(-w);
   return {$oid: h(sec, 8) + '6c726f6f6d' + h(n, 6)};
 }
 
 /* ---------- the collection ---------- */
-class NqCollection{
+export class NqCollection{
   constructor(name, o={}){
     this.name = name; this.docs = []; this.validator = o.validator || null; this.indexes = [{name:'_id_', key:[['_id', 1]], unique:true}];
     this.sec = o.clock || 1765065600; /* 2025-12-07 00:00:00 UTC, so ids read sensibly */ this.n = 0; this.log = [];
@@ -435,8 +435,8 @@ class NqCollection{
   aggregate(pipeline, db){ return nqAggregate(this.docs.map(nqClone), pipeline, db).out; }
 }
 /* a $jsonSchema subset: required, properties with bsonType, minimum, maximum, enum, minLength, and additionalProperties */
-const NQ_BSONTYPE = {string:'string', int:'number', long:'number', double:'number', number:'number', decimal:'number', object:'object', array:'array', bool:'bool', date:'date', objectId:'oid', null:'null'};
-function nqValidate(doc, sc, at){
+export const NQ_BSONTYPE = {string:'string', int:'number', long:'number', double:'number', number:'number', decimal:'number', object:'object', array:'array', bool:'bool', date:'date', objectId:'oid', null:'null'};
+export function nqValidate(doc, sc, at){
   const out = []; at = at || '';
   (sc.required || []).forEach(f=>{ if(doc[f]===undefined) out.push(`${at}${f} is required`); });
   for(const [f, rule] of Object.entries(sc.properties || {})){
@@ -452,10 +452,10 @@ function nqValidate(doc, sc, at){
   if(sc.additionalProperties===false){ const ok = new Set(['_id', ...Object.keys(sc.properties || {})]); Object.keys(doc).forEach(f=>{ if(!ok.has(f)) out.push(`${at}${f} is not an allowed field`); }); }
   return out;
 }
-class NqError extends Error{ constructor(code, msg){ super(code + ': ' + msg); this.code = code; } }
+export class NqError extends Error{ constructor(code, msg){ super(code + ': ' + msg); this.code = code; } }
 
 /* per-field bounds a filter implies, for the planner: {eq}, {lo,hi}, or {in:[…]} */
-function nqPreds(filter){
+export function nqPreds(filter){
   const out = {};
   for(const [k, v] of Object.entries(filter || {})){
     if(k==='$and'){ v.forEach(f=> Object.assign(out, nqPreds(f))); continue; }
@@ -471,7 +471,7 @@ function nqPreds(filter){
   }
   return out;
 }
-function nqBound(p, x){
+export function nqBound(p, x){
   if(!p) return true;
   if(p.eq!==undefined) return nqEq(x, p.eq);
   if(p.in) return p.in.some(y=> nqEq(x, y));
@@ -479,7 +479,7 @@ function nqBound(p, x){
   if(p.hi){ if(!nqComparable(x, p.hi[0])) return false; const c = nqCmp(x, p.hi[0]); if(c > 0 || (c===0 && !p.hi[1])) return false; }
   return true;
 }
-function nqSort(rows, sort){
+export function nqSort(rows, sort){
   const ks = Object.entries(sort);
   return rows.map((d, i)=> [d, i]).sort((a, b)=>{
     for(const [f, dir] of ks){
@@ -490,10 +490,10 @@ function nqSort(rows, sort){
   }).map(x=> x[0]);
 }
 /* an array sorts by its smallest element ascending, largest descending (as MongoDB does) */
-function nqSortKey(v, dir){ if(v===undefined) return null; if(!Array.isArray(v)) return v; if(!v.length) return undefined; return v.reduce((m, x)=> (nqCmp(x, m)*dir < 0 ? x : m)); }
+export function nqSortKey(v, dir){ if(v===undefined) return null; if(!Array.isArray(v)) return v; if(!v.length) return undefined; return v.reduce((m, x)=> (nqCmp(x, m)*dir < 0 ? x : m)); }
 
 /* ---------- aggregation: returns the output and what each stage passed on (the lesson animates this) ---------- */
-function nqAggregate(docs, pipeline, db){
+export function nqAggregate(docs, pipeline, db){
   let cur = docs; const stages = [];
   for(const st of pipeline){
     const [op] = Object.keys(st), arg = st[op], before = cur.length;
@@ -543,8 +543,8 @@ function nqAggregate(docs, pipeline, db){
   return {out:cur, stages};
 }
 /* group keys compare by value with object fields in order, as MongoDB does */
-function nqCanon(v){ if(v instanceof Date) return {$date:v.toISOString()}; if(Array.isArray(v)) return v.map(nqCanon); if(v && typeof v==='object'){ const o = {}; for(const k of Object.keys(v)) o[k] = nqCanon(v[k]); return o; } return v; }
-function nqAcc(acc, docs){
+export function nqCanon(v){ if(v instanceof Date) return {$date:v.toISOString()}; if(Array.isArray(v)) return v.map(nqCanon); if(v && typeof v==='object'){ const o = {}; for(const k of Object.keys(v)) o[k] = nqCanon(v[k]); return o; } return v; }
+export function nqAcc(acc, docs){
   const [op] = Object.keys(acc), e = acc[op];
   const vals = docs.map(d=> nqExpr(e, d));
   switch(op){
@@ -562,8 +562,8 @@ function nqAcc(acc, docs){
 }
 
 /* ---------- BSON (spec 1.1): exact bytes for the BSON lesson ---------- */
-function nqUtf8(s){ return typeof TextEncoder!=='undefined' ? [...new TextEncoder().encode(s)] : [...Buffer.from(s, 'utf8')]; }
-function nqBson(doc){
+export function nqUtf8(s){ return typeof TextEncoder!=='undefined' ? [...new TextEncoder().encode(s)] : [...Buffer.from(s, 'utf8')]; }
+export function nqBson(doc){
   const out = [];
   const i32 = n => [n & 255, (n>>8) & 255, (n>>16) & 255, (n>>>24) & 255];
   const i64 = n => { const lo = Number(BigInt.asUintN(32, BigInt(n))), hi = Number(BigInt.asUintN(32, BigInt(n) >> 32n)); return [...i32(lo), ...i32(hi)]; };
@@ -594,11 +594,11 @@ function nqBson(doc){
   const bytes = enc(doc, parts);
   return {bytes, parts, size:bytes.length};
 }
-const NQ_BSON_TYPE = {1:'double', 2:'string', 3:'embedded document', 4:'array', 7:'ObjectId', 8:'boolean', 9:'UTC datetime', 10:'null', 16:'int32', 18:'int64'};
+export const NQ_BSON_TYPE = {1:'double', 2:'string', 3:'embedded document', 4:'array', 7:'ObjectId', 8:'boolean', 9:'UTC datetime', 10:'null', 16:'int32', 18:'int64'};
 
 /* ---------- reading what a learner types: mongosh-style JavaScript object syntax, without eval ----------
    Accepts {a: 1, "b.c": {$gt: 2}, tags: ["x"], d: ISODate("2025-01-02"), _id: ObjectId("…"), re: /ab/i}. */
-function nqParse(src){
+export function nqParse(src){
   let i = 0; const s = String(src);
   const ws = ()=>{ while(i < s.length){ if(/\s/.test(s[i])) i++; else if(s[i]==='/' && s[i+1]==='/'){ while(i < s.length && s[i]!=='\n') i++; } else break; } };
   const err = m => { throw new NqError('Syntax', m + ' at character ' + (i + 1)); };
@@ -626,7 +626,7 @@ function nqParse(src){
   return v;
 }
 /* show values the way mongosh prints them */
-function nqShow(v, ind, d){
+export function nqShow(v, ind, d){
   ind = ind==null ? 2 : ind; d = d || 0;
   const pad = n => ' '.repeat(n*ind);
   if(v===undefined) return 'undefined';
@@ -644,5 +644,3 @@ function nqShow(v, ind, d){
   if(one.length <= 64) return one;
   return '{\n' + ks.map(k=> pad(d + 1) + key(k) + ': ' + nqShow(v[k], ind, d + 1)).join(',\n') + '\n' + pad(d) + '}';
 }
-
-if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {NqCollection, NqError, nqValidate, nqMatch, nqAggregate, nqApplyUpdate, nqProject, nqExpr, nqCmp, nqEq, nqGet, nqSort, nqBson, nqParse, nqShow, nqClone, NQ_BSON_TYPE});

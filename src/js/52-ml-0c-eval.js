@@ -3,6 +3,7 @@
 
    y holds true classes (0 or 1, 1 = the class we hunt for), pred holds predicted classes, s holds scores
    (higher = more likely class 1). Folds and samples take a seed, so every run replays exactly. */
+import { ML } from './52-ml-0-engine.js';
 (function(M){
   const {sum, mean, rng, shuffle} = M;
 
@@ -50,5 +51,4 @@
   function noiseData(n, d, seed){ const r = rng(seed); return {X:Array.from({length:n}, ()=> Array.from({length:d}, ()=> +M.gauss(r).toFixed(4))), y:Array.from({length:n}, (_, i)=> i % 2)}; }
 
   Object.assign(M, {confusion, rates, threshold, roc, trapz, rocAuc, prc, averagePrecision, rmse, r2, kfold, crossVal, centroidFit, centroidPredict, topFeatures, noiseData});
-  if(typeof module!=='undefined' && module.exports && typeof ML==='undefined') module.exports = M;
-})(typeof ML!=='undefined' ? ML : require('./52-ml-0b-algo.js'));
+})(ML);

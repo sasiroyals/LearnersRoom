@@ -10,14 +10,15 @@
    random point clouds (for index behaviour at scale). Every scene says which one it shows. */
 
 /* ---------- distances ---------- */
-const nqDot = (a, b)=> a.reduce((s, x, i)=> s + x*b[i], 0);
-const nqNorm = a => Math.sqrt(nqDot(a, a));
-const nqCos = (a, b)=>{ const d = nqNorm(a)*nqNorm(b); return d ? nqDot(a, b) / d : 0; };
-const nqEuc = (a, b)=> Math.sqrt(a.reduce((s, x, i)=> s + (x - b[i])**2, 0));
-const NQ_METRIC = {cosine:{f:(a, b)=> 1 - nqCos(a, b), name:'cosine distance (1 − cosine similarity)'}, euclidean:{f:nqEuc, name:'Euclidean distance'}, dot:{f:(a, b)=> -nqDot(a, b), name:'negative dot product'}};
+import { nqRand } from './40-nosql-3-dist.js';
+export const nqDot = (a, b)=> a.reduce((s, x, i)=> s + x*b[i], 0);
+export const nqNorm = a => Math.sqrt(nqDot(a, a));
+export const nqCos = (a, b)=>{ const d = nqNorm(a)*nqNorm(b); return d ? nqDot(a, b) / d : 0; };
+export const nqEuc = (a, b)=> Math.sqrt(a.reduce((s, x, i)=> s + (x - b[i])**2, 0));
+export const NQ_METRIC = {cosine:{f:(a, b)=> 1 - nqCos(a, b), name:'cosine distance (1 − cosine similarity)'}, euclidean:{f:nqEuc, name:'Euclidean distance'}, dot:{f:(a, b)=> -nqDot(a, b), name:'negative dot product'}};
 
 /* ---------- exact k nearest neighbours: compare the query with every vector ---------- */
-function nqKnn(points, q, k, metric, filter){
+export function nqKnn(points, q, k, metric, filter){
   const f = NQ_METRIC[metric || 'euclidean'].f; let comps = 0;
   const all = []; points.forEach((p, i)=>{ if(filter && !filter(p)) return; comps++; all.push({i, d:f(p.v, q)}); });
   all.sort((a, b)=> a.d - b.d || a.i - b.i);
@@ -25,7 +26,7 @@ function nqKnn(points, q, k, metric, filter){
 }
 
 /* ---------- seeded point clouds: a few clusters in 2 or 3 dimensions ---------- */
-function nqCloud(n, dims, seed, clusters){
+export function nqCloud(n, dims, seed, clusters){
   const r = nqRand(seed || 7), c = clusters || 5, gauss = ()=>{ let u = 0, v = 0; while(!u) u = r(); while(!v) v = r(); return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v); };
   const centres = Array.from({length:c}, ()=> Array.from({length:dims}, ()=> .15 + r()*.7));
   const cats = ['books', 'music', 'games', 'tools', 'food', 'films'];
@@ -34,7 +35,7 @@ function nqCloud(n, dims, seed, clusters){
 
 /* ---------- HNSW: a layered "small world" graph. Each point gets a random top layer (fewer points higher up);
    search starts at the top, walks greedily towards the query, drops a layer, and on layer 0 keeps the ef best. ---------- */
-class NqHnsw{
+export class NqHnsw{
   constructor(o={}){ this.M = o.M || 6; this.M0 = 2*this.M; this.efC = o.efC || 32; this.metric = o.metric || 'euclidean'; this.mL = 1 / Math.log(this.M); this.r = nqRand(o.seed || 11); this.nodes = []; this.entry = -1; this.top = -1; this.comps = 0; }
   dist(a, b){ this.comps++; return NQ_METRIC[this.metric].f(a, b); }
   level(){ return Math.floor(-Math.log(Math.max(1e-9, this.r())) * this.mL); }
@@ -85,10 +86,10 @@ class NqHnsw{
   }
 }
 /* recall@k: the share of the exact top k that the approximate search also found */
-function nqRecall(exact, approx){ const s = new Set(exact.map(h=> h.i)); return exact.length ? approx.filter(h=> s.has(h.i)).length / exact.length : 1; }
+export function nqRecall(exact, approx){ const s = new Set(exact.map(h=> h.i)); return exact.length ? approx.filter(h=> s.has(h.i)).length / exact.length : 1; }
 
 /* ---------- k-means (seeded, k-means++ starts) and an IVF index on top of it ---------- */
-function nqKmeans(points, k, seed, iters){
+export function nqKmeans(points, k, seed, iters){
   const r = nqRand(seed || 3), P = points.map(p=> p.v || p), steps = [];
   const cent = [P[Math.floor(r()*P.length)].slice()];
   while(cent.length < k){ const d = P.map(p=> Math.min(...cent.map(c=> nqEuc(p, c)))**2), sum = d.reduce((s, x)=> s + x, 0); let t = r()*sum, i = 0; while(i < d.length - 1 && t > d[i]){ t -= d[i]; i++; } cent.push(P[i].slice()); }
@@ -102,7 +103,7 @@ function nqKmeans(points, k, seed, iters){
   }
   return {cent, assign, steps};
 }
-function nqIvf(points, nlist, seed){
+export function nqIvf(points, nlist, seed){
   const km = nqKmeans(points, nlist, seed);
   const lists = km.cent.map(()=> []); km.assign.forEach((a, i)=> lists[a].push(i));
   return {cent:km.cent, lists, search(q, k, nprobe, metric){
@@ -118,7 +119,7 @@ function nqIvf(points, nlist, seed){
    retrieval lab uses them too */
 
 /* ---------- a property graph ---------- */
-class NqGraph{
+export class NqGraph{
   constructor(){ this.nodes = new Map(); this.out = new Map(); this.inn = new Map(); this.edges = []; }
   addNode(id, label, props){ this.nodes.set(id, {id, label, props:props || {}}); if(!this.out.has(id)) this.out.set(id, []); if(!this.inn.has(id)) this.inn.set(id, []); return this; }
   addEdge(a, type, b, props){ const e = {a, type, b, props:props || {}}; this.edges.push(e); this.out.get(a).push(e); this.inn.get(b).push(e); return this; }
@@ -206,17 +207,15 @@ class NqGraph{
 }
 
 /* ---------- time series: points bucketed into time chunks; downsampling and retention work on whole chunks ---------- */
-function nqSeries(n, seed, stepSec){
+export function nqSeries(n, seed, stepSec){
   const r = nqRand(seed || 5); let v = 21; const out = [];
   for(let i=0;i<n;i++){ v += (r() - .5)*.8 + Math.sin(i/12)*.15; out.push({t:i*(stepSec || 60), v:Math.round(v*10)/10}); }
   return out;
 }
-function nqBucket(points, sizeSec, fn){
+export function nqBucket(points, sizeSec, fn){
   const m = new Map();
   points.forEach(p=>{ const b = Math.floor(p.t / sizeSec)*sizeSec; (m.get(b) || m.set(b, []).get(b)).push(p.v); });
   return [...m.entries()].map(([t, vs])=> ({t, n:vs.length, v: fn==='max' ? Math.max(...vs) : fn==='min' ? Math.min(...vs) : Math.round(vs.reduce((s, x)=> s + x, 0) / vs.length * 100)/100}));
 }
 /* delta-of-delta encoding of timestamps (the idea behind Gorilla-style compression): regular readings shrink to zeros */
-function nqDeltaOfDelta(ts){ const d = ts.map((t, i)=> i ? t - ts[i - 1] : t); return d.map((x, i)=> i < 2 ? x : x - d[i - 1]); }
-
-if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {nqDot, nqCos, nqEuc, nqKnn, nqCloud, NqHnsw, nqRecall, nqKmeans, nqIvf, NqGraph, nqSeries, nqBucket, nqDeltaOfDelta, NQ_METRIC});
+export function nqDeltaOfDelta(ts){ const d = ts.map((t, i)=> i ? t - ts[i - 1] : t); return d.map((x, i)=> i < 2 ? x : x - d[i - 1]); }

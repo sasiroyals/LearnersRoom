@@ -9,19 +9,26 @@
    between two steps. The counters are counted from the same steps, and "How the work grows" runs every test with a
    line counter (harness.py, measure). You can watch your own code or the reference solution, on any test or on your
    own input. */
-const IW_STEPS_MS = 10000;      // time limit for recording one run
-const IW_MEASURE_MS = 20000;    // time limit for counting the work on every test
-const IW_IDX = /^(i|j|k|l|r|lo|hi|low|high|left|right|mid|start|end|slow|fast|read|write|idx|index|pos|head|tail|p|q|p1|p2|i1|i2|a|b|x|y|col|row|top|bottom|first|last|cur|w|best_i)$/;
-const IW_RC = [['r', 'c'], ['row', 'col'], ['i', 'j'], ['nr', 'nc'], ['x', 'y'], ['y', 'x']];
-const iw = { tok:0, src:null, lg:'py', test:0, custom:null, run:null, P:null, form:false, pid:null };
+import { esc, store } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { dsHl } from './00e-ui.js';
+import { DS_EASE, DS_ICON, dsCodeHidden, dsMorph, dsReduce } from './20k-kit.js';
+import { alAdd, alCells, alPtr, alTreeSvg } from './20k-scenes.js';
+import { ds } from './27-dsa.js';
+import { iv, ivAsk, ivAskAbout, ivAskName, ivCanSee, ivCompare, ivJ, ivJavaReady, ivJavaTrace, ivJson, ivJudge, ivMine, ivReadForm, ivSplit, ivStop, ivTest } from './29-i150.js';
+export const IW_STEPS_MS = 10000;      // time limit for recording one run
+export const IW_MEASURE_MS = 20000;    // time limit for counting the work on every test
+export const IW_IDX = /^(i|j|k|l|r|lo|hi|low|high|left|right|mid|start|end|slow|fast|read|write|idx|index|pos|head|tail|p|q|p1|p2|i1|i2|a|b|x|y|col|row|top|bottom|first|last|cur|w|best_i)$/;
+export const IW_RC = [['r', 'c'], ['row', 'col'], ['i', 'j'], ['nr', 'nc'], ['x', 'y'], ['y', 'x']];
+export const iw = { tok:0, src:null, lg:'py', test:0, custom:null, run:null, P:null, form:false, pid:null };
 
 /* ---------- values ---------- */
-const IW_NODE = {ln:1, tn:1, rn:1, xn:1, gn:1, qn:1};
-const iwIsNode = v => !!(v && typeof v==='object' && IW_NODE[v._]);
+export const IW_NODE = {ln:1, tn:1, rn:1, xn:1, gn:1, qn:1};
+export const iwIsNode = v => !!(v && typeof v==='object' && IW_NODE[v._]);
 /* a heap entry is [val, next] (list), [val, left, right] (tree) or {k, v, ...} for the other node kinds */
-const iwNV = x => Array.isArray(x) ? x[0] : x.k==='q' ? (x.leaf ? {_:'repr', v:'leaf ' + iwFmt(x.v)} : {_:'repr', v:'split'}) : x.v;
-const iwScalar = v => v===null || typeof v!=='object' || v._==='num';
-function iwFmt(v, h, n=0){
+export const iwNV = x => Array.isArray(x) ? x[0] : x.k==='q' ? (x.leaf ? {_:'repr', v:'leaf ' + iwFmt(x.v)} : {_:'repr', v:'split'}) : x.v;
+export const iwScalar = v => v===null || typeof v!=='object' || v._==='num';
+export function iwFmt(v, h, n=0){
   if(v===null) return 'None';
   if(v===true) return 'True'; if(v===false) return 'False';
   if(typeof v==='number') return String(v);
@@ -39,12 +46,12 @@ function iwFmt(v, h, n=0){
   if(v._==='dict' || v._==='counter') return '{' + v.v.map(([k, x])=> iwFmt(k, h, n + 1) + ': ' + iwFmt(x, h, n + 1)).join(', ') + more + '}';
   return '?';
 }
-const iwShort = (v, h, max=40)=>{ const s = iwFmt(v, h); return s.length > max ? s.slice(0, max - 1) + '…' : s; };
-const iwSame = (a, b)=> JSON.stringify(a)===JSON.stringify(b);
-const iwKey = k => JSON.stringify(k);
+export const iwShort = (v, h, max=40)=>{ const s = iwFmt(v, h); return s.length > max ? s.slice(0, max - 1) + '…' : s; };
+export const iwSame = (a, b)=> JSON.stringify(a)===JSON.stringify(b);
+export const iwKey = k => JSON.stringify(k);
 
 /* ---------- what changed between two steps, in words ---------- */
-function iwDiffVal(name, a, b, ha, hb, out){
+export function iwDiffVal(name, a, b, ha, hb, out){
   if(out.length > 4) return;
   if(iwSame(a, b) && !(iwIsNode(b) && ha && hb && !iwSame(ha[b.id], hb[b.id]))) return;
   if(a===undefined){ out.push(`<code>${esc(name)} = ${esc(iwShort(b, hb))}</code>`); return; }
@@ -80,7 +87,7 @@ function iwDiffVal(name, a, b, ha, hb, out){
   }
 }
 /* node links that changed, like "node 1 now points to None" */
-function iwDiffHeap(ha, hb, out){
+export function iwDiffHeap(ha, hb, out){
   if(!ha || !hb) return;
   Object.keys(hb).forEach(id=>{ const a = ha[id], b = hb[id]; if(!a || iwSame(a, b) || out.length > 4) return;
     const nm = x=> x==null ? 'None' : hb[x] ? 'node ' + iwFmt(iwNV(hb[x])) : 'a node';
@@ -95,8 +102,8 @@ function iwDiffHeap(ha, hb, out){
     if(a[0]!==b[0] && !iwSame(a[0], b[0])) out.push(`a node's value ${esc(iwFmt(a[0]))} → <b>${esc(iwFmt(b[0]))}</b>`);
   });
 }
-const iwIndent = t => (t.match(/^\s*/) || [''])[0].length;
-function iwBranch(lines, from, to){
+export const iwIndent = t => (t.match(/^\s*/) || [''])[0].length;
+export function iwBranch(lines, from, to){
   const t = (lines[from - 1] || '').trim(), deeper = to > from && iwIndent(lines[to - 1] || '') > iwIndent(lines[from - 1] || '');
   if(/^(if|elif)\b/.test(t)) return deeper ? 'The condition is <b>true</b>, so its block runs.' : 'The condition is <b>false</b>, so its block is skipped.';
   if(/^while\b/.test(t)) return deeper ? 'The loop condition is <b>true</b>: one more pass.' : 'The loop condition is <b>false</b>: the loop ends.';
@@ -104,7 +111,7 @@ function iwBranch(lines, from, to){
   if(/^else\b/.test(t)) return '';
   return '';
 }
-function iwSay(R, i, lines){
+export function iwSay(R, i, lines){
   const S = R.steps, s = S[i], pv = S[i - 1];
   const args = v => Object.keys(v).filter(k=> k!=='self' && k!=='this').map(k=> `${k}=${iwShort(v[k], s.h, 22)}`).join(', ');
   if(s.e==='call'){
@@ -131,12 +138,12 @@ function iwSay(R, i, lines){
 }
 
 /* ---------- the picture ---------- */
-function iwPtrs(v, len){
+export function iwPtrs(v, len){
   const o = {};
   Object.keys(v).forEach(k=>{ const x = v[k]; if(typeof x==='number' && Number.isInteger(x) && IW_IDX.test(k) && x >= 0 && x < len) alPtr(o, x, k); });
   return o;
 }
-function iwCells(name, x, s, pv){
+export function iwCells(name, x, s, pv){
   const was = pv && pv.v && iwPath(pv.v, name), ptr = iwPtrs(s.v, x.v.length), cls = {}, seen = {};
   const old = was && was._===x._ ? was.v : null;
   x.v.forEach((y, i)=>{ if(old && (i >= old.length || !iwSame(old[i], y))) alAdd(cls, i, 'win'); if(ptr[i]) alAdd(cls, i, 'cur'); });
@@ -145,12 +152,12 @@ function iwCells(name, x, s, pv){
   const body = x.v.length ? alCells(x.v, {cls, ptr, fmt: y=> iwShort(y, s.h, 14), keys, small: x.v.length > 14, label:`${name}: ${iwShort(x, s.h, 200)}`}) : '<p class="iw-empty">empty</p>';
   return `<div class="iw-cells${wide ? ' wide' : ''}">${body}${x.n > x.v.length ? `<p class="iw-more">… and ${x.n - x.v.length} more</p>` : ''}</div>`;
 }
-function iwStr(name, x, s){
+export function iwStr(name, x, s){
   const ch = [...x], ptr = iwPtrs(s.v, ch.length), cls = {};
   Object.keys(ptr).forEach(i=> alAdd(cls, i, 'cur'));
   return `<div class="iw-cells">${alCells(ch, {cls, ptr, small: ch.length > 14, fmt: c=> c===' ' ? '␣' : c, label:`${name}: '${x}'`})}</div>`;
 }
-function iwGrid(name, x, s, pv){
+export function iwGrid(name, x, s, pv){
   const rows = x.v, was = pv && iwPath(pv.v, name), mark = {};
   IW_RC.forEach(([a, b])=>{ const r = s.v[a], c = s.v[b]; if(Number.isInteger(r) && Number.isInteger(c) && r >= 0 && c >= 0 && r < rows.length && rows[r] && c < rows[r].v.length) mark[r + ',' + c] = a + ',' + b; });
   const cols = Math.max(...rows.map(r=> r.v.length), 1);
@@ -160,11 +167,11 @@ function iwGrid(name, x, s, pv){
     return `<span class="iw-g${ch ? ' chg' : ''}${m ? ' on' : ''}${i===ri ? ' row' : ''}" title="${esc(name)}[${i}][${j}]">${esc(typeof y==='string' ? y.slice(0, 5) : iwShort(y, s.h, 6))}${m ? `<i>${esc(m.replace(',', ', '))}</i>` : ''}</span>`; }).join('')).join('')}</div>${x.n > rows.length ? `<p class="iw-more">… and ${x.n - rows.length} more rows</p>` : ''}`;
 }
 /* a dict of dicts is a trie: one circle per dict, the key on the way in, green where a word ends ("$" key) */
-function iwDictRefs(v, out={}, pre=''){
+export function iwDictRefs(v, out={}, pre=''){
   Object.keys(v).forEach(k=>{ const x = v[k]; if(x && x._==='dict' && x.id) (out[x.id] = out[x.id] || []).push(pre + k); if(x && x._==='obj') iwDictRefs(x.v, out, pre + k + '.'); });
   return out;
 }
-function iwTrie(name, x, s){
+export function iwTrie(name, x, s){
   const refs = iwDictRefs(s.v), nodes = [], edges = [], st = {}; let leaf = 0, maxD = 0, k = 0;
   const walk = (d, key, depth)=>{
     const id = 'd' + (k++), kids = [], end = d.v && d.v.some(([kk])=> kk==='$');
@@ -180,21 +187,21 @@ function iwTrie(name, x, s){
   const W = Math.max(leaf*40 + 8, 200), dx = (W - leaf*40 - 8)/2; nodes.forEach(n=> n.x += dx);
   return alTreeSvg(nodes, edges, st, {w: W, h: (maxD + 1)*52 + 28, max: W, r: 14, label:`${name}: a trie of ${nodes.length} nodes`}) + '<p class="iw-more">Green: a word ends here.</p>';
 }
-function iwMap(name, x, s, pv){
+export function iwMap(name, x, s, pv){
   if(x.v.some(([k, y])=> y && y._==='dict')) return iwTrie(name, x, s);
   const was = pv && iwPath(pv.v, name), old = was && was.v ? new Map(was.v.map(([k, y])=> [iwKey(k), y])) : null;
   if(!x.v.length) return '<p class="iw-empty">empty</p>';
   return `<div class="al-map"><table><thead><tr><th>key</th><th>value</th></tr></thead><tbody>${x.v.map(([k, y])=>{ const kk = iwKey(k), cl = old ? !old.has(kk) ? 'new' : !iwSame(old.get(kk), y) ? 'hit' : '' : '';
     return `<tr class="${cl}"><td>${esc(iwShort(k, s.h, 24))}</td><td>${esc(iwShort(y, s.h, 32))}</td></tr>`; }).join('')}</tbody></table>${x.n > x.v.length ? `<p class="iw-more">… and ${x.n - x.v.length} more</p>` : ''}</div>`;
 }
-function iwSet(name, x, s, pv){
+export function iwSet(name, x, s, pv){
   const was = pv && iwPath(pv.v, name), old = was && was.v ? new Set(was.v.map(iwKey)) : null;
   return x.v.length ? `<div class="iw-set">${x.v.map(y=> `<b class="${old && !old.has(iwKey(y)) ? 'new' : ''}" data-k="${esc(name + ':' + iwKey(y))}">${esc(iwShort(y, s.h, 16))}</b>`).join('')}${x.n > x.v.length ? `<span class="iw-more">… and ${x.n - x.v.length} more</span>` : ''}</div>` : '<p class="iw-empty">empty</p>';
 }
-function iwPath(v, name){ const [a, ...rest] = name.split('.'); let x = v[a]; for(const part of rest) x = x && x._==='obj' ? x.v[part] : undefined; return x; }
+export function iwPath(v, name){ const [a, ...rest] = name.split('.'); let x = v[a]; for(const part of rest) x = x && x._==='obj' ? x.v[part] : undefined; return x; }
 
 /* linked lists: one chain per start; variables that point at a node are written under it */
-function iwChains(refs, h){
+export function iwChains(refs, h){
   const inDeg = {}; Object.keys(h).forEach(id=>{ const n = h[id]; if(n.length===2 && n[1]!=null) inDeg[n[1]] = (inDeg[n[1]] || 0) + 1; });
   const order = [], drawn = new Set(), labels = {};
   refs.forEach(([nm, id])=> (labels[id] = labels[id] || []).push(nm));
@@ -206,7 +213,7 @@ function iwChains(refs, h){
   return order.map(({ch, end})=> `<div class="al-ll" role="img" aria-label="Linked list ${ch.map(id=> iwFmt(h[id][0])).join(' to ')}">${ch.map((id, k)=> `<div class="al-node${labels[id] ? ' cur' : ''}" data-k="n${id}"><span class="al-v">${esc(iwShort(h[id][0], h, 6))}</span>${lab(id)}</div><div class="al-ar">→</div>`).join('')}${
     end==='none' ? '<div class="al-none">None</div>' : end==='more' ? '<div class="al-none">…</div>' : `<div class="al-none">node ${esc(iwFmt(h[end][0]))}${ch.includes(end) ? ' (a cycle)' : ''}</div>`}</div>`).join('');
 }
-function iwTrees(refs, h){
+export function iwTrees(refs, h){
   const kids = new Set(); Object.values(h).forEach(n=>{ if(n.length===3){ if(n[1]!=null) kids.add(n[1]); if(n[2]!=null) kids.add(n[2]); } });
   const labels = {}; refs.forEach(([nm, id])=> (labels[id] = labels[id] || []).push(nm));
   const roots = [...new Set([...Object.keys(h).map(Number).filter(id=> h[id].length===3 && !kids.has(id)), ...refs.map(r=> r[1])])];
@@ -223,9 +230,9 @@ function iwTrees(refs, h){
     return alTreeSvg(nodes, edges, st, {w: W, h: (maxD + 1)*58 + 24, max: W, label:'Binary tree'});
   }).join('');
 }
-const iwLabels = refs => { const l = {}; refs.forEach(([nm, id])=> (l[id] = l[id] || []).push(nm)); return l; };
+export const iwLabels = refs => { const l = {}; refs.forEach(([nm, id])=> (l[id] = l[id] || []).push(nm)); return l; };
 /* lists whose nodes also hold a random pointer: each chain along next, and under every node where random points */
-function iwRandList(refs, h){
+export function iwRandList(refs, h){
   const ids = Object.keys(h).map(Number).filter(id=> h[id].k==='r'), inDeg = {}, labels = iwLabels(refs), drawn = new Set(), out = [];
   ids.forEach(id=>{ const n = h[id].n; if(n!=null) inDeg[n] = (inDeg[n] || 0) + 1; });
   [...ids.filter(id=> !inDeg[id]), ...refs.map(r=> r[1]), ...ids].forEach(id=>{ if(drawn.has(id) || !h[id]) return; const ch = []; let cur = id;
@@ -235,7 +242,7 @@ function iwRandList(refs, h){
   return out.join('');
 }
 /* a binary tree whose nodes also point to the next node on their level: the tree, then each level read along next */
-function iwNextTree(refs, h){
+export function iwNextTree(refs, h){
   const labels = iwLabels(refs), kids = new Set(), ids = Object.keys(h).map(Number).filter(id=> h[id].k==='x');
   ids.forEach(id=>{ const n = h[id]; if(n.l!=null) kids.add(n.l); if(n.r!=null) kids.add(n.r); });
   const done = new Set();
@@ -257,7 +264,7 @@ function iwNextTree(refs, h){
   }).join('');
 }
 /* an undirected graph: nodes round a circle, an edge for every neighbour link; a copy is drawn as its own circle */
-function iwGraph(refs, h){
+export function iwGraph(refs, h){
   const labels = iwLabels(refs), ids = Object.keys(h).map(Number).filter(id=> h[id].k==='g'), comp = [], seen = new Set();
   [...refs.map(r=> r[1]), ...ids].forEach(s=>{ if(seen.has(s) || !h[s]) return; const c = [s]; seen.add(s);
     for(let i = 0; i < c.length; i++) (h[c[i]].e || []).forEach(m=>{ if(h[m] && !seen.has(m)){ seen.add(m); c.push(m); } }); comp.push(c); });
@@ -271,7 +278,7 @@ function iwGraph(refs, h){
   }).join('');
 }
 /* a quad tree drawn as the square it describes: a leaf fills its square with its value, an inner node splits it in four */
-function iwQuad(refs, h){
+export function iwQuad(refs, h){
   const labels = iwLabels(refs), ids = Object.keys(h).map(Number).filter(id=> h[id].k==='q'), kids = new Set();
   ids.forEach(id=> (h[id].c || []).forEach(c=>{ if(c!=null) kids.add(c); }));
   const box = (id, d)=>{ const n = h[id];
@@ -281,7 +288,7 @@ function iwQuad(refs, h){
     return n.leaf ? `<div class="iw-q leaf v${n.v ? 1 : 0}${cur}"${tip}><b>${n.v ? 1 : 0}</b></div>` : `<div class="iw-q split${cur}"${tip}>${(n.c || []).map(c=> box(c, d + 1)).join('')}</div>`; };
   return [...new Set([...ids.filter(id=> !kids.has(id)), ...refs.map(r=> r[1])])].slice(0, 3).map(r=> `<div class="iw-qt" role="img" aria-label="Quad tree">${box(r, 0)}</div>`).join('');
 }
-function iwDraw(s, pv){
+export function iwDraw(s, pv){
   const blocks = [], scal = [], v = s.v, h = s.h || {};
   const R = {ln:[], tn:[], rn:[], xn:[], gn:[], qn:[]}, lref = R.ln, tref = R.tn;
   const block = (name, x)=>{
@@ -315,15 +322,15 @@ function iwDraw(s, pv){
 }
 
 /* ---------- the panel ---------- */
-function iwCanSeeSolution(p){ return ivCanSee(p); }
-function iwArgs(p){
+export function iwCanSeeSolution(p){ return ivCanSee(p); }
+export function iwArgs(p){
   if(iw.custom) return iw.custom;
   const [a, w] = ivSplit(p.tests[Math.min(iw.test, p.tests.length - 1)]);
   return {args:a, expect:w};
 }
 /* src 'mine': the learner's own code (Visualize My Code); 'ref': our solution (Understand Optimal). One or the other,
    never swapped behind the learner's back. */
-function iwPanel(p, host, src){
+export function iwPanel(p, host, src){
   if(iw.pid!==p.id){ iw.pid = p.id; iw.test = 0; iw.custom = null; iw.run = null; iw.form = false; }
   if(iw.src!==src){ iw.src = src; iw.run = null; }
   iw.lg = src==='mine' && iv.lang==='java' && ivJavaReady() ? 'java' : 'py';   /* the learner's Java runs on our Java runner */
@@ -354,7 +361,7 @@ function iwPanel(p, host, src){
   const cd = host.querySelector('#iw-costd'); if(cd) cd.ontoggle = ()=>{ if(cd.open && !cd.dataset.done){ cd.dataset.done = 1; iwCost(p, host.querySelector('#iw-cost'), ivMine(p, 'py'), iw.run, 'mine'); } };
   iwRecord(p, host);
 }
-async function iwRecord(p, host){
+export async function iwRecord(p, host){
   const ph = host.querySelector('#iw-player'), lg = iw.src==='ref' ? 'py' : iw.lg, code = iw.src==='ref' ? p.py : ivMine(p, lg);
   const {args, expect} = iwArgs(p), key = JSON.stringify([iw.src, lg, code, args]), tok = ++iw.tok;
   if(iw.P){ iw.P.kill(); iw.P = null; }
@@ -371,7 +378,7 @@ async function iwRecord(p, host){
   iw.run = R; iwPlay(p, ph, R, code);
 }
 /* o.compact: stage above code, for two players side by side; o.own: the caller keeps the player (not the page's) */
-function iwPlay(p, ph, R, code, o={}){
+export function iwPlay(p, ph, R, code, o={}){
   if(R.limit){ ph.innerHTML = `<p class="iw-wait bad">The code ran for more than ${IW_STEPS_MS/1000} seconds, so it was stopped. Is there a loop that never ends?</p>`; return; }
   if(R.load){ ph.innerHTML = `<p class="iw-wait bad">${R.lang==='java' ? 'The code did not compile' : 'The code did not load'}: ${esc(R.load)}</p>`; return; }
   const lg = R.lang==='java' ? 'java' : 'py', lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
@@ -445,7 +452,7 @@ function iwPlay(p, ph, R, code, o={}){
   if(!dsReduce() && !empty && !o.still) P.start();
   return P;
 }
-function iwEnd(p, R, lines){
+export function iwEnd(p, R, lines){
   const mine = R.src==='mine', res = R.err ? `<span class="bad">Error.</span> ${esc(R.err)}` : `${mine ? 'Your code returned' : 'Result'} <code>${esc(ivJson(R.result))}</code>`;
   const chk = R.err || R.expect==null ? (R.expect==null && !R.err ? ' <span class="ds-note">This input has no expected answer to check against.</span>' : '') : R.ok ? ` <span class="good">That is the expected answer.</span>` : ` <span class="bad">The expected answer is <code>${esc(ivJson(R.expect))}</code>.</span>`;
   const tr = R.truncated ? `<p class="ds-note">The first ${R.steps.length.toLocaleString('en-US')} steps are shown. The code went on to the end: ${R.counts.lines.toLocaleString('en-US')} lines and ${R.counts.calls.toLocaleString('en-US')} calls in all. A smaller input shows every step.</p>` : '';
@@ -456,7 +463,7 @@ function iwEnd(p, R, lines){
 }
 /* where a wrong answer came from, read off the recorded steps: the line that returned it and the line that last
    changed the returned variable. Only what the trace shows; nothing is guessed. */
-function iwWhy(p, R, lines){
+export function iwWhy(p, R, lines){
   const S = R.steps, out = [];
   let step = '';
   if(R.err){
@@ -486,7 +493,7 @@ function iwWhy(p, R, lines){
 }
 
 /* ---------- how the work grows: every test, counted ---------- */
-async function iwCost(p, el, code, R, src){
+export async function iwCost(p, el, code, R, src){
   if(!el) return;
   el.innerHTML = `<span class="ds-kick">How the work grows</span><p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>Counting the lines run on all ${p.tests.length} tests…</p>`;
   let M;
@@ -506,7 +513,7 @@ async function iwCost(p, el, code, R, src){
     <p class="ds-note">n is the size of the input: ${p.spec.size ? `here <code>${esc(p.spec.size.replace(/\*/g, '×'))}</code>, the quantity the time bound is written in` : p.kind==='design' ? 'the number of calls' : 'the length of the longest list or string, the number of nodes, or the number when there is no list'}. Every number here was counted while ${src==='ref' ? 'our solution' : 'your code'} ran these tests in your browser. If lines ÷ n stays about the same as n grows, the work grows like n; if it grows in step with n, the work grows like n².</p>`;
 }
 /* what the count of the busiest line means, said only when the numbers show it */
-function iwRatio(k, n, p){
+export function iwRatio(k, n, p){
   const r = k/n;
   if(p.kind==='design') return `${r.toFixed(1)} times per call`;
   if(r >= .8 && r <= 1.25) return `about once per item (${k} for ${n})`;
@@ -516,7 +523,7 @@ function iwRatio(k, n, p){
   if(n > 7 && /log/.test(p.time) && k <= Math.ceil(Math.log2(n)) + 1) return `about log₂ n times (log₂ ${n} ≈ ${Math.log2(n).toFixed(1)}), because each pass halves what is left`;
   return `${r.toFixed(1)} times per item of the input`;
 }
-function iwChart(rows){
+export function iwChart(rows){
   const pts = rows.filter(r=> r.n > 0 && !r.err); if(pts.length < 2) return '';
   const W = 520, H = 160, L = 46, B = 26, mx = Math.max(...pts.map(r=> r.n)), my = Math.max(...pts.map(r=> r.lines), 1);
   const X = n => L + (n/mx)*(W - L - 14), Y = v => H - B - (v/my)*(H - B - 12);
@@ -525,4 +532,4 @@ function iwChart(rows){
     <polyline class="ln" points="${pts.map(r=> `${X(r.n).toFixed(1)},${Y(r.lines).toFixed(1)}`).join(' ')}"/>${pts.map(r=> `<circle cx="${X(r.n).toFixed(1)}" cy="${Y(r.lines).toFixed(1)}" r="4"><title>Test ${r.i + 1}: n = ${r.n}, ${r.lines} lines</title></circle>`).join('')}</svg>`;
 }
 
-window.LR_I150.watch = { trace:(p, code, args, expect)=> ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS), draw: iwDraw, say: iwSay, state: iw };
+(window.LR_I150 = window.LR_I150 || {}).watch = { trace:(p, code, args, expect)=> ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS), draw: iwDraw, say: iwSay, state: iw };

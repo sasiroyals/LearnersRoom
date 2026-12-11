@@ -2,7 +2,11 @@
    (the staircase walk) and a peak element. Ruled-out values fade; lo, mid and hi are flags that slide. */
 
 /* ---------------- Binary search on the answer: the smallest ship that delivers in time ---------------- */
-function bsaDays(w, cap){ const g = [[]]; let load = 0; w.forEach(x=>{ if(load + x > cap){ g.push([]); load = 0; } load += x; g[g.length - 1].push(x); }); return g; }
+import { alAdd, alCells, alPtr } from './20k-scenes.js';
+import { alDef, alRint, alSortedUniq, pyList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { alBars } from './26a-dsa-sims.js';
+export function bsaDays(w, cap){ const g = [[]]; let load = 0; w.forEach(x=>{ if(load + x > cap){ g.push([]); load = 0; } load += x; g[g.length - 1].push(x); }); return g; }
 alDef({ id:'bs-answer', group:'Searching', title:'Binary search on the answer',
   blurb:'Guess a ship size, check in one pass whether it delivers everything in time, and halve the range of sizes after every check.',
   time:'O(n log S)', space:'O(1)', ops:'Checks', opk:'call',
@@ -116,7 +120,7 @@ print min_capacity(weights, days)            #@call`,
 });
 
 /* ---------------- Rotated sorted array ---------------- */
-const rotOk = a => { let d = 0; for(let i = 0; i + 1 < a.length; i++) if(a[i] > a[i + 1]) d++; return new Set(a).size===a.length && (d===0 || (d===1 && a[a.length - 1] < a[0])); };
+export const rotOk = a => { let d = 0; for(let i = 0; i + 1 < a.length; i++) if(a[i] > a[i + 1]) d++; return new Set(a).size===a.length && (d===0 || (d===1 && a[a.length - 1] < a[0])); };
 alDef({ id:'rotated-search', group:'Searching', title:'Search a rotated sorted array',
   blurb:'A sorted list was turned round at some point. At every middle, one half is still in order: check if the target is in it, and throw the other half away.',
   time:'O(log n)', space:'O(1)', ops:'Comparisons', opk:'cmp',
@@ -243,8 +247,8 @@ print search(nums, target)                   #@call`,
 });
 
 /* ---------------- Searching a sorted matrix ---------------- */
-function mxRows(I){ const r = []; for(let i = 0; i < I.nums.length; i += I.cols) r.push(I.nums.slice(i, i + I.cols)); return r; }
-const pyMat = m => '[' + m.map(pyList).join(', ') + ']';
+export function mxRows(I){ const r = []; for(let i = 0; i < I.nums.length; i += I.cols) r.push(I.nums.slice(i, i + I.cols)); return r; }
+export const pyMat = m => '[' + m.map(pyList).join(', ') + ']';
 alDef({ id:'matrix-search', group:'Searching', title:'Search a sorted matrix',
   blurb:'Rows and columns both grow. Start in the top-right corner: every comparison throws away a whole row or a whole column.',
   time:'O(rows + cols)', space:'O(1)', ops:'Comparisons', opk:'cmp',

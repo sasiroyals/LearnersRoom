@@ -1,8 +1,11 @@
 /* 20k-kit.js: what several tracks share: the DSA lesson icons, the motion helper that morphs one picture into the next,
    tab keys, and the interview rating store each track's Interview tab writes. Bundle "kit" (build.py). */
 /* On phones and small tablets the lesson stacks: the simulation first, then the guide. */
-function dsNarrow(){ return typeof matchMedia==='function' && matchMedia('(max-width:980px)').matches; }
-const DS_ICON = {
+import { lrEmit, store } from './00-core.js';
+import { Auth } from './10-auth.js';
+import { scFlyAll, scWatch } from './20k-scenes.js';
+export function dsNarrow(){ return typeof matchMedia==='function' && matchMedia('(max-width:980px)').matches; }
+export const DS_ICON = {
   back:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
   prev:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   next:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
@@ -23,10 +26,10 @@ const DS_ICON = {
   focus:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M3.5 8V3.5H8M16 3.5h4.5V8M3.5 16v4.5H8M16 20.5h4.5V16"/></svg>',
   flask:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10 3.5v6L4.8 18.2A1.5 1.5 0 0 0 6.1 20.5h11.8a1.5 1.5 0 0 0 1.3-2.3L14 9.5v-6M7.5 14.5h9"/></svg>',
 };
-const dsReduce = ()=> window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DS_EASE = 'cubic-bezier(.22,1,.36,1)';
-function dsMorph(el, html, ms){ const r = dsMorphNow(el, html, ms); lrEmit('morph', el); return r; }
-function dsMorphNow(el, html, ms){
+export const dsReduce = ()=> window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const DS_EASE = 'cubic-bezier(.22,1,.36,1)';
+export function dsMorph(el, html, ms){ const r = dsMorphNow(el, html, ms); lrEmit('morph', el); return r; }
+export function dsMorphNow(el, html, ms){
   /* ms: how long items glide (default 620); a fast caller such as the sorting race passes a shorter time */
   ms = ms || 620;
   if(dsReduce()){ el.innerHTML = html; scWatch(el); return; }
@@ -56,19 +59,19 @@ function dsMorphNow(el, html, ms){
   el.querySelectorAll('.al-cells').forEach((row, r)=>{ const was = val[r]; if(!was) return;
     row.querySelectorAll('.al-v').forEach((v, i)=>{ if(was[i]!==undefined && was[i]!==v.textContent) v.animate([{transform:'scale(1.35)', color:'var(--ref)'}, {transform:'none'}], {duration:420, easing:DS_EASE}); }); });
 }
-const dsCodeHidden = ()=> store.get('lr.dsa.code')==='hide';
-function dsTabKeys(box){
+export const dsCodeHidden = ()=> store.get('lr.dsa.code')==='hide';
+export function dsTabKeys(box){
   const tabs = [...box.querySelectorAll('.ds-tab')];
   tabs.forEach((t, i)=>{ t.tabIndex = t.getAttribute('aria-selected')==='true' ? 0 : -1;
     t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); n.click(); }; });
 }
-const IQ_RATES = [['good', 'I had it'], ['part', 'Partly'], ['miss', 'Missed it']];
-const IQ_RATE = 'lr.iq.rate', IQ_ANS = 'lr.iq.ans';
-const iqJ = (k)=>{ try{ return JSON.parse(store.get(k) || '{}') || {}; }catch(e){ return {}; } };
-function iqSet(k, id, fn){ const all = iqJ(k), cur = all[id] || {}; all[id] = fn(cur) || cur; store.set(k, JSON.stringify(all)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
+export const IQ_RATES = [['good', 'I had it'], ['part', 'Partly'], ['miss', 'Missed it']];
+export const IQ_RATE = 'lr.iq.rate', IQ_ANS = 'lr.iq.ans';
+export const iqJ = (k)=>{ try{ return JSON.parse(store.get(k) || '{}') || {}; }catch(e){ return {}; } };
+export function iqSet(k, id, fn){ const all = iqJ(k), cur = all[id] || {}; all[id] = fn(cur) || cur; store.set(k, JSON.stringify(all)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
 /* keyword ranking (BM25) and reciprocal rank fusion: the NoSQL vector lessons and the AI System Design retrieval lab */
-const nqWords = s => String(s).toLowerCase().match(/[a-z0-9]+/g) || [];
-function nqBm25(docs, query, k1, b){
+export const nqWords = s => String(s).toLowerCase().match(/[a-z0-9]+/g) || [];
+export function nqBm25(docs, query, k1, b){
   k1 = k1 ?? 1.2; b = b ?? .75;
   const toks = docs.map(d=> nqWords(d)), avg = toks.reduce((s, t)=> s + t.length, 0) / Math.max(1, toks.length), N = docs.length;
   const q = [...new Set(nqWords(query))];
@@ -77,5 +80,4 @@ function nqBm25(docs, query, k1, b){
     q.forEach(w=>{ const f = t.filter(x=> x===w).length; if(!f) return; const n = df(w), idf = Math.log(1 + (N - n + .5) / (n + .5)); const v = idf * f*(k1 + 1) / (f + k1*(1 - b + b*t.length/avg)); parts[w] = v; s += v; });
     return {i, s, parts}; });
 }
-function nqRrf(lists, k){ k = k || 60; const sc = new Map(); lists.forEach(L=> L.forEach((id, r)=> sc.set(id, (sc.get(id) || 0) + 1/(k + r + 1)))); return [...sc.entries()].map(([id, s])=> ({id, s})).sort((a, b)=> b.s - a.s || (a.id < b.id ? -1 : 1)); }
-if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {nqWords, nqBm25, nqRrf});   /* tests/nosql/vector.test.cjs */
+export function nqRrf(lists, k){ k = k || 60; const sc = new Map(); lists.forEach(L=> L.forEach((id, r)=> sc.set(id, (sc.get(id) || 0) + 1/(k + r + 1)))); return [...sc.entries()].map(([id, s])=> ({id, s})).sort((a, b)=> b.s - a.s || (a.id < b.id ? -1 : 1)); }

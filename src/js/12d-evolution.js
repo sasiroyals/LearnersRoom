@@ -8,15 +8,21 @@
    - the traffic starts at the previous stage's ceiling, so each stage opens on the load that broke the one before;
    - the "break it" switches change the design (a dead server, a lost zone, an empty cache) and solve it again.
    Stages are written in JS like the concept labs, so the model, the pictures and the text stay in one place. */
+import { $, esc, store } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { renderDesign, sd, sdFmt, sdStop } from './12-design.js';
+import { routeSync } from './16-router.js';
+import { RIG_KINDS, Rig, RigModel, rigFmt } from './17-rig.js';
+import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
 
-const EVO_W = 960, EVO_H = 480;
-const EVO_USERS = 144;          /* daily users per request a second at peak: 200 requests a user a day, busiest hour at 3× the average */
-const EVO_OK = M=> M.errPct < 1 && M.p95 < 800;
-const evN = (id, kind, x, y, label, o)=> Object.assign({id, kind, x, y, label}, o || {});
-const evU = (y)=> evN('u', 'client', 60, y || 230, 'Users');
-const evDB = (x, y, o)=> evN('db', 'sql', x, y, 'Postgres', o);
+export const EVO_W = 960, EVO_H = 480;
+export const EVO_USERS = 144;          /* daily users per request a second at peak: 200 requests a user a day, busiest hour at 3× the average */
+export const EVO_OK = M=> M.errPct < 1 && M.p95 < 800;
+export const evN = (id, kind, x, y, label, o)=> Object.assign({id, kind, x, y, label}, o || {});
+export const evU = (y)=> evN('u', 'client', 60, y || 230, 'Users');
+export const evDB = (x, y, o)=> evN('db', 'sql', x, y, 'Postgres', o);
 /* the zone-era picture, reused (with changes) by the stages after it */
-function evZoned(o){
+export function evZoned(o){
   const sh = o.shards ? {replicas:2, shards:o.shards} : {replicas:2};
   const gw = o.gw ? [evN('gw', 'gateway', 260, 230, 'API gateway', {n:6})] : [];
   const x0 = o.gw ? 110 : 0;
@@ -32,7 +38,7 @@ function evZoned(o){
   if(o.mon){ nodes.push(evN('mon', 'monitor', 880, 60, 'Metrics and logs', {n:4})); edges.push(['appa','mon'], ['appb','mon']); }
   return {nodes, edges};
 }
-function evServices(log){
+export function evServices(log){
   const nodes = [evU(), evN('cdn', 'cdn', 150, 230, 'CDN'), evN('gw', 'gateway', 270, 230, 'API gateway', {n:6}),
     evN('acct', 'app', 440, 90, 'Accounts service', {n:20}), evN('ord', 'app', 440, 230, 'Orders service', {n:20}), evN('feed', 'app', 440, 370, 'Feed service', {n:20}),
     evN('cache', 'cache', 640, 60, 'Redis'), evN('s3', 'blob', 660, 230, 'Object storage'),
@@ -44,7 +50,7 @@ function evServices(log){
   edges.push(['ord','s3'], ['feed','s3']);
   return {nodes, edges};
 }
-function evRegions(){
+export function evRegions(){
   const side = (r, y, cy)=>{ const R = r.toUpperCase(); return [
     evN('gw'+r, 'gateway', 270, y, 'Gateway ' + R, {n:6}), evN('s'+r, 'app', 400, y, 'Services ' + R, {n:60}),
     evN('c'+r, 'cache', 540, cy, 'Redis ' + R), evN('q'+r, 'kafka', 540, y, 'Event log ' + R),
@@ -57,7 +63,7 @@ function evRegions(){
 }
 
 /* the stages. buys: what the change is for. fail: an optional switch that breaks something, applied to a copy */
-const EVO_STAGES = [
+export const EVO_STAGES = [
   {id:'one', title:'One server', buys:'A start',
    design:()=>({nodes:[evU(), evN('box', 'app', 480, 230, 'One server', {cap:300, ms:20, price:70, help:'Your code, the web server and the database, all on one machine.'})], edges:[['u','box']]}),
    change:'Everything runs on one machine: the code, the web server and the database. Users reach it through its domain name.',
@@ -172,20 +178,20 @@ const EVO_STAGES = [
 ];
 
 /* ---------- the model around the stages ---------- */
-const evo = {k:0, rps:0, broken:false, R:null, M:null, cache:{}, play:0, bar:null};
-function evDesign(i, broken){
+export const evo = {k:0, rps:0, broken:false, R:null, M:null, cache:{}, play:0, bar:null};
+export function evDesign(i, broken){
   const S = EVO_STAGES[i], d = S.design();
   d.nodes = d.nodes.map(n=> Object.assign({}, n)); d.edges = d.edges.slice();
   if(broken && S.fail) S.fail.apply(d);
   return d;
 }
-function evSolve(d, rps){ return RigModel.solve({nodes:d.nodes, edges:d.edges, rps, reads:.9}); }
+export function evSolve(d, rps){ return RigModel.solve({nodes:d.nodes, edges:d.edges, rps, reads:.9}); }
 /* monthly cost: RigModel's per-kind prices, except where a stage sets its own (the one big server) */
-function evCost(d){ return d.nodes.reduce((s, n)=>{ const k = RIG_KINDS[n.kind], each = n.price!=null ? n.price : (k.cost || 0);
+export function evCost(d){ return d.nodes.reduce((s, n)=>{ const k = RIG_KINDS[n.kind], each = n.price!=null ? n.price : (k.cost || 0);
   return s + each * (n.n || 1) * (n.kind==='sql' ? 1 + (n.replicas || 0) : 1) * (n.shards || 1); }, 0); }
-const evHeld = M=> Object.values(M.node).reduce((s, r)=> s + (r.held || 0), 0);
+export const evHeld = M=> Object.values(M.node).reduce((s, r)=> s + (r.held || 0), 0);
 /* the most a stage holds: bisection on a log scale between 10 and 5 million requests a second */
-function evCeiling(i, broken){
+export function evCeiling(i, broken){
   const key = i + (broken ? 'x' : '');
   if(evo.cache[key]) return evo.cache[key];
   const d = evDesign(i, broken);
@@ -204,7 +210,7 @@ function evCeiling(i, broken){
   }
   return evo.cache[key] = {rps:lo, top:busy[0], pile};
 }
-function evWhy(top){
+export function evWhy(top){
   if(!top) return 'nothing is left to serve it';
   const n = top.n, r = top.r, L = `<b>${esc(n.label)}</b>`;
   if(n.kind==='sql'){
@@ -217,13 +223,13 @@ function evWhy(top){
   if(n.kind==='cdn') return `${L} runs out first (this model gives one CDN instance a fixed capacity; real CDNs add edges for you)`;
   return `${L} runs out first`;
 }
-const evUsers = rps=> { const u = rps*EVO_USERS; return u >= 1e6 ? (u/1e6).toFixed(u < 1e7 ? 1 : 0).replace(/\.0$/, '') + ' million' : Math.round(u/1000).toLocaleString('en') + ',000'; };
-const evUsersS = rps=> rigFmt.rps(rps*EVO_USERS);
-const evStart = i=> i ? Math.round(evCeiling(i - 1, false).rps / 10) * 10 : 200;
-const EVO_MIN = 50, EVO_MAX = 1000000;
+export const evUsers = rps=> { const u = rps*EVO_USERS; return u >= 1e6 ? (u/1e6).toFixed(u < 1e7 ? 1 : 0).replace(/\.0$/, '') + ' million' : Math.round(u/1000).toLocaleString('en') + ',000'; };
+export const evUsersS = rps=> rigFmt.rps(rps*EVO_USERS);
+export const evStart = i=> i ? Math.round(evCeiling(i - 1, false).rps / 10) * 10 : 200;
+export const EVO_MIN = 50, EVO_MAX = 1000000;
 
-function evStop(){ if(evo.play){ clearInterval(evo.play); evo.play = 0; } if(evo.R){ Rig.stop(evo.R); evo.R = null; } }
-function evOpen(){
+export function evStop(){ if(evo.play){ clearInterval(evo.play); evo.play = 0; } if(evo.R){ Rig.stop(evo.R); evo.R = null; } }
+export function evOpen(){
   if(typeof sdStop==='function') sdStop();
   evStop();
   sd.view = 'evo';
@@ -265,9 +271,9 @@ function evOpen(){
   evGo(k);
   if(typeof routeSync==='function') routeSync();
 }
-function evHalt(){ if(evo.play){ clearInterval(evo.play); evo.play = 0; } }
-function evSync(){ evo.bar.sync({k:evo.k + 1, n:EVO_STAGES.length, playing:!!evo.play, title:esc(EVO_STAGES[evo.k].title)}); }
-function evGo(i){
+export function evHalt(){ if(evo.play){ clearInterval(evo.play); evo.play = 0; } }
+export function evSync(){ evo.bar.sync({k:evo.k + 1, n:EVO_STAGES.length, playing:!!evo.play, title:esc(EVO_STAGES[evo.k].title)}); }
+export function evGo(i){
   i = Math.max(0, Math.min(EVO_STAGES.length - 1, i));
   evo.k = i; evo.broken = false; evo.rps = evStart(i);
   store.set('lr.sd.evo', String(i));
@@ -280,12 +286,12 @@ function evGo(i){
   evGuide();
   evSync();
 }
-function evMount(){
+export function evMount(){
   if(evo.R) Rig.stop(evo.R);
   const d = evDesign(evo.k, evo.broken);
   evo.R = Rig.mount($('#evo-rig'), {id:'evo', w:EVO_W, h:EVO_H, label:'Step ' + (evo.k + 1) + ': ' + EVO_STAGES[evo.k].title, nodes:d.nodes, edges:d.edges, fullEl:$('#evo-card'), compact:true});
 }
-function evControls(){
+export function evControls(){
   const S = EVO_STAGES[evo.k], el = $('#evo-ctl');
   const pos = v=> Math.round(1000*Math.log(v/EVO_MIN)/Math.log(EVO_MAX/EVO_MIN));
   el.innerHTML = `<label class="op-c op-range"><span class="op-c-h">Traffic at the peak <output id="evo-out"></output></span><input type="range" id="evo-rps" min="0" max="1000" step="1" value="${pos(evo.rps)}" aria-label="Traffic at the peak, requests a second"></label>`
@@ -295,7 +301,7 @@ function evControls(){
   $('#evo-edge').onclick = ()=>{ evo.rps = Math.round(evCeiling(evo.k, evo.broken).rps*1.15/10)*10; evControls(); evUpdate(); };
   if(S.fail) $('#evo-fail').onclick = ()=>{ evo.broken = !evo.broken; evMount(); evControls(); evUpdate(); evGuide(); };
 }
-function evUpdate(){
+export function evUpdate(){
   const d = evDesign(evo.k, evo.broken), M = evSolve(d, evo.rps);
   evo.M = M;
   Rig.paint(evo.R, M);
@@ -315,7 +321,7 @@ function evUpdate(){
   $('#evo').dataset.ok = EVO_OK(M) ? '1' : '0';
   $('#evo').dataset.ceiling = Math.round(C.rps);
 }
-function evGuide(){
+export function evGuide(){
   const i = evo.k, S = EVO_STAGES[i], C = evCeiling(i, evo.broken), P = i ? evCeiling(i - 1, false) : null;
   const ceilTxt = C.rps > 0
     ? `This ${evo.broken ? 'damaged design' : 'stage'} holds about <b>${rigFmt.rps(C.rps)} requests a second</b> (≈ ${evUsers(C.rps)} daily users). Past that, ${evWhy(C.top)}.`

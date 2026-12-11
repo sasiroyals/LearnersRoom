@@ -13,14 +13,17 @@
    What PGlite cannot do, and the SQL pages say so where it matters: it has one connection, so two truly concurrent
    sessions (locks, isolation anomalies, deadlocks) cannot happen inside it. The two-session lessons use a teaching
    model that is labelled as one. */
-const SQL_VENDOR = 'assets/vendor/pglite-0.6.2/';
-const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve(), labBusy:0, open:{} };   // open.play / open.lab: the started engines
+import { lrBytes, lrImport } from './00c-loader.js';
+import { sp } from './43-sql-play.js';
+import { SQL_DATASETS } from './gen/sql.js';
+export const SQL_VENDOR = 'assets/vendor/pglite-0.6.2/';
+export const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve(), labBusy:0, open:{} };   // open.play / open.lab: the started engines
 /* One PostgreSQL engine at a time (LR2-FUNC-006). Each PGlite engine reserves about 190 MB of WebAssembly memory, and
    the Playground (kept in IndexedDB) and the lab (lessons and Practice) each had one, so a visit to both held about
    380 MB until the tab closed. Starting one now closes the other: the Playground's tables are saved in IndexedDB and
    come back on the next visit; the lab is wiped before every use anyway. Nothing is closed in use: not the lab while
    a lesson or problem is running on it, and not the Playground while the learner has a transaction open. */
-async function sqlRelease(which){
+export async function sqlRelease(which){
   const db = sqlEng.open[which]; if(!db) return;
   if(which==='lab' && sqlEng.labBusy) return;
   if(which==='play' && db.isInTransaction && db.isInTransaction()) return;
@@ -28,26 +31,55 @@ async function sqlRelease(which){
   if(which==='play' && typeof sp!=='undefined' && sp.db===db) sp.db = null;
   try{ await db.close(); }catch(e){ console.warn('Could not close the database engine:', e && e.message); }
 }
-function sqlVendorUrl(f){ return new URL(SQL_VENDOR + f, document.baseURI).href; }
-function sqlLib(){
-  if(!sqlEng.lib) sqlEng.lib = Promise.all([import(sqlVendorUrl('index.js')), import(sqlVendorUrl('contrib/pageinspect.js'))])
-    .then(([m, pi])=> ({PGlite:m.PGlite, pageinspect:pi.pageinspect}))
+/* Checked bytes that a library fetches by address. PGlite reads its extension archive with fetch(): answering a blob:
+   address instead would need blob: in the page's connect-src, so the archive's real address answers with the copy
+   that lrBytes already checked, for any caller, and every other request goes to the network as before. The deploy
+   stores *.gz files with Content-Encoding: gzip, so the checked copy may already be unpacked: the answer says so the
+   same way the server would, and PGlite then skips its own gunzip. */
+const sqlServed = new Map();
+function sqlServe(url, bytes){
+  if(!sqlServed.size){
+    const real = window.fetch;
+    window.fetch = function(input, init){
+      const b = sqlServed.get(typeof input === 'string' ? input : input && input.url || String(input));
+      if(!b) return real.apply(this, arguments);
+      const packed = new Uint8Array(b, 0, 2), gz = packed[0] === 0x1f && packed[1] === 0x8b;
+      return Promise.resolve(new Response(b.slice(0), {status: 200, headers: gz ? {'Content-Type': 'application/gzip'} : {'Content-Type': 'application/x-tar', 'Content-Encoding': 'gzip'}}));
+    };
+  }
+  sqlServed.set(url, bytes);
+}
+export function sqlVendorUrl(f){ return new URL(SQL_VENDOR + f, document.baseURI).href; }
+/* PGlite: its ES modules, its WebAssembly (the database and initdb), its file system image and the pageinspect extension,
+   each checked against the hash build.py recorded before it is used (00c-loader.js lrImport, lrBytes; Phase 2B), and
+   handed to PGlite so it fetches nothing itself. Downloaded once per visit; both engines (lab, Playground) share them. */
+export function sqlLib(){
+  const bytes = f=> lrBytes(SQL_VENDOR + f);
+  if(!sqlEng.lib) sqlEng.lib = Promise.all([lrImport(SQL_VENDOR + 'index.js'), lrImport(SQL_VENDOR + 'contrib/pageinspect.js'),
+    bytes('pglite.wasm').then(b=> WebAssembly.compile(b)), bytes('initdb.wasm').then(b=> WebAssembly.compile(b)), bytes('pglite.data'), bytes('pageinspect.tar.gz')])
+    .then(([m, pi, wasm, initdb, data, ext])=>{
+      /* PGlite fetches the extension's archive itself (fetch(bundlePath)); its address answers with the checked copy */
+      sqlServe(sqlVendorUrl('pageinspect.tar.gz'), ext);
+      return {PGlite:m.PGlite, wasm, initdb, data: new Blob([data]),
+        pageinspect: {...pi.pageinspect, setup: async ()=> ({bundlePath: new URL(sqlVendorUrl('pageinspect.tar.gz'))})}};
+    })
     .catch(e=>{ sqlEng.lib = null; throw new Error('The database engine could not be downloaded (' + (e && e.message || e) + '). Check your connection and try again.'); });
   return sqlEng.lib;
 }
-async function sqlCreate(dataDir){
-  const {PGlite, pageinspect} = await sqlLib();
-  const db = await PGlite.create(dataDir ? {dataDir, extensions:{pageinspect}} : {extensions:{pageinspect}});
+export async function sqlCreate(dataDir){
+  const {PGlite, pageinspect, wasm, initdb, data} = await sqlLib();
+  const opts = {extensions:{pageinspect}, pgliteWasmModule: wasm, initdbWasmModule: initdb, fsBundle: data};
+  const db = await PGlite.create(dataDir ? {dataDir, ...opts} : opts);
   await db.exec('CREATE EXTENSION IF NOT EXISTS pageinspect');
   return db;
 }
 /* the error PostgreSQL raised, as the learner should see it */
-function sqlErr(e){
+export function sqlErr(e){
   return { message: e && e.message || String(e), detail: e && e.detail || '', hint: e && e.hint || '', code: e && e.code || '',
     position: e && e.position ? +e.position : 0 };
 }
 /* split a script into statements the way psql would: semicolons outside quotes, comments and dollar-quoted bodies */
-function sqlSplit(src){
+export function sqlSplit(src){
   const out = []; let i = 0, start = 0, n = src.length;
   const push = end=>{ const t = src.slice(start, end); if(t.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, '').trim()) out.push({sql:t.trim(), at:start + t.length - t.trimStart().length}); };
   while(i < n){
@@ -64,7 +96,7 @@ function sqlSplit(src){
 }
 /* run a script one statement at a time and report each: rows, the command tag, how long it took, or the error.
    A failed statement stops the script, like psql with ON_ERROR_STOP. */
-async function sqlRunScript(db, src){
+export async function sqlRunScript(db, src){
   const out = [];
   for(const st of sqlSplit(src)){
     const t0 = performance.now();
@@ -79,10 +111,10 @@ async function sqlRunScript(db, src){
   }
   return out;
 }
-function sqlCommand(s){ const m = /^\s*(?:\(\s*)*(\w+)(?:\s+(\w+))?/i.exec(s.replace(/^(\s*(--[^\n]*\n|\/\*[\s\S]*?\*\/))*/, '')); if(!m) return ''; const a = m[1].toUpperCase(), b = (m[2] || '').toUpperCase();
+export function sqlCommand(s){ const m = /^\s*(?:\(\s*)*(\w+)(?:\s+(\w+))?/i.exec(s.replace(/^(\s*(--[^\n]*\n|\/\*[\s\S]*?\*\/))*/, '')); if(!m) return ''; const a = m[1].toUpperCase(), b = (m[2] || '').toUpperCase();
   return ['CREATE', 'DROP', 'ALTER'].includes(a) && b ? a + ' ' + b : a; }
 /* the Playground's database: kept in IndexedDB, with every dataset in its own schema */
-function sqlPlayDb(){
+export function sqlPlayDb(){
   if(!sqlEng.play) sqlEng.play = (async()=>{
     await sqlRelease('lab');
     let db;
@@ -94,19 +126,19 @@ function sqlPlayDb(){
   })().catch(e=>{ sqlEng.play = null; throw e; });
   return sqlEng.play;
 }
-async function sqlEnsureDataset(db, id, fresh){
+export async function sqlEnsureDataset(db, id, fresh){
   const d = SQL_DATASETS.find(x=> x.id===id);
   const has = (await db.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [id])).rows.length;
   if(has && !fresh) return;
   await db.exec(`DROP SCHEMA IF EXISTS ${id} CASCADE; CREATE SCHEMA ${id}; SET search_path TO ${id}, public;\n${d.sql}\nRESET search_path;`);
 }
 /* a scratch database for one lesson or problem: the shared lab engine, wiped and set up again for each use */
-function sqlLabDb(){
+export function sqlLabDb(){
   if(!sqlEng.lab) sqlEng.lab = (async()=>{ await sqlRelease('play'); const db = await sqlCreate(); sqlEng.open.lab = db; return db; })().catch(e=>{ sqlEng.lab = null; throw e; });
   return sqlEng.lab;
 }
 /* uses of the lab are queued, so one lesson's setup can never interleave with another's queries */
-function sqlLab(setup, fn){
+export function sqlLab(setup, fn){
   const job = sqlEng.labQ.then(async()=>{ sqlEng.labBusy++; try{
     const db = await sqlLabDb();
     if(db.isInTransaction && db.isInTransaction()) await db.exec('ROLLBACK');
@@ -120,13 +152,13 @@ function sqlLab(setup, fn){
   return job;
 }
 /* the setup text for a lesson: a dataset's tables (into public), its own SQL, or both */
-function sqlSetupOf(x){
+export function sqlSetupOf(x){
   const d = x.dataset ? SQL_DATASETS.find(s=> s.id===x.dataset) : null;
   return (d ? d.sql + '\n' : '') + (x.setup || '');
 }
 /* EXPLAIN (ANALYZE, BUFFERS) of one statement, as PostgreSQL's JSON plan. A statement that writes is run inside a
    transaction that is rolled back, so asking for its plan never changes the data. */
-async function sqlExplain(db, sql, analyze){
+export async function sqlExplain(db, sql, analyze){
   const writes = /^\s*(insert|update|delete|merge)\b/i.test(sql);
   const opts = analyze===false ? 'FORMAT JSON' : 'ANALYZE, BUFFERS, FORMAT JSON';
   const inTx = db.isInTransaction && db.isInTransaction();
@@ -138,14 +170,14 @@ async function sqlExplain(db, sql, analyze){
   } finally { if(writes && !inTx) await db.exec('ROLLBACK'); }
 }
 /* the numbers a learner compares: what the plan read and how long it took */
-function sqlPlanTotals(p){
+export function sqlPlanTotals(p){
   const all = []; (function walk(n){ all.push(n); (n.Plans || []).forEach(walk); })(p.Plan);
   const sum = k=> all.reduce((s, n)=> s + (n[k] || 0) * (k.startsWith('Rows Removed') ? n['Actual Loops'] || 1 : 1), 0);
   return { ms: p['Execution Time'], planMs: p['Planning Time'], hit: p.Plan['Shared Hit Blocks'] || 0, read: p.Plan['Shared Read Blocks'] || 0,
     pages: (p.Plan['Shared Hit Blocks'] || 0) + (p.Plan['Shared Read Blocks'] || 0), rows: p.Plan['Actual Rows'], removed: sum('Rows Removed by Filter'),
     cost: p.Plan['Total Cost'], nodes: all.map(n=> n['Node Type']) };
 }
-function sqlFmt(v){
+export function sqlFmt(v){
   if(v===null || v===undefined) return null;
   if(v instanceof Date){ const iso = v.toISOString(); return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : iso.replace('T', ' ').replace(/\.000Z$|Z$/, ''); }
   if(Array.isArray(v)) return '{' + v.map(x=> x===null ? 'NULL' : sqlFmt(x)).join(',') + '}';

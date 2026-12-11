@@ -15,11 +15,13 @@
 /* ---------- arcs ----------
    arcs: [{from, to, label, cls}] where from and to are data-k keys inside the same scWrap. The SVG is filled in by
    scLayout once the browser has placed the items, and again when the stage changes size. */
-function scArcs(arcs){
+import { esc } from './00-core.js';
+import { DS_EASE, dsReduce } from './20k-kit.js';
+export function scArcs(arcs){
   return arcs && arcs.length ? `<svg class="sc-arcs" aria-hidden="true" data-arcs="${esc(JSON.stringify(arcs))}"></svg>` : '';
 }
-function scWrap(html, arcs){ return `<div class="sc-wrap">${html}${scArcs(arcs)}</div>`; }
-function scLayout(root){
+export function scWrap(html, arcs){ return `<div class="sc-wrap">${html}${scArcs(arcs)}</div>`; }
+export function scLayout(root){
   if(!root) return;
   root.querySelectorAll('.sc-arcs').forEach(svg=>{
     const wrap = svg.parentElement, box = wrap.getBoundingClientRect();
@@ -42,11 +44,11 @@ function scLayout(root){
   });
 }
 /* arcs depend on where things landed: redraw when a stage changes size */
-const scRO = typeof ResizeObserver==='function' ? new ResizeObserver(es=> es.forEach(e=> scLayout(e.target))) : null;
-function scWatch(canvas){ if(scRO && canvas && !canvas.dataset.scw){ canvas.dataset.scw = '1'; scRO.observe(canvas); } scLayout(canvas); }
+export const scRO = typeof ResizeObserver==='function' ? new ResizeObserver(es=> es.forEach(e=> scLayout(e.target))) : null;
+export function scWatch(canvas){ if(scRO && canvas && !canvas.dataset.scw){ canvas.dataset.scw = '1'; scRO.observe(canvas); } scLayout(canvas); }
 
 /* ---------- a queue ---------- */
-function scQueue(items, o={}){
+export function scQueue(items, o={}){
   const key = o.key || (x=> String(x)), fmt = o.fmt || String;
   return `<div class="sc-q" role="img" aria-label="${esc((o.label || 'queue') + ': ' + (items.length ? items.map(fmt).join(', ') : 'empty'))}">
     <span class="sc-ql">${esc(o.label || 'queue')}</span>
@@ -55,7 +57,7 @@ function scQueue(items, o={}){
 
 /* ---------- a call stack ----------
    frames: outermost first, [{name, note, cls}]; drawn with the running call on top */
-function scStack(frames, o={}){
+export function scStack(frames, o={}){
   return `<div class="sc-st" role="img" aria-label="${esc('Call stack: ' + frames.map(f=> f.name).join(' then '))}">
     <span class="sc-ql">${esc(o.label || 'call stack')}</span>
     ${frames.length ? frames.slice().reverse().map((f, i)=> `<div class="sc-fr ${i===0 ? 'top' : ''} ${f.cls || ''}" data-k="fr-${esc(f.key || f.name)}"><code>${esc(f.name)}</code><span>${esc(f.note || (i===0 ? 'running' : 'waiting'))}</span></div>`).join('') : '<em>empty</em>'}
@@ -64,7 +66,7 @@ function scStack(frames, o={}){
 
 /* ---------- a binary heap: tree and array, the same items ----------
    a: the array; o.cls[i]: classes for item i (e.g. 'cur', 'cmp', 'found'); o.ptr[i]: labels under array slots */
-function scHeap(a, o={}){
+export function scHeap(a, o={}){
   const n = a.length, depth = n ? Math.floor(Math.log2(n)) + 1 : 1, dy = 64, W = Math.max(1, 2 ** (depth - 1)) * 54 + 20, H = depth*dy + 10;
   const nodes = a.map((v, i)=>{ const d = Math.floor(Math.log2(i + 1)), first = 2 ** d - 1, slots = 2 ** d;
     return {id:i, x:10 + (W - 20)*((i - first) + .5)/slots, y:28 + d*dy, t:String(v), sub:'[' + i + ']'}; });
@@ -77,7 +79,7 @@ function scHeap(a, o={}){
 }
 
 /* ---------- a number as bits ---------- */
-function scBits(n, o={}){
+export function scBits(n, o={}){
   const w = o.width || Math.max(4, (n >>> 0).toString(2).length), bits = [];
   for(let k = w - 1; k >= 0; k--) bits.push({k, b:(n >>> k) & 1});
   const hl = o.hl || {};
@@ -88,13 +90,13 @@ function scBits(n, o={}){
 }
 
 /* ---------- a named value, such as "best so far" or "window sum" ---------- */
-function scChip(key, label, value, cls){
+export function scChip(key, label, value, cls){
   return `<div class="sc-chip ${cls || ''}" data-k="${esc(key)}"><span>${esc(label)}</span><b>${esc(String(value))}</b></div>`;
 }
 
 /* ---------- flying tokens ---------- */
-function scFly(list){ return list && list.length ? `<template class="sc-fx" data-fly="${esc(JSON.stringify(list))}"></template>` : ''; }
-function scFlyAll(el, old){
+export function scFly(list){ return list && list.length ? `<template class="sc-fx" data-fly="${esc(JSON.stringify(list))}"></template>` : ''; }
+export function scFlyAll(el, old){
   if(typeof dsReduce==='function' && dsReduce()) return;
   const box = el.getBoundingClientRect();
   el.querySelectorAll('template.sc-fx').forEach(t=>{
@@ -126,7 +128,7 @@ function scFlyAll(el, old){
 window.LR_SCENES = { fly:scFly, arcs:scArcs, wrap:scWrap, layout:scLayout, queue:scQueue, chip:scChip, stack:scStack, heap:scHeap, bits:scBits };
 
 /* ---------- pictures: a row of cells, a tree (from 21-algo.js) ---------- */
-function alCells(a, o={}){
+export function alCells(a, o={}){
   const cls = Object.assign({}, o.cls || {}), ptr = o.ptr || {}, f = o.fmt || String;
   /* a run of window cells gets a start and an end, so the stage can draw one frame around the whole window */
   const inWin = i => /(^| )win( |$)/.test(cls[i] || '');
@@ -134,9 +136,9 @@ function alCells(a, o={}){
   return `<div class="al-cells${o.small ? ' sm' : ''}" style="--n:${a.length}" role="img" aria-label="${esc(o.label || 'List: ' + a.map(f).join(', '))}">` + a.map((v, i)=>
     `<div class="al-cell ${cls[i] || ''}"${o.keys ? ` data-k="${o.keys[i]}"` : ''}><span class="al-v">${esc(f(v))}</span><span class="al-i">${o.noIdx ? '' : i}</span><span class="al-p">${(ptr[i] || []).map(p=>`<i>${esc(p)}</i>`).join('')}</span></div>`).join('') + `</div>`;
 }
-const alAdd = (o, i, c)=>{ o[i] = o[i] ? o[i] + ' ' + c : c; };
-const alPtr = (o, i, p)=>{ (o[i] = o[i] || []).push(p); };
-function alTreeSvg(nodes, edges, st, o={}){
+export const alAdd = (o, i, c)=>{ o[i] = o[i] ? o[i] + ' ' + c : c; };
+export const alPtr = (o, i, p)=>{ (o[i] = o[i] || []).push(p); };
+export function alTreeSvg(nodes, edges, st, o={}){
   /* nodes: [{id, x, y, t, sub}], edges: [[a, b, cls]], st: {id: class} */
   const W = o.w, H = o.h, by = {}; nodes.forEach(n=> by[n.id] = n);
   return `<svg class="al-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || '')}" style="max-width:${o.max || W}px">` +

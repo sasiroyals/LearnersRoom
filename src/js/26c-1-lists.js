@@ -1,25 +1,28 @@
 /* 26c-1-lists.js: linked-list lessons: building a list, walking it, inserting and deleting, doubly linked and
    circular lists, fast and slow pointers, cycle detection, merging and finding where two lists meet.
    Every picture is drawn from the real pointers the mirror keeps (lxLinked in 26c-0-kit.js). */
+import { alDef, alRint, alSortedUniq, pyList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { lxLinked, lxOut, lxRingPos, lxScene } from './26c-0-kit.js';
 
-const LL_PY_NODE = `class Node:
+export const LL_PY_NODE = `class Node:
     def __init__(self, val, next=None):
         self.val = val
         self.next = next
 `;
-const LL_J_NODE = `    static class Node {
+export const LL_J_NODE = `    static class Node {
         int val; Node next;
         Node(int val, Node next) { this.val = val; this.next = next; }
     }
 `;
-const llBuildPy = (vals, name)=> `${name || 'head'} = None\nfor v in reversed(${pyList(vals)}):\n    ${name || 'head'} = Node(v, ${name || 'head'})`;
-const llOut = a => pyList(a);
+export const llBuildPy = (vals, name)=> `${name || 'head'} = None\nfor v in reversed(${pyList(vals)}):\n    ${name || 'head'} = Node(v, ${name || 'head'})`;
+export const llOut = a => pyList(a);
 /* put a #@tag on the first line of a generated block of code */
-const tagFirst = (code, tag)=>{ const L = code.split('\n'); L[0] += '   #@' + tag; return L.join('\n'); };
-const llVals = (def, max)=> ({k:'vals', label:'Values', type:'ints', def, min:1, max:max || 8, lo:0, hi:99});
-const llRandVals = (lo, hi)=> alRint(lo + Math.floor(Math.random()*(hi - lo + 1)), 1, 99);
+export const tagFirst = (code, tag)=>{ const L = code.split('\n'); L[0] += '   #@' + tag; return L.join('\n'); };
+export const llVals = (def, max)=> ({k:'vals', label:'Values', type:'ints', def, min:1, max:max || 8, lo:0, hi:99});
+export const llRandVals = (lo, hi)=> alRint(lo + Math.floor(Math.random()*(hi - lo + 1)), 1, 99);
 /* nodes for the view: ids are positions in the input, so a node keeps its identity however it is relinked */
-const llNodes = (vals, nx)=> vals.map((v, i)=> ({id:i, t:v, nx: nx ? nx[i] : (i + 1 < vals.length ? i + 1 : null)}));
+export const llNodes = (vals, nx)=> vals.map((v, i)=> ({id:i, t:v, nx: nx ? nx[i] : (i + 1 < vals.length ? i + 1 : null)}));
 
 /* ---------------- Singly linked lists: building one ---------------- */
 alDef({ id:'ll-build', group:'Linked lists', title:'Build a linked list',
@@ -766,15 +769,15 @@ print middle(build(values))                 #@call`,
 });
 
 /* ---------------- Cycle detection: a set of seen nodes, then Floyd ---------------- */
-const CYC_PY_BUILD = (vals, pos)=> `nodes = [Node(v) for v in ${pyList(vals)}]\nfor i in range(len(nodes) - 1):\n    nodes[i].next = nodes[i + 1]\nif ${pos} >= 0:\n    nodes[-1].next = nodes[${pos}]`;
-const CYC_J_BUILD = `        Node[] nodes = new Node[vals.length];
+export const CYC_PY_BUILD = (vals, pos)=> `nodes = [Node(v) for v in ${pyList(vals)}]\nfor i in range(len(nodes) - 1):\n    nodes[i].next = nodes[i + 1]\nif ${pos} >= 0:\n    nodes[-1].next = nodes[${pos}]`;
+export const CYC_J_BUILD = `        Node[] nodes = new Node[vals.length];
         for (int i = 0; i < vals.length; i++) nodes[i] = new Node(vals[i], null);
         for (int i = 0; i + 1 < vals.length; i++) nodes[i].next = nodes[i + 1];
         if (pos >= 0) nodes[vals.length - 1].next = nodes[pos];`;
-const cycInputs = [llVals('3, 8, 5, 9, 1, 6, 2', 9), {k:'pos', label:'Last node points back to position (−1 for none)', type:'int', def:'2', lo:-1, hi:8}];
-const cycCheck = I=> I.pos >= I.vals.length ? `Position: use −1 (no loop) or 0 to ${I.vals.length - 1}.` : '';
-const cycRand = ()=>{ const v = llRandVals(5, 9); return {vals:v.join(', '), pos:String(Math.random() < .25 ? -1 : Math.floor(Math.random()*v.length))}; };
-const cycNs = I=> llNodes(I.vals).map((z, i)=> i===I.vals.length - 1 && I.pos >= 0 ? Object.assign(z, {nx:I.pos}) : z);
+export const cycInputs = [llVals('3, 8, 5, 9, 1, 6, 2', 9), {k:'pos', label:'Last node points back to position (−1 for none)', type:'int', def:'2', lo:-1, hi:8}];
+export const cycCheck = I=> I.pos >= I.vals.length ? `Position: use −1 (no loop) or 0 to ${I.vals.length - 1}.` : '';
+export const cycRand = ()=>{ const v = llRandVals(5, 9); return {vals:v.join(', '), pos:String(Math.random() < .25 ? -1 : Math.floor(Math.random()*v.length))}; };
+export const cycNs = I=> llNodes(I.vals).map((z, i)=> i===I.vals.length - 1 && I.pos >= 0 ? Object.assign(z, {nx:I.pos}) : z);
 
 alDef({ id:'cycle-set', group:'Linked lists', title:'Find a loop by remembering every node',
   blurb:'Walk the list and keep every node you pass in a set. Meeting a node already in the set means the list loops back.',

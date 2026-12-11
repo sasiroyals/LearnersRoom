@@ -9,30 +9,40 @@
    Progress is shared with the NoSQL topic of the Interview section (32-interview.js lists these same questions):
    lr.iq.rate {id: {r, at}} and lr.iq.ans {id: {t, ticks, shown}}, both synced with the account.
    ===================================================================== */
+import { esc, store } from './00-core.js';
+import { mode, setMode } from './00d-modes.js';
+import { sqInline } from './00e-ui.js';
+import { routeSync } from './16-router.js';
+import { IQ_ANS, IQ_RATE, IQ_RATES, iqJ, iqSet } from './20k-kit.js';
+import { NQ_LES, nq, nqGo, nqOpen, nqStop, renderNosql } from './42-nosql-page.js';
+import { NP_FRESH, np, npExec } from './42a-nosql-play.js';
+import { nqOpenProblem, nqpById } from './42b-nosql-practice.js';
+import { NOSQL_INTERVIEW } from './gen/interview.NOSQL_INTERVIEW.js';
+import { NOSQL_DATA as NQ } from './gen/nosql.NOSQL_DATA.js';
 NQ.interview = NOSQL_INTERVIEW;
 NOSQL_INTERVIEW.forEach(q=>{ q.lessons = (q.see || []).filter(s=> s.startsWith('nosql/')).map(s=> s.slice(6)); });
-const nqi = { lvl:'all', area:'all', open:{} };
-const NQI_LV = ['Junior', 'Mid-level', 'Senior'];
-const NQI_ENG = {mongo:'MongoDB', redis:'Redis', ddb:'DynamoDB'};
-function nqiState(){
+export const nqi = { lvl:'all', area:'all', open:{} };
+export const NQI_LV = ['Junior', 'Mid-level', 'Senior'];
+export const NQI_ENG = {mongo:'MongoDB', redis:'Redis', ddb:'DynamoDB'};
+export function nqiState(){
   const R = iqJ(IQ_RATE), A = iqJ(IQ_ANS), out = {};
   NOSQL_INTERVIEW.forEach(q=>{ if(R[q.id] || A[q.id]) out[q.id] = Object.assign({}, A[q.id], R[q.id] ? {r:R[q.id].r} : {}); });
   return out;
 }
-function nqiSave(id, patch){
+export function nqiSave(id, patch){
   if(patch.r) iqSet(IQ_RATE, id, ()=> ({r:patch.r, at:Date.now()}));
   const rest = Object.assign({}, patch); delete rest.r;
   if(Object.keys(rest).length) iqSet(IQ_ANS, id, cur=> Object.assign({}, cur, rest));
 }
 /* open a question's example commands in the Playground, on that engine's console */
-function nqTryCode(engine, code){ np.eng = engine; np.out = []; np.hl = null; store.set('lr.nosql.play.' + engine, code.trim() + '\n'); nqGo('play'); }
-function nqiSee(ref){
+export function nqTryCode(engine, code){ np.eng = engine; np.out = []; np.hl = null; store.set('lr.nosql.play.' + engine, code.trim() + '\n'); nqGo('play'); }
+export function nqiSee(ref){
   const [kind, id] = ref.split('/');
   if(kind==='nosql' && NQ_LES[id]) return {t:NQ_LES[id].title, k:'Lesson', go:`data-nqilearn="${id}"`};
   if(kind==='nqp'){ const p = nqpById(id); if(p) return {t:p.title, k:'Problem', go:`data-nqiprob="${id}"`}; }
   return null;
 }
-function nqiCard(q, s){
+export function nqiCard(q, s){
   const open = !!nqi.open[q.id], ticks = s.ticks || [];
   const see = (q.see || []).map(nqiSee).filter(Boolean);
   return `<article class="sqi-q${open ? ' open' : ''}" id="nqi-${q.id}">
@@ -50,7 +60,7 @@ function nqiCard(q, s){
     </div>` : ''}
   </article>`;
 }
-function nqInterviewRender(host){
+export function nqInterviewRender(host){
   const Q = NOSQL_INTERVIEW, st = nqiState();
   if(nq.iq && Q.some(q=> q.id===nq.iq)){ nqi.open[nq.iq] = true; if(nqi.lvl!=='all' || nqi.area!=='all'){ const q = Q.find(x=> x.id===nq.iq); if((nqi.lvl!=='all' && q.level!==nqi.lvl) || (nqi.area!=='all' && q.area!==nqi.area)){ nqi.lvl = 'all'; nqi.area = 'all'; } } }
   const areas = [...new Set(Q.map(q=> q.area))];
@@ -75,7 +85,7 @@ function nqInterviewRender(host){
   host.querySelectorAll('[data-nqitry]').forEach(b=> b.onclick = ()=>{ const q = Q.find(x=> x.id===b.dataset.nqitry); if(q) nqTryCode(q.engine, q.code); });
   if(nq.iq){ const el = document.getElementById('nqi-' + nq.iq); if(el) requestAnimationFrame(()=> el.scrollIntoView({block:'start'})); }
 }
-function nqOpenQuestion(id){ if(!NOSQL_INTERVIEW.some(q=> q.id===id)) return; nqStop(); nq.tab = 'interview'; nq.id = null; nq.iq = id; nqi.open[id] = true;
+export function nqOpenQuestion(id){ if(!NOSQL_INTERVIEW.some(q=> q.id===id)) return; nqStop(); nq.tab = 'interview'; nq.id = null; nq.iq = id; nqi.open[id] = true;
   if(mode!=='nosql') setMode('nosql'); else { renderNosql(); routeSync(); } }
 /* test hook: run a question's example commands on the Playground's starting data; returns the replies */
 window.LR_NOSQL_INTERVIEW = { questions:NOSQL_INTERVIEW,

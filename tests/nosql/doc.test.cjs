@@ -3,7 +3,7 @@
    Run: node tests/nosql/doc.test.cjs */
 const assert = require('assert');
 const mingo = require('mingo');
-const E = require('../../src/js/40-nosql-0-doc.js');
+const E = require('../lib/esm.cjs').load(['40-nosql-0-doc.js']);
 
 let seed = 7; const rnd = ()=>{ seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return ((seed >>> 0) % 1e6) / 1e6; };
 const pick = a => a[Math.floor(rnd()*a.length)];

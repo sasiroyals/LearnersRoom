@@ -3,7 +3,7 @@
 
    Everything a lesson shows is computed here from its inputs: no number on an ML stage is typed in by hand. Random
    data always comes from a seeded generator, so the same inputs replay the same way. */
-const ML = (()=>{
+export const ML = (()=>{
   /* ---------- seeded randomness ---------- */
   /* mulberry32: a small, well-mixed 32-bit generator. Same seed, same numbers, on every browser */
   function rng(seed){ let a = seed >>> 0; return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -172,4 +172,3 @@ const ML = (()=>{
     shuffle, split, blobs, rings, moons, corr, solve, linearFit, linearPredict, powers, polyFit, polyAt, linearGD, lineSGD, standardize,
     sigmoid, logisticGD, sqDist, knn, kmeans, accuracy};
 })();
-if(typeof module!=='undefined' && module.exports) module.exports = ML;

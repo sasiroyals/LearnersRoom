@@ -4,11 +4,19 @@
    vectors. Nothing here calls or runs an AI model. */
 
 /* ---------- chunking: a sample document, split the way a chunker would (about 4 characters per token) ---------- */
-const AI_DOC = "Travel policy for employees. Book trains and flights through the travel desk at least two weeks ahead, unless a manager approves a late booking in writing. Economy class is the standard for every flight under six hours; longer flights may be booked in premium economy. Taxis are allowed when public transport is not running or when you carry equipment for work. Keep every receipt and upload it within thirty days of the trip. For hotels, choose a property within walking distance of the office you are visiting where possible. Hotel stays in London are reimbursed up to £180 a night, including breakfast and local taxes. In other cities the limit is £130 a night. Meals on travel days are covered up to £40 a day, and alcohol is never reimbursed. If your plans change, cancel unused bookings as early as you can, because late cancellation fees are charged to your team's budget.";
-const AI_DOC_ANS = "Hotel stays in London are reimbursed up to £180 a night, including breakfast and local taxes.";
-const aiTok = s=> Math.ceil(s.length/4);
+import { esc } from './00-core.js';
+import { LABS, labSeg } from './15-labs.js';
+import { labBars, labBig, labBytes, labSheet, labTiles } from './15a-labs-web.js';
+import { labNote, labPct } from './15f-labs-found.js';
+import { aiSetup, aiUsd } from './15m-labs-ai.js';
+import { nqBm25, nqRrf } from './20k-kit.js';
+import { aiFmt, aiServe } from './70-aisd-0-model.js';
+import { aiEmbed, aiRerank, aiVector } from './70-aisd-1-retrieval.js';
+export const AI_DOC = "Travel policy for employees. Book trains and flights through the travel desk at least two weeks ahead, unless a manager approves a late booking in writing. Economy class is the standard for every flight under six hours; longer flights may be booked in premium economy. Taxis are allowed when public transport is not running or when you carry equipment for work. Keep every receipt and upload it within thirty days of the trip. For hotels, choose a property within walking distance of the office you are visiting where possible. Hotel stays in London are reimbursed up to £180 a night, including breakfast and local taxes. In other cities the limit is £130 a night. Meals on travel days are covered up to £40 a day, and alcohol is never reimbursed. If your plans change, cancel unused bookings as early as you can, because late cancellation fees are charged to your team's budget.";
+export const AI_DOC_ANS = "Hotel stays in London are reimbursed up to £180 a night, including breakfast and local taxes.";
+export const aiTok = s=> Math.ceil(s.length/4);
 /* fill each chunk with whole words up to `size` tokens; the next chunk starts `ov` tokens back */
-function aiChunk(text, size, ov){
+export function aiChunk(text, size, ov){
   const w = text.split(' '), out = []; let i = 0;
   while(i < w.length){
     let j = i + 1; while(j < w.length && aiTok(w.slice(i, j + 1).join(' ')) <= size) j++;
@@ -20,8 +28,8 @@ function aiChunk(text, size, ov){
 
 /* ---------- hybrid search: 14 products, 4 labelled queries. Vectors are hand-made, one number per named theme:
    [hot drinks, tea, travel, charging, outdoor and rain, clothing, kitchen] ---------- */
-const AI_THEMES = ['hot drinks', 'tea', 'travel', 'charging', 'outdoor', 'clothing', 'kitchen'];
-const AI_PRODUCTS = [
+export const AI_THEMES = ['hot drinks', 'tea', 'travel', 'charging', 'outdoor', 'clothing', 'kitchen'];
+export const AI_PRODUCTS = [
   ['Steel travel mug, vacuum insulated: keeps drinks hot for 6 hours on the commute', [.9,.1,.9,0,.1,0,.2]],
   ['Thermos flask, 1 litre, double wall for hot or cold drinks', [.9,.2,.6,0,.3,0,.2]],
   ['Burr coffee grinder with 15 grind settings', [.5,0,0,.2,0,0,.9]],
@@ -37,14 +45,14 @@ const AI_PRODUCTS = [
   ['Lightweight rain shell jacket, waterproof and breathable, for hiking', [0,0,.3,0,.9,.8,0]],
   ['Leather hiking boots, waterproof membrane', [0,0,.3,0,.8,.5,0]],
 ];
-const AI_QUERIES = [
+export const AI_QUERIES = [
   {q:'keep my coffee hot on the commute', v:[.9,0,.8,0,0,0,.1], rel:[0,1]},
   {q:'TX-4471 charger', v:[0,0,.2,1,0,0,0], rel:[7]},
   {q:'waterproof jacket for hiking', v:[0,0,.3,0,.9,.8,0], rel:[12]},
   {q:'tea lover gift', v:[.5,.9,0,0,0,0,.4], rel:[4,5]},
 ];
-const aiCos = (a, b)=>{ let d = 0, x = 0, y = 0; a.forEach((v, i)=>{ d += v*b[i]; x += v*v; y += b[i]*b[i]; }); return d/Math.sqrt(x*y); };
-function aiHybrid(qi){
+export const aiCos = (a, b)=>{ let d = 0, x = 0, y = 0; a.forEach((v, i)=>{ d += v*b[i]; x += v*v; y += b[i]*b[i]; }); return d/Math.sqrt(x*y); };
+export function aiHybrid(qi){
   const Q = AI_QUERIES[qi], docs = AI_PRODUCTS.map(p=> p[0]);
   const kw = nqBm25(docs, Q.q).filter(r=> r.s > 0).sort((a, b)=> b.s - a.s || a.i - b.i).map(r=> ({i:r.i, s:r.s}));
   const vec = AI_PRODUCTS.map((p, i)=> ({i, s:aiCos(p[1], Q.v)})).sort((a, b)=> b.s - a.s || a.i - b.i);
@@ -53,11 +61,11 @@ function aiHybrid(qi){
   const r3 = L=> Q.rel.filter(x=> L.slice(0, 3).some(r=> r.i===x)).length / Q.rel.length;
   return {Q, kw, vec, fused, recall:{keyword:r3(kw), vector:r3(vec), hybrid:r3(fused)}};
 }
-const aiHybridAll = m=> AI_QUERIES.reduce((s, _, i)=> s + aiHybrid(i).recall[m], 0) / AI_QUERIES.length;
+export const aiHybridAll = m=> AI_QUERIES.reduce((s, _, i)=> s + aiHybrid(i).recall[m], 0) / AI_QUERIES.length;
 
 /* ---------- freshness: how stale answers get ---------- */
-const AI_DOC_TOKENS = 3000, AI_CHUNK_STEP = 350, AI_FRESH_FIXED = 2;   /* 400-token chunks, 50 overlap; capture + queue + upsert ≈ 2 s (assumed) */
-function aiFresh(S){
+export const AI_DOC_TOKENS = 3000, AI_CHUNK_STEP = 350, AI_FRESH_FIXED = 2;   /* 400-token chunks, 50 overlap; capture + queue + upsert ≈ 2 s (assumed) */
+export function aiFresh(S){
   const E = aiEmbed({model:S.model}), cap = S.gpus*E.chunkS, perDoc = Math.ceil(AI_DOC_TOKENS/AI_CHUNK_STEP);
   const rate = S.changes*perDoc/86400, rho = rate/cap, svc = perDoc/cap;
   /* streamed: a document waits behind others in the queue (M/M/1 estimate) and is embedded; nightly: wrong until the next run */

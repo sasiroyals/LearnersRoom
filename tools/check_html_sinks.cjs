@@ -56,7 +56,7 @@ function scan() {
   let writes = 0;
   for (const f of fs.readdirSync(DIR).filter(x => x.endsWith('.js')).sort()) {
     const src = fs.readFileSync(path.join(DIR, f), 'utf8');
-    const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script' });
+    const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module' });
     const hits = [];
     (function walk(n) {
       if (!n || typeof n.type !== 'string') return;

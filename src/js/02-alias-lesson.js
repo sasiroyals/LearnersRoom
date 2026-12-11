@@ -1,16 +1,23 @@
 /* 02-alias-lesson.js: The hand-built lesson: scene drawing, animation, explanation panel, code views and view tabs. */
 /* ---------------- state ---------------- */
-let step = 0;
-const answers = {};
-let logOpen = false;
-let viewIdx = 0;
+import { $, RM, esc } from './00-core.js';
+import { lang, paused, running, stopAnims } from './00d-modes.js';
+import { hl } from './00e-ui.js';
+import { CH, GUIDE, L, LX, NX, STEPS, sceneFor } from './01-alias-content.js';
+import { back, next, replay, togglePause } from './03-outline-nav.js';
+import { tryOpen } from './10c-tryit.js';
+export let step = 0;
+export function setStep(i){ step = i; }
+export const answers = {};
+export let logOpen = false;
+export let viewIdx = 0;
 
 /* ---------------- scene rendering ---------------- */
-function tileSVG(listId, i, v, x, y, cw){
+export function tileSVG(listId, i, v, x, y, cw){
   const w = cw-10, h = CH;
   return `<g class="tile at" id="tile-${listId}-${i}"><rect class="tdepth" x="${x+3}" y="${y+4}" width="${w}" height="${h}" rx="8"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><text x="${x+w/2}" y="${y+h/2}">${v}</text></g>`;
 }
-function listSVG(l, s){
+export function listSVG(l, s){
   const n = l.values.length, W = n*l.cw + 14;
   let g = `<g class="list" id="list-${l.id}"><g class="frame at"><rect class="slab-depth" x="${l.x-7+6}" y="${l.y-7+7}" width="${W}" height="${CH+14}" rx="11"/><rect class="slab" x="${l.x-7}" y="${l.y-7}" width="${W}" height="${CH+14}" rx="11"/><text class="list-label" x="${l.x-4}" y="${l.y-16}">${esc(l.label)}</text>`;
   for(let i=0;i<n;i++) g += `<text class="idx" x="${l.x+i*l.cw+(l.cw-10)/2}" y="${l.y+CH+28}">[${i}]</text>`;
@@ -19,12 +26,12 @@ function listSVG(l, s){
   l.values.forEach((v,i)=>{ g += tileSVG(l.id,i,v,l.x+i*l.cw,l.y,l.cw); });
   return g + `</g>`;
 }
-function connPath(nm, l){
+export function connPath(nm, l){
   const sx = nm.x+34, sy = nm.y, ex = l.x-12, ey = l.y+CH/2;
   const k = Math.max(50,(ex-sx)*.5);
   return `M${sx},${sy} C${sx+k},${sy} ${ex-k},${ey} ${ex},${ey}`;
 }
-function renderScene(){
+export function renderScene(){
   const s = sceneFor(STEPS[step].key, lang), svg = $('#scene');
   const lists = {}; s.lists.forEach(l=>lists[l.id]=l);
   let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>`;
@@ -59,13 +66,13 @@ function renderScene(){
   renderOverlay(s);
   return s;
 }
-function describe(s){
+export function describe(s){
   if(s.hint) return s.hint;
   const parts = s.lists.map(l=>`${l.label} holds [${l.values.join(', ')}]`);
   const refs = s.names.map(n=>`${n.id} points to ${(s.lists.find(l=>l.id===n.target)||{}).label}`);
   return parts.concat(refs).join('. ') + '.';
 }
-function renderOverlay(s){
+export function renderOverlay(s){
   const st = STEPS[step], o = $('#overlay');
   let h = '';
   if(st.line >= 0){
@@ -81,14 +88,14 @@ function renderOverlay(s){
 }
 
 /* ---------------- animation ---------------- */
-function anim(el, frames, opt){
+export function anim(el, frames, opt){
   if(!el || !el.animate) return null;
   const o = Object.assign({fill:'backwards', easing:'cubic-bezier(.3,.7,.2,1)'}, opt);
   if(RM){ o.duration = 1; o.delay = 0; }
   const a = el.animate(frames, o); running.push(a); if(paused) a.pause(); return a;
 }
-function bbox(el){ try{ return el.getBBox(); }catch(e){ return {x:0,y:0,width:0,height:0}; } }
-function playScene(s){
+export function bbox(el){ try{ return el.getBBox(); }catch(e){ return {x:0,y:0,width:0,height:0}; } }
+export function playScene(s){
   stopAnims();
   const svg = $('#scene');
   s.anims.forEach(a=>{
@@ -131,15 +138,15 @@ function playScene(s){
 }
 
 /* ---------------- explanation panel ---------------- */
-const ICON = {
+export const ICON = {
   back:'<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
   replay:'<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
   pause:'<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>',
   play:'<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>'
 };
-function pick(v){ return (v && typeof v==='object' && 'py' in v) ? v[lang] : v; }
-function canAdvance(){ const st = STEPS[step]; return !st.predict || answers[step] !== undefined; }
-function renderExplain(){
+export function pick(v){ return (v && typeof v==='object' && 'py' in v) ? v[lang] : v; }
+export function canAdvance(){ const st = STEPS[step]; return !st.predict || answers[step] !== undefined; }
+export function renderExplain(){
   const st = STEPS[step], ex = $('#explain');
   const phaseLabel = st.phase===1 ? 'Run 1 · b = a' : st.phase===2 ? 'Run 2 · ' + (lang==='py'?'b = a.copy()':'new ArrayList<>(a)') : 'Recap';
   let h = `<div class="meta"><span>Step ${step+1} of ${STEPS.length}</span><span class="phase">${esc(phaseLabel)}</span></div>`;
@@ -180,8 +187,8 @@ function renderExplain(){
   ex.querySelectorAll('.opt').forEach(b=> b.onclick = ()=>{ answers[step] = +b.dataset.opt; renderExplain(); const n=$('#b-next'); if(n && !n.disabled) n.focus(); });
 }
 
-function displayLine(core){ return L[lang].wrapBefore.length + core + 1; }
-function renderCode(){
+export function displayLine(core){ return L[lang].wrapBefore.length + core + 1; }
+export function renderCode(){
   const st = STEPS[step], C = L[lang];
   const mode = st.mode==='both' ? 'copy' : st.mode;
   const core = C.code[mode];
@@ -203,16 +210,16 @@ function renderCode(){
   $('#v-flow').innerHTML = flowSVG(mode, st.flow);
   $('#v-dec').innerHTML = decSVG();
 }
-function fbox(id, x, y, w, h, text, active, cls=''){
+export function fbox(id, x, y, w, h, text, active, cls=''){
   const lines = text.split('\n');
   return `<g class="fnode ${cls}${active?' active':''}"><rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="${cls.includes('term-n')?h/2:7}"/>` +
     lines.map((t,i)=>`<text x="${x}" y="${y+(i-(lines.length-1)/2)*14}">${esc(t)}</text>`).join('') + `</g>`;
 }
-function fdiamond(x,y,w,h,text,active){
+export function fdiamond(x,y,w,h,text,active){
   return `<g class="fnode${active?' active':''}"><path d="M${x},${y-h/2} L${x+w/2},${y} L${x},${y+h/2} L${x-w/2},${y} Z"/><text x="${x}" y="${y}">${esc(text)}</text></g>`;
 }
-function arrow(x1,y1,x2,y2,taken){ return `<path class="fedge${taken?' taken':''}" d="M${x1},${y1} L${x2},${y2}" marker-end="url(#fa)"/>`; }
-function flowSVG(mode, act){
+export function arrow(x1,y1,x2,y2,taken){ return `<path class="fedge${taken?' taken':''}" d="M${x1},${y1} L${x2},${y2}" marker-end="url(#fa)"/>`; }
+export function flowSVG(mode, act){
   const A = id => act.includes(id);
   const C = L[lang];
   const isJ = lang==='java';
@@ -246,7 +253,7 @@ function flowSVG(mode, act){
   const note = mode==='alias' ? 'This program runs straight down with no branches. The copy in run 2 adds a loop that moves one value per pass.' : 'The copy repeats once per value: 1 goes to index 0, then 2 goes to index 1. When no values remain, the loop exits.';
   return h + `<p class="vnote">${note}</p>`;
 }
-function decSVG(){
+export function decSVG(){
   const st = STEPS[step];
   const aliasOn = st.mode==='alias' || st.mode==='both', copyOn = st.mode==='copy' || st.mode==='both';
   const depth = st.mode==='both' ? 3 : (st.dec || 0);
@@ -279,7 +286,7 @@ function decSVG(){
 }
 
 /* view tabs + swipe */
-function setView(i, scroll=true){
+export function setView(i, scroll=true){
   viewIdx = i;
   document.querySelectorAll('.vtab').forEach((b,j)=>{ b.setAttribute('aria-selected', j===i); b.tabIndex = j===i?0:-1; });
   if(scroll){ const v = $('#views'); v.scrollTo({left: i*v.clientWidth, behavior: RM?'auto':'smooth'}); }
@@ -288,4 +295,4 @@ document.querySelectorAll('.vtab').forEach(b=> b.onclick = ()=> setView(+b.datas
 $('#vtabs').addEventListener('keydown', e=>{
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ e.preventDefault(); e.stopPropagation(); const i=(viewIdx+(e.key==='ArrowRight'?1:3))%4; setView(i); document.querySelectorAll('.vtab')[i].focus(); }
 });
-let st_; $('#views').addEventListener('scroll', ()=>{ clearTimeout(st_); st_ = setTimeout(()=>{ const v=$('#views'); const i=Math.round(v.scrollLeft/Math.max(1,v.clientWidth)); if(i!==viewIdx) setView(i,false); },60); });
+export let st_; $('#views').addEventListener('scroll', ()=>{ clearTimeout(st_); st_ = setTimeout(()=>{ const v=$('#views'); const i=Math.round(v.scrollLeft/Math.max(1,v.clientWidth)); if(i!==viewIdx) setView(i,false); },60); });

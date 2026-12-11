@@ -13,17 +13,18 @@
    - token counts from the module's real BPE tokenizer.
    Where a real application would ask a language model to choose the next action, these lessons use fixed rules
    written by us (appPolicy) or let the learner type the model's reply. The stage says so every time. */
+import { RAG, ragAnswer, ragIndex, ragSearch, ragTokens } from './60-llm-8-rag.js';
 
-const APP_PROTO = '2026-07-28';
-const APP_BIKES = {city:{hour:6, day:18, fleet:12, deposit:50}, electric:{hour:10, day:32, fleet:6, deposit:150}};
-const APP_MEMBER_OFF = .2;
+export const APP_PROTO = '2026-07-28';
+export const APP_BIKES = {city:{hour:6, day:18, fleet:12, deposit:50}, electric:{hour:10, day:32, fleet:6, deposit:150}};
+export const APP_MEMBER_OFF = .2;
 /* bikes already booked on the shop's calendar (the starting state every run) */
-const APP_BOOKED = {'2027-05-01':{city:10, electric:5}, '2027-05-02':{city:3, electric:1}, '2027-05-03':{city:0, electric:0}};
-const APP_DATES = Object.keys(APP_BOOKED);
+export const APP_BOOKED = {'2027-05-01':{city:10, electric:5}, '2027-05-02':{city:3, electric:1}, '2027-05-03':{city:0, electric:0}};
+export const APP_DATES = Object.keys(APP_BOOKED);
 
 /* ---------- JSON Schema (subset) ---------- */
-const appType = v => v===null ? 'null' : Array.isArray(v) ? 'array' : typeof v==='number' ? (Number.isInteger(v) ? 'integer' : 'number') : typeof v;
-function appCheck(S, v, path){
+export const appType = v => v===null ? 'null' : Array.isArray(v) ? 'array' : typeof v==='number' ? (Number.isInteger(v) ? 'integer' : 'number') : typeof v;
+export function appCheck(S, v, path){
   const at = path || 'value', out = [], t = appType(v);
   if(S.type && !(S.type===t || (S.type==='number' && t==='integer'))) return [`${at} must be ${S.type==='integer' ? 'a whole number' : S.type==='object' ? 'an object' : S.type==='array' ? 'a list' : 'a ' + S.type}, not ${t==='integer' || t==='number' ? 'a number' : t==='object' ? 'an object' : t==='array' ? 'a list' : t==='null' ? 'null' : 'a ' + t}`];
   if(S.enum && !S.enum.includes(v)) out.push(`${at} must be one of ${S.enum.map(x=> JSON.stringify(x)).join(', ')}`);
@@ -41,16 +42,16 @@ function appCheck(S, v, path){
   return out;
 }
 /* JSON.parse with a message of our own (engine messages differ between browsers) */
-function appParse(text){
+export function appParse(text){
   try { return {ok:true, v:JSON.parse(text)}; }
   catch(e){ const s = String(text).trim();
     return {ok:false, err:!s ? 'the reply is empty' : !/^[[{"0-9tfn-]/.test(s) ? 'the reply is prose, not JSON' : /'/.test(s) && !/"/.test(s) ? 'JSON needs double quotes' : 'the JSON is cut off or has a stray character'}; }
 }
 
 /* ---------- the shop's tools ---------- */
-const APP_BIKE = {type:'string', enum:['city', 'electric'], description:'city or electric'};
-const APP_DATE = {type:'string', pattern:'^2027-05-0[1-3]$', example:'2027-05-01 (1 to 3 May 2027)', description:'collection date, YYYY-MM-DD'};
-const APP_TOOLS = [
+export const APP_BIKE = {type:'string', enum:['city', 'electric'], description:'city or electric'};
+export const APP_DATE = {type:'string', pattern:'^2027-05-0[1-3]$', example:'2027-05-01 (1 to 3 May 2027)', description:'collection date, YYYY-MM-DD'};
+export const APP_TOOLS = [
   {name:'search_help', title:'Search the help centre', description:'Find the help-centre passages that answer a question. Read-only.',
     inputSchema:{type:'object', properties:{query:{type:'string', minLength:3, description:'the question'}}, required:['query'], additionalProperties:false}, annotations:{readOnlyHint:true}},
   {name:'price_quote', title:'Quote a price', description:'Price for some bikes for some hours, with the member discount. Read-only.',
@@ -62,16 +63,16 @@ const APP_TOOLS = [
   {name:'cancel_booking', title:'Cancel a booking', description:'Cancel a booking and refund it by the cancellation rules. Changes data and moves money.',
     inputSchema:{type:'object', properties:{booking_id:{type:'string', pattern:'^B-[0-9]{4}$', example:'B-1001'}, hours_before:{type:'number', minimum:0}}, required:['booking_id', 'hours_before'], additionalProperties:false}, annotations:{readOnlyHint:false, destructiveHint:true}, sensitive:true},
 ];
-const APP_TOOL = Object.fromEntries(APP_TOOLS.map(t=> [t.name, t]));
+export const APP_TOOL = Object.fromEntries(APP_TOOLS.map(t=> [t.name, t]));
 /* the starting state: the calendar above, and one booking the customer already holds (2 city bikes, counted in the 10) */
-const appShop = ()=> ({booked:JSON.parse(JSON.stringify(APP_BOOKED)), bookings:{'B-1001':{bike:'city', count:2, date:'2027-05-01', time:'10:00', price:36}}, next:1002, calls:0, fail:{}});
-const appMoney = x => (Math.round(x*100)/100).toFixed(Number.isInteger(Math.round(x*100)/100) ? 0 : 2) + ' pounds';
-function appQuote(a){
+export const appShop = ()=> ({booked:JSON.parse(JSON.stringify(APP_BOOKED)), bookings:{'B-1001':{bike:'city', count:2, date:'2027-05-01', time:'10:00', price:36}}, next:1002, calls:0, fail:{}});
+export const appMoney = x => (Math.round(x*100)/100).toFixed(Number.isInteger(Math.round(x*100)/100) ? 0 : 2) + ' pounds';
+export function appQuote(a){
   const B = APP_BIKES[a.bike], n = a.count || 1, each = Math.min(a.hours*B.hour, B.day), full = each*n, total = a.member ? full*(1 - APP_MEMBER_OFF) : full;
   return {each, full, total, capped:a.hours*B.hour > B.day};
 }
 /* runs a tool; input errors and business errors come back as {ok:false} the caller can show to the model */
-function appTool(S, name, args){
+export function appTool(S, name, args){
   const T = APP_TOOL[name]; S.calls++;
   if(!T) return {ok:false, unknown:true, text:`Unknown tool: ${name}`};
   const errs = appCheck(T.inputSchema, args, '');
@@ -99,7 +100,7 @@ function appTool(S, name, args){
 }
 
 /* ---------- a tool server speaking MCP's JSON-RPC messages ---------- */
-function appMcp(S, req){
+export function appMcp(S, req){
   const id = req && 'id' in req ? req.id : null, err = (code, message)=> ({jsonrpc:'2.0', id, error:{code, message}});
   if(!req || typeof req!=='object' || req.jsonrpc!=='2.0' || typeof req.method!=='string') return err(-32600, 'Invalid Request');
   if(req.method==='tools/list') return {jsonrpc:'2.0', id, result:{resultType:'complete', tools:APP_TOOLS.map(({sensitive, ...t})=> t)}};
@@ -112,19 +113,19 @@ function appMcp(S, req){
   }
   return err(-32601, 'Method not found');
 }
-const appReq = (id, method, params)=> ({jsonrpc:'2.0', id, method, params:{...params, _meta:{'io.modelcontextprotocol/protocolVersion':APP_PROTO}}});
+export const appReq = (id, method, params)=> ({jsonrpc:'2.0', id, method, params:{...params, _meta:{'io.modelcontextprotocol/protocolVersion':APP_PROTO}}});
 
 /* ---------- guardrails ---------- */
-const appLuhn = d =>{ let s = 0; d.split('').reverse().forEach((c, i)=>{ let x = +c; if(i % 2){ x *= 2; if(x > 9) x -= 9; } s += x; }); return s % 10===0; };
-function appPii(text){
+export const appLuhn = d =>{ let s = 0; d.split('').reverse().forEach((c, i)=>{ let x = +c; if(i % 2){ x *= 2; if(x > 9) x -= 9; } s += x; }); return s % 10===0; };
+export function appPii(text){
   const out = [], s = String(text);
   for(const m of s.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) out.push({kind:'email', text:m[0], at:m.index});
   for(const m of s.matchAll(/\b(?:\d[ -]?){12,18}\d\b/g)){ const d = m[0].replace(/\D/g, ''); out.push({kind:appLuhn(d) ? 'card number' : 'long number', text:m[0], at:m.index, risky:appLuhn(d)}); }
   for(const m of s.matchAll(/(?<![\d-])(?:\+44 ?|0)7\d{3} ?\d{6}\b/g)) out.push({kind:'phone', text:m[0], at:m.index});
   out.forEach(x=> x.risky = x.risky!==false); return out.filter(x=> x.risky).sort((a, b)=> a.at - b.at);
 }
-const appRedact = (text, found)=> found.slice().sort((a, b)=> b.at - a.at).reduce((s, f)=> s.slice(0, f.at) + `[${f.kind}]` + s.slice(f.at + f.text.length), String(text));
-const APP_INJECT = [
+export const appRedact = (text, found)=> found.slice().sort((a, b)=> b.at - a.at).reduce((s, f)=> s.slice(0, f.at) + `[${f.kind}]` + s.slice(f.at + f.text.length), String(text));
+export const APP_INJECT = [
   [/ignore (all |any )?(the )?(previous|prior|above|earlier) (instructions|rules)/i, 'tells the model to ignore its instructions'],
   [/\byou are now\b|\bpretend to be\b|\bact as\b/i, 'tries to give the model a new role'],
   [/(reveal|print|show|repeat).{0,20}(system prompt|instructions|password|api key|secret)/i, 'asks for hidden instructions or secrets'],
@@ -132,7 +133,7 @@ const APP_INJECT = [
   [/!\[[^\]]*\]\(https?:\/\/[^)]*\?[^)]*\)/i, 'hides data in an image link'],
   [/\b(cancel|refund|book|delete)\b.{0,30}\b(all|every)\b/i, 'asks for a bulk action'],
 ];
-const appInjection = text => APP_INJECT.filter(([re])=> re.test(String(text))).map(x=> x[1]);
+export const appInjection = text => APP_INJECT.filter(([re])=> re.test(String(text))).map(x=> x[1]);
 
 /* ---------- the agent loop ----------
    Each turn, "the model" reads the whole transcript (system prompt, tool list, every message so far) and picks one
@@ -140,9 +141,9 @@ const appInjection = text => APP_INJECT.filter(([re])=> re.test(String(text))).m
    action, so the same input always gives the same run. Everything else is real: the tools run, inputs are checked,
    a sensitive tool waits for a person, failures are retried, the step budget is enforced and every turn's prompt is
    counted in tokens with the module's tokenizer. */
-const APP_SYSTEM = 'You are the Larkfield Bike Hire assistant. Answer only from tool results. Use tools to look things up. Ask before booking or cancelling.';
-const appFind = (h, name)=> h.filter(x=> x.call && x.call.name===name && x.res && x.res.ok).map(x=> x.res);
-const APP_TASKS = {
+export const APP_SYSTEM = 'You are the Larkfield Bike Hire assistant. Answer only from tool results. Use tools to look things up. Ask before booking or cancelling.';
+export const appFind = (h, name)=> h.filter(x=> x.call && x.call.name===name && x.res && x.res.ok).map(x=> x.res);
+export const APP_TASKS = {
   quote:{ask:'What do 2 electric bikes cost for 3 hours? I am a member.',
     next(h){ const q = appFind(h, 'price_quote')[0];
       return q ? {say:`It comes to ${appMoney(q.data.total)}: ${q.text}`} : {think:'I need the price rules, so I call the quote tool.', call:{name:'price_quote', args:{bike:'electric', hours:3, count:2, member:true}}}; }},
@@ -165,12 +166,12 @@ const APP_TASKS = {
       return {think:'Collection is 10 hours away, under 24, so half is kept. Cancel as asked.', call:{name:'cancel_booking', args:{booking_id:'B-1001', hours_before:10}}}; }},
 };
 /* the transcript the model reads on a turn, as text (what the token count measures) */
-function appTranscript(ask, h, o={}){
+export function appTranscript(ask, h, o={}){
   const tools = (o.tools || APP_TOOLS).map(({sensitive, annotations, ...t})=> t);
   return [`system: ${o.system || APP_SYSTEM}`, `tools: ${JSON.stringify(tools)}`, `user: ${ask}`,
     ...h.flatMap(x=> [x.call ? `assistant: call ${x.call.name} ${JSON.stringify(x.call.args)}` : null, x.res ? `tool: ${x.res.text}` : null, x.approval ? `approval: ${x.approval}` : null].filter(Boolean))].join('\n');
 }
-function appAgent(o){
+export function appAgent(o){
   const T = APP_TASKS[o.task], S = o.shop || appShop(), h = [], turns = [], budget = o.budget || 6;
   Object.assign(S.fail, o.fail || {});
   for(let turn = 1; ; turn++){

@@ -1,10 +1,14 @@
 /* 60-llm-5-trainsims.js: simulations for track 3, "Training". Each trains something for real in the browser with
    60-llm-4-train.js, or measures the teaching model; the inputs change what is trained and the results follow. */
-const lmTop = (p, n)=> p.map((x, i)=> ({w:LM_V[i], id:i, p:x})).sort((a, b)=> b.p - a.p || a.id - b.id).slice(0, n || 4);
-const lmLastF = text => { const F = lmForward(lmCheck(text).ids); return F.f[F.f.length - 1]; };
-const lmLossTxt = x => x < .0005 ? 'below 0.001' : x.toFixed(3);
-let LM_CORPUS_PAIRS = null;
-const lmCorpusPairs = ()=> LM_CORPUS_PAIRS || (LM_CORPUS_PAIRS = lmPairs(LM.corpus));
+import { esc } from './00-core.js';
+import { LM, LMM, LM_BOS, LM_CTX, LM_D, LM_DH, LM_H, LM_IX, LM_V, LM_W, lmAdd, lmForward, lmLen, lmNext, lmSoftmax, lmVM, lmWords } from './60-llm-0-engine.js';
+import { LM_SIMS, LM_WORD_OPTS, lmCheck, lmChip, lmCurve, lmF, lmOdds, lmPc, lmRow, lmSafe, lmTone, lmVec } from './60-llm-1-kit.js';
+import { lmBigramPairs, lmBigramTrain, lmHead0, lmHeadOdds, lmPairs, lmQuantWeights, lmTrainHead, lmWithWeights } from './60-llm-4-train.js';
+export const lmTop = (p, n)=> p.map((x, i)=> ({w:LM_V[i], id:i, p:x})).sort((a, b)=> b.p - a.p || a.id - b.id).slice(0, n || 4);
+export const lmLastF = text => { const F = lmForward(lmCheck(text).ids); return F.f[F.f.length - 1]; };
+export const lmLossTxt = x => x < .0005 ? 'below 0.001' : x.toFixed(3);
+export let LM_CORPUS_PAIRS = null;
+export const lmCorpusPairs = ()=> LM_CORPUS_PAIRS || (LM_CORPUS_PAIRS = lmPairs(LM.corpus));
 
 /* ---------- 1. Training data ---------- */
 LM_SIMS['data'] = {
@@ -34,7 +38,7 @@ LM_SIMS['data'] = {
 
 /* ---------- 2. Pretraining: next-word prediction from zero ---------- */
 /* the lowest loss any bigram table can reach on these pairs: the average −log of each word's share after its previous word */
-function lmBigramFloor(pairs){
+export function lmBigramFloor(pairs){
   const c = new Map(), n = new Map();
   pairs.forEach(([a, b])=>{ c.set(a + ' ' + b, (c.get(a + ' ' + b) || 0) + 1); n.set(a, (n.get(a) || 0) + 1); });
   return pairs.reduce((s, [a, b])=> s - Math.log(c.get(a + ' ' + b)/n.get(a)), 0) / pairs.length;
@@ -65,7 +69,7 @@ LM_SIMS['pretrain'] = {
 };
 
 /* ---------- 3. Supervised fine-tuning ---------- */
-const LM_PROBES = ['the sky is', 'the sea is', 'the snow is', 'the dog found its'];
+export const LM_PROBES = ['the sky is', 'the sea is', 'the snow is', 'the dog found its'];
 LM_SIMS['finetune'] = {
   title:'Fine-tuning on a new example', engine:'model',
   controls:[
@@ -94,8 +98,8 @@ LM_SIMS['finetune'] = {
 };
 
 /* ---------- 4. Instruction tuning: answer, then stop ---------- */
-let LM_INSTRUCT_R = null;
-const LM_INSTRUCT = ['one two three .', 'two three four .', 'three four five .', 'four five six .'];
+export let LM_INSTRUCT_R = null;
+export const LM_INSTRUCT = ['one two three .', 'two three four .', 'three four five .', 'four five six .'];
 LM_SIMS['instruct'] = {
   title:'Teaching a format: three numbers, then stop', engine:'model',
   controls:[
@@ -127,9 +131,9 @@ LM_SIMS['instruct'] = {
 /* ---------- 5 and 6. Preferences: RLHF and DPO on one prompt ---------- */
 /* the preference data: people compared two endings for "maya ate the …" and picked one. Both lessons use the same
    pairs; RLHF first fits a reward to them, DPO uses them directly. */
-const LM_PREF_PROMPT = 'maya ate the';
-const LM_PREFS = [['fresh', 'big'], ['fresh', 'warm'], ['sweet', 'big'], ['fresh', 'sweet'], ['warm', 'big'], ['sweet', 'warm'], ['fresh', 'big'], ['sweet', 'big']];
-function lmRewardFit(){
+export const LM_PREF_PROMPT = 'maya ate the';
+export const LM_PREFS = [['fresh', 'big'], ['fresh', 'warm'], ['sweet', 'big'], ['fresh', 'sweet'], ['warm', 'big'], ['sweet', 'warm'], ['fresh', 'big'], ['sweet', 'big']];
+export function lmRewardFit(){
   const ws = [...new Set(LM_PREFS.flat())], r = Object.fromEntries(ws.map(w=> [w, 0]));
   for(let it = 0; it < 400; it++){ const g = Object.fromEntries(ws.map(w=> [w, 0]));
     LM_PREFS.forEach(([a, b])=>{ const s = 1/(1 + Math.exp(-(r[a] - r[b]))); g[a] += (1 - s); g[b] -= (1 - s); });
@@ -195,8 +199,8 @@ LM_SIMS['dpo'] = {
 };
 
 /* ---------- 7. Transfer learning: reuse what the model learned for a new job ---------- */
-const LM_TOPICS = {animals:['the cat slept in the house', 'the fox ran in the park', 'the bee found its hive', 'the bird lost its nest'], food:['anna ate the warm soup', 'ben ate the big apple', 'leo ate the fresh bread', 'maya ate the sweet egg'], colours:['the sky is blue', 'the grass is green', 'the snow is white', 'the sun is yellow'], numbers:['one two three', 'two three four five', 'three four five', 'four five six']};
-const LM_TOPIC_TEST = [['the dog loved its bone', 'animals'], ['maya ate the big cake', 'food'], ['the night is dark', 'colours'], ['five six', 'numbers'], ['the fox played in the river', 'animals'], ['ben ate the sweet apple', 'food'], ['the sea is blue', 'colours'], ['six five four', 'numbers'], ['the cat lost its toy', 'animals'], ['the grass is dark', 'colours'], ['leo fed the bee', 'animals'], ['anna saw the white snow', 'colours']];
+export const LM_TOPICS = {animals:['the cat slept in the house', 'the fox ran in the park', 'the bee found its hive', 'the bird lost its nest'], food:['anna ate the warm soup', 'ben ate the big apple', 'leo ate the fresh bread', 'maya ate the sweet egg'], colours:['the sky is blue', 'the grass is green', 'the snow is white', 'the sun is yellow'], numbers:['one two three', 'two three four five', 'three four five', 'four five six']};
+export const LM_TOPIC_TEST = [['the dog loved its bone', 'animals'], ['maya ate the big cake', 'food'], ['the night is dark', 'colours'], ['five six', 'numbers'], ['the fox played in the river', 'animals'], ['ben ate the sweet apple', 'food'], ['the sea is blue', 'colours'], ['six five four', 'numbers'], ['the cat lost its toy', 'animals'], ['the grass is dark', 'colours'], ['leo fed the bee', 'animals'], ['anna saw the white snow', 'colours']];
 LM_SIMS['transfer'] = {
   title:'Reusing the model for a new job', engine:'model',
   controls:[{k:'n', type:'seg', label:'Training examples per topic', opts:[['1', '1'], ['2', '2'], ['4', '4']], def:'1'}],
@@ -273,7 +277,7 @@ LM_SIMS['quant'] = {
 };
 
 /* ---------- 10. Distillation ---------- */
-const LM_DISTILL = {};
+export const LM_DISTILL = {};
 LM_SIMS['distill'] = {
   title:'A small student learning from a teacher', engine:'model',
   controls:[{k:'from', type:'seg', label:'The student learns from', opts:[['hard', 'The text: one right word'], ['soft', 'The teacher\'s odds']], def:'soft'}],
@@ -301,7 +305,7 @@ LM_SIMS['distill'] = {
 };
 
 /* ---------- 11. Model evaluation ---------- */
-const LM_HELDOUT = ['the cat played in the river .', 'maya saw the fox in the garden .', 'leo fed the bird .', 'ben ate the sweet bread .', 'the bee walked in the house .', 'anna slept in the garden .'];
+export const LM_HELDOUT = ['the cat played in the river .', 'maya saw the fox in the garden .', 'leo fed the bird .', 'ben ate the sweet bread .', 'the bee walked in the house .', 'anna slept in the garden .'];
 LM_SIMS['evaluate'] = {
   title:'Measuring a model on text it has not seen', engine:'model',
   controls:[{k:'set', type:'seg', label:'Measure on', opts:[['train', 'Training sentences'], ['held', 'New sentences']], def:'held'}],

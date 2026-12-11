@@ -19,7 +19,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
 async function site(browser, opts) {
   const ctx = await browser.newContext(opts);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
-  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   return { ctx, page, errors };
@@ -28,13 +28,14 @@ async function site(browser, opts) {
 (async () => {
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const { ctx, page, errors } = await site(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
-  await page.goto('http://lr.test/#/databases');
+  await page.goto('https://lr.test/#/databases');
   await page.waitForTimeout(300);
 
   // 1
   ok(await page.isVisible('#hub') && (await page.textContent('#hub')).includes('NoSQL and Distributed Databases'), 'the Databases hub lists the NoSQL track');
   await page.evaluate(() => { location.hash = '#/nosql'; });
   await page.waitForSelector('#nosql .ds-mods');
+  await page.evaluate(() => lrNeed('nq-l'));   // every lesson's text (Phase 2B: one bundle per lesson, nq-l brings them all) (test hook below)
   const data = await page.evaluate(() => ({ tracks: LR_NOSQL.data.tracks, lessons: LR_NOSQL.data.lessons.map(L => ({ id: L.id, title: L.title, sim: L.sim, tries: L.tries, quiz: L.quiz.length })), sims: Object.fromEntries(Object.entries(LR_NOSQL.sims).map(([k, S]) => [k, { engine: S.engine, controls: S.controls.map(c => ({ k: c.k, type: c.type, opts: c.opts ? c.opts.map(o => o[0]) : null, def: c.def })) }])) }));
   const rows = await page.$$eval('#nosql [data-les]:not(.ds-cont)', b => b.map(x => x.dataset.les));
   ok(data.lessons.length >= 14 && data.lessons.every(L => rows.includes(L.id)), `the index lists all ${data.lessons.length} lessons`);
@@ -134,7 +135,7 @@ async function site(browser, opts) {
     const s = await site(browser, { viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: name !== 'dark' });
     if (dark) await s.page.addInitScript(() => localStorage.setItem('lr.theme', 'dark'));
     for (const id of ['why-nosql', 'document-db', 'quorum']) {
-      await s.page.goto('http://lr.test/#/nosql/' + id);
+      await s.page.goto('https://lr.test/#/nosql/' + id);
       await s.page.waitForSelector('#nq-player .nq-canvas');
       await s.page.waitForTimeout(1500);
       const over = await s.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -1,17 +1,22 @@
 /* 60-llm-9-ragsims.js: simulations for track 5, "Retrieval-augmented generation". All of them run the search engine in
    60-llm-8-rag.js over the Larkfield Bike Hire help centre; nothing is scripted, so new questions give new results. */
+import { esc } from './00-core.js';
+import { lmWords } from './60-llm-0-engine.js';
+import { LM_SIMS, lmChip, lmF, lmOdds, lmPc, lmRow, lmSafe, lmVec } from './60-llm-1-kit.js';
+import { lmTimeline } from './60-llm-6-infer.js';
+import { RAG, RAG_MIN, ragAnswer, ragBm25, ragCos, ragEval, ragExpand, ragIndex, ragIvf, ragIvfSearch, ragQ, ragRerank, ragSearch, ragSentences, ragTerms, ragTokens } from './60-llm-8-rag.js';
 
-const RAG_QOPTS = ()=> RAG.question.map(Q=> [Q.id, Q.q]);
-const ragQText = id => (RAG.question.find(Q=> Q.id===id) || RAG.question[0]).q;
-const ragGold = id => (RAG.question.find(Q=> Q.id===id) || {gold:[]}).gold;
-const ragAsk = q => { const t = String(q || '').trim(); if(!t) throw new Error('Type a question for the bike hire help centre.'); return t; };
+export const RAG_QOPTS = ()=> RAG.question.map(Q=> [Q.id, Q.q]);
+export const ragQText = id => (RAG.question.find(Q=> Q.id===id) || RAG.question[0]).q;
+export const ragGold = id => (RAG.question.find(Q=> Q.id===id) || {gold:[]}).gold;
+export const ragAsk = q => { const t = String(q || '').trim(); if(!t) throw new Error('Type a question for the bike hire help centre.'); return t; };
 /* a retrieved chunk as a card: its id, title, text (sentence `hi` lit), score */
-function ragCard(x, o={}){
+export function ragCard(x, o={}){
   const text = o.hi ? lmSafe(x.c.text).replace(lmSafe(o.hi), `<mark>${lmSafe(o.hi)}</mark>`) : lmSafe(x.c.text);
   return `<div class="lm-card rag-card${o.on ? ' on' : ''}${o.dim ? ' dim' : ''}" data-k="${lmSafe((o.k || 'c') + x.c.id)}"><h4><span class="rag-id">${lmSafe(x.c.id)}</span> ${lmSafe(x.c.title)}${o.score!=null ? `<span class="rag-sc tnum">${lmSafe(o.score)}</span>` : ''}</h4>${o.short ? '' : `<p class="rag-tx">${text}</p>`}${o.meta ? `<span class="lm-cap">${lmSafe(o.meta)}</span>` : ''}</div>`;
 }
-const ragList = (list, o={})=> `<div class="rag-list">${list.map((x, i)=> ragCard(x, {...o, score:o.fmt ? o.fmt(x, i) : null, on:o.gold && o.gold.includes(x.c.doc), hi:o.hiOf ? o.hiOf(x) : null})).join('')}</div>`;
-const ragF = x => x.toFixed(3);
+export const ragList = (list, o={})=> `<div class="rag-list">${list.map((x, i)=> ragCard(x, {...o, score:o.fmt ? o.fmt(x, i) : null, on:o.gold && o.gold.includes(x.c.doc), hi:o.hiOf ? o.hiOf(x) : null})).join('')}</div>`;
+export const ragF = x => x.toFixed(3);
 
 /* ---------- 1. Why retrieval ---------- */
 LM_SIMS['rag'] = {
@@ -63,7 +68,7 @@ LM_SIMS['knowledge-base'] = {
 };
 
 /* ---------- 3. Chunking ---------- */
-const RAG_SIZES = [['0', 'Paragraphs'], ['20', '20 words'], ['40', '40 words'], ['80', '80 words']];
+export const RAG_SIZES = [['0', 'Paragraphs'], ['20', '20 words'], ['40', '40 words'], ['80', '80 words']];
 LM_SIMS['chunking'] = {
   title:'Cutting documents into passages', engine:'search',
   controls:[
@@ -308,7 +313,7 @@ LM_SIMS['context-assembly'] = {
 };
 
 /* ---------- 13. Grounded answers ---------- */
-const RAG_ASK_OPTS = ()=> RAG_QOPTS().concat([['x1', 'Do you sell scooters?'], ['x2', 'What is the capital of France?']]);
+export const RAG_ASK_OPTS = ()=> RAG_QOPTS().concat([['x1', 'Do you sell scooters?'], ['x2', 'What is the capital of France?']]);
 LM_SIMS['grounded-answers'] = {
   title:'Answering only from the sources, with citations', engine:'search',
   controls:[{k:'q', type:'select', label:'Question', opts:RAG_ASK_OPTS(), def:'q12'}],

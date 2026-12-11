@@ -15,15 +15,18 @@
    Semantic cache: one vector-store machine (aiVector) holding the embeddings of answered prompts. Whether a lookup
    hits, and whether the hit was right, is decided in the lessons on real cosine similarity between hand-made
    vectors: no number is typed in. No model runs here. */
-const AI_LORA_SLOW = .1, AI_LORA_MATS = 4;
+import { PL_CAP, PL_COST, PL_MS, SD_KIND, SD_RIG } from './12-parts.js';
+import { AI_MODELS } from './70-aisd-0-model.js';
+import { AI_ENC_WAIT, aiEmbed, aiVector } from './70-aisd-1-retrieval.js';
+export const AI_LORA_SLOW = .1, AI_LORA_MATS = 4;
 
 /* o: {model (small|base|large encoder), tokens (checked per request), gpu} */
-function aiGuard(o){
+export function aiGuard(o){
   const E = aiEmbed({model:o.model || 'small', gpu:o.gpu}), tokens = Math.max(1, o.tokens || 500);
   return {E: E.E, G: E.G, tokens, tokS: E.tokS, qps: E.tokS/tokens, ms: 1000*(AI_ENC_WAIT + tokens/E.tokS), usdHour: E.usdHour};
 }
 /* o: {model ('8b'|'70b'), rank, n (adapters held in GPU memory)} */
-function aiLora(o){
+export function aiLora(o){
   const M = AI_MODELS[o.model || '8b'], r = o.rank || 16, kv = M.kvHeads * M.headDim;
   const perLayer = r * ((M.hidden + M.hidden) * 2 + (M.hidden + kv) * 2);   /* query + output, key + value */
   const params = perLayer * M.layers, bytes = params * 2, n = Math.max(0, o.n || 0);
@@ -37,4 +40,4 @@ Object.assign(SD_RIG, {semcache:'semcache', guard:'guard'});
   Object.assign(PL_CAP, {semcache: Math.round(C.qps), guard: Math.round(Gd.qps)});
   Object.assign(PL_MS, {semcache: C.ms + 1, guard: Gd.ms});
   Object.assign(PL_COST, {semcache: Math.round(C.usdMonth), guard: Math.round(Gd.usdHour*730)}); }
-window.LR_AISD.guard = aiGuard; window.LR_AISD.lora = aiLora;
+(window.LR_AISD = window.LR_AISD || {}).guard = aiGuard; (window.LR_AISD = window.LR_AISD || {}).lora = aiLora;

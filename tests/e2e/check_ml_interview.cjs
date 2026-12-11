@@ -16,7 +16,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
 async function site(browser, opts) {
   const ctx = await browser.newContext(opts);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
-  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   return { page, errors };
@@ -27,7 +27,7 @@ const { loadAll } = require('./lib/site.cjs');
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const { page, errors } = await site(browser, { viewport: { width: 1440, height: 900 } });
   // 1
-  await page.goto('http://lr.test/#/learnml');
+  await page.goto('https://lr.test/#/learnml');
   await page.waitForSelector('#learnml [data-tab="interview"]');
   const tabs = await page.$$eval('#learnml .ds-tabs [data-tab]', b => b.map(x => x.dataset.tab));
   ok(tabs.join() === 'learn,play,practice,interview', `the tab bar shows Learn, Playground, Exercises and Interview prep (${tabs.join(', ')})`);
@@ -67,7 +67,7 @@ const { loadAll } = require('./lib/site.cjs');
   await page.click(`#mli-${q} [data-mlisee="ml/${les}"]`);
   await page.waitForTimeout(500);
   ok(page.url().includes('#/learnml/' + les), `the lesson link opens ${les}`);
-  await page.goto('http://lr.test/#/learnml/interview');
+  await page.goto('https://lr.test/#/learnml/interview');
   await page.waitForSelector('#ml-root .sqi-q');
   if (!(await page.$(`#mli-${q}.open`))) await page.click(`#ml-root [data-mliopen="${q}"]`);
   await page.click(`#mli-${q} [data-mlisee="mlx/${ex}"]`);
@@ -90,12 +90,12 @@ const { loadAll } = require('./lib/site.cjs');
   ok(tk.q.every(r => r.startsWith('track/ml-course:') || r.startsWith('iq/mli-')), `Tony's top answers to ML questions come from the ML module (${tk.q.join(', ')})`);
   // 6
   const phone = await site(browser, { viewport: { width: 390, height: 844 }, isMobile: true });
-  await phone.page.goto('http://lr.test/#/learnml/interview');
+  await phone.page.goto('https://lr.test/#/learnml/interview');
   await phone.page.waitForSelector('#ml-root .sqi-q');
   await phone.page.click('#ml-root [data-mliopen="mli-kernel-trick"]');
   await phone.page.click('#ml-root [data-mlishow="mli-kernel-trick"]');
   ok(await phone.page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, 'phone: no sideways scroll');
-  await phone.page.goto('http://lr.test/#/interview/ml');
+  await phone.page.goto('https://lr.test/#/interview/ml');
   await phone.page.waitForTimeout(600);
   ok(await phone.page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, 'phone: the Interview section with the ML tab has no sideways scroll');
   const all = [...errors, ...phone.errors];

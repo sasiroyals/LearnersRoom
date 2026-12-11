@@ -9,10 +9,18 @@
      its source, or a refusal when no passage is close enough.
    - Tool server: JSON-RPC requests to the shop's MCP server; the shop (calendar and bookings) keeps its state until
      reset, so a booking really takes a bike off the calendar. */
-const lpl = { c:'model', text:'the dog found its', T:1, k:0, p:1, seed:7, head:0, gen:null, tok:'The bakers baked bread before sunrise. Unkindness is expensive!', merges:null,
+import { $, esc } from './00-core.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON } from './20k-kit.js';
+import { LM_BOS, LM_CTX, LM_V, lmBpe, lmBpeDecode, lmBpeEncode, lmDraw, lmFilter, lmForward, lmNext, lmPrompt, lmRng } from './60-llm-0-engine.js';
+import { LM_ENGINES, lmChip, lmHeat, lmOdds, lmTone } from './60-llm-1-kit.js';
+import { RAG_MIN, ragAnswer, ragIndex, ragSearch, ragTerms } from './60-llm-8-rag.js';
+import { APP_BIKES, APP_PROTO, appMcp, appParse, appShop } from './60-llm-a-app.js';
+import { LM_TAB_HOOK } from './61-llm-page.js';
+export const lpl = { c:'model', text:'the dog found its', T:1, k:0, p:1, seed:7, head:0, gen:null, tok:'The bakers baked bread before sunrise. Unkindness is expensive!', merges:null,
   q:'Can I bring my dog on the bike?', mode:'hybrid', req:null, shop:null, log:[] };
-const LPL_C = [['model', 'Teaching model', 'model'], ['tokens', 'Tokenizer', 'bpe'], ['search', 'Help-centre search', 'search'], ['tools', 'Tool server', 'app']];
-const LPL_REQ = [
+export const LPL_C = [['model', 'Teaching model', 'model'], ['tokens', 'Tokenizer', 'bpe'], ['search', 'Help-centre search', 'search'], ['tools', 'Tool server', 'app']];
+export const LPL_REQ = [
   ['List the tools', {jsonrpc:'2.0', id:1, method:'tools/list'}],
   ['Quote a price', {jsonrpc:'2.0', id:2, method:'tools/call', params:{name:'price_quote', arguments:{bike:'electric', hours:3, count:2, member:true}}}],
   ['Free bikes', {jsonrpc:'2.0', id:3, method:'tools/call', params:{name:'check_availability', arguments:{bike:'city', date:'2027-05-01'}}}],
@@ -20,11 +28,11 @@ const LPL_REQ = [
   ['Cancel', {jsonrpc:'2.0', id:5, method:'tools/call', params:{name:'cancel_booking', arguments:{booking_id:'B-1001', hours_before:10}}}],
   ['Ask the help centre', {jsonrpc:'2.0', id:6, method:'tools/call', params:{name:'search_help', arguments:{query:'How far does an electric bike go?'}}}],
 ];
-let lplTimer = null;
-function lmPlayStop(){ if(lplTimer){ clearTimeout(lplTimer); lplTimer = null; } if(lpl.gen) lpl.gen.on = false; }
-const lplEsc = s => esc(String(s));
+export let lplTimer = null;
+export function lmPlayStop(){ if(lplTimer){ clearTimeout(lplTimer); lplTimer = null; } if(lpl.gen) lpl.gen.on = false; }
+export const lplEsc = s => esc(String(s));
 
-function lmPlayRender(host){
+export function lmPlayRender(host){
   if(!host) return;
   lmPlayStop();
   const C = LPL_C.find(x=> x[0]===lpl.c) || LPL_C[0], E = LM_ENGINES[C[2]];
@@ -38,7 +46,7 @@ function lmPlayRender(host){
 }
 
 /* ---------- the teaching model ---------- */
-function lplModel(box){
+export function lplModel(box){
   box.innerHTML = `<div class="np-grid">
     <div class="np-main">
       <label class="lpl-l" for="lpl-text">Prompt</label>
@@ -67,7 +75,7 @@ function lplModel(box){
   $('#lpl-greedy').onclick = ()=> lplWrite(true);
   lplModelDraw();
 }
-function lplModelDraw(){
+export function lplModelDraw(){
   const odds = $('#lpl-odds'), att = $('#lpl-att'), words = $('#lpl-words'); if(!odds) return;
   $('#lpl-Tv').textContent = lpl.T.toFixed(1); $('#lpl-kv').textContent = lpl.k || 'off'; $('#lpl-pv').textContent = lpl.p.toFixed(2);
   const pr = lmPrompt(lpl.text), extra = lpl.gen ? lpl.gen.ids.slice(pr.ids.length) : [], ids = [...pr.ids, ...extra].slice(-LM_CTX);
@@ -85,7 +93,7 @@ function lplModelDraw(){
     `<p class="np-help">Each row is a word; the darker a cell, the more that word draws from the one in its column. The last row decides the next word.</p>`;
 }
 /* let the model write: one draw from the kept words every step, until a full stop or the context is full */
-function lplWrite(greedy){
+export function lplWrite(greedy){
   lmPlayStop();
   const pr = lmPrompt(lpl.text), rnd = lmRng(lpl.seed), st = $('#lpl-genst');
   if(pr.ids.length >= LM_CTX){ st.textContent = 'The context is already full.'; return; }
@@ -103,7 +111,7 @@ function lplWrite(greedy){
 }
 
 /* ---------- the tokenizer ---------- */
-function lplTokens(box){
+export function lplTokens(box){
   const B = lmBpe(), max = B.merges.length; if(lpl.merges==null) lpl.merges = max;
   box.innerHTML = `<div class="np-main">
     <label class="lpl-l" for="lpl-tok">Text</label>
@@ -117,7 +125,7 @@ function lplTokens(box){
   $('#lpl-m').oninput = e=>{ lpl.merges = +e.target.value; $('#lpl-mv').textContent = `${lpl.merges} of ${max}`; lplTokDraw(); };
   lplTokDraw();
 }
-function lplTokDraw(){
+export function lplTokDraw(){
   const out = $('#lpl-tokout'); if(!out) return;
   const B = lmBpe(), toks = lmBpeEncode(B, lpl.tok, lpl.merges), bytes = new TextEncoder().encode(lpl.tok).length, words = (lpl.tok.match(/\S+/g) || []).length;
   out.innerHTML = `<p class="np-met">${[['characters', [...lpl.tok].length], ['UTF-8 bytes', bytes], ['words', words], ['tokens', toks.length], ['bytes per token', toks.length ? (bytes/toks.length).toFixed(2) : '0']].map(([k, v])=> `<span><i>${k}</i>${v}</span>`).join('')}</p>
@@ -126,7 +134,7 @@ function lplTokDraw(){
 }
 
 /* ---------- help-centre search ---------- */
-function lplSearch(box){
+export function lplSearch(box){
   box.innerHTML = `<div class="np-grid">
     <div class="np-main">
       <label class="lpl-l" for="lpl-q">Question</label>
@@ -142,7 +150,7 @@ function lplSearch(box){
   box.querySelectorAll('[data-lplq]').forEach(b=> b.onclick = ()=>{ lpl.q = b.dataset.lplq; q.value = lpl.q; lplSearchDraw(); });
   lplSearchDraw();
 }
-function lplSearchDraw(){
+export function lplSearchDraw(){
   const hits = $('#lpl-hits'), ans = $('#lpl-ans'); if(!hits) return;
   if(!ragTerms(lpl.q).length){ hits.innerHTML = '<p class="np-empty">Type a question with at least one word that is not a common word like "the" or "can".</p>'; ans.innerHTML = ''; $('#lpl-sh').textContent = ''; return; }
   const I = ragIndex({}), ranked = ragSearch(I, lpl.q, lpl.mode), top = ranked.slice(0, 5), max = Math.max(1e-9, top[0].score);
@@ -156,7 +164,7 @@ function lplSearchDraw(){
 }
 
 /* ---------- the MCP tool server ---------- */
-function lplTools(box){
+export function lplTools(box){
   if(!lpl.shop) lpl.shop = appShop();
   if(lpl.req==null) lpl.req = JSON.stringify(LPL_REQ[1][1], null, 2);
   box.innerHTML = `<div class="np-grid">
@@ -176,11 +184,11 @@ function lplTools(box){
   $('#lpl-reset').onclick = ()=>{ lpl.shop = appShop(); lpl.log = []; lplToolsDraw(); };
   lplToolsDraw();
 }
-function lplSend(){
+export function lplSend(){
   const r = appParse(lpl.req), res = r.ok ? appMcp(lpl.shop, r.v) : {jsonrpc:'2.0', id:null, error:{code:-32700, message:'Parse error: ' + r.err}};
   lpl.log.unshift({req:lpl.req.trim(), res}); lpl.log = lpl.log.slice(0, 8); lplToolsDraw(true);
 }
-function lplToolsDraw(anim){
+export function lplToolsDraw(anim){
   const log = $('#lpl-log'), shop = $('#lpl-shop'); if(!log) return;
   log.innerHTML = lpl.log.length ? lpl.log.map(x=>{ const bad = x.res.error || (x.res.result && x.res.result.isError);
     const say = x.res.error ? `Protocol error ${x.res.error.code}: ${x.res.error.message}` : x.res.result.content ? x.res.result.content.map(c=> c.text).join(' ') : `${x.res.result.tools.length} tools listed`;

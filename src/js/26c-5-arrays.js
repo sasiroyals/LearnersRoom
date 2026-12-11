@@ -1,8 +1,14 @@
 /* 26c-5-arrays.js: lessons for arrays and strings (suffix sums, walking a matrix in a spiral, the Dutch national flag,
    run-length compression, string matching, KMP), memory and references, and grouping with a hash map. */
+import { esc } from './00-core.js';
+import { alAdd, alCells, alPtr, scChip, scFly } from './20k-scenes.js';
+import { alDef, alRint, pyList, pyStrList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { lxOut, lxScene, lxTokens, lxTray } from './26c-0-kit.js';
+import { mxRows, pyMat } from './26c-3-search.js';
 
-const pyStrQ = s => `"${s}"`;
-const jStrList = 'static String show(List<String> a) { StringBuilder sb = new StringBuilder("["); for (int i = 0; i < a.size(); i++) sb.append(i > 0 ? ", " : "").append("\'").append(a.get(i)).append("\'"); return sb.append("]").toString(); }';
+export const pyStrQ = s => `"${s}"`;
+export const jStrList = 'static String show(List<String> a) { StringBuilder sb = new StringBuilder("["); for (int i = 0; i < a.size(); i++) sb.append(i > 0 ? ", " : "").append("\'").append(a.get(i)).append("\'"); return sb.append("]").toString(); }';
 
 /* ---------------- Suffix sums: the balance point ---------------- */
 alDef({ id:'pivot-suffix', group:'Arrays and strings', title:'Suffix sums: the balance point',
@@ -383,11 +389,11 @@ print compress(text)                         #@call`,
 });
 
 /* ---------------- String matching: the natural way, then KMP ---------------- */
-const SM_IN = [{k:'text', label:'Text', type:'str', def:'abababcabababcab', max:20, re:/^[a-z]+$/, reMsg:'use lowercase letters'}, {k:'pat', label:'Pattern', type:'str', def:'ababc', max:8, re:/^[a-z]+$/, reMsg:'use lowercase letters'}];
-const smCheck = I=> I.pat.length > I.text.length ? 'Pattern: make it no longer than the text.' : '';
-const smRand = ()=>{ const p = ['aab', 'abab', 'aaab', 'abc'][Math.floor(Math.random()*4)]; let t = ''; while(t.length < 14) t += Math.random() < .3 ? p : 'ab'[Math.floor(Math.random()*2)]; return {text:t.slice(0, 18), pat:p}; };
+export const SM_IN = [{k:'text', label:'Text', type:'str', def:'abababcabababcab', max:20, re:/^[a-z]+$/, reMsg:'use lowercase letters'}, {k:'pat', label:'Pattern', type:'str', def:'ababc', max:8, re:/^[a-z]+$/, reMsg:'use lowercase letters'}];
+export const smCheck = I=> I.pat.length > I.text.length ? 'Pattern: make it no longer than the text.' : '';
+export const smRand = ()=>{ const p = ['aab', 'abab', 'aaab', 'abc'][Math.floor(Math.random()*4)]; let t = ''; while(t.length < 14) t += Math.random() < .3 ? p : 'ab'[Math.floor(Math.random()*2)]; return {text:t.slice(0, 18), pat:p}; };
 /* the pattern drawn under the text, shifted to position s, so it slides along as s grows */
-function smRows(v){
+export function smRows(v){
   const n = v.t.length, tc = {}, pc = {}, row = Array(n).fill(''), keys = Array(n).fill(null).map((_, k)=> 'pg' + k);
   (v.hits || []).forEach(h=>{ for(let k = h; k < h + v.p.length; k++) alAdd(tc, k, 'found'); });
   if(v.s!=null) for(let k = 0; k < v.p.length && v.s + k < n; k++){ row[v.s + k] = v.p[k]; keys[v.s + k] = 'pp' + k; pc[v.s + k] = k < v.k ? 'found' : ''; }
@@ -689,7 +695,7 @@ print demo(values, x)                                #@call`,
 });
 
 /* ---------------- Grouping patterns: anagram groups ---------------- */
-const GW_RE = /^\s*[a-z]{1,6}(\s+[a-z]{1,6}){0,7}\s*$/;
+export const GW_RE = /^\s*[a-z]{1,6}(\s+[a-z]{1,6}){0,7}\s*$/;
 alDef({ id:'group-words', group:'Hashing', title:'Group words by a key',
   blurb:'Give every word a key that is the same for words that belong together: its letters sorted. Words with the same key land in the same group of a hash map.',
   time:'O(n · k log k)', space:'O(n · k)', ops:'Hash lookups', opk:'look',

@@ -7,6 +7,17 @@
 //   node tests/e2e/run_all.cjs --list               print the suites (with their shard) and stop
 //   node tests/e2e/run_all.cjs --csp                every suite under the live report-only content policy; any
 //                                                   violation fails the run (Phase 2 B4, see lib/site.cjs)
+//   node tests/e2e/run_all.cjs --no-diag            do not run a failed suite again for evidence (below)
+//
+// Time limits (Phase 2B, mandatory addition 12): a suite may run 4x its measured time in timings.json, at least 5 and
+// at most LR_SUITE_MIN minutes (default 30). Over that, it gets
+// SIGTERM (so it can save its traces), and 20 s later its whole process group (the suite and every browser it started)
+// gets SIGKILL. The runner waits for the suite process to exit, not for its output pipes to close, so a browser left
+// running by a killed suite can no longer hold the job open (a shard once ran for 6 hours that way).
+// Evidence for failures: a suite that does not end as expected runs once more, only to collect evidence, with
+// lib/diag.cjs (Playwright traces with screenshots, console, page errors and failed requests) into
+// LR_DIAG_ROOT/<suite>/ (default <tmp>/lr-diag), next to the first run's output. The first result stands: a suite that
+// passes the second time is reported as FAILED (flaky), never as passed. There are no other retries.
 //
 // Suites are found by file name, so a new check_*.cjs runs in CI without editing package.json.
 // expected-failures.json lists suites that are written to fail until a named audit finding is fixed, with the exact
@@ -19,14 +30,17 @@ const path = require('path');
 const { parse } = require('./lib/cases.cjs');
 
 const DIR = __dirname;
-const LIMIT_MS = 30 * 60 * 1000;   // one suite may run at most this long
+const LIMIT_MS = (+process.env.LR_SUITE_MIN || 30) * 60 * 1000;   // one suite may run at most this long
+const GRACE_MS = 20000;   // between SIGTERM (save traces) and SIGKILL of the suite's process group
+const DIAG_ROOT = process.env.LR_DIAG_ROOT || path.join(require('os').tmpdir(), 'lr-diag');
 
 function parseArgs(argv) {
-  const out = { shard: null, only: [], list: false, csp: false };
+  const out = { shard: null, only: [], list: false, csp: false, diag: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--list') out.list = true;
     else if (a === '--csp') out.csp = true;
+    else if (a === '--no-diag') out.diag = false;
     else if (a === '--shard' || a.startsWith('--shard=')) {
       const v = a.includes('=') ? a.split('=')[1] : argv[++i];
       const m = /^(\d+)\/(\d+)$/.exec(v || '');
@@ -57,25 +71,54 @@ function shardOf(all, timings, n) {
   return at;
 }
 
-function run(file) {
+/* a suite's own limit: 4x its measured time (timings.json), at least 5 minutes, at most LIMIT_MS */
+let TIMINGS = {};
+const limitOf = file => Math.min(LIMIT_MS, Math.max(5 * 60000, 4 * 1000 * (TIMINGS[file] || 0)));
+
+function run(file, env = process.env, echo = true) {
+  const LIMIT = limitOf(file);
   return new Promise(resolve => {
     const t0 = Date.now();
-    const child = spawn(process.execPath, [path.join(DIR, file)], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '';
-    const take = d => { out += d; process.stdout.write(d); };
+    const child = spawn(process.execPath, [path.join(DIR, file)], { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    let out = '', done = false, timedOut = false;
+    const take = d => { out += d; if (echo) process.stdout.write(d); };
     child.stdout.on('data', take); child.stderr.on('data', take);
-    const timer = setTimeout(() => { out += `\n(stopped after ${LIMIT_MS / 60000} minutes)\n`; child.kill('SIGKILL'); }, LIMIT_MS);
-    child.on('close', code => {
+    const group = sig => { try { process.kill(-child.pid, sig); } catch (e) {} };
+    const timer = setTimeout(() => {
+      timedOut = true; out += `\n(stopped after ${(LIMIT / 60000).toFixed(1)} minutes, its time limit)\n`;
+      try { child.kill('SIGTERM'); } catch (e) {}
+      setTimeout(() => group('SIGKILL'), GRACE_MS).unref();
+    }, LIMIT);
+    const finish = code => {
+      if (done) return; done = true;
       clearTimeout(timer);
+      group('SIGKILL');   // anything the suite left running (a browser) goes with it
+      child.stdout.destroy(); child.stderr.destroy();
       const last = out.trim().split('\n').filter(Boolean).pop() || '';
-      resolve({ file, code: code == null ? 1 : code, secs: Math.round((Date.now() - t0) / 1000), last, out });
-    });
+      resolve({ file, code: timedOut ? 124 : code == null ? 1 : code, secs: Math.round((Date.now() - t0) / 1000), last, out, timedOut });
+    };
+    /* 'exit', then a moment for the last output; never wait for pipes a leftover browser may hold open */
+    child.on('exit', code => { let left = false; const t = setTimeout(() => { left = true; finish(code); }, 3000); child.on('close', () => { if (!left) { clearTimeout(t); finish(code); } }); });
+    child.on('error', () => finish(1));
   });
+}
+
+/* the failed suite once more, only for evidence (traces, console); its result never replaces the first one */
+async function evidence(r) {
+  const dir = path.join(DIAG_ROOT, r.file.replace(/\.cjs$/, ''));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'first-run.log'), r.out);
+  const env = { ...process.env, LR_DIAG_DIR: dir, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --require ${path.join(DIR, 'lib', 'diag.cjs')}`.trim() };
+  console.log(`\n--- ${r.file}: running it once more to collect traces and console output in ${dir} (the first result stands)`);
+  const again = await run(r.file, env, false);
+  fs.writeFileSync(path.join(dir, 'evidence-run.log'), again.out);
+  return again;
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const all = suites(), expected = readJson('expected-failures.json'), timings = readJson('timings.json');
+  TIMINGS = timings;
   for (const f of Object.keys(expected)) if (!all.includes(f)) throw new Error(`expected-failures.json names ${f}, which does not exist`);
   const at = args.shard ? shardOf(all, timings, args.shard[1]) : null;
   let pick = all.filter(f => !args.only.length || args.only.some(w => f.includes(w)));
@@ -93,6 +136,13 @@ async function main() {
     console.log(`\n=== ${f}${expected[f] ? ` (expected to fail on ${expected[f].cases.length} cases until ${expected[f].finding} is fixed)` : ''}`);
     const r = await run(f);
     r.status = expected[f] ? judge(r, expected[f]) : (r.code ? 'FAILED' : 'passed');
+    if (r.timedOut) r.status = 'TIMED OUT';
+    if (args.diag && (r.status === 'FAILED' || r.status === 'TIMED OUT')) {
+      const again = await evidence(r);
+      const same = expected[f] ? judge(again, expected[f]) : (again.code ? 'FAILED' : 'passed');
+      if (same === 'passed' || same === 'expected failure') { r.status += ' (flaky)'; (r.notes = r.notes || []).push('passed on the evidence run: flaky, see ' + path.join(DIAG_ROOT, f.replace(/\.cjs$/, ''))); }
+      else (r.notes = r.notes || []).push('failed again on the evidence run; traces and console in ' + path.join(DIAG_ROOT, f.replace(/\.cjs$/, '')));
+    }
     delete r.out;
     results.push(r);
   }

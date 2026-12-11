@@ -3,7 +3,13 @@
    Algorithm race: two algorithms that solve the same problem run on identical input. Small inputs are watched side
    by side, step by step; big inputs are counted with count(), the counters-only run, and shown as bars. The learner
    may guess the winner first (optional). Every number shown is counted from a real run, never estimated. */
-const DSP_RACES = [
+import { esc } from './00-core.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON, dsReduce } from './20k-kit.js';
+import { ALGOS, AL_OPS, alFind, alParse } from './21-algo.js';
+import { DS_SIM_LESSON, ds, dsOpen, dsPlayer, dsStop } from './27-dsa.js';
+import { srRender } from './28a-dsa-sortrace.js';
+export const DSP_RACES = [
   {a:'linear-search', b:'binary-search', title:'Linear search vs binary search', sizes:[10, 100, 1000, 100000],
    why:'Linear search may have to look at every value: up to n comparisons. Binary search halves the sorted range each time, so it needs about log₂ n. At n = 100,000 that is 100,000 against 17.'},
   {a:'bubble-sort', b:'merge-sort', title:'Bubble sort vs merge sort', sizes:[10, 100, 1000, 5000],
@@ -15,10 +21,9 @@ const DSP_RACES = [
   {a:'pair-brute', b:'two-sum', title:'Every pair vs a hash map', sizes:[10, 100, 1000, 10000],
    why:'Checking every pair costs up to n(n − 1)/2 comparisons. The hash map does one lookup per number, about n in total, by remembering what it has seen. It pays for that speed with O(n) memory.'},
 ];
-const dsp = { mode:'one', sim:'binary-search', race:0, n:1, kind:'random', guess:null, res:null, small:null, route(){ return dsp.mode==='race' ? '/race' : dsp.mode==='sorts' ? '/sorts' : dsp.sim ? '/' + dsp.sim : ''; } };
-ds.race = [];
-function dspOpen(p){ if(p[0]==='race'){ dsp.mode = 'race'; } else if(p[0]==='sorts'){ dsp.mode = 'sorts'; } else if(p[0] && alFind(p[0])){ dsp.mode = 'one'; dsp.sim = p[0]; } else dsp.mode = 'one'; }
-function dspRender(root){
+export const dsp = { mode:'one', sim:'binary-search', race:0, n:1, kind:'random', guess:null, res:null, small:null, route(){ return dsp.mode==='race' ? '/race' : dsp.mode==='sorts' ? '/sorts' : dsp.sim ? '/' + dsp.sim : ''; } };
+export function dspOpen(p){ if(p[0]==='race'){ dsp.mode = 'race'; } else if(p[0]==='sorts'){ dsp.mode = 'sorts'; } else if(p[0] && alFind(p[0])){ dsp.mode = 'one'; dsp.sim = p[0]; } else dsp.mode = 'one'; }
+export function dspRender(root){
   if(!root) return;
   root.innerHTML = `<div class="dsp"><div class="seg dsp-modes" role="radiogroup" aria-label="Playground mode">${[['one', 'Experiment'], ['race', 'Algorithm race'], ['sorts', 'Sorting race']].map(([k, t])=> `<button type="button" role="radio" data-m="${k}" aria-checked="${dsp.mode===k}">${t}</button>`).join('')}</div><div id="dsp-body"></div></div>`;
   root.querySelectorAll('[data-m]').forEach(b=> b.onclick = ()=>{ dsp.mode = b.dataset.m; dsStop(); dspRender(root); routeSync(); });
@@ -33,7 +38,7 @@ function dspRender(root){
   const lb = body.querySelector('#dsp-les'); if(lb) lb.onclick = ()=> dsOpen(DS_SIM_LESSON[dsp.sim], 'watch');
   ds.player = dsPlayer(body.querySelector('#dsp-player'), {sim:dsp.sim});
 }
-function dspRace(el){
+export function dspRace(el){
   const R = DSP_RACES[dsp.race], A = alFind(R.a), B = alFind(R.b), n = R.sizes[dsp.n];
   el.innerHTML = `<div class="dsp-race">
     <div class="dsp-pick" role="radiogroup" aria-label="Race">${DSP_RACES.map((x, i)=> `<button type="button" role="radio" class="dsp-rc" data-r="${i}" aria-checked="${dsp.race===i}"><b>${esc(x.title)}</b></button>`).join('')}</div>
@@ -52,19 +57,19 @@ function dspRace(el){
   if(dsp.res) dspShow(el, R, n, false);
 }
 /* both algorithms get the same generated input: the second one's gen is not used */
-function dspInput(R, n){
+export function dspInput(R, n){
   const A = alFind(R.a), m = A.maxN ? Math.min(n, A.maxN) : n;
   let I = A.gen(m, dsp.kind);
   if(R.a==='linear-search' || R.a==='pair-brute') I = Object.assign({}, I);
   return I;
 }
-function dspRun(el, R, n){
+export function dspRun(el, R, n){
   const I = dspInput(R, n), A = alFind(R.a), B = alFind(R.b);
   const t0 = performance.now(), ca = A.count(I), t1 = performance.now(), cb = B.count(I), t2 = performance.now();
   dsp.res = {I, a:ca[A.opk] || 0, b:cb[B.opk] || 0, ca, cb, ta:t1 - t0, tb:t2 - t1};
   dspShow(el, R, n, true);
 }
-function dspShow(el, R, n, anim){
+export function dspShow(el, R, n, anim){
   const A = alFind(R.a), B = alFind(R.b), r = dsp.res, max = Math.max(1, r.a, r.b);
   const win = r.a===r.b ? 'same' : r.a < r.b ? R.a : R.b, ratio = Math.max(r.a, r.b)/Math.max(1, Math.min(r.a, r.b));
   const right = dsp.guess===win || (dsp.guess==='same' && ratio < 1.2);
@@ -80,7 +85,7 @@ function dspShow(el, R, n, anim){
   else el.querySelectorAll('.dsp-v').forEach(b=> b.textContent = (+b.dataset.to).toLocaleString('en-US'));
 }
 /* side by side on a small input: one Play steps both, so the shorter trace finishes first */
-function dspSmall(el, R){
+export function dspSmall(el, R){
   ds.race.forEach(P=> P.kill()); ds.race = [];
   const A = alFind(R.a), B = alFind(R.b);
   let raw = A.rand(); if(alParse(B, raw).err) raw = B.rand();

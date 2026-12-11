@@ -102,6 +102,13 @@ needs = ["request-lifecycle"]
 
 # ---------- Requests and communication ----------
 [[concept]]
+id = "handshakes"
+title = "Handshakes and connection management"
+stage = "lifecycle"
+focus = "TCP, TLS, resumption, QUIC, WebSockets and mTLS: what each connection costs and how to reuse it"
+needs = ["transport"]
+
+[[concept]]
 id = "http-apis"
 title = "HTTP and APIs"
 stage = "lifecycle"

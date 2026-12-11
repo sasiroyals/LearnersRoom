@@ -1,6 +1,10 @@
 /* 15d-labs-blocks.js: labs for "Staying up" and "Building blocks": rate limits, idempotency, circuit breakers,
    uploads to object storage, search indexes and unique IDs. */
-function labCols(hist, max, H){   /* stacked columns per second: [good, bad] */
+import { esc } from './00-core.js';
+import { LABS, labMs, labSeg, sdClockFmt } from './15-labs.js';
+import { labBig, labBtn, labBtns, labBytes } from './15a-labs-web.js';
+import { labHash } from './15b-labs-data.js';
+export function labCols(hist, max, H){   /* stacked columns per second: [good, bad] */
   const W = 300, n = Math.max(1, hist.length), w = W/30;
   return `<svg viewBox="0 0 ${W} ${H||70}" class="lx-cols-svg" preserveAspectRatio="none" aria-hidden="true">${hist.map(([g,b],i)=>{ const x = W - (n-i)*w, hg = Math.min(1, g/max)*(H||70), hb = Math.min(1, b/max)*(H||70);
     return `<rect x="${x+1}" y="${(H||70)-hg}" width="${w-2}" height="${hg}" class="lx-cg"/><rect x="${x+1}" y="${(H||70)-hg-hb}" width="${w-2}" height="${Math.max(0, Math.min(hb, (H||70)-hg))}" class="lx-cb"/>`; }).join('')}</svg>`;

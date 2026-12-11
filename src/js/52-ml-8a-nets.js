@@ -1,21 +1,24 @@
 /* 52-ml-8a-nets.js: simulations for the "Deep learning" track, part 1 (neurons, networks and how they train). Every
    network is really trained in the browser by 52-ml-0d-deep.js, whose gradients tests/ml/check_ml.py checks against
    finite differences. Training runs are cached by their inputs, so stepping back and forth replays without retraining. */
+import { ML } from './52-ml-0-engine.js';
+import { ML_SIMS, mlNum, mlPctS, mlPlot, mlStage } from './52-ml-1-kit.js';
+import { ML_CL, mlLegend, mlRegion } from './52-ml-3-how.js';
 
-const ML_NN = {};
-const mlNNMemo = (key, make)=> ML_NN[key] || (ML_NN[key] = make());
-const mlP1 = (net, x)=> ML.mlpPredict(net, [x])[0][0];
-const mlNetMap = (P, net, n=28)=> mlRegion(P, (x, y)=> ({p:mlP1(net, [x, y])}), n);
-const mlNetAcc = (net, X, y)=> ML.mean(X.map((x, i)=> +((mlP1(net, x) >= .5)===(y[i]===1))));
+export const ML_NN = {};
+export const mlNNMemo = (key, make)=> ML_NN[key] || (ML_NN[key] = make());
+export const mlP1 = (net, x)=> ML.mlpPredict(net, [x])[0][0];
+export const mlNetMap = (P, net, n=28)=> mlRegion(P, (x, y)=> ({p:mlP1(net, [x, y])}), n);
+export const mlNetAcc = (net, X, y)=> ML.mean(X.map((x, i)=> +((mlP1(net, x) >= .5)===(y[i]===1))));
 
 /* clusters of points around the four corners of a square: the inputs of AND, OR and XOR */
-function mlGateData(gate, seed){ const r = ML.rng(seed), X = [], y = [], rule = {and:(a, b)=> a & b, or:(a, b)=> a | b, xor:(a, b)=> a ^ b}[gate];
+export function mlGateData(gate, seed){ const r = ML.rng(seed), X = [], y = [], rule = {and:(a, b)=> a & b, or:(a, b)=> a | b, xor:(a, b)=> a ^ b}[gate];
   [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(([a, b])=>{ for(let i = 0; i < 15; i++){ X.push([+(a + .13*ML.gauss(r)).toFixed(3), +(b + .13*ML.gauss(r)).toFixed(3)]); y.push(rule(a, b)); } });
   return {X, y, Y:y.map(v=> [v])}; }
-const ML_GATE_BOX = {x:[-.5, 1.5], y:[-.5, 1.5]};
+export const ML_GATE_BOX = {x:[-.5, 1.5], y:[-.5, 1.5]};
 
 /* a network drawn as circles and lines: line width = size of the weight, colour = its sign; node fill = its value */
-function mlNetDiagram(net, vals, o={}){ const sizes = net.sizes, W = o.W || 340, H = o.H || 260, cols = sizes.length, X = l=> 40 + (W - 80)*l/(cols - 1), Y = (l, j)=> H/2 + (j - (sizes[l] - 1)/2)*Math.min(46, (H - 40)/Math.max(...sizes));
+export function mlNetDiagram(net, vals, o={}){ const sizes = net.sizes, W = o.W || 340, H = o.H || 260, cols = sizes.length, X = l=> 40 + (W - 80)*l/(cols - 1), Y = (l, j)=> H/2 + (j - (sizes[l] - 1)/2)*Math.min(46, (H - 40)/Math.max(...sizes));
   let s = `<svg class="ml-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="The network">`, top = Math.max(...net.L.flatMap(L=> L.W.flat().map(Math.abs)), 1e-9);
   net.L.forEach((L, l)=> L.W.forEach((w, j)=> w.forEach((v, k)=>{ s += `<line data-k="e${l}-${j}-${k}" class="ml-wire ${v >= 0 ? 'pos' : 'neg'}${o.hot && o.hot[0]===l ? ' hot' : ''}" x1="${X(l)}" y1="${Y(l, k).toFixed(1)}" x2="${X(l + 1)}" y2="${Y(l + 1, j).toFixed(1)}" stroke-width="${(.6 + 5*Math.abs(v)/top).toFixed(2)}"/>`; })));
   sizes.forEach((n, l)=>{ for(let j = 0; j < n; j++){ const v = vals && vals[l] ? vals[l][j] : null;
@@ -51,7 +54,7 @@ ML_SIMS['perceptron'] = {
 };
 
 /* ---------- 2. Activation functions ---------- */
-const ML_ACT_DATA = (()=>{ const r = ML.rng(8), X = [], Y = []; for(let i = 0; i < 40; i++){ const x = -2 + 4*(i + r())/40; X.push([+x.toFixed(3)]); Y.push([+(Math.sin(2*x) + .5*x + .1*ML.gauss(r)).toFixed(3)]); } return {X, Y}; })();
+export const ML_ACT_DATA = (()=>{ const r = ML.rng(8), X = [], Y = []; for(let i = 0; i < 40; i++){ const x = -2 + 4*(i + r())/40; X.push([+x.toFixed(3)]); Y.push([+(Math.sin(2*x) + .5*x + .1*ML.gauss(r)).toFixed(3)]); } return {X, Y}; })();
 ML_SIMS['activation-functions'] = {
   title:'The bend that makes networks powerful', engine:'train',
   controls:[{k:'act', type:'seg', label:'Activation', opts:[['linear', 'None (linear)'], ['sigmoid', 'Sigmoid'], ['tanh', 'Tanh'], ['relu', 'ReLU']], def:'relu'}],
@@ -156,7 +159,7 @@ ML_SIMS['training-a-network'] = {
 };
 
 /* ---------- 6. Optimisers: SGD, momentum and Adam ---------- */
-const ML_RAVINE = {f:(x, y)=> .05*x*x + 2*y*y, g:(x, y)=> [.1*x, 4*y]};
+export const ML_RAVINE = {f:(x, y)=> .05*x*x + 2*y*y, g:(x, y)=> [.1*x, 4*y]};
 ML_SIMS['optimizers'] = {
   title:'Three ways down the same valley', engine:'maths',
   controls:[{k:'lr', type:'seg', label:'Learning rate', opts:[['0.05', '0.05'], ['0.2', '0.2'], ['0.45', '0.45']], def:'0.2'}],
@@ -183,7 +186,7 @@ ML_SIMS['optimizers'] = {
 };
 
 /* ---------- 7. Weight initialisation, vanishing and exploding signals ---------- */
-const ML_DEEP_X = (()=>{ const r = ML.rng(31); return Array.from({length:200}, ()=> Array.from({length:20}, ()=> ML.gauss(r))); })();
+export const ML_DEEP_X = (()=>{ const r = ML.rng(31); return Array.from({length:200}, ()=> Array.from({length:20}, ()=> ML.gauss(r))); })();
 ML_SIMS['weight-initialisation'] = {
   title:'Start the weights the right size', engine:'maths',
   controls:[{k:'init', type:'seg', label:'Starting weights', opts:[['small', 'Too small (0.01)'], ['xavier', 'Xavier (1/√n)'], ['large', 'Too large (1.5)']], def:'xavier'}],

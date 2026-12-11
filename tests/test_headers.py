@@ -87,16 +87,55 @@ def test_scripts_never_run_from_inline_text_or_unexpected_hosts():
         d = directives(csp)
         assert "'unsafe-inline'" not in d["script-src"]
         assert set(d["script-src"]) - {w for w in d["script-src"] if w.startswith("'sha256-")} == {
-            "'self'", "blob:", "'wasm-unsafe-eval'", "'unsafe-eval'"}
+            "'self'", "blob:", "'wasm-unsafe-eval'"}, "Phase 2B: no 'unsafe-eval' on the page; Python runs in the runner frame"
         assert d["connect-src"][0] == "'self'" and "https://cdn.jsdelivr.net" not in csp, "the Python runners are self-hosted"
         assert d["object-src"] == ["'none'"] and d["base-uri"] == ["'none'"]
         assert d["frame-ancestors"] == ["'none'"] and d["default-src"] == ["'self'"]
 
 
-def test_unsafe_eval_is_there_only_for_skulpt():
-    # Skulpt compiles learners' Python to JavaScript with new Function(); nothing else in the site evaluates text.
+def test_the_page_never_evaluates_text():
+    # Skulpt compiles learners' Python to JavaScript with new Function(): since Phase 2B it runs only in the runner frame
+    # (src/run/), so the page's policy has no 'unsafe-eval' and nothing in the page's code evaluates text.
     src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "src" / "js").glob("*.js")))
     assert not re.search(r"(?<![\w.])eval\(|new Function\(|setTimeout\(\s*['\"`]|setInterval\(\s*['\"`]", src)
+    assert "skulpt" not in "\n".join(inline_scripts((ROOT / "index.html").read_text(encoding="utf-8"))).lower()
+
+
+RUN = HOST["Resources"]["RunFrameHeaders"]
+RUN_ITEMS = items(RUN)
+
+
+def test_the_runner_frame_is_sandboxed_by_its_headers_too():
+    """Phase 2B: assets/run/ gets its own headers. The page frames it with sandbox="allow-scripts"; the header's own
+    sandbox directive keeps it on an opaque origin even when opened on its own, only the site may frame it, and it has no
+    network but blob: addresses. Enforced, not report-only."""
+    csp = RUN_ITEMS["content-security-policy"]
+    d = directives(csp)
+    assert d["sandbox"] == ["allow-scripts"], "never allow-same-origin together with scripts"
+    assert d["frame-ancestors"] == ["'self'"] and d["default-src"] == ["'none'"] and d["connect-src"] == ["blob:"]
+    assert d["worker-src"] == ["blob:"] and d["base-uri"] == ["'none'"] and d["form-action"] == ["'none'"]
+    assert "'self'" not in d["script-src"] and not any(w.startswith("http") for w in d["script-src"])
+    assert "content-security-policy-report-only" not in RUN_ITEMS and "report-uri" not in csp and "report-to" not in csp
+    sec = RUN["Properties"]["ResponseHeadersPolicyConfig"]["SecurityHeadersConfig"]
+    assert sec["FrameOptions"]["FrameOption"] == "SAMEORIGIN" and sec["ReferrerPolicy"]["ReferrerPolicy"] == "no-referrer"
+    assert RUN_ITEMS["permissions-policy"] == SITE_ITEMS["permissions-policy"]
+    dist = HOST["Resources"]["SiteDistribution"]["Properties"]["DistributionConfig"]
+    run = [b for b in dist["CacheBehaviors"] if isinstance(b, dict) and b.get("PathPattern") == "/assets/run/*"]
+    assert len(run) == 1 and run[0]["ResponseHeadersPolicyId"] == {"Ref": "RunFrameHeaders"} and run[0]["TargetOriginId"] == "site-bucket"
+    st = load(STAGING)["Resources"]
+    assert items(st["StagingRunFrameHeaders"])["content-security-policy"] == csp
+
+
+def test_the_runner_frame_page_runs_only_its_pinned_boot_script():
+    built = sorted((ROOT / "assets" / "run").glob("frame.*.html"))
+    assert len(built) == 1, "run python build.py"
+    html = built[0].read_text(encoding="utf-8")
+    bodies = inline_scripts(html)
+    meta = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', html).group(1)
+    d = directives(meta)
+    assert len(bodies) == 1 and d["script-src"][0] == sha(bodies[0])
+    assert "'unsafe-inline'" not in d["script-src"] and d["default-src"] == ["'none'"] and d["connect-src"] == ["blob:"]
+    assert html.count("<script") == 1, "the frame page loads no script file"
 
 
 def test_nothing_is_collected():

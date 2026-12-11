@@ -3,10 +3,15 @@
    Prices are AWS us-east-1 on-demand list prices checked 2026-12-08. Nothing here calls or runs an AI model. */
 
 /* 8B on one H100 or 70B on four: the two set-ups most lessons compare */
-const aiSetup = m=> m==='70b' ? {model:'70b', tp:4} : {model:'8b', tp:1};
-const aiUsd = v=> aiFmt.usd(v);
+import { esc } from './00-core.js';
+import { LABS, labSeg } from './15-labs.js';
+import { labBars, labBig, labSheet } from './15a-labs-web.js';
+import { labNote, labPct } from './15f-labs-found.js';
+import { AI_MODELS, aiFmt, aiKvPerToken, aiServe } from './70-aisd-0-model.js';
+export const aiSetup = m=> m==='70b' ? {model:'70b', tp:4} : {model:'8b', tp:1};
+export const aiUsd = v=> aiFmt.usd(v);
 /* a memory bar for one copy of a model: weights, cache in use, cache reserved but empty, free */
-function aiMemBar(S, reserved){
+export function aiMemBar(S, reserved){
   const tot = S.tp * S.G.mem, seg = (v, c, t)=> v > 0 ? `<i class="${c}" style="width:${Math.max(.6, v/tot*100).toFixed(2)}%" title="${esc(t)}"></i>` : '';
   const w = Math.min(S.weights, tot), used = S.fits ? S.kvUsed : 0, res = S.fits && reserved ? Math.max(0, reserved - used) : 0;
   const free = Math.max(0, tot - w - used - res);
@@ -16,8 +21,8 @@ function aiMemBar(S, reserved){
 }
 
 /* ---------- streaming: when do the words reach the reader ---------- */
-const AI_RTT = .05, AI_READ = 5;   /* network round trip 50 ms; people read about 5 tokens (4 words) a second */
-function aiStream(S){
+export const AI_RTT = .05, AI_READ = 5;   /* network round trip 50 ms; people read about 5 tokens (4 words) a second */
+export function aiStream(S){
   const sv = aiServe({batch:S.batch, output:S.out}), tool = S.tool ? 90 : 0, half = Math.floor(S.out/2);
   /* token i is written at prefill + (i+1) steps, plus the tool call's pause after half the answer */
   const at = i=> sv.prefill + (i + 1)*sv.step + (S.tool && i >= half ? tool : 0);
@@ -30,15 +35,15 @@ function aiStream(S){
 }
 
 /* ---------- static and continuous batching: a picture of 16 slots ---------- */
-const AI_LENS = [50, 70, 90, 110, 130, 150, 170, 190, 210, 230, 250, 270, 290, 320, 380, 1000];   /* answers from 50 to 1,000 tokens, mean 249 */
-function aiBatch(S){
+export const AI_LENS = [50, 70, 90, 110, 130, 150, 170, 190, 210, 230, 250, 270, 290, 320, 380, 1000];   /* answers from 50 to 1,000 tokens, mean 249 */
+export function aiBatch(S){
   const B = S.how==='one' ? 1 : S.cap, sv = aiServe({batch:B});
   if(S.how!=='static') return {B, sv, rps: sv.rps, step: sv.step, useful: 1, perM: sv.usdPerM, perUser: 1/sv.step};
   /* a static batch starts full, reads its prompts, then decodes until its longest answer ends (the 1,000-token limit) */
   const rps = B / (1000*sv.decode + B*sv.prefill), useful = 250/1000;
   return {B, sv, rps, step: sv.decode, useful, perM: sv.usdHour / (rps*250*3600) * 1e6, perUser: 1/sv.decode};
 }
-function aiSlots(S){
+export function aiSlots(S){
   const W = 560, rows = S.how==='one' ? 1 : 16, H = rows*12, steps = 1000, x = s=> s/steps*W;
   let r = '';
   for(let i = 0; i < rows; i++){
@@ -50,19 +55,19 @@ function aiSlots(S){
 }
 
 /* ---------- GPU autoscaling: one day, minute by minute ---------- */
-function gsDemand(p){
+export function gsDemand(p){
   return Array.from({length:1440}, (_, t)=>{
     const day = 100 + 400*(1 - Math.cos(2*Math.PI*(t - 480)/1440))/2;                  /* 100/s at 08:00 ... 500/s at 20:00 */
     const up = p==='launch' && t >= 720 && t < 840 ? 600*Math.min(1, (t - 719)/2) : 0;  /* launch: +600/s from 12:00 to 14:00 */
     return day + up;
   });
 }
-function gsStart(model, warm){
+export function gsStart(model, warm){
   const w = AI_MODELS[model].params*2;
   return warm ? [['Start a stopped instance', 60], ['Weights from local disk (5 GB/s)', w/5e9], ['Engine warm-up', 30]]
     : [['Boot a new GPU instance', 240], ['Pull the serving image (10 GB)', 40], ['Weights from object storage (1 GB/s)', w/1e9], ['Engine warm-up', 30]];
 }
-function gsRun(S){
+export function gsRun(S){
   const sv = aiServe(aiSetup(S.model)), c = sv.rps, per = c*.7;
   const d = gsDemand(S.p), peak = Math.max(...d), parts = gsStart(S.model, S.policy==='warm' || S.policy==='sched');
   const delay = parts.reduce((a, x)=> a + x[1], 0)/60, cap = [], pending = [];

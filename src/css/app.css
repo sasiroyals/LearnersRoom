@@ -2198,6 +2198,11 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 .lab .pl-goals{margin-top:12px}
 .lab-win{display:block;font-style:normal;color:var(--good);font-size:13px}
 @media (max-width:760px){.lab-board{grid-template-columns:1fr}.lab-nums{grid-template-columns:1fr 1fr}.lab-ctl{margin:10px 12px 0}.lab-board,.lab-say{margin-left:12px;margin-right:12px}}
+/* Operate it shows a chapter's lab without the side column of numbers (the guide has its own), so the picture takes the
+   card's width; a live-traffic chapter shows its architecture canvas as Run it yourself does (it scrolls sideways on phones) */
+.op-lab .lab-board{grid-template-columns:minmax(0,1fr)}
+.lab-k-live .lab-main{padding:0;border:0;background:none;overflow:visible;min-height:0}
+.lab-k-live .pl-canvas{margin:0}
 /* page-load gantt */
 .lab-gantt{display:grid;gap:7px}
 .lg-row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;align-items:center}
@@ -2292,7 +2297,7 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 /* foundation labs (15f): model notes, packets on the wire, the queueing curve */
 .lx-note{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
 /* the DSA lessons also use .lx-note (centred, mono); inside a concept lab it is the stated model, in body text */
-#lab-main .lx-note{margin:14px 0 0;font:12.5px/1.5 var(--f-body);text-align:left}
+#lab-main .lx-note,#op-rig .lx-note{margin:14px 0 0;font:12.5px/1.5 var(--f-body);text-align:left}
 #lab-main .lx-bars+.lx-bars,#lab-main .lx-tiles+.lx-bars{margin-top:14px}
 .lx-pk{margin-bottom:14px}
 .lx-pkrow{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}

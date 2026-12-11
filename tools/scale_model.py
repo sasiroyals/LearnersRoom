@@ -17,9 +17,14 @@ PEAK_FACTOR = 3.0           # busiest hour vs the daily average
 MAU_SHARE = 0.35            # monthly active / registered
 SIGNED_IN = 0.60            # share of active learners signed in with Google once accounts are on
 FIRST_VISIT = 0.20          # sessions on a cold cache (new browser or after a deploy changed what they use)
-MB_FIRST, MB_RETURN = 0.90, 0.06   # compressed MB: Home + one track cold / page check + small changed bundles
+# What a session fetches from the CDN. Phase 2B measured (tools/nav_timings.cjs, Lighthouse network requests, phone
+# profile, 2026-12-11): Home cold 247 KB in 5 requests; switching to a track adds 252 KB on average (15 tracks) in
+# about 24 requests (the shell, the track's chunks and the opened lesson's own bundle). Phase 2 measured 268 KB + 315 KB
+# in 5 + 4 requests (its model assumed 0.90 MB and 18). A returning session revalidates index.html and fetches only the
+# lessons it has not opened before (about 4, 10-30 KB each). `--release p2` prints the Phase 2 assumptions.
+RELEASES = {"p2": (0.90, 0.06, 18, 4), "p2b": (0.50, 0.08, 30, 8)}
+MB_FIRST, MB_RETURN, REQ_FIRST, REQ_RETURN = RELEASES["p2b"]   # compressed MB and CDN requests: cold / returning session
 PYODIDE_MB, PYODIDE_SHARE = 4.7, 0.05   # the judge runtime, once per browser per version
-REQ_FIRST, REQ_RETURN = 18, 4
 API_PER_SESSION = 8         # session refresh, progress read, ~6 debounced progress writes (signed-in only)
 WRU_PER_WRITE, RRU_PER_READ = 5, 10
 KB_PER_LEARNER = 50         # progress items stored per signed-in learner
@@ -70,13 +75,17 @@ def fmt(x):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--dau", type=float, default=DAU_SHARE)
+    ap.add_argument("--release", choices=sorted(RELEASES), default="p2b")
     a = ap.parse_args(argv)
+    global MB_FIRST, MB_RETURN, REQ_FIRST, REQ_RETURN
+    MB_FIRST, MB_RETURN, REQ_FIRST, REQ_RETURN = RELEASES[a.release]
     rows = [model(n, a.dau) for n in (100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000)]
-    print(f"| Registered | Daily active ({a.dau:.0%}) | Peak concurrent | Sessions / month | CDN out / month | Site cost / month | "
+    print(f"Release {a.release}: {MB_FIRST} MB / {REQ_FIRST} requests per cold session, {MB_RETURN} MB / {REQ_RETURN} per returning one\n")
+    print(f"| Registered | Daily active ({a.dau:.0%}) | Peak concurrent | Sessions / month | CDN out / month | CDN requests / month | Site cost / month | "
           "API calls / month (peak per s) | Accounts + sync cost / month (when on) | Of which Cognito |")
-    print("|---|---|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|---|---|---|")
     for r in rows:
-        print(f"| {r['n']:,} | {fmt(r['dau'])} | {fmt(r['peak'])} | {fmt(r['sessions'])} | {fmt(r['gb'])} GB | ${fmt(r['cdn'])} | "
+        print(f"| {r['n']:,} | {fmt(r['dau'])} | {fmt(r['peak'])} | {fmt(r['sessions'])} | {fmt(r['gb'])} GB | {fmt(r['req'])} | ${fmt(r['cdn'])} | "
               f"{fmt(r['calls'])} ({fmt(r['peak_rps'])}) | ${fmt(r['accounts'])} | ${fmt(r['cog'])} |")
 
 

@@ -15,40 +15,45 @@
               nothing.
    query      picks one of the above (or pipeline) from the shape of the SQL, so a learner can edit a lesson's query
               into a different kind of query and still get a simulation. */
-const SQ_WORDS = ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'HAVING', 'WINDOW', 'ORDER BY', 'LIMIT', 'OFFSET', 'FETCH', 'UNION', 'INTERSECT', 'EXCEPT'];
-const SQ_AGG_RE = /\b(count|sum|avg|min|max|string_agg|array_agg|bool_and|bool_or|every)\s*\(/gi;
-const SQ_FAIL = 'The simulation could not follow this query exactly. It still runs: try it in the Playground.';
+import { esc } from './00-core.js';
+import { sqInline } from './00e-ui.js';
+import { sqlErr, sqlFmt, sqlLab, sqlSetupOf, sqlSplit } from './41-sql-db.js';
+import { sqArrow, sqStage, sqTbl } from './44-sql-learn.js';
+import { SQL_SIMS, sqClauses, sqColsIn, sqIdent, sqLineOf, sqLinesOfClause, sqMeta, sqParen, sqPl, sqQ, sqResolve, sqSay, sqSplitList, sqSubs } from './45-sql-sims.js';
+export const SQ_WORDS = ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'HAVING', 'WINDOW', 'ORDER BY', 'LIMIT', 'OFFSET', 'FETCH', 'UNION', 'INTERSECT', 'EXCEPT'];
+export const SQ_AGG_RE = /\b(count|sum|avg|min|max|string_agg|array_agg|bool_and|bool_or|every)\s*\(/gi;
+export const SQ_FAIL = 'The simulation could not follow this query exactly. It still runs: try it in the Playground.';
 /* text with every bracketed SELECT blanked out (same length), so tests on the outer query ignore inner ones */
-function sqBlankSubs(s){
+export function sqBlankSubs(s){
   let out = s; const re = /\(\s*select\b/gi; let m;
   while((m = re.exec(out))){ const e = sqParen(out, m.index); if(e < 0) break; out = out.slice(0, m.index) + ' '.repeat(e - m.index + 1) + out.slice(e + 1); re.lastIndex = m.index + 1; }
   return out;
 }
 /* the calls of the functions matched by re, outside inner SELECTs: name, whole text and the text between the brackets */
-function sqCalls(s, re){
+export function sqCalls(s, re){
   const bare = sqBlankSubs(s), out = []; re.lastIndex = 0; let m;
   while((m = re.exec(bare))){ const open = m.index + m[0].length - 1, e = sqParen(s, open); if(e < 0) break; out.push({name:m[1].toLowerCase(), text:s.slice(m.index, e + 1), arg:s.slice(open + 1, e).trim()}); }
   return out;
 }
 /* a SELECT list item: its expression and the name it was given with AS */
-function sqItem(it){ const m = it.match(/^([\s\S]*?)\s+as\s+("?)([A-Za-z_][\w$]*)\2\s*$/i); return m ? {expr:m[1].trim(), name:m[3]} : {expr:it.trim(), name:''}; }
-async function sqReal(db, s){ try{ return await sqQ(db, s); }catch(e){ const x = sqlErr(e); throw new Error('PostgreSQL rejected the query: ' + x.message + (x.hint ? ' Hint: ' + x.hint : '')); } }
-const sqRowKey = v=> v.map(x=>{ const f = sqlFmt(x); return f===null ? '\u0000' : f; }).join('\u0001');
+export function sqItem(it){ const m = it.match(/^([\s\S]*?)\s+as\s+("?)([A-Za-z_][\w$]*)\2\s*$/i); return m ? {expr:m[1].trim(), name:m[3]} : {expr:it.trim(), name:''}; }
+export async function sqReal(db, s){ try{ return await sqQ(db, s); }catch(e){ const x = sqlErr(e); throw new Error('PostgreSQL rejected the query: ' + x.message + (x.hint ? ' Hint: ' + x.hint : '')); } }
+export const sqRowKey = v=> v.map(x=>{ const f = sqlFmt(x); return f===null ? '\u0000' : f; }).join('\u0001');
 /* the picture's final rows against PostgreSQL's answer: in order when the query has ORDER BY, as a bag otherwise */
-function sqSame(real, rows, ordered){ const a = real.map(sqRowKey), b = rows.map(sqRowKey); return ordered ? a.join('\n')===b.join('\n') : a.slice().sort().join('\n')===b.slice().sort().join('\n'); }
-const sqShort = (t, n)=> t.length > (n || 34) ? t.slice(0, (n || 34) - 1) + '…' : t;
-const sqTail = K=> (K.WHERE ? ' WHERE ' + K.WHERE : '');
-const sqEnd = K=> (K['ORDER BY'] ? ' ORDER BY ' + K['ORDER BY'] : '') + (K.LIMIT ? ' LIMIT ' + K.LIMIT : '') + (K.OFFSET ? ' OFFSET ' + K.OFFSET : '');
+export function sqSame(real, rows, ordered){ const a = real.map(sqRowKey), b = rows.map(sqRowKey); return ordered ? a.join('\n')===b.join('\n') : a.slice().sort().join('\n')===b.slice().sort().join('\n'); }
+export const sqShort = (t, n)=> t.length > (n || 34) ? t.slice(0, (n || 34) - 1) + '…' : t;
+export const sqTail = K=> (K.WHERE ? ' WHERE ' + K.WHERE : '');
+export const sqEnd = K=> (K['ORDER BY'] ? ' ORDER BY ' + K['ORDER BY'] : '') + (K.LIMIT ? ' LIMIT ' + K.LIMIT : '') + (K.OFFSET ? ' OFFSET ' + K.OFFSET : '');
 /* the order PostgreSQL works through a SELECT, with the clauses this query has */
-function sqOrderSide(K, cur, extra){
+export function sqOrderSide(K, cur, extra){
   const has = {from:true, where:'WHERE' in K, group:'GROUP BY' in K || extra==='agg', having:'HAVING' in K, select:true, window:extra==='window', order:'ORDER BY' in K, limit:'LIMIT' in K || 'OFFSET' in K};
   const list = [['from', 'FROM / JOIN'], ['where', 'WHERE'], ['group', 'GROUP BY'], ['having', 'HAVING'], ['window', 'Window functions'], ['select', 'SELECT'], ['order', 'ORDER BY'], ['limit', 'LIMIT']].filter(([k])=> has[k]);
   return `<ol class="sq-ord">${list.map(([k, t])=> `<li class="${k===cur ? 'on' : ''}">${t}</li>`).join('')}</ol><p class="sq-ord-n">The order PostgreSQL works through a SELECT. It is not the order the clauses are written in.</p>`;
 }
-const sqKeys = (M, cols)=> Object.fromEntries(cols.filter(c=> M.pk.includes(c)).map(c=> [c, 'pk']).concat(cols.filter(c=> M.fks.some(f=> f.cols.includes(c)) && !M.pk.includes(c)).map(c=> [c, 'fk'])));
+export const sqKeys = (M, cols)=> Object.fromEntries(cols.filter(c=> M.pk.includes(c)).map(c=> [c, 'pk']).concat(cols.filter(c=> M.fks.some(f=> f.cols.includes(c)) && !M.pk.includes(c)).map(c=> [c, 'fk'])));
 
 /* ---------- which builder fits a query ---------- */
-function sqShape(s){
+export function sqShape(s){
   if(/^\s*with\s+recursive\b/i.test(s)) return 'recursive';
   if(/^\s*with\b/i.test(s)) return 'cte';
   if(!/^\s*select\b/i.test(s)) throw new Error('This simulation follows one SELECT query. Other statements run in the Playground.');
@@ -72,7 +77,7 @@ SQL_SIMS.query = {
 };
 
 /* ---------- join: two tables, compared row by row ---------- */
-function sqParseFrom(from){
+export function sqParseFrom(from){
   const f = from.trim().replace(/\s+/g, ' ');
   const tbl = `("?[A-Za-z_][\\w.]*"?)(?: (?:AS )?(?!(?:INNER|LEFT|RIGHT|FULL|CROSS|NATURAL|JOIN|ON|USING|OUTER)\\b)([A-Za-z_]\\w*))?`;
   const side = (t, al)=> ({t, al:al || t.replace(/"/g, '').split('.').pop()});
@@ -440,7 +445,7 @@ SQL_SIMS.setop = {
 };
 
 /* ---------- WITH: named queries first ---------- */
-function sqParseWith(s){
+export function sqParseWith(s){
   const m = s.match(/^\s*with\s+(recursive\s+)?/i); if(!m) return null;
   let i = m[0].length; const ctes = [];
   for(;;){
@@ -453,7 +458,7 @@ function sqParseWith(s){
   const lead = s.slice(i).match(/^\s*/)[0].length;
   return {recursive:!!m[1], ctes, main:s.slice(i + lead), mainAt:i + lead};
 }
-const sqSpan = (s, a, b)=>{ const x = sqLineOf(s, a), y = sqLineOf(s, b); return Array.from({length:y - x + 1}, (_, i)=> x + i); };
+export const sqSpan = (s, a, b)=>{ const x = sqLineOf(s, a), y = sqLineOf(s, b); return Array.from({length:y - x + 1}, (_, i)=> x + i); };
 SQL_SIMS.cte = {
   async run(db, s, authored){
     const W = sqParseWith(s);

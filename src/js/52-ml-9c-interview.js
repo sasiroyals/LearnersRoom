@@ -5,21 +5,25 @@
    then reveal the answer, tick the points they covered and rate themselves. `see` links open the lesson whose
    simulation shows the idea (ml/<lesson>) or an exercise that practises it (mlx/<exercise>). Progress is shared with
    the ML topic of the Interview section (32-interview.js lists the same questions): lr.iq.rate and lr.iq.ans. */
-const mli = { lvl:'all', area:'all', open:{} };
-const MLI_LV = ['Junior', 'Mid-level', 'Senior'];
-const MLI_RATES = [['good', 'I had it'], ['part', 'Partly'], ['miss', 'Missed it']];
-function mliState(){
+import { esc } from './00-core.js';
+import { cxInline, cxRef } from './07e-refs.js';
+import { IQ_ANS, IQ_RATE, iqJ, iqSet } from './20k-kit.js';
+import { ML_INTERVIEW } from './gen/interview.ML_INTERVIEW.js';
+export const mli = { lvl:'all', area:'all', open:{} };
+export const MLI_LV = ['Junior', 'Mid-level', 'Senior'];
+export const MLI_RATES = [['good', 'I had it'], ['part', 'Partly'], ['miss', 'Missed it']];
+export function mliState(){
   const R = iqJ(IQ_RATE), A = iqJ(IQ_ANS), out = {};
   ML_INTERVIEW.forEach(q=>{ if(R[q.id] || A[q.id]) out[q.id] = Object.assign({}, A[q.id], R[q.id] ? {r:R[q.id].r} : {}); });
   return out;
 }
-function mliSave(id, patch){
+export function mliSave(id, patch){
   if(patch.r) iqSet(IQ_RATE, id, ()=> ({r:patch.r, at:Date.now()}));
   const rest = Object.assign({}, patch); delete rest.r;
   if(Object.keys(rest).length) iqSet(IQ_ANS, id, cur=> Object.assign({}, cur, rest));
 }
-const mliSee = ref =>{ const [k, id] = ref.split('/'); const r = (k==='ml' || k==='mlx') ? cxRef(k, id) : null; return r ? {ref, t:(k==='ml' ? 'Lesson: ' : 'Exercise: ') + r.t, go:r.go} : null; };
-function mliCard(q, s){
+export const mliSee = ref =>{ const [k, id] = ref.split('/'); const r = (k==='ml' || k==='mlx') ? cxRef(k, id) : null; return r ? {ref, t:(k==='ml' ? 'Lesson: ' : 'Exercise: ') + r.t, go:r.go} : null; };
+export function mliCard(q, s){
   const open = !!mli.open[q.id], ticks = s.ticks || [], see = (q.see || []).map(mliSee).filter(Boolean);
   return `<article class="sqi-q${open ? ' open' : ''}" id="mli-${q.id}">
     <button type="button" class="sqi-h" data-mliopen="${q.id}" aria-expanded="${open}"><span class="sqp-lv ${q.level==='Junior' ? 'easy' : q.level==='Senior' ? 'hard' : 'medium'}">${esc(q.level)}</span><span class="t">${cxInline(q.q)}</span><span class="r">${s.r ? esc((MLI_RATES.find(x=> x[0]===s.r) || [])[1] || '') : ''}</span></button>
@@ -34,7 +38,7 @@ function mliCard(q, s){
       : `<button type="button" class="btn sm" data-mlishow="${q.id}">Show a strong answer</button>`}
     </div>` : ''}</article>`;
 }
-function mliList(){
+export function mliList(){
   const st = mliState(), areas = [...new Set(ML_INTERVIEW.map(q=> q.area))];
   const list = ML_INTERVIEW.filter(q=> (mli.lvl==='all' || q.level===mli.lvl) && (mli.area==='all' || q.area===mli.area));
   const rated = ML_INTERVIEW.filter(q=> st[q.id] && st[q.id].r).length, good = ML_INTERVIEW.filter(q=> st[q.id] && st[q.id].r==='good').length;
@@ -44,7 +48,7 @@ function mliList(){
     <div class="sqp-f" role="group" aria-label="Area">${[['all', 'All areas'], ...areas.map(a=> [a, a])].map(([k, t])=> `<button type="button" class="ds-tb" data-mliarea="${esc(k)}" aria-pressed="${mli.area===k}">${esc(t)}</button>`).join('')}</div></div>
     ${groups || '<p class="sq-muted">No questions match these filters.</p>'}`;
 }
-function mlInterviewRender(root){
+export function mlInterviewRender(root){
   if(!root) return;
   const y = window.scrollY;
   root.innerHTML = `<div class="sqi mli">${mliList()}</div>`;

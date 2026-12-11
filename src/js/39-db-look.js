@@ -11,7 +11,11 @@
                      which the student can switch off (its keys are served by the copies on the other nodes)
      live   true draws the controls, the four numbers and the challenge; false draws only the picture, in a calm
             working state (`card`), for the hub card. */
-const DB_MACHINES = {
+import { esc } from './00-core.js';
+import { Rig, RigModel, rigFmt } from './17-rig.js';
+import { DS_ICON, dsReduce } from './20k-kit.js';
+import { dbBump } from './39-db-fx.js';
+export const DB_MACHINES = {
   sql:{
     label:'A live model of an app on PostgreSQL: students, app servers, an optional Redis cache, and PostgreSQL with read replicas',
     st:{rps:3000, replicas:0, cache:false}, card:{rps:6000, replicas:1},
@@ -66,8 +70,8 @@ const DB_MACHINES = {
     act(s, k){ if(k==='kill') s.down = !s.down; if(k==='add') s.nodes = s.nodes===5 ? 3 : s.nodes + 1; },
   },
 };
-const DB_RIGS = new Set();
-function dbMachine(host, which, o={}){
+export const DB_RIGS = new Set();
+export function dbMachine(host, which, o={}){
   const D = DB_MACHINES[which], s = Object.assign({}, D.st);
   if(!o.live) Object.assign(s, D.card);
   DB_RIGS.forEach(R=>{ if(!document.contains(R.host)){ Rig.stop(R); DB_RIGS.delete(R); } });
@@ -114,7 +118,7 @@ function dbMachine(host, which, o={}){
 window.LR_DB_LOOK = { machine: dbMachine, machines: DB_MACHINES };
 
 /* ---------- the module page head: words and the next lesson on the left, the live machine on the right ---------- */
-function dbHero(o){
+export function dbHero(o){
   return `<header class="db-hero"><div class="db-hero-t"><p class="al-eye">${esc(o.kick)}</p><h1>${esc(o.title)}</h1><p class="ds-lede">${esc(o.lede)}</p>
       <p class="db-facts">${o.facts.map(([n, w])=> `<span><b class="tnum">${esc(n)}</b>${esc(w)}</span>`).join('')}</p>
       <div class="db-prog"><span class="db-prog-t"><b class="tnum">${o.done}</b> of ${o.all} lessons watched to the end</span><span class="ds-bar"><i style="width:${Math.round(100*o.done/Math.max(1, o.all))}%"></i></span></div>
@@ -122,6 +126,6 @@ function dbHero(o){
     <div class="db-hero-m" id="${o.id}"></div></header>`;
 }
 /* a lesson tile: its own simulation, frozen at a real step of a real run, as the picture */
-function dbThumb(el, draw){
+export function dbThumb(el, draw){
   el.innerHTML = `<div class="db-thumb-in" aria-hidden="true" inert>${draw}</div>`;
 }

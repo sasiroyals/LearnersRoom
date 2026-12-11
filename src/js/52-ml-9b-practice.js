@@ -5,17 +5,28 @@
    Code exercises from content/ml/code.toml: write one ML function in plain Python. It runs in the browser (Skulpt, the
    runner of the Python course) against every test; the first two are shown as examples. Solved = all tests pass, stored as
    lr.ml.code.<id> with the draft in lr.ml.code.<id>.draft. */
-const ML_CH = (MLD.challenges || []), ML_CH_BY = Object.fromEntries(ML_CH.map(c=> [c.id, c]));
-const ML_CH_LEVELS = ['Easy', 'Medium', 'Hard'];
-const mlChDone = id => { try{ return !!(JSON.parse(store.get('lr.ml.ch.' + id) || 'null') || {}).solved; }catch(e){ return false; } };
-const mlChModels = c => (c.models || [c.model]).map(m=> MLPL_MODELS[m].name).join(', ');
+import { esc, store } from './00-core.js';
+import { mode, setMode } from './00d-modes.js';
+import { toast } from './00e-ui.js';
+import { explainError, pyIsReady, runPy } from './04-tracer.js';
+import { Auth } from './10-auth.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON } from './20k-kit.js';
+import { mlNum, mlPctS } from './52-ml-1-kit.js';
+import { ML_LES, ml, mlOpen, renderMl } from './52-ml-9-page.js';
+import { MLPL_MODELS, MLPL_SAMPLE2, MLPL_SETS, mlPlayRender, mlpl, mlplChStart, mlplGoalText, mlplMeets, mlplMetrics, mlplSecond } from './52-ml-9a-play.js';
+import { ML_DATA as MLD } from './gen/ml.ML_DATA.js';
+export const ML_CH = (MLD.challenges || []), ML_CH_BY = Object.fromEntries(ML_CH.map(c=> [c.id, c]));
+export const ML_CH_LEVELS = ['Easy', 'Medium', 'Hard'];
+export const mlChDone = id => { try{ return !!(JSON.parse(store.get('lr.ml.ch.' + id) || 'null') || {}).solved; }catch(e){ return false; } };
+export const mlChModels = c => (c.models || [c.model]).map(m=> MLPL_MODELS[m].name).join(', ');
 
-const ML_CX = (MLD.code || []), ML_CX_BY = Object.fromEntries(ML_CX.map(c=> [c.id, c]));
-const mlCxSt = id => { try{ return JSON.parse(store.get('lr.ml.code.' + id) || 'null') || {}; }catch(e){ return {}; } };
-const mlCxDone = id => !!mlCxSt(id).solved;
-const mlCxFn = c => (c.starter.match(/def\s+(\w+)/) || [])[1] || '';
+export const ML_CX = (MLD.code || []), ML_CX_BY = Object.fromEntries(ML_CX.map(c=> [c.id, c]));
+export const mlCxSt = id => { try{ return JSON.parse(store.get('lr.ml.code.' + id) || 'null') || {}; }catch(e){ return {}; } };
+export const mlCxDone = id => !!mlCxSt(id).solved;
+export const mlCxFn = c => (c.starter.match(/def\s+(\w+)/) || [])[1] || '';
 
-function mlPracticeRender(host){
+export function mlPracticeRender(host){
   if(ml.chId && ML_CH_BY[ml.chId]) return mlChOpenView(host, ML_CH_BY[ml.chId]);
   if(typeof mlChLeave==='function') mlChLeave();
   if(ml.chId && ML_CX_BY[ml.chId]) return mlCxOpenView(host, ML_CX_BY[ml.chId]);
@@ -36,8 +47,8 @@ function mlPracticeRender(host){
   host.querySelectorAll('[data-cx]').forEach(b=> b.onclick = ()=> mlChOpen(b.dataset.cx));
   host.querySelectorAll('.mlch-jump a').forEach(a=> a.onclick = e=>{ e.preventDefault(); const t = host.querySelector(a.getAttribute('href')); if(t) t.scrollIntoView({behavior:'smooth', block:'start'}); });
 }
-function mlChOpen(id){ if(!ML_CH_BY[id] && !ML_CX_BY[id]) return; ml.tab = 'practice'; ml.id = null; ml.chId = id; if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); } scrollTo(0, 0); }
-function mlChOpenView(host, c){
+export function mlChOpen(id){ if(!ML_CH_BY[id] && !ML_CX_BY[id]) return; ml.tab = 'practice'; ml.id = null; ml.chId = id; if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); } scrollTo(0, 0); }
+export function mlChOpenView(host, c){
   if(!mlpl.free) mlpl.free = {set:mlpl.set, noise:mlpl.noise, n:mlpl.n, seed:mlpl.seed, model:mlpl.model, s:JSON.parse(JSON.stringify(mlpl.s))};
   const st = mlplChStart(c);
   Object.assign(mlpl, {ch:c, chState:null, set:c.data.set, noise:c.data.noise, n:st.n, seed:1, model:st.model}); mlpl.s[st.model] = st.s;
@@ -56,10 +67,10 @@ function mlChOpenView(host, c){
   mlPlayRender(host.querySelector('#mlch-play'));
 }
 /* leaving a challenge gives the free Playground back exactly as it was */
-function mlChLeave(){ if(!mlpl.ch) return; mlpl.ch = null; mlpl.chState = null; if(mlpl.free){ const f = mlpl.free; Object.assign(mlpl, {set:f.set, noise:f.noise, n:f.n, seed:f.seed, model:f.model, s:f.s}); mlpl.free = null; } }
+export function mlChLeave(){ if(!mlpl.ch) return; mlpl.ch = null; mlpl.chState = null; if(mlpl.free){ const f = mlpl.free; Object.assign(mlpl, {set:f.set, noise:f.noise, n:f.n, seed:f.seed, model:f.model, s:f.s}); mlpl.free = null; } }
 
 /* the goal panel: each goal on the sample shown (at the current checkpoint), then the second sample's verdict */
-function mlChGoal(r, cp){
+export function mlChGoal(r, cp){
   const box = mlpl.host && mlpl.host.querySelector('.mlpl-goal'); if(!box || !mlpl.ch) return;
   const c = mlpl.ch, m = mlplMetrics(cp), ok = mlplMeets(m, c.goal), S = mlpl.chState && mlpl.chState.run===r ? mlpl.chState : null, last = cp===r.cps[r.cps.length - 1];
   const val = (g, mm)=> g[0]==='gap' ? `${mlNum(mm.gap, 1)} points` : mlPctS(mm[g[0]], 1);
@@ -72,7 +83,7 @@ function mlChGoal(r, cp){
       (S.pass ? `<p class="mlch-win"><b>Solved.</b> ${esc(c.why)}</p>` : '<p class="mlch-s2">It passed here by luck of the sample, not on new data. Find settings that hold up on both.</p>'); }
   box.innerHTML = `<div class="al-ph"><span>Goal</span></div><ul class="mlch-gl">${c.goal.map((g, i)=> `<li class="${ok[i] ? 'ok' : 'no'}"><span>${esc(mlplGoalText(g))}</span><b class="tnum">${val(g, m)} ${ok[i] ? '✓' : '✗'}</b></li>`).join('')}</ul>${s2}`;
 }
-function mlChJudge(r){
+export function mlChJudge(r){
   const c = mlpl.ch, m1 = mlplMetrics(r.cps[r.cps.length - 1]);
   if(!mlplMeets(m1, c.goal).every(Boolean)){ mlpl.chState = {run:r, m1, pending:false, pass:false, m2:null}; return; }
   const S = mlpl.chState = {run:r, m1, pending:true};
@@ -87,8 +98,8 @@ function mlChJudge(r){
 }
 
 /* ---------- code exercises ---------- */
-const mlcx = {id:null, busy:false, res:null, hints:0};
-function mlCxOpenView(host, c){
+export const mlcx = {id:null, busy:false, res:null, hints:0};
+export function mlCxOpenView(host, c){
   if(mlcx.id!==c.id){ mlcx.id = c.id; mlcx.res = null; mlcx.hints = 0; }
   const st = mlCxSt(c.id), draft = store.get('lr.ml.code.' + c.id + '.draft');
   const lesson = ML_LES[c.lesson], i = ML_CX.indexOf(c), nx = ML_CX[i + 1];
@@ -126,9 +137,9 @@ function mlCxOpenView(host, c){
   q('[data-submit]').onclick = ()=> mlCxRun(host, c, 'submit');
   q('[data-reset]').onclick = ()=>{ ed.value = c.starter; store.set('lr.ml.code.' + c.id + '.draft', c.starter); mlcx.res = null; q('.mlcx-out').innerHTML = mlCxOutHtml(c); ed.focus(); };
 }
-function mlCxOutHtml(c){
+export function mlCxOutHtml(c){
   const R = mlcx.res;
-  if(mlcx.busy) return `<p class="mlcx-wait">${window.Sk ? 'Running your code…' : 'Loading the Python runner…'}</p>`;
+  if(mlcx.busy) return `<p class="mlcx-wait">${pyIsReady() ? 'Running your code…' : 'Loading the Python runner…'}</p>`;
   if(!R || R.id!==c.id) return '<p class="mlcx-wait">Run examples tries the two examples. Submit runs every test and marks the exercise solved when all pass.</p>';
   if(R.fail) return `<div class="sqp-v bad" role="status"><b>Could not run.</b> ${esc(R.fail)}</div>`;
   const pass = R.items.filter(x=> x.ok).length, all = R.items.length;
@@ -140,7 +151,7 @@ function mlCxOutHtml(c){
 }
 /* numbers match when they agree to 1e-6 (relative for big ones): the browser's float rounding can differ from CPython's in
    the last digit (round(0.07, 4) prints 0.07000000000000001 in Skulpt). Lists and tuples must match in type and length. */
-const ML_CX_JUDGE = `
+export const ML_CX_JUDGE = `
 def __lr_close(a, b):
     if isinstance(a, bool) or isinstance(b, bool):
         return a is b
@@ -151,7 +162,7 @@ def __lr_close(a, b):
     return a == b
 `;
 /* runs the code once per test, each in a fresh interpreter run: the result comes back as repr() after a marker line */
-async function mlCxRun(host, c, kind){
+export async function mlCxRun(host, c, kind){
   if(mlcx.busy) return;
   const ed = host.querySelector('#mlcx-ed'), out = host.querySelector('.mlcx-out'), code = ed.value.replace(/\s*$/, '\n');
   const btns = [...host.querySelectorAll('[data-run],[data-submit]')];

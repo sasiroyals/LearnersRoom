@@ -21,14 +21,16 @@
      web servers that passed a rate limiter), telemetry (share of busy compute parts that report to a metrics
      collector), reach:<kind> (requests a second arriving at parts of that kind), stream_lag (seconds the slowest
      stream processor's results can be behind: its window). */
+import { RIG_KINDS, RIG_TIMEOUT, RigModel, rigFmt, rigTopo } from './17-rig.js';
+import { CH_DATA } from './gen/challenges.CH_DATA.js';
 
-const CH_COMPUTE = ['web', 'app', 'worker'];
-const CH_STORE = ['sql', 'nosql', 'blob'];
-const CH_MANAGED = ['dns', 'cdn', 'blob', 'ext'];   /* run by the provider across zones (or by someone else entirely): a zone loss does not take them down */
-const CH_SLOW = ['sql', 'nosql', 'blob', 'search', 'ext'];   /* what the slow-dependency scenario slows down */
+export const CH_COMPUTE = ['web', 'app', 'worker'];
+export const CH_STORE = ['sql', 'nosql', 'blob'];
+export const CH_MANAGED = ['dns', 'cdn', 'blob', 'ext'];   /* run by the provider across zones (or by someone else entirely): a zone loss does not take them down */
+export const CH_SLOW = ['sql', 'nosql', 'blob', 'search', 'ext'];   /* what the slow-dependency scenario slows down */
 
 /* scenarios: name, the story in one line, length in seconds, and what each second does to the design */
-const CH_SCEN = {
+export const CH_SCEN = {
   normal:{name:'Normal traffic', secs:10, line:T=> `${rigFmt.rps(T.rps)} requests a second, steady.`, at(t, D, T){ D.rps = T.rps; }},
   peak:{name:'Peak traffic', secs:10, line:T=> `The daily peak: ${rigFmt.rps(T.peak)} requests a second, steady.`, at(t, D, T){ D.rps = T.peak; }},
   spike:{name:'Sudden spike', secs:60, line:T=> `Traffic jumps from ${rigFmt.rps(T.rps)} to ${rigFmt.rps(T.spike)} a second in 5 seconds, holds for 30, then falls back.`,
@@ -66,16 +68,16 @@ const CH_SCEN = {
 /* the first scenario of every challenge (audit LR-FUNC-002): does the design work at all, before any number is judged */
 CH_SCEN.flow = {name:'Does it work?', secs:3, line:T=> `A light load first, ${rigFmt.rps(chLight(T))} requests a second: every request must reach your design, get an answer, and do the jobs this challenge needs, before speed, availability, busy-ness or cost are judged.`,
   at(t, D, T){ D.rps = chLight(T); }};
-function chLight(T){ return Math.max(1, Math.round(T.rps*.01)); }
+export function chLight(T){ return Math.max(1, Math.round(T.rps*.01)); }
 /* scenarios the simulator cannot run yet, said plainly wherever a challenge would want them */
-const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model has no notion of regions or cross-region replication yet. Challenges that need it explain the multi-region design in the reference and the interview questions instead.'};
+export const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model has no notion of regions or cross-region replication yet. Challenges that need it explain the multi-region design in the reference and the interview questions instead.'};
 
 /* parts that only pass requests on: a request that stops at one of them (nothing wired behind it, or only a
    metrics collector) never gets an answer. RigModel treats the end of a path as answered, which suits the free
    playground's picture; a test must not, or an unconnected design would pass. Those requests count as failed and,
    having no answer, as timed out for the latency percentiles. */
-const CH_PASS = ['client', 'cron', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit', 'auth', 'breaker', 'cdc'];
-function chDeadEnds(D, M){
+export const CH_PASS = ['client', 'cron', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit', 'auth', 'breaker', 'cdc'];
+export function chDeadEnds(D, M){
   const kind = {}; D.nodes.forEach(n=> kind[n.id] = n.kind);
   let lost = 0;
   D.nodes.forEach(n=>{ if(!CH_PASS.includes(n.kind) && n.kind!=='ws') return;
@@ -95,31 +97,31 @@ function chDeadEnds(D, M){
 }
 
 /* on a canvas: a part where requests stop unanswered is drawn as dropping them */
-function chMarkLost(R, M){ if(!R || !M) return; Object.entries(M.node).forEach(([id, r])=>{ if(r.lost > .5){ const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`); if(g) g.dataset.state = 'over'; } }); }
+export function chMarkLost(R, M){ if(!R || !M) return; Object.entries(M.node).forEach(([id, r])=>{ if(r.lost > .5){ const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`); if(g) g.dataset.state = 'over'; } }); }
 
 /* the RigModel input for one second of a challenge: the design, the traffic and the challenge's traffic shape
    (hot key share, write fan-out, scatter reads; see RigModel.solve) */
 /* the facts a challenge fixes for AI parts: tokens in each prompt and answer, vectors stored, text a guardrail reads */
-function chAiFacts(n, T){
+export function chAiFacts(n, T){
   if(n.kind==='gpu' && (T.prompt || T.output || T.model)) return Object.assign({}, n, T.prompt ? {prompt:T.prompt} : {}, T.output ? {output:T.output} : {}, T.model ? {model:T.model} : {});
   if(n.kind==='vector' && T.vectors) return Object.assign({}, n, {vectors:T.vectors});
   if(n.kind==='guard' && T.tokens) return Object.assign({}, n, {tokens:T.tokens});
   /* repeat: the share of prompts close enough to an earlier one for a semantic cache to answer (a fact of the traffic) */
   if(n.kind==='semcache' && T.repeat!=null) return Object.assign({}, n, {hit:T.repeat});
   return n; }
-function chSpec(D, T){ return {nodes:T.prompt || T.output || T.model || T.vectors || T.tokens || T.repeat!=null ? D.nodes.map(n=> chAiFacts(n, T)) : D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter, poll:T.poll, keys:T.keys, quota:T.quota,
+export function chSpec(D, T){ return {nodes:T.prompt || T.output || T.model || T.vectors || T.tokens || T.repeat!=null ? D.nodes.map(n=> chAiFacts(n, T)) : D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter, poll:T.poll, keys:T.keys, quota:T.quota,
   t:D.t, jobs:T.jobs, radius:T.radius, density:T.density, scan:T.scan, days:T.days, keep:T.keep, olap:T.olap}; }
 
 /* a consumer whose every database is down takes no jobs (RigModel.solve, queue branch), so it drains nothing */
-function chPaused(D, c){
+export function chPaused(D, c){
   const st = D.edges.filter(([a])=> a===c.id).map(([, b])=> D.nodes.find(n=> n.id===b)).filter(n=> n && (n.kind==='sql' || n.kind==='nosql' || n.kind==='search'));
   return st.length > 0 && st.every(n=> (n.down || 0) >= (n.n || 1));
 }
 
-function chClone(design){ return {nodes:design.nodes.map(n=> Object.assign({}, n)), edges:design.edges.map(e=> [...e])}; }
+export function chClone(design){ return {nodes:design.nodes.map(n=> Object.assign({}, n)), edges:design.edges.map(e=> [...e])}; }
 
 /* run one scenario; returns the per-second timeline and the aggregates the checks read */
-function chRun(design, T, scen){
+export function chRun(design, T, scen){
   const S = CH_SCEN[scen]; if(!S) throw new Error('Unknown scenario ' + scen);
   const D = chClone(design); D.reads = T.reads;
   const line = [], q = {}, since = {};
@@ -154,7 +156,7 @@ function chRun(design, T, scen){
 }
 
 /* flow measures, read from one solved model of the design at steady traffic */
-function chFlows(design, T, M){
+export function chFlows(design, T, M){
   const N = {}; design.nodes.forEach(n=> N[n.id] = n);
   const userW = M.rps*(1 - T.reads), userR = M.rps*T.reads;
   const sumAt = (kinds, f)=> design.nodes.filter(n=> kinds.includes(n.kind)).reduce((s, n)=> s + f(M.node[n.id], n), 0);
@@ -178,7 +180,7 @@ function chFlows(design, T, M){
 }
 
 /* read one metric for a check */
-function chMetric(res, flows, metric){
+export function chMetric(res, flows, metric){
   if(metric==='flow_in') return Object.values(flows.reach).reduce((a, b)=> a + b, 0) > 0 ? res.M.rps : 0;
   /* requests a second, at the light load, that got no answer anywhere in the design (dead ends included); counted
      in requests, not as a share, so a busy background source (a scheduler) cannot hide users' lost requests */
@@ -190,14 +192,14 @@ function chMetric(res, flows, metric){
   if(metric in flows) return flows[metric];
   return res[metric];
 }
-const CH_UNITS = {flow_in:v=> rigFmt.rps(v) + '/s', flow_unanswered:v=> v < .01 ? 'none' : rigFmt.rps(v) + '/s unanswered', reach_keep:v=> rigFmt.rps(v) + '/s', avail:v=> v >= 99.995 ? '100%' : (Math.floor(v*100)/100) + '%', p95:v=> rigFmt.ms(v), p99:v=> rigFmt.ms(v), err:v=> rigFmt.pct(v), cost:v=> rigFmt.usd(v) + '/mo', depth_max:v=> Math.round(v).toLocaleString('en-US') + ' jobs', drain_s:v=> v===Infinity ? 'never' : Math.round(v) + ' s', stream_lag:v=> Math.round(v) + ' s'};
-function chFmt(metric, v){
+export const CH_UNITS = {flow_in:v=> rigFmt.rps(v) + '/s', flow_unanswered:v=> v < .01 ? 'none' : rigFmt.rps(v) + '/s unanswered', reach_keep:v=> rigFmt.rps(v) + '/s', avail:v=> v >= 99.995 ? '100%' : (Math.floor(v*100)/100) + '%', p95:v=> rigFmt.ms(v), p99:v=> rigFmt.ms(v), err:v=> rigFmt.pct(v), cost:v=> rigFmt.usd(v) + '/mo', depth_max:v=> Math.round(v).toLocaleString('en-US') + ' jobs', drain_s:v=> v===Infinity ? 'never' : Math.round(v) + ' s', stream_lag:v=> Math.round(v) + ' s'};
+export function chFmt(metric, v){
   if(CH_UNITS[metric]) return CH_UNITS[metric](v);
   if(metric.startsWith('util:')) return v >= 9 ? 'down' : Math.round(v*100) + '%';
   if(metric.startsWith('reach:')) return rigFmt.rps(v) + '/s';
   return Math.round(v*1000)/10 + '%';
 }
-function chFmtTarget(c){
+export function chFmtTarget(c){
   if(c.scen==='flow' && c.op==='>=' && c.value <= .5) return 'some';   /* "does it work" reach checks: any traffic at all */
   if(c.metric==='flow_unanswered') return 'none';
   return `${c.op==='<=' ? '≤' : '≥'} ${chFmt(c.metric, c.value)}`; }
@@ -209,8 +211,8 @@ function chFmtTarget(c){
    reference design and the alternatives it accepts, as kinds of work (generate with a model, search vectors, keep
    files...), never as a layout: a job is required only when all of them do it, and any wiring that does it passes.
    A log (Kafka) alone does not count as keeping data. Until these pass, the other tests are shown as not judged. */
-const CH_KEEP = ['sql', 'nosql', 'blob', 'search', 'vector', 'geo', 'dwh', 'kafka'];
-const CH_JOBS = {
+export const CH_KEEP = ['sql', 'nosql', 'blob', 'search', 'vector', 'geo', 'dwh', 'kafka'];
+export const CH_JOBS = {
   gpu:['Requests reach a model server that writes the answer', 'Nothing in your design runs the model. Wire the app servers to a GPU model server.'],
   embed:['Text is turned into vectors by an embedding service', 'Questions and documents must be embedded before a vector search. Add an embedding service on the request path.'],
   vector:['Similar passages are found in a vector store', 'Nothing searches by meaning. Wire the app servers to a vector store.'],
@@ -222,8 +224,8 @@ const CH_JOBS = {
   ext:['Requests reach the outside service', 'This challenge needs an outside provider (for example email or payments). Wire your servers to it.'],
   ws:['Messages are pushed through a WebSocket gateway', 'Live messages need a connection that stays open. Add a WebSocket gateway.'],
 };
-const CH_FLOW = {};
-function chFlowChecks(C){
+export const CH_FLOW = {};
+export function chFlowChecks(C){
   if(CH_FLOW[C.id]) return CH_FLOW[C.id];
   /* a job is required only when the reference and every alternative the challenge accepts do it */
   const T = C.traffic, F = [C.reference, ...(C.alt || [])].map(d=>{ const r = chRun(d, T, 'flow'); return chFlows(r.D, T, r.M); });
@@ -236,11 +238,11 @@ function chFlowChecks(C){
   return CH_FLOW[C.id] = L;
 }
 /* every test of a challenge: the functional ones first, then the challenge's own */
-function chChecks(C){ return chFlowChecks(C).concat(C.check); }
+export function chChecks(C){ return chFlowChecks(C).concat(C.check); }
 
 /* evaluate a design against a challenge: every check, the scenarios it ran, and the facts the assessment uses */
-function chScens(C){ return [...new Set(chChecks(C).map(c=> c.scen))]; }
-function chEvaluate(C, design, pre){
+export function chScens(C){ return [...new Set(chChecks(C).map(c=> c.scen))]; }
+export function chEvaluate(C, design, pre){
   const T = C.traffic, runs = Object.assign({}, pre), out = [];
   chScens(C).forEach(s=>{ if(!runs[s]) runs[s] = chRun(design, T, s); });
   const flowsBy = {};
@@ -258,7 +260,7 @@ function chEvaluate(C, design, pre){
 }
 
 /* which parts caused trouble in a run: the busiest ones, and where requests were dropped */
-function chBlame(run){
+export function chBlame(run){
   const D = run.D, M = run.M;
   return D.nodes.filter(n=> n.kind!=='monitor').map(n=> ({n, u:n.kind==='client' ? 0 : run.peakU[n.id] || 0, failed:M.node[n.id].failed || 0, lost:M.node[n.id].lost || 0}))
     .filter(x=> x.u >= .85 || x.failed > .5 || x.lost > .5).sort((a, b)=> b.u - a.u).slice(0, 3);

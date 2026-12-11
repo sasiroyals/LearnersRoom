@@ -2,9 +2,15 @@
    Only the current concept or problem is on screen. Other topics live in a collapsible "Topics" panel (search,
    the full list, previous and next). The walkthrough or lesson beside the simulation can be hidden so the
    simulation takes the whole width, and Focus also hides the site header and the summary. Both choices are kept. */
-const sdUI = { panel: store.get('lr.sd.panel')!=='0', focus: store.get('lr.sd.focus')==='1', drawer:false, drCat:null, q:'' };
+import { $, esc, lrOn, store } from './00-core.js';
+import { mode } from './00d-modes.js';
+import { sd, sdD, sdGo, sdOpen, sdProb } from './12-design.js';
+import { ar, arDraw, arSeq } from './12a-arch.js';
+import { SD_PROBLEMS } from './gen/design.SD_PROBLEMS.js';
+import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
+export const sdUI = { panel: store.get('lr.sd.panel')!=='0', focus: store.get('lr.sd.focus')==='1', drawer:false, drCat:null, q:'' };
 
-function sdDrawerHtml(ri, ready, isC){
+export function sdDrawerHtml(ri, ready, isC){
   return `<div class="sd-scrim" id="sd-scrim" hidden></div>
   <aside class="sd-drawer" id="sd-drawer" aria-label="Switch topic" hidden>
     <div class="sd-dr-top"><b>Switch topic</b><button type="button" class="ghost ws-btn" id="sd-dr-x" aria-label="Close the topic list">Close</button></div>
@@ -17,7 +23,7 @@ function sdDrawerHtml(ri, ready, isC){
     </div>
   </aside>`;
 }
-function sdDrawerList(){
+export function sdDrawerList(){
   const cat = sdUI.drCat || sd.cat, q = sdUI.q.trim().toLowerCase(), C = cat==='concepts';
   const D = sdD(), cats = C ? D.cc : D.pc, store_ = C ? SD_CONCEPTS : SD_PROBLEMS;
   const groups = (C ? D.st : D.ps).map(s=>[s.title, cats.filter(c=>c.stage===s.id)]);
@@ -31,7 +37,7 @@ function sdDrawerList(){
   box.querySelectorAll('[data-drgo]:not([disabled])').forEach(b=> b.onclick = ()=> sdOpen(b.dataset.drgo, 0, cat));
 }
 /* open or close the topic list */
-function sdTopics(open){
+export function sdTopics(open){
   const d = $('#sd-drawer'), s = $('#sd-scrim'), b = $('#sd-topics');
   sdUI.drawer = !!open && !!d;
   if(!d) return;
@@ -43,7 +49,7 @@ function sdTopics(open){
     $('#sd-dr-q').focus({preventScroll:true});
   } else if(document.activeElement && d.contains(document.activeElement)) b.focus();
 }
-function sdApplyUI(){
+export function sdApplyUI(){
   const root = $('#sd'), inProb = mode==='design' && sd.view==='prob';
   $('#app').classList.toggle('sd-focus', inProb && sdUI.focus);
   if(!root) return;
@@ -52,9 +58,9 @@ function sdApplyUI(){
   if(p) p.setAttribute('aria-pressed', sdUI.panel);
   if(f){ f.setAttribute('aria-pressed', sdUI.focus); f.querySelector('span').textContent = sdUI.focus ? 'Exit focus' : 'Focus'; }
 }
-function sdSetPanel(on){ sdUI.panel = !!on; store.set('lr.sd.panel', on ? '1' : '0'); sdApplyUI(); sdRefit(); }
+export function sdSetPanel(on){ sdUI.panel = !!on; store.set('lr.sd.panel', on ? '1' : '0'); sdApplyUI(); sdRefit(); }
 /* Focus hides the header, the summary and the walkthrough; leaving it brings the walkthrough back as it was */
-function sdSetFocus(on){
+export function sdSetFocus(on){
   on = !!on; if(on===sdUI.focus) return;
   sdUI.focus = on; store.set('lr.sd.focus', on ? '1' : '0');
   if(on){ sdUI.panelBefore = sdUI.panel; sdUI.panel = false; } else if(sdUI.panelBefore!==undefined) sdUI.panel = sdUI.panelBefore;
@@ -62,8 +68,8 @@ function sdSetFocus(on){
   sdApplyUI(); sdRefit();
 }
 /* the diagram is sized to its column: redraw it once the column changes width */
-function sdRefit(){ requestAnimationFrame(()=>{ if(ar.on && $('#ar-canvas')) arDraw(ar.k ? arSeq(sdProb())[ar.k-1] : null, false); else if(!sd.pending && $('#sd-canvas') && sd.mode!=='op' && !(sd.mode==='play' && (sdProb().play || sdProb().lab))) sdGo(sd.k, false); }); }
-function sdWireFocus(){
+export function sdRefit(){ requestAnimationFrame(()=>{ if(ar.on && $('#ar-canvas')) arDraw(ar.k ? arSeq(sdProb())[ar.k-1] : null, false); else if(!sd.pending && $('#sd-canvas') && sd.mode!=='op' && !(sd.mode==='play' && (sdProb().play || sdProb().lab))) sdGo(sd.k, false); }); }
+export function sdWireFocus(){
   $('#sd-topics').onclick = ()=> sdTopics(!sdUI.drawer);
   $('#sd-dr-x').onclick = ()=> sdTopics(false);
   $('#sd-scrim').onclick = ()=> sdTopics(false);

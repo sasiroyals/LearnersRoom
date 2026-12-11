@@ -4,13 +4,17 @@
 
 /* bars for sorting: height follows the value; data-k gives every value an identity so the player can glide it to its
    new place when it moves (see dsMorph in 27-dsa.js) */
-function alBars(a, o={}){
+import { esc } from './00-core.js';
+import { alAdd, alCells, alPtr, alTreeSvg, scChip, scFly } from './20k-scenes.js';
+import { alDef, alRint, pyList } from './21-algo.js';
+import { dsRand, dsRange, dsShuffle, jArr } from './26-dsa-code.js';
+export function alBars(a, o={}){
   const cls = o.cls || {}, ptr = o.ptr || {}, ids = o.ids || a.map((_, i)=> i);
   const max = Math.max(1, ...a.map(x=> Math.abs(x)));
   return `<div class="al-bars${a.length > 12 ? ' tight' : ''}" style="--n:${a.length}" role="img" aria-label="${esc(o.label || 'List: ' + a.join(', '))}">` + a.map((v, i)=>
     `<div class="al-bar ${cls[i] || ''}" data-k="${ids[i]}"><span class="al-bv">${esc(String(v))}</span><i style="height:${10 + Math.round(90*Math.abs(v)/max)}%"></i><span class="al-i">${i}</span><span class="al-p">${(ptr[i] || []).map(p=>`<i>${esc(p)}</i>`).join('')}</span></div>`).join('') + `</div>`;
 }
-const pyTuple = a => '(' + a.join(', ') + ')';
+export const pyTuple = a => '(' + a.join(', ') + ')';
 
 /* ---------------- Foundations ---------------- */
 
@@ -206,7 +210,7 @@ print append_all(values)                 #@call`,
 
 /* ---------------- Arrays and strings ---------------- */
 
-function dsArrayEdit(kind){
+export function dsArrayEdit(kind){
   const ins = kind==='insert';
   return {
     id: ins ? 'array-insert' : 'array-delete', group:'Arrays and strings', title: ins ? 'Insert into an array' : 'Delete from an array',
@@ -988,7 +992,7 @@ print linear_search(nums, target)     #@call`,
   count:I=> { const i = I.nums.indexOf(I.target); return {cmp: i < 0 ? I.nums.length : i + 1}; },
 });
 
-function dsBound(upper){
+export function dsBound(upper){
   const fn = upper ? 'upper_bound' : 'lower_bound', jfn = upper ? 'upperBound' : 'lowerBound', op = upper ? '<=' : '<', pop = upper ? '≤' : '<';
   return { id: upper ? 'upper-bound' : 'lower-bound', group:'Searching', title: upper ? 'Upper bound' : 'Lower bound',
     blurb: upper ? 'Binary search for the first position holding a value bigger than the target.' : 'Binary search for the first position holding a value at least the target.',
@@ -1257,7 +1261,7 @@ print selection_sort(nums)                   #@call`,
 });
 
 /* merge sort: the split tree is fixed by n, so it is laid out once; each node is a range [lo, hi) of the input */
-function msTree(n){
+export function msTree(n){
   const nodes = [];
   (function b(lo, hi, d){ const id = nodes.length; nodes.push({id, lo, hi, d, kids:[]});
     if(hi - lo > 1){ const mid = lo + Math.floor((hi - lo)/2); nodes[id].kids = [b(lo, mid, d + 1), b(mid, hi, d + 1)]; } return id; })(0, n, 0);

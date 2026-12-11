@@ -6,29 +6,40 @@
 
    Progress lives in localStorage like the rest of the site (lr.llm.<lesson id>): guide parts seen, whether the
    simulation reached its last step, quiz answers. */
-const LM_LES = {}; LM.lessons.forEach(L=> LM_LES[L.id] = L);
-const LM_ORDER = LM.tracks.flatMap(t=> t.lessons);
-const lmTrackOf = id => LM.tracks.find(t=> t.lessons.includes(id));
-const lmS = { id:null, ch:'story', focus:false, open:{}, q:'', player:null, quiz:null, live:null, tab:'learn' };
+import { $, esc, lrMark, lrRing, store } from './00-core.js';
+import { lrHas, lrWith } from './00c-loader.js';
+import { PAGES, mode, setMode } from './00d-modes.js';
+import { lrAreaBack, lrTrack } from './07a-catalog.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON, dsMorph, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { dbHero, dbThumb } from './39-db-look.js';
+import { DB_CHAPTER, nqPlayer, nqTry } from './39-db-player.js';
+import { LM, LMM, LM_CTX, LM_V, lmBpe, lmBpeEncode, lmDraw, lmFilter, lmForward, lmMap, lmNext, lmPrompt, lmRng, lmWords } from './60-llm-0-engine.js';
+import { LM_ENGINES, LM_SIMS, lmChip, lmOdds, lmSafe, lmTone } from './60-llm-1-kit.js';
+import { LLM_INTERVIEW } from './gen/interview.LLM_INTERVIEW.js';
+export const LM_LES = {}; LM.lessons.forEach(L=> LM_LES[L.id] = L);
+export const LM_ORDER = LM.tracks.flatMap(t=> t.lessons);
+export const lmTrackOf = id => LM.tracks.find(t=> t.lessons.includes(id));
+export const lmS = { id:null, ch:'story', focus:false, open:{}, q:'', player:null, quiz:null, live:null, tab:'learn' };
 /* sections: each tab appears only once its part of the module is built (62-llm-*.js), so there is never an empty tab */
-const LM_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Practice', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
-const LM_TAB_FN = {play:'lmPlayRender', practice:'lmPracticeRender', interview:'lmInterviewRender'};
-const lmTabFn = k => LM_TAB_FN[k] && LM_TAB_HOOK[LM_TAB_FN[k]];
-const LM_TAB_HOOK = {};
-function lmTabReady(k){ return k==='learn' || !!lmTabFn(k); }
-const lmP = id => { try{ return JSON.parse(store.get('lr.llm.' + id) || 'null') || {}; }catch(e){ return {}; } };
-const lmSave = (id, f)=>{ const p = lmP(id); f(p); p.at = Date.now(); store.set('lr.llm.' + id, JSON.stringify(p)); };
-const lmDone = id => !!lmP(id).watched;
-function lmCounts(){ return {all:LM_ORDER.length, done:LM_ORDER.filter(lmDone).length}; }
-function lmNextLesson(){
+export const LM_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Practice', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
+export const LM_TAB_FN = {play:'lmPlayRender', practice:'lmPracticeRender', interview:'lmInterviewRender'};
+export const lmTabFn = k => LM_TAB_FN[k] && LM_TAB_HOOK[LM_TAB_FN[k]];
+export const LM_TAB_HOOK = {};
+export function lmTabReady(k){ return k==='learn' || !!lmTabFn(k); }
+export const lmP = id => { try{ return JSON.parse(store.get('lr.llm.' + id) || 'null') || {}; }catch(e){ return {}; } };
+export const lmSave = (id, f)=>{ const p = lmP(id); f(p); p.at = Date.now(); store.set('lr.llm.' + id, JSON.stringify(p)); };
+export const lmDone = id => !!lmP(id).watched;
+export function lmCounts(){ return {all:LM_ORDER.length, done:LM_ORDER.filter(lmDone).length}; }
+export function lmNextLesson(){
   const last = LM_ORDER.map(id=> [id, lmP(id).at || 0]).filter(x=> x[1]).sort((a, b)=> b[1] - a[1])[0];
   if(last && !lmDone(last[0])) return {id:last[0], why:'Continue where you left off'};
   const id = LM_ORDER.find(x=> !lmDone(x)); return id ? {id, why: last ? 'Next lesson' : 'Start here'} : null;
 }
 
 /* ---------- a live picture: the teaching model writing, word by word, with its real odds ---------- */
-const LM_STARTS = ['the dog', 'maya', 'the sky', 'one two', 'the bee', 'leo', 'the fox', 'anna ate'];
-function lmLive(el, o={}){
+export const LM_STARTS = ['the dog', 'maya', 'the sky', 'one two', 'the bee', 'leo', 'the fox', 'anna ate'];
+export function lmLive(el, o={}){
   if(!el) return;
   let k = 0, ids = null, seed = 1, timer = 0;
   const step = ()=>{
@@ -46,7 +57,7 @@ function lmLive(el, o={}){
 }
 
 /* ---------- Learn: the curriculum ---------- */
-function lmRows(t, cur){
+export function lmRows(t, cur){
   const qq = lmS.q.trim().toLowerCase();
   return t.lessons.map(id=> LM_LES[id]).filter(L=> !qq || L.title.toLowerCase().includes(qq) || (L.tags || []).some(x=> x.includes(qq))).map(L=>{
     const st = lmDone(L.id) ? 'done' : lmP(L.id).ch ? 'started' : 'new';
@@ -54,7 +65,7 @@ function lmRows(t, cur){
     return `<li class="ds-t db-tile${cur===L.id ? ' cur' : ''}"><button type="button" data-lmles="${L.id}"><span class="db-thumb" data-lmthumb="${L.id}"></span><span class="db-tile-f">${ico}<span class="ds-tn">${esc(L.title)}</span><span class="ds-tl">${esc(L.level)}</span></span></button></li>`;
   }).join('');
 }
-function lmIndex(){
+export function lmIndex(){
   return `<div class="ds-learn db-learn">
     <label class="ds-search">${DS_ICON.search}<input type="search" id="lm-q" placeholder="Find a topic, like attention or tokens" value="${esc(lmS.q)}" autocomplete="off"></label>
     <ol class="ds-mods">${LM.tracks.map((t, i)=>{
@@ -65,8 +76,8 @@ function lmIndex(){
         <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
 /* each tile's picture is its own simulation, run with default inputs and frozen two thirds of the way through */
-const LM_THUMB = {};
-function lmThumbs(box){
+export const LM_THUMB = {};
+export function lmThumbs(box){
   const els = [...box.querySelectorAll('[data-lmthumb]')];
   const one = ()=>{ const el = els.shift(); if(!el) return; if(!document.contains(el)) return;
     const id = el.dataset.lmthumb, L = LM_LES[id], S = L && LM_SIMS[L.sim];
@@ -75,22 +86,22 @@ function lmThumbs(box){
     setTimeout(one, 0); };
   setTimeout(one, 30);
 }
-function lmWireIndex(box){
+export function lmWireIndex(box){
   box.querySelectorAll('[data-lmles]').forEach(b=> b.onclick = ()=> lmOpen(b.dataset.lmles));
   box.querySelectorAll('[data-lmmod]').forEach(b=> b.onclick = ()=>{ const li = b.parentElement, ul = li.querySelector('.ds-topics'); lmS.open[b.dataset.lmmod] = ul.hidden; ul.hidden = !lmS.open[b.dataset.lmmod]; li.classList.toggle('open', !ul.hidden); b.setAttribute('aria-expanded', !ul.hidden); if(!ul.hidden) lmThumbs(ul); });
   const qi = box.querySelector('#lm-q'); if(qi) qi.oninput = ()=>{ lmS.q = qi.value; const pos = qi.selectionStart; renderLlm(); const n = $('#lm-q'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 
 /* ---------- one lesson ---------- */
-const LM_GUIDE = [['story', 'Story'], ['try', 'Try it'], ['real', 'Code'], ['trade', 'Costs'], ['test', 'Quiz']];
-function lmOpen(id, ch){
+export const LM_GUIDE = [['story', 'Story'], ['try', 'Try it'], ['real', 'Code'], ['trade', 'Costs'], ['test', 'Quiz']];
+export function lmOpen(id, ch){
   if(!LM_LES[id]) return;
   if(typeof lrMark==='function') lrMark('llms', id);
   lmS.tab = 'learn'; lmS.id = id; lmS.ch = LM_GUIDE.some(c=> c[0]===ch) ? ch : 'story';
   if(mode!=='llms') setMode('llms'); else { renderLlm(); routeSync(); }
   scrollTo(0, 0);
 }
-function lmRenderLesson(){
+export function lmRenderLesson(){
   const L = LM_LES[lmS.id], t = lmTrackOf(L.id), k = LM_ORDER.indexOf(L.id), box = $('#llms');
   box.innerHTML = `<div class="ds-lesson nq-lesson${lmS.focus ? ' focus' : ''}">
     <div class="lr-subbar ds-sub"><button type="button" class="lr-back" id="lm-back">${DS_ICON.back}All LLM lessons</button><span class="lr-crumb">${esc(t.title)} · ${t.lessons.indexOf(L.id) + 1} of ${t.lessons.length}</span><span class="spacer"></span>
@@ -112,15 +123,15 @@ function lmRenderLesson(){
   lmCentre(L);
   lmGuide(L);
 }
-function lmFocus(on){ lmS.focus = on; const les = $('#llms .nq-lesson'); if(!les) return; les.classList.toggle('focus', on); const u = $('#lm-unfocus'); if(u) u.hidden = !on; const b = $('#lm-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
-function lmCentre(L){
+export function lmFocus(on){ lmS.focus = on; const les = $('#llms .nq-lesson'); if(!les) return; les.classList.toggle('focus', on); const u = $('#lm-unfocus'); if(u) u.hidden = !on; const b = $('#lm-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
+export function lmCentre(L){
   if(lmS.player) lmS.player.kill();
   lmS.player = nqPlayer($('#lm-player'), L.sim, {sims:LM_SIMS, engines:LM_ENGINES, focused:lmS.focus, onFocus:()=> lmFocus(!lmS.focus),
     onStep:(P, st)=>{ const el = $('#lm-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
     onEnd:()=>{ if(!lmP(L.id).watched) lmSave(L.id, p=>{ p.watched = 1; }); }});
   if(!dsReduce()) lmS.player.start();
 }
-function lmGuide(L){
+export function lmGuide(L){
   const box = $('#llms'), ci = LM_GUIDE.findIndex(c=> c[0]===lmS.ch), k = LM_ORDER.indexOf(L.id);
   lmSave(L.id, p=>{ p.ch = p.ch || {}; p.ch[lmS.ch] = 1; });
   const seen = lmP(L.id).ch || {};
@@ -136,8 +147,8 @@ function lmGuide(L){
   T.forEach((t, i)=> t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); e.stopPropagation(); go(T[(i + d + T.length) % T.length].dataset.ch); box.querySelector('#lm-gt-' + lmS.ch).focus(); });
   LM_CHAPTER[lmS.ch](L, box.querySelector('#lm-chbody'));
 }
-const LM_CHAPTER = {
-  story: NQ_CHAPTER.story,
+export const LM_CHAPTER = {
+  story: DB_CHAPTER.story,
   try(L, el){
     el.innerHTML = `<div class="ds-read"><section class="ds-card"><span class="ds-kick">Change the inputs and watch what changes</span><p class="ds-note">Each button sets the simulation's inputs and plays it again from the start.</p>
       <ol class="nq-tries">${L.tries.map((x, i)=> `<li><p>${esc(x.say)}</p><button type="button" class="btn sm" data-try="${i}">${DS_ICON.play}Try it</button>${x.see ? `<p class="nq-see"><b>What you should see.</b> ${esc(x.see)}</p>` : ''}</li>`).join('')}</ol></section>
@@ -148,7 +159,7 @@ const LM_CHAPTER = {
     el.innerHTML = `<div class="ds-read">${L.real.map(r=> `<section class="ds-card"><span class="ds-kick">${esc(r.title)}</span>${r.note ? `<p>${esc(r.note)}</p>` : ''}<pre class="nq-code"><code>${esc(r.code)}</code></pre><p class="nq-lang">${esc(r.lang)}</p></section>`).join('')}
       <p class="ds-note">This is code you would write with real libraries. The simulation runs the same idea on the teaching model or tokenizer named above the stage.</p></div>`;
   },
-  trade: NQ_CHAPTER.trade,
+  trade: DB_CHAPTER.trade,
   test(L, el){
     const st = lmS.quiz && lmS.quiz.id===L.id ? lmS.quiz : (lmS.quiz = {id:L.id, ans:{}});
     el.innerHTML = `<div class="ds-read"><section class="ds-card"><span class="ds-kick">Questions (optional)</span><ol class="ds-quiz">${L.quiz.map((x, i)=>{ const a = st.ans[i];
@@ -169,13 +180,18 @@ document.addEventListener('keydown', e=>{
 });
 
 /* ---------- the page ---------- */
-function lmStop(){ if(lmS.player) lmS.player.kill(); lmS.player = null; if(LM_TAB_HOOK.lmPlayStop) LM_TAB_HOOK.lmPlayStop(); }
-function lmGo(tab){ lmS.id = null; lmS.tab = tab || 'learn'; if(mode!=='llms') setMode('llms'); else { renderLlm(); routeSync(); } scrollTo(0, 0); }
-function renderLlm(){
+export function lmStop(){ if(lmS.player) lmS.player.kill(); lmS.player = null; if(LM_TAB_HOOK.lmPlayStop) LM_TAB_HOOK.lmPlayStop(); }
+export function lmGo(tab){ lmS.id = null; lmS.tab = tab || 'learn'; if(mode!=='llms') setMode('llms'); else { renderLlm(); routeSync(); } scrollTo(0, 0); }
+export function renderLlm(){
   const box = $('#llms'); if(!box) return;
   lmStop();
   if(!lmTabReady(lmS.tab)) lmS.tab = 'learn';
-  if(lmS.tab==='learn' && lmS.id && LM_LES[lmS.id]) return lmRenderLesson();
+  if(lmS.tab==='learn' && lmS.id && LM_LES[lmS.id]){
+    /* a lesson's text arrives in its own bundle (build.py heavy_split, lm-l-<n>): fetched first */
+    const b = LM_LES[lmS.id]._b, id = lmS.id;
+    if(b && !lrHas(b)) return lrWith(b, ()=>{ if(mode==='llms' && lmS.tab==='learn' && lmS.id===id) renderLlm(); });
+    return lmRenderLesson();
+  }
   const c = lmCounts(), nx = lmNextLesson(), tabs = LM_TABS.filter(t=> lmTabReady(t[0]));
   const lede = 'How a language model turns text into numbers, pays attention, learns and writes, and how to build real applications on one. Every lesson runs real maths on a tiny model you can open up.';
   const facts = [[LM.lessons.length, 'lessons'], [LM.tracks.length, LM.tracks.length===1 ? 'track' : 'tracks'], [(LM.problems || []).length, 'exercises'], [LLM_INTERVIEW.length, 'interview questions'], [LMM.params.toLocaleString('en-US'), 'weights you can inspect']].filter(x=> x[0]);

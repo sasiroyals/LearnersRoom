@@ -16,50 +16,60 @@
    a passage's title lift it, teaching passages lead problems and interview answers, and each hit carries `cover`
    (how much of the question it speaks to) so tkCovered can say "the library has nothing on this". It runs in the page in a few milliseconds and needs
    no download. Nothing here is generated: every passage is text the site already shows. */
+import { LR_BUNDLES } from './gen/meta.js';
+import { lrHas, lrMaybe, lrMod, lrNeed, lrWith } from './00c-loader.js';
+import { setMode } from './00d-modes.js';
+import { iqOpen } from './00f-late.js';
+import { CATALOG, lrOpenTrack } from './07a-catalog.js';
+import { lrCanSee, lrTierOf } from './07b-access.js';
+import { cxRef } from './07e-refs.js';
+import { tkExpand, tkStem, tkTokens } from './20k-text.js';
+import { SD_GLOSSARY } from './gen/design.SD_GLOSSARY.js';
+import { LR_TONY_IDX } from './gen/tony.index.js';
 
-const TK = {docs:null, idx:null, ver:'', extra:0};
+export const TK = {docs:null, idx:null, ver:'', extra:0};
 /* FNV-1a, for short content versions */
-function tkHash(s){ let h = 0x811c9dc5; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
-const tkJoin = (...a)=> a.flat(Infinity).filter(x=> x!=null && x!=='').map(x=> typeof x==='string' ? x : typeof x==='number' ? String(x) : '').filter(Boolean).join('\n');
-const tkStrip = s=> String(s || '').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').trim();
+export function tkHash(s){ let h = 0x811c9dc5; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
+export const tkJoin = (...a)=> a.flat(Infinity).filter(x=> x!=null && x!=='').map(x=> typeof x==='string' ? x : typeof x==='number' ? String(x) : '').filter(Boolean).join('\n');
+export const tkStrip = s=> String(s || '').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').trim();
 
 /* the areas Tony knows, in the catalog's words; module is the finer label shown on a source chip */
-function tkAdd(out, d){
+export function tkAdd(out, d){
   const text = tkStrip(d.text); if(!text) return;
   const kind = d.kind, id = d.id;
   const tier = d.tier || lrTierOf(kind, id);
   out.push({key:`${kind}/${id}#${d.sec}`, ref:`${kind}/${id}`, kind, id, sec:d.sec, title:d.title, area:d.area, module:d.module || '', level:d.level || '', tier,
     spoiler:!!d.spoiler, text, code:d.code || '', ver:tkHash(d.title + '|' + text + '|' + (d.code || ''))});
 }
-function tkCollect(){
+export function tkCollect(){
   const out = [];
   /* Python and Java courses */
-  ['py', 'java'].forEach(lg=> coAll(lg).forEach(({l, c})=>{
+  ['py', 'java'].forEach(lg=> lrMod('course').coAll(lg).forEach(({l, c})=>{
     const t = l.name || l.title, area = 'programming', module = (lg==='py' ? 'Python' : 'Java') + ' · ' + c.title;
     tkAdd(out, {kind:'lesson', id:l.id, sec:'idea', title:t, area, module, level:c.level, text:tkJoin(l.title, l.idea, l.analogy ? 'Analogy: ' + l.analogy : '', l.recap), code:l.code});
     if(l.check && l.check.q) tkAdd(out, {kind:'lesson', id:l.id, sec:'check', title:t, area, module, level:c.level, text:tkJoin('Check yourself: ' + l.check.q, l.check.why), code:l.check.code || ''});
   }));
-  ALL_PROBLEMS.forEach(p=>{
+  lrMod('course').ALL_PROBLEMS.forEach(p=>{
     tkAdd(out, {kind:'problem', id:p.id, sec:'problem', title:p.title, area:'programming', module:'Python practice', level:p.level, text:tkJoin(p.story, p.keywords)});
     tkAdd(out, {kind:'problem', id:p.id, sec:'approach', title:p.title, area:'programming', module:'Python practice', level:p.level, text:tkJoin('Approach: ' + p.approach, p.hints), code:p.solution, spoiler:true});
   });
   /* DSA lessons */
-  DSA_LESSONS.forEach(L=>{
-    const m = (dsModOf(L.id) || {}).title || 'DSA', base = {kind:'dsa', id:L.id, title:L.title, area:'dsa', module:'DSA · ' + m, level:L.level};
+  lrMod('dsa').DSA_LESSONS.forEach(L=>{
+    const m = (lrMod('dsa').dsModOf(L.id) || {}).title || 'DSA', base = {kind:'dsa', id:L.id, title:L.title, area:'dsa', module:'DSA · ' + m, level:L.level};
     tkAdd(out, Object.assign({sec:'idea', text:tkJoin(L.what, L.need, L.analogy ? 'Analogy: ' + L.analogy : '', L.idea)}, base));
     tkAdd(out, Object.assign({sec:'how', text:tkJoin('How it works:', L.how, L.problem ? 'Problem it solves: ' + L.problem : '', L.natural ? 'The first idea: ' + L.natural : '', L.limit ? 'Where that breaks: ' + L.limit : '')}, base));
     if(L.cost || L.cheat) tkAdd(out, Object.assign({sec:'cost', text:tkJoin(L.cheat && L.cheat.time ? 'Time: ' + L.cheat.time : '', L.cheat && L.cheat.space ? 'Space: ' + L.cheat.space : '', L.cost && L.cost.derive, L.cost && L.cost.space)}, base));
     if(L.cheat) tkAdd(out, Object.assign({sec:'use', text:tkJoin(L.cheat.use ? 'Use it when: ' + L.cheat.use : '', L.cheat.spot ? 'How to spot it: ' + L.cheat.spot : '', L.cheat.mistakes ? ['Common mistakes:', L.cheat.mistakes] : '')}, base));
   });
   /* Important 150 */
-  I150.forEach(p=>{
-    const base = {kind:'i150', id:p.id, title:p.title, area:'dsa', module:'Important 150 · ' + IV_TOPIC[p.topic].title, level:p.level};
+  lrMod('i150').I150.forEach(p=>{
+    const base = {kind:'i150', id:p.id, title:p.title, area:'dsa', module:'Important 150 · ' + lrMod('i150').IV_TOPIC[p.topic].title, level:p.level};
     tkAdd(out, Object.assign({sec:'problem', text:tkJoin(p.story, 'Pattern: ' + p.pattern, 'Rules: ' + p.rules.join('; '), 'Signature: ' + p.sig)}, base));
     tkAdd(out, Object.assign({sec:'approach', spoiler:true, text:tkJoin(p.natural ? 'First idea: ' + p.natural : '', 'Approach: ' + p.idea, p.steps, `Time ${p.time}, space ${p.space}.`, p.help && p.help.time_why, p.help && p.help.space_why), code:p.py}, base));
     if(p.mistakes && p.mistakes.length) tkAdd(out, Object.assign({sec:'mistakes', text:tkJoin('Common mistakes:', p.mistakes)}, base));
   });
   /* System Design concepts and problems */
-  Object.values(SD_CONCEPTS).forEach(C=>{
+  Object.values(lrMod('sd').SD_CONCEPTS).forEach(C=>{
     const base = {kind:'sd', id:C.id, title:C.title, area:'system-design', module:'System Design · concept', level:''}, L = C.learn || {};
     tkAdd(out, Object.assign({sec:'idea', text:tkJoin(C.focus, C.summary, C.analogy ? 'Analogy: ' + C.analogy : '', L.idea)}, base));
     if(L.how || L.key) tkAdd(out, Object.assign({sec:'how', text:tkJoin(L.how_intro, L.how, L.key, L.numbers)}, base));
@@ -67,27 +77,27 @@ function tkCollect(){
     if(L.interview) tkAdd(out, Object.assign({sec:'interview', text:tkJoin('In an interview:', L.interview)}, base));
   });
   /* From one server to millions of users: one passage per stage (12d-evolution.js) */
-  if(typeof EVO_STAGES!=='undefined') EVO_STAGES.forEach((S, i)=> tkAdd(out, {kind:'sd', id:'evolution', sec:'stage-' + S.id, title:`From one server to millions of users, step ${i + 1}: ${S.title}`,
+  if(typeof lrMaybe('sd').EVO_STAGES!=='undefined') lrMod('sd').EVO_STAGES.forEach((S, i)=> tkAdd(out, {kind:'sd', id:'evolution', sec:'stage-' + S.id, title:`From one server to millions of users, step ${i + 1}: ${S.title}`,
     area:'system-design', module:'System Design · evolution track', level:'', text:tkJoin(`What changed: ${S.change}`, `Why: ${S.why}`, `What it buys: ${S.buys}.`, `What breaks next: ${S.next}`)}));
-  Object.values(SD_PROBLEMS).forEach(P=>{
+  Object.values(lrMod('sd').SD_PROBLEMS).forEach(P=>{
     const base = {kind:'sd', id:P.id, title:P.title, area:'system-design', module:'System Design · problem', level:P.level}, W = P.walk || {}, A = P.arch || {};
     tkAdd(out, Object.assign({sec:'idea', text:tkJoin(P.focus, P.summary, P.analogy ? 'Analogy: ' + P.analogy : '', W.req)}, base));
     if(W.hld || W.store || W.api) tkAdd(out, Object.assign({sec:'design', spoiler:true, text:tkJoin(W.entities, W.api, W.store, W.hld)}, base));
     if(W.deep || W.tradeoffs) tkAdd(out, Object.assign({sec:'deep', spoiler:true, text:tkJoin(W.deep, W.tradeoffs, A.takeaways, A.risk)}, base));
   });
-  CH_DATA.forEach(C=>{
+  lrMod('build').CH_DATA.forEach(C=>{
     const base = {kind:'build', id:C.id, title:C.title, area:'system-design', module:'Architecture Playground', level:C.level};
     tkAdd(out, Object.assign({sec:'brief', text:tkJoin(C.brief, 'Must do: ' + C.functional.join(' '), 'Must hold: ' + C.nonfunctional.join(' '), 'Concepts: ' + (C.concepts || []).join(', '))}, base));
     tkAdd(out, Object.assign({sec:'reference', spoiler:true, text:tkJoin('Reference design: ' + C.reference.summary, C.reference.decisions, 'Trade-offs:', C.reference.tradeoffs)}, base));
   });
   /* interview questions */
-  IQ_DATA.forEach(T=> T.q.forEach(Q=>{
+  lrMod('interview').IQ_DATA.forEach(T=> T.q.forEach(Q=>{
     const base = {kind:'iq', id:Q.id, title:Q.q.replace(/`/g, ''), area:{py:'programming', java:'programming', dsa:'dsa', sd:'system-design', sql:'databases', nosql:'databases', ml:'ml', aisd:'system-design'}[T.key] || 'interview', module:'Interview · ' + T.title, level:Q.level};
     tkAdd(out, Object.assign({sec:'answer', spoiler:true, text:tkJoin(Q.answer, 'Key points: ' + Q.points.join('; '), Q.trap ? 'Common trap: ' + Q.trap : '', Q.follow ? 'Likely follow-up: ' + Q.follow : ''), code:Q.code || ''}, base));
   }));
   /* glossaries: one passage per term, opened through the lesson area that uses it */
   SD_GLOSSARY.forEach(g=> tkAdd(out, {kind:'term', id:'sd:' + g.term.toLowerCase(), sec:'term', title:g.term, area:'system-design', module:'System Design glossary', text:g.term + ': ' + g.means, tier:'free'}));
-  COURSE_WORDS.forEach(g=> tkAdd(out, {kind:'term', id:'co:' + g.term.toLowerCase(), sec:'term', title:g.term, area:'programming', module:'Course glossary', text:g.term + ': ' + g.means, tier:'free'}));
+  lrMod('course').COURSE_WORDS.forEach(g=> tkAdd(out, {kind:'term', id:'co:' + g.term.toLowerCase(), sec:'term', title:g.term, area:'programming', module:'Course glossary', text:g.term + ': ' + g.means, tier:'free'}));
   /* modules from the learning catalog: each passage is {id, sec, title, text, code?, level?, tier?, spoiler?, ref?} */
   let extra = 0;
   CATALOG.forEach(t=>{
@@ -101,7 +111,7 @@ function tkCollect(){
 }
 
 /* word weights for search: title words x3, text x1, module x0.5, the first 80 code words x0.3 (BM25 below) */
-function tkIndex(docs){
+export function tkIndex(docs){
   const df = new Map(), lens = [];
   const tf = docs.map(d=>{
     const m = new Map();
@@ -118,7 +128,7 @@ function tkIndex(docs){
   const avg = lens.reduce((a, b)=> a + b, 0) / Math.max(1, lens.length);
   return {tf, df, lens, avg, N:docs.length};
 }
-function tkBuild(){
+export function tkBuild(){
   const docs = tkCollect();
   TK.docs = docs; TK.idx = tkIndex(docs);
   TK.ver = tkHash(docs.map(d=> d.ver).join(''));
@@ -131,7 +141,7 @@ function tkBuild(){
    search part as the small "tony-idx" bundle (LR_TONY_IDX) and the passage text as "tony-t<n>" bundles, fetched only
    when an answer quotes a passage from them (tkWithText). Weights are stored x10 (exact: they are sums of 3, 1, 0.5
    and 0.3). ver covers everything, so check_tony can tell when the file no longer matches the lessons. */
-function tkExport(){
+export function tkExport(){
   const docs = tkCollect(), I = tkIndex(docs);
   const terms = [...I.df.keys()].sort((a, b)=> I.df.get(b) - I.df.get(a) || (a < b ? -1 : 1)), at = new Map(terms.map((w, i)=> [w, i]));
   const tf = I.tf.map(m=>{ let last = 0; return [...m].map(([w, v])=> [at.get(w), Math.round(v * 10)]).sort((a, b)=> a[0] - b[0])
@@ -140,9 +150,9 @@ function tkExport(){
   out.ver = tkHash(JSON.stringify(out));
   return out;
 }
-const TK_TEXT = [];   /* passage text by doc number, filled by the tony-t<n> bundles (lrTonyText) */
-function lrTonyText(start, rows){ rows.forEach((r, j)=>{ TK_TEXT[start + j] = r; const d = TK.docs && TK.docs[start + j]; if(d && TK.fromIdx){ d.text = r[0]; d.code = r[1] || ''; } }); }
-function tkFromIdx(X){
+export const TK_TEXT = [];   /* passage text by doc number, filled by the tony-t<n> bundles (lrTonyText) */
+export function lrTonyText(start, rows){ rows.forEach((r, j)=>{ TK_TEXT[start + j] = r; const d = TK.docs && TK.docs[start + j]; if(d && TK.fromIdx){ d.text = r[0]; d.code = r[1] || ''; } }); }
+export function tkFromIdx(X){
   const docs = X.docs.map(([kind, id, sec, title, area, module, level, tier, spoiler, open], i)=>{
     const d = {key:`${kind}/${id}#${sec}`, ref:`${kind}/${id}`, kind, id, sec, title, area, module, level, tier, spoiler:!!spoiler, open:open ? true : null, n:i};
     if(TK_TEXT[i]){ d.text = TK_TEXT[i][0]; d.code = TK_TEXT[i][1] || ''; }
@@ -161,14 +171,14 @@ function tkFromIdx(X){
   TK.ver = X.ver; TK.extra = X.extra; TK.fromIdx = true; TK.cat = -1;
 }
 /* the text bundle that holds passage n */
-const tkShardOf = n=> { const S = LR_TONY_IDX.shards; let k = 0; while(k + 1 < S.length && S[k + 1] <= n) k++; return 'tony-t' + k; };
+export const tkShardOf = n=> { const S = LR_TONY_IDX.shards; let k = 0; while(k + 1 < S.length && S[k + 1] <= n) k++; return 'tony-t' + k; };
 /* A passage's text and code. Not here yet: the passage's text bundle is noted in TK.want and '' is returned, so
    tkWithText can fetch what was missing and ask again. Same for a track's own data (tkNeedB). */
-function tkText(d){ if(d.text===undefined){ (TK.want = TK.want || new Set()).add(tkShardOf(d.n)); return ''; } return d.text; }
-function tkCode(d){ return d.text===undefined ? (tkText(d), '') : d.code || ''; }
-function tkNeedB(b){ if(lrHas(b)) return true; (TK.want = TK.want || new Set()).add(b); return false; }
+export function tkText(d){ if(d.text===undefined){ (TK.want = TK.want || new Set()).add(tkShardOf(d.n)); return ''; } return d.text; }
+export function tkCode(d){ return d.text===undefined ? (tkText(d), '') : d.code || ''; }
+export function tkNeedB(b){ if(lrHas(b)) return true; (TK.want = TK.want || new Set()).add(b); return false; }
 /* run an answer, fetch what it found missing, run it again (at most twice): answers stay plain functions */
-async function tkWithText(fn, onWait){
+export async function tkWithText(fn, onWait){
   for(let i = 0; i < 3; i++){
     TK.want = new Set();
     const r = fn();
@@ -180,13 +190,13 @@ async function tkWithText(fn, onWait){
   return fn();
 }
 /* rebuild when a catalog module registers after the first search (no index built ahead: the one-file page in tests) */
-function tkReady(){
+export function tkReady(){
   if(typeof LR_TONY_IDX!=='undefined' && LR_TONY_IDX){ if(!TK.docs) tkFromIdx(LR_TONY_IDX); return TK; }
   if(!TK.docs || TK.cat!==CATALOG.length) tkBuild();
   return TK;
 }
 /* search: [{doc, score}] best first. opts: {k, kinds, areas, ref, spoilers (default true), refs: one passage per ref} */
-function tkSearch(q, opts={}){
+export function tkSearch(q, opts={}){
   tkReady();
   const {k = 6, kinds, areas, spoilers = true, perRef = 1, near, secBoost} = opts;
   q = tkFrame(q);
@@ -249,30 +259,30 @@ function tkSearch(q, opts={}){
   return out;
 }
 /* the words that frame a question are not what it is about: "explain big o notation", "what does static mean in java" */
-const tkFrame = q=> String(q).replace(/\bwhat does (.{1,60}?) mean\b/i, '$1').replace(/\b(explain|describe|tell me (more )?about|can you|could you|please|i want to know|help me understand)\b/gi, ' ');
-const tkFlat = s=> String(s).toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim();
+export const tkFrame = q=> String(q).replace(/\bwhat does (.{1,60}?) mean\b/i, '$1').replace(/\b(explain|describe|tell me (more )?about|can you|could you|please|i want to know|help me understand)\b/gi, ' ');
+export const tkFlat = s=> String(s).toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim();
 /* Does the library hold an answer to this question? (LR2-FUNC-003) Ranking alone is relative: the best of 3,800
    passages is always "the best", even for "tell me about quantum computing". A hit counts only when it scores
    well in absolute terms AND contains most of the question's own words (cover, weighted by rarity), and the question
    is not mostly words the library never uses. Measured on tests/tony/retrieval.json: every labelled question passes,
    every out-of-library question there fails. */
-const TK_FLOOR = {score:11, cover:0.5, strong:16, strongCover:0.35, unknown:0.25};
-function tkCovered(h){
+export const TK_FLOOR = {score:11, cover:0.5, strong:16, strongCover:0.35, unknown:0.25};
+export function tkCovered(h){
   if(!h || h.unknown >= TK_FLOOR.unknown) return false;
   return h.score >= TK_FLOOR.score && h.cover >= TK_FLOOR.cover || h.score >= TK_FLOOR.strong && h.cover >= TK_FLOOR.strongCover;
 }
-function tkTermAsked(ql, tl){ const core = ql.replace(/^\s*(what('s| is| are)|define|meaning of|explain)\s+(an?\s+|the\s+)?/, '').replace(/[?.!]+\s*$/, '').trim(); return core===tl || core===tl + 's' || core + 's'===tl; }
+export function tkTermAsked(ql, tl){ const core = ql.replace(/^\s*(what('s| is| are)|define|meaning of|explain)\s+(an?\s+|the\s+)?/, '').replace(/[?.!]+\s*$/, '').trim(); return core===tl || core===tl + 's' || core + 's'===tl; }
 /* every passage of one item, e.g. tkOf('dsa/binary-search') */
-function tkOf(ref){ tkReady(); return TK.docs.filter(d=> d.ref===ref && lrCanSee(d.kind, d.id, d.tier)); }
+export function tkOf(ref){ tkReady(); return TK.docs.filter(d=> d.ref===ref && lrCanSee(d.kind, d.id, d.tier)); }
 
 /* what a source opens, its label, and whether it still exists (Tony never links an address that is not real) */
-function tkOpen(ref){
+export function tkOpen(ref){
   const [kind, ...rest] = ref.split('/'), id = rest.join('/');
   if(kind==='iq'){
-    if(typeof IQ_BY!=='undefined' && IQ_BY[id]) return {t:IQ_BY[id].q.replace(/`/g, ''), go:()=>{ iq.topic = IQ_BY[id].topic; setMode('interview'); iqOpen(id); }};
+    if(typeof lrMaybe('interview').IQ_BY!=='undefined' && lrMod('interview').IQ_BY[id]) return {t:lrMod('interview').IQ_BY[id].q.replace(/`/g, ''), go:()=>{ lrMod('interview').iq.topic = lrMod('interview').IQ_BY[id].topic; setMode('interview'); iqOpen(id); }};
     /* the interview bank is not loaded: the passage's title, and the question opens once its bundle is here */
     const d = TK.docs && TK.docs.find(x=> x.ref===ref);
-    return d ? {t:d.title, go:()=> lrWith('interview', ()=>{ if(IQ_BY[id]){ iq.topic = IQ_BY[id].topic; setMode('interview'); iqOpen(id); } })} : null;
+    return d ? {t:d.title, go:()=> lrWith('interview', ()=>{ if(lrMod('interview').IQ_BY[id]){ lrMod('interview').iq.topic = lrMod('interview').IQ_BY[id].topic; setMode('interview'); iqOpen(id); } })} : null;
   }
   if(kind==='term') return null;
   if(kind==='track'){ const tid = id.split(':')[0], d = TK.docs && TK.docs.find(x=> x.ref===ref), t = CATALOG.find(x=> x.id===tid); if(!t) return null;
@@ -280,12 +290,15 @@ function tkOpen(ref){
   return cxRef(kind, id);
 }
 /* a catalog passage that opens a place inside its track: load the track, then ask it (kb()) where that is */
-function tkOpenTrackItem(t, id){
-  const go = ()=>{ let items = []; try{ items = t.kb() || []; }catch(e){}
+export function tkOpenTrackItem(t, id){
+  /* kbOpen(item id) opens a passage's place from its id alone: kb() reads every lesson's text, which a track split
+     into per-lesson bundles (build.py heavy_split) has not downloaded */
+  const go = ()=>{ if(typeof t.kbOpen==='function' && t.kbOpen(id.slice(t.id.length + 1))) return;
+    let items = []; try{ items = t.kb() || []; }catch(e){}
     const x = items.find(x=> t.id + ':' + x.id===id); if(x && typeof x.open==='function') x.open(); else lrOpenTrack(t.id); };
   const b = LR_BUNDLES && t.bundle; return b ? lrWith(b, go) : (typeof t.kb==='function' ? go() : lrOpenTrack(t.id));
 }
-const TK_KIND_PRIOR = {iq:0.8, problem:0.8, i150:0.85, build:0.95};
-const TK_KIND_NAME = {lesson:'Lesson', problem:'Practice problem', dsa:'DSA lesson with simulation', i150:'Important 150', sd:'System Design', build:'Playground challenge', iq:'Interview question', term:'Glossary', track:'Lesson'};
+export const TK_KIND_PRIOR = {iq:0.8, problem:0.8, i150:0.85, build:0.95};
+export const TK_KIND_NAME = {lesson:'Lesson', problem:'Practice problem', dsa:'DSA lesson with simulation', i150:'Important 150', sd:'System Design', build:'Playground challenge', iq:'Interview question', term:'Glossary', track:'Lesson'};
 
 window.LR_TONY_KB = { export: tkExport, withText: tkWithText, search: tkSearch, covered: tkCovered, floor: TK_FLOOR, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version(){ return tkReady().ver; }, get size(){ return tkReady().docs.length; } };

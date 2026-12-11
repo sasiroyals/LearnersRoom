@@ -1,10 +1,14 @@
 /* 52-ml-5-algo.js: simulations for the "Algorithms" track, part 1 (the supervised classics). Each model is fitted
    with ML (52-ml-0-engine.js and 52-ml-0b-algo.js), which tests/ml/check_ml.py compares with scikit-learn. */
+import { ML } from './52-ml-0-engine.js';
+import { ML_SIMS, mlNum, mlPctS, mlPlot, mlStage } from './52-ml-1-kit.js';
+import { ML_CL, mlLegend, mlRegion } from './52-ml-3-how.js';
+import { mlWave } from './52-ml-4-fit.js';
 
-const mlAcc = (predict, D)=> ML.accuracy(D.y, D.X.map(r=> predict(r)));
-const ML_MOONS = {box:[-1.6, 2.6, -1.2, 1.7]};
-const mlMoonPlot = (W=520, H=400)=> { const [a, b, c, d] = ML_MOONS.box; return mlPlot({W, H, x:[a, b], y:[c, d], clip:true}); };
-const mlDots = (P, D, cls='', r=5.5, k='p')=> D.X.map((x, i)=> P.dot(k + i, x[0], x[1], 'ml-pt ' + ML_CL[D.y[i]] + cls, r)).join('');
+export const mlAcc = (predict, D)=> ML.accuracy(D.y, D.X.map(r=> predict(r)));
+export const ML_MOONS = {box:[-1.6, 2.6, -1.2, 1.7]};
+export const mlMoonPlot = (W=520, H=400)=> { const [a, b, c, d] = ML_MOONS.box; return mlPlot({W, H, x:[a, b], y:[c, d], clip:true}); };
+export const mlDots = (P, D, cls='', r=5.5, k='p')=> D.X.map((x, i)=> P.dot(k + i, x[0], x[1], 'ml-pt ' + ML_CL[D.y[i]] + cls, r)).join('');
 
 /* ---------- 1. k-nearest neighbours: how many neighbours should vote? ---------- */
 ML_SIMS['k-nearest-neighbours'] = {
@@ -80,7 +84,7 @@ ML_SIMS['naive-bayes'] = {
 };
 
 /* ---------- 3. Decision trees: twenty questions, learned ---------- */
-function mlTreeDiagram(T, upTo, names){
+export function mlTreeDiagram(T, upTo, names){
   const shown = T.nodes.filter(n=> n.id===0 || (n.parent!=null && n.parent < upTo && T.nodes[n.parent].f!=null)), pos = {}, rowH = 62;
   const depth = Math.max(...shown.map(n=> n.depth)), on = new Set(shown.map(n=> n.id)), kids = n=> [n.l, n.r].filter(c=> c!=null && on.has(c));
   /* leaves sit side by side in reading order; every question sits above the middle of its two branches, so boxes never overlap */
@@ -209,7 +213,7 @@ ML_SIMS['gradient-boosting'] = {
 };
 
 /* ---------- 7. Support vector machines: the widest street ---------- */
-const ML_SVM_C = [['0.01', '0.01'], ['0.1', '0.1'], ['1', '1'], ['100', '100']];
+export const ML_SVM_C = [['0.01', '0.01'], ['0.1', '0.1'], ['1', '1'], ['100', '100']];
 ML_SIMS['svm'] = {
   title:'The widest street between the classes', engine:'train',
   controls:[{k:'C', type:'seg', label:'Penalty for points in the street (C)', opts:ML_SVM_C, def:'1'}, {k:'seed', type:'range', label:'Data (seed)', min:1, max:8, def:4}],

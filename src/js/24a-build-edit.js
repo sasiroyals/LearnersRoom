@@ -9,25 +9,31 @@
    - A selected wire shows handles at both ends; drag one to move that end. Wires can be reversed or deleted.
    - Undo and redo cover every change to the design. Right-click (or the Menu key) opens actions for a part, a wire
      or the canvas. Shortcuts: Delete, Ctrl Z, Ctrl Shift Z / Ctrl Y, Ctrl D, C (connect from the selected part), Esc. */
+import { $, esc } from './00-core.js';
+import { mode } from './00d-modes.js';
+import { toast } from './00e-ui.js';
+import { RIG_GLYPH, RIG_KINDS, RIG_SVG, Rig, rigFmt } from './17-rig.js';
+import { BD_H, BD_PALETTE, BD_W, bd, bdAdd, bdClean, bdLink, bdMarkSel, bdRedraw, bdRemove, bdSave, bdSide, bdTick } from './24-build.js';
+import { bdAlign, bdDuplicateMany, bdRemoveMany, bdSelectConnected, bdSelectMany, bdTidy } from './24b-build-tools.js';
 
-const BD_PORTS = [['r', 40, 0], ['l', -40, 0], ['t', 0, -34], ['b', 0, 64]];
-const BD_STORE = ['sql', 'nosql', 'blob'];
-const BD_HISTORY = 100;
+export const BD_PORTS = [['r', 40, 0], ['l', -40, 0], ['t', 0, -34], ['b', 0, 64]];
+export const BD_STORE = ['sql', 'nosql', 'blob'];
+export const BD_HISTORY = 100;
 
-function bdNewId(kind){ let id; do id = kind + '-' + Math.random().toString(36).slice(2, 6); while(bd.B.nodes.some(n=> n.id===id)); return id; }
-function bdName(id){ const n = typeof id==='string' ? bd.B.nodes.find(x=> x.id===id) : id; return n ? (n.label || RIG_KINDS[n.kind].name) : String(id); }
+export function bdNewId(kind){ let id; do id = kind + '-' + Math.random().toString(36).slice(2, 6); while(bd.B.nodes.some(n=> n.id===id)); return id; }
+export function bdName(id){ const n = typeof id==='string' ? bd.B.nodes.find(x=> x.id===id) : id; return n ? (n.label || RIG_KINDS[n.kind].name) : String(id); }
 /* can this part send requests on at all? */
 /* stores send only to a change data capture process; the rest of these never send */
-function bdSends(n){ return !['monitor', 'search', 'ext', 'blob', 'geo', 'dwh', 'registry', 'gpu', 'vector', 'embed', 'guard'].includes(n.kind); }
+export function bdSends(n){ return !['monitor', 'search', 'ext', 'blob', 'geo', 'dwh', 'registry', 'gpu', 'vector', 'embed', 'guard'].includes(n.kind); }
 /* AI parts your servers call: a GPU model server, a vector store, an embedding service, a guardrail classifier */
-const BD_AI_CALLED = ['gpu', 'vector', 'embed', 'guard', 'semcache'];
-const BD_COMPUTE = ['web', 'app', 'worker'];
+export const BD_AI_CALLED = ['gpu', 'vector', 'embed', 'guard', 'semcache'];
+export const BD_COMPUTE = ['web', 'app', 'worker'];
 /* where a cache's misses can go, and what a stream processor can write its results to */
-const BD_DATA = ['sql', 'nosql', 'blob', 'search', 'geo'];
-const BD_STREAM_TO = ['sql', 'nosql', 'blob', 'search', 'geo', 'dwh', 'cache', 'queue', 'kafka'];
-function bdSendsWhy(n){ return n.kind==='gpu' ? 'A GPU model server answers the prompts it is sent. It does not send requests on; the app server that called it does the rest.' : n.kind==='vector' ? 'A vector store answers nearest-neighbour searches. It does not send requests on; whatever embeds documents (an app server or a worker) writes to it.' : n.kind==='embed' ? 'The embedding service turns text into a vector and hands it back to the caller. It does not send requests on.' : n.kind==='guard' ? 'The guardrail scores text and hands the verdict back to the caller, which decides what to do. It does not send requests on.' : n.kind==='geo' ? 'A geo index answers nearby searches. Whatever updates locations (an app server or a worker) writes to it.' : n.kind==='dwh' ? 'A warehouse answers reports. Loads arrive from a stream processor or a worker; it does not send requests on.' : n.kind==='registry' ? 'The registry only receives heartbeats and lookups. Wire services to it; nothing is routed through it.' : n.kind==='search' ? 'A search index answers queries. It does not send requests on; whatever writes documents to it (an app server or an indexing worker) keeps it up to date.' : n.kind==='ext' ? 'This is someone else\'s service. It answers your calls; it does not send requests into your system.' : n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
+export const BD_DATA = ['sql', 'nosql', 'blob', 'search', 'geo'];
+export const BD_STREAM_TO = ['sql', 'nosql', 'blob', 'search', 'geo', 'dwh', 'cache', 'queue', 'kafka'];
+export function bdSendsWhy(n){ return n.kind==='gpu' ? 'A GPU model server answers the prompts it is sent. It does not send requests on; the app server that called it does the rest.' : n.kind==='vector' ? 'A vector store answers nearest-neighbour searches. It does not send requests on; whatever embeds documents (an app server or a worker) writes to it.' : n.kind==='embed' ? 'The embedding service turns text into a vector and hands it back to the caller. It does not send requests on.' : n.kind==='guard' ? 'The guardrail scores text and hands the verdict back to the caller, which decides what to do. It does not send requests on.' : n.kind==='geo' ? 'A geo index answers nearby searches. Whatever updates locations (an app server or a worker) writes to it.' : n.kind==='dwh' ? 'A warehouse answers reports. Loads arrive from a stream processor or a worker; it does not send requests on.' : n.kind==='registry' ? 'The registry only receives heartbeats and lookups. Wire services to it; nothing is routed through it.' : n.kind==='search' ? 'A search index answers queries. It does not send requests on; whatever writes documents to it (an app server or an indexing worker) keeps it up to date.' : n.kind==='ext' ? 'This is someone else\'s service. It answers your calls; it does not send requests into your system.' : n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
 /* the routing rules, with the reason a learner sees when a wire is refused */
-function bdCanLink(a, b, edges){
+export function bdCanLink(a, b, edges){
   const B = bd.B, E = edges || B.edges, na = B.nodes.find(x=> x.id===a), nb = B.nodes.find(x=> x.id===b);
   if(!na || !nb) return {ok:false, why:'That part is no longer in the design.'};
   if(a===b) return {ok:false, why:'A part cannot send requests to itself.'};
@@ -60,35 +66,35 @@ function bdCanLink(a, b, edges){
 }
 
 /* ---------- undo and redo ---------- */
-function bdSnap(){ return JSON.stringify({nodes:bd.B.nodes.map(bdClean), edges:bd.B.edges}); }
-function bdCommit(){ bd.undo.push(bdSnap()); if(bd.undo.length > BD_HISTORY) bd.undo.shift(); bd.redo = []; bdHistUI(); }
-function bdRestore(json){
+export function bdSnap(){ return JSON.stringify({nodes:bd.B.nodes.map(bdClean), edges:bd.B.edges}); }
+export function bdCommit(){ bd.undo.push(bdSnap()); if(bd.undo.length > BD_HISTORY) bd.undo.shift(); bd.redo = []; bdHistUI(); }
+export function bdRestore(json){
   const S = JSON.parse(json), B = bd.B;
   B.nodes = S.nodes; B.edges = S.edges;
   if(bd.sel && !B.nodes.some(n=> n.id===bd.sel)) bd.sel = null;
   if(bd.esel && !B.edges.some(e=> e.join('>')===bd.esel)) bd.esel = null;
   bdSave(); bdRedraw(); bdSide(); bdTick(); bdHistUI();
 }
-function bdUndo(){ if(!bd.undo.length) return false; bd.redo.push(bdSnap()); bdRestore(bd.undo.pop()); bdAnnounce('Undone'); return true; }
-function bdRedo(){ if(!bd.redo.length) return false; bd.undo.push(bdSnap()); bdRestore(bd.redo.pop()); bdAnnounce('Redone'); return true; }
-function bdHistUI(){ const u = $('#bd-undo'), r = $('#bd-redo'); if(u) u.disabled = !bd.undo.length; if(r) r.disabled = !bd.redo.length; }
-function bdAnnounce(t){ const el = $('#bd-live'); if(el){ el.textContent = ''; setTimeout(()=> el.textContent = t, 30); } }
+export function bdUndo(){ if(!bd.undo.length) return false; bd.redo.push(bdSnap()); bdRestore(bd.undo.pop()); bdAnnounce('Undone'); return true; }
+export function bdRedo(){ if(!bd.redo.length) return false; bd.undo.push(bdSnap()); bdRestore(bd.redo.pop()); bdAnnounce('Redone'); return true; }
+export function bdHistUI(){ const u = $('#bd-undo'), r = $('#bd-redo'); if(u) u.disabled = !bd.undo.length; if(r) r.disabled = !bd.redo.length; }
+export function bdAnnounce(t){ const el = $('#bd-live'); if(el){ el.textContent = ''; setTimeout(()=> el.textContent = t, 30); } }
 
 /* ---------- wire and part actions ---------- */
-function bdUnlink(key){ const [a, b] = key.split('>'), B = bd.B; if(!B.edges.some(e=> e[0]===a && e[1]===b)) return false; bdCommit(); B.edges = B.edges.filter(e=> !(e[0]===a && e[1]===b)); if(bd.esel===key) bd.esel = null; bdSave(); bdRedraw(); bdSide(); bdTick(); bdAnnounce(`Disconnected ${bdName(a)} from ${bdName(b)}`); return true; }
-function bdReverse(key){
+export function bdUnlink(key){ const [a, b] = key.split('>'), B = bd.B; if(!B.edges.some(e=> e[0]===a && e[1]===b)) return false; bdCommit(); B.edges = B.edges.filter(e=> !(e[0]===a && e[1]===b)); if(bd.esel===key) bd.esel = null; bdSave(); bdRedraw(); bdSide(); bdTick(); bdAnnounce(`Disconnected ${bdName(a)} from ${bdName(b)}`); return true; }
+export function bdReverse(key){
   const [a, b] = key.split('>'), B = bd.B, rest = B.edges.filter(e=> !(e[0]===a && e[1]===b));
   const v = bdCanLink(b, a, rest); if(!v.ok){ toast(v.why); return false; }
   bdCommit(); B.edges = rest.concat([[b, a]]); bd.esel = b + '>' + a; bdSave(); bdRedraw(); bdSide(); bdTick(); return true;
 }
 /* move one end of a wire: keep the other end, check the new wire as if the old one were gone */
-function bdRewire(key, from, to){
+export function bdRewire(key, from, to){
   const [a, b] = key.split('>'), B = bd.B, rest = B.edges.filter(e=> !(e[0]===a && e[1]===b));
   if(from===a && to===b) return true;
   const v = bdCanLink(from, to, rest); if(!v.ok){ toast(v.why); return false; }
   bdCommit(); B.edges = rest.concat([[from, to]]); bd.esel = from + '>' + to; bd.sel = null; bdSave(); bdRedraw(); bdSide(); bdTick(); return true;
 }
-function bdDuplicate(id){
+export function bdDuplicate(id){
   const B = bd.B, n = B.nodes.find(x=> x.id===id); if(!n || n.kind==='client') return null;
   bdCommit();
   const c = bdClean(n); c.id = bdNewId(n.kind); delete c.label;
@@ -98,7 +104,7 @@ function bdDuplicate(id){
 }
 
 /* ---------- the editor layer: handles, hit areas for wires, arrowheads ---------- */
-function bdDecorate(){
+export function bdDecorate(){
   const R = bd.R; if(!R) return;
   const defs = R.svg.querySelector('defs');
   if(!defs.querySelector('#bd-arrow')) defs.insertAdjacentHTML('beforeend', `<marker id="bd-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path class="bd-arrow" d="M0 1.2L9 5 0 8.8z"/></marker><marker id="bd-arrow-on" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="bd-arrow on" d="M0 1.2L9 5 0 8.8z"/></marker>`);
@@ -124,8 +130,8 @@ function bdDecorate(){
   });
   bdEdgeMark();
 }
-function bdEdgePick(key){ bd.esel = bd.esel===key ? null : key; bd.sel = null; bd.multi = []; bdMarkSel(); bdSide(); }
-function bdEdgeMark(){
+export function bdEdgePick(key){ bd.esel = bd.esel===key ? null : key; bd.sel = null; bd.multi = []; bdMarkSel(); bdSide(); }
+export function bdEdgeMark(){
   const R = bd.R; if(!R) return;
   R.gW.querySelectorAll('.rig-w').forEach(g=>{ const on = g.dataset.e===bd.esel; g.classList.toggle('bd-esel', on); const b = g.querySelector('.rig-w-base'); if(b) b.setAttribute('marker-end', on ? 'url(#bd-arrow-on)' : 'url(#bd-arrow)'); });
   const ends = R.svg.querySelector('.bd-ends'); if(!ends) return;
@@ -139,7 +145,7 @@ function bdEdgeMark(){
     bdLinkStart(h.dataset.end==='dst' ? {fixed:a, src:true, rewire:bd.esel, x0:e.clientX, y0:e.clientY} : {fixed:b, src:false, rewire:bd.esel, x0:e.clientX, y0:e.clientY});
   }));
 }
-function bdEdgeSide(box){
+export function bdEdgeSide(box){
   const [a, b] = bd.esel.split('>'), M = bd.M, e = (M && M.edge[bd.esel]) || {rate:0, fail:0}, na = bd.B.nodes.find(x=> x.id===a), nb = bd.B.nodes.find(x=> x.id===b);
   box.innerHTML = `<h2>Wire</h2><p class="bd-edge-h"><b>${esc(bdName(na))}</b><svg class="ico" viewBox="0 0 24 24" aria-label="sends requests to"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b>${esc(bdName(nb))}</b></p>
     <dl class="bd-facts bd-facts2"><div><dt>Carrying now</dt><dd>${rigFmt.rps(e.rate)}/s</dd></div><div><dt>Failing at ${esc(bdName(nb))}</dt><dd>${rigFmt.rps(e.fail)}/s</dd></div></dl>
@@ -150,7 +156,7 @@ function bdEdgeSide(box){
   $('#bd-del-w').onclick = ()=> bdUnlink(bd.esel);
 }
 /* what RigModel does with this wire, in words (see 17-rig.js solve) */
-function bdEdgeRule(na, nb){
+export function bdEdgeRule(na, nb){
   const k = na.kind, t = nb.kind, sibs = bd.B.edges.filter(e=> e[0]===na.id && bd.B.nodes.find(x=> x.id===e[1]).kind!=='monitor').length;
   if(t==='registry') return `${bdName(na)} sends a heartbeat every second and looks up live instances of the services it calls, so it stops calling dead ones after the registry's health-check interval.`;
   if(k==='cdc') return `Every committed write in the database becomes an event on this wire. Nothing here is on a user's path: if it backs up, data downstream lags.`;
@@ -178,8 +184,8 @@ function bdEdgeRule(na, nb){
 }
 
 /* ---------- connecting by dragging ---------- */
-function bdAnchor(n, side){ const p = BD_PORTS.find(x=> x[0]===side); return p ? {x:n.x + p[1], y:n.y + p[2]} : {x:n.x, y:n.y}; }
-function bdLinkStart(L){
+export function bdAnchor(n, side){ const p = BD_PORTS.find(x=> x[0]===side); return p ? {x:n.x + p[1], y:n.y + p[2]} : {x:n.x, y:n.y}; }
+export function bdLinkStart(L){
   const R = bd.R; L.moved = false; L.target = null; bd.link = L;
   if(L.rewire){ R.wires[L.rewire] && R.wires[L.rewire].classList.add('bd-ghost'); R.svg.querySelector('.bd-ends').innerHTML = ''; }
   const rest = L.rewire ? bd.B.edges.filter(e=> e.join('>')!==L.rewire) : null;
@@ -189,7 +195,7 @@ function bdLinkStart(L){
   $('#bd-rig').classList.add('linking');
   bdHint();
 }
-function bdLinkMove(cx, cy){
+export function bdLinkMove(cx, cy){
   const L = bd.link, R = bd.R; if(!L) return;
   if(!L.moved && Math.abs(cx - L.x0) + Math.abs(cy - L.y0) > 6) L.moved = true;
   const p = Rig.toSvg(R, cx, cy), F = bd.B.nodes.find(n=> n.id===L.fixed);
@@ -209,17 +215,17 @@ function bdLinkMove(cx, cy){
   if(T && !L.ok[tid]){ why.textContent = L.why[tid]; why.hidden = false; why.style.transform = `translate(${Math.round(Math.min(sb.width - 280, Math.max(8, cx - sb.left + 14)))}px,${Math.round(Math.max(8, cy - sb.top + 16))}px)`; }
   else why.hidden = true;
 }
-function bdFree(A, B){
+export function bdFree(A, B){
   /* a smooth curve between two points that leaves and arrives horizontally, like the finished wires */
   const mx = (A.x + (B.x - A.x)/2).toFixed(1), f = v=> v.toFixed(1);
   return `M${f(A.x)} ${f(A.y)}C${mx} ${f(A.y)} ${mx} ${f(B.y)} ${f(B.x)} ${f(B.y)}`;
 }
-function bdLinkTarget(tid){
+export function bdLinkTarget(tid){
   const L = bd.link; if(L.target===tid) return; L.target = tid;
   bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-snap', g.dataset.id===tid && !!L.ok[tid]));
 }
 /* finish: on a valid part make the wire; on an invalid one say why; on empty canvas offer to add a part there */
-function bdLinkEnd(cx, cy){
+export function bdLinkEnd(cx, cy){
   const L = bd.link; if(!L) return;
   const tid = L.target, p = cx==null ? null : Rig.toSvg(bd.R, cx, cy);
   bdLinkClear();
@@ -232,7 +238,7 @@ function bdLinkEnd(cx, cy){
   if(p && !L.rewire && L.src){ bdPartMenu(cx, cy, {x:p.x, y:p.y, from:L.fixed}); return; }
   bdEdgeMark();
 }
-function bdLinkClear(){
+export function bdLinkClear(){
   const R = bd.R; bd.link = null; if(!R) return;
   const pv = R.svg.querySelector('.bd-prev'); if(pv){ pv.setAttribute('hidden', ''); pv.setAttribute('d', ''); }
   R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.remove('bd-ok', 'bd-no', 'bd-snap', 'bd-from'));
@@ -241,15 +247,15 @@ function bdLinkClear(){
   const rig = $('#bd-rig'); if(rig) rig.classList.remove('linking');
   bdHint();
 }
-function bdLinkCancel(){ if(!bd.link) return; bdLinkClear(); bdEdgeMark(); bdAnnounce('Connection cancelled'); }
-function bdHint(){
+export function bdLinkCancel(){ if(!bd.link) return; bdLinkClear(); bdEdgeMark(); bdAnnounce('Connection cancelled'); }
+export function bdHint(){
   const h = $('#bd-hint'); if(!h) return;
   const L = bd.link;
   h.textContent = L ? (L.rewire ? 'Drop the end on the part it should connect to. Esc cancels.' : L.kbd ? `Connecting from ${bdName(L.fixed)}: arrow keys choose a part, Enter connects, Esc cancels.` : L.src ? `Drop on a highlighted part to send ${bdName(L.fixed)}'s requests there, or on empty canvas to add a new part. Esc cancels.` : 'Drop on the part that should send requests here.')
     : 'Drag from a dot on a part to another part to connect them. Right-click for more.';
 }
 /* keyboard connecting: C on a selected part, arrows choose among the parts that can take the wire */
-function bdLinkKeys(){
+export function bdLinkKeys(){
   const id = bd.sel; if(!id) return;
   const n = bd.B.nodes.find(x=> x.id===id); if(!n || !bdSends(n)){ toast(n ? bdSendsWhy(n) : 'Select a part first.'); return; }
   bdLinkStart({fixed:id, src:true, kbd:true, x0:0, y0:0, moved:true});
@@ -257,7 +263,7 @@ function bdLinkKeys(){
   if(!L.list.length){ bdLinkClear(); toast(`Nothing in the design can take requests from ${bdName(n)} yet. Add a part first.`); return; }
   L.i = 0; bdLinkKbdShow();
 }
-function bdLinkKbdShow(){
+export function bdLinkKbdShow(){
   const L = bd.link, id = L.list[L.i], F = bd.B.nodes.find(n=> n.id===L.fixed), T = bd.B.nodes.find(n=> n.id===id);
   bdLinkTarget(id);
   const pv = bd.R.svg.querySelector('.bd-prev'); pv.setAttribute('d', Rig.path(F, T)); pv.removeAttribute('hidden'); pv.classList.add('snap'); pv.setAttribute('marker-end', 'url(#bd-arrow-on)');
@@ -265,8 +271,8 @@ function bdLinkKbdShow(){
 }
 
 /* ---------- menus: right-click actions and the part picker ---------- */
-function bdMenuClose(){ const m = $('#bd-menu'); if(m){ m.remove(); if(bd.menuFrom && document.contains(bd.menuFrom)) bd.menuFrom.focus({preventScroll:true}); bd.menuFrom = null; } }
-function bdMenu(cx, cy, items, head){
+export function bdMenuClose(){ const m = $('#bd-menu'); if(m){ m.remove(); if(bd.menuFrom && document.contains(bd.menuFrom)) bd.menuFrom.focus({preventScroll:true}); bd.menuFrom = null; } }
+export function bdMenu(cx, cy, items, head){
   bdMenuClose(); bd.menuFrom = document.activeElement;
   const m = document.createElement('div'); m.id = 'bd-menu'; m.className = 'bd-menu'; m.setAttribute('role', 'menu');
   m.innerHTML = (head ? `<p class="bd-menu-h">${esc(head)}</p>` : '') + items.map((it, i)=> it==='-' ? '<hr>' : `<button type="button" role="menuitem" data-i="${i}" ${it.off ? 'disabled' : ''}><span>${esc(it.label)}</span>${it.key ? `<kbd>${esc(it.key)}</kbd>` : ''}</button>`).join('');
@@ -276,8 +282,8 @@ function bdMenu(cx, cy, items, head){
   bdMenuKeys(m);
   const first = m.querySelector('button:not([disabled])'); if(first) first.focus();
 }
-function bdMenuPlace(m, cx, cy){ const w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx)) + 'px'; m.style.top = Math.max(8, Math.min(innerHeight - h - 8, cy)) + 'px'; }
-function bdMenuKeys(m){
+export function bdMenuPlace(m, cx, cy){ const w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx)) + 'px'; m.style.top = Math.max(8, Math.min(innerHeight - h - 8, cy)) + 'px'; }
+export function bdMenuKeys(m){
   m.addEventListener('keydown', e=>{
     const bs = [...m.querySelectorAll('button:not([disabled])')], i = bs.indexOf(document.activeElement);
     if(e.key==='ArrowDown'){ e.preventDefault(); (bs[(i + 1) % bs.length] || bs[0]).focus(); }
@@ -287,7 +293,7 @@ function bdMenuKeys(m){
   });
 }
 /* the part picker: search the parts and add one at a point, connected to the part the drag started from */
-function bdPartMenu(cx, cy, at){
+export function bdPartMenu(cx, cy, at){
   bdMenuClose(); bd.menuFrom = document.activeElement;
   const from = at.from && bd.B.nodes.find(n=> n.id===at.from);
   const m = document.createElement('div'); m.id = 'bd-menu'; m.className = 'bd-menu bd-pick'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Add a part');
@@ -324,9 +330,9 @@ function bdPartMenu(cx, cy, at){
   q.focus();
 }
 /* is a part of this kind a valid destination for `from`? (same rules as bdCanLink, before the part exists) */
-function bdKindOk(from, k){ if(k==='client' || k==='cron' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='semcache') return k==='gpu'; if(k==='gpu') return [...BD_COMPUTE, 'semcache'].includes(from.kind); if(BD_AI_CALLED.includes(k)) return BD_COMPUTE.includes(from.kind); if(from.kind==='sql' || from.kind==='nosql') return k==='cdc'; if(k==='cdc') return false; if(from.kind==='cdc') return ['kafka', 'queue'].includes(k); if(from.kind==='cron') return ['queue', 'kafka', ...BD_COMPUTE].includes(k); if(k==='registry' || k==='breaker') return BD_COMPUTE.includes(from.kind); if(from.kind==='breaker') return ['ext', ...BD_COMPUTE].includes(k); if(k==='dwh') return [...BD_COMPUTE, 'stream'].includes(from.kind); if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web', 'stream'].includes(k); if(from.kind==='cache') return BD_DATA.includes(k); if(from.kind==='stream') return BD_STREAM_TO.includes(k); if(k==='stream') return false; if(k==='ext') return ['web', 'app', 'worker', 'breaker'].includes(from.kind); return true; }
-function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream', search:'storage search elasticsearch index', ws:'networking realtime websocket push chat', stream:'messaging stream flink aggregate window', auth:'security login session token jwt', ext:'external third party provider payment email push sms', cron:'compute scheduler cron timer jobs', breaker:'reliability circuit breaker fallback resilience', registry:'networking service discovery registry consul', cdc:'messaging change data capture debezium outbox', geo:'storage geo location nearby geohash quadtree', dwh:'storage data warehouse analytics reports olap bigquery'}[k] || ''; }
-function bdNodeMenu(id, cx, cy){
+export function bdKindOk(from, k){ if(k==='client' || k==='cron' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='semcache') return k==='gpu'; if(k==='gpu') return [...BD_COMPUTE, 'semcache'].includes(from.kind); if(BD_AI_CALLED.includes(k)) return BD_COMPUTE.includes(from.kind); if(from.kind==='sql' || from.kind==='nosql') return k==='cdc'; if(k==='cdc') return false; if(from.kind==='cdc') return ['kafka', 'queue'].includes(k); if(from.kind==='cron') return ['queue', 'kafka', ...BD_COMPUTE].includes(k); if(k==='registry' || k==='breaker') return BD_COMPUTE.includes(from.kind); if(from.kind==='breaker') return ['ext', ...BD_COMPUTE].includes(k); if(k==='dwh') return [...BD_COMPUTE, 'stream'].includes(from.kind); if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web', 'stream'].includes(k); if(from.kind==='cache') return BD_DATA.includes(k); if(from.kind==='stream') return BD_STREAM_TO.includes(k); if(k==='stream') return false; if(k==='ext') return ['web', 'app', 'worker', 'breaker'].includes(from.kind); return true; }
+export function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream', search:'storage search elasticsearch index', ws:'networking realtime websocket push chat', stream:'messaging stream flink aggregate window', auth:'security login session token jwt', ext:'external third party provider payment email push sms', cron:'compute scheduler cron timer jobs', breaker:'reliability circuit breaker fallback resilience', registry:'networking service discovery registry consul', cdc:'messaging change data capture debezium outbox', geo:'storage geo location nearby geohash quadtree', dwh:'storage data warehouse analytics reports olap bigquery'}[k] || ''; }
+export function bdNodeMenu(id, cx, cy){
   const n = bd.B.nodes.find(x=> x.id===id); if(!n) return;
   if(!bd.multi.includes(id)) bd.multi = [];
   bd.sel = id; bd.esel = null; bdMarkSel(); bdSide();
@@ -346,14 +352,14 @@ function bdNodeMenu(id, cx, cy){
     {label:'Remove', key:'Del', off:user, run:()=> bdRemove(id)},
   ], bdName(n));
 }
-function bdEdgeMenu(key, cx, cy){
+export function bdEdgeMenu(key, cx, cy){
   const [a, b] = key.split('>'); bd.esel = key; bd.sel = null; bdMarkSel(); bdSide();
   bdMenu(cx, cy, [
     {label:'Reverse direction', run:()=> bdReverse(key)},
     {label:'Delete wire', key:'Del', run:()=> bdUnlink(key)},
   ], `${bdName(a)} → ${bdName(b)}`);
 }
-function bdCanvasMenu(cx, cy){
+export function bdCanvasMenu(cx, cy){
   const p = Rig.toSvg(bd.R, cx, cy);
   bdMenu(cx, cy, [
     {label:'Add a part here…', run:()=> bdPartMenu(cx, cy, {x:p.x, y:p.y})},
@@ -368,7 +374,7 @@ function bdCanvasMenu(cx, cy){
 }
 
 /* ---------- wiring it up ---------- */
-function bdEditBind(){
+export function bdEditBind(){
   const R = bd.R, rig = $('#bd-rig');
   $('#bd-undo').onclick = bdUndo; $('#bd-redo').onclick = bdRedo; bdHistUI(); bdHint();
   rig.insertAdjacentHTML('beforeend', '<div class="bd-why" id="bd-why" role="status" hidden></div><p class="sr-only" id="bd-live" aria-live="polite"></p>');

@@ -9,10 +9,16 @@
       progress, look up complexity the lessons derived.
    4. Every answer says what it is: "From the Learners Room library" (the site's own text, word for word) or a tool
       result. No language model is used anywhere. */
+import { store } from './00-core.js';
+import { lrMaybe, lrMod } from './00c-loader.js';
+import { lrCanSee } from './07b-access.js';
+import { cxJ } from './07e-refs.js';
+import { tkTokens } from './20k-text.js';
+import { tkCode, tkCovered, tkNeedB, tkOf, tkOpen, tkSearch, tkText } from './33-tony-kb.js';
 
-const TB_QUIZ = 'lr.tony.quiz';
+export const TB_QUIZ = 'lr.tony.quiz';
 /* ---------- 1. intent ---------- */
-const TB_RULES = [
+export const TB_RULES = [
   ['solution', /\b((give|show|tell) me|just give|what('s| is)) (me )?(the )?(full |whole |optimal |complete )?(solution|answer|approach)\b|\bsolve it for me\b/i],
   ['hint', /\b(hint|clue|nudge|i'?m stuck|stuck on)\b/i],
   ['interview', /\b(interview me|mock interview|practi[cs]e (an |a )?interview|be my interviewer)\b/i],
@@ -27,24 +33,24 @@ const TB_RULES = [
 ];
 /* With a problem attached, a message that names nothing else is about the learner's code; one that asks for a hint,
    the solution or the complexity gets that, not the code review (LR2-FUNC-004). */
-function tbIntent(text, ctx={}){
+export function tbIntent(text, ctx={}){
   if(ctx.attach && ctx.attach.kind==='build') return 'review-design';
   for(const [k, re] of TB_RULES) if(re.test(text)) return k;
   if(ctx.attach && ctx.attach.kind==='i150') return 'review-code';
   return /```|\bdef |\bclass |public static|\bfor \(|=>/.test(text) ? 'review-code' : 'explain';
 }
 /* short definitional questions the library answers on its own, with no generation */
-const tbShort = t=> t.trim().split(/\s+/).length <= 9;
+export const tbShort = t=> t.trim().split(/\s+/).length <= 9;
 
 /* ---------- 2/5. answers from the library ---------- */
-function tbExcerpt(d, max=420){
+export function tbExcerpt(d, max=420){
   const x = tkText(d), t = x.length > max ? x.slice(0, max).replace(/\s+\S*$/, '') + '…' : x;   /* tkText: the text may still be on its way (33-tony-kb.js) */
   return t;
 }
 /* a library answer: the best passages, verbatim, each with its source. Spoilers stay out. */
 /* Under the library's floor (tkCovered) there is no answer: {kind:'none', near} lists the closest things the site
    has, to open, and nothing is quoted as if it answered the question (LR2-FUNC-003). */
-function tbLibrary(q, opts={}){
+export function tbLibrary(q, opts={}){
   const hits = tkSearch(q, Object.assign({k:3, spoilers:false, secBoost:{idea:1.5, term:1.3, how:1.1, cost:0.7, check:0.7, mistakes:0.8}}, opts));
   if(!tkCovered(hits[0])) return {kind:'none', near:tkSearch(q, {k:6}).filter(h=> h.cover >= 0.34 && tkOpen(h.doc.ref)).slice(0, 3).map(h=> ({ref:h.doc.ref, title:tkOpen(h.doc.ref).t, module:h.doc.module}))};
   const top = hits[0].score, keep = hits.filter(h=> h.score >= top * 0.55 && tkCovered(h)).slice(0, 3);
@@ -53,12 +59,12 @@ function tbLibrary(q, opts={}){
 /* complexity: the lessons and problems carry derived costs; quote one only when its title names what was asked
    ("merge sort" -> "Divide and conquer: merge sort"), a lesson before a problem. Otherwise there is no figure to
    quote, and the question goes to the library like any other (LR2-FUNC-003). */
-const TB_COST_WORDS = /\b(time|space|complexity|complexities|big[- ]?o|how fast( is)?|runtime|running time|of|the|a|an|what('s| is)|for|in|on|does|do|is|it|its)\b/gi;
-function tbNames(title, want){
+export const TB_COST_WORDS = /\b(time|space|complexity|complexities|big[- ]?o|how fast( is)?|runtime|running time|of|the|a|an|what('s| is)|for|in|on|does|do|is|it|its)\b/gi;
+export function tbNames(title, want){
   const tt = tkTokens(title), hit = w=> tt.some(t=> t===w || t.length >= 4 && w.length >= 4 && (t.startsWith(w) || w.startsWith(t)));
   return want.every(hit) ? tt.filter(t=> !want.some(w=> t===w || t.startsWith(w) || w.startsWith(t))).length : -1;
 }
-function tbComplexity(q){
+export function tbComplexity(q){
   const subj = q.replace(TB_COST_WORDS, ' '), want = [...new Set(tkTokens(subj))];
   if(!want.length) return null;
   const named = tkSearch(subj, {k:40, perRef:4}).filter(h=> h.doc.sec==='cost' || (h.doc.kind==='i150' && h.doc.sec==='approach'))
@@ -68,11 +74,11 @@ function tbComplexity(q){
     .sort((x, y)=> x.extra - y.extra || (x.h.doc.kind==='dsa' ? 0 : 1) - (y.h.doc.kind==='dsa' ? 0 : 1) || y.h.score - x.h.score);
   if(!named.length) return null;
   const h = named[0].h, d = h.doc;
-  if(d.kind==='i150'){ if(!tkNeedB('i150')) return null; const p = I150_BY[d.id]; return {kind:'library', parts:[{ref:d.ref, title:p.title, module:d.module, sec:'cost', text:`The site's best approach runs in ${p.time} time and ${p.space} space.` + (p.help && p.help.time_why ? ' ' + p.help.time_why : '') + (p.help && p.help.brute_time ? ` The first idea most people try is ${p.help.brute_time}.` : '')}], conf:h.score}; }
+  if(d.kind==='i150'){ if(!tkNeedB('i150')) return null; const p = lrMod('i150').I150_BY[d.id]; return {kind:'library', parts:[{ref:d.ref, title:p.title, module:d.module, sec:'cost', text:`The site's best approach runs in ${p.time} time and ${p.space} space.` + (p.help && p.help.time_why ? ' ' + p.help.time_why : '') + (p.help && p.help.brute_time ? ` The first idea most people try is ${p.help.brute_time}.` : '')}], conf:h.score}; }
   return {kind:'library', parts:[{ref:d.ref, title:d.title, module:d.module, sec:'cost', text:tbExcerpt(d, 600)}], conf:h.score};
 }
 /* open: find the one thing the learner named */
-function tbOpen(q){
+export function tbOpen(q){
   const s = q.replace(/^\s*(open|show me|take me to|go to|where is|find)\s+(the\s+)?/i, '').replace(/\b(lesson|simulation|problem|page|concept|chapter)\b/gi, ' ');
   const hits = tkSearch(s, {k:4}).filter(h=> tkOpen(h.doc.ref));
   return hits.length ? {kind:'open', items:hits.map(h=> ({ref:h.doc.ref, title:tkOpen(h.doc.ref).t, module:h.doc.module}))} : null;
@@ -80,19 +86,19 @@ function tbOpen(q){
 
 /* ---------- 4. generation ---------- */
 /* every multiple-choice question the site already grades: DSA lesson checks and course "check yourself" items */
-function tbQuizPool(){
+export function tbQuizPool(){
   if(tbQuizPool.v) return tbQuizPool.v;
   const out = [];
-  DSA_LESSONS.forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`dsa/${L.id}#${i}`, ref:'dsa/' + L.id, title:L.title, area:'dsa', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  lrMod('dsa').DSA_LESSONS.forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`dsa/${L.id}#${i}`, ref:'dsa/' + L.id, title:L.title, area:'dsa', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
   /* the other tracks' own graded questions (LR2-FUNC-004): System Design concept checks, SQL concepts, Machine Learning lessons */
-  Object.values(SD_CONCEPTS).forEach(C=> ((C.learn || {}).check || []).forEach((x, i)=>{ if(x.options && x.options.length > 1) out.push({id:`sd/${C.id}#${i}`, ref:'sd/' + C.id, title:C.title, area:'system-design', q:x.q, opts:x.options, a:x.answer, why:x.why}); }));
-  if(typeof SQL_CONCEPTS!=='undefined') Object.values(SQL_CONCEPTS).forEach(C=> (C.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/sql:${C.id}:idea#${i}`, ref:`track/sql:${C.id}:idea`, title:C.title, area:'databases', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
-  if(typeof ML_DATA!=='undefined') (ML_DATA.lessons || []).forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/ml-course:${L.id}:idea#${i}`, ref:`track/ml-course:${L.id}:idea`, title:L.title, area:'ml', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
-  ['py', 'java'].forEach(lg=> coAll(lg).forEach(({l})=>{ const c = l.check; if(c && c.options && c.options.length > 1) out.push({id:`lesson/${l.id}#check`, ref:'lesson/' + l.id, title:l.name || l.title, area:'programming', lang:lg, q:c.q, code:c.code || '', opts:c.options, a:c.answer, why:c.why}); }));
+  Object.values(lrMod('sd').SD_CONCEPTS).forEach(C=> ((C.learn || {}).check || []).forEach((x, i)=>{ if(x.options && x.options.length > 1) out.push({id:`sd/${C.id}#${i}`, ref:'sd/' + C.id, title:C.title, area:'system-design', q:x.q, opts:x.options, a:x.answer, why:x.why}); }));
+  if(typeof lrMaybe('sql').SQL_CONCEPTS!=='undefined') Object.values(lrMod('sql').SQL_CONCEPTS).forEach(C=> (C.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/sql:${C.id}:idea#${i}`, ref:`track/sql:${C.id}:idea`, title:C.title, area:'databases', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  if(typeof lrMaybe('ml').ML_DATA!=='undefined') (lrMod('ml').ML_DATA.lessons || []).forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/ml-course:${L.id}:idea#${i}`, ref:`track/ml-course:${L.id}:idea`, title:L.title, area:'ml', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  ['py', 'java'].forEach(lg=> lrMod('course').coAll(lg).forEach(({l})=>{ const c = l.check; if(c && c.options && c.options.length > 1) out.push({id:`lesson/${l.id}#check`, ref:'lesson/' + l.id, title:l.name || l.title, area:'programming', lang:lg, q:c.q, code:c.code || '', opts:c.options, a:c.answer, why:c.why}); }));
   return tbQuizPool.v = out;
 }
 /* pick n questions on a topic (by searching their lessons), skipping ones answered right recently */
-function tbQuizPick(topic, n=5){
+export function tbQuizPick(topic, n=5){
   const pool = tbQuizPool().filter(x=>{ const [k, id] = x.ref.split('/'); return k==='track' ? tkOf(x.ref).length > 0 : lrCanSee(k, id); }), log = cxJ(TB_QUIZ, {});
   let cands = pool;
   if(topic && topic.trim()){
@@ -103,10 +109,10 @@ function tbQuizPick(topic, n=5){
   return (fresh.length >= n ? fresh : cands).slice(0, n);
 }
 /* the answer index: DSA quiz items keep `a` as an index or as the option text; course checks keep the text */
-function tbQuizRight(x){ return typeof x.a==='number' ? x.a : Math.max(0, x.opts.indexOf(x.a)); }
-function tbQuizLog(x, ok){ const L = cxJ(TB_QUIZ, {}); const o = L[x.id] || {n:0, w:0}; o.n++; if(!ok) o.w++; o.ok = ok; o.at = Date.now(); o.ref = x.ref; L[x.id] = o; store.set(TB_QUIZ, JSON.stringify(L)); }
+export function tbQuizRight(x){ return typeof x.a==='number' ? x.a : Math.max(0, x.opts.indexOf(x.a)); }
+export function tbQuizLog(x, ok){ const L = cxJ(TB_QUIZ, {}); const o = L[x.id] || {n:0, w:0}; o.n++; if(!ok) o.w++; o.ok = ok; o.at = Date.now(); o.ref = x.ref; L[x.id] = o; store.set(TB_QUIZ, JSON.stringify(L)); }
 /* weak spots: lessons whose questions were missed more than answered */
-function tbWeak(){
+export function tbWeak(){
   const L = cxJ(TB_QUIZ, {}), by = {};
   Object.values(L).forEach(o=>{ const b = by[o.ref] = by[o.ref] || {n:0, w:0}; b.n += o.n; b.w += o.w; });
   return Object.entries(by).filter(([, b])=> b.w > 0 && b.w / b.n >= 0.4).sort((a, b)=> b[1].w - a[1].w).map(([ref, b])=> ({ref, n:b.n, w:b.w}));

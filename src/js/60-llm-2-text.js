@@ -1,6 +1,10 @@
 /* 60-llm-2-text.js: simulations for track 1, "Text to numbers". Each one computes its steps with 60-llm-0-engine.js. */
 
 /* ---------- 1. Natural language processing: text is not numbers yet ---------- */
+import { esc } from './00-core.js';
+import { nqBars, nqFmt } from './39-db-player.js';
+import { LM, LM_BOS, LM_BPE_MAX, LM_CTX, LM_D, LM_IX, LM_POS, LM_V, LM_W, lmAdd, lmBpe, lmBpeDecode, lmBpeEncode, lmBytes, lmDot, lmLen, lmMap, lmNearest, lmNext, lmPrompt, lmTokText, lmWords } from './60-llm-0-engine.js';
+import { LM_SIMS, LM_WORD_OPTS, lmCheck, lmChip, lmF, lmHeat, lmOdds, lmPc, lmRow, lmSafe, lmScatter, lmTone, lmVec } from './60-llm-1-kit.js';
 LM_SIMS['nlp'] = {
   title:'From a sentence to numbers a model can use', engine:'model',
   controls:[{k:'text', type:'text', label:'A sentence (words from the stories)', def:'the dog found its bone'}],
@@ -37,7 +41,7 @@ LM_SIMS['nlp'] = {
 };
 
 /* ---------- 2. Tokenization: letters, words or pieces ---------- */
-const LM_WORDLIST = [...new Set((LM.tokText.toLowerCase().match(/[a-z]+/g) || []))];
+export const LM_WORDLIST = [...new Set((LM.tokText.toLowerCase().match(/[a-z]+/g) || []))];
 LM_SIMS['tokenize'] = {
   title:'Three ways to cut text into tokens', engine:'bpe',
   controls:[{k:'text', type:'text', label:'Text to cut up', def:'The bakers rebaked unbelievably fresh loaves.'}],
@@ -65,7 +69,7 @@ LM_SIMS['tokenize'] = {
 };
 
 /* ---------- 3. Byte pair encoding: learning the pieces ---------- */
-const LM_BPE_SAMPLE = [' baker', ' baked', ' baking', ' bakery', ' walked', ' talking', ' unhappy', ' rechecked'];
+export const LM_BPE_SAMPLE = [' baker', ' baked', ' baking', ' bakery', ' walked', ' talking', ' unhappy', ' rechecked'];
 LM_SIMS['bpe'] = {
   title:'Training a BPE tokenizer, one merge at a time', engine:'bpe',
   controls:[

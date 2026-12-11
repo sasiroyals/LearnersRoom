@@ -14,24 +14,28 @@
 
    A lesson's narration (steps = [...] in its TOML) is shown only while its SQL is unchanged; for the learner's own
    SQL the captions are written from the run itself. */
-const SQL_SIMS = {};
-const sqSay = (authored, auto)=> authored ? sqInline(authored) : auto;
-const sqQ = (db, s, p)=> db.query(s, p || [], {rowMode:'array'});
-const sqIdent = s => /^[a-z_][a-z0-9_]*$/.test(s) ? s : '"' + s.replace(/"/g, '""') + '"';
+import { esc, lrOn } from './00-core.js';
+import { sqInline } from './00e-ui.js';
+import { sqlCommand, sqlErr, sqlExplain, sqlFmt, sqlLab, sqlPlanTotals, sqlSetupOf, sqlSplit } from './41-sql-db.js';
+import { SQ_ORDER, sqArrow, sqStage, sqStmtCard, sqTbl } from './44-sql-learn.js';
+export const SQL_SIMS = {};
+export const sqSay = (authored, auto)=> authored ? sqInline(authored) : auto;
+export const sqQ = (db, s, p)=> db.query(s, p || [], {rowMode:'array'});
+export const sqIdent = s => /^[a-z_][a-z0-9_]*$/.test(s) ? s : '"' + s.replace(/"/g, '""') + '"';
 /* the user tables in the scratch database, in the order they were created */
-async function sqTables(db){
+export async function sqTables(db){
   return (await db.query(`SELECT n.nspname AS s, c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND NOT c.relispartition ORDER BY c.oid`)).rows.map(r=>{ const temp = /^pg_temp/.test(r.s), bare = r.s==='public' || temp;
     return {s:r.s, t:r.t, temp, q:(bare ? '' : sqIdent(r.s) + '.') + sqIdent(r.t), name:(bare ? '' : r.s + '.') + r.t}; });
 }
 /* a table by the name a query uses: a temporary table (a CTE the simulation built) hides a normal one of that name */
-async function sqResolve(db, name){
+export async function sqResolve(db, name){
   const n = name.replace(/"/g, ''), all = await sqTables(db);
   const T = all.find(t=> t.temp && t.t===n) || all.find(t=> t.name===n || t.q===name);
   if(!T) throw new Error(`There is no table called ${name} in this lesson.`);
   return T;
 }
-async function sqMeta(db, T){
+export async function sqMeta(db, T){
   const oid = `'${T.q.replace(/'/g, "''")}'::regclass`;
   const cols = (await db.query(`SELECT attname AS n FROM pg_attribute WHERE attrelid = ${oid} AND attnum > 0 AND NOT attisdropped ORDER BY attnum`)).rows.map(r=> r.n);
   const pk = (await db.query(`SELECT a.attname AS n FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) WHERE i.indrelid = ${oid} AND i.indisprimary ORDER BY array_position(i.indkey, a.attnum)`)).rows.map(r=> r.n);
@@ -42,7 +46,7 @@ async function sqMeta(db, T){
   return {cols, pk, fks, uq};
 }
 /* a table's rows, keyed by its primary key (or, without one, by the row's own values) so a row keeps its identity */
-async function sqSnap(db, T, M){
+export async function sqSnap(db, T, M){
   const r = await sqQ(db, `SELECT * FROM ${T.q}${M.pk.length ? ' ORDER BY ' + M.pk.map(sqIdent).join(', ') : ''}`);
   const seen = {};
   return r.rows.map(v=>{
@@ -52,13 +56,13 @@ async function sqSnap(db, T, M){
     return {k, v};
   });
 }
-async function sqSnapAll(db){
+export async function sqSnapAll(db){
   const out = [];
   for(const T of await sqTables(db)){ const M = await sqMeta(db, T); out.push({T, M, rows:await sqSnap(db, T, M)}); }
   return out;
 }
 /* the top-level clauses of a statement, found outside quotes and brackets */
-function sqClauses(sql, words){
+export function sqClauses(sql, words){
   const s = sql.replace(/;\s*$/, ''), U = s.toUpperCase(), hits = [];
   let depth = 0, quote = '';
   for(let i = 0; i < s.length; i++){
@@ -75,14 +79,14 @@ function sqClauses(sql, words){
   out._hits = hits;
   return out;
 }
-const sqLineOf = (sql, at)=> sql.slice(0, at).split('\n').length;
-function sqLinesOfClause(sql, word){
+export const sqLineOf = (sql, at)=> sql.slice(0, at).split('\n').length;
+export function sqLinesOfClause(sql, word){
   const cl = sqClauses(sql, [word]); const h = cl._hits.find(x=> x.w===word); if(!h) return [];
   const start = sqLineOf(sql, h.i), end = sqLineOf(sql, h.i + word.length + (cl[word] || '').length);
   return Array.from({length:end - start + 1}, (_, i)=> start + i);
 }
 /* the index of the bracket that closes the one at i, skipping quoted text (-1 if it never closes) */
-function sqParen(s, i){
+export function sqParen(s, i){
   let depth = 0, q = '';
   for(let j = i; j < s.length; j++){ const c = s[j];
     if(q){ if(c===q) q = ''; continue; }
@@ -91,7 +95,7 @@ function sqParen(s, i){
   return -1;
 }
 /* a comma list split at its top level only, so f(a, b) stays one item */
-function sqSplitList(s){
+export function sqSplitList(s){
   const out = []; let depth = 0, q = '', start = 0;
   for(let i = 0; i < s.length; i++){ const c = s[i];
     if(q){ if(c===q) q = ''; continue; }
@@ -101,7 +105,7 @@ function sqSplitList(s){
   return out.filter(Boolean);
 }
 /* the bracketed SELECTs inside an expression; corr = it names an outer table, so it runs again for every outer row */
-function sqSubs(txt, outer){
+export function sqSubs(txt, outer){
   const out = [], re = /\(\s*select\b/gi; let m;
   while((m = re.exec(txt))){ const e = sqParen(txt, m.index); if(e < 0) break;
     const sql = txt.slice(m.index + 1, e).trim();
@@ -109,9 +113,9 @@ function sqSubs(txt, outer){
     re.lastIndex = e + 1; }
   return out;
 }
-const sqPl = (n, w)=> `${n} ${w}${n===1 ? '' : 's'}`;
+export const sqPl = (n, w)=> `${n} ${w}${n===1 ? '' : 's'}`;
 /* columns named in an expression, so a row's tag can show the values the test used */
-function sqColsIn(expr, cols){ const bare = expr.replace(/'(?:[^']|'')*'/g, ''); return cols.filter(c=> new RegExp('(^|[^A-Za-z0-9_."])' + c + '($|[^A-Za-z0-9_("])', 'i').test(bare)); }
+export function sqColsIn(expr, cols){ const bare = expr.replace(/'(?:[^']|'')*'/g, ''); return cols.filter(c=> new RegExp('(^|[^A-Za-z0-9_."])' + c + '($|[^A-Za-z0-9_("])', 'i').test(bare)); }
 
 /* ---------- script: statements one at a time ---------- */
 SQL_SIMS.script = {
@@ -196,11 +200,11 @@ SQL_SIMS.script = {
     });
   },
 };
-function sqErrTag(e){
+export function sqErrTag(e){
   return ({'23505':'duplicate key', '23503':'no matching parent row', '23502':'missing a required value', '23514':'breaks a CHECK rule', '22P02':'not a valid value for this type', '22001':'too long for the column', '22003':'number out of range', '22007':'not a valid date or time', '22008':'date out of range'})[e.code] || 'rejected';
 }
 /* foreign key lines: from the referring row's key cell to the row it refers to */
-function sqLinkData(snaps){
+export function sqLinkData(snaps){
   const out = [];
   snaps.forEach(x=> x.M.fks.forEach(f=>{
     const parent = snaps.find(s=> s.T.name===f.ref || s.T.q===f.ref); if(!parent) return;
@@ -212,7 +216,7 @@ function sqLinkData(snaps){
   }));
   return out;
 }
-function sqLinkLayout(root){
+export function sqLinkLayout(root){
   root.querySelectorAll('template.sq-links').forEach(t=>{
     const stage = t.closest('.sq-stage'); if(!stage) return;
     let svg = stage.querySelector('svg.sq-lk'); if(!svg){ svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'sq-lk'); svg.setAttribute('aria-hidden', 'true'); stage.appendChild(svg); }
@@ -235,8 +239,8 @@ function sqLinkLayout(root){
   });
 }
 lrOn('morph', el=>{ if(el.classList.contains('sq-canvas')){ sqLinkLayout(el); setTimeout(()=> sqLinkLayout(el), 660); } });
-const sqLinkRO = typeof ResizeObserver==='function' ? new ResizeObserver(es=> es.forEach(e=> sqLinkLayout(e.target))) : null;
-function sqObserve(el){ if(sqLinkRO && el) sqLinkRO.observe(el); }
+export const sqLinkRO = typeof ResizeObserver==='function' ? new ResizeObserver(es=> es.forEach(e=> sqLinkLayout(e.target))) : null;
+export function sqObserve(el){ if(sqLinkRO && el) sqLinkRO.observe(el); }
 
 /* ---------- pipeline: one SELECT, clause by clause ---------- */
 SQL_SIMS.pipeline = {
@@ -375,7 +379,7 @@ SQL_SIMS.pipeline = {
 };
 
 /* ---------- arch: one statement's trip through the server ---------- */
-const SQ_PARTS = [['client', 'Your app', 'sends SQL text'], ['parser', 'Parser', 'checks the grammar'], ['analyzer', 'Analyzer', 'looks up tables and columns'], ['planner', 'Planner', 'chooses a plan'],
+export const SQ_PARTS = [['client', 'Your app', 'sends SQL text'], ['parser', 'Parser', 'checks the grammar'], ['analyzer', 'Analyzer', 'looks up tables and columns'], ['planner', 'Planner', 'chooses a plan'],
   ['executor', 'Executor', 'runs the plan'], ['buffers', 'Buffer cache', 'pages kept in memory'], ['pages', 'Data pages', '8 KB blocks on disk'], ['wal', 'Write-ahead log', 'changes, written first']];
 SQL_SIMS.arch = {
   async build(C, sql){

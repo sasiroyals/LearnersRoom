@@ -1,8 +1,11 @@
 /* 15k-labs-rel.js: labs for SLOs, disaster recovery, network security, authorization and multi-tenancy.
    Every model is written out in its `note`; assumptions are stated, typical figures, never random. */
+import { LABS, labMs, labSeg } from './15-labs.js';
+import { labBars, labBig, labBytes, labTiles } from './15a-labs-web.js';
+import { labNote, labPct } from './15f-labs-found.js';
 
-const MONTH_MIN = 30*24*60;    /* a 30-day month, in minutes */
-const labMin = m => m >= 120 ? labMs(m*60000) : (m >= 10 ? Math.round(m) : Math.round(m*10)/10) + ' min';
+export const MONTH_MIN = 30*24*60;    /* a 30-day month, in minutes */
+export const labMin = m => m >= 120 ? labMs(m*60000) : (m >= 10 ? Math.round(m) : Math.round(m*10)/10) + ' min';
 
 Object.assign(LABS, {
 /* ---------- SLIs, SLOs and error budgets ---------- */

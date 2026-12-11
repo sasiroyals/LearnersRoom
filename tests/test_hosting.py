@@ -35,9 +35,9 @@ def test_waf_costs_money_so_it_is_off_unless_switched_on():
 
 def test_the_sign_in_route_is_never_cached_and_passes_cookies():
     assert DOC["Parameters"]["AccountsApiDomain"]["Default"] == ""
-    cond, on, off = DIST["CacheBehaviors"]["If"]
+    # the list also holds the Python runner frame's behavior (Phase 2B, /assets/run/*, always there)
+    cond, b, off = next(x["If"] for x in DIST["CacheBehaviors"] if "If" in x)
     assert cond == "HasAccountsApi" and off == {"Ref": "AWS::NoValue"}
-    b = on[0]
     assert b["PathPattern"] == "/api/*" and b["TargetOriginId"] == "accounts-api" and b["ViewerProtocolPolicy"] == "https-only"
     assert b["CachePolicyId"] == "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"            # Managed-CachingDisabled
     assert b["OriginRequestPolicyId"] == "b689b0a8-53d0-40ab-baf2-68738e2966ac"    # Managed-AllViewerExceptHostHeader

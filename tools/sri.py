@@ -1,8 +1,8 @@
 """Integrity of the Python runners and typefaces the site serves from assets/vendor (LR-SEC-003; self-hosted since Phase 2 B4).
 
-Skulpt 1.2.0 and Pyodide 0.29.5 are copies of their npm packages, byte for byte. The pages load skulpt.min.js,
-skulpt-stdlib.js (script tags with integrity) and pyodide.js (checked by hash in the judge's worker) only if they match
-the sha384 values written in the source. The Geist and Geist Mono woff2 files are copies of
+Skulpt 1.2.0 and Pyodide 0.29.5 are copies of their npm packages, byte for byte. Since Phase 2B the page fetches every
+one of their files, checks its SHA-384 against the value written in src/js/04r-runframe.js (PY_SRI), and only then hands
+it to the sandboxed runner frame (assets/run/), which has no network of its own. The Geist and Geist Mono woff2 files are copies of
 @fontsource-variable/geist and geist-mono 5.3.1 (--from and --npm compare them too).
 
     python tools/sri.py                  print each pinned file's sha384 and whether the source holds that value
@@ -20,12 +20,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # the files the source pins by hash: (copy we serve, source file holding its value, npm package dir, path in the package)
-FILES = [
-    ("assets/vendor/skulpt-1.2.0/skulpt.min.js", "src/js/04-tracer.js", "skulpt-1.2.0", "dist/skulpt.min.js"),
-    ("assets/vendor/skulpt-1.2.0/skulpt-stdlib.js", "src/js/04-tracer.js", "skulpt-1.2.0", "dist/skulpt-stdlib.js"),
-    ("assets/vendor/pyodide-0.29.5/pyodide.js", "src/js/29-i150.js", "pyodide-0.29.5", "pyodide.js"),
-]
-# every copied file -> its path inside the npm package (Pyodide loads the other four itself from the same folder)
+FILES = [(f"assets/vendor/{pkg}/{name}", "src/js/04r-runframe.js", pkg, rel) for pkg, name, rel in [
+    ("skulpt-1.2.0", "skulpt.min.js", "dist/skulpt.min.js"), ("skulpt-1.2.0", "skulpt-stdlib.js", "dist/skulpt-stdlib.js"),
+    ("pyodide-0.29.5", "pyodide.js", "pyodide.js"), ("pyodide-0.29.5", "pyodide.asm.js", "pyodide.asm.js"),
+    ("pyodide-0.29.5", "pyodide.asm.wasm", "pyodide.asm.wasm"), ("pyodide-0.29.5", "python_stdlib.zip", "python_stdlib.zip"),
+    ("pyodide-0.29.5", "pyodide-lock.json", "pyodide-lock.json")]]
+# every copied file -> its path inside the npm package
 COPIES = {
     "skulpt-1.2.0": {"skulpt.min.js": "dist/skulpt.min.js", "skulpt-stdlib.js": "dist/skulpt-stdlib.js"},
     "pyodide-0.29.5": {n: n for n in ("pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")},

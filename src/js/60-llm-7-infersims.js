@@ -2,6 +2,11 @@
    9 to 14 add the Serving model (60-llm-6-infer.js), a stated cost model for large models. */
 
 /* ---------- 1. Logits ---------- */
+import { esc } from './00-core.js';
+import { LMM, LM_CTX, LM_D, LM_DH, LM_H, LM_V, LM_W, lmFilter, lmForward, lmNext, lmSoftmax } from './60-llm-0-engine.js';
+import { LM_SIMS, lmCheck, lmChip, lmCurve, lmF, lmOdds, lmPc, lmRow, lmSafe, lmTone, lmVec } from './60-llm-1-kit.js';
+import { lmLab } from './60-llm-3-xf.js';
+import { LM_SHAPE_OPTS, lmA, lmBeam, lmBig, lmCacheStep, lmDraws, lmEntropy, lmGB, lmGreedy, lmNum, lmOpsAll, lmOpsOne, lmSent, lmServe, lmTime, lmTimeline } from './60-llm-6-infer.js';
 LM_SIMS['logits'] = {
   title:'A score for every word', engine:'model',
   controls:[{k:'text', type:'text', label:'Text (words from the stories)', def:'the sky is'}],
@@ -107,7 +112,7 @@ LM_SIMS['top-k'] = {
 };
 
 /* ---------- 5. Top-p ---------- */
-const LM_TOPP_PROMPTS = [['the dog found its', 'A sure prompt: "the dog found its"'], ['maya ate the', 'An open prompt: "maya ate the"']];
+export const LM_TOPP_PROMPTS = [['the dog found its', 'A sure prompt: "the dog found its"'], ['maya ate the', 'An open prompt: "maya ate the"']];
 LM_SIMS['top-p'] = {
   title:'Keep the smallest set that covers p of the odds', engine:'model',
   controls:[{k:'p', type:'seg', label:'p', opts:[['0.5', '0.5'], ['0.8', '0.8'], ['0.9', '0.9'], ['0.95', '0.95']], def:'0.9'}],
@@ -131,7 +136,7 @@ LM_SIMS['top-p'] = {
 };
 
 /* ---------- 6. Greedy decoding ---------- */
-const lmPc1 = x => (100*x).toFixed(1) + '%';
+export const lmPc1 = x => (100*x).toFixed(1) + '%';
 LM_SIMS['greedy'] = {
   title:'Always take the top word', engine:'model',
   controls:[{k:'text', type:'text', label:'Start (words from the stories)', def:'ben'}],

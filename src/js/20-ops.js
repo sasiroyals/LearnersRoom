@@ -3,24 +3,52 @@
    problem, observe, experiment, concept, why it works, challenge, test, takeaway.
    Controls appear as the lesson needs them (traffic first, the rest once you start experimenting).
    Every number comes from the lab's model, which is written out in "How this model works". */
+import { $, RM, esc, store } from './00-core.js';
+import { toast } from './00e-ui.js';
+import { opKey, opSaved } from './07d-meta.js';
+import { Auth } from './10-auth.js';
+import { sdFmt, sdOpen } from './12-design.js';
+import { Rig, rigFmt, rigRand } from './17-rig.js';
+import { SD_CONCEPT_CATALOG } from './gen/design.SD_CONCEPT_CATALOG.js';
+import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
 
-const OP_BEATS = [['problem','The problem'],['observe','Observe'],['experiment','Experiment'],['concept','The concept'],['why','Why it works'],['challenge','Challenge'],['test','Test yourself'],['takeaway','Takeaway']];
-const OPS = {};
-const op = { id:null, L:null, S:null, beat:0, timer:0, R:null, hist:[], held:0, quiz:{}, layoutKey:'' };
-function opSave(patch){ const s = Object.assign(opSaved(op.id), patch); store.set(opKey(op.id), JSON.stringify(s)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
-function opStop(){ if(op.timer){ clearInterval(op.timer); op.timer = 0; } if(op.R){ Rig.stop(op.R); op.R = null; } }
-function opHas(id){ return !!OPS[id]; }
+export const OP_BEATS = [['problem','The problem'],['observe','Observe'],['experiment','Experiment'],['concept','The concept'],['why','Why it works'],['challenge','Challenge'],['test','Test yourself'],['takeaway','Takeaway']];
+export const OPS = {};
+/* chapters whose Operate it runs on their own Run it yourself lab: the guided scenario is in the labs bundle (15y-oplab.js
+   OPLAB, loaded when the tab opens), so this list lets the page show the tab before that. tests/test_sd_modes.py keeps
+   it equal to OPLAB's keys. */
+export const OP_LABS = new Set(['dns', 'client-server', 'inside-a-server', 'networking', 'request-lifecycle', 'transport',
+  'handshakes', 'api-styles', 'http-apis', 'http-versions', 'proxies', 'sync-async', 'capacity', 'connection-pooling', 'latency',
+  'rate-limiting', 'bloom-filters', 'consistent-hashing', 'databases', 'geospatial', 'indexing', 'object-storage', 'resharding', 'search', 'transactions', 'unique-ids',
+  'cap', 'consistency-models', 'distributed-locks', 'distributed-transactions', 'raft', 'saga', 'service-discovery',
+  'backpressure', 'delivery-guarantees', 'job-scheduling', 'outbox-cdc', 'pubsub', 'realtime', 'request-journeys', 'stream-processing',
+  'cqrs', 'event-sourcing', 'multi-tenancy', 'auth-sessions', 'authorization', 'disaster-recovery', 'fault-tolerance', 'idempotency', 'network-security', 'observability', 'slos',
+  'autoscaling', 'containers', 'cost', 'deployments', 'kubernetes', 'multi-region', 'regions-zones', 'serverless',
+  'ai-capacity', 'streaming-tokens', 'tokens-cost', 'admission-control', 'ai-fallbacks', 'lora-adapters', 'model-routing', 'ai-agents', 'ai-evals', 'ai-observability', 'guardrails', 'ml-platforms', 'ai-cost',
+  'batch-inference', 'prefix-reuse', 'semantic-caching', 'chunking-embeddings', 'hybrid-search', 'index-freshness', 'rag-path', 'vector-stores', 'continuous-batching', 'gpu-autoscaling', 'gpu-memory', 'kv-paging', 'quantization',
+  /* live traffic chapters (15z-live-*.js) */
+  'cdn', 'scaling', 'microservices', 'ai-request-path', 'model-parallelism',
+  'url-shortener', 'ad-clicks', 'api-metering', 'audit-log', 'chat', 'collab-editor', 'distributed-cache',
+  'email-delivery', 'feature-flags', 'file-sync', 'fraud-check', 'id-generator', 'inference-router', 'inventory-hold',
+  'job-scheduler', 'leaderboard', 'local-reviews', 'metrics', 'news-feed', 'notifications', 'online-exam',
+  'payments', 'photo-sharing', 'product-search', 'rate-limiter', 'ride-hailing', 'ticket-booking', 'top-k',
+  'video-streaming', 'warehouse-tracking', 'web-crawler', 'webhooks',
+  'code-assistant', 'content-moderation', 'doc-indexing', 'eval-platform', 'finetuned-models', 'meeting-transcription', 'rag-chat', 'rec-feed', 'semantic-search', 'support-agent']);
+export const op = { id:null, L:null, S:null, beat:0, timer:0, R:null, hist:[], held:0, quiz:{}, layoutKey:'' };
+export function opSave(patch){ const s = Object.assign(opSaved(op.id), patch); store.set(opKey(op.id), JSON.stringify(s)); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); }
+export function opStop(){ if(op.timer){ clearInterval(op.timer); op.timer = 0; } if(op.R){ Rig.stop(op.R); op.R = null; } }
+export function opHas(id){ return !!OPS[id]; }
 /* p95 of a mix of exponential waits: solve sum(w_i * exp(-t / m_i)) = 0.05 by bisection */
-function opMixQ(parts, q){
+export function opMixQ(parts, q){
   const tot = parts.reduce((s,p)=>s+p[0], 0); if(tot<=0) return 0;
   const tail = t=> parts.reduce((s,[w,m])=> s + (m>0 ? w*Math.exp(-t/m) : 0), 0)/tot;
   let lo = 0, hi = 1; while(tail(hi) > 1-q && hi < 1e6) hi *= 2;
   for(let i=0;i<50;i++){ const mid = (lo+hi)/2; if(tail(mid) > 1-q) lo = mid; else hi = mid; }
   return hi;
 }
-const opFmtS = s=> s < 1 ? Math.round(s*1000)+' ms' : s < 90 ? s.toFixed(s<10?1:0)+' s' : Math.round(s/60)+' min';
+export const opFmtS = s=> s < 1 ? Math.round(s*1000)+' ms' : s < 90 ? s.toFixed(s<10?1:0)+' s' : Math.round(s/60)+' min';
 
-function opStart(id){
+export function opStart(id){
   opStop();
   const L = OPS[id], root = $('#sd-playground'); if(!L || !root) return;
   op.id = id; op.L = L; op.S = L.init(); op.hist = []; op.held = 0; op.layoutKey = '';
@@ -30,7 +58,7 @@ function opStart(id){
     <div class="op-main">
       <div class="op-card" id="op-card">
         <div class="op-card-h"><span class="op-card-t"><span class="live" aria-hidden="true"></span>${esc(L.scene)}</span><span class="op-clock" id="op-clock"></span></div>
-        <div class="op-rig" id="op-rig"></div>
+        ${L.paint ? `<div class="lab lab-k-${esc(L.lab)} op-lab"><div class="lab-board"><div class="lab-main" id="op-rig"></div></div></div>` : '<div class="op-rig" id="op-rig"></div>'}
         <div class="op-ctl" id="op-ctl"></div>
         <dl class="op-nums" id="op-nums"></dl>
         <div class="op-extra" id="op-extra"></div>
@@ -47,7 +75,8 @@ function opStart(id){
   op.timer = setInterval(opTick, 250);
 }
 /* the layout can change (servers added, shards added), so the rig is rebuilt when its shape changes */
-function opDraw(){
+export function opDraw(){
+  if(op.L.paint) return;   /* a chapter whose Operate it runs on its own lab draws the lab's picture (15y-oplab.js) */
   const lay = op.L.layout(op.S), key = lay.nodes.map(n=>n.id+':'+n.x+':'+n.y+':'+Math.min(3,n.n||1)).join('|');
   if(op.R && key===op.layoutKey){ op.R.o.nodes = lay.nodes; op.R.o.edges = lay.edges; return; }
   op.layoutKey = key;
@@ -55,9 +84,10 @@ function opDraw(){
   op.R = Rig.mount($('#op-rig'), {id:'op', w:lay.w, h:lay.h, label: op.L.scene, nodes:lay.nodes, edges:lay.edges, fullEl:$('#op'), compact:true,
     onNode: id=>{ if(op.L.onNode && opUnlocked('experiment')){ op.L.onNode(op.S, id); opControls(); opUpdate(); } }});
 }
-function opUnlocked(k){ const i = OP_BEATS.findIndex(b=>b[0]===k); const sv = opSaved(op.id); return op.beat >= i || (sv.done && true); }
-function opControls(){
+export function opUnlocked(k){ const i = OP_BEATS.findIndex(b=>b[0]===k); const sv = opSaved(op.id); return op.beat >= i || (sv.done && true); }
+export function opControls(){
   const L = op.L, S = op.S, el = $('#op-ctl'); if(!el) return;
+  if(L.ctl) return L.ctl(el, S, ()=>{ opControls(); opUpdate(); }, ()=> opUpdate());
   const vis = L.controls.filter(c=> opUnlocked(c.at || 'problem'));
   el.innerHTML = vis.map(c=>{
     if(c.type==='range'){ const v = c.get ? c.get(S) : S[c.key];
@@ -76,20 +106,21 @@ function opControls(){
   el.querySelectorAll('[data-tog]').forEach(b=> b.onclick = ()=>{ S[b.dataset.tog] = !S[b.dataset.tog]; if(L.changed) L.changed(S, b.dataset.tog); opControls(); opUpdate(); });
   el.querySelectorAll('[data-act]').forEach(b=> b.onclick = ()=>{ L.controls.find(c=>c.id===b.dataset.act).run(S); opControls(); opUpdate(); });
 }
-function opTick(){
+export function opTick(){
   if(!document.getElementById('op')) return opStop();
   if(document.hidden) return;
-  const S = op.S; S.t = (S.t||0) + .25;
+  const S = op.S;
+  if(!op.L.paint) S.t = (S.t||0) + .25;   /* a lab keeps its own clock in its state (the DNS lab's S.t is time since the change) */
   if(op.L.tick) op.L.tick(S, .25);
   opUpdate(true);
 }
-function opUpdate(fromTick){
+export function opUpdate(fromTick){
   const L = op.L, S = op.S; if(!L || !$('#op-rig')) return;
   opDraw();
   const M = L.solve(S);
   op.M = M;
-  Rig.paint(op.R, M.rig);
-  $('#op-clock').textContent = 't = ' + Math.floor(S.t||0) + ' s';
+  if(L.paint) L.paint(S, M, $('#op-rig')); else Rig.paint(op.R, M.rig);
+  $('#op-clock').textContent = L.paint ? '' : 't = ' + Math.floor(S.t||0) + ' s';
   $('#op-nums').innerHTML = M.nums.map(([t,v,c])=>`<div class="${c||''}"><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join('');
   if(fromTick){ op.hist.push(M.series); if(op.hist.length > 160) op.hist.shift(); }
   $('#op-extra').innerHTML = (M.extra || '') + opChart(L.chart, op.hist);
@@ -108,9 +139,9 @@ function opUpdate(fromTick){
   }
   if(op.beat===OP_BEATS.findIndex(b=>b[0]==='why')) opBeatLive();
 }
-function opMark(k){ const sv = opSaved(op.id), got = sv.goals || {}; got[k] = 1; opSave({goals:got}); opTrack(); }
-function opCelebrate(el){ if(RM) return; el.animate([{transform:'scale(1)'},{transform:'scale(1.015)'},{transform:'scale(1)'}], {duration:360, easing:'cubic-bezier(.22,1,.36,1)'}); }
-function opChart(C, hist){
+export function opMark(k){ const sv = opSaved(op.id), got = sv.goals || {}; got[k] = 1; opSave({goals:got}); opTrack(); }
+export function opCelebrate(el){ if(RM) return; el.animate([{transform:'scale(1)'},{transform:'scale(1.015)'},{transform:'scale(1)'}], {duration:360, easing:'cubic-bezier(.22,1,.36,1)'}); }
+export function opChart(C, hist){
   if(!C || hist.length < 2) return C ? `<div class="op-chart"><div class="op-chart-h"><span>${esc(C.label)}</span><span>last 40 s</span></div><svg viewBox="0 0 400 80" class="op-chart-svg" aria-hidden="true"></svg></div>` : '';
   const W = 400, H = 80, n = 160, max = Math.max(C.max || 0, ...hist.map(v=>v||0)) || 1;
   const xy = (v, i)=> [(W * (i + n - hist.length)/(n-1)).toFixed(1), (H - 4 - (H-8) * Math.min(1, (v||0)/max)).toFixed(1)];
@@ -124,13 +155,13 @@ function opChart(C, hist){
       <polyline points="${pts}" class="op-chart-line" vector-effect="non-scaling-stroke"/>
     </svg></div>`;
 }
-function opTrack(){
+export function opTrack(){
   const sv = opSaved(op.id), el = $('#op-track'); if(!el) return;
   const reached = Math.max(sv.beat || 0, op.beat);
   el.innerHTML = OP_BEATS.map(([k,t],i)=>`<li><button type="button" data-beat="${i}" aria-current="${i===op.beat ? 'step' : 'false'}" class="${i<reached || (sv.goals||{})[k] ? 'seen' : ''}" ${i>reached && !sv.done ? 'disabled' : ''}><span class="op-tn">${String(i+1).padStart(2,'0')}</span><span class="op-tt">${esc(t)}</span></button></li>`).join('');
   el.querySelectorAll('[data-beat]').forEach(b=> b.onclick = ()=> opBeat(+b.dataset.beat));
 }
-function opBeat(i, first){
+export function opBeat(i, first){
   op.beat = i; op.held = 0;
   const sv = opSaved(op.id); if(i > (sv.beat||0)) opSave({beat:i});
   const [k, title] = OP_BEATS[i], B = op.L.beats[k] || {}, el = $('#op-beat');
@@ -163,8 +194,8 @@ function opBeat(i, first){
   if(B.enter) B.enter(op.S);
   opTrack(); opControls(); opUpdate();
 }
-function opBeatLive(){ const el = $('#op-live'), B = op.L.beats.why; if(el && B.live && op.M) el.innerHTML = B.live(op.S, op.M); }
-function opNextConcept(){ const i = SD_CONCEPT_CATALOG.findIndex(c=>c.id===op.id); const nx = SD_CONCEPT_CATALOG.slice(i+1).find(c=>SD_CONCEPTS[c.id]); return nx ? {id:nx.id, title:nx.title} : null; }
+export function opBeatLive(){ const el = $('#op-live'), B = op.L.beats.why; if(el && B.live && op.M) el.innerHTML = B.live(op.S, op.M); }
+export function opNextConcept(){ const i = SD_CONCEPT_CATALOG.findIndex(c=>c.id===op.id); const nx = SD_CONCEPT_CATALOG.slice(i+1).find(c=>SD_CONCEPTS[c.id]); return nx ? {id:nx.id, title:nx.title} : null; }
 
 /* ================= Load balancing ================= */
 OPS['load-balancing'] = {
@@ -254,12 +285,12 @@ OPS['load-balancing'] = {
       say:'Behind the load balancer every app server is stateless and identical. I would route by least connections, health-check every couple of seconds, and keep about 30% headroom so losing one server does not overload the rest.'},
   },
 };
-function opLbToggle(S, s){ if(s.alive){ s.alive = false; s.deadAt = S.t; } else { s.alive = true; s.upAt = S.t + 2*S.hc; } }
+export function opLbToggle(S, s){ if(s.alive){ s.alive = false; s.deadAt = S.t; } else { s.alive = true; s.upAt = S.t + 2*S.hc; } }
 /* a smooth, repeatable wobble for the random algorithm */
-function opGauss(seed){ const r = rigRand(Math.floor(seed*1000)+1); let u = 0, v = 0; while(!u) u = r(); while(!v) v = r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+export function opGauss(seed){ const r = rigRand(Math.floor(seed*1000)+1); let u = 0, v = 0; while(!u) u = r(); while(!v) v = r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
 
 /* ================= Caching ================= */
-const OP_K = 10000, OP_ZIPF = (()=>{ const s = .9, w = Array.from({length:OP_K}, (_, k)=> 1/Math.pow(k+1, s)); const t = w.reduce((a,b)=>a+b,0); return w.map(x=>x/t); })();
+export const OP_K = 10000, OP_ZIPF = (()=>{ const s = .9, w = Array.from({length:OP_K}, (_, k)=> 1/Math.pow(k+1, s)); const t = w.reduce((a,b)=>a+b,0); return w.map(x=>x/t); })();
 OPS['caching'] = {
   scene: 'Product pages at lunchtime',
   model: [
@@ -355,20 +386,20 @@ OPS['caching'] = {
 };
 
 /* ================= Databases: replication and sharding ================= */
-function opDbInit(){ return { rps:3000, reads:.9, replicas:0, shards:1, sync:false, primaryUp:true, failAt:null, hot:false, salt:false, t:0, lag:.02, lost:0, seen:{} }; }
-const OP_DB_MODEL = [
+export function opDbInit(){ return { rps:3000, reads:.9, replicas:0, shards:1, sync:false, primaryUp:true, failAt:null, hot:false, salt:false, t:0, lag:.02, lost:0, seen:{} }; }
+export const OP_DB_MODEL = [
   'A primary takes every write: 1,500 writes a second, or 4,000 reads a second, or a mix of the two. A read replica serves 4,000 reads a second and spends a little of its time applying the primary\'s writes (it can apply 8,000 a second).',
   'With replicas, reads go to the replicas and writes to the primary. With shards, keys are split evenly by hash, so each shard gets 1/n of the traffic. A hot seller produces 10% of all writes, all on one shard, unless its key is split ("salted") over four shards.',
   'Asynchronous replication: a write is confirmed before replicas have it, so replicas run behind by the replication lag (20 ms when they keep up; growing when they cannot). A user who saves and reads again 300 ms later, from a replica, sees old data with probability lag ÷ 300 ms. Synchronous replication waits for a replica, adding 3 ms to every write, but nothing confirmed is ever lost.',
   'When the primary dies, writes to it fail. With a replica, failover takes 10 s to detect and 5 s to promote. With async replication, the writes inside the lag window at that moment are lost.',
 ];
-function opDbLayout(S){
+export function opDbLayout(S){
   const nodes = [{id:'app', kind:'app', x:80, y:170, label:'App servers', n:4}, {id:'prim', kind:'sql', x:300, y:170, label: S.shards>1 ? `Primaries` : 'Primary', n:S.shards, help:'Takes every write for its shard.', down: S.primaryUp ? 0 : 1}];
   const edges = [['app','prim']];
   if(S.replicas){ nodes.push({id:'rep', kind:'sql', x:500, y:170, label:'Read replicas', n:S.replicas*S.shards, help:'Serves reads and applies a copy of every write.'}); edges.push(['prim','rep'], ['app','rep']); }
   return {w:600, h:320, nodes, edges};
 }
-function opDbSolve(S){
+export function opDbSolve(S){
   const W = S.rps*(1-S.reads), R = S.rps*S.reads, n = S.shards;
   const hotShare = S.hot ? .10 : 0, hotPer = S.salt ? Math.min(n, 4) : 1;
   const wShard = i=> W*(1-hotShare)/n + (i < hotPer ? W*hotShare/hotPer : 0);
@@ -392,12 +423,12 @@ function opDbSolve(S){
   if(uPrim > 1) S.seen.primOver = 1;
   return {W, R, uPrim, uRep, wMax, errPct, p95, stale, failing, node, edge};
 }
-function opDbTick(S){
+export function opDbTick(S){
   if(!S.primaryUp && S.replicas && S.failAt!=null && S.t >= S.failAt + 15){ S.primaryUp = true; S.replicas -= 1; S.failAt = null; S.seen.failover = 1; toast('Failover done: a replica is the new primary.'); }
 }
-function opDbKill(S){ if(!S.primaryUp) return; S.primaryUp = false; S.failAt = S.t; S.lost = S.sync || !S.replicas ? 0 : Math.round(S.rps*(1-S.reads)/S.shards * S.lag); S.seen.killed = 1; }
-const OP_DB_NUMS = (S, D)=> [['Failed', rigFmt.pct(D.errPct), D.errPct>=1?'bad':D.errPct>0?'warn':''], ['p95 latency', rigFmt.ms(D.p95), D.p95>150?'warn':''], ['Busiest primary', S.primaryUp ? rigFmt.pct(Math.min(999,D.uPrim*100)) : 'down', D.uPrim>1 || !S.primaryUp ? 'bad' : D.uPrim>.85 ? 'warn':''], S.replicas ? ['Replication lag', S.sync ? '0 (sync)' : opFmtS(S.lag), S.lag>.3?'warn':''] : ['Read replicas', 'none']];
-const OP_DB_CTL = (more)=> [
+export function opDbKill(S){ if(!S.primaryUp) return; S.primaryUp = false; S.failAt = S.t; S.lost = S.sync || !S.replicas ? 0 : Math.round(S.rps*(1-S.reads)/S.shards * S.lag); S.seen.killed = 1; }
+export const OP_DB_NUMS = (S, D)=> [['Failed', rigFmt.pct(D.errPct), D.errPct>=1?'bad':D.errPct>0?'warn':''], ['p95 latency', rigFmt.ms(D.p95), D.p95>150?'warn':''], ['Busiest primary', S.primaryUp ? rigFmt.pct(Math.min(999,D.uPrim*100)) : 'down', D.uPrim>1 || !S.primaryUp ? 'bad' : D.uPrim>.85 ? 'warn':''], S.replicas ? ['Replication lag', S.sync ? '0 (sync)' : opFmtS(S.lag), S.lag>.3?'warn':''] : ['Read replicas', 'none']];
+export const OP_DB_CTL = (more)=> [
   {type:'range', key:'rps', label:'Traffic', min:500, max:40000, log:true, round:100, fmt:v=>rigFmt.rps(v)+' requests/s', at:'problem'},
   {type:'seg', key:'reads', label:'Workload', opts:[[.5,'Write-heavy 50%'],[.9,'90% reads'],[.99,'99% reads']], at:'observe'},
   {type:'range', key:'replicas', label:'Read replicas per shard', min:0, max:6, fmt:v=>String(v), at:'experiment'},
@@ -406,7 +437,7 @@ const OP_DB_CTL = (more)=> [
   ...more,
   {type:'act', id:'kill', label:S=> S.primaryUp ? 'Crash the primary' : (S.replicas ? 'Failing over…' : 'Restore the primary'), run:S=>{ if(S.primaryUp) opDbKill(S); else if(!S.replicas){ S.primaryUp = true; S.failAt = null; } }, at:'experiment'},
 ];
-function opDbSay(S, D){
+export function opDbSay(S, D){
   if(!S.primaryUp) return S.replicas ? `<b>The primary is down.</b> Writes fail while the system detects it and promotes a replica (${Math.max(0, Math.ceil(S.failAt + 15 - S.t))} s left).${S.lost ? ` <b>${S.lost.toLocaleString('en-US')} confirmed writes were lost</b>: they were in the ${opFmtS(S.lag)} the replicas were behind.` : ' Nothing confirmed was lost.'}` : `<b>The only copy is down.</b> With no replica there is nothing to fail over to: writes and reads fail until someone restores it.`;
   if(D.uPrim > 1) return S.reads >= .9 && !S.replicas ? `<b>The primary is overloaded by reads.</b> ${rigFmt.rps(D.R)} reads a second all land on one machine. Add read replicas.` : `<b>The primary is overloaded by writes.</b> ${rigFmt.rps(D.wMax)} writes a second land on ${S.shards>1 ? 'the busiest shard' : 'one primary'}, which takes 1,500. Replicas cannot help: every replica must apply every write too.${S.hot && !S.salt ? ' The hot seller puts 10% of all writes on one shard.' : ''}`;
   if(D.uRep > 1) return `<b>The replicas cannot keep up</b>, so replication lag grows: ${opFmtS(S.lag)} and climbing. Users start to see old data.`;

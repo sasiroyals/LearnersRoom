@@ -1,8 +1,14 @@
 /* 19-search.js: one search for everything on the site. Press / or Ctrl+K (Cmd+K on a Mac), or the header button.
    The index is built from the content itself: course lessons in both languages, practice problems, System Design
    concepts and interview problems, plus the main pages. Results open the page directly. */
-const sx = { open:false, q:'', sel:0, items:[], index:null, ret:null };
-function sxIndex(){
+import { LR_BUNDLES, LR_META } from './gen/meta.js';
+import { $, esc } from './00-core.js';
+import { lrHas, lrNeed } from './00c-loader.js';
+import { PAGES, mode, setMode } from './00d-modes.js';
+import { coOpen, courseMap, openProblem, sdOpen } from './00f-late.js';
+import { coLangName, metaLessons } from './07d-meta.js';
+export const sx = { open:false, q:'', sel:0, items:[], index:null, ret:null };
+export function sxIndex(){
   if(sx.index) return sx.index;
   const I = [];
   const page = (t, s, go)=> I.push({g:'Pages', t, s, go});
@@ -22,7 +28,7 @@ function sxIndex(){
   return sx.index = I;
 }
 /* score: title prefix beats a word start beats anywhere; every typed word must appear somewhere */
-function sxSearch(q){
+export function sxSearch(q){
   const I = sxIndex(), words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if(!words.length) return I.filter(x=> x.g==='Pages');
   const out = [];
@@ -35,12 +41,12 @@ function sxSearch(q){
   });
   return out.sort((a,b)=> b[0]-a[0]).slice(0, 40).map(x=>x[1]);
 }
-function sxMark(t, q){
+export function sxMark(t, q){
   const w = q.trim().split(/\s+/).filter(Boolean)[0]; if(!w) return esc(t);
   const i = t.toLowerCase().indexOf(w.toLowerCase()); if(i<0) return esc(t);
   return esc(t.slice(0,i)) + '<mark>' + esc(t.slice(i, i+w.length)) + '</mark>' + esc(t.slice(i+w.length));
 }
-function sxRender(){
+export function sxRender(){
   const list = $('#sx-list'); if(!list) return;
   sx.items = sxSearch(sx.q);
   if(!sx.items.length){ list.innerHTML = `<p class="sx-empty">Nothing matches "${esc(sx.q)}". Try a topic like loops, cache or binary search.</p>`; return; }
@@ -53,15 +59,15 @@ function sxRender(){
   list.querySelectorAll('.sx-it').forEach(b=>{ b.onclick = ()=> sxGo(+b.dataset.i); b.onmousemove = ()=>{ if(sx.sel!==+b.dataset.i){ sx.sel = +b.dataset.i; sxSel(); } }; });
   $('#sx-q').setAttribute('aria-activedescendant', 'sx-o' + sx.sel);
 }
-function sxSel(){ document.querySelectorAll('#sx-list .sx-it').forEach(b=> b.setAttribute('aria-selected', +b.dataset.i===sx.sel)); const el = $('#sx-o'+sx.sel); if(el) el.scrollIntoView({block:'nearest'}); $('#sx-q').setAttribute('aria-activedescendant', 'sx-o' + sx.sel); }
-function sxGo(i){ const x = sx.items[i]; if(!x) return; sxClose(false); x.go(); }
+export function sxSel(){ document.querySelectorAll('#sx-list .sx-it').forEach(b=> b.setAttribute('aria-selected', +b.dataset.i===sx.sel)); const el = $('#sx-o'+sx.sel); if(el) el.scrollIntoView({block:'nearest'}); $('#sx-q').setAttribute('aria-activedescendant', 'sx-o' + sx.sel); }
+export function sxGo(i){ const x = sx.items[i]; if(!x) return; sxClose(false); x.go(); }
 /* each page adds its own entries (PAGES[...].search) once its bundle is here: opening search fetches the bundles not
    loaded yet in the background, and the results grow as they arrive */
-function sxMore(){
+export function sxMore(){
   if(!LR_BUNDLES) return;
   Object.entries(LR_BUNDLES).filter(([b, M])=> M.pages.length && !lrHas(b)).forEach(([b])=> lrNeed(b).then(()=>{ sx.index = null; if(sx.open) sxRender(); }, ()=>{}));
 }
-function sxOpen(){
+export function sxOpen(){
   if(sx.open) return; sx.open = true; sx.q = ''; sx.sel = 0; sx.ret = document.activeElement;
   sxMore();
   const el = document.createElement('div'); el.className = 'sx'; el.id = 'sx';
@@ -82,7 +88,7 @@ function sxOpen(){
   };
   sxRender(); q.focus();
 }
-function sxClose(restore=true){ const el = $('#sx'); if(el) el.remove(); sx.open = false; if(restore && sx.ret && sx.ret.focus) sx.ret.focus(); }
+export function sxClose(restore=true){ const el = $('#sx'); if(el) el.remove(); sx.open = false; if(restore && sx.ret && sx.ret.focus) sx.ret.focus(); }
 $('#search-btn').onclick = sxOpen;
 document.addEventListener('keydown', e=>{
   if((e.key==='k' || e.key==='K') && (e.metaKey || e.ctrlKey)){ e.preventDefault(); sx.open ? sxClose() : sxOpen(); return; }

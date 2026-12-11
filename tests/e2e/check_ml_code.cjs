@@ -18,7 +18,7 @@ async function site(browser, opts) {
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   if (process.env.SKULPT_DIR) await ctx.route(/cdn\.jsdelivr\.net\/npm\/skulpt@1\.2\.0\/dist\/(.*)/, r =>
     r.fulfill({ path: path.join(process.env.SKULPT_DIR, r.request().url().split('/').pop()), contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
-  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   return { page, errors };
@@ -30,7 +30,7 @@ const runIt = async (page, which) => { await page.click(`.mlcx [data-${which}]`)
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const { page, errors } = await site(browser, { viewport: { width: 1440, height: 900 } });
   // 1
-  await page.goto('http://lr.test/#/learnml/practice');
+  await page.goto('https://lr.test/#/learnml/practice');
   await page.waitForSelector('.mlch-list [data-cx]');
   const list = await page.evaluate(() => LR_ML_PRACTICE.code.map(c => ({ id: c.id, starter: c.starter, solution: c.solution, n: c.tests.length, ex: c.tests.slice(0, 2) })));
   ok(list.length >= 25 && await page.$$eval('.mlch-list [data-cx]', b => b.length) === list.length, `the list shows all ${list.length} code exercises`);
@@ -40,7 +40,7 @@ const runIt = async (page, which) => { await page.click(`.mlcx [data-${which}]`)
   ok(await page.$$eval('.mlcx-ex li', l => l.length) === 2, 'two examples are shown');
   // 2 (in its own browser context, so the solved marks it leaves do not affect the checks after it)
   const all2 = await site(browser, { viewport: { width: 1440, height: 900 } }), p2 = all2.page;
-  await p2.goto('http://lr.test/#/learnml/practice/' + list[0].id);
+  await p2.goto('https://lr.test/#/learnml/practice/' + list[0].id);
   await p2.waitForSelector('#mlcx-ed');
   const bad = [];
   for (const c of list) {
@@ -86,7 +86,7 @@ const runIt = async (page, which) => { await page.click(`.mlcx [data-${which}]`)
   ok(true, 'the list shows the exercise as solved');
   // 6
   const phone = await site(browser, { viewport: { width: 390, height: 844 }, isMobile: true });
-  await phone.page.goto('http://lr.test/#/learnml/practice/fit-a-line');
+  await phone.page.goto('https://lr.test/#/learnml/practice/fit-a-line');
   await phone.page.waitForSelector('#mlcx-ed');
   await phone.page.waitForTimeout(400);
   ok(await phone.page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, 'phone: no sideways scroll');

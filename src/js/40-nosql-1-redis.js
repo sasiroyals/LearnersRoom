@@ -11,15 +11,15 @@
    counts the bytes of keys and values plus a fixed 50-byte overhead per key, and says so wherever memory is shown.
    Time is a logical clock in milliseconds that the lessons move forward, so a run can be replayed exactly. */
 
-const NQ_R_OVERHEAD = 50;
-class NqRedisError extends Error{}
-const nqRInt = s => { if(!/^-?\d+$/.test(String(s))) throw new NqRedisError('ERR value is not an integer or out of range'); const n = Number(s); if(!Number.isSafeInteger(n)) throw new NqRedisError('ERR value is not an integer or out of range'); return n; };
-const nqRFloat = s => { const t = String(s).toLowerCase(); if(t==='+inf' || t==='inf') return Infinity; if(t==='-inf') return -Infinity; if(!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(String(s))) throw new NqRedisError('ERR value is not a valid float'); return Number(s); };
+export const NQ_R_OVERHEAD = 50;
+export class NqRedisError extends Error{}
+export const nqRInt = s => { if(!/^-?\d+$/.test(String(s))) throw new NqRedisError('ERR value is not an integer or out of range'); const n = Number(s); if(!Number.isSafeInteger(n)) throw new NqRedisError('ERR value is not an integer or out of range'); return n; };
+export const nqRFloat = s => { const t = String(s).toLowerCase(); if(t==='+inf' || t==='inf') return Infinity; if(t==='-inf') return -Infinity; if(!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(String(s))) throw new NqRedisError('ERR value is not a valid float'); return Number(s); };
 /* scores print the way Redis prints them: integers without a decimal point, other values with up to 17 significant digits */
-function nqRScore(x){ if(x===Infinity) return 'inf'; if(x===-Infinity) return '-inf'; if(Number.isInteger(x) && Math.abs(x) < 1e17) return String(x); let s = String(+x.toPrecision(17)); if(/e/.test(s)) s = x.toPrecision(17).replace(/\.?0+e/, 'e'); return s; }
-function nqGlob(p){ return new RegExp('^' + String(p).replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$'); }
+export function nqRScore(x){ if(x===Infinity) return 'inf'; if(x===-Infinity) return '-inf'; if(Number.isInteger(x) && Math.abs(x) < 1e17) return String(x); let s = String(+x.toPrecision(17)); if(/e/.test(s)) s = x.toPrecision(17).replace(/\.?0+e/, 'e'); return s; }
+export function nqGlob(p){ return new RegExp('^' + String(p).replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$'); }
 
-class NqRedis{
+export class NqRedis{
   constructor(o={}){
     this.db = new Map();      /* key -> {type, v, exp (ms or 0), lru (ms), lfu (counter), ldt (minutes)} */
     this.now = o.now || 0;
@@ -128,7 +128,7 @@ class NqRedis{
   run(line){ try{ return {ok:true, v:this.exec(line)}; }catch(e){ if(e instanceof NqRedisError) return {ok:false, err:e.message}; throw e; } }
 }
 /* split a command line the way redis-cli does: spaces separate words, quotes group them */
-function nqRSplit(line){
+export function nqRSplit(line){
   const out = []; let i = 0; const s = String(line);
   while(i < s.length){
     while(i < s.length && /\s/.test(s[i])) i++;
@@ -139,7 +139,7 @@ function nqRSplit(line){
   return out;
 }
 /* reply in redis-cli's text form */
-function nqRShow(r, ind){
+export function nqRShow(r, ind){
   ind = ind || '';
   if(r===null || r===undefined) return '(nil)';
   if(typeof r==='number') return '(integer) ' + r;
@@ -147,12 +147,12 @@ function nqRShow(r, ind){
   if(Array.isArray(r)){ if(!r.length) return '(empty array)'; const w = String(r.length).length; return r.map((x, i)=> (i ? ind : '') + String(i + 1).padStart(w) + ') ' + nqRShow(x, ind + ' '.repeat(w + 2))).join('\n'); }
   return JSON.stringify(String(r));
 }
-const NQ_OK = {status:'OK'};
-const nqRange = (len, s, e)=>{ let a = nqRInt(s), b = nqRInt(e); if(a < 0) a += len; if(b < 0) b += len; a = Math.max(0, a); b = Math.min(len - 1, b); return [a, b]; };
-const nqZsorted = z => [...z.entries()].sort((x, y)=> x[1] - y[1] || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
-function nqZBound(s){ s = String(s); if(s[0]==='(') return {v:nqRFloat(s.slice(1)), open:true}; return {v:nqRFloat(s), open:false}; }
-const nqInB = (x, lo, hi)=> (lo.open ? x > lo.v : x >= lo.v) && (hi.open ? x < hi.v : x <= hi.v);
-const NQ_R_CMDS = {
+export const NQ_OK = {status:'OK'};
+export const nqRange = (len, s, e)=>{ let a = nqRInt(s), b = nqRInt(e); if(a < 0) a += len; if(b < 0) b += len; a = Math.max(0, a); b = Math.min(len - 1, b); return [a, b]; };
+export const nqZsorted = z => [...z.entries()].sort((x, y)=> x[1] - y[1] || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+export function nqZBound(s){ s = String(s); if(s[0]==='(') return {v:nqRFloat(s.slice(1)), open:true}; return {v:nqRFloat(s), open:false}; }
+export const nqInB = (x, lo, hi)=> (lo.open ? x > lo.v : x >= lo.v) && (hi.open ? x < hi.v : x <= hi.v);
+export const NQ_R_CMDS = {
   PING:{arity:-1, run(a){ return a.length ? a[0] : {status:'PONG'}; }},
   GET:{arity:2, run([k]){ const e = this.need(k, 'string'); if(e){ this.stats.hits++; this.events.push({t:'hit', key:k}); return e.v; } this.stats.misses++; this.events.push({t:'miss', key:k}); return null; }},
   SET:{arity:-3, write:true, grows:true, run([k, v, ...o]){
@@ -266,7 +266,7 @@ const NQ_R_CMDS = {
   ZCOUNT:{arity:4, run([k, s, t]){ const e = this.need(k, 'zset'); if(!e) return 0; const lo = nqZBound(s), hi = nqZBound(t); let n = 0; e.v.forEach(x=>{ if(nqInB(x, lo, hi)) n++; }); return n; }},
   ZREMRANGEBYSCORE:{arity:4, write:true, run([k, s, t]){ const e = this.need(k, 'zset'); if(!e) return 0; const lo = nqZBound(s), hi = nqZBound(t); let n = 0; [...e.v.entries()].forEach(([m, x])=>{ if(nqInB(x, lo, hi)){ e.v.delete(m); n++; } }); if(!e.v.size) this.db.delete(k); return n; }},
 };
-function nqRSetExp(k, at, o){
+export function nqRSetExp(k, at, o){
   const e = this.look(k, false); if(!e) return 0;
   const f = (o || []).map(x=> x.toUpperCase());
   if(f.includes('NX') && e.exp) return 0;
@@ -276,7 +276,7 @@ function nqRSetExp(k, at, o){
   if(at <= this.now){ this.db.delete(k); this.events.push({t:'expire', key:k}); return 1; }
   e.exp = at; return 1;
 }
-function nqRPop(k, c, left){
+export function nqRPop(k, c, left){
   const e = this.need(k, 'list'); if(!e) return null;
   if(c===undefined){ const v = left ? e.v.shift() : e.v.pop(); if(!e.v.length) this.db.delete(k); return v; }
   const n = nqRInt(c); if(n < 0) throw new NqRedisError('ERR value is out of range, must be positive');
@@ -285,8 +285,6 @@ function nqRPop(k, c, left){
 }
 
 /* ---------- Redis Cluster key slots: CRC16 (XMODEM) of the key, or of its {hash tag}, mod 16384 ---------- */
-const NQ_CRC16 = (()=>{ const t = new Array(256); for(let i=0;i<256;i++){ let c = i << 8; for(let j=0;j<8;j++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; t[i] = c; } return t; })();
-function nqCrc16(s){ const b = typeof TextEncoder!=='undefined' ? new TextEncoder().encode(s) : Buffer.from(s); let c = 0; for(const x of b) c = ((c << 8) & 0xFFFF) ^ NQ_CRC16[((c >> 8) ^ x) & 0xFF]; return c; }
-function nqKeySlot(key){ const s = key.indexOf('{'); if(s >= 0){ const e = key.indexOf('}', s + 1); if(e > s + 1) key = key.slice(s + 1, e); } return nqCrc16(key) % 16384; }
-
-if(typeof module!=='undefined') module.exports = Object.assign(module.exports || {}, {NqRedis, NqRedisError, nqRSplit, nqRShow, nqKeySlot, nqCrc16, nqRScore});
+export const NQ_CRC16 = (()=>{ const t = new Array(256); for(let i=0;i<256;i++){ let c = i << 8; for(let j=0;j<8;j++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; t[i] = c; } return t; })();
+export function nqCrc16(s){ const b = typeof TextEncoder!=='undefined' ? new TextEncoder().encode(s) : Buffer.from(s); let c = 0; for(const x of b) c = ((c << 8) & 0xFFFF) ^ NQ_CRC16[((c >> 8) ^ x) & 0xFF]; return c; }
+export function nqKeySlot(key){ const s = key.indexOf('{'); if(s >= 0){ const e = key.indexOf('}', s + 1); if(e > s + 1) key = key.slice(s + 1, e); } return nqCrc16(key) % 16384; }

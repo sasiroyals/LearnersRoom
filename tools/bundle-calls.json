@@ -65,7 +65,6 @@
   "chFmt": "build: tnDesignReview (TN_NEEDS.design)",
   "chFmtTarget": "build: tnDesignReview (TN_NEEDS.design)",
   "IQ_DATA": "interview: tkCollect only",
-  "iq": "interview: the interview action via lrWith('interview') and TN_NEEDS.interview",
   "IQ_TOPICS": "interview: tnStart('interview') (TN_NEEDS.interview)",
   "iqT": "interview: quiz cards (TN_NEEDS.quiz includes interview)",
   "PL": "plan: tnPlan (TN_NEEDS.plan)",

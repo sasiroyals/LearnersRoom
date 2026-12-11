@@ -1,13 +1,24 @@
 /* 08-trace-lessons.js: Trace-driven lessons: predictions, variants, recap, and the code / pseudocode / flowchart / decision views. */
-const BUILT = { py: Object.assign({'05': LISTS_ORDER}, PY_TOPIC_LESSONS), java: {'13': ['alias']} };
-function topicOf(lg, id){ const B = BUILT[lg]; return Object.keys(B).find(n=>B[n].includes(id)); }
-const tl = { id:null, trace:null, k:0, answers:{}, variant:0, cache:{} };
-let lessonId = 'alias';
+import { $, esc } from './00-core.js';
+import { hl } from './00e-ui.js';
+import { ICON, fbox } from './02-alias-lesson.js';
+import { finishLabel, finishLesson } from './03-outline-nav.js';
+import { short, tracePy } from './04-tracer.js';
+import { explainStep, objTxt } from './05-explain.js';
+import { renderMemInto } from './06-memory-view.js';
+import { PROB_BY_LESSON } from './07-practice.js';
+import { tryOpen } from './10c-tryit.js';
+import { LISTS_ORDER, PY_TOPIC_LESSONS, TL_LESSONS } from './gen/data.js';
+export const BUILT = { py: Object.assign({'05': LISTS_ORDER}, PY_TOPIC_LESSONS), java: {'13': ['alias']} };
+export function topicOf(lg, id){ const B = BUILT[lg]; return Object.keys(B).find(n=>B[n].includes(id)); }
+export const tl = { id:null, trace:null, k:0, answers:{}, variant:0, cache:{} };
+export let lessonId = 'alias';
+export function setLessonId(id){ lessonId = id; }
 
-function tlCode(){ const L0 = TL_LESSONS[tl.id], v = L0.variants[tl.variant]; return v.from ? L0.code.replace(v.from, v.to) : L0.code; }
-function tlVariant(){ return TL_LESSONS[tl.id].variants[tl.variant]; }
+export function tlCode(){ const L0 = TL_LESSONS[tl.id], v = L0.variants[tl.variant]; return v.from ? L0.code.replace(v.from, v.to) : L0.code; }
+export function tlVariant(){ return TL_LESSONS[tl.id].variants[tl.variant]; }
 /* map a line of the running (variant) code back to the lesson's original line number */
-function tlOrigLine(ln){
+export function tlOrigLine(ln){
   const a = TL_LESSONS[tl.id].code.split('\n'), b = tlCode().split('\n');
   if(a.length===b.length) return ln;
   const n=a.length, m=b.length, D = Array.from({length:n+1},()=>new Array(m+1).fill(0));
@@ -15,12 +26,12 @@ function tlOrigLine(ln){
   let i=0, j=0; while(i<n && j<m){ if(a[i]===b[j]){ if(j===ln-1) return i+1; i++; j++; } else if(D[i+1][j]>=D[i][j+1]) i++; else { if(j===ln-1) return ln; j++; } }
   return ln;
 }
-function tlPredIdx(){
+export function tlPredIdx(){
   const P = TL_LESSONS[tl.id].predict, T = tl.trace; if(!T) return -1;
   const pl = tlVariant().pline || P.line;
   return T.steps.findIndex(st=>!st.error && !st.done && tlOrigLine(st.line)===pl);
 }
-function tlActual(){
+export function tlActual(){
   const P = TL_LESSONS[tl.id].predict, T = tl.trace, v = tlVariant();
   const j = tlPredIdx(); if(j<0) return null;
   const d = T.steps[j].frames.length, ln = T.steps[j].line;
@@ -40,16 +51,16 @@ function tlActual(){
   const txt = val.p!==undefined ? val.p : objTxt(after.heap[val.r], after.heap);
   return opts.includes(txt) ? txt : (ok || txt);
 }
-function tlOpts(){ const L0 = TL_LESSONS[tl.id], v = L0.variants[tl.variant]; return v.opts || L0.predict.opts; }
-function tlTotal(){ return tl.trace ? tl.trace.steps.length + 1 : 1; }
-async function openTL(id){
+export function tlOpts(){ const L0 = TL_LESSONS[tl.id], v = L0.variants[tl.variant]; return v.opts || L0.predict.opts; }
+export function tlTotal(){ return tl.trace ? tl.trace.steps.length + 1 : 1; }
+export async function openTL(id){
   lessonId = id; tl.id = id; tl.k = 0; tl.variant = 0; tl.answers = {};
   $('#canvas').hidden = true; $('#tl').hidden = false;
   $('.lesson-title').textContent = TL_LESSONS[id].title;
   $('#explain').innerHTML = `<div class="meta"><span>Loading the Python runner…</span></div>`;
   await tlRetrace();
 }
-async function tlRetrace(){
+export async function tlRetrace(){
   const code = tlCode();
   try{
     tl.trace = tl.cache[code] || (tl.cache[code] = await tracePy(code, []));
@@ -57,14 +68,14 @@ async function tlRetrace(){
   tl.k = Math.min(tl.k, tlTotal()-1);
   renderTL();
 }
-function tlPredictHere(){ return tl.trace && tl.k < tl.trace.steps.length && tl.k === tlPredIdx(); }
-function tlCanAdvance(){
+export function tlPredictHere(){ return tl.trace && tl.k < tl.trace.steps.length && tl.k === tlPredIdx(); }
+export function tlCanAdvance(){
   const n = tl.trace.steps.length;
   if(tl.k === n) return tl.answers['check'] !== undefined;
   if(tlPredictHere()) return tl.answers[tl.variant] !== undefined;
   return true;
 }
-function renderTL(){
+export function renderTL(){
   const L0 = TL_LESSONS[tl.id], T = tl.trace, n = T.steps.length, k = tl.k;
   const isRecap = k === n;
   const idx = Math.min(k, n-1);
@@ -142,7 +153,7 @@ function renderTL(){
   // code views
   renderTLCode(ranLine, isRecap);
 }
-function tlNextLabel(){
+export function tlNextLabel(){
   const T = tl.trace; if(!T) return 'Next';
   const n = T.steps.length, k = tl.k;
   if(k === n) return finishLabel(tl.id);
@@ -150,19 +161,19 @@ function tlNextLabel(){
   if(nxt.done || nxt.error) return 'See what you learned';
   return 'Run line ' + nxt.line;
 }
-function tlGo(i){ if(!tl.trace) return; tl.k = Math.max(0, Math.min(tlTotal()-1, i)); renderTL(); }
-function tlNext(){
+export function tlGo(i){ if(!tl.trace) return; tl.k = Math.max(0, Math.min(tlTotal()-1, i)); renderTL(); }
+export function tlNext(){
   if(!tlCanAdvance()) return;
   if(tl.k === tl.trace.steps.length) return finishLesson(tl.id);  // resolves once the next lesson has loaded
   tlGo(tl.k+1);
 }
-function tlPseudo(L0){
+export function tlPseudo(L0){
   const lines = L0.code.replace(/\n$/,'').split('\n');
   if(L0.pseudo.length === lines.length) return L0.pseudo;
   const items = L0.pseudo.filter(p=>p!=='(blank)'); let k = 0;
   return lines.map(l=> l.trim() ? (items[k++] || '') : '(blank)');
 }
-function renderTLCode(ranLine, isRecap){
+export function renderTLCode(ranLine, isRecap){
   const L0 = TL_LESSONS[tl.id], T = tl.trace, k = tl.k;
   const nextLine = !isRecap && k < T.steps.length ? T.steps[k].line : null;
   $('#v-code').innerHTML = `<pre class="code">` + T.src.filter((t,i)=>i < T.src.length-1 || t.trim()).map((t,i)=>{

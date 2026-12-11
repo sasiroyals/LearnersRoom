@@ -16,16 +16,18 @@
    No identifiers, no cookies (credentials:'omit'), no code, notes, chats or answers. A visitor is counted at the
    sampling rate in the config (default 10%). Country is not sent: the receiving end may derive a coarse country from
    the connection, which the privacy notice must say. */
-const LR_MON_WORDS = new Set(['learn', 'practice', 'play', 'editor', 'py', 'java', '150', 'solve', 'visualize', 'optimal', 'mock',
+import { LR_META } from './gen/meta.js';
+import { lrOn } from './00-core.js';
+export const LR_MON_WORDS = new Set(['learn', 'practice', 'play', 'editor', 'py', 'java', '150', 'solve', 'visualize', 'optimal', 'mock',
   'concepts', 'problems', 'evolution', 'challenges', 'daily', 'c', 'week', 'month', 'road', 'setup', 'interview', 'try',
   'sql', 'nosql', 'ml', 'llm', 'dsa', 'sd', 'aisd']);
 /* '#/dsa/learn/binary-search?x=1' -> '#/dsa/learn/:id': the first part names the section, later parts are kept only
    when they are fixed words of the site's addresses */
-function lrMonRoute(h){
+export function lrMonRoute(h){
   const parts = String(h || '').replace(/^#\/?/, '').split(/[?&]/)[0].split('/').filter(Boolean);
   return '#/' + parts.map((p, i)=> i===0 || LR_MON_WORDS.has(p) ? p.replace(/[^\w-]/g, '').slice(0, 24) : ':id').join('/');
 }
-const LR_MON = (function(){
+export const LR_MON = (function(){
   const cfg = typeof LR_META!=='undefined' && LR_META.monitor;
   if(!cfg || !cfg.endpoint || !/^(\/api\/|https:\/\/)/.test(cfg.endpoint)) return {on:false};
   if(typeof cfg.sample==='number' && Math.random() >= cfg.sample) return {on:false, sampled:false};

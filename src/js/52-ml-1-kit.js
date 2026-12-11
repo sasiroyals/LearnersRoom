@@ -11,25 +11,27 @@
    run() does the work with ML (52-ml-0-engine.js) and records one step for every moment worth seeing; draw() turns a
    step into a picture. Shapes carry data-k: when the next step draws a shape with the same key, mlTween slides its
    position, size and path there, so a line visibly tilts, a centroid glides and a bar grows. */
-const ML_SIMS = {};
-const ML_ENGINES = {
+import { esc } from './00-core.js';
+import { dsReduce } from './20k-kit.js';
+export const ML_SIMS = {};
+export const ML_ENGINES = {
   maths:{name:'Live maths', real:'Every number is calculated in your browser from the inputs above, the same way NumPy would (Learners Room tests these calculations against NumPy).'},
   stats:{name:'Seeded data', real:'The data is drawn by a seeded random generator, so the same seed always gives the same data. Every statistic is calculated from those exact values and tested against NumPy.'},
   train:{name:'Real training', real:'The model really trains in your browser: each step is one real update of its numbers, calculated from the data shown. Results are tested against NumPy and scikit-learn.'},
 };
 
 /* ---------- number formatting ---------- */
-function mlNum(x, d=2){ if(x==null || Number.isNaN(x)) return '—'; if(!isFinite(x)) return x > 0 ? '∞' : '−∞'; const a = Math.abs(x);
+export function mlNum(x, d=2){ if(x==null || Number.isNaN(x)) return '—'; if(!isFinite(x)) return x > 0 ? '∞' : '−∞'; const a = Math.abs(x);
   if(a >= 1e6 || (a > 0 && a < 1e-3)) return x.toExponential(2).replace('-', '−');
   return (+x.toFixed(d)).toLocaleString('en-US', {maximumFractionDigits:d}).replace('-', '−'); }
 /* "y = 1.6x − 0.42": a line written with its sign, not "+ −0.42" */
-const mlLineTxt = (w, b, d=2)=> `y = ${mlNum(w, d)}x ${b < 0 ? '−' : '+'} ${mlNum(Math.abs(b), d)}`;
-const mlPctS = (x, d=1)=> mlNum(100*x, d) + '%';
-const mlE = s => esc(String(s));
+export const mlLineTxt = (w, b, d=2)=> `y = ${mlNum(w, d)}x ${b < 0 ? '−' : '+'} ${mlNum(Math.abs(b), d)}`;
+export const mlPctS = (x, d=1)=> mlNum(100*x, d) + '%';
+export const mlE = s => esc(String(s));
 
 /* ---------- a plot: data units to stage units ----------
    mlPlot({W, H, x:[lo, hi], y:[lo, hi], pad:[top, right, bottom, left], xl, yl}) */
-function mlPlot(o){
+export function mlPlot(o){
   const W = o.W || 640, H = o.H || 400, [pt, pr, pb, pl] = o.pad || [18, 18, 34, 44];
   const [x0, x1] = o.x, [y0, y1] = o.y;
   const P = {W, H, x0, x1, y0, y1, l:pl, r:W - pr, t:pt, b:H - pb};
@@ -73,21 +75,21 @@ function mlPlot(o){
 }
 mlPlot.n = 0;
 /* a stage of one or more panels side by side; each panel is [html, flex] */
-const mlStage = (panels, cls)=> `<div class="ml-sc ${cls || ''}">${panels.map(([h, fl, c])=> `<div class="ml-pane ${c || ''}" style="flex:${fl || 1}">${h}</div>`).join('')}</div>`;
+export const mlStage = (panels, cls)=> `<div class="ml-sc ${cls || ''}">${panels.map(([h, fl, c])=> `<div class="ml-pane ${c || ''}" style="flex:${fl || 1}">${h}</div>`).join('')}</div>`;
 /* a small labelled readout drawn over a plot: [[label, value, tone]] */
-const mlChips = (rows, k)=> `<div class="ml-chips">${rows.map(([a, b, t], i)=> `<span class="ml-chip${t ? ' t-' + t : ''}"><span>${mlE(a)}</span><b class="tnum" data-k="${k || 'c'}-${i}">${b}</b></span>`).join('')}</div>`;
+export const mlChips = (rows, k)=> `<div class="ml-chips">${rows.map(([a, b, t], i)=> `<span class="ml-chip${t ? ' t-' + t : ''}"><span>${mlE(a)}</span><b class="tnum" data-k="${k || 'c'}-${i}">${b}</b></span>`).join('')}</div>`;
 /* a matrix as a grid of cells; hi marks cells: {r:[rows], c:[cols], cell:[[r,c]], cls} */
-function mlMatrix(M, k, o={}){
+export function mlMatrix(M, k, o={}){
   const cell = (r, c)=> (o.cell || []).some(([a, b])=> a===r && b===c), row = r => (o.r || []).includes(r), col = c => (o.c || []).includes(c);
   return `<div class="ml-mat${o.cls ? ' ' + o.cls : ''}" style="--cols:${M[0].length}" data-k="${k}">${o.name ? `<span class="ml-mat-n">${o.name}</span>` : ''}<div class="ml-mat-g">${M.map((rw, r)=> rw.map((v, c)=>
     `<span class="ml-cell${cell(r, c) ? ' on' : row(r) ? ' row' : col(c) ? ' col' : ''}${v==null ? ' empty' : ''}" data-k="${k}-${r}-${c}">${v==null ? '' : mlNum(v, o.d==null ? 2 : o.d)}</span>`).join('')).join('')}</div></div>`;
 }
 
 /* ---------- motion: glide shapes that share a data-k from the last step to this one ---------- */
-const ML_SIZE = new Set(['r', 'width', 'height', 'stroke-width']);   // never below zero, even mid-glide
-const ML_TWEEN = ['cx', 'cy', 'r', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'd', 'points', 'opacity', 'stroke-width'];
-const mlNums = s => (String(s).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
-function mlTween(el, html, ms){
+export const ML_SIZE = new Set(['r', 'width', 'height', 'stroke-width']);   // never below zero, even mid-glide
+export const ML_TWEEN = ['cx', 'cy', 'r', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'd', 'points', 'opacity', 'stroke-width'];
+export const mlNums = s => (String(s).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
+export function mlTween(el, html, ms){
   ms = ms || 650;
   if(el._mlRaf){ cancelAnimationFrame(el._mlRaf); el._mlRaf = 0; }
   if(dsReduce() || !el.firstElementChild){ el.innerHTML = html; return; }

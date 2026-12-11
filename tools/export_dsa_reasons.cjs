@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { serve, context } = require('../tests/e2e/lib/site.cjs');
+const { serve, context, loadAll } = require('../tests/e2e/lib/site.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const BASE = process.argv[2] || '0a853af^';
@@ -28,7 +28,9 @@ const REVIEWED = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'dsa', 'why
   const site = await serve();
   const browser = await chromium.launch();
   const page = await (await context(browser)).newPage();
-  await page.goto(site.base + '/');
+  await page.goto(site.base + '/#/dsa/learn/binary-search');
+  await page.waitForFunction(() => typeof window.lrNeed === 'function');
+  await loadAll(page);   // the split build: every bundle, including each DSA lesson's own (its reasons)
   await page.waitForFunction(() => window.LR_DSA && window.LR_ALGO);
   const rows = await page.evaluate(({ oldWhy, REVIEWED }) => {
     const out = [];

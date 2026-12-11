@@ -3,10 +3,16 @@
    nodes are laid out in in-order position (so a search tree reads left to right in sorted order), each node keeps
    its identity (data-k) so pointer flags slide between nodes, values travel down the tree, and results fly from a
    child up to its parent or out into the output row. */
+import { esc } from './00-core.js';
+import { alCells, scFly } from './20k-scenes.js';
+import { alDef, alRint, alSortedUniq, pyList, pyStrList } from './21-algo.js';
+import { dsRange, dsShuffle, jArr } from './26-dsa-code.js';
+import { lxOut, lxScene, lxTokens, lxTray } from './26c-0-kit.js';
+import { GW_RE } from './26c-5-arrays.js';
 
-const TR_GAP = 60, TR_DY = 84, TR_X0 = 56, TR_Y0 = 44;
+export const TR_GAP = 60, TR_DY = 84, TR_X0 = 56, TR_Y0 = 44;
 /* a binary search tree built by inserting vals in order (equal values go right, like the Python below) */
-function trBst(vals){
+export function trBst(vals){
   const N = []; let root = null;
   vals.forEach(v=>{
     const id = N.length; N.push({id, v, l:null, r:null});
@@ -17,11 +23,11 @@ function trBst(vals){
   return {N, root};
 }
 /* a tree read from a list in level order: the children of position i are 2i + 1 and 2i + 2 */
-function trLevel(vals){
+export function trLevel(vals){
   const n = vals.length;
   return {N: vals.map((v, i)=> ({id:i, v, l: 2*i + 1 < n ? 2*i + 1 : null, r: 2*i + 2 < n ? 2*i + 2 : null})), root: n ? 0 : null};
 }
-function trLay(t){
+export function trLay(t){
   const pos = {}; let k = 0, dmax = 0;
   const go = (id, d)=>{ if(id==null) return; const n = t.N[id]; go(n.l, d + 1); pos[id] = {x:TR_X0 + k*TR_GAP, y:TR_Y0 + d*TR_DY, d}; k++; dmax = Math.max(dmax, d); go(n.r, d + 1); };
   go(t.root, 0);
@@ -29,7 +35,7 @@ function trLay(t){
 }
 /* o: {show:[ids drawn so far], cls:{id}, flags:{id:[names]}, sub:{id:text}, lcls:{childId:cls}, ghost:[parentId, 'l'|'r'],
        ghostFlags, depth:true (depth labels), label, extra, key, kp (key prefix)} */
-function trScene(t, o={}){
+export function trScene(t, o={}){
   const L = trLay(t), nodes = [], links = [], show = o.show ? new Set(o.show) : null, kp = o.kp || 't';
   const vis = id => !show || show.has(id);
   t.N.forEach(n=>{
@@ -49,16 +55,16 @@ function trScene(t, o={}){
   if(o.depth){ W += 64; for(let d = 0; d <= L.dmax; d++) under += `<text class="lx-dl" x="${W - 6}" y="${TR_Y0 + d*TR_DY + 4}">depth ${d}</text>`; }
   return lxScene(nodes, links, {w:Math.max(W, 220), h:H, label:o.label || 'Binary tree', under, key:o.key, extra:o.extra});
 }
-const trKey = [['cur', 'current call'], ['seen', 'waiting on the call stack'], ['box', 'finished']];
+export const trKey = [['cur', 'current call'], ['seen', 'waiting on the call stack'], ['box', 'finished']];
 /* the call stack, as a strip of node values, innermost on the right */
-const trStack = (t, st)=> `<p class="lx-note">call stack: ${st.length ? st.map(id=> `<b>${esc(String(t.N[id].v))}</b>`).join(' → ') : '<b>empty</b>'}</p>`;
+export const trStack = (t, st)=> `<p class="lx-note">call stack: ${st.length ? st.map(id=> `<b>${esc(String(t.N[id].v))}</b>`).join(' → ') : '<b>empty</b>'}</p>`;
 
-const TR_PY_NODE = `class Node:
+export const TR_PY_NODE = `class Node:
     def __init__(self, val):
         self.val = val
         self.left = None
         self.right = None`;
-const TR_PY_INSERT = `def insert(root, val):
+export const TR_PY_INSERT = `def insert(root, val):
     if root is None:
         return Node(val)
     if val < root.val:
@@ -66,7 +72,7 @@ const TR_PY_INSERT = `def insert(root, val):
     else:
         root.right = insert(root.right, val)
     return root`;
-const TR_J_HEAD = `import java.util.*;
+export const TR_J_HEAD = `import java.util.*;
 
 public class Main {
     static class Node {
@@ -74,18 +80,18 @@ public class Main {
         Node left, right;
         Node(int val) { this.val = val; }
     }`;
-const TR_J_INSERT = `    static Node insert(Node root, int val) {
+export const TR_J_INSERT = `    static Node insert(Node root, int val) {
         if (root == null) return new Node(val);
         if (val < root.val) root.left = insert(root.left, val);
         else root.right = insert(root.right, val);
         return root;
     }`;
-const trPyBuild = (I, last)=> `root = None\nfor v in ${pyList(I.vals)}:\n    root = insert(root, v)\n${last}`;
-const trJBuild = (I, last)=> `Node root = null; for (int v : ${jArr(I.vals).replace(/^new int\[\]/, 'new int[]')}) root = insert(root, v); ${last}`;
-const TR_IN = (def, max)=> ({k:'vals', label:'Insert in this order', type:'ints', def, min:1, max:max || 11, lo:0, hi:99});
-const trRand = ()=> ({vals: dsShuffle(alSortedUniq(6 + Math.floor(Math.random()*4), 1, 60)).join(', ')});
+export const trPyBuild = (I, last)=> `root = None\nfor v in ${pyList(I.vals)}:\n    root = insert(root, v)\n${last}`;
+export const trJBuild = (I, last)=> `Node root = null; for (int v : ${jArr(I.vals).replace(/^new int\[\]/, 'new int[]')}) root = insert(root, v); ${last}`;
+export const TR_IN = (def, max)=> ({k:'vals', label:'Insert in this order', type:'ints', def, min:1, max:max || 11, lo:0, hi:99});
+export const trRand = ()=> ({vals: dsShuffle(alSortedUniq(6 + Math.floor(Math.random()*4), 1, 60)).join(', ')});
 /* a random order keeps the tree low; sorted input makes a tall chain (the worst case for depth, not for the count) */
-const trGen = (n, kind)=> ({vals: kind==='worst' ? dsRange(n) : dsShuffle(dsRange(n))});
+export const trGen = (n, kind)=> ({vals: kind==='worst' ? dsRange(n) : dsShuffle(dsRange(n))});
 
 /* ---------- Binary trees: build one from a list in level order ---------- */
 alDef({ id:'bt-build', group:'Trees', title:'Build a binary tree from a list',
@@ -393,7 +399,7 @@ insert every value, then print contains(root, target)   #@call`,
 });
 
 /* ---------- Preorder and postorder: the same walk, the visit moved ---------- */
-function trOrder(pre){
+export function trOrder(pre){
   const name = pre ? 'preorder' : 'postorder', Name = pre ? 'Preorder' : 'Postorder';
   const body = pre ? `    out.append(node.val)           #@visit
     ${name}(node.left, out)       #@left
@@ -695,7 +701,7 @@ print check(root): its height, or -1 if not balanced    #@call`,
 });
 
 /* ---------- Lowest common ancestor ---------- */
-const trUniq = I=> new Set(I.vals).size===I.vals.length;
+export const trUniq = I=> new Set(I.vals).size===I.vals.length;
 alDef({ id:'lca', group:'Trees', title:'Lowest common ancestor',
   blurb:'Find the lowest node that has both p and q below it (or is one of them). Each call reports what it found; the first node that hears back from both sides is the answer.',
   time:'O(n)', space:'O(h)', ops:'Node visits', opk:'visit',
@@ -889,13 +895,13 @@ print the tokens joined by commas            #@call`,
 });
 
 /* ---------- Tries ---------- */
-function trieBuild(words){
+export function trieBuild(words){
   const N = [{id:0, ch:'', kids:[], count:0}];
   words.forEach(w=>{ let c = 0; for(const ch of w){ let k = N[c].kids.find(x=> N[x].ch===ch); if(k==null){ k = N.length; N.push({id:k, ch, kids:[], count:0}); N[c].kids.push(k); } c = k; N[c].count++; } });
   return N;
 }
 /* lay a trie out: each leaf takes the next column, a parent sits over the middle of its children */
-function trieScene(N, o={}){
+export function trieScene(N, o={}){
   const pos = {}; let col = 0, dmax = 0; const GAP = 74, DY = 84, X0 = 44, Y0 = 44;
   const go = (id, d)=>{ dmax = Math.max(dmax, d); const ks = N[id].kids.filter(k=> !o.show || o.show.has(k));
     if(!ks.length){ pos[id] = {x:X0 + col*GAP, y:Y0 + d*DY}; col++; return; }

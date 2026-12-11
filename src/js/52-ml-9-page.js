@@ -7,18 +7,34 @@
 
    Progress lives in localStorage like the rest of the site (lr.ml.<lesson id>): parts seen, whether the simulation
    reached its last step, quiz answers. */
-const MLD = ML_DATA;
-const ML_LES = {}; MLD.lessons.forEach(L=> ML_LES[L.id] = L);
-const ML_ORDER = MLD.tracks.flatMap(t=> t.lessons);
-const mlTrackOf = id => MLD.tracks.find(t=> t.lessons.includes(id));
-const ml = { tab:'learn', chId:null, id:null, ch:'story', focus:false, open:{}, q:'', player:null, quiz:null };
-const mlP = id => { try{ return JSON.parse(store.get('lr.ml.' + id) || 'null') || {}; }catch(e){ return {}; } };
-const mlSave = (id, f)=>{ const p = mlP(id); f(p); p.at = Date.now(); store.set('lr.ml.' + id, JSON.stringify(p)); };
-const mlDone = id => !!mlP(id).watched;
+import { $, esc, lrMark, lrRing, store } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { lrHas, lrWith } from './00c-loader.js';
+import { PAGES, mode, setMode } from './00d-modes.js';
+import { lrAreaBack, lrTrack } from './07a-catalog.js';
+import { routeSync } from './16-router.js';
+import { DS_ICON, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { dbBump } from './39-db-fx.js';
+import { dbHero } from './39-db-look.js';
+import { ML } from './52-ml-0-engine.js';
+import { ML_ENGINES, ML_SIMS, mlNum, mlTween } from './52-ml-1-kit.js';
+import { mlPlayRender, mlPlayStop, mlplGoalText } from './52-ml-9a-play.js';
+import { mlChLeave, mlChOpen, mlPracticeRender } from './52-ml-9b-practice.js';
+import { mlInterviewRender } from './52-ml-9c-interview.js';
+import { ML_INTERVIEW } from './gen/interview.ML_INTERVIEW.js';
+import { ML_DATA } from './gen/ml.ML_DATA.js';
+export const MLD = ML_DATA;
+export const ML_LES = {}; MLD.lessons.forEach(L=> ML_LES[L.id] = L);
+export const ML_ORDER = MLD.tracks.flatMap(t=> t.lessons);
+export const mlTrackOf = id => MLD.tracks.find(t=> t.lessons.includes(id));
+export const ml = { tab:'learn', chId:null, id:null, ch:'story', focus:false, open:{}, q:'', player:null, quiz:null };
+export const mlP = id => { try{ return JSON.parse(store.get('lr.ml.' + id) || 'null') || {}; }catch(e){ return {}; } };
+export const mlSave = (id, f)=>{ const p = mlP(id); f(p); p.at = Date.now(); store.set('lr.ml.' + id, JSON.stringify(p)); };
+export const mlDone = id => !!mlP(id).watched;
 
 /* ---------- the simulation player ---------- */
-function mlDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(1500, Math.min(4200, 1000 + n*26)); }
-function mlPlayer(host, simId, o={}){
+export function mlDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(1500, Math.min(4200, 1000 + n*26)); }
+export function mlPlayer(host, simId, o={}){
   const S = ML_SIMS[simId];
   const P = {S, id:simId, p:{}, run:null, i:0, play:false, timer:0, alive:true, err:''};
   S.controls.forEach(c=> P.p[c.k] = c.def);
@@ -114,7 +130,7 @@ document.addEventListener('keydown', e=>{
 });
 
 /* ---------- a live picture for the module's header and its catalog card: a line really learning ---------- */
-function mlLive(el, o={}){
+export function mlLive(el, o={}){
   if(!el) return;
   const S = ML_SIMS['gradient-descent'];
   let seed = 3, run = null, i = 0;
@@ -128,13 +144,13 @@ function mlLive(el, o={}){
 }
 
 /* ---------- the curriculum ---------- */
-function mlCounts(){ return {all:ML_ORDER.length, done:ML_ORDER.filter(mlDone).length}; }
-function mlNext(){
+export function mlCounts(){ return {all:ML_ORDER.length, done:ML_ORDER.filter(mlDone).length}; }
+export function mlNext(){
   const last = ML_ORDER.map(id=> [id, mlP(id).at || 0]).filter(x=> x[1]).sort((a, b)=> b[1] - a[1])[0];
   if(last && !mlDone(last[0])) return {id:last[0], why:'Continue where you left off'};
   const id = ML_ORDER.find(x=> !mlDone(x)); return id ? {id, why: last ? 'Next lesson' : 'Start here'} : null;
 }
-function mlRows(t){
+export function mlRows(t){
   const qq = ml.q.trim().toLowerCase();
   return t.lessons.map(id=> ML_LES[id]).filter(L=> !qq || L.title.toLowerCase().includes(qq) || (L.tags || []).some(x=> x.includes(qq))).map(L=>{
     const st = mlDone(L.id) ? 'done' : mlP(L.id).ch ? 'started' : 'new';
@@ -142,7 +158,7 @@ function mlRows(t){
     return `<li class="ds-t db-tile"><button type="button" data-les="${L.id}"><span class="db-thumb" data-thumb="${L.id}"></span><span class="db-tile-f">${ico}<span class="ds-tn">${esc(L.title)}</span><span class="ds-tl">${esc(L.level)}</span></span></button></li>`;
   }).join('');
 }
-function mlIndex(){
+export function mlIndex(){
   return `<div class="ds-learn db-learn">
     <label class="ds-search">${DS_ICON.search}<input type="search" id="ml-q" placeholder="Find a topic, like gradient or Bayes" value="${esc(ml.q)}" autocomplete="off"></label>
     <ol class="ds-mods">${MLD.tracks.map((t, i)=>{
@@ -153,8 +169,8 @@ function mlIndex(){
         <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
 /* each tile's picture is that lesson's own simulation, run with its default inputs and frozen two thirds through */
-const ML_THUMB = {};
-function mlThumbs(box){
+export const ML_THUMB = {};
+export function mlThumbs(box){
   const els = [...box.querySelectorAll('[data-thumb]')];
   const one = ()=>{ const el = els.shift(); if(!el) return; if(!document.contains(el)) return;
     const id = el.dataset.thumb, L = ML_LES[id], S = L && ML_SIMS[L.sim];
@@ -163,22 +179,22 @@ function mlThumbs(box){
     setTimeout(one, 0); };
   setTimeout(one, 30);
 }
-function mlWireIndex(box){
+export function mlWireIndex(box){
   box.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> mlOpen(b.dataset.les));
   box.querySelectorAll('[data-mod]').forEach(b=> b.onclick = ()=>{ const li = b.parentElement, ul = li.querySelector('.ds-topics'); ml.open[b.dataset.mod] = ul.hidden; ul.hidden = !ml.open[b.dataset.mod]; li.classList.toggle('open', !ul.hidden); b.setAttribute('aria-expanded', !ul.hidden); if(!ul.hidden) mlThumbs(li); });
   const qi = box.querySelector('#ml-q'); if(qi) qi.oninput = ()=>{ ml.q = qi.value; const pos = qi.selectionStart; renderMl(); const n = $('#ml-q'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 
 /* ---------- one lesson ---------- */
-const ML_GUIDE = [['story', 'Story'], ['try', 'Try it'], ['real', 'Code'], ['uses', 'In ML'], ['test', 'Quiz']];
-function mlOpen(id, ch){
+export const ML_GUIDE = [['story', 'Story'], ['try', 'Try it'], ['real', 'Code'], ['uses', 'In ML'], ['test', 'Quiz']];
+export function mlOpen(id, ch){
   if(!ML_LES[id]) return;
   if(typeof lrMark==='function') lrMark('learnml', id);
   ml.tab = 'learn'; ml.id = id; ml.ch = ML_GUIDE.some(c=> c[0]===ch) ? ch : 'story';
   if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); }
   scrollTo(0, 0);
 }
-function mlRenderLesson(){
+export function mlRenderLesson(){
   const L = ML_LES[ml.id], t = mlTrackOf(L.id), k = ML_ORDER.indexOf(L.id), box = $('#learnml');
   box.innerHTML = `<div class="ds-lesson nq-lesson ml-lesson${ml.focus ? ' focus' : ''}">
     <div class="lr-subbar ds-sub"><button type="button" class="lr-back" id="ml-back">${DS_ICON.back}All Machine Learning lessons</button><span class="lr-crumb">${esc(t.title)} · ${t.lessons.indexOf(L.id) + 1} of ${t.lessons.length}</span><span class="spacer"></span>
@@ -200,15 +216,15 @@ function mlRenderLesson(){
   mlCentre(L);
   mlGuide(L);
 }
-function mlFocus(on){ ml.focus = on; const les = $('#learnml .ml-lesson'); if(!les) return; les.classList.toggle('focus', on); const u = $('#ml-unfocus'); if(u) u.hidden = !on; const b = $('#ml-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
-function mlCentre(L){
+export function mlFocus(on){ ml.focus = on; const les = $('#learnml .ml-lesson'); if(!les) return; les.classList.toggle('focus', on); const u = $('#ml-unfocus'); if(u) u.hidden = !on; const b = $('#ml-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
+export function mlCentre(L){
   if(ml.player) ml.player.kill();
   ml.player = mlPlayer($('#ml-player'), L.sim, {focused:ml.focus, onFocus:()=> mlFocus(!ml.focus),
     onStep:(P, st)=>{ const el = $('#ml-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
     onEnd:()=>{ if(!mlP(L.id).watched) mlSave(L.id, p=>{ p.watched = 1; }); }});
   if(!dsReduce()) ml.player.start();
 }
-function mlGuide(L){
+export function mlGuide(L){
   const box = $('#learnml'), ci = ML_GUIDE.findIndex(c=> c[0]===ml.ch), k = ML_ORDER.indexOf(L.id);
   mlSave(L.id, p=>{ p.ch = p.ch || {}; p.ch[ml.ch] = 1; });
   const seen = mlP(L.id).ch || {};
@@ -224,8 +240,8 @@ function mlGuide(L){
   T.forEach((t, i)=> t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); e.stopPropagation(); go(T[(i + d + T.length) % T.length].dataset.ch); box.querySelector('#ml-gt-' + ml.ch).focus(); });
   ML_CHAPTER[ml.ch](L, box.querySelector('#ml-chbody'));
 }
-const mlPara = s => String(s).split(/\n\s*\n/).map(x=> `<p>${esc(x.trim())}</p>`).join('');
-const ML_CHAPTER = {
+export const mlPara = s => String(s).split(/\n\s*\n/).map(x=> `<p>${esc(x.trim())}</p>`).join('');
+export const ML_CHAPTER = {
   story(L, el){
     const n = (i, t)=> `<span class="ds-kick"><span class="ds-sn tnum">${i}</span>${t}</span>`;
     el.innerHTML = `<div class="ds-read ds-story">
@@ -259,16 +275,21 @@ const ML_CHAPTER = {
 };
 
 /* ---------- the page ---------- */
-function mlStop(){ if(ml.player) ml.player.kill(); ml.player = null; if(typeof mlPlayStop==='function') mlPlayStop(); }
-const ML_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Exercises', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
-function mlTabReady(k){ return k==='learn' || (k==='play' && typeof mlPlayRender==='function') || (k==='practice' && typeof mlPracticeRender==='function' && (MLD.challenges || []).length > 0) || (k==='interview' && typeof mlInterviewRender==='function' && ML_INTERVIEW.length > 0); }
-function mlTab(tab){ ml.tab = tab; ml.id = null; ml.chId = null; if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); } scrollTo(0, 0); }
-function mlGo(){ ml.tab = 'learn'; ml.id = null; if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); } scrollTo(0, 0); }
-function renderMl(){
+export function mlStop(){ if(ml.player) ml.player.kill(); ml.player = null; if(typeof mlPlayStop==='function') mlPlayStop(); }
+export const ML_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Exercises', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
+export function mlTabReady(k){ return k==='learn' || (k==='play' && typeof mlPlayRender==='function') || (k==='practice' && typeof mlPracticeRender==='function' && (MLD.challenges || []).length > 0) || (k==='interview' && typeof mlInterviewRender==='function' && ML_INTERVIEW.length > 0); }
+export function mlTab(tab){ ml.tab = tab; ml.id = null; ml.chId = null; if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); } scrollTo(0, 0); }
+export function mlGo(){ ml.tab = 'learn'; ml.id = null; if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); } scrollTo(0, 0); }
+export function renderMl(){
   const box = $('#learnml'); if(!box) return;
   mlStop();
   if(!mlTabReady(ml.tab)) ml.tab = 'learn';
-  if(ml.tab==='learn' && ml.id && ML_LES[ml.id]) return mlRenderLesson();
+  if(ml.tab==='learn' && ml.id && ML_LES[ml.id]){
+    /* a lesson's text arrives in its own bundle (build.py heavy_split, ml-l-<n>): fetched first */
+    const b = ML_LES[ml.id]._b, id = ml.id;
+    if(b && !lrHas(b)) return lrWith(b, ()=>{ if(mode==='learnml' && ml.tab==='learn' && ml.id===id) renderMl(); });
+    return mlRenderLesson();
+  }
   const c = mlCounts(), nx = mlNext();
   const lede = 'From the maths you need to models that learn. Every lesson trains or calculates for real in your browser: change the data, the settings or the starting point and watch what happens.';
   const facts = [[MLD.lessons.length, 'lessons'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']];
@@ -317,7 +338,7 @@ PAGES.learnml = {
 /* Tony's passages for this module (33-tony-kb.js indexes every catalog track with a kb()): each lesson's idea, what
    its simulation shows and its recap, each exercise's task and (as a spoiler) its solution. Interview questions are
    indexed with the Interview section's bank. */
-function mlKb(){
+export function mlKb(){
   const out = [], tr = id=> (mlTrackOf(id) || {}).title || '';
   MLD.lessons.forEach(L=>{
     const base = {title:L.title, level:tr(L.id), open:()=> mlOpen(L.id)};
@@ -338,11 +359,17 @@ function mlKb(){
   });
   return out;
 }
+/* where a passage of mlKb opens, from its id alone ("<lesson>:idea", "ch:<id>", "code:<id>:solution") */
+export function mlKbOpen(x){
+  const [a, b] = String(x).split(':');
+  if(a==='ch' || a==='code'){ if(!b) return false; mlChOpen(b); return true; }
+  if(!ML_LES[a]) return false; mlOpen(a); return true;
+}
 /* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
 lrTrack({id:'ml-course',
   stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [ML_INTERVIEW.length, 'interview questions'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
   progress:()=>{ const c = mlCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },
   next:()=>{ const n = mlNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${ML_LES[n.id].title}` : ''; },
-  visual:el=> mlLive(el), kb:mlKb});
+  visual:el=> mlLive(el), kb:mlKb, kbOpen:mlKbOpen});
 window.LR_ML = { data:MLD, sims:ML_SIMS, engine:ML, state:ml, open:mlOpen, tab:mlTab, player:()=> ml.player, tween:mlTween };

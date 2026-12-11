@@ -9,11 +9,12 @@
    lrCanSee() before it retrieves, quotes or links anything, so the day the locks go on (and premium content stops
    being sent to browsers that have not bought it), Tony cannot leak it either. Modules added through the learning
    catalog say their tier with `tier:'free'|'premium'` on their lrTrack() entry or per knowledge item. */
-const LR_LOCKS_ON = false;
+import { LR_META } from './gen/meta.js';
+export const LR_LOCKS_ON = false;
 /* a preview switch: turns the locks on in this tab only, so the free experience (and Tony's limits in it) can be
    checked before purchases exist. It can only hide more, never unlock anything. */
-let lrPreviewLocks = false;
-function lrTierOf(kind, id){
+export let lrPreviewLocks = false;
+export function lrTierOf(kind, id){
   if(kind==='lesson' || kind==='problem') return 'free';                       /* Python and Java courses */
   /* the free lists come from LR_META (build.py works them out from the content), so this answers before a track loads:
      DSA Foundations lessons, the first four Easy Important 150 problems, concepts and AI SD items marked `free = true`
@@ -25,8 +26,8 @@ function lrTierOf(kind, id){
 }
 /* does this learner have Full Access? Only a real purchase record can say yes; none exists yet, so this is only asked
    while LR_LOCKS_ON is true */
-function lrHasFullAccess(){ return false; }
-function lrCanSee(kind, id, tier){
+export function lrHasFullAccess(){ return false; }
+export function lrCanSee(kind, id, tier){
   if(!LR_LOCKS_ON && !lrPreviewLocks) return true;
   return (tier || lrTierOf(kind, id))==='free' || lrHasFullAccess();
 }

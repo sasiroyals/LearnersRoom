@@ -7,13 +7,20 @@
      #/system-design/<id>        one concept or problem    #/system-design/evolution  one server to millions
      #/ai-system-design          AI concepts list          #/ai-system-design/problems, #/ai-system-design/<id>
    #/login and #/signup stay with 10-auth.js. The router listens to the page events (00-core.js), so nothing else needs to know about it. */
-let routing = false;
-function routeNow(){
+import { LR_META } from './gen/meta.js';
+import { lrOn } from './00-core.js';
+import { lrMaybe, lrMod, lrPreloadItem, lrRouteBundle, lrWith } from './00c-loader.js';
+import { LR_ROUTES, PAGES, mode, setMode } from './00d-modes.js';
+import { metaLesson, metaSd } from './07d-meta.js';
+export let routing = false;
+/* run fn without rewriting the address (start-up draws the first page for the address the visitor came in with) */
+export function routeQuiet(fn){ routing = true; try{ fn(); } finally { routing = false; } }
+export function routeNow(){
   if(mode==='home') return '#/';
   const P = PAGES[mode]; if(!P) return null;
   return P.hash ? P.hash() : '#/' + mode + (P.route ? P.route() : '');
 }
-function routeSync(){
+export function routeSync(){
   if(routing || mode==='auth') return;
   const h = routeNow(); if(!h || h===location.hash || (h==='#/' && !location.hash)) return lrTitle();
   history.pushState(null, '', h); lrTitle();
@@ -21,13 +28,13 @@ function routeSync(){
 /* Addresses that are not simply #/<page>: the bundle that answers them, so it can be fetched first, and the handlers
    that bundle registers with lrRoute(pattern, go(match)) when it loads (25z-course-start.js, 12z-sd-start.js). */
 /* go to an address as a link would: a history entry, then the page (fetching its track first) */
-function lrGo(h){ if(location.hash!==h) history.pushState(null, '', h); routeApply(h); }
+export function lrGo(h){ if(location.hash!==h) history.pushState(null, '', h); routeApply(h); }
 /* the address of the page now on screen, without adding a history entry (an unknown lesson id becomes the course map) */
-function routeTidy(){ const h = routeNow(); if(h && h!=='#/' && h!==location.hash) history.replaceState(null, '', h); lrTitle(); }
-function routeApply(h){
+export function routeTidy(){ const h = routeNow(); if(h && h!=='#/' && h!==location.hash) history.replaceState(null, '', h); lrTitle(); }
+export function routeApply(h){
   const pm = h.match(/^#\/([a-z]+)(?:\/(.+))?$/);
   const need = lrRouteBundle(h);   /* 00c-loader.js */
-  if(need) return lrWith(need, ()=>{ routeApply(h); if(location.hash===h) routeTidy(); });
+  if(need){ lrPreloadItem(h); return lrWith(need, ()=>{ routeApply(h); if(location.hash===h) routeTidy(); }); }
   routing = true;
   try{
     let m = null;
@@ -45,12 +52,12 @@ window.addEventListener('popstate', ()=> routeApply(location.hash));
 /* the old address of the Coach opens Tony; #/coach/interview still opens the mock interview */
 PAGES.coach = {
   el:'#coach',
-  render(){ setTimeout(()=>{ if(mode==='coach') lrWith('tony', ()=>{ tn.view = 'chat'; setMode('tony'); history.replaceState(null, '', routeNow()); }); }); },
+  render(){ setTimeout(()=>{ if(mode==='coach') lrWith('tony', ()=>{ lrMod('tony').tn.view = 'chat'; setMode('tony'); history.replaceState(null, '', routeNow()); }); }); },
   open(rest){ if(rest==='interview'){ setMode('interview'); history.replaceState(null, '', routeNow()); } },
 };
 /* ---------- titles and descriptions (LR-SEO-001): one per address, from LR_META so they are right before a track loads ---------- */
-const LR_DESC = 'Learn Python, Java, algorithms, System Design, SQL, NoSQL, machine learning and LLMs by watching real code and systems run, one step at a time: live simulations, practice with real tests, and interview preparation.';
-const LR_PAGE_INFO = {
+export const LR_DESC = 'Learn Python, Java, algorithms, System Design, SQL, NoSQL, machine learning and LLMs by watching real code and systems run, one step at a time: live simulations, practice with real tests, and interview preparation.';
+export const LR_PAGE_INFO = {
   lesson:['Course', 'Watch every line of the program run: names, lists and objects drawn as they change, with a question before each step.'],
   practice:['Practice', 'Practice for every subject: problems with real tests, the Playground challenges, SQL and NoSQL queries, and your progress in each.'],
   dsa:['DSA', 'Data structures and algorithms as live simulations: watch each step, change the input, and see the cost grow.'],
@@ -68,23 +75,23 @@ const LR_PAGE_INFO = {
   llms:['LLMs and AI Engineering', 'How language models work, with a tiny model that runs in your browser.'],
   credits:['Credits', 'The open-source software and data Learners Room is built with, and their licences.'],
 };
-const LR_IQ_NAMES = {py:'Python', java:'Java', dsa:'DSA', sd:'System Design', sql:'SQL', nosql:'NoSQL', ml:'Machine Learning', llm:'LLMs', aisd:'AI System Design'};
+export const LR_IQ_NAMES = {py:'Python', java:'Java', dsa:'DSA', sd:'System Design', sql:'SQL', nosql:'NoSQL', ml:'Machine Learning', llm:'LLMs', aisd:'AI System Design'};
 /* [title parts, description] for an address */
 /* titles of things that live in a track's bundle (interview questions, practice problems): known once the bundle has
    loaded, which it has by the time the page shows them; until then the section's own title stands */
-const lrQTitle = s=> { s = String(s || '').replace(/[`*_]/g, '').trim(); return s.length > 72 ? s.slice(0, 70).replace(/\s+\S*$/, '') + '…' : s; };
-function lrLoadedTitle(kind, id){
+export const lrQTitle = s=> { s = String(s || '').replace(/[`*_]/g, '').trim(); return s.length > 72 ? s.slice(0, 70).replace(/\s+\S*$/, '') + '…' : s; };
+export function lrLoadedTitle(kind, id){
   if(!id) return '';
   try{
-    if(kind==='iq') return typeof IQ_BY!=='undefined' && IQ_BY[id] ? lrQTitle(IQ_BY[id].q) : '';
-    if(kind==='sql') return typeof SQL_PROBLEMS!=='undefined' ? ((SQL_PROBLEMS.find(x=> x.id===id) || {}).title || '') : '';
-    if(kind==='nosql') return typeof NQ!=='undefined' ? (((NQ.problems || []).find(x=> x.id===id) || {}).title || '') : '';
-    if(kind==='ml') return typeof MLD!=='undefined' ? (([...(MLD.challenges || []), ...(MLD.code || [])].find(x=> x.id===id) || {}).title || '') : '';
+    if(kind==='iq') return typeof lrMaybe('interview').IQ_BY!=='undefined' && lrMod('interview').IQ_BY[id] ? lrQTitle(lrMod('interview').IQ_BY[id].q) : '';
+    if(kind==='sql') return typeof lrMaybe('sql').SQL_PROBLEMS!=='undefined' ? ((lrMod('sql').SQL_PROBLEMS.find(x=> x.id===id) || {}).title || '') : '';
+    if(kind==='nosql') return typeof lrMaybe('nosql').NQ!=='undefined' ? (((lrMod('nosql').NQ.problems || []).find(x=> x.id===id) || {}).title || '') : '';
+    if(kind==='ml') return typeof lrMaybe('ml').MLD!=='undefined' ? (([...(lrMod('ml').MLD.challenges || []), ...(lrMod('ml').MLD.code || [])].find(x=> x.id===id) || {}).title || '') : '';
   }catch(e){}
   return '';
 }
-const LR_I150_MODE = {solve:'Solve', visualize:'Visualize my code', optimal:'Best solution'};
-function lrTitleOf(h){
+export const LR_I150_MODE = {solve:'Solve', visualize:'Visualize my code', optimal:'Best solution'};
+export function lrTitleOf(h){
   const M = LR_META, T = M.titles, p = String(h || '').replace(/^#\/?/, '').split('/').map(decodeURIComponent), lg = p[1]==='java' ? 'Java' : 'Python';
   const info = k=> LR_PAGE_INFO[k] || [k, LR_DESC];
   switch(p[0]){
@@ -110,7 +117,7 @@ function lrTitleOf(h){
     default: { const i = info(p[0]); return [[i[0]], i[1]]; }
   }
 }
-function lrTitle(){
+export function lrTitle(){
   const h = mode==='home' ? '#/' : location.hash || '#/', [parts, desc] = lrTitleOf(h);
   const t = parts.filter(Boolean).concat('Learners Room').join(' · ') + (h==='#/' ? ' · Learn to code by watching it run' : '');
   if(document.title!==t) document.title = t;

@@ -18,31 +18,37 @@ const { ROOT } = require('./lib/site.cjs');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain' };
 const bad = [], ok = m => console.log('ok   ' + m), fail = m => { bad.push(m); console.log('FAIL ' + m); };
 
-/* release A: index.html and b/ as built; release B: the same build with one NoSQL part changed */
+/* release A: index.html and b/ as built; release B: the same sources with one NoSQL lesson file changed, built by
+   build.py in a copy of the repository (esbuild reads the source files, so the change has to be on disk) */
 const A = { 'index.html': fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') };
 for (const f of fs.readdirSync(path.join(ROOT, 'b'))) A['b/' + f] = fs.readFileSync(path.join(ROOT, 'b', f), 'utf8');
-const B = JSON.parse(execFileSync('python3', ['-c', `
-import json, sys
-sys.path.insert(0, ${JSON.stringify(ROOT)})
-import build
-orig = build.parts
-def parts():
-    ps = orig()
-    hit = [n for n, _t in ps if n.startswith("41-nosql")]
-    assert hit, "no 41-nosql part"
-    return [(n, t + "\\n/* release B */" if n == hit[0] else t) for n, t in ps]
-build.parts = parts
-print(json.dumps(build.build()))
-`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 << 20 }));
+const EDIT = 'src/js/41-nosql-2-mongo.js', MARK = 'export const lrReleaseB = "release B";';
+function buildB() {
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'lr-deploy-'));
+  for (const d of ['src', 'content', 'tools', 'third_party']) fs.cpSync(path.join(ROOT, d), path.join(tmp, d), { recursive: true });
+  for (const f of ['build.py', 'package.json']) fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
+  for (const l of ['node_modules', 'assets']) fs.symlinkSync(path.join(ROOT, l), path.join(tmp, l));
+  fs.appendFileSync(path.join(tmp, EDIT), '\n' + MARK + '\n');
+  try {
+    return JSON.parse(execFileSync('python3', ['-c', 'import json, build; print(json.dumps(build.build()))'], { cwd: tmp, encoding: 'utf8', maxBuffer: 256 << 20 }));
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+const B = buildB();
 const names = s => Object.keys(s).filter(k => k.startsWith('b/'));
-const bundleName = k => k.replace(/^b\//, '').replace(/\.[0-9a-f]{10}\.js$/, '');
+const data = s => JSON.parse(s['index.html'].match(/<script type="application\/json" id="lr-data">(.*?)<\/script>/s)[1]);
+const DA = data(A), DB = data(B);
 
-// 1. what changes between A and B
+// 1. what changes between A and B: the file that holds the edit, the files that import it (their text names it), and
+//    index.html; every other file keeps its address and bytes. The change stays inside the NoSQL bundle's own files.
 const onlyA = names(A).filter(k => !(k in B)), onlyB = names(B).filter(k => !(k in A));
-const changed = [...new Set(onlyB.map(bundleName))];
-if (changed.join() === 'nosql' && onlyA.map(bundleName).join() === 'nosql') ok(`A to B changes one bundle (nosql) and index.html; ${names(B).length - 1} bundles keep their address`);
-else fail('A to B changed more than the NoSQL bundle: ' + changed.join(',') + ' / ' + onlyA.map(bundleName).join(','));
-if (A['index.html'] === B['index.html']) fail('index.html did not change, so it cannot name the new bundle');
+const holder = onlyB.filter(k => B[k].includes('release B'));
+const reach = new Set(holder);
+for (let grew = true; grew;) { grew = false; for (const k of onlyB) if (!reach.has(k) && DB.chunks[k].imports.some(i => reach.has(i))) { reach.add(k); grew = true; } }
+const users = () => Object.keys(DB.bundles).filter(x => DB.bundles[x].files.some(f => onlyB.includes(f)));
+if (holder.length === 1 && onlyB.every(k => reach.has(k)) && onlyA.length === onlyB.length && users().join() === 'nosql')
+  ok(`A to B changes ${onlyB.length} NoSQL file(s) (${onlyB.map(k => k.replace(/^b\//, '')).join(', ')}) and index.html; ${names(B).length - onlyB.length} files keep their address`);
+else fail('A to B changed more than the NoSQL files: B has ' + onlyB.join(',') + ' (bundles using them: ' + users().join(',') + '), A had ' + onlyA.join(','));
+if (A['index.html'] === B['index.html']) fail('index.html did not change, so it cannot name the new files');
 for (const k of names(B)) if (k in A && A[k] !== B[k]) fail(k + ' kept its name but changed its bytes');
 
 (async () => {
@@ -81,7 +87,8 @@ for (const k of names(B)) if (k in A && A[k] !== B[k]) fail(k + ' kept its name 
     await page.waitForFunction(m => (mode === m && lrLoaded.has(m)) || document.getElementById('lr-retry'), m, { timeout: 30000 });
     return page.evaluate(() => !document.getElementById('lr-retry'));
   };
-  const nosqlA = onlyA[0], nosqlB = onlyB[0];
+  const nosqlA = DA.bundles.nosql.src, nosqlB = DB.bundles.nosql.src;   // the NoSQL entry file of each release
+  if (nosqlA === nosqlB) fail('the NoSQL entry file kept its name');
   const NOSQL = 'nosql';
 
   // 2. a tab on A, then the deploy (bundles first, index.html last), then the tab moves on

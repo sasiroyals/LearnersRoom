@@ -1,5 +1,16 @@
 /* 25z-course-start.js: the Python and Java courses and Practice as pages of the site (00d-modes.js PAGES), their
    addresses (16-router.js lrRoute) and what a language switch redraws. Runs when the course bundle arrives. */
+import { $, lrOn, store } from './00-core.js';
+import { PAGES, lang, lrRoute, mode, setMode } from './00d-modes.js';
+import { setView, viewIdx } from './02-alias-lesson.js';
+import { ALL_LESSONS, lessonOpened, openLesson, render, renderOutline } from './03-outline-nav.js';
+import { loadSkulpt, pr } from './04-tracer.js';
+import { PROB_BY_ID, curSel, draftKey, openProblem, prOpenCode, renderPractice } from './07-practice.js';
+import { BUILT, lessonId, renderTL } from './08-trace-lessons.js';
+import { lessonKeys, practiceKeys } from './09-home.js';
+import { co, coFind, coOpen, renderCourse } from './10a-course.js';
+import { setLang } from './11-boot.js';
+import { CURRICULUM } from './gen/data.js';
 PAGES.lesson = {
   el:'#course',
   keys: lessonKeys,
@@ -33,10 +44,10 @@ lrRoute(/^#\/practice\/(py|java)(?:\/(.+))?$/, m=>{
   else { pr.view = m[2]==='editor' ? 'play' : 'list'; setMode('practice'); }
 });
 /* The lesson to open when none is chosen: the last one used, else the first. */
-function pickLesson(lg){ const last = store.get('cs.last.'+lg); return last && ALL_LESSONS[lg].includes(last) ? last : firstLesson(lg); }
-function firstLesson(lg){ const B = BUILT[lg]; const t = CURRICULUM[lg].find(t=>B[t.n] && B[t.n].length); return t ? B[t.n][0] : 'alias'; }
+export function pickLesson(lg){ const last = store.get('cs.last.'+lg); return last && ALL_LESSONS[lg].includes(last) ? last : firstLesson(lg); }
+export function firstLesson(lg){ const B = BUILT[lg]; const t = CURRICULUM[lg].find(t=>B[t.n] && B[t.n].length); return t ? B[t.n][0] : 'alias'; }
 /* a language switch (11-boot.js setLang) redraws whichever course page is open */
-function courseLang(lg, animate){
+export function courseLang(lg, animate){
   renderOutline();
   if(mode==='home' || mode==='auth' || mode==='design') return;
   if(mode==='lesson'){ renderCourse(); return; }
@@ -46,7 +57,7 @@ function courseLang(lg, animate){
   else render(animate);
 }
 lrOn('lang', courseLang);
-let wasNarrow = matchMedia('(max-width:760px)').matches;
+export let wasNarrow = matchMedia('(max-width:760px)').matches;
 window.addEventListener('resize', ()=>{ const v=$('#views'); v.scrollLeft = viewIdx*v.clientWidth; const n = matchMedia('(max-width:760px)').matches; if(n!==wasNarrow){ wasNarrow=n; render(false); } });
 renderOutline();
 setView(0,false);

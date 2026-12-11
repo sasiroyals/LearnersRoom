@@ -7,7 +7,12 @@
    a rejected one shakes, and one that leaves falls away (dbMorph in 39-db-fx.js). */
 
 /* ---------- the shop data every lesson shares ---------- */
-const MG_PRODUCTS = [
+import { esc } from './00-core.js';
+import { nqEsc, nqFmt, nqTry } from './39-db-player.js';
+import { NqCollection, nqAggregate, nqBound, nqBson, nqCanon, nqClone, nqEq, nqExpr, nqGet, nqMatch, nqParse, nqPreds, nqProject, nqShow, nqSort, nqValidate } from './40-nosql-0-doc.js';
+import { nqLeaderSim, nqMurmur3, nqRand, nqTokenFrac } from './40-nosql-3-dist.js';
+import { NQ_SIMS, nqDocCard, nqStage } from './41-nosql-0-kit.js';
+export const MG_PRODUCTS = [
   {_id:1, name:'Basil', cat:'herb', price:4, stock:25, tags:['kitchen', 'pet-safe'], ratings:[{user:'ana', stars:5}, {user:'ben', stars:3}]},
   {_id:2, name:'Fern', cat:'plant', price:18, stock:0, tags:['indoor', 'pet-safe'], ratings:[{user:'ben', stars:4}]},
   {_id:3, name:'Mint', cat:'herb', price:3, stock:40, tags:['kitchen'], ratings:[{user:'ana', stars:2}, {user:'cy', stars:5}]},
@@ -17,32 +22,32 @@ const MG_PRODUCTS = [
   {_id:7, name:'Olive tree', cat:'tree', price:89, stock:2, tags:['outdoor'], ratings:[{user:'ben', stars:5}, {user:'ana', stars:3}]},
   {_id:8, name:'Thyme', cat:'herb', price:5, stock:9, tags:['kitchen', 'outdoor'], ratings:[{user:'cy', stars:4}]},
 ];
-function mgShop(o={}){ const c = new NqCollection('products', o); c.insertMany(MG_PRODUCTS.map(nqClone)); return c; }
+export function mgShop(o={}){ const c = new NqCollection('products', o); c.insertMany(MG_PRODUCTS.map(nqClone)); return c; }
 /* a bigger, generated catalogue for the index lessons: the same every time */
-function mgCatalogue(n){
+export function mgCatalogue(n){
   const r = nqRand(11), cats = ['herb', 'plant', 'tree', 'seed', 'pot'], c = new NqCollection('products');
   for(let i=1;i<=n;i++) c.insertOne({_id:i, cat:cats[Math.floor(r()*cats.length)], price:Math.round(2 + r()*98), stock:Math.floor(r()*30)});
   return c;
 }
-const mgParse = (src, what)=>{ const v = nqTry(()=> nqParse(src)); if(v && v.err!==undefined) return {err:`Your ${what} could not be read: ${v.err}`}; return {v}; };
-const mgDoc = v => v && typeof v==='object' && !Array.isArray(v) && !(v instanceof Date) && !(v instanceof RegExp) && !v.$oid;
-const mgKey = d => 'd' + JSON.stringify(d._id);
-const mgOne = (d, keep)=> nqShow(keep ? nqProject(d, keep) : d, 0);
+export const mgParse = (src, what)=>{ const v = nqTry(()=> nqParse(src)); if(v && v.err!==undefined) return {err:`Your ${what} could not be read: ${v.err}`}; return {v}; };
+export const mgDoc = v => v && typeof v==='object' && !Array.isArray(v) && !(v instanceof Date) && !(v instanceof RegExp) && !v.$oid;
+export const mgKey = d => 'd' + JSON.stringify(d._id);
+export const mgOne = (d, keep)=> nqShow(keep ? nqProject(d, keep) : d, 0);
 
 /* ---------- the flow picture ---------- */
 /* cols: [{id, title, cap, gate, gateCls, docs:[{d, cls, hi, full}]}]; a doc shows as a one-line chip unless full */
-function mgChip(d, o={}){
+export function mgChip(d, o={}){
   if(o.text!==undefined) return `<div class="mg-chip mg-t${o.cls ? ' ' + o.cls : ''}" data-k="${nqEsc(o.k || mgKey(d))}">${o.text}</div>`;   /* compact one-line chip (DynamoDB track) */
   const show = o.fields ? nqProject(d, Object.fromEntries(o.fields.map(f=> [f, 1]))) : d;
   return `<div class="mg-chip${o.cls ? ' ' + o.cls : ''}" data-k="${nqEsc(o.k || mgKey(d))}">${Object.entries(show).map(([k, v])=> `<span class="mg-f${(o.hi || []).some(h=> h===k || h.startsWith(k + '.')) ? ' hi' : ''}${(o.fresh || []).includes(k) ? ' new' : ''}"><i>${nqEsc(k)}</i>${nqEsc(nqShow(v, 0))}</span>`).join('')}</div>`;
 }
-function mgFlow(cols, o={}){
+export function mgFlow(cols, o={}){
   return `<div class="mg-flow${o.cls ? ' ' + o.cls : ''}"${o.nofall ? ' data-nofall' : ''}>${cols.map(c=>
     `${c.gate ? `<div class="sq-arw mg-gate${c.gateCls ? ' ' + c.gateCls : ''}" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h34M30 3l6 5-6 5"/></svg><span>${nqEsc(c.gate)}</span></div>` : ''}
     <section class="mg-col${c.cls ? ' ' + c.cls : ''}" data-home="${nqEsc(c.id)}"><header><b>${nqEsc(c.title)}</b>${c.cap!=null ? `<small>${nqEsc(c.cap)}</small>` : ''}</header>
       <div class="mg-col-b">${c.docs.length ? c.docs.map(x=> x.full ? nqDocCard(x.d, {k:x.k || mgKey(x.d), cls:x.cls, hi:x.hi, newPaths:x.fresh}) : mgChip(x.d, x)).join('') : `<p class="mg-none">${nqEsc(c.empty || 'nothing yet')}</p>`}</div></section>`).join('')}</div>`;
 }
-const mgFlowDraw = v => mgFlow(v.cols, v);
+export const mgFlowDraw = v => mgFlow(v.cols, v);
 
 /* ---------- 1. Documents, collections and _id ---------- */
 NQ_SIMS['mongo-insert'] = {
@@ -76,7 +81,7 @@ NQ_SIMS['mongo-insert'] = {
 
 /* ---------- 2. Finding documents ---------- */
 /* each top-level condition of a filter, checked on its own, so a step can say which one failed */
-function mgWhy(d, f){
+export function mgWhy(d, f){
   return Object.entries(f).map(([k, v])=>{ const ok = nqMatch(d, {[k]:v}); const val = k[0]==='$' ? '' : nqGet(d, k);
     return {k, ok, say: k[0]==='$' ? `${k} ${ok ? 'holds' : 'fails'}` : `${k} is ${val===undefined ? 'missing' : nqShow(val, 0)}, so ${nqShow({[k]:v}, 0)} is ${ok ? 'true' : 'false'}`}; });
 }
@@ -108,7 +113,7 @@ NQ_SIMS['mongo-find'] = {
 };
 
 /* ---------- 3. Arrays and nested documents ---------- */
-const MG_ARRAY_Q = {
+export const MG_ARRAY_Q = {
   plain:{f:{'ratings.user':'ana', 'ratings.stars':5}, say:'Two conditions on fields inside the ratings list'},
   elem:{f:{ratings:{$elemMatch:{user:'ana', stars:5}}}, say:'$elemMatch: one rating must pass both'},
   all:{f:{tags:{$all:['indoor', 'pet-safe']}}, say:'$all: the list must contain every value'},
@@ -176,7 +181,7 @@ NQ_SIMS['mongo-shape'] = {
 };
 
 /* ---------- 5. Update operators ---------- */
-function mgChanged(a, b){ return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k=> !nqEq(a[k], b[k])); }
+export function mgChanged(a, b){ return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k=> !nqEq(a[k], b[k])); }
 NQ_SIMS['mongo-update'] = {
   title:'Changing fields in place', engine:'doc',
   controls:[
@@ -236,14 +241,14 @@ NQ_SIMS['mongo-upsert-delete'] = {
 
 /* ---------- 7. Embed or reference ---------- */
 /* BSON size of a post holding n comments, worked out from the BSON spec and checked against nqBson for small n */
-const MG_COMMENT = i=> ({by:'user' + String(i % 1000).padStart(3, '0'), text:'Lovely photo of the garden!', at:i});
-function mgPostSize(n){
+export const MG_COMMENT = i=> ({by:'user' + String(i % 1000).padStart(3, '0'), text:'Lovely photo of the garden!', at:i});
+export function mgPostSize(n){
   const base = nqBson({_id:1, title:'Our spring garden', author:'ana'}).size;
   const c = nqBson(MG_COMMENT(0)).size;   /* every comment has the same size: fixed-width fields */
   let arr = 5; for(let i=0;i<n;i++) arr += 1 + String(i).length + 1 + c;
   return base + 1 + 'comments'.length + 1 + arr;
 }
-const MG_16MB = 16*1024*1024;
+export const MG_16MB = 16*1024*1024;
 NQ_SIMS['mongo-model'] = {
   title:'Comments inside the post, or beside it', engine:'doc',
   controls:[
@@ -283,7 +288,7 @@ NQ_SIMS['mongo-model'] = {
 };
 
 /* ---------- 8. Schema validation ---------- */
-const MG_SCHEMA = {$jsonSchema:{bsonType:'object', required:['name', 'price'], properties:{name:{bsonType:'string', minLength:2}, price:{bsonType:'number', minimum:0}, tags:{bsonType:'array'}}}};
+export const MG_SCHEMA = {$jsonSchema:{bsonType:'object', required:['name', 'price'], properties:{name:{bsonType:'string', minLength:2}, price:{bsonType:'number', minimum:0}, tags:{bsonType:'array'}}}};
 NQ_SIMS['mongo-validate'] = {
   title:'A validator guards the door', engine:'doc',
   controls:[
@@ -310,12 +315,12 @@ NQ_SIMS['mongo-validate'] = {
 };
 
 /* ---------- index pictures: the sorted entries and the documents they point at ---------- */
-function mgIndexView(c, ixName, o={}){
+export function mgIndexView(c, ixName, o={}){
   const ix = c.indexes.find(x=> x.name===ixName), ents = ix ? c.entries(ix) : [];
   return {ix: ix ? {name:ix.name, key:ix.key, ents:ents.map((e, i)=> ({k:e.k, pos:e.pos, id:c.docs[e.pos]._id, on:o.walk && i >= o.walk[0] && i <= o.walk[1]}))} : null,
     docs:c.docs.map((d, i)=> ({id:d._id, label:o.label ? o.label(d) : '', st: o.fetched && o.fetched.has(i) ? (o.match && o.match.has(i) ? 'hit' : 'look') : o.scanAll ? (o.match && o.match.has(i) ? 'hit' : 'look') : ''})), ...o.extra};
 }
-function mgIndexDraw(v){
+export function mgIndexDraw(v){
   const ents = v.ix ? v.ix.ents : [];
   const show = ents.length > 48 ? ents.filter((e, i)=> e.on || i % Math.ceil(ents.length/40)===0) : ents;
   return `<div class="mg-ix">${v.ix ? `<section class="mg-ixl"><header><b>index ${nqEsc(v.ix.name)}</b><small>${ents.length} entries, sorted</small></header><ol>${show.map(e=> `<li class="${e.on ? 'on' : ''}"><span>${nqEsc(e.k.map(x=> nqShow(x, 0)).join(' · '))}</span><i>→ ${nqEsc(String(e.id))}</i></li>`).join('')}</ol>${ents.length > show.length ? `<p class="mg-none">${ents.length - show.length} entries not drawn</p>` : ''}</section>` : `<section class="mg-ixl none"><header><b>no index on this field</b></header><p class="mg-none">Only the _id index exists, which does not help this filter.</p></section>`}
@@ -355,7 +360,7 @@ NQ_SIMS['mongo-index'] = {
 };
 
 /* ---------- 10. Compound indexes and the ESR rule ---------- */
-const MG_ESR = {esr:{cat:1, price:1, stock:1}, ers:{cat:1, stock:1, price:1}, rse:{stock:1, cat:1, price:1}};
+export const MG_ESR = {esr:{cat:1, price:1, stock:1}, ers:{cat:1, stock:1, price:1}, rse:{stock:1, cat:1, price:1}};
 NQ_SIMS['mongo-esr'] = {
   title:'Equality, Sort, Range', engine:'doc',
   controls:[{k:'ix', type:'seg', label:'Compound index', opts:[['esr', '{ cat: 1, price: 1, stock: 1 }'], ['ers', '{ cat: 1, stock: 1, price: 1 }'], ['rse', '{ stock: 1, cat: 1, price: 1 }']], def:'esr'}],
@@ -416,7 +421,7 @@ NQ_SIMS['mongo-multikey'] = {
 };
 
 /* ---------- 12. The aggregation pipeline ---------- */
-const MG_ORDERS = [
+export const MG_ORDERS = [
   {_id:101, city:'Pune', status:'paid', amount:40}, {_id:102, city:'Lagos', status:'paid', amount:25}, {_id:103, city:'Pune', status:'refunded', amount:60},
   {_id:104, city:'Oslo', status:'paid', amount:90}, {_id:105, city:'Lagos', status:'paid', amount:35}, {_id:106, city:'Pune', status:'paid', amount:15},
   {_id:107, city:'Oslo', status:'pending', amount:20}, {_id:108, city:'Lagos', status:'paid', amount:10},

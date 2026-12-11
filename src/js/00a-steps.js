@@ -18,8 +18,9 @@
    "9 steps". held: the module is waiting (a question to answer), so Next and Play are off. title: HTML for the
    current step's name, shown after "Step 3 of 9 ·". nextLabel: replaces "Next step" (e.g. "Run line 4").
    total: replaces the "9 steps" text shown at step 0. */
-const LR_STEP_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
-function lrSteps(el, o){
+import { esc } from './00-core.js';
+export const LR_STEP_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+export function lrSteps(el, o){
   const id = s=> o.id ? ` id="${o.id}-${s}"` : '';
   el.classList.add('lr-ctl', 'lr-steps');
   el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Steps');

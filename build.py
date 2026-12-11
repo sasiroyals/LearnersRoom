@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
 import json
 import re
@@ -589,29 +590,65 @@ GENERATED = {  # source file -> the generated part placed just before it (named 
 }
 
 
-SPLIT_PARTS = {"interview_js", "design_js"}   # generated parts whose values go to different bundles (see BUNDLES)
+SPLIT_PARTS = {"interview_js", "design_js", "dsa_js", "i150_js", "challenges_js", "nosql_js", "ml_js", "llm_js"}   # generated parts whose values go to different bundles (see BUNDLES)
 # System Design's content: the list pages need each concept's and problem's title, summary and diagram; the lesson
 # itself (learn, walk, sim, arch, play) is two thirds of the bytes. Those fields go to their own bundles, one per
 # deck and kind, fetched when a lesson opens (12-design.js sdOpen). In the single-file build they follow at once.
-HEAVY = {"SD_PROBLEMS": ("walk", "sim", "arch", "play"), "SD_CONCEPTS": ("learn", "sim", "play")}
-HEAVY_BUNDLE = {("SD_PROBLEMS", False): "sd-p", ("SD_PROBLEMS", True): "ai-p", ("SD_CONCEPTS", False): "sd-c", ("SD_CONCEPTS", True): "ai-c"}
+HEAVY = {"SD_PROBLEMS": ("walk", "sim", "arch", "play"), "SD_CONCEPTS": ("learn", "sim", "play"),
+         # Phase 2B: a DSA lesson's page text and an Important 150 problem's text, solutions and help (the lists,
+         # search, My Plan and the simulations' links need only the rest)
+         "DSA_LESSONS": ("cheat", "quiz", "why", "predict", "cost", "how", "pitfall", "idea", "analogy", "need", "goals", "limit", "what", "problem", "natural"),
+         # an Architecture Playground challenge's brief tabs, traffic, tests and reference design (the library lists,
+         # filters and searches by the rest; the daily challenge picks from "bad")
+         "CH_DATA": ("reference", "check", "alt", "hints", "traffic", "functional", "nonfunctional", "limits"),
+         # NoSQL's, ML's and LLMs' lessons (in <X>_DATA.lessons, HEAVY_PATH): everything but what the lists show
+         "NOSQL_DATA": ("analogy", "avoid", "costs", "explore", "idea", "mistakes", "problem", "quiz", "real", "tries", "use", "watch", "what", "why"),
+         "ML_DATA": ("analogy", "explore", "idea", "mistakes", "problem", "quiz", "real", "tries", "uses", "watch", "what", "why"),
+         "LLM_DATA": ("analogy", "avoid", "costs", "explore", "idea", "mistakes", "problem", "quiz", "real", "tries", "use", "watch", "what", "why"),
+         "I150": ("help", "java", "py", "tests", "hints", "steps", "start_java", "idea", "mistakes", "start_py", "natural", "spec", "rules", "why")}
+HEAVY_BUNDLE = {("SD_PROBLEMS", False): "sd-p", ("SD_PROBLEMS", True): "ai-p", ("SD_CONCEPTS", False): "sd-c", ("SD_CONCEPTS", True): "ai-c",
+                ("DSA_LESSONS", False): "dsa-l", ("I150", False): "i150-p", ("CH_DATA", False): "ch",
+                ("NOSQL_DATA", False): "nq-l", ("ML_DATA", False): "ml-l", ("LLM_DATA", False): "lm-l"}
+# a value whose records are not the value itself but one of its fields: <X>_DATA = {tracks, lessons: [...], ...}
+HEAVY_PATH = {"NOSQL_DATA": "lessons", "ML_DATA": "lessons", "LLM_DATA": "lessons"}
+# each deck's family: its slots and umbrella are listed in the family's second manifest (b/more-<family>.<hash>.js),
+# its slots need the family's track, and a lesson's address (00c-loader.js lrPreloadItem) names its item as
+# "<family>:<id>"
+HEAVY_FAMILY = {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150", "ch": "build", "nq-l": "nosql", "ml-l": "ml", "lm-l": "llm"}
+
+
+HEAVY_SLOTS = 160   # bundle slots per deck (Phase 2B: one per lesson; build() refuses a lesson beyond them)
+HEAVY_ITEMS: dict[str, str] = {}   # slot bundle -> "<family>:<id>" of the lesson it brings (heavy_split fills it; build() writes it to the manifest)
 
 
 def heavy_split(name: str, chunk: str, var: str, added: bool) -> list[tuple[str, str]]:
-    """One line `const SD_X = {...};` (or the AI deck's `Object.assign(SD_X, {...});`) as a light part, which marks the
-    heavy fields of each record with lrLight (00c-loader.js), and a heavy part, lrHeavy(SD_X, {...}), for its bundle."""
+    """One line `const X = {...};` or `const X = [...];` (or the AI deck's `Object.assign(SD_X, {...});`) as a light
+    part, which marks the heavy fields of each record with lrLight (00c-loader.js), and one heavy part per record,
+    lrHeavy(X, {...}), for its own bundle <deck>-<n> (Phase 2B: a lesson fetches only its own fields, not every
+    lesson's of its deck; the umbrella <deck> still brings them all, for the pages that read every lesson). A list's
+    records are marked by their place in it."""
     lines = chunk.splitlines(keepends=True)
     head, line = "".join(lines[:-1]), lines[-1]
     m = re.match(r"(?:const (\w+) = |Object\.assign\((\w+), )", line)
     value, _end = json.JSONDecoder().raw_decode(line, m.end())
     keys, bundle = HEAVY[var], HEAVY_BUNDLE[(var, added)]
-    # the list pages say how many chapters a lesson has: that count stays with the list
-    light = {k: {**{f: v for f, v in r.items() if f not in keys}, **({"chapters": len(r["sim"])} if "sim" in r else {})} for k, r in value.items()}
-    heavy = {k: {f: r[f] for f in keys if f in r} for k, r in value.items()}
-    ids = js_value(list(value))
+    fam, path = HEAVY_FAMILY[bundle], HEAVY_PATH.get(var)
+    whole, value = value, (value[path] if path else value)   # the records: the value itself, or its field `path`
+    if len(value) > HEAVY_SLOTS:
+        raise SystemExit(f"build.py: {var} has {len(value)} lessons, more than HEAVY_SLOTS ({HEAVY_SLOTS})")
+    recs = list(enumerate(value)) if isinstance(value, list) else list(value.items())   # (key, record)
+    # the SD list pages say how many chapters a lesson has: that count stays with the list
+    def thin(r):
+        return {**{f: v for f, v in r.items() if f not in keys}, **({"chapters": len(r["sim"])} if var.startswith("SD_") and "sim" in r else {})}
+    light = [thin(r) for r in value] if isinstance(value, list) else {k: thin(r) for k, r in recs}
+    if path:
+        light = {**whole, path: light}
     lead = f"Object.assign({var}, {js_value(light)});\n" if added else f"const {var} = {js_value(light)};\n"
-    return [(name, head + lead + f"lrLight({var}, {ids}, {js_value(list(keys))}, {json.dumps(bundle)});\n"),
-            (name + ".heavy", f"lrHeavy({var}, {js_value(heavy)});\n")]
+    T = f"{var}.{path}" if path else var
+    HEAVY_ITEMS.update({f"{bundle}-{n}": f"{fam}:{r['id'] if isinstance(value, list) else k}" for n, (k, r) in enumerate(recs)})
+    marks = "".join(f"lrLight({T}, {js_value([k])}, {js_value(list(keys))}, {json.dumps(f'{bundle}-{n}')});\n" for n, (k, _r) in enumerate(recs))
+    return [(name, head + lead + marks)] + [
+        (f"{name}.heavy.{n}", f"lrHeavy({T}, {js_value({str(k): {f: r[f] for f in keys if f in r}})});\n") for n, (k, r) in enumerate(recs)]
 
 
 # The course: the chapter lists, Home, search and My Plan need each lesson's id, name, title and idea; the lesson page
@@ -702,9 +739,9 @@ def parts() -> list[tuple[str, str]]:
                 out += course_split(f"{path.stem}.0{kind}", text)
             else:
                 out.append((f"{path.stem}.0{kind}", text))
-        out.append((path.name, path.read_text().replace("/*@SHIMS@*/null", shims_js())))
+        out.append((path.name, path.read_text()))
     # last: in the one-file page they run after 33-tony-kb.js and 44-sql-learn.js have defined lrTonyText and lrSqlRuns
-    return out + tony_parts() + sql_run_parts()
+    return out + tony_parts() + sql_run_parts() + css_parts()
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -726,16 +763,15 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     ("iq-ml", r"\.ML_INTERVIEW$", ()),
     ("iq-aisd", r"\.AISD_INTERVIEW$", ()),
     ("kit", r"^20k-|\.SD_GLOSSARY$", ()),   # the glossary: System Design shows it, Tony and the interview answer checks read it
-    ("pyrun", r"^04-tracer", ()),   # running Python in the page (Skulpt): the course, Practice and the ML code exercises
+    # learners' Python (the course, Practice, the ML code exercises, the Important 150 judge): the page side of the
+    # sandboxed runner frame (04r-runframe.js) and what the pages call (04-tracer.js); Python itself runs in the frame
+    ("pyrun", r"^04(-tracer|r-)", ()),
     # each course chapter's lessons (course_split): fetched when one of its lessons opens
 ] + [(f"co-{lg}-{n}", rf"^10a-course\.0course_js\.heavy\.{lg}\.{n}$", ("course",)) for lg in ("py", "java") for n in range(COURSE_MAX_CHAPTERS)] + [
     ("course", r"^(0[1-9]-|07-practice|10a-|10c-|25-workspace|25z-)", ("pyrun",)),
-    ("sd-p", r"\.SD_PROBLEMS\.heavy$", ("sd",)),
-    ("ai-p", r"\.SD_PROBLEMS\+\.heavy$", ("sd",)),
-    ("sd-c", r"\.SD_CONCEPTS\.heavy$", ("sd",)),
-    ("ai-c", r"\.SD_CONCEPTS\+\.heavy$", ("sd",)),
+] + [(f"{deck}-{n}", rf"\.{var}{'\\+' if added else ''}\.heavy\.{n}$", (HEAVY_FAMILY[deck],)) for (var, added), deck in HEAVY_BUNDLE.items() for n in range(HEAVY_SLOTS)] + [
     ("dsa", r"^(21-|26|27-|28)", ("kit",)),
-    ("i150", r"^29", ("dsa",)),
+    ("i150", r"^29", ("dsa", "pyrun")),
     ("sd", r"^(12|13-|20-|70-)", ("kit",)),
     ("sdlabs", r"^15", ("sd", "kit")),
     ("build", r"^24", ("sd",)),
@@ -749,18 +785,23 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     ("tony-idx", r"^tony\.index$", ()),
     ("tony", r"^3[346]-", ("kit", "tony-idx")),
 ] + [(f"tony-t{k}", rf"^tony\.text\.{k}$", ("tony",)) for k in range(TONY_SHARDS)] + [
-    ("dbfx", r"^39-", ("kit",)),
+    ("dbfx", r"^(39-|css\.nosql$)", ("kit",)),
     ("nosql", r"^(40-|41-nosql|42-nosql|42a|42b|42c)", ("dbfx", "iq-nosql")),
     ("sql", r"^(41-sql|42-sql|4[3-9]-|50-)", ("dbfx", "iq-sql")),
 ] + [(f"sql-r{n}", rf"^sql\.runs\.{n}$", ("sql",)) for n in range(1, SQL_RUN_SLOTS + 1)] + [
-    ("ml", r"^52-", ("dbfx", "iq-ml", "pyrun")),
-    ("llm", r"^6", ("dbfx", "nosql", "iq-llm")),
+    ("ml", r"^(52-|css\.ml$)", ("dbfx", "iq-ml", "pyrun")),
+    ("llm", r"^(6|css\.llm$)", ("dbfx", "iq-llm")),   # the step player it shares with NoSQL is in dbfx (39-db-player.js)
 ]
 
 
+_BUNDLE_RES: list = []
+
+
 def bundle_of(name: str) -> str:
-    for b, pattern, _deps in BUNDLES:
-        if re.search(pattern, name):
+    if not _BUNDLE_RES:   # compiled once: there are over a thousand patterns, more than re's own cache holds
+        _BUNDLE_RES.extend((b, re.compile(pattern)) for b, pattern, _deps in BUNDLES)
+    for b, rx in _BUNDLE_RES:
+        if rx.search(name):
             return b
     raise SystemExit(f"build.py: {name} is in no bundle")
 
@@ -774,9 +815,37 @@ def page_shell(js: str, css: str) -> str:
     return page
 
 
-def all_css() -> str:
+# Phase 2B (LR-PERF-001): stylesheets only one family of tracks draws with travel in that family's bundle instead of
+# every page's first response (99 KB of the 583 KB of CSS each page parsed before it could paint). The page keeps an
+# empty <style id="lr-css-<name>"> where the sheet used to be, so the cascade order is the same; the bundle fills it
+# when it runs, before it draws anything (00c-loader.js lrStyle). Only sheets whose every selector names the
+# family's own classes (nosql.css's are used by NoSQL, LLMs, ML and their shared dbfx, which all of them need):
+# sql.css also styles DSA's step text and db-look.css the shell's track cards, so they stay on every page.
+TRACK_CSS = {"nosql.css": "dbfx", "ml.css": "ml", "llm.css": "llm"}
+
+
+def css_files() -> list[Path]:
     # app.css first, then any further stylesheets (such as dsa-lessons.css) in name order
-    return "\n".join(p.read_text() for p in [SRC / "css" / "app.css", *sorted(x for x in (SRC / "css").glob("*.css") if x.name != "app.css")])
+    return [SRC / "css" / "app.css", *sorted(x for x in (SRC / "css").glob("*.css") if x.name != "app.css")]
+
+
+def all_css(split: bool = False) -> str:
+    """Every stylesheet in order (the one-file page); split=True: a track's own sheet (TRACK_CSS) is an empty
+    <style id="lr-css-<name>"> in its place, its text in its bundle (css_parts)."""
+    out = []
+    for p in css_files():
+        if split and p.name in TRACK_CSS:
+            out.append(f'</style>\n<style id="lr-css-{p.stem}"></style>\n<style>')
+        else:
+            out.append(p.read_text())
+    return "\n".join(out)
+
+
+def css_parts() -> list[tuple[str, str]]:
+    """Each TRACK_CSS sheet as a part of its bundle: it fills its place in the page when the bundle runs. In the
+    one-file page the sheets are inline already and lrStyle finds no empty place to fill."""
+    return [(f"css.{p.stem}", f"lrStyle({json.dumps(p.stem)}, {json.dumps(p.read_text(), ensure_ascii=False)});\n")
+            for p in css_files() if p.name in TRACK_CSS]
 
 
 def data_values(text: str) -> dict:
@@ -784,7 +853,7 @@ def data_values(text: str) -> dict:
     out: dict = {}
     dec = json.JSONDecoder()
     for line in text.splitlines():
-        m = re.match(r"(?:const (\w+) = |Object\.assign\((\w+), |lrHeavy\((\w+), )", line)
+        m = re.match(r"(?:const (\w+) = |Object\.assign\((\w+), |lrHeavy\(([\w.]+), )", line)
         if not m:
             continue
         value, _end = dec.raw_decode(line, m.end())
@@ -796,9 +865,11 @@ def data_values(text: str) -> dict:
             by_id = {l["id"]: l for chs in out["COURSE"].values() for c in chs for l in c["lessons"]}
             for rid, fields in value.items():
                 by_id[rid].update(fields)
-        else:   # the fields heavy_split() moved out of each record, put back
+        else:   # the fields heavy_split() moved out of each record (a list's by its place; HEAVY_PATH: X.field), put back
+            var, _, path = m.group(3).partition(".")
+            T = out[var][path] if path else out[var]
             for rid, fields in value.items():
-                out[m.group(3)][rid].update(fields)
+                T[int(rid) if isinstance(T, list) else rid].update(fields)
     return out
 
 
@@ -915,45 +986,258 @@ def meta_value(ps: list[tuple[str, str]]) -> dict:
     return meta
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# ES modules (Phase 2B). Every file in src/js is an ES module that imports what it uses (tools/esm/codemod.cjs made the
+# imports; tools/check_modules.cjs keeps the rules). The generated parts (content as data) are modules too, written to
+# src/js/gen/ on every build together with one entry module per bundle; esbuild (tools/esm/bundle.mjs) bundles them:
+# the shell as one module, the tracks in one build with code splitting, whose shared chunks esbuild chooses from the
+# import graph. A bundle's files and their SHA-384 go into the page (LR_BUNDLES, LR_CHUNKS) for the loader.
+# ---------------------------------------------------------------------------------------------------------------
+GEN = SRC / "js" / "gen"
+GEN_IMPORTS = {"lrLight": "../00c-loader.js", "lrHeavy": "../00c-loader.js", "lrTonyText": "../33-tony-kb.js", "lrSqlRuns": "../44-sql-learn.js"}
+
+
+def is_hand(part: str) -> bool:
+    return part.endswith(".js")
+
+
+def gen_name(part: str) -> str:
+    """A generated part's module in src/js/gen/: "<file>.0<kind>_js[.rest]" -> "<kind>[.rest]" ("+", the AI deck's
+    additions to a value: ".ai"); tony.* and sql.runs.* keep their names. Same rule as tools/esm/codemod.cjs modPath."""
+    m = re.match(r"^[^.]+\.0(\w+?)_js(?:\.(.+))?$", part)
+    name = (m.group(1) + ("." + m.group(2) if m.group(2) else "")) if m else part
+    return name.replace("+", ".ai")
+
+
+def mod_ref(part: str, here: str = "gen") -> str:
+    """How a module in src/js/gen/ imports a part."""
+    return f"../{part}" if is_hand(part) else f"./{gen_name(part)}.js"
+
+
+def gen_modules(ps: list[tuple[str, str]]) -> dict[str, str]:
+    """src/js/gen/<name>.js for every generated part, plus gen/meta.js (the manifest and LR_META) and gen/shims.js."""
+    declared = {v: gen_name(n) for n, t in ps if not is_hand(n) for v in re.findall(r"^const (\w+) = ", t, re.M)}
+    light: dict[str, list[str]] = {}
+    for n, t in ps:
+        if not is_hand(n):
+            for var in sorted(set(re.findall(r"\blrLight\((\w+)(?:\.\w+)?, ", t))):   # X or X.field (HEAVY_PATH)
+                light.setdefault(var, []).append(gen_name(n))
+    out = {}
+    for name, text in ps:
+        if is_hand(name):
+            continue
+        imports: dict[str, set] = {}
+        for fn, mod in GEN_IMPORTS.items():
+            if re.search(rf"\b{fn}\(", text):
+                imports.setdefault(mod, set()).add(fn)
+        own = set(re.findall(r"^const (\w+) = ", text, re.M))
+        for var in re.findall(r"(?:Object\.assign|lrHeavy|lrLight)\((\w+)(?:\.\w+)?, ", text):
+            if var not in own:
+                imports.setdefault(f"./{declared[var]}.js", set()).add(var)
+        head = "".join(f"import {{ {', '.join(sorted(n))} }} from '{m}';\n" for m, n in sorted(imports.items()))
+        # lrHeavy fills records that lrLight made: the parts that make them run first (in the one-file page too, where
+        # bundles run in list order, not dependency order)
+        for var in sorted(set(re.findall(r"\blrHeavy\((\w+)(?:\.\w+)?, ", text))):
+            head += "".join(f"import './{lm}.js';\n" for lm in light.get(var, []) if lm != gen_name(name))
+        out[gen_name(name)] = head + re.sub(r"^const (\w+) = ", r"export const \1 = ", text, flags=re.M)
+    out["shims"] = f"export const SHIMS = {shims_js()};\n"
+    # the same text for both builds (so a one-file build and a split build never rewrite each other's files): the
+    # manifest and LR_META come from the JSON block in the page; the one-file page's block holds only LR_META
+    out["meta"] = ("/* the manifest and LR_META: the JSON block in index.html (build.py) */\n"
+                   "const LR_DATA = JSON.parse(document.getElementById('lr-data').textContent);\n"
+                   "export const LR_BUNDLES = LR_DATA.bundles || null, LR_CHUNKS = LR_DATA.chunks || null, LR_ASSETS = LR_DATA.assets || null,\n"
+                   "  LR_SHELL = LR_DATA.shell || null, LR_META = LR_DATA.meta, LR_RUN = LR_DATA.run || null, LR_MORE = LR_DATA.more || null;\n")
+    return out
+
+
+def entries(groups: dict) -> dict[str, str]:
+    """gen/entry.<bundle>.js: re-exports every part of the bundle, in build order (that order is also the order the
+    parts run in, as when they were one script). The shell's entry also exposes its names to tests and, in the split
+    site, starts it; entry.single.js (the one-file page) runs every bundle, registers their namespaces, then starts.
+    Both builds write every entry, with the same text."""
+    out = {}
+    for b, names in groups.items():
+        if not names:
+            continue
+        text = "".join(f"export * from '{mod_ref(n)}';\n" for n in names)
+        if b == "shell":   # the manifest and LR_META come first: the loader reads them as it starts
+            text = "export * from './meta.js';\n" + text
+            text += ("import * as shell from './entry.shell.js';\nimport { lrExpose } from '../00c-loader.js';\n"
+                     "import { lrStart } from '../99-start.js';\nimport { LR_BUNDLES } from './meta.js';\n"
+                     "lrExpose(shell);\nif (LR_BUNDLES) lrStart();\n")
+        out[f"entry.{b}"] = text
+    tracks = [b for b in groups if b != "shell" and groups[b]]
+    out["entry.single"] = ("import '../00c-loader.js';\nimport './entry.shell.js';\n"
+                           + "".join(f"import * as b{i} from './entry.{b}.js';\n" for i, b in enumerate(tracks))
+                           + "import { lrRegister } from '../00c-loader.js';\nimport { lrStart } from '../99-start.js';\n"
+                           + "lrRegister({" + ", ".join(f"{json.dumps(b)}: b{i}" for i, b in enumerate(tracks)) + "});\nlrStart();\n")
+    return out
+
+
+def write_gen(files: dict[str, str]) -> None:
+    GEN.mkdir(parents=True, exist_ok=True)
+    keep = {f"{n}.js" for n in files}
+    for old in GEN.glob("*.js"):
+        if old.name not in keep:
+            old.unlink()
+    for n, t in files.items():
+        f = GEN / f"{n}.js"
+        if not f.exists() or f.read_text() != t:
+            f.write_text(t)
+
+
+def esbuild(job: dict) -> dict:
+    import subprocess
+    r = subprocess.run(["node", str(ROOT / "tools" / "esm" / "bundle.mjs")], input=json.dumps({"root": str(ROOT), **job}),
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit("build.py: esbuild failed\n" + r.stderr)
+    return json.loads(r.stdout)
+
+
+def sri_of(text: str | bytes) -> str:
+    return "sha384-" + base64.b64encode(hashlib.sha384(text.encode() if isinstance(text, str) else text).digest()).decode()
+
+
+# Third-party runtime files the site loads at run time, checked like its own (00c-loader.js lrImport, lrBytes):
+# PGlite's ES modules (imports followed) and the WebAssembly, data and extension files it would otherwise fetch itself.
+VENDOR_MODULES = ["assets/vendor/pglite-0.6.2"]
+VENDOR_ASSETS = ["assets/vendor/pglite-0.6.2/pglite.wasm", "assets/vendor/pglite-0.6.2/initdb.wasm",
+                 "assets/vendor/pglite-0.6.2/pglite.data", "assets/vendor/pglite-0.6.2/pageinspect.tar.gz"]
+
+
+# The runner frame for learners' Python (Phase 2B): src/run/frame.html with src/run/boot.js inline (its content policy
+# allows that one script by hash), and src/run/engine.js, which the page checks and hands to the frame. Both are named
+# by a hash of their text, so a page and the frame it opens always belong to the same build.
+RUN_DIR = "assets/run"
+
+
+def run_files() -> tuple[dict[str, str], dict]:
+    boot = (ROOT / "src" / "run" / "boot.js").read_text()
+    engine = (ROOT / "src" / "run" / "engine.js").read_text()
+    if "</script" in boot.lower():
+        raise SystemExit("src/run/boot.js contains </script")
+    h = "'sha256-" + base64.b64encode(hashlib.sha256(boot.encode()).digest()).decode() + "'"
+    page = (ROOT / "src" / "run" / "frame.html").read_text()
+    if page.count("/*@BOOT@*/") != 1 or page.count("'@BOOT_HASH@'") != 1:
+        raise SystemExit("src/run/frame.html must hold <script>/*@BOOT@*/</script> and '@BOOT_HASH@' once each")
+    page = page.replace("'@BOOT_HASH@'", h).replace("/*@BOOT@*/", boot)
+    short = lambda s: hashlib.sha256(s.encode()).hexdigest()[:10]
+    frame, eng = f"{RUN_DIR}/frame.{short(page)}.html", f"{RUN_DIR}/engine.{short(engine)}.js"
+    return {frame: page, eng: engine}, {"frame": frame, "engine": eng, "sri": sri_of(engine)}
+
+
+def vendor_manifest() -> tuple[dict, dict]:
+    """({path: {sri, imports, specs}} for every ES module of VENDOR_MODULES, {path: sri} for VENDOR_ASSETS)."""
+    import posixpath
+    chunks = {}
+    for d in VENDOR_MODULES:
+        for f in sorted((ROOT / d).rglob("*.js")):
+            rel, data = f.relative_to(ROOT).as_posix(), f.read_bytes()
+            specs = sorted(set(re.findall(r'(?:\bfrom|\bimport)\s*"(\.\.?/[^"]+\.js)"', data.decode())))   # static imports; import("...") stays out
+            imports = [posixpath.normpath(posixpath.join(posixpath.dirname(rel), sp)) for sp in specs]
+            missing = [i for i in imports if not (ROOT / i).is_file()]
+            if missing:
+                raise SystemExit(f"build.py: {rel} imports {missing}, which are not in the repository")
+            chunks[rel] = {"sri": sri_of(data), "imports": imports, "specs": specs}
+    # a .gz file: also the hash of its unpacked bytes, which is what a browser gets once the deploy has stored it with
+    # Content-Encoding: gzip (deploy-aws.yml uploads every *.gz that way); 00c-loader.js lrGet accepts either
+    def asset(a: str):
+        data = (ROOT / a).read_bytes()
+        return [sri_of(data), sri_of(gzip.decompress(data))] if a.endswith(".gz") else sri_of(data)
+    return chunks, {a: asset(a) for a in VENDOR_ASSETS}
+
+
 def build(single: bool = False) -> dict[str, str]:
-    """The site's files: {"index.html": page, "b/<bundle>.<hash>.js": text, ...}. single=True: one self-contained
-    page with every part inline (the fallback, and what the site was before Phase 2)."""
+    """The site's files: {"index.html": page, "b/<bundle>.<hash>.js": text, "b/c.<hash>.js": text, ...}.
+    single=True: one self-contained page with every part inline (the fallback, and what the browser tests load from a string)."""
     ps = parts()
     css = all_css()
-    if single:
-        js = '"use strict";\nconst LR_BUNDLES = null;\n' + meta_js(ps) + "\n".join(t for _n, t in ps)
-        return {"index.html": page_shell(js, css)}
     groups: dict[str, list[str]] = {b: [] for b, _p, _d in BUNDLES}
-    for name, text in ps:
-        groups[bundle_of(name)].append((name, text))
-    files, manifest = {}, {}
+    for name, _text in ps:
+        groups[bundle_of(name)].append(name)
+    write_gen({**gen_modules(ps), **entries(groups)})
+    # which bundle each module is in, and the bundles each needs: tools/check_modules.cjs keeps imports inside them
+    (GEN / "bundles.json").write_text(json.dumps({
+        "modules": {**{(n if is_hand(n) else f"gen/{gen_name(n)}.js"): bundle_of(n) for n, _t in ps}, "gen/meta.js": "shell", "gen/shims.js": "pyrun"},
+        "deps": {b: list(d) for b, _p, d in BUNDLES}}, indent=1))
+    if single:
+        js = esbuild({"mode": "single", "entry": "src/js/gen/entry.single.js"})["single"]
+        if "</script" in js.lower():
+            raise SystemExit("build.py --single: the code contains </script, which would end the inline script")
+        run, run_info = run_files()
+        data = json.dumps({"meta": meta_value(ps), "run": run_info}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+        page = page_shell(js, css).replace("<script>\n", f'<script type="application/json" id="lr-data">{data}</script>\n<script>\n', 1)
+        return {"index.html": page, **run}
+    shell_files = [f"src/js/{n}" if is_hand(n) else f"src/js/gen/{gen_name(n)}.js" for n in groups["shell"]] + ["src/js/gen/meta.js"]
+    tracks = {b: f"src/js/gen/entry.{b}.js" for b, _p, _d in BUNDLES if b != "shell" and groups[b]}
+    R = esbuild({"mode": "split", "shell": "src/js/gen/entry.shell.js", "shellFiles": shell_files, "tracks": tracks})
+    (GEN / "metafile.json").write_text(json.dumps(R["meta"], indent=1))   # for tools/esm/chunks.cjs (the chunk report)
+    files, chunks, manifest = {}, {}, {}
+    for f, text in sorted(R["files"].items()):
+        files[f"{BUNDLE_DIR}/{f}"] = text
+        out = R["meta"]["outputs"][f"{BUNDLE_DIR}/{f}"]
+        imports = [i["path"] for i in out["imports"] if i["kind"] == "import-statement" and not i.get("external")]
+        if any(i["kind"] == "dynamic-import" for i in out["imports"]):
+            raise SystemExit(f"build.py: {f} calls import(); only the shell's loader may (00c-loader.js)")
+        chunks[f"{BUNDLE_DIR}/{f}"] = {"sri": sri_of(text), "imports": imports}
+    by_entry = {o["entryPoint"]: p for p, o in R["meta"]["outputs"].items() if o.get("entryPoint")}
     for b, _pattern, deps in BUNDLES:
-        if b == "shell" or not groups[b]:
+        if b not in tracks:
             continue
-        text = '"use strict";\n' + "\n".join(t for _n, t in groups[b]) + f"\nlrBundleDone({json.dumps(b)});\n"
-        digest = hashlib.sha256(text.encode()).hexdigest()
-        path = f"{BUNDLE_DIR}/{b}.{digest[:10]}.js"
-        files[path] = text
-        names = [n for n, _t in groups[b]]
-        pages = sorted(set(re.findall(r"^PAGES\.(\w+)\s*=", text, re.M) + re.findall(r"^PAGES\[['\"](\w+)['\"]\]\s*=", text, re.M)))
-        sri = "sha384-" + base64.b64encode(hashlib.sha384(text.encode()).digest()).decode()
-        manifest[b] = {"src": path, "sri": sri, "deps": list(deps), "pages": pages, "bytes": len(text.encode())}
-    # The shell's code is a file too (b/shell.<hash>.js), so the page carries no inline code a content security policy
-    # would have to allow, and the code stays cached when only content changes. The manifest and LR_META travel in
-    # the page as JSON (a data block, never run), because they change with every track.
-    data = json.dumps({"bundles": manifest, "meta": meta_value(ps)}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    shell_js = ('"use strict";\n/* the manifest and LR_META: the JSON block in index.html (build.py) */\n'
-                "const LR_DATA = JSON.parse(document.getElementById('lr-data').textContent);\n"
-                "const LR_BUNDLES = LR_DATA.bundles, LR_META = LR_DATA.meta;\n" + "\n".join(t for _n, t in groups["shell"]) + "\n")
-    digest = hashlib.sha256(shell_js.encode()).hexdigest()
-    path = f"{BUNDLE_DIR}/shell.{digest[:10]}.js"
-    sri = "sha384-" + base64.b64encode(hashlib.sha384(shell_js.encode()).digest()).decode()
+        src = by_entry[tracks[b]]
+        closure, todo = [], [src]
+        while todo:
+            p = todo.pop(0)
+            if p not in closure:
+                closure.append(p)
+                todo += chunks[p]["imports"]
+        own = "\n".join(dict(ps)[n] for n in groups[b])
+        pages = sorted(set(re.findall(r"^PAGES\.(\w+)\s*=", own, re.M) + re.findall(r"^PAGES\[['\"](\w+)['\"]\]\s*=", own, re.M)))
+        manifest[b] = {"src": src, "files": closure, "deps": [d for d in deps if d in tracks], "pages": pages,
+                       "bytes": sum(len(files[p].encode()) for p in closure)}
+    # Lessons with a bundle each (heavy_split: System Design, DSA, Important 150) and each deck's umbrella (sd-p,
+    # ai-p, sd-c, ai-c, dsa-l, i150-p), which has no code of its own and brings every slot, for the pages that read
+    # every lesson (the interview bank, Tony's quiz). A slot names the lesson it brings. Their entries (and each slot's
+    # own file and hash) are not in the page: each family has a second, checked manifest, b/more-<family>.<hash>.js,
+    # that the loader reads the first time one of them is asked for (00c-loader.js lrMore), so every page does not
+    # carry 400 hashes it rarely needs.
+    more_b: dict[str, dict[str, dict]] = {}   # family -> its slots and umbrellas
+    for deck, fam in HEAVY_FAMILY.items():
+        slots = [b for b in manifest if re.fullmatch(rf"{re.escape(deck)}-\d+", b)]
+        if not slots:
+            continue
+        F = more_b.setdefault(fam, {})
+        for b in slots:
+            F[b] = {**manifest.pop(b), "item": HEAVY_ITEMS[b]}
+        F[deck] = {"src": None, "files": [], "deps": slots, "pages": [],
+                   "bytes": sum(len(files[f].encode()) for f in {f for b in slots for f in F[b]["files"]})}
+    used = {f for M in manifest.values() for f in M["files"]}
+    more = {"files": {}, "decks": {d: f for d, f in HEAVY_FAMILY.items() if f in more_b}}
+    for fam, F in more_b.items():
+        C = {f: chunks.pop(f) for M in F.values() for f in M["files"] if f not in used and f in chunks}
+        text = "export default " + json.dumps({"bundles": F, "chunks": C}, ensure_ascii=False, separators=(",", ":")) + ";\n"
+        f = f"{BUNDLE_DIR}/more-{fam}.{hashlib.sha256(text.encode()).hexdigest()[:10]}.js"
+        files[f] = text
+        chunks[f] = {"sri": sri_of(text), "imports": []}
+        more["files"][fam] = f
+    shell_js = R["shell"]
+    path = f"{BUNDLE_DIR}/shell.{hashlib.sha256(shell_js.encode()).hexdigest()[:10]}.js"
     files[path] = shell_js
-    page = page_shell("", css).replace("<script>\n\n</script>", f'<script type="application/json" id="lr-data">{data}</script>\n<script src="{path}" integrity="{sri}" defer></script>')
-    if f'<script src="{path}"' not in page:
+    vchunks, vassets = vendor_manifest()
+    run, run_info = run_files()
+    files.update(run)
+    data = json.dumps({"bundles": manifest, "chunks": {**chunks, **vchunks}, "assets": vassets, "shell": path, "more": more, "meta": meta_value(ps), "run": run_info}, ensure_ascii=False,
+                      separators=(",", ":")).replace("<", "\\u003c")
+    bad_css = {f: b for f, b in TRACK_CSS.items() if bundle_of(f"css.{Path(f).stem}") != b}
+    if bad_css:
+        raise SystemExit(f"build.py: TRACK_CSS and BUNDLES disagree on {bad_css}")
+    page = page_shell("", all_css(split=True)).replace("<script>\n\n</script>", f'<script type="application/json" id="lr-data">{data}</script>')
+    if 'id="lr-data"' not in page:
         raise SystemExit("src/index.html: the app script must be exactly <script>\\n/*@JS@*/\\n</script>")
-    # the shell's preload goes before the inline stylesheet, so the browser starts fetching it with the first bytes
-    files["index.html"] = page.replace("<style>\n", f'<link rel="preload" href="{path}" as="script" integrity="{sri}">\n<style>\n', 1)
+    # the shell module goes before the inline stylesheet, so the browser starts fetching it with the first bytes (a
+    # module script runs after the page is parsed, as defer did)
+    files["index.html"] = page.replace("<style>\n", f'<script type="module" src="{path}" integrity="{sri_of(shell_js)}"></script>\n<style>\n', 1)
     return files
 
 
@@ -983,6 +1267,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.stdout.write(files["index.html"])
         return
     old = sorted(str(p.relative_to(ROOT)) for p in (ROOT / BUNDLE_DIR).glob("*.js")) if (ROOT / BUNDLE_DIR).exists() else []
+    old += sorted(str(p.relative_to(ROOT)) for p in (ROOT / RUN_DIR).glob("*.*")) if (ROOT / RUN_DIR).exists() else []
     if args.check:
         stale = [f for f, t in files.items() if not (ROOT / f).exists() or (ROOT / f).read_text() != t]
         extra = [f for f in old if f not in files]

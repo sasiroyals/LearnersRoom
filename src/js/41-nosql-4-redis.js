@@ -6,11 +6,15 @@
    The picture is the keyspace: one card per key, drawn by type (a string's value, a list's cells, a set's members, a
    hash's fields, a sorted set's ranking) with its time to live. Elements carry data-k, so a pushed item slides in,
    a popped one falls away and a sorted set re-ranks itself as scores change. */
+import { nqEsc, nqTry } from './39-db-player.js';
+import { NQ_R_CMDS, NQ_R_OVERHEAD, NqRedis, nqKeySlot, nqRScore, nqRShow, nqRSplit, nqZsorted } from './40-nosql-1-redis.js';
+import { NQ_SIMS } from './41-nosql-0-kit.js';
+import { mgChip } from './41-nosql-2-mongo.js';
 
-const rdSp = (x, k)=> `<span class="dd-v${k ? ' k' : ''}">${nqEsc(x)}</span>`;
-const rdQ = v => `"${String(v)}"`;
+export const rdSp = (x, k)=> `<span class="dd-v${k ? ' k' : ''}">${nqEsc(x)}</span>`;
+export const rdQ = v => `"${String(v)}"`;
 /* the keyspace as cards; o: {hot:Set of keys, fresh:Set, bad:Set, client, cap} */
-function rdKeys(r, o={}){
+export function rdKeys(r, o={}){
   const keys = [...r.db.keys()].filter(k=> !r.expired(r.db.get(k))).sort();
   const card = k=>{
     const e = r.db.get(k), cls = (o.bad && o.bad.has(k)) ? ' fail cur' : (o.fresh && o.fresh.has(k)) ? ' fresh' : (o.hot && o.hot.has(k)) ? ' cur' : '';
@@ -28,7 +32,7 @@ function rdKeys(r, o={}){
 }
 
 /* plain-English meaning of one command and its reply */
-function rdSay(argv, out, r, ev){
+export function rdSay(argv, out, r, ev){
   const C = (argv[0] || '').toUpperCase(), k = argv[1], v = out.v, n = typeof v==='number' ? v : null;
   if(!out.ok) return `Redis refuses it: ${nqEsc(out.err)}.`;
   const lazy = ev.some(e=> e.t==='expire' && e.lazy && e.key===k) ? ` It expired earlier, and Redis deleted it at the moment it was asked for.` : '';
@@ -80,7 +84,7 @@ function rdSay(argv, out, r, ev){
   }
 }
 /* run a script: one step per line; "A> cmd" marks which client sends it; "sleep N" moves the clock */
-function rdRun(r, script, o={}){
+export function rdRun(r, script, o={}){
   const steps = [], lines = String(script).split(/;|\n/).map(s=> s.trim()).filter(Boolean).slice(0, o.max || 16);
   for(const raw of lines){
     const m = /^([A-Z])>\s*(.*)$/.exec(raw), who = m ? m[1] : null, line = m ? m[2] : raw;
@@ -103,12 +107,12 @@ function rdRun(r, script, o={}){
   }
   return steps;
 }
-const rdDraw = v => v.html;
-function rdScript(p, intro, outro, o={}){
+export const rdDraw = v => v.html;
+export function rdScript(p, intro, outro, o={}){
   const r = new NqRedis(o.redis || {}); r.events = [];
   return {steps:[{note:intro, view:{html:rdKeys(r)}}, ...rdRun(r, p.script, o), {note:outro, view:{html:rdKeys(r)}}]};
 }
-const RD_LABEL = 'Commands (one per line or separated by ;)';
+export const RD_LABEL = 'Commands (one per line or separated by ;)';
 
 /* ---------- 1. Strings and counters ---------- */
 NQ_SIMS['redis-strings'] = {

@@ -19,7 +19,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
 async function site(browser, opts) {
   const ctx = await browser.newContext(opts);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
-  await require('./lib/site.cjs').routeSite(ctx, 'http://lr.test');
+  await require('./lib/site.cjs').routeSite(ctx, 'https://lr.test');
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   return { ctx, page, errors };
@@ -28,7 +28,7 @@ async function site(browser, opts) {
 (async () => {
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const { ctx, page, errors } = await site(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
-  await page.goto('http://lr.test/#/llm');
+  await page.goto('https://lr.test/#/llm');
   await page.waitForTimeout(400);
 
   // 1
@@ -39,6 +39,7 @@ async function site(browser, opts) {
   ok(w0 > 0 && w1 !== w0, `the hub card's picture is live: the model writes another word (${w0} → ${w1} words)`);
   await page.evaluate(() => { location.hash = '#/llms'; });
   await page.waitForSelector('#llms .ds-mods');
+  await page.evaluate(() => lrNeed('lm-l'));   // every lesson's text (Phase 2B: one bundle per lesson, lm-l brings them all) (test hook below)
   const data = await page.evaluate(() => ({ tracks: LR_LLM.data.tracks, lessons: LR_LLM.data.lessons.map(L => ({ id: L.id, title: L.title, sim: L.sim, tries: L.tries, quiz: L.quiz.length })), sims: Object.fromEntries(Object.entries(LR_LLM.sims).map(([k, S]) => [k, { engine: S.engine, controls: S.controls.map(c => ({ k: c.k, type: c.type, opts: c.opts ? c.opts.map(o => o[0]) : null, def: c.def })) }])) }));
   const rows = await page.$$eval('#llms [data-lmles]:not(.ds-cont)', b => b.map(x => x.dataset.lmles));
   await page.$$eval('#llms [data-lmmod]', b => b.forEach(x => { if (x.getAttribute('aria-expanded') !== 'true') x.click(); }));
@@ -144,7 +145,7 @@ async function site(browser, opts) {
     const s = await site(browser, { viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: name !== 'dark' });
     if (dark) await s.page.addInitScript(() => localStorage.setItem('lr.theme', 'dark'));
     for (const id of ['bpe', 'embeddings', 'qkv']) {
-      await s.page.goto('http://lr.test/#/llms/' + id);
+      await s.page.goto('https://lr.test/#/llms/' + id);
       await s.page.waitForSelector('#lm-player .nq-canvas');
       await s.page.waitForTimeout(1500);
       const over = await s.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

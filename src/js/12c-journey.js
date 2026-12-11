@@ -5,7 +5,10 @@
      7 improve the design           8 break it and recover     9 weigh performance, reliability and cost
      10 build and defend the final design
    Every step is drawn from the problem's own data (content/design/<id>.toml): nothing here is generic filler. */
-const SD_JOURNEY = [
+import { $, RM, esc, store } from './00-core.js';
+import { sd, sdChoose, sdFmt, sdLabel, sdList, sdProb, sdRenderProb, sdRenderWalk, sdStop, sdTrades, sdWatch } from './12-design.js';
+import { arOpen } from './12a-arch.js';
+export const SD_JOURNEY = [
   ['problem', 'Problem',      'Understand the problem'],
   ['goals',   'Must do',      'What the system must do'],
   ['load',    'Workload',     'Estimate the workload'],
@@ -17,18 +20,18 @@ const SD_JOURNEY = [
   ['weigh',   'Weigh it',     'Weigh speed, reliability and cost'],
   ['defend',  'Defend',       'Build and defend the final design'],
 ];
-const sdJKey = id=> 'lr.sd.defend.' + id;
-function sdJDefended(id){ try{ return JSON.parse(store.get(sdJKey(id)) || '{}'); }catch(e){ return {}; } }
+export const sdJKey = id=> 'lr.sd.defend.' + id;
+export function sdJDefended(id){ try{ return JSON.parse(store.get(sdJKey(id)) || '{}'); }catch(e){ return {}; } }
 /* The playground goals for one step: traffic and latency goals in step 6, failure goals in step 8, cost in step 9. */
-function sdJGoals(P, pick){
+export function sdJGoals(P, pick){
   const G = ((P.play || {}).goal || []).map((g,i)=>({g, i})).filter(({g})=> pick(g));
   if(!G.length) return '';
   return `<ol class="sd-jgoals">${G.map(({g})=>`<li>${sdFmt(g.text)}${g.win ? `<span class="sd-mini">${sdFmt(g.win)}</span>` : ''}</li>`).join('')}</ol>`
     + `<button type="button" class="btn sd-jrun" data-jrun="1">Open Run it yourself</button>`;
 }
 /* scenarios whose steps break something (a part goes down or a link is cut) */
-function sdJFailSims(P){ return P.sim.map((s,j)=>({s, j})).filter(({s})=> (s.down || []).length || (s.cut || []).length || s.step.some(st=> (st.down || []).length || (st.cut || []).length)); }
-function sdJourney(P, W, key){
+export function sdJFailSims(P){ return P.sim.map((s,j)=>({s, j})).filter(({s})=> (s.down || []).length || (s.cut || []).length || s.step.some(st=> (st.down || []).length || (st.cut || []).length)); }
+export function sdJourney(P, W, key){
   const A = P.arch || {}, R = W.req || {};
   let h = '';
   if(key==='problem'){
@@ -103,7 +106,7 @@ function sdJourney(P, W, key){
   return h;
 }
 /* wire the journey's own buttons (called after the walkthrough is drawn) */
-function sdJourneyBind(body){
+export function sdJourneyBind(body){
   body.querySelectorAll('[data-jnext]').forEach(b=> b.onclick = ()=>{ sd.sec = +b.dataset.jnext; sdRenderWalk(); });
   body.querySelectorAll('[data-jrun]').forEach(b=> b.onclick = ()=>{ sd.mode = 'play'; sd.run = 'live'; sdStop(); sdRenderProb(); const p = $('#sd-playground'); if(p) p.scrollIntoView({block:'nearest', behavior:RM?'auto':'smooth'}); });
   body.querySelectorAll('[data-jarch]').forEach(b=> b.onclick = ()=>{ if(sd.mode!=='watch'){ sd.mode = 'watch'; sdStop(); sdRenderProb(); } arOpen(); });

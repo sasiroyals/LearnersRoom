@@ -5,7 +5,8 @@ accepts it (the hosting template's viewer-request function). Every other file Cl
 a text type) is compressed on the fly, as CloudFront does, in both modes. 'before': no pre-compressed copies, so
 index.html (over 10 MB) and pglite.data (binary) go out uncompressed, as they do in production today.
 index.html: Cache-Control no-cache + ETag (304 on a warm load); /assets/vendor and /b (hashed bundles): one year,
-immutable; other: 1 day. Needs the brotli module (pip install brotli)."""
+immutable; other: 1 day. A 404 carries Content-Length 0: without it the keep-alive response never ended, so
+Lighthouse saw a request in flight forever and every run waited the full --max-wait-for-load. Needs the brotli module (pip install brotli)."""
 import gzip, hashlib, os, sys, brotli
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 ROOT, PORT, MODE = os.path.abspath(sys.argv[1]), int(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else 'after'
@@ -19,7 +20,7 @@ class H(BaseHTTPRequestHandler):
         p = self.path.split('?')[0].split('#')[0]
         if p == '/': p = '/index.html'
         f = os.path.normpath(os.path.join(ROOT, p.lstrip('/')))
-        if not f.startswith(ROOT) or not os.path.isfile(f): self.send_response(404); self.end_headers(); return
+        if not f.startswith(ROOT) or not os.path.isfile(f): self.send_response(404); self.send_header('Content-Length', '0'); self.end_headers(); return
         ext = os.path.splitext(f)[1]; ae = self.headers.get('Accept-Encoding', '')
         accepts = lambda e: any(x.strip().split(';')[0] == e for x in ae.split(','))
         enc, body = None, None

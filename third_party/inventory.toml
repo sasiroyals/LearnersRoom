@@ -206,6 +206,18 @@ copyright = "Copyright (C) 2012-2022 by various contributors (see AUTHORS)"
 modified = "No."
 
 [[dep]]
+name = "esbuild"
+version = "0.28.2"
+use = "build"
+what = "Build only: build.py bundles src/js (ES modules) into the shell module, the track bundles and their shared chunks (Phase 2B, owner's choice). Its output is our own code; esbuild itself is not shipped in the site."
+declared_in = "package.json"
+source = "https://github.com/evanw/esbuild"
+licence = "MIT"
+licence_from = "LICENSE.md in the npm package esbuild@0.28.2"
+copyright = "Copyright (c) 2020 Evan Wallace"
+modified = "No."
+
+[[dep]]
 name = "acorn-walk"
 version = "8.3.4"
 use = "build"
@@ -310,6 +322,18 @@ declared_in = ".github/workflows"
 source = "https://github.com/actions/setup-python"
 licence = "MIT"
 licence_from = "LICENSE in github.com/actions/setup-python"
+copyright = "Copyright (c) 2018 GitHub, Inc. and contributors"
+modified = "No."
+
+[[dep]]
+name = "actions/upload-artifact"
+version = "ea165f8d65b6e75b540449e92b4886f43607fa02"
+use = "build"
+what = "GitHub Actions step (release v4.6.2, pinned by commit): uploads test evidence when a CI suite fails."
+declared_in = ".github/workflows"
+source = "https://github.com/actions/upload-artifact"
+licence = "MIT"
+licence_from = "LICENSE in github.com/actions/upload-artifact"
 copyright = "Copyright (c) 2018 GitHub, Inc. and contributors"
 modified = "No."
 

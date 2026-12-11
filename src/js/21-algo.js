@@ -5,7 +5,9 @@
    "Run it in the editor" opens that Python, with the current input, in the real editor. */
 
 /* code with #@tags at line ends: tags name lines, so a trace says T.s('mid', ...) instead of a line number */
-function alCode(src){
+import { esc } from './00-core.js';
+import { alAdd, alCells, alPtr, alTreeSvg, scChip, scFly, scQueue, scStack, scWrap } from './20k-scenes.js';
+export function alCode(src){
   const lines = [], L = {};
   src.replace(/^\n+|\s+$/g, '').split('\n').forEach((t, i)=>{
     const m = t.match(/\s*(?:#|\/\/)@(\w+)\s*$/);
@@ -14,31 +16,31 @@ function alCode(src){
   });
   return {lines, L};
 }
-const pyList = a => '[' + a.join(', ') + ']';
-const pyStrList = a => '[' + a.map(x=> `'${x}'`).join(', ') + ']';
-const pyDict = m => '{' + [...m].map(([k, v])=> `${k}: ${v}`).join(', ') + '}';
-const alRint = (n, lo, hi)=> Array.from({length:n}, ()=> lo + Math.floor(Math.random()*(hi - lo + 1)));
-const alSortedUniq = (n, lo, hi)=>{ const s = new Set(); while(s.size < n) s.add(lo + Math.floor(Math.random()*(hi - lo + 1))); return [...s].sort((a,b)=>a-b); };
+export const pyList = a => '[' + a.join(', ') + ']';
+export const pyStrList = a => '[' + a.map(x=> `'${x}'`).join(', ') + ']';
+export const pyDict = m => '{' + [...m].map(([k, v])=> `${k}: ${v}`).join(', ') + '}';
+export const alRint = (n, lo, hi)=> Array.from({length:n}, ()=> lo + Math.floor(Math.random()*(hi - lo + 1)));
+export const alSortedUniq = (n, lo, hi)=>{ const s = new Set(); while(s.size < n) s.add(lo + Math.floor(Math.random()*(hi - lo + 1))); return [...s].sort((a,b)=>a-b); };
 
 /* the pictures (alCells, alTreeSvg) are in 20k-scenes.js: other tracks' scenes draw them too */
 
 /* ---------- the visualizers ---------- */
-const ALGOS = [];
+export const ALGOS = [];
 /* A simulation: Python (src), Java and pseudocode share #@tags (//@tags in Java), so one trace step highlights
    the matching line in every language. opk names the counter the lesson is about (see AL_OPS). */
-function alPrep(d){ Object.assign(d, alCode(d.src)); d.J = d.java ? alCode(d.java) : null; d.P = d.pseudo ? alCode(d.pseudo) : null; d.opk = d.opk || 'cmp'; return d; }
-const alDef = d => { alPrep(d); ALGOS.push(d); return d; };
+export function alPrep(d){ Object.assign(d, alCode(d.src)); d.J = d.java ? alCode(d.java) : null; d.P = d.pseudo ? alCode(d.pseudo) : null; d.opk = d.opk || 'cmp'; return d; }
+export const alDef = d => { alPrep(d); ALGOS.push(d); return d; };
 /* add Java, pseudocode, input generators and an operation counter to a simulation defined earlier */
-const alExtend = (id, x)=>{ const d = ALGOS.find(a=> a.id===id); if(!d) throw new Error('no simulation ' + id); Object.assign(d, x); return alPrep(d); };
+export const alExtend = (id, x)=>{ const d = ALGOS.find(a=> a.id===id); if(!d) throw new Error('no simulation ' + id); Object.assign(d, x); return alPrep(d); };
 /* What the counters count. A gauge keeps the largest value seen (stack depth, extra memory); the rest add up. */
-const AL_OPS = {cmp:'Comparisons', upd:'Window updates', read:'Reads', write:'Writes', swap:'Swaps', shift:'Shifts', look:'Hash lookups', put:'Hash inserts',
+export const AL_OPS = {cmp:'Comparisons', upd:'Window updates', read:'Reads', write:'Writes', swap:'Swaps', shift:'Shifts', look:'Hash lookups', put:'Hash inserts',
   add:'Additions', call:'Function calls', depth:'Deepest call stack', visit:'Node visits', edge:'Edge checks', push:'Pushes', pop:'Pops',
   flip:'Pointer changes', dp:'Table updates', hit:'Cache hits', copy:'Copies', mul:'Multiplications', hash:'Hash computations', aux:'Extra memory (items)'};
 /* the same operations as event names, shown under the stage as the step happens */
-const AL_EV = {cmp:'compare', upd:'window update', read:'read', write:'write', swap:'swap', shift:'shift', look:'hash lookup', put:'hash insert', add:'add',
+export const AL_EV = {cmp:'compare', upd:'window update', read:'read', write:'write', swap:'swap', shift:'shift', look:'hash lookup', put:'hash insert', add:'add',
   call:'call', visit:'visit node', edge:'traverse edge', push:'push', pop:'pop', flip:'change pointer', dp:'update state', hit:'cache hit', copy:'copy', mul:'multiply', hash:'hash'};
-function alFind(id){ return ALGOS.find(a=> a.id===id); }
-const AL_GAUGE = {depth:1, aux:1};
+export function alFind(id){ return ALGOS.find(a=> a.id===id); }
+export const AL_GAUGE = {depth:1, aux:1};
 
 alDef({ id:'array-max', group:'Arrays and hashing', title:'Find the largest number',
   blurb:'Walk a list once, keeping the best value seen so far.',
@@ -318,7 +320,7 @@ print(insertion_sort([5, 2, 9, 1, 5, 6]))  #@call`,
 });
 
 /* recursion: the call tree of fib(n), laid out by leaf order */
-function fibTree(n){
+export function fibTree(n){
   const nodes = [], edges = []; let leaf = 0;
   (function b(k, d, p){
     const id = nodes.length; nodes.push({id, n:k, d, kids:[]});
@@ -459,7 +461,7 @@ print(out)`,
 });
 
 /* tree: a binary search tree from inserts, positioned by in-order rank */
-function bstBuild(vals){
+export function bstBuild(vals){
   const nodes = []; let root = null;
   vals.forEach(x=>{
     const id = nodes.length; nodes.push({id, v:x, l:null, r:null, d:0});
@@ -542,7 +544,7 @@ print(out)`,
 });
 
 /* graph: breadth-first search, laid out in columns by distance from the start */
-function alGraph(edges){
+export function alGraph(edges){
   const adj = new Map(), add = (a, b)=>{ if(!adj.has(a)) adj.set(a, []); adj.get(a).push(b); };
   edges.forEach(([a, b])=>{ add(a, b); add(b, a); });
   return adj;
@@ -716,7 +718,7 @@ print(balanced("{[()()]}"))  #@call`,
 });
 
 /* ---------- input parsing ---------- */
-function alParse(A, raw){
+export function alParse(A, raw){
   const I = {};
   for(const f of A.inputs){
     const s = String(raw[f.k]!=null ? raw[f.k] : f.def).trim();
@@ -757,7 +759,7 @@ function alParse(A, raw){
   const e = A.check ? A.check(I) : '';
   return e ? {err:e} : {I};
 }
-function alTrace(A, I){
+export function alTrace(A, I){
   /* Runs the JavaScript mirror of the algorithm once and records a step per line run. Each step keeps a copy of the
      counters, and ev lists the operations that happened since the previous step (the execution events). */
   const steps = [], C = {}; let ev = [];
@@ -771,9 +773,9 @@ function alTrace(A, I){
   return {steps, out, ops:C[A.opk] || 0, c:C};
 }
 /* the program the editor runs: the code above the call line, then the call with this input */
-function alProgram(A, I){ return A.lines.slice(0, A.L.call - 1).join('\n') + '\n' + A.call(I) + '\n'; }
+export function alProgram(A, I){ return A.lines.slice(0, A.L.call - 1).join('\n') + '\n' + A.call(I) + '\n'; }
 /* the Java program: the call line is replaced, everything after it (closing braces, a print) stays */
-function alJava(A, I){ const L = A.J.lines, k = A.J.L.call - 1, ind = L[k].match(/^\s*/)[0];
+export function alJava(A, I){ const L = A.J.lines, k = A.J.L.call - 1, ind = L[k].match(/^\s*/)[0];
   return [...L.slice(0, k), ...A.jcall(I).split('\n').map(x=> ind + x), ...L.slice(k + 1)].join('\n') + '\n'; }
 
 window.LR_ALGO = { ALGOS, parse: alParse, trace: alTrace, program: alProgram, java: alJava };

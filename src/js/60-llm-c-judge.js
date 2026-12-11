@@ -27,20 +27,24 @@
    kind = "number"  a number: within `tol` (relative, default 0.02) of LMP_CALC[calc](), computed by the engines. */
 
 /* the numbers the "number" exercises ask for, computed from the same models the lessons use */
-const LMP_CALC = {
+import { LMM, LM_CTX, LM_IX, LM_V, lmBpe, lmBpeDecode, lmBpeEncode, lmFilter, lmNext, lmPrompt } from './60-llm-0-engine.js';
+import { lmGreedy, lmServe } from './60-llm-6-infer.js';
+import { RAG, ragDocs, ragIndex, ragSearch, ragTerms } from './60-llm-8-rag.js';
+import { appCheck, appMcp, appParse, appShop, appTool } from './60-llm-a-app.js';
+export const LMP_CALC = {
   'kv-token-8b': ()=> lmServe('8b').kvTok/1024,                                   /* KB of cache per token */
   'kv-70b-32x4k': ()=> lmServe('70b').kvTok*4096*32/1e9,                          /* GB for 32 chats of 4,096 tokens */
   'tps-8b-32': ()=> 32/lmServe('8b').step(32, 2000),                               /* tokens per second, 32 chats */
   'weights-tiny': ()=> LMM.params,
 };
-const lmpWords = t => String(t).toLowerCase().match(/[a-z]+|\./g) || [];
-const lmpJson = t =>{ const r = appParse(String(t).trim()); return r.ok ? r : {ok:false, err:r.err}; };
-const lmpSame = (a, b)=> JSON.stringify(a)===JSON.stringify(b);
-const lmpShopView = S => ({bookings:S.bookings, booked:S.booked});
-const lmpPct = x => (100*x).toFixed(1) + '%';
+export const lmpWords = t => String(t).toLowerCase().match(/[a-z]+|\./g) || [];
+export const lmpJson = t =>{ const r = appParse(String(t).trim()); return r.ok ? r : {ok:false, err:r.err}; };
+export const lmpSame = (a, b)=> JSON.stringify(a)===JSON.stringify(b);
+export const lmpShopView = S => ({bookings:S.bookings, booked:S.booked});
+export const lmpPct = x => (100*x).toFixed(1) + '%';
 
 /* runs one answer; returns {ok, checks:[{ok, t}], out:[lines of what happened], vis:{what to draw}, err} */
-function lmpJudge(P, input){
+export function lmpJudge(P, input){
   const checks = [], out = [], vis = {}, chk = (ok, t)=> checks.push({ok:!!ok, t}), done = err => ({ok:!err && checks.length > 0 && checks.every(c=> c.ok), checks, out, vis, err:err || null});
   const text = String(input == null ? '' : input);
   if(!text.trim()) return done('Write an answer first.');
@@ -155,4 +159,4 @@ function lmpJudge(P, input){
     return done('Unknown exercise kind ' + P.kind);
   } catch(e){ return done(String(e.message || e)); }
 }
-const lmpAnswer = P => P.kind==='number' ? LMP_CALC[P.calc]() : null;
+export const lmpAnswer = P => P.kind==='number' ? LMP_CALC[P.calc]() : null;

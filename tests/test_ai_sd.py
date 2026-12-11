@@ -98,9 +98,15 @@ CASES = [{}, {"batching": False}, {"paged": False}, {"model": "70b"}, {"model": 
          {"model": "1b", "prompt": 1500, "output": 40, "batch": 16}, {"model": "1b", "gpu": "l4"}]
 
 
+def classic(text: str) -> str:
+    """A pure-function part of an ES module as a plain script for node -e: no import lines, no export keywords
+    (the parts these tests cut out use nothing they import)."""
+    return re.sub(r"^export ", "", re.sub(r"^import [^\n]*\n", "", text, flags=re.M), flags=re.M)
+
+
 def js_serve(cases):
     src = (ROOT / "src" / "js" / "70-aisd-0-model.js").read_text()
-    head = src[: src.index("/* ---------- the lessons")]
+    head = classic(src[: src.index("/* ---------- the lessons")])
     prog = head + f"\nconsole.log(JSON.stringify({json.dumps(cases)}.map(o=>{{ const S = aiServe(o); return {{batch:S.batch, rps:S.rps, step:S.step, ttft:S.ttft, usd:S.usdHour}}; }})));"
     return json.loads(subprocess.run(["node", "-e", prog], capture_output=True, text=True, check=True).stdout)
 
@@ -146,7 +152,7 @@ ECASES = [{}, {"model": "small"}, {"model": "large", "chunk": 800}, {"gpu": "h10
 def test_js_and_python_retrieval_agree():
     a = (ROOT / "src" / "js" / "70-aisd-0-model.js").read_text()
     b = (ROOT / "src" / "js" / "70-aisd-1-retrieval.js").read_text()
-    prog = (a[: a.index("/* ---------- the lessons")] + b[: b.index("/* ---------- the retrieval parts")]
+    prog = (classic(a[: a.index("/* ---------- the lessons")] + b[: b.index("/* ---------- the retrieval parts")])
             + f"\nconsole.log(JSON.stringify([{json.dumps(VCASES)}.map(o=>{{ const V = aiVector(o); return [V.shards, V.comps, V.qps, V.ms, V.usdMonth]; }}),"
             + f" {json.dumps(ECASES)}.map(o=>{{ const E = aiEmbed(o); return [E.tokS, E.chunkS, E.queryS, E.queryMs]; }})]));")
     jv, je = json.loads(subprocess.run(["node", "-e", prog], capture_output=True, text=True, check=True).stdout)
@@ -181,7 +187,7 @@ def test_js_and_python_traffic_agree():
     a = (ROOT / "src" / "js" / "70-aisd-0-model.js").read_text()
     b = (ROOT / "src" / "js" / "70-aisd-1-retrieval.js").read_text()
     c = (ROOT / "src" / "js" / "70-aisd-2-traffic.js").read_text()
-    prog = (a[: a.index("/* ---------- the lessons")] + b[: b.index("/* ---------- the retrieval parts")] + c[: c.index("/* ---------- the parts")]
+    prog = (classic(a[: a.index("/* ---------- the lessons")] + b[: b.index("/* ---------- the retrieval parts")] + c[: c.index("/* ---------- the parts")])
             + f"\nconsole.log(JSON.stringify([{json.dumps(GCASES)}.map(o=>{{ const G = aiGuard(o); return [G.qps, G.ms]; }}),"
             + f" {json.dumps(LCASES)}.map(o=>{{ const L = aiLora(o); return [L.params, L.bytes, L.total, L.share]; }})]));")
     jg, jl = json.loads(subprocess.run(["node", "-e", prog], capture_output=True, text=True, check=True).stdout)

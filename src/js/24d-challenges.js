@@ -6,20 +6,36 @@
    The learner builds with the same editor as the free playground. "Run the tests" sends their design through the
    challenge's scenarios with the engine in 24c-challenge-engine.js; nothing here looks for particular parts.
    Storage (synced, in the progress file): lr.build.ch.<id>.d = the learner's design, lr.build.ch.<id>.p = progress. */
+import { $, RM, esc, store } from './00-core.js';
+import { lrSteps } from './00a-steps.js';
+import { lrHas, lrWith } from './00c-loader.js';
+import { mode, setMode } from './00d-modes.js';
+import { pd, toast } from './00e-ui.js';
+import { tnAskAbout } from './00f-late.js';
+import { CH_LEVELS, chJSON, chKey, chLevelName, chP } from './07d-meta.js';
+import { sdOpen } from './12-design.js';
+import { routeSync } from './16-router.js';
+import { RIG_KINDS, Rig, RigModel, rigFmt } from './17-rig.js';
+import { bd, bdChart, bdClean, bdControls, bdLoad, bdNodeBars, bdNums, bdPreset, bdStop, renderBuild } from './24-build.js';
+import { CH_SCEN, CH_UNSUPPORTED, chBlame, chChecks, chClone, chDeadEnds, chEvaluate, chFlows, chFmt, chFmtTarget, chMarkLost, chRun, chScens, chSpec } from './24c-challenge-engine.js';
+import { CH_IV_RUNS, chDailyBanner, chDailyCard, chDailyOpen, chDailyRecord, chGuideBind, chIvKeep, chIvReport, chLoadB, chModeBar, chModeBind, chPath } from './24e-challenge-modes.js';
+import { SD_PROBLEMS } from './gen/design.SD_PROBLEMS.js';
+import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
+import { CH_DATA } from './gen/challenges.CH_DATA.js';
 
-const CH_BY = {}; CH_DATA.forEach(C=> CH_BY[C.id] = C);
+export const CH_BY = {}; CH_DATA.forEach(C=> CH_BY[C.id] = C);
 /* library filters (CH_DATA is already in difficulty order). view: 'all' (grouped by difficulty) or 'co' (grouped by the company candidates reported it at).
    co: company name or 'general' (no report); time: 'short' <= 35 min, 'mid' 40-45, 'long' >= 50; exp: experience level;
    cc: concepts, a challenge matches if it uses any of them; more: the extra filters are shown. */
-const chf = { lvl:'all', st:'all', src:'all', q:'', view:'all', co:'all', time:'all', exp:'all', cc:[], more:false };
-const CH_TIMES = [['short', 'Up to 35 min', m=> m <= 35], ['mid', '40 to 45 min', m=> m > 35 && m < 50], ['long', '50 min or more', m=> m >= 50]];
-const CH_EXP = [['entry', 'Entry'], ['mid', 'Mid'], ['senior', 'Senior'], ['staff', 'Staff']];
-function chSetP(id, f){ const p = chP(id); f(p); p.last = Date.now(); store.set(chKey(id, 'p'), JSON.stringify(p)); }
-function chStatus(id){ const p = chP(id); return p.solved ? 'done' : (p.runs || p.hints || store.get(chKey(id, 'd'))) ? 'started' : 'new'; }
-function chCompanies(C){ return [...new Set((C.reported || []).map(r=> r.company))]; }
-function chListWords(a){ return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+export const chf = { lvl:'all', st:'all', src:'all', q:'', view:'all', co:'all', time:'all', exp:'all', cc:[], more:false };
+export const CH_TIMES = [['short', 'Up to 35 min', m=> m <= 35], ['mid', '40 to 45 min', m=> m > 35 && m < 50], ['long', '50 min or more', m=> m >= 50]];
+export const CH_EXP = [['entry', 'Entry'], ['mid', 'Mid'], ['senior', 'Senior'], ['staff', 'Staff']];
+export function chSetP(id, f){ const p = chP(id); f(p); p.last = Date.now(); store.set(chKey(id, 'p'), JSON.stringify(p)); }
+export function chStatus(id){ const p = chP(id); return p.solved ? 'done' : (p.runs || p.hints || store.get(chKey(id, 'd'))) ? 'started' : 'new'; }
+export function chCompanies(C){ return [...new Set((C.reported || []).map(r=> r.company))]; }
+export function chListWords(a){ return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
 /* where a challenge comes from: candidate reports with their source, or general practice */
-function chOrigin(C){
+export function chOrigin(C){
   const R = C.reported || [];
   if(!R.length) return `<p class="ch-orig"><b>General interview practice.</b> Written for Learners Room and not linked to any company.</p>`;
   const conf = {high:'High confidence', medium:'Medium confidence', low:'Low confidence: a related question, not this exact one'};
@@ -27,30 +43,32 @@ function chOrigin(C){
     <p>These are candidates' own accounts, collected by the source named and checked by us on ${esc(R[0].verified || '')}. They are not questions confirmed or published by the company, and the company did not write, review or endorse this challenge. The brief, numbers, tests and reference here are written independently for Learners Room.</p>
     <p class="ch-tm">${CH_TM}</p></div>`;
 }
-function chLessons(C){ return (C.lessons || []).map(s=>{ const [k, id] = s.split(':'); const L = k==='problem' ? SD_PROBLEMS[id] : SD_CONCEPTS[id]; return L ? {id, kind:k, title:L.title} : null; }).filter(Boolean); }
-const CH_TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const CH_CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
-function chDot(id){ const s = chStatus(id); return s==='done' ? `<span class="ds-st done" aria-label="Passed">${CH_TICK}</span>` : s==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>'; }
+export function chLessons(C){ return (C.lessons || []).map(s=>{ const [k, id] = s.split(':'); const L = k==='problem' ? SD_PROBLEMS[id] : SD_CONCEPTS[id]; return L ? {id, kind:k, title:L.title} : null; }).filter(Boolean); }
+export const CH_TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+export const CH_CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+export function chDot(id){ const s = chStatus(id); return s==='done' ? `<span class="ds-st done" aria-label="Passed">${CH_TICK}</span>` : s==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>'; }
 
 /* ---------- from a lesson: "Now build it yourself" ----------
    A problem lesson offers the challenge whose first lesson it is; a concept lesson offers a challenge that lists it.
    The challenge opens on an empty canvas: the lesson's architecture is not copied in. */
-function chForLesson(kind, id){
+export function chForLesson(kind, id){
   const key = kind + ':' + id, all = CH_DATA.filter(C=> (C.lessons || []).includes(key));
   const pick = L=> L.find(C=> C.source==='lesson') || L[0];
   return pick(all.filter(C=> C.lessons[0]===key)) || (kind==='concept' ? pick(all) : null);
 }
 
 /* ---------- switching between the free playground, the library and a challenge ---------- */
-function chTabs(active){
+export function chTabs(active){
   const done = CH_DATA.filter(C=> chP(C.id).solved).length;
   return `<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active==='free'}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active==='lib'}">Interview challenges <span class="tnum">${done ? done + '/' : ''}${CH_DATA.length}</span></button></div>`;
 }
-function chTabsBind(){ document.querySelectorAll('#build [data-chv]').forEach(b=> b.onclick = ()=>{ if(b.getAttribute('aria-selected')==='true' && !bd.ch) return; chLeave(b.dataset.chv); }); }
-function chReset(){ bd.undo = []; bd.redo = []; bd.sel = null; bd.esel = null; bd.multi = []; bd.link = null; bd.scen = null; bd.hist = []; bd.t = 0; bd.M = null; bd.chRes = null; bd.chRef = false; bd.chRefE = null; bd.chStep = 0; bd.chBusy = null; clearInterval(bd.chIvT); bd.chIvT = 0; }
-function chStart(C){ return {nodes:[{id:'users', kind:'client', x:90, y:280, label:'Users'}], edges:[], rps:C.traffic.rps, reads:C.traffic.reads}; }
-function chOpen(id){
+export function chTabsBind(){ document.querySelectorAll('#build [data-chv]').forEach(b=> b.onclick = ()=>{ if(b.getAttribute('aria-selected')==='true' && !bd.ch) return; chLeave(b.dataset.chv); }); }
+export function chReset(){ bd.undo = []; bd.redo = []; bd.sel = null; bd.esel = null; bd.multi = []; bd.link = null; bd.scen = null; bd.hist = []; bd.t = 0; bd.M = null; bd.chRes = null; bd.chRef = false; bd.chRefE = null; bd.chStep = 0; bd.chBusy = null; clearInterval(bd.chIvT); bd.chIvT = 0; }
+export function chStart(C){ return {nodes:[{id:'users', kind:'client', x:90, y:280, label:'Users'}], edges:[], rps:C.traffic.rps, reads:C.traffic.reads}; }
+export function chOpen(id){
   const C = CH_BY[id]; if(!C) return;
+  /* its brief, traffic, tests and reference arrive in its own bundle (build.py heavy_split, ch-<n>): fetched first */
+  if(C._b && !lrHas(C._b)) return lrWith(C._b, ()=> chOpen(id));
   if(bd.ch && bd.ch.id===id && !bd.daily && mode==='build'){ return; }
   bdStop(); chReset(); bd.chIvRep = null; bd.daily = null;
   /* an interview that is still running reopens in interview mode, with its clock */
@@ -58,13 +76,13 @@ function chOpen(id){
   if(mode!=='build') setMode('build'); else { renderBuild(); routeSync(); }
   scrollTo(0, 0);
 }
-function chLeave(view){
+export function chLeave(view){
   bdStop();
   if(bd.ch){ chReset(); bd.ch = null; bd.daily = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; }
   bd.view = view==='lib' ? 'lib' : 'free';
   renderBuild(); routeSync(); scrollTo(0, 0);
 }
-function chRoute(sub){
+export function chRoute(sub){
   const m = /^c\/(.+)$/.exec(sub || '');
   if(m && CH_BY[m[1]]){ chOpen(m[1]); return; }
   if(sub==='daily'){ chDailyOpen(); return; }
@@ -73,7 +91,7 @@ function chRoute(sub){
 }
 
 /* ---------- the library ---------- */
-function chRows(){
+export function chRows(){
   const q = chf.q.trim().toLowerCase(), tm = CH_TIMES.find(t=> t[0]===chf.time);
   return CH_DATA.filter(C=> (chf.lvl==='all' || C.level===chf.lvl) && (chf.src==='all' || (C.source || 'interview')===chf.src) && (chf.st==='all' || chStatus(C.id)===chf.st) &&
     (chf.co==='all' || (chf.co==='general' ? !chCompanies(C).length : chCompanies(C).includes(chf.co))) &&
@@ -82,32 +100,32 @@ function chRows(){
     (!q || [C.title, C.brief, ...(C.topics || []), ...(C.concepts || [])].some(t=> t.toLowerCase().includes(q))));
 }
 /* companies with at least one sourced report, most reported first */
-function chCoList(){
+export function chCoList(){
   const n = {}; CH_DATA.forEach(C=> chCompanies(C).forEach(c=> n[c] = (n[c] || 0) + 1));
   return Object.keys(n).sort((a, b)=> n[b] - n[a] || a.localeCompare(b)).map(c=> [c, n[c]]);
 }
-function chConceptList(){
+export function chConceptList(){
   const n = {}; CH_DATA.forEach(C=> (C.concepts || []).forEach(c=> n[c] = (n[c] || 0) + 1));
   return Object.keys(n).sort((a, b)=> n[b] - n[a] || a.localeCompare(b)).map(c=> [c, n[c]]);
 }
-function chMoreCount(){ return ['co', 'src', 'time', 'exp'].filter(k=> chf[k]!=='all').length + chf.cc.length; }
-function chRow(C, meta){
+export function chMoreCount(){ return ['co', 'src', 'time', 'exp'].filter(k=> chf[k]!=='all').length + chf.cc.length; }
+export function chRow(C, meta){
   const p = chP(C.id), ln = chLevelName(C.level);
   return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc(C.title)}${C.source==='lesson' ? '<span class="ix-tag">after a lesson</span>' : ''}</span><span class="ch-rm">${meta}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ''}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`;
 }
-function chProgLine(ps){
+export function chProgLine(ps){
   const d = ps.filter(C=> chStatus(C.id)==='done').length, st = ps.filter(C=> chStatus(C.id)==='started').length;
   return {d, st, html:`<span class="tnum">${d}/${ps.length} passed${st ? ` · ${st} started` : ''}</span>`};
 }
-const CH_CONF = {high:'high confidence', medium:'medium confidence', low:'a related question'};
+export const CH_CONF = {high:'high confidence', medium:'medium confidence', low:'a related question'};
 /* shown wherever a company name appears next to a challenge */
-const CH_TM = 'Company names and trademarks belong to their respective owners. Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.';
-function chLibByLevel(rows){
+export const CH_TM = 'Company names and trademarks belong to their respective owners. Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.';
+export function chLibByLevel(rows){
   return CH_LEVELS.map(([lv, ln])=>{ const ps = rows.filter(C=> C.level===lv); if(!ps.length) return '';
     return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter(C=> chP(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map(C=>
       chRow(C, `${chCompanies(C).length ? `<span class="ch-rep">Reported: ${esc(chCompanies(C).join(', '))}</span> · ` : ''}${esc((C.topics || []).join(' · '))}`)).join('')}</ol></section>`; }).join('');
 }
-function chLibByCompany(rows){
+export function chLibByCompany(rows){
   const cos = chCoList().filter(([c])=> chf.co==='all' || chf.co===c);
   const part = (key, name, ps, sub, meta)=>{ if(!ps.length) return ''; const P = chProgLine(ps);
     return `<section class="ix-group ch-co-g" data-co="${esc(key)}"><h2>${esc(name)}${P.html}</h2><p class="ch-co-sub">${sub}</p>
@@ -122,7 +140,7 @@ function chLibByCompany(rows){
     'Written for Learners Room. No report links these to a particular company.', C=> esc((C.topics || []).join(' · '))) : '';
   return out + gen;
 }
-function chRenderLib(box){
+export function chRenderLib(box){
   const done = CH_DATA.filter(C=> chP(C.id).solved).length, rows = chRows();
   const seg = (key, opts, label)=> `<div class="seg" role="radiogroup" aria-label="${label}" style="grid-template-columns:repeat(${opts.length},auto)">${opts.map(([v, l])=> `<button type="button" role="radio" data-f="${key}" data-v="${v}" aria-checked="${chf[key]===v}">${l}</button>`).join('')}</div>`;
   const chips = (key, opts, label)=> `<div class="ch-fg" role="group" aria-label="${label}"><span class="ch-fl">${label}</span><span class="ch-fo">${opts.map(([v, l, n])=>
@@ -163,8 +181,8 @@ function chRenderLib(box){
 }
 
 /* ---------- one challenge: the brief ---------- */
-const CH_BTABS = [['problem', 'Problem'], ['req', 'Requirements'], ['nums', 'Numbers'], ['tests', 'How it is tested'], ['hints', 'Hints']];
-function chHead(){
+export const CH_BTABS = [['problem', 'Problem'], ['req', 'Requirements'], ['nums', 'Numbers'], ['tests', 'How it is tested'], ['hints', 'Hints']];
+export function chHead(){
   const C = bd.ch, ls = chLessons(C);
   const iv = bd.chMode==='interview', ivOn = iv && !!chP(C.id).iv, runs = ivOn ? CH_IV_RUNS - (chP(C.id).iv.runs || 0) : 1;
   return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button>${chTabs('lib')}</div>
@@ -176,14 +194,14 @@ function chHead(){
       <div class="ch-bp" id="ch-bp" role="tabpanel">${chBrief(bd.chTab)}</div></section>`;
 }
 /* the traffic shape a hard challenge adds (RigModel.solve: hot, fanout, scatter), in words */
-function chShape(T){
+export function chShape(T){
   const o = [];
   if(T.hot) o.push(`<b>Hottest key.</b> ${Math.round(T.hot*100)}% of the traffic reaching a sharded store or a cache cluster is for one key${T.viral ? `, and ${Math.round(T.viral*100)}% when something goes viral` : ''}. That key lives on one shard or node.`);
   if(T.fanout > 1) o.push(`<b>Fan-out.</b> Each write a server sends to a database or cache becomes ${T.fanout.toLocaleString('en-US')} writes (one per follower or member).`);
   if(T.scatter) o.push('<b>Scatter reads.</b> The data is split by document, so every read asks every shard of the database and waits for the slowest.');
   return o.map(x=> `<p class="ch-store">${x}</p>`).join('');
 }
-function chBrief(tab){
+export function chBrief(tab){
   const C = bd.ch, T = C.traffic;
   if(tab==='req') return `<div class="ch-cols"><div><h3>Functional</h3><ul>${C.functional.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div><div><h3>Non-functional</h3><ul>${C.nonfunctional.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div></div>`;
   if(tab==='nums'){
@@ -207,17 +225,17 @@ function chBrief(tab){
   }
   return `<p class="ch-bt">${esc(C.brief)}</p>${chOrigin(C)}<p class="bd-muted">${bd.daily ? 'The canvas starts with the broken design. Change, resize, add or remove parts and wires, and run the tests as often as you like.' : bd.chMode==='interview' ? `Start from Users: drag parts in from the left, connect them and size them. You can run the tests ${CH_IV_RUNS} times before you finish, so say to yourself what you expect before each run.` : 'Start from Users: drag parts in from the left, connect them, size them, and press Run the tests when you think the design meets the brief. You can run as often as you like.'}</p>`;
 }
-function chBriefBind(){
+export function chBriefBind(){
   const C = bd.ch;
   document.querySelectorAll('#build [data-bt]').forEach(b=> b.onclick = ()=>{ bd.chTab = b.dataset.bt; document.querySelectorAll('#build [data-bt]').forEach(x=> x.setAttribute('aria-selected', x===b)); $('#ch-bp').innerHTML = chBrief(bd.chTab); chBriefBind(); });
   const h = $('#ch-hint'); if(h) h.onclick = ()=>{ chSetP(C.id, p=>{ p.hints = Math.min(C.hints.length, (p.hints || 0) + 1); }); $('#ch-bp').innerHTML = chBrief('hints'); const t = document.querySelector('#build [data-bt="hints"] .tnum'); if(t) t.textContent = `${chP(C.id).hints}/${C.hints.length}`; chBriefBind(); const n = $('#ch-hint') || $('#ch-bp'); n.focus && n.focus(); };
 }
 
 /* ---------- running the tests ---------- */
-function chDesign(){ return {nodes:bd.B.nodes.map(bdClean), edges:bd.B.edges.map(e=> [...e])}; }
+export function chDesign(){ return {nodes:bd.B.nodes.map(bdClean), edges:bd.B.edges.map(e=> [...e])}; }
 /* what the tests depend on: parts, sizes and wires, not where things sit on the canvas */
-function chSig(D){ return JSON.stringify([D.nodes.map(n=> [n.id, n.kind, n.n || 1, n.hit, n.replicas || 0, n.shards || 1, n.cap]).sort(), D.edges.map(e=> e.join('>')).sort()]); }
-async function chRunTests(){
+export function chSig(D){ return JSON.stringify([D.nodes.map(n=> [n.id, n.kind, n.n || 1, n.hit, n.replicas || 0, n.shards || 1, n.cap]).sort(), D.edges.map(e=> e.join('>')).sort()]); }
+export async function chRunTests(){
   const C = bd.ch; if(!C || bd.chBusy) return;
   if(bd.chMode==='interview'){ const iv = chP(C.id).iv; if(!iv || (iv.runs || 0) >= CH_IV_RUNS) return; }
   const D = chDesign(), sig = chSig(D), scens = chScens(C), runs = {};
@@ -235,9 +253,9 @@ async function chRunTests(){
   chPaintRes();
   const tt = $('#ch-tests'); if(tt) tt.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'});
 }
-function chStale(){ const el = $('#ch-stale'); if(el && bd.chRes) el.hidden = chSig(chDesign())===bd.chRes.sig; }
-function chTestsPanel(){ return `<div class="bd-panel ch-tests" id="ch-tests"><div class="bd-rh"><h3>Tests</h3><button type="button" class="btn sm" id="ch-run2">Run the tests</button></div><div id="ch-res" aria-live="polite">${chResHtml()}</div></div><div class="bd-panel ch-refp" id="ch-ref">${chRefHtml()}</div>`; }
-function chResHtml(){
+export function chStale(){ const el = $('#ch-stale'); if(el && bd.chRes) el.hidden = chSig(chDesign())===bd.chRes.sig; }
+export function chTestsPanel(){ return `<div class="bd-panel ch-tests" id="ch-tests"><div class="bd-rh"><h3>Tests</h3><button type="button" class="btn sm" id="ch-run2">Run the tests</button></div><div id="ch-res" aria-live="polite">${chResHtml()}</div></div><div class="bd-panel ch-refp" id="ch-ref">${chRefHtml()}</div>`; }
+export function chResHtml(){
   const C = bd.ch, p = chP(C.id), R = bd.chRes;
   if(bd.chBusy){ const b = bd.chBusy; return `<div class="ch-busy"><b>Running ${esc(b.name)}</b><span class="tnum">scenario ${b.i + 1} of ${b.n}</span><i style="--w:${Math.round(100*b.i/b.n)}%"></i></div>`; }
   const guide = bd.chMode!=='interview' ? chPath(C, R && R.E) : '';
@@ -251,12 +269,12 @@ function chResHtml(){
       <span class="ch-tlb"><button type="button" class="ch-tl-b" data-play="${c.scen}">Watch it on your canvas</button><button type="button" class="ch-tl-b" data-tl="${i}" aria-expanded="false">Show the chart</button></span><span class="ch-tl" id="ch-tl-${i}" hidden></span></span></li>`).join('')}</ul>
     <div class="ch-assess"><h4>Assessment</h4><ul>${chAssess(C, E, R.D).map(t=> `<li>${t}</li>`).join('')}</ul></div>${chHow()}`;
 }
-function chHow(){
+export function chHow(){
   return `<p class="ch-disc">These are educational estimates from a simple, stated model, meant for comparing designs. They are not measurements of real systems.</p>
     <details class="op-model"><summary>How tests are run</summary><p>Time moves in one-second steps. Each step sets the traffic and any failure for that second, sends the requests along your wires with the same model as the playground (capacity per instance, waiting time that grows as 1 ÷ (1 − utilisation), latency percentiles from 2,000 sampled requests, a 2-second timeout), and carries queue backlogs into the next second. A request that stops at a part which only passes traffic on (Users, DNS, a load balancer, a gateway, a firewall or a rate limiter with nothing behind it) never gets an answer, so it counts as failed and timed out. Availability is requests answered ÷ requests sent over the whole scenario; latency and failure checks use the worst second. Cost is the monthly list price the model assumes for every instance. The same design always gets the same result.</p><p>Some hard challenges add a traffic shape, listed under Numbers. <b>Hottest key</b>: keys are hashed to shards (or to nodes of a NoSQL or Redis cluster), so the one holding the hot key gets that share plus its even part of the rest, and fills first; usable capacity is total ÷ (units × hot share + 1 − hot share). Read replicas multiply it and a CDN is not affected. <b>Fan-out</b>: every write a server sends to a database or cache becomes that many writes; writes put on a queue are copied by the worker that takes them. <b>Scatter reads</b>: every read asks every shard, so read capacity does not grow with shards and a read waits for the slowest one.</p><p>${esc(CH_UNSUPPORTED.region)}</p></details>`;
 }
 /* the assessment: written from this run's numbers, so it names the parts and figures of this design */
-function chAssess(C, E, D){
+export function chAssess(C, E, D){
   const out = [], T = C.traffic, nm = n=> esc(n.label || RIG_KINDS[n.kind].name) + ((n.n || 1) > 1 ? ` ×${n.n}` : '');
   const failS = [...new Set(E.checks.filter(c=> !c.pass).map(c=> c.scen))];
   failS.forEach(s=>{ const run = E.runs[s], bl = chBlame(run), S = CH_SCEN[s];
@@ -274,7 +292,7 @@ function chAssess(C, E, D){
   return out;
 }
 /* a small chart of one scenario: traffic, failures and p95, second by second */
-function chTimeline(run, c){
+export function chTimeline(run, c){
   const L = run.line, W = 520, H = 120, n = L.length, x = i=> 26 + i*(W - 36)/Math.max(1, n - 1);
   const maxR = Math.max(...L.map(l=> l.rps), 1), maxP = Math.max(300, ...L.map(l=> Math.min(3000, l.p95)));
   const path = (f, max)=> L.map((l, i)=> (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + (H - 16 - Math.min(1, f(l)/max)*(H - 26)).toFixed(1)).join('');
@@ -282,7 +300,7 @@ function chTimeline(run, c){
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(CH_SCEN[run.scen].name)}, second by second"><path class="bd-c-rps" d="${path(l=> l.rps, maxR)}"/><path class="bd-c-p95" d="${path(l=> Math.min(3000, l.p95), maxP)}"/><path class="bd-c-err" d="${path(l=> l.err, 100)}"/>${lim}<line class="bd-c-ax" x1="26" x2="${W - 10}" y1="${H - 16}" y2="${H - 16}"/></svg>
     <span class="bd-leg"><span class="rps"></span>traffic (up to ${rigFmt.rps(maxR)}/s) <span class="p95"></span>p95 (up to ${rigFmt.ms(maxP)}) <span class="err"></span>failed (0–100%) · ${n} s</span>`;
 }
-function chPaintRes(){
+export function chPaintRes(){
   const el = $('#ch-res'); if(!el) return;
   el.innerHTML = chResHtml();
   const iv = bd.chMode==='interview' ? chP(bd.ch.id).iv : null, left = iv ? CH_IV_RUNS - (iv.runs || 0) : 1, ivOff = bd.chMode==='interview' && !iv;
@@ -298,7 +316,7 @@ function chPaintRes(){
 }
 
 /* ---------- the reference design ---------- */
-function chRefHtml(){
+export function chRefHtml(){
   const C = bd.ch;
   if(bd.chMode==='interview' && chP(C.id).iv) return `<div class="bd-rh"><h3>Reference design</h3></div><p class="bd-muted">Closed until the interview ends.</p>`;
   if(!bd.chRef) return `<div class="bd-rh"><h3>Reference design</h3><button type="button" class="btn sm" id="ch-ref-show">Show the reference</button></div>
@@ -312,7 +330,7 @@ function chRefHtml(){
     <div class="ch-cols"><div><h3>Why it is built this way</h3><ul>${R.decisions.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div><div><h3>Trade-offs to discuss</h3><ul>${R.tradeoffs.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div></div>
     <p class="bd-muted">This is one good answer, not the only one. Your design passes on its own numbers, whatever shape it takes.</p>`;
 }
-function chRefBind(){
+export function chRefBind(){
   const s = $('#ch-ref-show');
   if(s) s.onclick = ()=>{
     if(!s.dataset.sure){ s.dataset.sure = '1'; s.textContent = 'Show the full answer?'; s.classList.add('ch-sure'); return; }
@@ -321,8 +339,8 @@ function chRefBind(){
   const h = $('#ch-ref-hide');
   if(h) h.onclick = ()=>{ chStopRef(); bd.chRef = false; $('#ch-ref').innerHTML = chRefHtml(); chRefBind(); };
 }
-function chStopRef(){ chFlowStop(); if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
-function chMountRef(){
+export function chStopRef(){ chFlowStop(); if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
+export function chMountRef(){
   const C = bd.ch, R = C.reference, host = $('#ch-ref-rig'); if(!host) return;
   chStopRef();
   const nodes = R.nodes.map(n=> Object.assign({}, n)), edges = R.edges.map(e=> [...e]);
@@ -334,9 +352,9 @@ function chMountRef(){
   Rig.paint(bd.chR, RigModel.solve(chSpec({nodes, edges, rps:C.traffic.rps, reads:C.traffic.reads}, C.traffic)));
   if(!bd.chRefE) bd.chRefE = chEvaluate(C, {nodes, edges});
 }
-function chPaintRef(){ chPaintFlow(); chPaintCmp(); }
-function chFlowStop(){ if(bd.chPlay){ clearInterval(bd.chPlay); bd.chPlay = 0; } }
-function chPaintFlow(){
+export function chPaintRef(){ chPaintFlow(); chPaintCmp(); }
+export function chFlowStop(){ if(bd.chPlay){ clearInterval(bd.chPlay); bd.chPlay = 0; } }
+export function chPaintFlow(){
   const el = $('#ch-flow'), C = bd.ch; if(!el || !bd.chR){ chFlowStop(); return; }
   const F = C.reference.flow, i = Math.max(0, Math.min(F.length - 1, bd.chStep || 0)), f = F[i], N = C.reference.nodes.find(n=> n.id===f.node);
   bd.chStep = i;
@@ -357,7 +375,7 @@ function chPaintFlow(){
   el.querySelector('p').innerHTML = `<b>${esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)}</b>${esc(f.say)}`;
   bd.chBar.sync({k:i + 1, n:F.length, playing:!!bd.chPlay, title: esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)});
 }
-function chPaintCmp(){
+export function chPaintCmp(){
   const el = $('#ch-cmp'), C = bd.ch, RE = bd.chRefE; if(!el || !RE) return;
   const Y = bd.chRes && bd.chRes.E, cost = E=> (E.runs.normal || E.runs[Object.keys(E.runs)[0]]).cost;
   const cell = c=> c ? `<span class="${c.pass ? 'ok' : 'no'}">${c.pass ? CH_TICK : CH_CROSS}<span class="tnum">${esc(chFmt(c.metric, c.measured))}</span></span>` : '<span class="bd-muted">not run</span>';
@@ -369,7 +387,7 @@ function chPaintCmp(){
 /* ---------- watching a test scenario live on the learner's own canvas ----------
    The same second-by-second run the test used, played on the canvas at four seconds a tick: packets, meters,
    parts going down and queues filling, so the learner sees why a test failed instead of only reading a number. */
-function chPlay(scen){
+export function chPlay(scen){
   const C = bd.ch, S = CH_SCEN[scen]; if(!C || !S || !bd.R) return;
   chPlayStop(true);
   const D = chClone(chDesign()); D.reads = C.traffic.reads; D.nodes.forEach(n=>{ n._cap0 = n.cap; });
@@ -378,7 +396,7 @@ function chPlay(scen){
   bdControls(); chPlayTick();
   const st = $('#bd-rig'); if(st) st.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'center'});
 }
-function chPlayTick(){
+export function chPlayTick(){
   const P = bd.chPlay, C = bd.ch; if(!P || !C) return;
   const D = P.D, T = C.traffic;
   D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; }); D.hot = null;
@@ -396,14 +414,14 @@ function chPlayTick(){
   P.t++;
   if(P.t >= P.S.secs){ chPlayStop(); toast(`${P.S.name} finished: this is the run the test measured.`); }
 }
-function chPlayStop(quiet){
+export function chPlayStop(quiet){
   if(!bd.chPlay) return; bd.chPlay = null;
   if(bd.R){ bd.R.o.nodes = bd.B.nodes; bd.R.o.edges = bd.B.edges; }
   bd.hist = []; if(!quiet){ bdControls(); }
 }
 
 /* ---------- wiring the workspace ---------- */
-function chBind(){
+export function chBind(){
   const C = bd.ch;
   chTabsBind(); chBriefBind(); chRefBind(); chModeBind();
   $('#ch-back').onclick = ()=> chLeave('lib');
@@ -416,7 +434,7 @@ function chBind(){
 /* ---------- the learner's architecture from the playground, for Tony and the mock interview ---------- */
 /* the design on the canvas when that challenge is open (not during a timed interview), else the saved guided design;
    its results are the last run when the design has not changed since, else a fresh run of the same tests */
-function cxDesignEval(id){
+export function cxDesignEval(id){
   const C = CH_BY[id]; if(!C) return {};
   let D, live = false;
   if(bd.ch && bd.ch.id===id && bd.chMode!=='interview'){ D = chDesign(); live = true; }
@@ -427,7 +445,7 @@ function cxDesignEval(id){
   const k = id + '|' + sig; if(cxDesignEval.k===k) return cxDesignEval.v;
   const v = {C, D, E:chEvaluate(C, D), live}; cxDesignEval.k = k; cxDesignEval.v = v; return v;
 }
-function cxDesignText(id){
+export function cxDesignText(id){
   const {C, D, E, live} = cxDesignEval(id); if(!C) return '';
   const T = C.traffic, p = chP(id);
   const part = n=>{ const a = [];
@@ -452,4 +470,5 @@ The site's hint ladder: ${C.hints.join(' / ')}
 How to help with a design: talk about the learner's own parts by name and the measured numbers above; explain why a number comes out as it does (capacity, utilisation, waiting time, failures); suggest one change at a time and say which test it should move; tell them they can check it with Run the tests and watch the failing scenario on the canvas. Never claim a design passes unless the results above say so.
 Reference design (for you, the coach; reveal it only if the learner asks for the answer): ${C.reference.summary} Why: ${C.reference.decisions.join(' ')} Trade-offs: ${C.reference.tradeoffs.join(' ')}`;
 }
-window.LR_CH = { forLesson:chForLesson, play:chPlay, playStop:chPlayStop, data:CH_DATA, by:CH_BY, open:chOpen, leave:chLeave, run:chRunTests, progress:chP, status:chStatus, state:bd, filters:chf, sig:chSig, design:chDesign };
+window.LR_CH = Object.assign(window.LR_CH || {}, { forLesson:chForLesson, play:chPlay, playStop:chPlayStop, data:CH_DATA, by:CH_BY, open:chOpen, leave:chLeave, run:chRunTests, progress:chP, status:chStatus, filters:chf, sig:chSig, design:chDesign });
+Object.defineProperty(window.LR_CH, 'state', {get: ()=> bd, configurable: true});   /* read when asked: 24-build.js may run after this file */

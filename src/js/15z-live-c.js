@@ -1,0 +1,170 @@
+/* 15z-live-c.js: Operate it scenarios for the concepts whose Run it yourself is live traffic (13-play.js): CDN,
+   scaling, microservices, the anatomy of a model call and model parallelism. Same picture and live model as Run it
+   yourself (15y-oplab.js opFromLive). `via`: ['rps', n], ['servers', part, n], ['cache', on], ['kill']. */
+import { OPLAB, opAt, opLiveMs as ms, opN0 as n0 } from './15y-oplab.js';
+
+OPLAB['cdn'] = {
+  live: true, scene: 'Photo site in Virginia, viewers in Tokyo',
+  start(S){ S.rps = 5000; },
+  beats: {
+    problem: {h: 'A TV show in Tokyo mentions you', body: [
+      'Your photo site runs one origin server in Virginia, 150 ms away from Tokyo. Nine requests in ten are images; the CDN edge in Tokyo keeps copies and answers about **95%** of image requests itself. Pages and API calls always go to the origin.',
+      'A morning show in Japan just mentioned the site. Traffic is about to go from **5,000** to **60,000** a second.']},
+    observe: {h: 'What the edge is doing for you', body: ['Before the rush, switch the **CDN off** for a moment and watch the origin.'],
+      goalText: 'CDN off and the origin past 100%.',
+      goal: (S, M)=> !S.cache && M.util.origin > 1, won: 'At only 5,000 a second the origin is already at about 170%: the edge was absorbing nearly all the image traffic.'},
+    experiment: {h: 'Ride the rush', body: ['Turn the **CDN back on**, drag the traffic to **60,000** a second, and give the origin enough servers for under **1%** errors and a p95 under **150 ms**.'],
+      goalText: 'CDN on, 60,000 a second, under 1% errors, p95 under 150 ms.',
+      goal: (S, M)=> S.cache && opAt(S, 60000) && M.err < .01 && M.p95 < 150, won: 'Twelve times the traffic needed only a few origin servers: the origin sees the misses and the API calls, not the hits.'},
+    concept: {h: 'What a CDN changes', body: ['A CDN is a cache spread across many cities. It changes two numbers at once.'],
+      list: ['**Distance:** a hit is answered from Tokyo in a few milliseconds instead of a 150 ms round trip to Virginia.',
+        '**Load:** the origin only sees misses. At a 95% hit rate, 20 image requests become 1.',
+        '**What it cannot cache:** personal pages and API calls still go to the origin, and soon they are most of its work.'] },
+    why: {h: 'Why the origin stays small', body: ['Origin load = images × miss rate + everything uncacheable. The hit rate is the lever: going from 95% to 99% cuts image misses five times.'],
+      live: (S, M)=> `<p>Now: ${n0(S.rps)} requests a second, CDN <b>${S.cache ? 'on' : 'off'}</b>. The origin gets <b>${n0(M.load.origin || 0)}</b> a second on ${S.n.origin} server${S.n.origin===1 ? '' : 's'}; object storage gets <b>${n0(M.load.store || 0)}</b>. p95 ${ms(M.p95)}.</p>`},
+    challenge: {h: 'The CDN provider has an outage', body: ['Your CDN provider goes down for an hour in the evening, when traffic is about **20,000** a second. Plan the fallback: with the **CDN off**, keep errors under **1%** at 20,000 a second. Watch object storage as well as the origin.'],
+      goalText: 'CDN off, 20,000 a second, under 1% errors.',
+      goal: (S, M)=> !S.cache && opAt(S, 20000) && M.err < .01, won: 'Several times the origin servers, and storage close to its limit, for a third of the traffic: that is why big sites use two CDN providers or a shield cache.'},
+    test: {h: 'Test yourself', quiz: [
+      {q: 'The image hit rate drops from 95% to 90%. What happens to image traffic at the origin?', o: ['It rises by about 5%', 'It doubles', 'It stays the same'], a: 1, why: 'Misses go from 5% to 10% of image requests: twice as many reach the origin.'},
+      {q: 'Which requests does a CDN usually not help with?', o: ['Product photos', 'A logged-in user\'s account page', 'The site\'s CSS file'], a: 1, why: 'Personal, per-user responses cannot be shared from an edge cache, so they still travel to the origin.'},
+      {q: 'Why does a viewer in Tokyo see faster images with the CDN on?', o: ['The images are compressed more', 'Hits are answered from a nearby edge instead of a 150 ms round trip', 'The origin gets faster disks'], a: 1, why: 'The edge is close to the viewer, so a hit skips the long trip to Virginia.'},
+    ]},
+    takeaway: {h: 'Takeaway', body: ['A CDN moves cacheable content close to viewers and shrinks the origin to the misses and the uncacheable calls. Size the origin for the day the CDN is not there.'],
+      say: 'I put static and image content behind a CDN: hits are served from an edge near the user, so latency drops, and the origin only sees misses plus dynamic calls. At a 95% hit rate that is a twentieth of the image traffic. I still size the origin and object storage for a CDN failure, or use a second provider or an origin shield.'},
+  },
+  via: {observe: [['cache', false]], experiment: [['cache', true], ['rps', 60000], ['servers', 'origin', 4]], challenge: [['rps', 20000], ['cache', false], ['servers', 'origin', 8]]},
+};
+
+OPLAB['scaling'] = {
+  live: true, scene: 'A small shop the day it goes on breakfast TV',
+  start(S){ S.rps = 1500; },
+  beats: {
+    problem: {h: 'One server and a TV segment', body: [
+      'The shop runs on **one app server** behind a load balancer, with one database. It handles about 2,000 requests a second.',
+      'At 8:15 a breakfast show features the shop. Traffic will jump from **1,500** to about **4,000** a second, and the owner wants to know what next season\'s **15,000** a second needs.']},
+    observe: {h: 'Find the ceiling', body: ['Drag the traffic to **4,000** a second and watch the single app server.'],
+      goalText: '4,000 a second and the app server past 100%.',
+      goal: (S, M)=> opAt(S, 4000) && M.util.app > 1, won: 'One server tops out at about 2,000 a second. A bigger machine would only move that ceiling.'},
+    experiment: {h: 'Scale out', body: ['Click the **App servers** and add identical copies until 4,000 a second has under **1%** errors and a p95 under **100 ms**.'],
+      goalText: '4,000 a second, under 1% errors, p95 under 100 ms.',
+      goal: (S, M)=> opAt(S, 4000) && M.err < .01 && M.p95 < 100, won: 'Identical, stateless copies behind the load balancer add capacity in steps of 2,000 a second.'},
+    concept: {h: 'Vertical and horizontal', body: ['There are two ways to get more capacity.'],
+      table: [['Vertical (scale up)', 'A bigger machine. Simple, no code change, but it has a top size and is still one point of failure.'],
+        ['Horizontal (scale out)', 'More identical machines behind a load balancer. Needs stateless servers, but grows almost without limit and survives a loss.'],
+        ['Shared state', 'Every app copy talks to the same database, so it becomes the next limit.']]},
+    why: {h: 'Why adding copies works', body: ['A stateless server keeps nothing between requests, so the load balancer can send any request to any copy. Capacity is copies × what one copy handles.'],
+      live: (S, M)=> `<p>Now: ${n0(S.rps)} a second over <b>${S.n.app}</b> app server${S.n.app===1 ? '' : 's'} (${Math.round((M.util.app || 0)*100)}% busy each). The database is <b>${Math.round((M.util.db || 0)*100)}%</b> busy on ${S.n.db} server${S.n.db===1 ? '' : 's'}.</p>`},
+    challenge: {h: 'Next season: 15,000 a second', body: ['Plan for **15,000** a second that also survives a crash: set the traffic, give it enough servers, then **kill a server** and keep errors under **1%**. One part other than the app servers will need help.'],
+      goalText: '15,000 a second, one server killed, under 1% errors.',
+      goal: (S, M)=> opAt(S, 15000) && S.killed && M.err < .01, won: 'Ten app servers (one spare) and a second database server: the shared database was the next ceiling.'},
+    test: {h: 'Test yourself', quiz: [
+      {q: 'What must be true of app servers before you can simply add more copies?', o: ['They must be bigger', 'They must keep no user state between requests', 'They must each have their own database'], a: 1, why: 'Stateless servers let the load balancer send any request to any copy.'},
+      {q: 'You keep adding app servers but errors stay high. What is the likely reason?', o: ['The load balancer is too slow', 'A shared part behind them, like the database, is now the limit', 'Too many servers confuse each other'], a: 1, why: 'Every copy uses the same database, so it saturates once the app tier is no longer the bottleneck.'},
+      {q: 'Why run one more server than the traffic needs?', o: ['To make the p95 exactly zero', 'So losing one server does not push the others past 100%', 'Load balancers need an even number'], a: 1, why: 'N + 1 spare capacity absorbs a crash without users seeing errors.'},
+    ]},
+    takeaway: {h: 'Takeaway', body: ['Scale up for quick wins, scale out stateless servers for growth and failure tolerance, keep one spare, and watch the shared database: it is the next limit.'],
+      say: 'I keep the app tier stateless so I can scale it horizontally behind a load balancer, with N + 1 servers so a crash is invisible. Vertical scaling is a quick fix but has a ceiling and a single point of failure. Once the app tier scales, the shared database becomes the bottleneck, which is where caching, replicas and sharding come in.'},
+  },
+  via: {observe: [['rps', 4000]], experiment: [['servers', 'app', 3]], challenge: [['rps', 15000], ['servers', 'app', 10], ['servers', 'db', 2], ['kill']]},
+};
+
+OPLAB['microservices'] = {
+  live: true, scene: 'A shop split into services, Black Friday morning',
+  start(S){ S.rps = 3000; },
+  beats: {
+    problem: {h: 'Three services, one gateway, one big day', body: [
+      'The shop is split into a **catalog** service (70% of traffic is browsing), an **orders** service (20%) and a **payments** service (10%) that calls the card provider. Each has its own database and scales on its own.',
+      'Black Friday opens at 10:00 and traffic will go from **3,000** to **12,000** a second.']},
+    observe: {h: 'Who breaks first', body: ['Drag the traffic to **12,000** a second. Watch all three services.'],
+      goalText: '12,000 a second and the catalog service past 100%.',
+      goal: (S, M)=> opAt(S, 12000) && M.util.catalog > 1, won: 'Catalog is at nearly 300% while payments is still fine: the services feel very different loads.'},
+    experiment: {h: 'Scale each service to its own load', body: ['Add servers only where they are needed until 12,000 a second has under **1%** errors and a p95 under **150 ms**. Check the databases too.'],
+      goalText: '12,000 a second, under 1% errors, p95 under 150 ms.',
+      goal: (S, M)=> opAt(S, 12000) && M.err < .01 && M.p95 < 150, won: 'Catalog got the most servers, orders a couple, payments none, and the catalog database a second node.'},
+    concept: {h: 'What splitting buys and costs', body: ['Microservices split one app by business capability. Each service owns its data and is deployed and scaled on its own.'],
+      list: ['**Independent scaling:** browse-heavy traffic grows the catalog, not payments.',
+        '**Independent failure:** a payments problem need not take browsing down.',
+        '**The cost:** more network hops, more things to run and watch, and data that is no longer in one database.'] },
+    why: {h: 'Why per-service scaling saves money', body: ['In one big app, every copy carries every feature, so you scale everything for the busiest feature. Split, each service grows to its own share of the traffic.'],
+      live: (S, M)=> `<p>Now: catalog <b>${S.n.catalog}</b> servers (${Math.round((M.util.catalog || 0)*100)}%), orders <b>${S.n.orders}</b> (${Math.round((M.util.orders || 0)*100)}%), payments <b>${S.n.pay}</b> (${Math.round((M.util.pay || 0)*100)}%). Catalog database ${Math.round((M.util.catdb || 0)*100)}%, orders database ${Math.round((M.util.odb || 0)*100)}%.</p>`},
+    challenge: {h: 'The flash sale at noon', body: ['At noon a flash sale brings **30,000** a second. Keep errors under **1%** and the p95 under **150 ms**. This time every service and both databases need attention.'],
+      goalText: '30,000 a second, under 1% errors, p95 under 150 ms.',
+      goal: (S, M)=> opAt(S, 30000) && M.err < .01 && M.p95 < 150, won: 'Each service and database sized to its own share: the gateway, shared by all, still has room.'},
+    test: {h: 'Test yourself', quiz: [
+      {q: 'Browsing doubles but orders stay flat. What grows?', o: ['Every service equally', 'Mostly the catalog service and its database', 'Only the gateway'], a: 1, why: 'Each service scales with its own traffic.'},
+      {q: 'What is a real cost of splitting into services?', o: ['You cannot scale anything', 'More network calls and more moving parts to operate', 'Every service must use the same database'], a: 1, why: 'Calls that were in-process now cross the network, and there are more deployments and dashboards.'},
+      {q: 'Why does each service own its own database?', o: ['So one service\'s load or schema change does not break another', 'Databases are cheaper in small sizes', 'Gateways require it'], a: 0, why: 'Owning data keeps services independent: they change and scale without coordinating.'},
+    ]},
+    takeaway: {h: 'Takeaway', body: ['Split by business capability when parts of the system have different loads, teams or release speeds; scale each part to its own traffic; and accept the extra network and operations cost.'],
+      say: 'I would split by business capability, catalog, orders and payments, each owning its data, behind an API gateway. That lets me scale the browse-heavy catalog without copying payments, and isolate failures. The trade-off is network hops, distributed data and more to operate, so I only split where loads or teams really differ.'},
+  },
+  via: {observe: [['rps', 12000]], experiment: [['servers', 'catalog', 4], ['servers', 'orders', 2], ['servers', 'catdb', 2]], challenge: [['rps', 30000], ['servers', 'catalog', 9], ['servers', 'orders', 4], ['servers', 'pay', 3], ['servers', 'catdb', 3], ['servers', 'odb', 2]]},
+};
+
+OPLAB['ai-request-path'] = {
+  live: true, scene: 'A chat API on H100s, the week a partner launches',
+  start(S){ S.rps = 100; },
+  beats: {
+    problem: {h: 'A partner app goes live', body: [
+      'Your chat API runs an 8-billion-parameter model, one copy per H100 server, behind a gateway and a model router. Each request reads about 1,000 tokens and writes about 250. Six GPU servers handle today\'s **100** requests a second.',
+      'A partner launches their app on Monday and expects to send **200** a second. A GPU server costs about **$5,000 a month**.']},
+    observe: {h: 'See where the time and money go', body: ['Drag the traffic to **200** a second. Compare the gateway and router with the GPU servers.'],
+      goalText: '200 a second and the GPU servers past 100%.',
+      goal: (S, M)=> opAt(S, 200) && M.util.gpu > 1, won: 'The GPU servers are at about 135% while the gateway and router are near idle: in an AI system the model servers are the system.'},
+    experiment: {h: 'Size the GPU fleet', body: ['Add GPU servers until 200 a second has under **1%** errors and the first token arrives within **600 ms** for 95% of requests.'],
+      goalText: '200 a second, under 1% errors, p95 first token under 600 ms.',
+      goal: (S, M)=> opAt(S, 200) && M.err < .01 && M.p95 < 600, won: 'About ten GPU servers: each one about $5,000 a month, so the GPUs are almost the whole bill.'},
+    concept: {h: 'The anatomy of one call', body: ['A model call passes cheap parts and one expensive one.'],
+      list: ['**Gateway:** authentication, rate limits, usage metering. Microseconds of CPU.',
+        '**Router:** picks a model and a server with room. Also cheap.',
+        '**GPU server:** reads the prompt (prefill), then writes tokens one by one (decode). Its capacity in answers a second comes from memory and bandwidth, not from CPU.'] },
+    why: {h: 'Why queueing hurts the first token', body: ['A GPU server near 100% busy makes new requests wait for a batch slot, so the first token is delayed long before errors appear. Keeping utilisation around 70 to 80% keeps the first token fast.'],
+      live: (S, M)=> `<p>Now: ${n0(S.rps)} requests a second on <b>${S.n.gpu}</b> GPU servers, each <b>${Math.round((M.util.gpu || 0)*100)}%</b> busy. p95 first token ${ms(M.p95)}; the fleet costs <b>$${n0(M.cost)}</b> a month, about $${(M.cost/Math.max(1, S.rps*2.6e6)*1000).toFixed(3)} per 1,000 requests.</p>`},
+    challenge: {h: 'Monday morning chaos test', body: ['Before the partner goes live, run a chaos test at 200 a second: **kill a server** and keep errors under **1%** with the first-token p95 under **600 ms**. Watch which server the test kills: plan spares for every part, not only the expensive one.'],
+      goalText: '200 a second, a server killed, under 1% errors, p95 under 600 ms.',
+      goal: (S, M)=> opAt(S, 200) && S.killed && M.err < .01 && M.p95 < 600, won: 'The test took out the model router: a part that costs $120 a month was the single point of failure in front of $50,000 of GPUs.'},
+    test: {h: 'Test yourself', quiz: [
+      {q: 'Traffic doubles. Which part needs about twice as many servers?', o: ['The gateway', 'The model router', 'The GPU model servers'], a: 2, why: 'The gateway and router barely notice; the GPU servers carry the work and the cost.'},
+      {q: 'Why does a $120-a-month router need a spare in front of $50,000 of GPUs?', o: ['It does not, routers never fail', 'If the only router dies, every request fails no matter how many GPUs are up', 'Spares make the GPUs faster'], a: 1, why: 'Any part every request passes through is a single point of failure, whatever it costs.'},
+      {q: 'Why does the first token slow down before errors appear?', o: ['The gateway adds retries', 'New requests wait for a slot in a busy server\'s batch', 'Tokens get longer under load'], a: 1, why: 'Near full utilisation, requests queue for a batch slot, which delays the first token.'},
+      {q: 'What mostly sets one GPU server\'s answers per second?', o: ['Its CPU speed', 'The model\'s size, GPU memory and bandwidth, and the tokens per request', 'The gateway\'s rate limit'], a: 1, why: 'Serving capacity comes from the serving maths: model, GPU, prompt and output lengths, batch size.'},
+    ]},
+    takeaway: {h: 'Takeaway', body: ['In an AI request path, the GPU servers set capacity, latency and almost all of the cost. Size them from the serving maths and keep headroom for the first token, but give every part on the path a spare: the cheap ones fail too.'],
+      say: 'The request goes gateway, router, GPU server. The first two are cheap; the GPU servers dominate capacity and cost. I size the fleet from the per-server answers a second at the token mix we expect, keep utilisation below about 80% so time to first token stays low, and run at least two of every part on the path, router included, plus a spare GPU server for failures at peak.'},
+  },
+  via: {observe: [['rps', 200]], experiment: [['servers', 'gpu', 10]], challenge: [['servers', 'router', 2], ['kill']]},
+};
+
+OPLAB['model-parallelism'] = {
+  live: true, scene: 'The premium 70B tier is drowning',
+  start(S){ S.rps = 100; },
+  beats: {
+    problem: {h: 'A model that does not fit on one GPU', body: [
+      'The premium tier runs a **70-billion-parameter** model. Its weights alone are about 140 GB, more than one 80 GB H100 holds, so each copy is split across **four** H100s with tensor parallelism. One copy answers about **11** requests a second for about **$20,000** a month.',
+      'Premium launched this morning with six copies, and **100** requests a second are arriving. A third of them fail.']},
+    observe: {h: 'Stop the errors', body: ['Click the **70B on 4 GPUs** part and add copies until **100** a second has under **1%** errors. Watch the first-token time as you go.'],
+      goalText: '100 a second with under 1% errors.',
+      goal: (S, M)=> opAt(S, 100) && M.err < .01, won: 'The errors stop at nine or ten copies, but that close to 100% busy the first token takes seconds.'},
+    experiment: {h: 'Make it feel fast', body: ['Premium users expect the first token within a second. Add copies until the first-token p95 is under **1 s**, and watch what it costs.'],
+      goalText: '100 a second, under 1% errors, p95 under 1 s.',
+      goal: (S, M)=> opAt(S, 100) && M.err < .01 && M.p95 < 1000, won: 'About twelve copies: 48 H100s and about $240,000 a month for 100 requests a second.'},
+    concept: {h: 'Splitting one model across GPUs', body: ['When a model does not fit on one GPU, it is split. Each way has its own costs.'],
+      table: [['Tensor parallel', 'Each layer\'s matrices are split across GPUs that work together on every token; needs a fast link (NVLink) between them.'],
+        ['Pipeline parallel', 'Different layers on different GPUs; tokens flow through them like an assembly line.'],
+        ['Copies (data parallel)', 'Whole copies side by side to serve more traffic. A copy here is four GPUs, so you add capacity four GPUs at a time.']]},
+    why: {h: 'Why a 70B copy costs so much', body: ['Every token reads all 140 GB of weights, so a copy needs the memory and bandwidth of four GPUs and still serves fewer answers than one 8B copy on one GPU.'],
+      live: (S, M)=> `<p>Now: ${n0(S.rps)} a second on <b>${S.n.tp4}</b> copies = <b>${S.n.tp4*4}</b> H100s, ${Math.round((M.util.tp4 || 0)*100)}% busy. First token p95 ${ms(M.p95)}. Cost <b>$${n0(M.cost)}</b> a month.</p>`},
+    challenge: {h: 'Premium doubles', body: ['Sign-ups double to **200** a second. Keep errors under **1%** and the first-token p95 under **1.5 s**, for under **$500,000** a month. Remember one failed GPU takes its whole four-GPU copy offline, so leave room.'],
+      goalText: '200 a second, under 1% errors, p95 under 1.5 s, under $500,000 a month.',
+      goal: (S, M)=> opAt(S, 200) && M.err < .01 && M.p95 < 1500 && M.cost < 500000, won: 'Over twenty copies and more than 80 H100s: big models multiply both the GPUs per copy and the copies you need.'},
+    test: {h: 'Test yourself', quiz: [
+      {q: 'Why is the 70B model split across four GPUs?', o: ['Its weights do not fit in one GPU\'s memory', 'Four GPUs are cheaper than one', 'Tensor parallelism makes answers more accurate'], a: 0, why: 'About 140 GB of weights in 16-bit does not fit in an 80 GB GPU.'},
+      {q: 'One GPU in a four-GPU copy fails. What stops serving?', o: ['Only a quarter of that copy', 'The whole copy', 'Nothing, the other three continue'], a: 1, why: 'Every token needs all four shards of the layers, so the copy is down until it is replaced.'},
+      {q: 'Tensor parallelism needs a very fast link between GPUs because…', o: ['Weights are copied at every request', 'The GPUs exchange partial results for every layer of every token', 'The router talks to each GPU separately'], a: 1, why: 'Each layer\'s work is split, so the pieces must be combined many times per token.'},
+    ]},
+    takeaway: {h: 'Takeaway', body: ['A model larger than one GPU is split across several, and that group becomes the unit you scale, fail and pay for. Big models multiply both the GPUs per copy and the copies you need.'],
+      say: 'A 70B model needs about 140 GB for weights, so I shard each copy across four GPUs with tensor parallelism over NVLink. Capacity then comes in four-GPU copies: I size the number of copies from the per-copy throughput, keep a spare copy because one GPU failure takes a whole copy down, and compare the cost with a smaller or quantized model that fits on fewer GPUs.'},
+  },
+  via: {observe: [['servers', 'tp4', 10]], experiment: [['servers', 'tp4', 12]], challenge: [['rps', 200], ['servers', 'tp4', 22]]},
+};

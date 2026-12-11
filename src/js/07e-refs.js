@@ -1,8 +1,18 @@
 /* 07e-refs.js: links to site content in text (Tony's replies, interview questions' "see" lists, the interviewer's
    notes) and the small, safe Markdown they are written in. Titles come from LR_META (07d-meta.js), so a reference
    shows before the track it opens has loaded; following it fetches that track (00f-late.js). */
-const cxJ = (k, d)=>{ try{ const v = JSON.parse(store.get(k) || 'null'); return v==null ? d : v; }catch(e){ return d; } };
-function cxRef(kind, id){
+import { LR_META } from './gen/meta.js';
+import { esc, store } from './00-core.js';
+import { lrMaybe, lrMod, lrWith } from './00c-loader.js';
+import { lang, setMode } from './00d-modes.js';
+import { dsHl } from './00e-ui.js';
+import { chOpen, coOpen, dsOpen, iqOpen, ivOpen, lmOpen, mlChOpen, mlOpen, nqOpen, nqOpenProblem, openProblem, sdOpen, sqGo } from './00f-late.js';
+import { CATALOG, lrOpenTrack } from './07a-catalog.js';
+import { metaLesson, metaSd } from './07d-meta.js';
+import { setLang } from './11-boot.js';
+import { lrGo } from './16-router.js';
+export const cxJ = (k, d)=>{ try{ const v = JSON.parse(store.get(k) || 'null'); return v==null ? d : v; }catch(e){ return d; } };
+export function cxRef(kind, id){
   const M = LR_META, T = M.titles;
   if(kind==='i150' && M.i150[id]) return {t:M.i150[id], go: ()=> ivOpen(id)};
   if(kind==='dsa' && M.dsa[id]) return {t:M.dsa[id], go: ()=> dsOpen(id)};
@@ -12,21 +22,21 @@ function cxRef(kind, id){
   if(kind==='problem'){ const p = M.pyprob.find(x=> x[0]===id); if(p) return {t:p[1], go: ()=> openProblem(id)}; }
   if(kind==='build' && T.build[id]) return {t:T.build[id], go: ()=> chOpen(id)};
   if(kind==='sql' && T.sql[id]) return {t:T.sql[id], go: ()=> sqGo('learn', id)};
-  if(kind==='sqlp' && T.sqlp[id]) return {t:T.sqlp[id], go: ()=> lrWith('sql', ()=>{ sqlPracticeOpen(id); sqGo('practice'); })};
+  if(kind==='sqlp' && T.sqlp[id]) return {t:T.sqlp[id], go: ()=> lrWith('sql', ()=>{ lrMod('sql').sqlPracticeOpen(id); sqGo('practice'); })};
   if(kind==='nosql' && T.nosql[id]) return {t:T.nosql[id], go: ()=> nqOpen(id)};
   if(kind==='nqp' && T.nqp[id]) return {t:T.nqp[id], go: ()=> nqOpenProblem(id)};
   if(kind==='llm' && T.llm[id]) return {t:T.llm[id], go: ()=> lmOpen(id)};
   if(kind==='ml' && T.ml[id]) return {t:T.ml[id], go: ()=> mlOpen(id)};
   if(kind==='mlx' && T.mlx[id]) return {t:T.mlx[id], go: ()=> mlChOpen(id)};
   /* interview questions: shown where the Interview section is loaded (its pages, the mock interview, Tony) */
-  if(kind==='iq' && typeof IQ_BY!=='undefined' && IQ_BY[id]) return {t:IQ_BY[id].q.replace(/`/g, ''), go: ()=> lrWith('interview', ()=>{ iq.topic = IQ_BY[id].topic; setMode('interview'); iqOpen(id); })};
+  if(kind==='iq' && typeof lrMaybe('interview').IQ_BY!=='undefined' && lrMod('interview').IQ_BY[id]) return {t:lrMod('interview').IQ_BY[id].q.replace(/`/g, ''), go: ()=> lrWith('interview', ()=>{ lrMod('interview').iq.topic = lrMod('interview').IQ_BY[id].topic; setMode('interview'); iqOpen(id); })};
   /* catalog modules: Tony's passage title when Tony is loaded (33-tony-kb.js), else the track */
-  if(kind==='track' && typeof tkOpen==='function') return tkOpen(kind + '/' + id);
+  if(kind==='track' && typeof lrMaybe('tony').tkOpen==='function') return lrMod('tony').tkOpen(kind + '/' + id);
   if(kind==='track'){ const t = CATALOG.find(x=> x.id===id.split(':')[0]); if(t) return {t:t.title, go: ()=> lrOpenTrack(t.id)}; }
   return null;
 }
 /* ---------- small, safe Markdown for replies: escape first, then a few constructs ---------- */
-function cxInline(t){
+export function cxInline(t){
   return esc(t)
     .replace(/`([^`\n]+)`/g, (m, c)=> `<code>${c}</code>`)
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
@@ -34,7 +44,7 @@ function cxInline(t){
     .replace(/\[([^\]\n]+)\]\(lr:([a-z0-9]+)\/([^)\s]+)\)/g, (m, label, k, id)=>{ const r = cxRef(k, id); return r ? `<button type="button" class="cx-ref" data-ref="${esc(k)}/${esc(id)}">${label}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : label; })
     .replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s"]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
 }
-function cxMd(src){
+export function cxMd(src){
   const lines = String(src).replace(/\r/g, '').split('\n'), out = [];
   let i = 0;
   while(i < lines.length){
@@ -67,14 +77,14 @@ function cxMd(src){
   }
   return out.join('');
 }
-function cxWireMd(el){
+export function cxWireMd(el){
   el.querySelectorAll('.cx-ref').forEach(b=> b.onclick = ()=>{ const [k, ...rest] = b.dataset.ref.split('/'), r = cxRef(k, rest.join('/')); if(r) r.go(); });
   el.querySelectorAll('.cx-copy').forEach(b=> b.onclick = ()=>{ const t = b.closest('.cx-code').querySelector('pre').textContent;
     const done = ()=>{ b.textContent = 'Copied'; setTimeout(()=>{ b.textContent = 'Copy'; }, 1500); };
     if(navigator.clipboard) navigator.clipboard.writeText(t).then(done, ()=>{ b.textContent = 'Select and copy'; }); });
 }
 
-const CX_ICON = {
+export const CX_ICON = {
   send:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
   stop:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>',
   plus:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',

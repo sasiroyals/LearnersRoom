@@ -3,20 +3,26 @@
    Values carry an identity (data-k), so a value popped from a stack or taken from a queue glides to the output row. */
 
 /* operations typed as tokens: a number adds it, - takes one out, ? looks without taking */
-const SQ_RE = /^\s*(?:(?:\d{1,2}|-|\?)\s+)*(?:\d{1,2}|-|\?)\s*$/;
-const sqOps = (def, what)=> ({k:'ops', label:`Operations (a number adds it, - ${what}, ? looks)`, type:'str', def, max:40, re:SQ_RE, reMsg:'use numbers 0 to 99, - and ?, separated by spaces'});
-function sqCheck(I, cap){
+import { esc } from './00-core.js';
+import { alAdd, alCells, alPtr } from './20k-scenes.js';
+import { alDef, alRint, pyList, pyStrList } from './21-algo.js';
+import { dsRange, jArr } from './26-dsa-code.js';
+import { alBars } from './26a-dsa-sims.js';
+import { lxOut, lxRing, lxTokens, lxTray } from './26c-0-kit.js';
+export const SQ_RE = /^\s*(?:(?:\d{1,2}|-|\?)\s+)*(?:\d{1,2}|-|\?)\s*$/;
+export const sqOps = (def, what)=> ({k:'ops', label:`Operations (a number adds it, - ${what}, ? looks)`, type:'str', def, max:40, re:SQ_RE, reMsg:'use numbers 0 to 99, - and ?, separated by spaces'});
+export function sqCheck(I, cap){
   const t = lxTokens(I.ops); let size = 0;
   if(t.length > 14) return 'Operations: at most 14, so every step stays readable.';
   for(const x of t){ if(x==='-' || x==='?'){ if(!size) return `Operations: "${x}" comes when nothing is stored. Add a value first.`; if(x==='-') size--; } else { if(cap && size===cap) continue; size++; } }
   return '';
 }
-function sqRand(){ const t = []; let size = 0; const n = 7 + Math.floor(Math.random()*5);
+export function sqRand(){ const t = []; let size = 0; const n = 7 + Math.floor(Math.random()*5);
   for(let i = 0; i < n; i++){ const r = Math.random(); if(size && r < .3){ t.push('-'); size--; } else if(size && r < .4) t.push('?'); else { t.push(String(1 + Math.floor(Math.random()*98))); size++; } }
   return t.join(' '); }
-const sqGen = n=>{ const t = []; for(let i = 0; i < n; i++) t.push(i % 3===2 ? '-' : String(i % 90 + 1)); return {ops:t.join(' ')}; };
+export const sqGen = n=>{ const t = []; for(let i = 0; i < n; i++) t.push(i % 3===2 ? '-' : String(i % 90 + 1)); return {ops:t.join(' ')}; };
 /* the operations as a row of cells with the one being run marked */
-const sqTape = (t, i)=> alCells(t, {cls: Object.fromEntries(t.map((_, k)=> [k, k < i ? 'seen' : k===i ? 'cur' : ''])), ptr: i >= 0 && i < t.length ? {[i]:['op']} : {}, label:'Operations', small:1});
+export const sqTape = (t, i)=> alCells(t, {cls: Object.fromEntries(t.map((_, k)=> [k, k < i ? 'seen' : k===i ? 'cur' : ''])), ptr: i >= 0 && i < t.length ? {[i]:['op']} : {}, label:'Operations', small:1});
 
 /* ---------------- Stack operations ---------------- */
 alDef({ id:'stack-ops', group:'Stacks and queues', title:'Stack: push, pop and peek',
@@ -104,7 +110,7 @@ print run(ops)                               #@call`,
 });
 
 /* ---------------- Queue operations: the slow way and the right way ---------------- */
-function sqQueue(shift){ return {
+export function sqQueue(shift){ return {
   group:'Stacks and queues',
   title: shift ? 'Queue that shifts everyone forward' : 'Queue: enqueue and dequeue',
   blurb: shift ? 'Take from the front of a list with pop(0). Every value behind it has to move up one place.' : 'Add at the back, take from the front, and keep a front index so nothing ever shifts.',
@@ -346,7 +352,7 @@ print run(ops, k)                            #@call`,
 });
 
 /* ---------------- Deque ---------------- */
-const DQ_RE = /^\s*(?:[<>]\d{0,2}\s+)*[<>]\d{0,2}\s*$/;
+export const DQ_RE = /^\s*(?:[<>]\d{0,2}\s+)*[<>]\d{0,2}\s*$/;
 alDef({ id:'deque-ring', group:'Stacks and queues', title:'Deque: both ends open',
   blurb:'A double-ended queue adds and removes at the front and at the back, each in O(1), using a ring of slots.',
   time:'O(1) per operation', space:'O(cap)', ops:'Writes', opk:'write',
@@ -469,9 +475,9 @@ print run(ops)                               #@call`,
 });
 
 /* ---------------- Monotonic stack: days until a warmer day ---------------- */
-const MS_IN = [{k:'nums', label:'Temperatures', type:'ints', def:'73, 74, 75, 71, 69, 72, 76, 73', min:1, max:10, lo:0, hi:120}];
-const msRand = ()=>({nums: alRint(6 + Math.floor(Math.random()*4), 60, 90).join(', ')});
-function msBars(s){
+export const MS_IN = [{k:'nums', label:'Temperatures', type:'ints', def:'73, 74, 75, 71, 69, 72, 76, 73', min:1, max:10, lo:0, hi:120}];
+export const msRand = ()=>({nums: alRint(6 + Math.floor(Math.random()*4), 60, 90).join(', ')});
+export function msBars(s){
   const cls = {}, ptr = {};
   s.nums.forEach((_, k)=>{ if(s.done && s.done.includes(k)) cls[k] = 'done'; });
   (s.st || []).forEach(k=> alAdd(cls, k, 'best'));
@@ -479,7 +485,7 @@ function msBars(s){
   if(s.j!=null) { alAdd(cls, s.j, s.hit ? 'swap' : 'small'); alPtr(ptr, s.j, s.brute ? 'later' : 'waiting'); }
   return alBars(s.nums, {cls, ptr, label:'Temperatures'});
 }
-function msAnswer(s){ return lxTray('answer', s.ans, {cls:Object.fromEntries(s.ans.map((_, k)=> [k, k===s.set ? 'found' : '']))}); }
+export function msAnswer(s){ return lxTray('answer', s.ans, {cls:Object.fromEntries(s.ans.map((_, k)=> [k, k===s.set ? 'found' : '']))}); }
 alDef({ id:'warmer-brute', group:'Stacks and queues', title:'Warmer day: check every later day',
   blurb:'For each day, look at the days after it one by one until one is warmer.',
   time:'O(n²)', space:'O(1)', ops:'Comparisons', opk:'cmp',
@@ -743,7 +749,7 @@ print window_max(nums, k)                    #@call`,
 
 /* ---------------- Expression evaluation with two stacks ---------------- */
 /* checks an expression: numbers, + - *, brackets, no signs in front of numbers; returns its value or an error */
-function exParse(s){
+export function exParse(s){
   let i = 0; const sp = ()=>{ while(s[i]===' ') i++; };
   const num = ()=>{ sp(); if(s[i]==='('){ i++; const v = expr(); sp(); if(s[i]!==')') throw 'a bracket is not closed'; i++; return v; }
     if(!/\d/.test(s[i] || '')) throw 'each operator needs a number on both sides'; let v = 0; while(/\d/.test(s[i] || '')) v = v*10 + +s[i++]; return v; };

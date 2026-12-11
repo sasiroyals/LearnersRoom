@@ -7,6 +7,7 @@ on:
 
 jobs:
   lessons:
+    timeout-minutes: 25   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -17,15 +18,13 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
-      - run: npm install   # acorn: tools/check_modules.cjs (and tests/test_modules.py)
-      - name: src/js keeps the bundle rules (no cross-file wrapping, no name declared twice)
+      - run: npm ci   # the exact versions in package-lock.json: esbuild (build.py), acorn (tools/check_modules.cjs)
+      - name: index.html and b/ match the sources (esbuild, pinned; the same bytes on any machine)
+        run: python build.py --check
+      - name: src/js keeps the module rules (one name one file, imports stay in their bundles, lrMod only where fetched, load order)
         run: node tools/check_modules.cjs
       - name: no new value reaches innerHTML without esc() or review (LR-SEC-003)
         run: node tools/check_html_sinks.cjs
-      - name: every bundle only calls code it has fetched (lrWith gates, typeof guards, the allowlist)
-        run: python build.py --parts "$RUNNER_TEMP/parts" && node tools/check_modules.cjs --bundles "$RUNNER_TEMP/parts"
-      - name: index.html matches the sources
-        run: python build.py --check
       - name: third-party licences are listed, allowed and credited
         run: python tools/licenses.py --check
       - name: lesson files are well formed
@@ -34,6 +33,7 @@ jobs:
         run: python tools/sri.py --npm
 
   backend:
+    timeout-minutes: 20   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -58,6 +58,7 @@ jobs:
   browser:
     # Every tests/e2e/check_*.cjs, split into four balanced shards that run in parallel. Each shard runs all of its
     # suites and reports each one, so one failure never hides another (tests/e2e/run_all.cjs).
+    timeout-minutes: 90   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -73,7 +74,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install boto3 "moto[dynamodb]>=5" brotli   # check_accounts.cjs runs the real progress Lambda locally; brotli: check_decoding.cjs builds the precompressed site
-      - run: npm install
+      - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit   # check_decoding, check_session_engines and check_two_learners run in all three engines
       - name: Skulpt and Pyodide from npm (the files assets/vendor copies), for suites that serve changed copies (check_sri)
         run: |
@@ -83,16 +84,35 @@ jobs:
           test -f sk/package/dist/skulpt.min.js && test -f py/package/pyodide.js
           echo "SKULPT_DIR=$RUNNER_TEMP/vendor/sk/package/dist" >> $GITHUB_ENV
           echo "PYODIDE_DIR=$RUNNER_TEMP/vendor/py/package" >> $GITHUB_ENV
+      - name: the Phase 2 release (main 6ddb9ca) for the upgrade and rollback suite (check_releases)
+        run: |
+          git fetch --no-tags --depth=1 origin 6ddb9ca2c60ed4a04a5719294f6c17aab1b43434
+          git worktree add "$RUNNER_TEMP/wt_p2" 6ddb9ca2c60ed4a04a5719294f6c17aab1b43434
+          cd "$RUNNER_TEMP/wt_p2" && ln -s "$GITHUB_WORKSPACE/node_modules" node_modules && python3 build.py
+          echo "P2_DIR=$RUNNER_TEMP/wt_p2" >> $GITHUB_ENV
       - name: every browser suite in this shard, under the report-only content policy (any report fails it)
+        # each suite has a time limit (4x its measured time, 5 to 30 minutes); a suite that fails runs once more only to
+        # collect traces and console output (its first result stands; see tests/e2e/run_all.cjs)
+        env:
+          LR_DIAG_ROOT: ${{ runner.temp }}/lr-diag
         run: node tests/e2e/run_all.cjs --csp --shard ${{ matrix.shard }}/4
+      - name: traces, screenshots and console output of failed suites
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: failed-suites-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/lr-diag
+          retention-days: 14
+          if-no-files-found: ignore
       - name: System Design boards in Firefox at 1440x900 (Firefox ignores textLength on a tspan; long part names once ran off the board)
         if: matrix.shard == 1
         run: BROWSER=firefox SD_VP=1440x900 node tests/e2e/check_sd_workspace.cjs
 
   lighthouse:
-    # Phase 2 B9: Home, a lesson and an Important 150 problem, mobile and desktop, median of 3 runs each, against the
+    # Phase 2 B9 (Phase 2B: one page of every track): Home and 14 track pages, mobile and desktop, median of 3 runs each, against the
     # Phase 2 budgets (tools/lighthouse_budget.cjs). Fails on a miss not listed in tools/lighthouse-known-misses.json
     # and on a listed miss that now passes.
+    timeout-minutes: 75   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -103,7 +123,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install brotli
-      - run: npm install
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: the site as CloudFront serves it (pre-compressed copies)
         run: python3 build.py && python3 tools/precompress.py --out "$RUNNER_TEMP/dist"
@@ -113,6 +133,7 @@ jobs:
   ml-oracles:
     # The Machine Learning module's maths against NumPy and scikit-learn, every lesson's code sample against what it
     # prints, and every simulation input and "Try it" line against what the simulation shows.
+    timeout-minutes: 25   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -134,6 +155,7 @@ jobs:
     # The NoSQL module's engines against real or independent implementations: mingo (MongoDB queries), PyMongo's
     # bson (BSON bytes), a real redis-server, moto (DynamoDB), the DataStax Cassandra driver (Murmur3 tokens) and NetworkX
     # (graph algorithms).
+    timeout-minutes: 25   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -145,7 +167,7 @@ jobs:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y redis-server
       - run: pip install pymongo redis boto3 "moto[dynamodb]>=5" cassandra-driver networkx scipy
-      - run: npm install
+      - run: npm ci
       - name: document engine matches mingo
         run: node tests/nosql/doc.test.cjs
       - name: BSON bytes match PyMongo
