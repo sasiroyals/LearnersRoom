@@ -441,20 +441,6 @@
  "known_misses": [
   "how do I train for a marathon"
  ],
- "unsure": [
-  {
-   "q": "why not use float for money in a database",
-   "first": "iq/sqi-data-types"
-  },
-  {
-   "q": "split one huge table by month",
-   "first": "track/sql:partitioning:idea"
-  },
-  {
-   "q": "my model is 99 percent accurate but catches no fraud",
-   "first": "track/ml-course:accuracy-paradox:steps"
-  }
- ],
  "not_study": [
   "book me a flight to london",
   "send an email to my boss",

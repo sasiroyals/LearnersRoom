@@ -14,7 +14,7 @@ import { lrMaybe, lrMod } from './00c-loader.js';
 import { lrCanSee } from './07b-access.js';
 import { cxJ } from './07e-refs.js';
 import { tkTokens } from './20k-text.js';
-import { tkCode, tkCovered, tkMaybe, tkNeedB, tkNotStudy, tkOf, tkOpen, tkSearch, tkText } from './33-tony-kb.js';
+import { tkCode, tkCovered, tkNeedB, tkNotStudy, tkOf, tkOpen, tkSearch, tkText } from './33-tony-kb.js';
 
 export const TB_QUIZ = 'lr.tony.quiz';
 /* ---------- 1. intent ---------- */
@@ -55,8 +55,6 @@ export function tbLibrary(q, opts={}){
   const hits = tkSearch(q, Object.assign({k:3, spoilers:false, secBoost:{idea:1.5, term:1.3, how:1.1, cost:0.7, check:0.7, mistakes:0.8}}, opts));
   const nearOf = hs=> hs.filter(h=> tkOpen(h.doc.ref)).map(h=> ({ref:h.doc.ref, title:tkOpen(h.doc.ref).t, module:h.doc.module}));
   if(!tkCovered(hits[0])){
-    /* unsure (Phase 3): the best match leads the list, then the other close items */
-    if(tkMaybe(hits[0])){ const seen = new Set(); return {kind:'unsure', near:nearOf([hits[0], ...tkSearch(q, {k:6}).filter(h=> h.cover >= 0.34)]).filter(x=> !seen.has(x.ref) && seen.add(x.ref)).slice(0, 3)}; }
     return {kind:'none', near:nearOf(tkSearch(q, {k:6}).filter(h=> h.cover >= 0.34)).slice(0, 3)};
   }
   const top = hits[0].score, keep = hits.filter(h=> h.score >= top * 0.55 && tkCovered(h)).slice(0, 3);

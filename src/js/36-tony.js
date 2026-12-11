@@ -338,7 +338,6 @@ export async function tnSend(text){
   if(intent==='review-design' && !c.attach) return tnDesignStart(c);
   const a = await tkWithText(()=> tbLibrary(text), tnLooking);
   if(a.kind==='library') return tnLibraryAnswer(c, text, a);
-  if(a.kind==='unsure' && a.near.length) return tnSay(c, {text:'I am not sure the Learners Room library answers exactly that, so I will not quote an answer. These look closest:', card:{type:'open', items:a.near}});
   if(!a.near.length && tnMissing('suggest')) await tnNeed('suggest');
   if(a.off) return tnSay(c, {text:'That is outside what I can help with: I answer questions about what Learners Room teaches. Pick a topic, or ask me about one:', card:{type:'actions', quiet:1, items:tnTopicSuggest().map(t=> ({label:t, do:'teach', topic:t}))}});
   /* not covered (LR2-FUNC-003): say so, quote nothing, and offer the nearest things the site does have */

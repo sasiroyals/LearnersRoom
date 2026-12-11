@@ -338,8 +338,6 @@ function tkCovered(h) {
   if (!h || h.unknown >= TK_FLOOR.unknown) return false;
   return h.score >= TK_FLOOR.score && h.cover >= TK_FLOOR.cover || h.score >= TK_FLOOR.strong && h.cover >= TK_FLOOR.strongCover;
 }
-var TK_MAYBE = { score: 11, cover: 0.4 };
-var tkMaybe = (h) => !!h && h.unknown < TK_FLOOR.unknown && h.score >= TK_MAYBE.score && h.cover >= TK_MAYBE.cover;
 var TK_NOT_STUDY = [
   /^\s*(please\s+)?(book|order|buy|call|text|remind|get)\s+(me|us|my)\b|^\s*(please\s+)?book\s+(an?\s+)?(flight|hotel|room|ticket|taxi|cab|appointment|seat|table for)\b/i,
   /^\s*(please\s+)?translate\s+(this|that|it|the following)\b|^\s*(please\s+)?translate\b.*\binto\s+(english|spanish|french|german|hindi|telugu|tamil|chinese|japanese|italian|portuguese|arabic|russian|korean)\b/i,
@@ -404,7 +402,7 @@ function tkOpenTrackItem(t, id) {
 }
 var TK_KIND_PRIOR = { iq: 0.8, problem: 0.8, i150: 0.85, build: 0.95 };
 var TK_KIND_NAME = { lesson: "Lesson", problem: "Practice problem", dsa: "DSA lesson with simulation", i150: "Important 150", sd: "System Design", build: "Playground challenge", iq: "Interview question", term: "Glossary", track: "Lesson" };
-window.LR_TONY_KB = { export: tkExport, withText: tkWithText, search: tkSearch, covered: tkCovered, maybe: tkMaybe, notStudy: tkNotStudy, floor: TK_FLOOR, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version() {
+window.LR_TONY_KB = { export: tkExport, withText: tkWithText, search: tkSearch, covered: tkCovered, notStudy: tkNotStudy, floor: TK_FLOOR, ready: tkReady, of: tkOf, open: tkOpen, tokens: tkTokens, get version() {
   return tkReady().ver;
 }, get size() {
   return tkReady().docs.length;
@@ -434,8 +432,6 @@ export {
   tkFlat,
   TK_FLOOR,
   tkCovered,
-  TK_MAYBE,
-  tkMaybe,
   TK_NOT_STUDY,
   tkNotStudy,
   tkTermAsked,

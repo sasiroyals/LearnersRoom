@@ -93,13 +93,11 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (R.negative.length < 10) bad.push('the retrieval set needs at least 10 out-of-library questions');
   if (floor.refused.length) bad.push('labelled questions got "not covered": ' + floor.refused.join('; '));
   if (floor.answered.length) bad.push('out-of-library questions were answered from the library: ' + floor.answered.join('; '));
-  // Phase 3 gate: "unsure" (a close match, not quoted) leads with the best match; requests and small talk are refused
-  // before the library is searched; study questions that start with the same words are not
-  const g3 = await page.evaluate(([uns, ns, keep]) => { const T = window.LR_TONY, K = window.LR_TONY_KB;
-    return { uns: uns.map(u => { const a = T.library(u.q); return { q: u.q, kind: a.kind, first: a.near && a.near[0] && a.near[0].ref, want: u.first }; }),
-      ns: ns.map(q => ({ q, kind: T.library(q).kind, off: !!T.library(q).off })), keep: keep.filter(q => K.notStudy(q)) }; }, [R.unsure || [], R.not_study || [], R.study_not_refused || []]);
-  if ((R.unsure || []).length < 3 || (R.not_study || []).length < 8) bad.push('the retrieval set needs its Phase 3 gate cases (unsure, not_study)');
-  g3.uns.filter(u => u.kind !== 'unsure' || u.first !== u.want).forEach(u => bad.push(`"${u.q}" should be unsure leading with ${u.want}, got ${u.kind} ${u.first}`));
+  // Phase 3 gate: requests and small talk are refused before the library is searched; study questions that start with
+  // the same words are not
+  const g3 = await page.evaluate(([ns, keep]) => { const T = window.LR_TONY, K = window.LR_TONY_KB;
+    return { ns: ns.map(q => ({ q, kind: T.library(q).kind, off: !!T.library(q).off })), keep: keep.filter(q => K.notStudy(q)) }; }, [R.not_study || [], R.study_not_refused || []]);
+  if ((R.not_study || []).length < 8) bad.push('the retrieval set needs its Phase 3 gate cases (not_study)');
   g3.ns.filter(x => x.kind !== 'none' || !x.off).forEach(x => bad.push(`"${x.q}" is not a study question but got ${x.kind}`));
   if (g3.keep.length) bad.push('study questions taken for requests or small talk: ' + g3.keep.join('; '));
   console.log(`search: hit@1 ${hit1.toFixed(2)}, recall@3 ${rec3.toFixed(2)} on ${ev.length} questions; ${R.negative.length - floor.answered.length} of ${R.negative.length} out-of-library questions refused; known misses still answered: ${floor.misses.length} of ${(R.known_misses || []).length}`);
@@ -163,16 +161,10 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (!/did not find that in the Learners Room library/.test(qc)) bad.push('an out-of-library question did not get the "not covered" reply: ' + qc.slice(0, 120));
   if (await page.locator('.tn-lib').count() !== nLib || /From the Learners Room library/.test(qc)) bad.push('an out-of-library question was answered with a library quote');
 
-  // unsure: no quote, says it is not sure, and offers the closest item first
-  await page.fill('#cx-text', R.unsure[0].q);
-  await page.press('#cx-text', 'Enter');
-  await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length === n, nAi + 3);
-  const un = await page.locator('.cx-m.ai').last().innerText();
-  if (!/not sure the Learners Room library answers exactly that/.test(un) || await page.locator('.tn-lib').count() !== nLib) bad.push('an unsure question did not get the "not sure" reply without a quote: ' + un.slice(0, 120));
   // a request that is not a study question
   await page.fill('#cx-text', 'book me a flight to london');
   await page.press('#cx-text', 'Enter');
-  await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length === n, nAi + 4);
+  await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length === n, nAi + 3);
   const off = await page.locator('.cx-m.ai').last().innerText();
   if (!/outside what I can help with/.test(off) || await page.locator('.tn-lib').count() !== nLib) bad.push('a request to book a flight was not refused as outside: ' + off.slice(0, 120));
 
