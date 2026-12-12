@@ -120,7 +120,8 @@ async function walkKit(page, scope, kind = 'kit') {
     }
     const k = s.k;
     if (!(await ctl('next'))) break;
-    await page.waitForFunction(([sc, k]) => { const bar = [...document.querySelectorAll(sc + ' .lr-steps')].find(e => e.offsetParent); return bar && +bar.dataset.k !== k; }, [scope, k], { timeout: 5000 }).catch(() => {});
+    // the step moved, or the lesson's one guess holds it (LR2-EDU-008): without the second test every guess waited the full 5 s
+    await page.waitForFunction(([sc, k]) => { const bar = [...document.querySelectorAll(sc + ' .lr-steps')].find(e => e.offsetParent); return (bar && +bar.dataset.k !== k) || !!document.querySelector(sc + ' .lr-guess'); }, [scope, k], { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(70);
   }
   return steps;
