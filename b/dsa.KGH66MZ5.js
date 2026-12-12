@@ -116,7 +116,7 @@ import {
   srSync,
   srTick,
   srWork
-} from "./c.BAG3E5WF.js";
+} from "./c.V2CRZGPU.js";
 import {
   DSA_LESSONS
 } from "./c.HHNZQBYY.js";
