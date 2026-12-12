@@ -121,8 +121,9 @@ function lrFitZoom(st){
   if(!st.classList.contains('lr-fit')) return;
   let z = lrFitShare(cv);
   if(z >= .998) return;
-  /* while a guess card is open (a moment's question about the picture) the picture may be drawn a little smaller */
-  const zmin = st.querySelector('.lr-guess') ? .6 : LR_FIT_ZMIN;
+  /* while a guess card is open (a moment's question about the picture) the picture may be drawn a little smaller; so
+     may a DSA drawing (.lx-wrap), whose nodes and cells are sized for a big screen and stay readable at .6 */
+  const zmin = st.querySelector('.lr-guess') || cv.querySelector(':scope>.lx-wrap') ? .6 : LR_FIT_ZMIN;
   if(z >= zmin){
     // zoom does not scale every box exactly (fixed gaps, borders), so measure again and tighten a few times
     let zz = Math.floor(z * 100) / 100, was = z;

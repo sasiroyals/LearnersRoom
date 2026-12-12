@@ -536,7 +536,7 @@ function lrFitZoom(st) {
   if (!st.classList.contains("lr-fit")) return;
   let z = lrFitShare(cv);
   if (z >= 0.998) return;
-  const zmin = st.querySelector(".lr-guess") ? 0.6 : LR_FIT_ZMIN;
+  const zmin = st.querySelector(".lr-guess") || cv.querySelector(":scope>.lx-wrap") ? 0.6 : LR_FIT_ZMIN;
   if (z >= zmin) {
     let zz = Math.floor(z * 100) / 100, was = z;
     for (let i = 0; i < 6 && zz >= zmin; i++) {
