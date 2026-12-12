@@ -1,10 +1,10 @@
 name: full visibility sweep
 
 # Every lesson and every step of the stepped modules at 1440x900, 1280x800 and 390x844 (the browser checks on each
-# push walk one lesson in eight). Nightly and on demand; the summary tables are in the job log.
+# push walk one lesson in eight). Weekly and on demand; the summary tables are in the job log.
 on:
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 6 * * 1"   # weekly, Monday (CI minutes: the repository goes private)
   workflow_dispatch:
 
 jobs:
