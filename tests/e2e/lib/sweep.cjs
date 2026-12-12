@@ -53,7 +53,10 @@ function measure(o) {
     }
     // a picture that scrolls inside its own box (the fitted lesson stage) only counts when nothing in it is cut off
     const ov = getComputedStyle(el), scrolls = /(auto|scroll|hidden|clip)/.test(ov.overflowY + ov.overflowX);
-    const cut = scrolls && (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2);
+    // ... and when no part of the picture spills out of its own box onto its neighbours (a flex item squeezed shorter
+    // than what it draws)
+    const spill = scrolls && [...el.children].some(c => c.clientHeight > 0 && getComputedStyle(c).position !== 'absolute' && c.scrollHeight > c.clientHeight + Math.max(24, c.clientHeight * .06));
+    const cut = scrolls && (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2) || spill;
     const full = !cut && r.left >= L - 1 && r.right <= R + 1 && r.top >= T - 1 && r.bottom <= B + 1;
     const any = r.right > L && r.left < R && r.bottom > T && r.top < B;
     return { exists: true, full, any, y: Math.round(r.top + scrollY) };

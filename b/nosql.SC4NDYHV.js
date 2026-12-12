@@ -5070,8 +5070,8 @@ function ddParts(t, o = {}) {
       title: `partition ${i + 1}`,
       cap: `${its.length} item${its.length === 1 ? "" : "s"}`,
       cls: o.colCls ? o.colCls(i) : "",
-      empty: "empty",
-      docs: its.map((it) => ({ d: it, k: ddK(t, it), text: ddText(it, o.fields || Object.keys(it)), cls: o.cls ? o.cls(it) : "" }))
+      empty: its.length ? "not shown in this step" : "empty",
+      docs: its.filter((it) => !o.only || o.only(it)).map((it) => ({ d: it, k: ddK(t, it), text: ddText(it, o.fields || Object.keys(it)), cls: o.cls ? o.cls(it) : "" }))
     });
   }
   const F = o.fields || [];
@@ -5451,11 +5451,11 @@ NQ_SIMS["ddb-gsi"] = {
       const ix = t.index("byStatus"), items = t.indexItems(ix);
       return ["paid", "pending", "shipped"].map((s) => {
         const its = items.filter((it) => it.status === s && !(o.hide && o.hide.has(ddK(t, it))));
-        return { id: "x" + s, title: `byStatus: ${s}`, cap: `${its.length}`, cls: o.on === s ? "cur" : "dd-ix", docs: its.map((it) => ({ d: it, k: "x" + ddK(t, it), text: ddText(t.projectFor(ix, it), p.proj === "keys" ? keysF : Fs), cls: o.cls ? o.cls(it) : "" })) };
+        return { id: "x" + s, title: `byStatus: ${s}`, cap: `${its.length}`, cls: o.on === s ? "cur" : "dd-ix", empty: its.length ? "not shown in this step" : "nothing yet", docs: its.filter((it) => !o.fold || o.on === s || o.cls && o.cls(it)).map((it) => ({ d: it, k: "x" + ddK(t, it), text: ddText(t.projectFor(ix, it), p.proj === "keys" ? keysF : Fs), cls: o.cls ? o.cls(it) : "" })) };
       });
     };
-    const base = (o = {}) => ({ ...ddParts(t, { fields: Fs, colCls: o.colCls, cls: o.cls, out: o.out, extra: ixCols(o.ix || {}) }), cls: "dd-flow dd-p3" });
-    steps.push({ note: `Question: "every pending order", for the packing team. The table is keyed by customer, so the key cannot answer it.${gsi ? ` The table has an index, byStatus, keyed by status and sorted by placed. DynamoDB keeps a second copy of each item there, grouped by status, ${p.proj === "keys" ? "with only the key attributes" : "with all attributes"}.` : ""}`, view: base() });
+    const base = (o = {}) => ({ ...ddParts(t, { fields: Fs, colCls: o.colCls, cls: o.cls, only: o.only, out: o.out, extra: ixCols(o.ix || {}) }), cls: "dd-flow dd-p3" });
+    steps.push({ note: `Question: "every pending order", for the packing team. The table is keyed by customer, so the key cannot answer it.${gsi ? ` The table has an index, byStatus, keyed by status and sorted by placed. DynamoDB keeps a second copy of each item there, grouped by status, ${p.proj === "keys" ? "with only the key attributes" : "with all attributes"}.` : ""}`, view: gsi ? base({ only: () => false }) : base() });
     if (!gsi) {
       const r2 = t.scan({ FilterExpression: "#s = :p", ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":p": "pending" } });
       steps.push({
@@ -5471,7 +5471,7 @@ NQ_SIMS["ddb-gsi"] = {
     const r = t.query({ IndexName: "byStatus", KeyConditionExpression: "#s = :p", ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":p": "pending" } }), got = new Set(r.Items.map((it) => ddK(t, it)));
     steps.push({
       note: `Query the index for status = pending: one group, ${r.ScannedCount} items read, ${r.Count} returned${p.proj === "keys" ? ", each with only its keys" : ""}.`,
-      view: base({ ix: { on: "pending", hide: got }, out: { title: "result", cap: `${r.Count} items`, gate: "Query byStatus", gateCls: "db-pass", docs: r.Items.map((it) => ({ d: it, k: "x" + ddK(t, it), fields: p.proj === "keys" ? keysF : Fs, cls: "new" })) } }),
+      view: base({ only: () => false, ix: { on: "pending", hide: got, fold: true }, out: { title: "result", cap: `${r.Count} items`, gate: "Query byStatus", gateCls: "db-pass", docs: r.Items.map((it) => ({ d: it, k: "x" + ddK(t, it), fields: p.proj === "keys" ? keysF : Fs, cls: "new" })) } }),
       kind: "ok",
       log: [['aws dynamodb query --table-name Orders --index-name byStatus --key-condition-expression "#s = :p"', r.Items.map((it) => `${it.customer}  ${it.placed}${it.total !== void 0 ? "  " + it.total : ""}`).join("\n")]],
       metrics: [["Items read", r.ScannedCount, "ok"], ["Read units", ddU(r.ConsumedCapacity.ReadCapacityUnits)]]
@@ -5481,7 +5481,7 @@ NQ_SIMS["ddb-gsi"] = {
       r.Items.forEach((it) => extra += t.get({ customer: it.customer, placed: it.placed }).ConsumedCapacity.ReadCapacityUnits);
       steps.push({
         note: `The packing screen also needs each total, which a keys-only index does not hold. That means ${r.Count} more GetItems on the table (${ddU(extra)}). Project the attributes your query needs into the index; storage is cheaper than extra reads.`,
-        view: base({ ix: { hide: got }, out: { title: "result", cap: `${r.Count} items`, docs: r.Items.map((it) => ({ d: t.get({ customer: it.customer, placed: it.placed }).Item, k: "x" + ddK(t, it), fields: Fs, cls: "fresh" })) } }),
+        view: base({ only: (it) => got.has(ddK(t, it)), ix: { hide: got, fold: true }, out: { title: "result", cap: `${r.Count} items`, docs: r.Items.map((it) => ({ d: t.get({ customer: it.customer, placed: it.placed }).Item, k: "x" + ddK(t, it), fields: Fs, cls: "fresh" })) } }),
         kind: "stale",
         metrics: [["Extra GetItems", r.Count, "warn"], ["Extra read units", ddU(extra)]]
       });
@@ -5489,7 +5489,7 @@ NQ_SIMS["ddb-gsi"] = {
     const w = t.update({ customer: "ben", placed: "2025-03-02#o111" }, { UpdateExpression: "SET #s = :s", ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":s": "shipped" } });
     steps.push({
       note: "Ben's order o111 ships: one UpdateItem on the table. DynamoDB moves its copy in the index from paid to shipped by itself, a moment later. You never write the index.",
-      view: base({ cls: (it) => it.placed.endsWith("o111") ? "fresh" : "", ix: { cls: (it) => it.placed.endsWith("o111") ? "fresh" : "" } }),
+      view: base({ only: (it) => it.placed.endsWith("o111"), cls: (it) => it.placed.endsWith("o111") ? "fresh" : "", ix: { fold: true, cls: (it) => it.placed.endsWith("o111") ? "fresh" : "" } }),
       kind: "ok",
       log: [[`update-item --key '{"customer":{"S":"ben"},"placed":{"S":"2025-03-02#o111"}}' --update-expression "SET #s = :s"`, "{}"]],
       metrics: [["Write units", ddU(w.ConsumedCapacity.WriteCapacityUnits) + " + the index copy"]],

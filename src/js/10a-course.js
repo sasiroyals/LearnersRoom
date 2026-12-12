@@ -267,10 +267,9 @@ export function coCaption(k, asks){
   const end = $('#co-endcard');
   if(k===n && end){
     h += `<p class="co-endnote">The program is finished. What just happened, a check question and what to try next are under the code.</p>`;
-    const at = co.id + '|' + co.tryIdx, first = end.hidden || end.dataset.at!==at;
-    end.innerHTML = coEnd(); end.hidden = false; end.dataset.at = at;
-    if(first){ const r = end.getBoundingClientRect(); if(r.top > innerHeight - 60) end.scrollIntoView({block:'nearest', behavior:'smooth'}); }
-  } else if(end){ end.hidden = true; end.innerHTML = ''; end.dataset.at = ''; }
+    /* not scrolled into view: scrolling the page would move the stage and its Next button (LR2-VIS-004) */
+    end.innerHTML = coEnd(); end.hidden = false;
+  } else if(end){ end.hidden = true; end.innerHTML = ''; }
   cap.innerHTML = h;
   coBindEnd();
 }

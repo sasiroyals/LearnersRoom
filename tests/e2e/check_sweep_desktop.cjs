@@ -14,10 +14,14 @@ const { report } = require('./lib/cases.cjs');
   const browser = await chromium.launch();
   const bad = [], cases = [];
   let checked = 0;
-  for (const [w, h, floor] of [[1440, 900, 98], [1280, 800, 95]]) {
+  // Phase 3 plan pass marks: DSA, NoSQL and ML 99% at both sizes (LR2-VIS-001); the course 98% / 95% (LR2-VIS-002);
+  // the audit's 98% / 95% for the rest
+  const PLAN = { dsa: 99, nosql: 99, ml: 99 };
+  for (const [w, h, base] of [[1440, 900, 98], [1280, 800, 95]]) {
     const res = await sweep(browser, site.base, { viewport: { width: w, height: h } }, context);
     console.log(table(res, `\n${w}x${h} (page at its opening scroll position)`));
     for (const { summary: s } of res) {
+      const floor = PLAN[s.module] || base;
       checked += 4;
       if (!s.states) cases.push({ key: `${w}x${h} | ${s.module} | steps walked` }), bad.push(`${s.module} ${w}x${h}: no steps walked`);
       if (s.pctAll < floor) cases.push({ key: `${w}x${h} | ${s.module} | essentials visible` }), bad.push(`${s.module} ${w}x${h}: essentials visible together on ${s.pctAll}% of steps (target ${floor}%)`);

@@ -121,10 +121,12 @@ function lrFitZoom(st){
   if(!st.classList.contains('lr-fit')) return;
   let z = lrFitShare(cv);
   if(z >= .998) return;
-  if(z >= LR_FIT_ZMIN){
+  /* while a guess card is open (a moment's question about the picture) the picture may be drawn a little smaller */
+  const zmin = st.querySelector('.lr-guess') ? .6 : LR_FIT_ZMIN;
+  if(z >= zmin){
     // zoom does not scale every box exactly (fixed gaps, borders), so measure again and tighten a few times
     let zz = Math.floor(z * 100) / 100, was = z;
-    for(let i = 0; i < 6 && zz >= LR_FIT_ZMIN; i++){
+    for(let i = 0; i < 6 && zz >= zmin; i++){
       kids.forEach(k=>{ k.style.zoom = String(zz); });
       const more = lrFitShare(cv);
       if(more >= .998) return;
@@ -135,7 +137,7 @@ function lrFitZoom(st){
     // a picture drawn to the canvas width (an svg with a viewBox) keeps its height under zoom; narrow it instead
     kids.forEach(k=>{ k.style.zoom = ''; });
     let w = Math.floor(z * 100);
-    for(let i = 0; i < 6 && w >= LR_FIT_ZMIN * 100; i++){
+    for(let i = 0; i < 6 && w >= zmin * 100; i++){
       kids.forEach(k=>{ k.style.maxWidth = w + '%'; });
       const more = lrFitShare(cv);
       if(more >= .998) return;
