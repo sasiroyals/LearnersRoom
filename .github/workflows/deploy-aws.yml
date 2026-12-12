@@ -105,7 +105,7 @@ jobs:
           aws s3 sync b "s3://$BUCKET/b" --exclude "*" --include "*.js" \
             --content-type "text/javascript; charset=utf-8" --cache-control "$long"
           # Premium lessons (build.py PREMIUM_DIR, LR-SEC-004): the same rules; CloudFront serves p/* only with the Full
-          # Access cookie once the hosting stack's PremiumKeyGroupId is set (until then like b/)
+          # Access cookie once the hosting stack has PremiumPublicKeyPem (output PremiumProtected=yes; until then like b/)
           aws s3 sync p "s3://$BUCKET/p" --exclude "*" --include "*.js" \
             --content-type "text/javascript; charset=utf-8" --cache-control "$long"
           # which bundles this deploy's page names, so the prune step keeps them
