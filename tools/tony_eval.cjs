@@ -40,6 +40,10 @@ const unit = r => r.startsWith('track/') ? r.split(':').slice(0, 2).join(':') : 
   const outN = res.out.length, outRefused = res.out.filter(x => x.lib === 'none').length, supRefused = rows.filter(r => r.refused).length;
   console.log(`unsupported: recall ${outRefused}/${outN} (${pct(outRefused, outN)}) of outside questions told "not covered"; precision ${outRefused}/${outRefused + supRefused} (${pct(outRefused, outRefused + supRefused)}) of "not covered" replies were outside`);
   [...new Set(res.out.map(x => x.type))].forEach(t => { const R = res.out.filter(x => x.type === t); console.log(`  outside ${t.padEnd(22)} refused ${R.filter(x => x.lib === 'none').length}/${R.length}`); });
+  // Phase 3 adds a third reply between an answer and "not covered": "unsure" (no quote, the closest items to open).
+  // Reported on its own; the protocol above is unchanged ("not covered" = kind 'none').
+  const kinds = R => ['library', 'unsure', 'none'].map(k => `${k} ${R.filter(x => x.lib === k).length}`).join(', ');
+  console.log(`replies: supported ${kinds(rows)}; outside ${kinds(res.out)}; supported with the right item first but told "not covered" ${rows.filter(r => r.top1 && r.refused).length}`);
   if (errors.length) console.log('PAGE ERRORS: ' + errors.join(' | '));
   if (OUT) fs.writeFileSync(OUT, JSON.stringify({ file: FILE, when: new Date().toISOString(), supported: rows, outside: res.out }, null, 1));
 })().catch(e => { console.error(e); process.exit(1); });

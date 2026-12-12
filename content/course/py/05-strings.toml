@@ -245,3 +245,28 @@ print(n)'''
 options = ["2", "4", "1"]
 answer = 0
 why = ["Right. Two X's.", "Not quite. Only X characters are counted.", "Not quite. There are two X's."]
+
+[lesson.step."3"]
+talk = "ch is 'b'."
+who = "ch"
+say = "A for loop over a string hands out one character each round."
+
+[lesson.step."4"]
+talk = "'b' isn't a vowel."
+who = "ch"
+say = "The test is false, so vowels doesn't change."
+
+[lesson.step."3.2"]
+talk = "ch is 'o'."
+who = "ch"
+say = "The second character."
+
+[lesson.step."5.2"]
+talk = "vowels is 2."
+who = "vowels"
+say = "The second 'o' counts too."
+
+[lesson.step."4.4"]
+talk = "'k' isn't a vowel."
+who = "ch"
+say = "The last character. After it, the loop ends."

@@ -15,99 +15,99 @@ What the automatic checks mean (all run by `tests/e2e/check_sql.cjs` in Chromium
 
 | # | Topic | Lesson | Simulation | Engine | Builds | Expect | Result | Quiz | Review |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `what-is-a-database` | What is a database? | script | real | e2e | 4 | – | 0 | pending |
-| 2 | `relational-architecture` | Inside a relational database | arch | real | e2e | – | – | 1 | pending |
-| 3 | `tables-rows-columns` | Tables, rows and columns | script | real | e2e | 7 | – | 0 | pending |
-| 4 | `data-types` | Data types | script | real | e2e | 6 | – | 0 | pending |
-| 5 | `primary-keys` | Primary keys: one name for every row | script | real | e2e | 6 | – | 1 | pending |
-| 6 | `foreign-keys` | Foreign keys: rows that point at rows | script | real | e2e | 7 | – | 0 | pending |
-| 7 | `unique-constraints` | Unique constraints | script | real | e2e | 5 | – | 0 | pending |
-| 8 | `composite-keys` | Composite keys | script | real | e2e | 4 | – | 0 | pending |
-| 9 | `relationships` | Relationships: one-to-one, one-to-many, many-to-many | script | real | e2e | 8 | – | 0 | pending |
-| 10 | `schemas` | Database schemas | script | real | e2e | 8 | – | 0 | pending |
-| 11 | `select` | SELECT: choose the columns and compute new ones | pipeline | real | e2e | – | e2e | 1 | pending |
-| 12 | `insert` | INSERT: add rows | script | real | e2e | 4 | – | 0 | pending |
-| 13 | `update` | UPDATE: change rows | script | real | e2e | 4 | – | 0 | pending |
-| 14 | `delete` | DELETE: remove rows | script | real | e2e | 3 | – | 0 | pending |
-| 15 | `where` | WHERE: keep only the rows you want | pipeline | real | e2e | – | e2e | 2 | pending |
-| 16 | `order-by` | ORDER BY: sort the result | pipeline | real | e2e | – | e2e | 1 | pending |
-| 17 | `limit-offset` | LIMIT and OFFSET: pages of results | pipeline | real | e2e | – | e2e | 0 | pending |
-| 18 | `distinct` | DISTINCT: remove duplicate rows | pipeline | real | e2e | – | e2e | 0 | pending |
-| 19 | `null-handling` | NULL: the missing value | pipeline | real | e2e | – | e2e | 2 | pending |
+| 1 | `what-is-a-database` | What is a database? | script | real | e2e | 4 | – | 2 | pending |
+| 2 | `tables-rows-columns` | Tables, rows and columns | script | real | e2e | 7 | – | 2 | pending |
+| 3 | `select` | SELECT: choose the columns and compute new ones | pipeline | real | e2e | – | e2e | 2 | pending |
+| 4 | `where` | WHERE: keep only the rows you want | pipeline | real | e2e | – | e2e | 2 | pending |
+| 5 | `order-by` | ORDER BY: sort the result | pipeline | real | e2e | – | e2e | 2 | pending |
+| 6 | `limit-offset` | LIMIT and OFFSET: pages of results | pipeline | real | e2e | – | e2e | 2 | pending |
+| 7 | `distinct` | DISTINCT: remove duplicate rows | pipeline | real | e2e | – | e2e | 2 | pending |
+| 8 | `null-handling` | NULL: the missing value | pipeline | real | e2e | – | e2e | 2 | pending |
+| 9 | `data-types` | Data types | script | real | e2e | 6 | – | 2 | pending |
+| 10 | `primary-keys` | Primary keys: one name for every row | script | real | e2e | 6 | – | 2 | pending |
+| 11 | `unique-constraints` | Unique constraints | script | real | e2e | 5 | – | 2 | pending |
+| 12 | `composite-keys` | Composite keys | script | real | e2e | 4 | – | 2 | pending |
+| 13 | `foreign-keys` | Foreign keys: rows that point at rows | script | real | e2e | 7 | – | 2 | pending |
+| 14 | `relationships` | Relationships: one-to-one, one-to-many, many-to-many | script | real | e2e | 8 | – | 2 | pending |
+| 15 | `schemas` | Database schemas | script | real | e2e | 8 | – | 2 | pending |
+| 16 | `insert` | INSERT: add rows | script | real | e2e | 4 | – | 2 | pending |
+| 17 | `update` | UPDATE: change rows | script | real | e2e | 4 | – | 2 | pending |
+| 18 | `delete` | DELETE: remove rows | script | real | e2e | 3 | – | 2 | pending |
+| 19 | `relational-architecture` | Inside a relational database | arch | real | e2e | – | – | 2 | pending |
 
 ## Level 2: Intermediate SQL
 
 | # | Topic | Lesson | Simulation | Engine | Builds | Expect | Result | Quiz | Review |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `aggregates` | Aggregates: count, sum, avg, min, max | query | real | e2e | – | – | 2 | pending |
-| 2 | `group-by` | GROUP BY: one summary row per group | query | real | e2e | – | – | 1 | pending |
-| 3 | `having` | HAVING: filter the groups | query | real | e2e | – | – | 1 | pending |
-| 4 | `inner-join` | INNER JOIN: rows that match on both sides | query | real | e2e | – | – | 1 | pending |
-| 5 | `left-join` | LEFT JOIN: keep every row on the left | query | real | e2e | – | – | 1 | pending |
-| 6 | `right-join` | RIGHT JOIN: keep every row on the right | query | real | e2e | – | – | 1 | pending |
-| 7 | `full-outer-join` | FULL OUTER JOIN: keep both sides | query | real | e2e | – | – | 1 | pending |
-| 8 | `cross-join` | CROSS JOIN: every combination | query | real | e2e | – | – | 1 | pending |
-| 9 | `self-join` | Self join: a table joined to itself | query | real | e2e | – | – | 1 | pending |
-| 10 | `subqueries` | Subqueries: a query inside a query | query | real | e2e | – | – | 1 | pending |
-| 11 | `correlated-subqueries` | Correlated subqueries: one inner answer per row | query | real | e2e | – | – | 1 | pending |
-| 12 | `union` | UNION and UNION ALL: stack two results | query | real | e2e | – | – | 1 | pending |
-| 13 | `exists-in` | EXISTS and IN: is there a match? | query | real | e2e | – | – | 1 | pending |
-| 14 | `case` | CASE: if-then-else inside a query | query | real | e2e | – | – | 1 | pending |
-| 15 | `cte` | CTEs: name a step with WITH | query | real | e2e | – | – | 1 | pending |
-| 16 | `recursive-cte` | Recursive CTEs: walk a tree | query | real | e2e | – | – | 1 | pending |
-| 17 | `window-functions` | Window functions: a value from related rows | query | real | e2e | – | – | 1 | pending |
-| 18 | `row-number` | ROW_NUMBER: number the rows | query | real | e2e | – | – | 1 | pending |
-| 19 | `rank-dense-rank` | RANK and DENSE_RANK: places with ties | query | real | e2e | – | – | 1 | pending |
-| 20 | `lead-lag` | LAG and LEAD: look at the row before or after | query | real | e2e | – | – | 1 | pending |
-| 21 | `running-totals` | Running totals: sum up to this row | query | real | e2e | – | – | 1 | pending |
+| 2 | `group-by` | GROUP BY: one summary row per group | query | real | e2e | – | – | 2 | pending |
+| 3 | `having` | HAVING: filter the groups | query | real | e2e | – | – | 2 | pending |
+| 4 | `inner-join` | INNER JOIN: rows that match on both sides | query | real | e2e | – | – | 2 | pending |
+| 5 | `left-join` | LEFT JOIN: keep every row on the left | query | real | e2e | – | – | 2 | pending |
+| 6 | `right-join` | RIGHT JOIN: keep every row on the right | query | real | e2e | – | – | 2 | pending |
+| 7 | `full-outer-join` | FULL OUTER JOIN: keep both sides | query | real | e2e | – | – | 2 | pending |
+| 8 | `cross-join` | CROSS JOIN: every combination | query | real | e2e | – | – | 2 | pending |
+| 9 | `self-join` | Self join: a table joined to itself | query | real | e2e | – | – | 2 | pending |
+| 10 | `subqueries` | Subqueries: a query inside a query | query | real | e2e | – | – | 2 | pending |
+| 11 | `correlated-subqueries` | Correlated subqueries: one inner answer per row | query | real | e2e | – | – | 2 | pending |
+| 12 | `union` | UNION and UNION ALL: stack two results | query | real | e2e | – | – | 2 | pending |
+| 13 | `exists-in` | EXISTS and IN: is there a match? | query | real | e2e | – | – | 2 | pending |
+| 14 | `case` | CASE: if-then-else inside a query | query | real | e2e | – | – | 2 | pending |
+| 15 | `cte` | CTEs: name a step with WITH | query | real | e2e | – | – | 2 | pending |
+| 16 | `recursive-cte` | Recursive CTEs: walk a tree | query | real | e2e | – | – | 2 | pending |
+| 17 | `window-functions` | Window functions: a value from related rows | query | real | e2e | – | – | 2 | pending |
+| 18 | `row-number` | ROW_NUMBER: number the rows | query | real | e2e | – | – | 2 | pending |
+| 19 | `rank-dense-rank` | RANK and DENSE_RANK: places with ties | query | real | e2e | – | – | 2 | pending |
+| 20 | `lead-lag` | LAG and LEAD: look at the row before or after | query | real | e2e | – | – | 2 | pending |
+| 21 | `running-totals` | Running totals: sum up to this row | query | real | e2e | – | – | 2 | pending |
 
 ## Level 3: Database Engineering
 
 | # | Topic | Lesson | Simulation | Engine | Builds | Expect | Result | Quiz | Review |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `normalization` | Normalization: one fact in one place | script | real | e2e | 8 | – | 1 | pending |
-| 2 | `denormalization` | Denormalization: copy on purpose for speed | plans | real | e2e | – | – | 1 | pending |
-| 3 | `functional-dependencies` | Functional dependencies: what decides what | query | real | e2e | – | – | 1 | pending |
-| 4 | `pages-and-storage` | Pages: how a table sits on disk | scan | real | e2e | – | – | 1 | pending |
-| 5 | `btree-indexes` | B-tree indexes: find a row in a few page reads | btree | real | e2e | – | – | 1 | pending |
-| 6 | `hash-indexes` | Hash indexes: equality only | plans | real | e2e | – | – | 1 | pending |
-| 7 | `composite-indexes` | Composite indexes: column order matters | plans | real | e2e | – | – | 1 | pending |
-| 8 | `covering-indexes` | Covering indexes: answer from the index alone | plans | real | e2e | – | – | 1 | pending |
-| 9 | `index-selectivity` | Selectivity: when an index is worth it | plans | real | e2e | – | – | 1 | pending |
-| 10 | `full-table-scan` | Full table scan: read every page | scan | real | e2e | – | – | 1 | pending |
-| 11 | `index-scan` | Index scan: jump to the right pages | scan | real | e2e | – | – | 1 | pending |
-| 12 | `execution-plans` | Execution plans: the steps PostgreSQL takes | plans | real | e2e | – | – | 1 | pending |
-| 13 | `query-optimizer` | The query optimizer: estimates and statistics | plans | real | e2e | – | – | 1 | pending |
-| 14 | `nested-loop-join` | Nested loop join: compare every pair | joinalg | real | e2e | – | – | 1 | pending |
-| 15 | `hash-join` | Hash join: build a lookup table, then probe it | joinalg | real | e2e | – | – | 1 | pending |
-| 16 | `merge-join` | Merge join: zip two sorted lists | joinalg | real | e2e | – | – | 1 | pending |
-| 17 | `explain-analyze` | EXPLAIN ANALYZE: estimates against reality | plans | real | e2e | – | – | 1 | pending |
-| 18 | `query-performance` | Query performance: find the slow part, fix it | plans | real | e2e | – | – | 1 | pending |
+| 1 | `normalization` | Normalization: one fact in one place | script | real | e2e | 8 | – | 2 | pending |
+| 2 | `denormalization` | Denormalization: copy on purpose for speed | plans | real | e2e | – | – | 2 | pending |
+| 3 | `functional-dependencies` | Functional dependencies: what decides what | query | real | e2e | – | – | 2 | pending |
+| 4 | `pages-and-storage` | Pages: how a table sits on disk | scan | real | e2e | – | – | 2 | pending |
+| 5 | `btree-indexes` | B-tree indexes: find a row in a few page reads | btree | real | e2e | – | – | 2 | pending |
+| 6 | `hash-indexes` | Hash indexes: equality only | plans | real | e2e | – | – | 2 | pending |
+| 7 | `composite-indexes` | Composite indexes: column order matters | plans | real | e2e | – | – | 2 | pending |
+| 8 | `covering-indexes` | Covering indexes: answer from the index alone | plans | real | e2e | – | – | 2 | pending |
+| 9 | `index-selectivity` | Selectivity: when an index is worth it | plans | real | e2e | – | – | 2 | pending |
+| 10 | `full-table-scan` | Full table scan: read every page | scan | real | e2e | – | – | 2 | pending |
+| 11 | `index-scan` | Index scan: jump to the right pages | scan | real | e2e | – | – | 2 | pending |
+| 12 | `execution-plans` | Execution plans: the steps PostgreSQL takes | plans | real | e2e | – | – | 2 | pending |
+| 13 | `query-optimizer` | The query optimizer: estimates and statistics | plans | real | e2e | – | – | 2 | pending |
+| 14 | `nested-loop-join` | Nested loop join: compare every pair | joinalg | real | e2e | – | – | 2 | pending |
+| 15 | `hash-join` | Hash join: build a lookup table, then probe it | joinalg | real | e2e | – | – | 2 | pending |
+| 16 | `merge-join` | Merge join: zip two sorted lists | joinalg | real | e2e | – | – | 2 | pending |
+| 17 | `explain-analyze` | EXPLAIN ANALYZE: estimates against reality | plans | real | e2e | – | – | 2 | pending |
+| 18 | `query-performance` | Query performance: find the slow part, fix it | plans | real | e2e | – | – | 2 | pending |
 
 ## Level 4: Advanced Database Architecture
 
 | # | Topic | Lesson | Simulation | Engine | Builds | Expect | Result | Quiz | Review |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `acid` | ACID: all of it, or none of it | versions | real | e2e | – | – | 1 | pending |
-| 2 | `transactions` | Transactions: several changes, one decision | versions | real | e2e | – | – | 1 | pending |
-| 3 | `commit-rollback` | COMMIT, ROLLBACK and savepoints | versions | real | e2e | – | – | 1 | pending |
-| 4 | `isolation-levels` | Isolation levels: how much you see of others | sessions | model | e2e | – | – | 1 | pending |
-| 5 | `dirty-reads` | Dirty reads: never in PostgreSQL | sessions | model | e2e | – | – | 1 | pending |
-| 6 | `non-repeatable-reads` | Non-repeatable reads: the same row, a new value | sessions | model | e2e | – | – | 1 | pending |
-| 7 | `phantom-reads` | Phantom reads: new rows appear | sessions | model | e2e | – | – | 1 | pending |
-| 8 | `optimistic-locking` | Optimistic locking: check the version when you save | versions | real | e2e | – | – | 1 | pending |
-| 9 | `pessimistic-locking` | Pessimistic locking: SELECT … FOR UPDATE | sessions | model | e2e | – | – | 1 | pending |
-| 10 | `deadlocks` | Deadlocks: two sessions waiting for each other | sessions | model | e2e | – | – | 1 | pending |
-| 11 | `mvcc` | MVCC: readers never wait for writers | versions | real | e2e | – | – | 1 | pending |
-| 12 | `write-ahead-logging` | Write-ahead log: write it down first | versions | real | e2e | – | – | 1 | pending |
-| 13 | `connection-pooling` | Connection pooling: reuse, don't reconnect | pool | model | e2e | – | – | 1 | pending |
-| 14 | `read-replicas` | Read replicas: spread the reads | nodes | model | e2e | – | – | 1 | pending |
-| 15 | `replication` | Replication: shipping the log | nodes | model | e2e | – | – | 1 | pending |
-| 16 | `partitioning` | Partitioning: one table, many pieces | plans | real | e2e | – | – | 1 | pending |
-| 17 | `sharding` | Sharding: rows spread across servers | nodes | model | e2e | – | – | 1 | pending |
-| 18 | `failover` | Failover: a replica takes over | nodes | model | e2e | – | – | 1 | pending |
-| 19 | `backup-recovery` | Backup and point-in-time recovery | nodes | model | e2e | – | – | 1 | pending |
-| 20 | `migrations` | Migrations: changing a live schema safely | versions | real | e2e | – | – | 1 | pending |
+| 1 | `acid` | ACID: all of it, or none of it | versions | real | e2e | – | – | 2 | pending |
+| 2 | `transactions` | Transactions: several changes, one decision | versions | real | e2e | – | – | 2 | pending |
+| 3 | `commit-rollback` | COMMIT, ROLLBACK and savepoints | versions | real | e2e | – | – | 2 | pending |
+| 4 | `isolation-levels` | Isolation levels: how much you see of others | sessions | model | e2e | – | – | 2 | pending |
+| 5 | `dirty-reads` | Dirty reads: never in PostgreSQL | sessions | model | e2e | – | – | 2 | pending |
+| 6 | `non-repeatable-reads` | Non-repeatable reads: the same row, a new value | sessions | model | e2e | – | – | 2 | pending |
+| 7 | `phantom-reads` | Phantom reads: new rows appear | sessions | model | e2e | – | – | 2 | pending |
+| 8 | `optimistic-locking` | Optimistic locking: check the version when you save | versions | real | e2e | – | – | 2 | pending |
+| 9 | `pessimistic-locking` | Pessimistic locking: SELECT … FOR UPDATE | sessions | model | e2e | – | – | 2 | pending |
+| 10 | `deadlocks` | Deadlocks: two sessions waiting for each other | sessions | model | e2e | – | – | 2 | pending |
+| 11 | `mvcc` | MVCC: readers never wait for writers | versions | real | e2e | – | – | 2 | pending |
+| 12 | `write-ahead-logging` | Write-ahead log: write it down first | versions | real | e2e | – | – | 2 | pending |
+| 13 | `connection-pooling` | Connection pooling: reuse, don't reconnect | pool | model | e2e | – | – | 2 | pending |
+| 14 | `read-replicas` | Read replicas: spread the reads | nodes | model | e2e | – | – | 2 | pending |
+| 15 | `replication` | Replication: shipping the log | nodes | model | e2e | – | – | 2 | pending |
+| 16 | `partitioning` | Partitioning: one table, many pieces | plans | real | e2e | – | – | 2 | pending |
+| 17 | `sharding` | Sharding: rows spread across servers | nodes | model | e2e | – | – | 2 | pending |
+| 18 | `failover` | Failover: a replica takes over | nodes | model | e2e | – | – | 2 | pending |
+| 19 | `backup-recovery` | Backup and point-in-time recovery | nodes | model | e2e | – | – | 2 | pending |
+| 20 | `migrations` | Migrations: changing a live schema safely | versions | real | e2e | – | – | 2 | pending |
 
 ## Practice problems
 

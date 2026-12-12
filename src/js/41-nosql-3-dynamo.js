@@ -42,8 +42,8 @@ export function ddParts(t, o={}){
   for(let i=0;i<P;i++){
     const its = [...t.items.values()].filter(it=> t.partitionOf(it[t.pk], P)===i && !(o.hide && o.hide.has(ddK(t, it))))
       .sort((a, b)=> nqDdbCmp(String(a[t.pk]), String(b[t.pk])) || (t.sk ? nqDdbCmp(a[t.sk], b[t.sk]) : 0));
-    cols.push({id:'p' + i, title:`partition ${i + 1}`, cap:`${its.length} item${its.length===1 ? '' : 's'}`, cls: o.colCls ? o.colCls(i) : '', empty:'empty',
-      docs: its.map(it=> ({d:it, k:ddK(t, it), text:ddText(it, o.fields || Object.keys(it)), cls: o.cls ? o.cls(it) : ''}))});
+    cols.push({id:'p' + i, title:`partition ${i + 1}`, cap:`${its.length} item${its.length===1 ? '' : 's'}`, cls: o.colCls ? o.colCls(i) : '', empty:its.length ? 'not shown in this step' : 'empty',
+      docs: its.filter(it=> !o.only || o.only(it)).map(it=> ({d:it, k:ddK(t, it), text:ddText(it, o.fields || Object.keys(it)), cls: o.cls ? o.cls(it) : ''}))});
   }
   const F = o.fields || [];
   const out = o.out ? [{id:'out', cls:'dd-out', empty:'nothing yet', ...o.out, docs:o.out.docs.map(x=> ({...x, text:ddText(x.d, x.fields || F)}))}] : [];
@@ -325,9 +325,11 @@ NQ_SIMS['ddb-gsi'] = {
     const Fs = ['customer', 'placed', 'status', 'total'], keysF = ['customer', 'placed', 'status'];
     const ixCols = (o={})=>{ if(!gsi) return []; const ix = t.index('byStatus'), items = t.indexItems(ix);
       return ['paid', 'pending', 'shipped'].map(s=>{ const its = items.filter(it=> it.status===s && !(o.hide && o.hide.has(ddK(t, it))));
-        return {id:'x' + s, title:`byStatus: ${s}`, cap:`${its.length}`, cls:(o.on===s ? 'cur' : 'dd-ix'), docs:its.map(it=> ({d:it, k:'x' + ddK(t, it), text:ddText(t.projectFor(ix, it), p.proj==='keys' ? keysF : Fs), cls: o.cls ? o.cls(it) : ''}))}; }); };
-    const base = (o={})=> ({...ddParts(t, {fields:Fs, colCls:o.colCls, cls:o.cls, out:o.out, extra:ixCols(o.ix || {})}), cls:'dd-flow dd-p3'});
-    steps.push({note:`Question: "every pending order", for the packing team. The table is keyed by customer, so the key cannot answer it.${gsi ? ` The table has an index, byStatus, keyed by status and sorted by placed. DynamoDB keeps a second copy of each item there, grouped by status, ${p.proj==='keys' ? 'with only the key attributes' : 'with all attributes'}.` : ''}`, view:base()});
+        return {id:'x' + s, title:`byStatus: ${s}`, cap:`${its.length}`, cls:(o.on===s ? 'cur' : 'dd-ix'), empty:its.length ? 'not shown in this step' : 'nothing yet', docs:its.filter(it=> !o.fold || o.on===s || (o.cls && o.cls(it))).map(it=> ({d:it, k:'x' + ddK(t, it), text:ddText(t.projectFor(ix, it), p.proj==='keys' ? keysF : Fs), cls: o.cls ? o.cls(it) : ''}))}; }); };
+    /* after the first step only what the step is about is listed; the rest of the table and index show as counts, so
+       the picture fits a laptop screen (LR2-VIS-001) */
+    const base = (o={})=> ({...ddParts(t, {fields:Fs, colCls:o.colCls, cls:o.cls, only:o.only, out:o.out, extra:ixCols(o.ix || {})}), cls:'dd-flow dd-p3'});
+    steps.push({note:`Question: "every pending order", for the packing team. The table is keyed by customer, so the key cannot answer it.${gsi ? ` The table has an index, byStatus, keyed by status and sorted by placed. DynamoDB keeps a second copy of each item there, grouped by status, ${p.proj==='keys' ? 'with only the key attributes' : 'with all attributes'}.` : ''}`, view:gsi ? base({only:()=> false}) : base()});
     if(!gsi){
       const r = t.scan({FilterExpression:'#s = :p', ExpressionAttributeNames:{'#s':'status'}, ExpressionAttributeValues:{':p':'pending'}});
       steps.push({note:`Without an index the only way is a Scan of all ${r.ScannedCount} orders with a filter. ${r.Count} come back. That cost grows with the whole table, and the packing screen refreshes every minute.`, view:base({cls:it=> it.status==='pending' ? 'new' : 'look'}), kind:'stale',
@@ -337,15 +339,15 @@ NQ_SIMS['ddb-gsi'] = {
     }
     const r = t.query({IndexName:'byStatus', KeyConditionExpression:'#s = :p', ExpressionAttributeNames:{'#s':'status'}, ExpressionAttributeValues:{':p':'pending'}}), got = new Set(r.Items.map(it=> ddK(t, it)));
     steps.push({note:`Query the index for status = pending: one group, ${r.ScannedCount} items read, ${r.Count} returned${p.proj==='keys' ? ', each with only its keys' : ''}.`,
-      view:base({ix:{on:'pending', hide:got}, out:{title:'result', cap:`${r.Count} items`, gate:'Query byStatus', gateCls:'db-pass', docs:r.Items.map(it=> ({d:it, k:'x' + ddK(t, it), fields: p.proj==='keys' ? keysF : Fs, cls:'new'}))}}), kind:'ok',
+      view:base({only:()=> false, ix:{on:'pending', hide:got, fold:true}, out:{title:'result', cap:`${r.Count} items`, gate:'Query byStatus', gateCls:'db-pass', docs:r.Items.map(it=> ({d:it, k:'x' + ddK(t, it), fields: p.proj==='keys' ? keysF : Fs, cls:'new'}))}}), kind:'ok',
       log:[['aws dynamodb query --table-name Orders --index-name byStatus --key-condition-expression "#s = :p"', r.Items.map(it=> `${it.customer}  ${it.placed}${it.total!==undefined ? '  ' + it.total : ''}`).join('\n')]], metrics:[['Items read', r.ScannedCount, 'ok'], ['Read units', ddU(r.ConsumedCapacity.ReadCapacityUnits)]]});
     if(p.proj==='keys'){
       let extra = 0; r.Items.forEach(it=> extra += t.get({customer:it.customer, placed:it.placed}).ConsumedCapacity.ReadCapacityUnits);
-      steps.push({note:`The packing screen also needs each total, which a keys-only index does not hold. That means ${r.Count} more GetItems on the table (${ddU(extra)}). Project the attributes your query needs into the index; storage is cheaper than extra reads.`, view:base({ix:{hide:got}, out:{title:'result', cap:`${r.Count} items`, docs:r.Items.map(it=> ({d:t.get({customer:it.customer, placed:it.placed}).Item, k:'x' + ddK(t, it), fields:Fs, cls:'fresh'}))}}), kind:'stale',
+      steps.push({note:`The packing screen also needs each total, which a keys-only index does not hold. That means ${r.Count} more GetItems on the table (${ddU(extra)}). Project the attributes your query needs into the index; storage is cheaper than extra reads.`, view:base({only:it=> got.has(ddK(t, it)), ix:{hide:got, fold:true}, out:{title:'result', cap:`${r.Count} items`, docs:r.Items.map(it=> ({d:t.get({customer:it.customer, placed:it.placed}).Item, k:'x' + ddK(t, it), fields:Fs, cls:'fresh'}))}}), kind:'stale',
         metrics:[['Extra GetItems', r.Count, 'warn'], ['Extra read units', ddU(extra)]]});
     }
     const w = t.update({customer:'ben', placed:'2025-03-02#o111'}, {UpdateExpression:'SET #s = :s', ExpressionAttributeNames:{'#s':'status'}, ExpressionAttributeValues:{':s':'shipped'}});
-    steps.push({note:'Ben\'s order o111 ships: one UpdateItem on the table. DynamoDB moves its copy in the index from paid to shipped by itself, a moment later. You never write the index.', view:base({cls:it=> it.placed.endsWith('o111') ? 'fresh' : '', ix:{cls:it=> it.placed.endsWith('o111') ? 'fresh' : ''}}), kind:'ok',
+    steps.push({note:'Ben\'s order o111 ships: one UpdateItem on the table. DynamoDB moves its copy in the index from paid to shipped by itself, a moment later. You never write the index.', view:base({only:it=> it.placed.endsWith('o111'), cls:it=> it.placed.endsWith('o111') ? 'fresh' : '', ix:{fold:true, cls:it=> it.placed.endsWith('o111') ? 'fresh' : ''}}), kind:'ok',
       log:[['update-item --key \'{"customer":{"S":"ben"},"placed":{"S":"2025-03-02#o111"}}\' --update-expression "SET #s = :s"', '{}']], metrics:[['Write units', ddU(w.ConsumedCapacity.WriteCapacityUnits) + ' + the index copy']],
       deep:'Global secondary indexes are updated asynchronously, so reads from them are eventually consistent: a Query just after the write can still see o111 as paid. ConsistentRead is not allowed on a GSI. Each index write also costs write units.'});
     return {steps};

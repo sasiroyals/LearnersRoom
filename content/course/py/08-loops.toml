@@ -54,6 +54,16 @@ options = ["1", "2", "3"]
 answer = 1
 why = ["Not quite. n starts at 0, so the question is asked with n = 0, 1 and 2. It is True for 0 and 1.", "Right. True for n = 0 and n = 1, then False when n is 2.", "Not quite. When n becomes 2, 2 < 2 is False and the loop stops."]
 
+[lesson.step."2"]
+talk = "count is 1: 1 <= 3 is True."
+who = "count"
+say = "The question is asked before every round. True, so the block runs."
+
+[lesson.step."2.4"]
+talk = "count is 4: 4 <= 3 is False."
+who = "count"
+say = "The first False ends the loop. Python jumps to the line after the block."
+
 [[lesson]]
 id = "py-for-range"
 name = "for with range()"
@@ -92,6 +102,16 @@ options = ["2 3 4", "2 3 4 5", "0 1 2 3 4"]
 answer = 0
 why = ["Right. range(2, 5) starts at 2 and stops before 5.", "Not quite. The stop number 5 is never included.", "Not quite. With two numbers, range starts at the first one: 2."]
 
+[lesson.step."1"]
+talk = "i is 0."
+who = "i"
+say = "range(3) starts at 0, not 1."
+
+[lesson.step."1.4"]
+talk = "No numbers left."
+who = "i"
+say = "range(3) gave 0, 1 and 2: three rounds, stopping before 3."
+
 [[lesson]]
 id = "py-for-list"
 name = "for over a list"
@@ -129,6 +149,16 @@ for c in ['a', 'b']:
 options = ["aa bb", "ab ab", "a b"]
 answer = 0
 why = ["Right. c is 'a', then 'b', and c * 2 repeats it.", "Not quite. c holds one item at a time.", "Not quite. c * 2 repeats the letter."]
+
+[lesson.step."2"]
+talk = "pet is 'cat'."
+who = "pet"
+say = "The loop variable is tied to the first item."
+
+[lesson.step."2.2"]
+talk = "pet is 'dog'."
+who = "pet"
+say = "Each round, pet moves on to the next item."
 
 [[lesson]]
 id = "py-nested-for"
@@ -169,6 +199,36 @@ for a in range(3):
 options = ["7", "12", "4"]
 answer = 1
 why = ["Not quite. The counts multiply, they do not add.", "Right. 3 outer rounds x 4 inner rounds = 12.", "Not quite. The inner 4 rounds happen once for each of the 3 outer rounds."]
+
+[lesson.step."1"]
+talk = "row is 1."
+who = "row"
+say = "The outer loop starts its first round."
+
+[lesson.step."2"]
+talk = "col is 1."
+who = "col"
+say = "The inner loop starts. It will run through all of 1, 2, 3 before row changes."
+
+[lesson.step."3.3"]
+talk = "Printed: 3"
+who = "out"
+say = "1 × 3. The inner loop has done all three columns for row 1."
+
+[lesson.step."1.2"]
+talk = "row is 2."
+who = "row"
+say = "Outer round 2."
+
+[lesson.step."2.5"]
+talk = "col is back to 1."
+who = "col"
+say = "The inner loop starts again from the beginning for every outer round."
+
+[lesson.step."3.6"]
+talk = "Printed: 6"
+who = "out"
+say = "2 × 3. 2 outer rounds × 3 inner rounds: the print on line 3 ran 6 times."
 
 [[lesson]]
 id = "py-break"
@@ -214,6 +274,21 @@ options = ["1 2", "1 2 3", "1 2 4"]
 answer = 0
 why = ["Right. When x is 3, break runs before print, and 4 is never reached.", "Not quite. break runs before print(3).", "Not quite. break ends the whole loop, it does not just skip 3."]
 
+[lesson.step."6"]
+talk = "Printed: 4 is small"
+who = "out"
+say = "4 is not over 10, so the loop carries on to the print."
+
+[lesson.step."2.3"]
+talk = "n is 12."
+who = "n"
+say = "The third item."
+
+[lesson.step."4"]
+talk = "Printed: Found 12"
+who = "out"
+say = "12 > 10, so the if block runs. Next comes break."
+
 [[lesson]]
 id = "py-continue"
 name = "continue"
@@ -254,6 +329,31 @@ for w in ['a', 'skip', 'b']:
 options = ["a b", "a", "a skip b"]
 answer = 0
 why = ["Right. 'skip' is skipped, the loop carries on to 'b'.", "Not quite. continue does not end the loop; that would be break.", "Not quite. continue jumps past print for 'skip'."]
+
+[lesson.step."2"]
+talk = "n is 1: 1 % 2 is 1."
+who = "n"
+say = "Odd, so the test is false and continue is skipped."
+
+[lesson.step."2.2"]
+talk = "n is 2: even."
+who = "n"
+say = "2 % 2 == 0 is true, so the next line is continue."
+
+[lesson.step."1.3"]
+talk = "n is 3."
+who = "n"
+say = "continue jumped straight here: line 4 never ran for 2."
+
+[lesson.step."3.2"]
+talk = "n is 4: skip again."
+who = "n"
+say = "Even numbers never reach the print."
+
+[lesson.step."4.3"]
+talk = "Printed: 5"
+who = "out"
+say = "Only the odd numbers were printed. continue skipped single rounds; the loop itself kept going."
 
 [[lesson]]
 id = "py-loop-else"
@@ -304,6 +404,16 @@ options = ["Yes", "No"]
 answer = 1
 why = ["Not quite. break ran when x was 2, and break skips the else.", "Right. The loop ended with break, so else is skipped."]
 
+[lesson.step."1.2"]
+talk = "n is 5."
+who = "n"
+say = "3 was odd, so there was no break; the loop moves on."
+
+[lesson.step."1.4"]
+talk = "No items left, and no break."
+who = "n"
+say = "The loop finished normally, so its else block will run."
+
 [[lesson]]
 id = "py-running-total"
 name = "Running total"
@@ -345,6 +455,16 @@ print(t)'''
 options = ["4", "10", "1234"]
 answer = 1
 why = ["Not quite. That is the last item, not the sum.", "Right. 1 + 2 + 3 + 4 = 10.", "Not quite. These are numbers, so + adds them."]
+
+[lesson.step."4.2"]
+talk = "total is 8."
+who = "total"
+say = "3 + 5. The right side uses the current total, then the result replaces it."
+
+[lesson.step."4.3"]
+talk = "total is 10."
+who = "total"
+say = "3 + 5 + 2: after the loop, total holds the sum."
 
 [[lesson]]
 id = "py-counting"
@@ -389,3 +509,23 @@ print(c)'''
 options = ["2", "4", "32"]
 answer = 0
 why = ["Right. 12 and 20 are bigger than 10.", "Not quite. Only items that pass the test are counted.", "Not quite. c counts items, it does not add them."]
+
+[lesson.step."3"]
+talk = "w is 'hi'."
+who = "w"
+say = "Check each word in turn."
+
+[lesson.step."4"]
+talk = "'hi' starts with 'h'."
+who = "w"
+say = "The test passes, so the counter goes up."
+
+[lesson.step."4.2"]
+talk = "'yo' doesn't."
+who = "w"
+say = "The test fails, so count is left alone."
+
+[lesson.step."5.2"]
+talk = "count is 2."
+who = "count"
+say = "'hey' passed the test too."

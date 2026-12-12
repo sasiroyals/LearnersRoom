@@ -6,7 +6,7 @@ minutes = 45
 experience = ["mid", "senior"]
 topics = ["WebSockets", "Push vs polling", "Connection capacity"]
 concepts = ["real-time updates", "load balancing", "fault tolerance"]
-lessons = ["concept:realtime", "problem:chat", "concept:capacity", "concept:regions-zones"]
+lessons = ["concept:realtime", "problem:chat", "concept:capacity", "concept:regions-zones", "problem:collab-editor"]
 brief = """A chat app has about 1.5 million people online at once, 2.2 million in the evening. Today every open app asks the servers \"anything new for me?\" every 5 seconds, which is 294,000 requests a second, and almost every answer is \"no\". About 6,000 messages a second are actually sent. A new message should appear on the recipient's screen at once, not up to 5 seconds later, and the servers should stop drowning in empty checks. Design how messages reach online phones."""
 functional = [
   "An online user receives a new message the moment it is sent.",

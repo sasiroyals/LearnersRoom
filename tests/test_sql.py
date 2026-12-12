@@ -144,3 +144,14 @@ def test_interview_question_shape(q):
     assert bool(q.get("code")) == bool(q.get("ds")), f"{q['id']}: code and ds go together"
     if q.get("ds"):
         assert any(d["id"] == q["ds"] for d in DATASETS), f"{q['id']}: unknown dataset {q['ds']}"
+
+
+def test_first_query_by_lesson_three():
+    """LR2-EDU-005 (owner chose the reorder): what a database is, tables, then SELECT; reading before keys, keys before
+    INSERT, UPDATE and DELETE."""
+    import tomllib
+    first = tomllib.loads((ROOT / "content/sql/curriculum.toml").read_text())["level"][0]["concepts"]
+    assert first.index("select") <= 2
+    assert first.index("where") < first.index("order-by") < first.index("limit-offset") < first.index("primary-keys")
+    assert max(first.index(k) for k in ("primary-keys", "unique-constraints", "foreign-keys")) < first.index("insert")
+    assert first.index("insert") < first.index("update") < first.index("delete")

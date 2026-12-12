@@ -57,6 +57,31 @@ options = ["Yes, the underscore is only a convention", "No, it is an error"]
 answer = 0
 why = ["Right. Python trusts programmers; _ is a polite sign, not a lock.", "Not quite. Python does not block it."]
 
+[lesson.step."6"]
+talk = "amount is 30, more than 0."
+who = "amount"
+say = "The method checks the value before touching the internal `_cash`."
+
+[lesson.step."7"]
+talk = "My _cash is 30."
+who = "self"
+say = "Only `add` changes `_cash`, so the rule (no negative amounts) lives in one place."
+
+[lesson.step."6.2"]
+talk = "amount is -500: refused."
+who = "amount"
+say = "The check fails, so line 7 is skipped and `_cash` stays 30. Going through the method protected the data."
+
+[lesson.step."call.cash"]
+talk = "I'm the wallet being asked for its cash."
+who = "self"
+say = "Reading also goes through a method. The underscore says: don't reach for `_cash` directly."
+
+[lesson.step."10"]
+talk = "I return 30."
+who = "self"
+say = "The method hands back the value of `_cash`."
+
 [[lesson]]
 id = "py-property"
 name = "@property"
@@ -109,6 +134,26 @@ options = ["9", "<bound method>", "An error"]
 answer = 0
 why = ["Right. Reading the property runs it.", "Not quite. @property calls it for you.", "Not quite. No brackets needed."]
 
+[lesson.step."3"]
+talk = "My r is 2."
+who = "self"
+say = "The circle stores only its radius. The area is never stored; it is worked out when asked for."
+
+[lesson.step."7"]
+talk = "3.14 * 2 * 2 = 12.56."
+who = "self"
+say = "`c.area` had no brackets, yet the method ran and its result came back."
+
+[lesson.step."11"]
+talk = "My r is 10 now."
+who = "c"
+say = "Only r changed. area isn't stored, so there is nothing stale to update."
+
+[lesson.step."7.2"]
+talk = "3.14 * 10 * 10 = 314.0."
+who = "self"
+say = "Reading `c.area` again works it out from the new r: always up to date."
+
 [[lesson]]
 id = "py-setter"
 name = "Setters that check"
@@ -159,3 +204,33 @@ p.age = -5'''
 options = ["age becomes -5", "ValueError: age cannot be negative"]
 answer = 1
 why = ["Not quite. The setter checks first.", "Right. The setter raised an error, and _age kept its old value."]
+
+[lesson.step."call.__init__"]
+talk = "age is 30."
+who = "age"
+say = "`Person(30)` runs `__init__`. Its line `self.age = age` goes through the setter, not straight onto the object."
+
+[lesson.step."11"]
+talk = "value is 30, not negative."
+who = "value"
+say = "The setter checks the value before storing it."
+
+[lesson.step."call.age.2"]
+talk = "value is 31."
+who = "value"
+say = "`p.age = 31` looks like a plain assignment, but because age is a property it calls the setter."
+
+[lesson.step."11.2"]
+talk = "31 is fine too."
+who = "value"
+say = "The check passes again, so line 13 stores it."
+
+[lesson.step."call.age.3"]
+talk = "I'm the person being read."
+who = "self"
+say = "Reading `p.age` calls the getter on line 6, the method under `@property`."
+
+[lesson.step."7"]
+talk = "I return 31."
+who = "self"
+say = "The getter returns the stored `_age`. Outside code only ever sees `age`."

@@ -51,7 +51,13 @@ function measure(o) {
         L = Math.max(L, q.left); T = Math.max(T, q.top); R = Math.min(R, q.right); B = Math.min(B, q.bottom);
       }
     }
-    const full = r.left >= L - 1 && r.right <= R + 1 && r.top >= T - 1 && r.bottom <= B + 1;
+    // a picture that scrolls inside its own box (the fitted lesson stage) only counts when nothing in it is cut off
+    const ov = getComputedStyle(el), scrolls = /(auto|scroll|hidden|clip)/.test(ov.overflowY + ov.overflowX);
+    // ... and when no part of the picture spills out of its own box onto its neighbours (a flex item squeezed shorter
+    // than what it draws)
+    const spill = scrolls && [...el.children].some(c => c.clientHeight > 0 && getComputedStyle(c).position !== 'absolute' && c.scrollHeight > c.clientHeight + Math.max(24, c.clientHeight * .06));
+    const cut = scrolls && (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2) || spill;
+    const full = !cut && r.left >= L - 1 && r.right <= R + 1 && r.top >= T - 1 && r.bottom <= B + 1;
     const any = r.right > L && r.left < R && r.bottom > T && r.top < B;
     return { exists: true, full, any, y: Math.round(r.top + scrollY) };
   };
@@ -77,7 +83,7 @@ function measure(o) {
     pic = document.querySelector('#sd-canvas .sd-svg');
     line = null;
   }
-  const gate = o.kind === 'course' ? !!document.querySelector('#co-cap .sd-ask') : o.kind === 'sd' ? !!document.querySelector('#sd-cap .sd-ask') : false;
+  const gate = o.kind === 'course' ? !!document.querySelector('#co-cap .sd-ask') : o.kind === 'sd' ? !!document.querySelector('#sd-cap .sd-ask') : !!document.querySelector(o.scope + ' .lr-guess');
   return { next: box(next), exp: box(exp), pic: box(pic), line: line ? box(line) : null, gate, vw, vh, top, bottom };
 }
 
@@ -114,8 +120,15 @@ async function stepKit(page, M, id) {
       nx.click(); return true;
     }, [ctl.toString(), M.scope]);
     if (!moved) break;
-    await page.waitForFunction(([sc, k]) => { const bar = [...document.querySelectorAll(sc + ' .lr-steps')].find(e => e.offsetParent); return bar && +bar.dataset.k !== k; }, [M.scope, k], { timeout: 4000 }).catch(() => {});
+    await page.waitForFunction(([sc, k]) => { const bar = [...document.querySelectorAll(sc + ' .lr-steps')].find(e => e.offsetParent); return (bar && +bar.dataset.k !== k) || !!document.querySelector(sc + ' .lr-guess'); }, [M.scope, k], { timeout: 4000 }).catch(() => {});
     await page.waitForTimeout(60);
+    // LR2-EDU-008: the lesson's one guess holds the step; it is measured as a gate, then skipped
+    if (await page.evaluate(sc => !!document.querySelector(sc + ' .lr-guess'), M.scope)) {
+      await page.evaluate(toTop, M.scope);
+      out.push({ k, ...(await page.evaluate(measure, { kind: M.kind, scope: M.scope, ins })), gate: true });
+      await page.evaluate(sc => document.querySelector(sc + ' .lr-guess [data-gx="skip"]').click(), M.scope);
+      await page.waitForTimeout(60);
+    }
   }
   return out;
 }

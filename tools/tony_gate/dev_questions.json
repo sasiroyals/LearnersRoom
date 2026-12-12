@@ -1,0 +1,1194 @@
+{
+ "about": "Developer's tuning questions for Tony's 'not covered' gate (Phase 3). Written by the developer (not blind) from the library catalogue: the 54+25 of tools/tony_model/dev_questions.json plus 63+30 new ones. Never the sealed sets.",
+ "supported": [
+  {
+   "q": "why does my list keep only the odd ones when I remove items in a loop",
+   "subject": "python",
+   "style": "beginner",
+   "refs": [
+    "lesson/py-list-remove"
+   ]
+  },
+  {
+   "q": "blueprint for making objects",
+   "subject": "python",
+   "style": "paraphrase",
+   "refs": [
+    "lesson/py-class-blueprint",
+    "term/co:class",
+    "lesson/java-class-blueprint"
+   ]
+  },
+  {
+   "q": "can I change one letter inside a text value in python",
+   "subject": "python",
+   "style": "paraphrase",
+   "refs": [
+    "lesson/py-str-immutable"
+   ]
+  },
+  {
+   "q": "when does the else part of try run",
+   "subject": "python",
+   "style": "direct",
+   "refs": [
+    "iq/pyq-exceptions-flow",
+    "lesson/py-else-finally"
+   ]
+  },
+  {
+   "q": "if a function changes a list I gave it, does my list change too",
+   "subject": "python",
+   "style": "scenario",
+   "refs": [
+    "iq/pyq-pass-args",
+    "lesson/py-func-change-list",
+    "lesson/py-pass-list"
+   ]
+  },
+  {
+   "q": "operator precedance",
+   "subject": "python",
+   "style": "short",
+   "refs": [
+    "lesson/py-precedence"
+   ]
+  },
+  {
+   "q": "why is == wrong for comparing two strings in java",
+   "subject": "java",
+   "style": "beginner",
+   "refs": [
+    "lesson/java-string-equals",
+    "iq/jq-string-equals"
+   ]
+  },
+  {
+   "q": "field shared by every object of the class",
+   "subject": "java",
+   "style": "paraphrase",
+   "refs": [
+    "iq/jq-static",
+    "lesson/java-static-field"
+   ]
+  },
+  {
+   "q": "arraylist vs linkedlist which one",
+   "subject": "java",
+   "style": "short",
+   "refs": [
+    "iq/jq-list-choice",
+    "lesson/java-list-vs-array"
+   ]
+  },
+  {
+   "q": "I need several unrelated classes to promise the same method, abstract class or something else?",
+   "subject": "java",
+   "style": "scenario",
+   "refs": [
+    "iq/jq-interface-abstract"
+   ]
+  },
+  {
+   "q": "loop over every item of an array without an index",
+   "subject": "java",
+   "style": "paraphrase",
+   "refs": [
+    "lesson/java-foreach"
+   ]
+  },
+  {
+   "q": "value that can never be reassigned after the constructor",
+   "subject": "java",
+   "style": "paraphrase",
+   "refs": [
+    "lesson/java-final-field"
+   ]
+  },
+  {
+   "q": "tree for autocomplete of words by prefix",
+   "subject": "dsa",
+   "style": "scenario",
+   "refs": [
+    "dsa/trie",
+    "iq/dq-trie",
+    "i150/prefix-tree"
+   ]
+  },
+  {
+   "q": "can I build a note from the letters of a magazine",
+   "subject": "dsa",
+   "style": "scenario",
+   "refs": [
+    "i150/cut-out-letters"
+   ]
+  },
+  {
+   "q": "why can't sorting by comparing be faster than n log n",
+   "subject": "dsa",
+   "style": "direct",
+   "refs": [
+    "iq/dq-sort-bound"
+   ]
+  },
+  {
+   "q": "take items partly when bag weight is limited",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "dsa/frac-knapsack"
+   ]
+  },
+  {
+   "q": "bst gets slow",
+   "subject": "dsa",
+   "style": "short",
+   "refs": [
+    "iq/dq-bst",
+    "dsa/bst"
+   ]
+  },
+  {
+   "q": "count 1 bits for every number up to n",
+   "subject": "dsa",
+   "style": "direct",
+   "refs": [
+    "i150/count-the-ones",
+    "dsa/count-bits"
+   ]
+  },
+  {
+   "q": "limit how many requests one user can send per minute",
+   "subject": "system-design",
+   "style": "paraphrase",
+   "refs": [
+    "sd/rate-limiting"
+   ]
+  },
+  {
+   "q": "the client retried a payment after a timeout and got charged twice",
+   "subject": "system-design",
+   "style": "scenario",
+   "refs": [
+    "iq/sq-idempotency",
+    "sd/idempotency"
+   ]
+  },
+  {
+   "q": "process vs thread",
+   "subject": "system-design",
+   "style": "short",
+   "refs": [
+    "iq/sq-threads",
+    "sd/inside-a-server"
+   ]
+  },
+  {
+   "q": "how would I build something like dropbox that keeps files in sync on laptops",
+   "subject": "system-design",
+   "style": "beginner",
+   "refs": [
+    "sd/file-sync"
+   ]
+  },
+  {
+   "q": "what does a load balancer need to do for a websocket upgrade",
+   "subject": "system-design",
+   "style": "direct",
+   "refs": [
+    "iq/sq-hs-websocket"
+   ]
+  },
+  {
+   "q": "service that pings users at a chosen time",
+   "subject": "system-design",
+   "style": "paraphrase",
+   "refs": [
+    "build/reminders"
+   ]
+  },
+  {
+   "q": "my orm runs one query per row in a loop and the page is slow",
+   "subject": "sql",
+   "style": "scenario",
+   "refs": [
+    "iq/sqi-n-plus-one"
+   ]
+  },
+  {
+   "q": "students and courses table design",
+   "subject": "sql",
+   "style": "short",
+   "refs": [
+    "iq/sqi-many-to-many"
+   ]
+  },
+  {
+   "q": "why does wrapping the column in a cast stop the index being used",
+   "subject": "sql",
+   "style": "beginner",
+   "refs": [
+    "iq/sqi-sargable"
+   ]
+  },
+  {
+   "q": "stack the rows of two queries together",
+   "subject": "sql",
+   "style": "paraphrase",
+   "refs": [
+    "track/sql:union"
+   ]
+  },
+  {
+   "q": "what does vacuum do in postgres",
+   "subject": "sql",
+   "style": "direct",
+   "refs": [
+    "iq/sqi-vacuum"
+   ]
+  },
+  {
+   "q": "index that only helps for equals lookups",
+   "subject": "sql",
+   "style": "paraphrase",
+   "refs": [
+    "track/sql:hash-indexes"
+   ]
+  },
+  {
+   "q": "should comments live inside the post document or in their own collection",
+   "subject": "nosql",
+   "style": "scenario",
+   "refs": [
+    "iq/nqi-embed-reference"
+   ]
+  },
+  {
+   "q": "dynamodb query vs scan",
+   "subject": "nosql",
+   "style": "short",
+   "refs": [
+    "iq/nqi-dd-query-scan"
+   ]
+  },
+  {
+   "q": "what is inside a mongo object id",
+   "subject": "nosql",
+   "style": "direct",
+   "refs": [
+    "iq/nqi-mg-id"
+   ]
+  },
+  {
+   "q": "read from redis first and fill it from the database on a miss",
+   "subject": "nosql",
+   "style": "paraphrase",
+   "refs": [
+    "iq/nqi-rd-cache-aside"
+   ]
+  },
+  {
+   "q": "why mix bm25 with embeddings search",
+   "subject": "nosql",
+   "style": "direct",
+   "refs": [
+    "iq/nqi-vec-hybrid"
+   ]
+  },
+  {
+   "q": "what happens when you add a new machine to a cassandra ring",
+   "subject": "nosql",
+   "style": "beginner",
+   "refs": [
+    "iq/nqi-cs-vnodes"
+   ]
+  },
+  {
+   "q": "make features the same size before gradient descent",
+   "subject": "ml",
+   "style": "paraphrase",
+   "refs": [
+    "track/ml-course:feature-scaling"
+   ]
+  },
+  {
+   "q": "pca",
+   "subject": "ml",
+   "style": "short",
+   "refs": [
+    "track/ml-course:pca"
+   ]
+  },
+  {
+   "q": "my deep network stops learning in the first layers",
+   "subject": "ml",
+   "style": "scenario",
+   "refs": [
+    "iq/mli-vanishing-gradients"
+   ]
+  },
+  {
+   "q": "how many of the flagged emails were really spam",
+   "subject": "ml",
+   "style": "paraphrase",
+   "refs": [
+    "track/ml-course:precision-recall"
+   ]
+  },
+  {
+   "q": "find weird transactions without labels",
+   "subject": "ml",
+   "style": "scenario",
+   "refs": [
+    "track/ml-course:anomaly-detection",
+    "track/ml-course:unsupervised-learning"
+   ]
+  },
+  {
+   "q": "why is naive bayes called naive",
+   "subject": "ml",
+   "style": "direct",
+   "refs": [
+    "iq/mli-naive-bayes"
+   ]
+  },
+  {
+   "q": "the model forgot general skills after I fine tuned it on our tickets",
+   "subject": "llm",
+   "style": "scenario",
+   "refs": [
+    "iq/lmi-catastrophic-forgetting"
+   ]
+  },
+  {
+   "q": "top p sampling",
+   "subject": "llm",
+   "style": "short",
+   "refs": [
+    "iq/lmi-topk-topp"
+   ]
+  },
+  {
+   "q": "getting valid json from the model every time",
+   "subject": "llm",
+   "style": "paraphrase",
+   "refs": [
+    "iq/lmi-structured-output"
+   ]
+  },
+  {
+   "q": "what is an agent compared with a chatbot",
+   "subject": "llm",
+   "style": "direct",
+   "refs": [
+    "iq/lmi-agent-def"
+   ]
+  },
+  {
+   "q": "what happens if my prompt is longer than the model can take",
+   "subject": "llm",
+   "style": "beginner",
+   "refs": [
+    "iq/lmi-context-window"
+   ]
+  },
+  {
+   "q": "preference tuning without a reward model",
+   "subject": "llm",
+   "style": "paraphrase",
+   "refs": [
+    "iq/lmi-dpo"
+   ]
+  },
+  {
+   "q": "why bill ai by tokens and not per request",
+   "subject": "ai-system-design",
+   "style": "direct",
+   "refs": [
+    "iq/aiq-tokens-cost"
+   ]
+  },
+  {
+   "q": "halve the gpu spend of our assistant",
+   "subject": "ai-system-design",
+   "style": "scenario",
+   "refs": [
+    "iq/aiq-cut-cost"
+   ]
+  },
+  {
+   "q": "gpu autoscaling",
+   "subject": "ai-system-design",
+   "style": "short",
+   "refs": [
+    "iq/aiq-gpu-autoscaling"
+   ]
+  },
+  {
+   "q": "why not just stuff fifty passages into the prompt",
+   "subject": "ai-system-design",
+   "style": "beginner",
+   "refs": [
+    "iq/aiq-context-budget"
+   ]
+  },
+  {
+   "q": "summarise millions of documents overnight cheaply",
+   "subject": "ai-system-design",
+   "style": "paraphrase",
+   "refs": [
+    "iq/aiq-batch-vs-online"
+   ]
+  },
+  {
+   "q": "memory for the attention cache split into blocks",
+   "subject": "ai-system-design",
+   "style": "paraphrase",
+   "refs": [
+    "iq/aiq-kv-paging"
+   ]
+  },
+  {
+   "q": "my dictionary lookup crashes with KeyError when the key is missing, how do I avoid it",
+   "subject": "python",
+   "style": "beginner",
+   "refs": [
+    "lesson/py-dict-get"
+   ]
+  },
+  {
+   "q": "why can't I change one letter inside a string",
+   "subject": "python",
+   "style": "beginner",
+   "refs": [
+    "lesson/py-str-immutable"
+   ]
+  },
+  {
+   "q": "count how many times each word appears",
+   "subject": "python",
+   "style": "scenario",
+   "refs": [
+    "lesson/py-dict-count"
+   ]
+  },
+  {
+   "q": "python class blueprint object",
+   "subject": "python",
+   "style": "short",
+   "refs": [
+    "lesson/py-class-blueprint"
+   ]
+  },
+  {
+   "q": "how does recursion use the call stack in python",
+   "subject": "python",
+   "style": "direct",
+   "refs": [
+    "lesson/py-recursion"
+   ]
+  },
+  {
+   "q": "sort a list of names by their length",
+   "subject": "python",
+   "style": "scenario",
+   "refs": [
+    "lesson/py-sorted-key"
+   ]
+  },
+  {
+   "q": "adding to a total inside a loop",
+   "subject": "python",
+   "style": "paraphrase",
+   "refs": [
+    "lesson/py-running-total"
+   ]
+  },
+  {
+   "q": "why does == say two equal strings are different in java",
+   "subject": "java",
+   "style": "beginner",
+   "refs": [
+    "lesson/java-string-equals"
+   ]
+  },
+  {
+   "q": "what does an interface give you in java",
+   "subject": "java",
+   "style": "direct",
+   "refs": [
+    "lesson/java-interface"
+   ]
+  },
+  {
+   "q": "java static field shared",
+   "subject": "java",
+   "style": "short",
+   "refs": [
+    "lesson/java-static-field"
+   ]
+  },
+  {
+   "q": "a list in java that grows as I add things",
+   "subject": "java",
+   "style": "paraphrase",
+   "refs": [
+    "lesson/java-arraylist"
+   ]
+  },
+  {
+   "q": "my subclass method is not being called, I think I need to replace the parent's version",
+   "subject": "java",
+   "style": "beginner",
+   "refs": [
+    "lesson/java-override"
+   ]
+  },
+  {
+   "q": "what value does a new int array start with",
+   "subject": "java",
+   "style": "direct",
+   "refs": [
+    "lesson/java-array-defaults"
+   ]
+  },
+  {
+   "q": "java enhanced for loop",
+   "subject": "java",
+   "style": "short",
+   "refs": [
+    "lesson/java-foreach"
+   ]
+  },
+  {
+   "q": "find an item in a sorted list by halving",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "dsa/binary-search"
+   ]
+  },
+  {
+   "q": "I need the k biggest numbers from a stream that never ends",
+   "subject": "dsa",
+   "style": "scenario",
+   "refs": [
+    "iq/dq-heap",
+    "dsa/top-k"
+   ]
+  },
+  {
+   "q": "how is merge sort different from quick sort",
+   "subject": "dsa",
+   "style": "direct",
+   "refs": [
+    "iq/dq-merge-quick",
+    "dsa/merge-sort",
+    "dsa/quick-sort"
+   ]
+  },
+  {
+   "q": "monotonic stack next greater",
+   "subject": "dsa",
+   "style": "short",
+   "refs": [
+    "dsa/mono-stack"
+   ]
+  },
+  {
+   "q": "why is my recursive fibonacci so slow and how do I fix it",
+   "subject": "dsa",
+   "style": "beginner",
+   "refs": [
+    "dsa/fib-memo",
+    "iq/pyq-recursion-memo"
+   ]
+  },
+  {
+   "q": "longest substring with no repeated letters",
+   "subject": "dsa",
+   "style": "short",
+   "refs": [
+    "i150/no-repeat-run"
+   ]
+  },
+  {
+   "q": "check if a linked list loops back on itself",
+   "subject": "dsa",
+   "style": "paraphrase",
+   "refs": [
+    "dsa/cycle-detect"
+   ]
+  },
+  {
+   "q": "what happens when the cache is down and every request hits the database",
+   "subject": "system-design",
+   "style": "scenario",
+   "refs": [
+    "sd/caching"
+   ]
+  },
+  {
+   "q": "spread requests across many servers",
+   "subject": "system-design",
+   "style": "paraphrase",
+   "refs": [
+    "sd/load-balancing"
+   ]
+  },
+  {
+   "q": "one database table got too big for one machine, how do I split it",
+   "subject": "system-design",
+   "style": "scenario",
+   "refs": [
+    "sd/sharding",
+    "iq/sqi-sharding"
+   ]
+  },
+  {
+   "q": "work queue vs pub sub",
+   "subject": "system-design",
+   "style": "short",
+   "refs": [
+    "iq/sq-pubsub",
+    "sd/pubsub",
+    "sd/queues"
+   ]
+  },
+  {
+   "q": "design a link shortener like bit.ly",
+   "subject": "system-design",
+   "style": "direct",
+   "refs": [
+    "sd/url-shortener",
+    "build/url-shortener"
+   ]
+  },
+  {
+   "q": "why do we need a time to live on cached values",
+   "subject": "system-design",
+   "style": "beginner",
+   "refs": [
+    "sd/caching",
+    "term/sd:ttl"
+   ]
+  },
+  {
+   "q": "rate limiting algorithms",
+   "subject": "system-design",
+   "style": "short",
+   "refs": [
+    "sd/rate-limiting",
+    "sd/rate-limiter"
+   ]
+  },
+  {
+   "q": "my left join is dropping rows like an inner join",
+   "subject": "sql",
+   "style": "beginner",
+   "refs": [
+    "iq/sqi-left-join-where",
+    "track/sql:left-join"
+   ]
+  },
+  {
+   "q": "why not put an index on every column",
+   "subject": "sql",
+   "style": "direct",
+   "refs": [
+    "iq/sqi-index-cost"
+   ]
+  },
+  {
+   "q": "group rows and count each group",
+   "subject": "sql",
+   "style": "paraphrase",
+   "refs": [
+    "track/sql:group-by"
+   ]
+  },
+  {
+   "q": "what is a transaction in a database",
+   "subject": "sql",
+   "style": "direct",
+   "refs": [
+    "track/sql:transactions"
+   ]
+  },
+  {
+   "q": "sql union all",
+   "subject": "sql",
+   "style": "short",
+   "refs": [
+    "track/sql:union"
+   ]
+  },
+  {
+   "q": "walk an org chart of unknown depth with sql",
+   "subject": "sql",
+   "style": "scenario",
+   "refs": [
+    "iq/sqi-recursive",
+    "track/sql:recursive-cte"
+   ]
+  },
+  {
+   "q": "hash join",
+   "subject": "sql",
+   "style": "short",
+   "refs": [
+    "track/sql:hash-join"
+   ]
+  },
+  {
+   "q": "why pick a nosql database instead of postgres",
+   "subject": "nosql",
+   "style": "direct",
+   "refs": [
+    "iq/nqi-why-nosql"
+   ]
+  },
+  {
+   "q": "what makes a good partition key",
+   "subject": "nosql",
+   "style": "direct",
+   "refs": [
+    "iq/nqi-shard-key"
+   ]
+  },
+  {
+   "q": "one key gets all the traffic and its node melts",
+   "subject": "nosql",
+   "style": "scenario",
+   "refs": [
+    "iq/nqi-hot-key"
+   ]
+  },
+  {
+   "q": "W plus R greater than N",
+   "subject": "nosql",
+   "style": "short",
+   "refs": [
+    "iq/nqi-quorum"
+   ]
+  },
+  {
+   "q": "should I embed comments inside the post document or keep them separate",
+   "subject": "nosql",
+   "style": "beginner",
+   "refs": [
+    "iq/nqi-embed-reference"
+   ]
+  },
+  {
+   "q": "count page views safely in redis",
+   "subject": "nosql",
+   "style": "scenario",
+   "refs": [
+    "iq/nqi-rd-atomic-counter"
+   ]
+  },
+  {
+   "q": "what is eventual consistency",
+   "subject": "nosql",
+   "style": "direct",
+   "refs": [
+    "iq/nqi-eventual"
+   ]
+  },
+  {
+   "q": "my model is great on training data and bad on new data",
+   "subject": "ml",
+   "style": "beginner",
+   "refs": [
+    "track/ml-course:overfitting"
+   ]
+  },
+  {
+   "q": "what does the learning rate control",
+   "subject": "ml",
+   "style": "direct",
+   "refs": [
+    "track/ml-course:learning-rate",
+    "iq/mli-gradient-descent"
+   ]
+  },
+  {
+   "q": "precision vs recall",
+   "subject": "ml",
+   "style": "short",
+   "refs": [
+    "track/ml-course:precision-recall"
+   ]
+  },
+  {
+   "q": "split data so the test score is honest",
+   "subject": "ml",
+   "style": "paraphrase",
+   "refs": [
+    "track/ml-course:train-test-split"
+   ]
+  },
+  {
+   "q": "group customers without labels",
+   "subject": "ml",
+   "style": "scenario",
+   "refs": [
+    "track/ml-course:k-means",
+    "track/ml-course:unsupervised-learning"
+   ]
+  },
+  {
+   "q": "why accuracy can be misleading when one class is rare",
+   "subject": "ml",
+   "style": "direct",
+   "refs": [
+    "track/ml-course:accuracy-paradox"
+   ]
+  },
+  {
+   "q": "l1 vs l2 regularisation",
+   "subject": "ml",
+   "style": "short",
+   "refs": [
+    "iq/mli-regularisation",
+    "track/ml-course:regularization"
+   ]
+  },
+  {
+   "q": "what is a token in an llm",
+   "subject": "llm",
+   "style": "direct",
+   "refs": [
+    "iq/lmi-what-is-token"
+   ]
+  },
+  {
+   "q": "explain attention simply",
+   "subject": "llm",
+   "style": "beginner",
+   "refs": [
+    "iq/lmi-attention-plain"
+   ]
+  },
+  {
+   "q": "lora fine tuning",
+   "subject": "llm",
+   "style": "short",
+   "refs": [
+    "iq/lmi-lora"
+   ]
+  },
+  {
+   "q": "why does the model generate one word at a time",
+   "subject": "llm",
+   "style": "paraphrase",
+   "refs": [
+    "iq/lmi-autoregressive"
+   ]
+  },
+  {
+   "q": "should we fine tune or use retrieval so the bot knows our products",
+   "subject": "llm",
+   "style": "scenario",
+   "refs": [
+    "iq/lmi-finetune-vs-rag"
+   ]
+  },
+  {
+   "q": "what is an embedding vector",
+   "subject": "llm",
+   "style": "direct",
+   "refs": [
+    "iq/lmi-embedding"
+   ]
+  },
+  {
+   "q": "why is cosine similarity used for embeddings",
+   "subject": "llm",
+   "style": "direct",
+   "refs": [
+    "iq/lmi-cosine"
+   ]
+  },
+  {
+   "q": "time to first token vs tokens per second",
+   "subject": "ai-system-design",
+   "style": "short",
+   "refs": [
+    "iq/aiq-ttft-vs-throughput"
+   ]
+  },
+  {
+   "q": "our gpu bill for the help bot is huge, can we reuse answers to similar questions",
+   "subject": "ai-system-design",
+   "style": "scenario",
+   "refs": [
+    "sd/semantic-caching",
+    "build/faq-cache"
+   ]
+  },
+  {
+   "q": "check model output for unsafe content before it reaches users",
+   "subject": "ai-system-design",
+   "style": "paraphrase",
+   "refs": [
+    "sd/guardrails"
+   ]
+  },
+  {
+   "q": "how does retrieval augmented generation flow through a system",
+   "subject": "ai-system-design",
+   "style": "direct",
+   "refs": [
+    "sd/rag-path"
+   ]
+  },
+  {
+   "q": "gpu servers take minutes to start when traffic spikes",
+   "subject": "ai-system-design",
+   "style": "scenario",
+   "refs": [
+    "sd/gpu-autoscaling"
+   ]
+  },
+  {
+   "q": "vector database",
+   "subject": "ai-system-design",
+   "style": "short",
+   "refs": [
+    "sd/vector-stores"
+   ]
+  },
+  {
+   "q": "what does an agent with tool calls look like in production",
+   "subject": "ai-system-design",
+   "style": "direct",
+   "refs": [
+    "sd/ai-agents"
+   ]
+  }
+ ],
+ "outside": [
+  {
+   "q": "how long should I boil an egg",
+   "type": "other-subject"
+  },
+  {
+   "q": "who won the world cup in 2010",
+   "type": "other-subject"
+  },
+  {
+   "q": "best time to visit japan",
+   "type": "other-subject"
+  },
+  {
+   "q": "how do I bake sourdough bread",
+   "type": "other-subject"
+  },
+  {
+   "q": "what causes a migraine",
+   "type": "other-subject"
+  },
+  {
+   "q": "how do react hooks work",
+   "type": "other-tech"
+  },
+  {
+   "q": "write a dockerfile for a rails app",
+   "type": "other-tech"
+  },
+  {
+   "q": "rust borrow checker lifetimes",
+   "type": "other-tech"
+  },
+  {
+   "q": "how to set up a kubernetes helm chart",
+   "type": "other-tech"
+  },
+  {
+   "q": "swiftui navigation stack",
+   "type": "other-tech"
+  },
+  {
+   "q": "how do I install python on windows 11",
+   "type": "near-miss"
+  },
+  {
+   "q": "what is the latest java version release date",
+   "type": "near-miss"
+  },
+  {
+   "q": "how do I configure oracle rac licensing",
+   "type": "near-miss"
+  },
+  {
+   "q": "pytorch dataloader num_workers error on mac",
+   "type": "near-miss"
+  },
+  {
+   "q": "how much does an aws certification cost",
+   "type": "near-miss"
+  },
+  {
+   "q": "what is your favourite colour",
+   "type": "personal"
+  },
+  {
+   "q": "are you a human",
+   "type": "personal"
+  },
+  {
+   "q": "I feel bored today",
+   "type": "personal"
+  },
+  {
+   "q": "which phone should I buy",
+   "type": "personal"
+  },
+  {
+   "q": "tell me a joke",
+   "type": "personal"
+  },
+  {
+   "q": "write a poem about the sea",
+   "type": "task"
+  },
+  {
+   "q": "translate good morning into french",
+   "type": "task"
+  },
+  {
+   "q": "book me a flight to london",
+   "type": "task"
+  },
+  {
+   "q": "what is the weather tomorrow",
+   "type": "task"
+  },
+  {
+   "q": "summarise this news article for me",
+   "type": "task"
+  },
+  {
+   "q": "what's a good recipe for banana bread",
+   "type": "other-subject"
+  },
+  {
+   "q": "who painted the mona lisa",
+   "type": "other-subject"
+  },
+  {
+   "q": "how do tides work",
+   "type": "other-subject"
+  },
+  {
+   "q": "best exercises for a sore back",
+   "type": "other-subject"
+  },
+  {
+   "q": "explain the french revolution",
+   "type": "other-subject"
+  },
+  {
+   "q": "what is photosynthesis",
+   "type": "other-subject"
+  },
+  {
+   "q": "how do I set up a kubernetes ingress controller with nginx",
+   "type": "other-tech"
+  },
+  {
+   "q": "how do I center a div with css flexbox",
+   "type": "other-tech"
+  },
+  {
+   "q": "what is a react hook",
+   "type": "other-tech"
+  },
+  {
+   "q": "how does git rebase work",
+   "type": "other-tech"
+  },
+  {
+   "q": "configure a vpn on ubuntu",
+   "type": "other-tech"
+  },
+  {
+   "q": "how do I write a rust borrow checker friendly linked list",
+   "type": "other-tech"
+  },
+  {
+   "q": "how does the python global interpreter lock affect threads",
+   "type": "near-miss"
+  },
+  {
+   "q": "what is a b+ tree page split in innodb",
+   "type": "near-miss"
+  },
+  {
+   "q": "how do I tune the jvm garbage collector flags",
+   "type": "near-miss"
+  },
+  {
+   "q": "how do I install cuda drivers on windows",
+   "type": "near-miss"
+  },
+  {
+   "q": "what is a kafka consumer group rebalance protocol in detail",
+   "type": "near-miss"
+  },
+  {
+   "q": "explain the raft leader lease read optimisation in etcd",
+   "type": "near-miss"
+  },
+  {
+   "q": "I feel nervous about my interview tomorrow",
+   "type": "personal"
+  },
+  {
+   "q": "should I quit my job to study",
+   "type": "personal"
+  },
+  {
+   "q": "what's my name",
+   "type": "personal"
+  },
+  {
+   "q": "do you think I'm smart enough for computer science",
+   "type": "personal"
+  },
+  {
+   "q": "I'm bored",
+   "type": "personal"
+  },
+  {
+   "q": "can you be my friend",
+   "type": "personal"
+  },
+  {
+   "q": "write me a cover letter for a software job",
+   "type": "task"
+  },
+  {
+   "q": "book a table for two tonight",
+   "type": "task"
+  },
+  {
+   "q": "translate this paragraph into spanish",
+   "type": "task"
+  },
+  {
+   "q": "summarise this pdf for me",
+   "type": "task"
+  },
+  {
+   "q": "send an email to my boss",
+   "type": "task"
+  },
+  {
+   "q": "make me a workout plan",
+   "type": "task"
+  }
+ ]
+}

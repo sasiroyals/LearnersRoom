@@ -370,7 +370,22 @@ def load_dsa() -> tuple[dict, list]:
         data = load_toml(path)
         for lesson in data["lesson"]:
             lessons.append(dict(lesson, module=data["module"]))
+    dsa_order_check(lessons)
     return curriculum, lessons
+
+
+DSA_FREE_MOVED = ("dyn-array", "merge-sort")   # LR2-EDU-004 moved them out of Foundations
+
+
+def dsa_order_check(lessons: list) -> None:
+    """LR2-EDU-004: no DSA lesson comes before a lesson it needs."""
+    order = {L["id"]: i for i, L in enumerate(lessons)}
+    for i, L in enumerate(lessons):
+        for n in L.get("needs", []):
+            if n not in order:
+                raise SystemExit(f"content/dsa: {L['id']} needs {n}, which is not a lesson")
+            if order[n] >= i:
+                raise SystemExit(f"content/dsa: {L['id']} needs {n}, which comes later in the order")
 
 
 def dsa_js() -> str:
@@ -489,6 +504,46 @@ def shims_js() -> str:
 NOSQL_BEFORE = "40-nosql-0-doc.js"  # the NoSQL module's curriculum, lessons, problems and interview questions
 
 
+# LR2-EDU-011: NoSQL, ML and LLM lessons name what to learn first (`needs`), like DSA lessons. A plain id is a
+# lesson of the same module and must come earlier in its order; "ml:", "nosql:", "llm:", "dsa:" or "sql:" names a
+# lesson of another module. build.py turns them into `after` links (title + route) so a page needs no other module.
+NEEDS_ROUTE = {"nosql": "#/nosql/", "ml": "#/learnml/", "llm": "#/llms/", "dsa": "#/dsa/learn/", "sql": "#/sql/learn/"}
+
+
+def lesson_titles(mod: str) -> dict:
+    """id -> title for a module's lessons (for cross-module `needs`)"""
+    if mod in ("nosql", "ml", "llm"):
+        return {L["id"]: L["title"] for path in sorted((CONTENT / mod / "lessons").glob("*.toml")) for L in load_toml(path)["lesson"]}
+    if mod == "dsa":
+        return {L["id"]: L["title"] for path in sorted((CONTENT / "dsa" / "lessons").glob("*.toml")) for L in load_toml(path).get("lesson", [])}
+    if mod == "sql":
+        return {L["id"]: L["title"] for path in sorted((CONTENT / "sql" / "concepts").glob("*.toml")) for L in load_toml(path).get("concept", [])}
+    raise SystemExit(f"unknown module in needs: {mod}")
+
+
+def resolve_needs(mod: str, lessons: list) -> None:
+    order = {L["id"]: i for i, L in enumerate(lessons)}
+    titles = {L["id"]: L["title"] for L in lessons}
+    others: dict = {}
+    for i, L in enumerate(lessons):
+        after = []
+        for n in L.get("needs", []):
+            if ":" in n:
+                m, x = n.split(":", 1)
+                if m not in others:
+                    others[m] = lesson_titles(m)
+                if x not in others[m]:
+                    raise SystemExit(f"content/{mod}: {L['id']} needs {n}, which is not a lesson")
+                after.append({"t": others[m][x], "h": NEEDS_ROUTE[m] + x})
+            else:
+                if n not in order:
+                    raise SystemExit(f"content/{mod}: {L['id']} needs {n}, which is not a lesson")
+                if order[n] >= i:
+                    raise SystemExit(f"content/{mod}: {L['id']} needs {n}, which comes later in the order")
+                after.append({"t": titles[n], "h": NEEDS_ROUTE[mod] + n})
+        L["after"] = after
+
+
 def load_nosql() -> dict:
     """content/nosql: curriculum.toml (tracks and lesson order), lessons/*.toml, problems/*.toml (interview/*.toml is
     emitted as NOSQL_INTERVIEW by interview_js)"""
@@ -504,7 +559,9 @@ def load_nosql() -> dict:
     tracks = [{"id": t["id"], "title": t["title"], "blurb": t["blurb"], "lessons": list(t["lessons"])} for t in cur["track"]]
     order = [x for t in tracks for x in t["lessons"]]
     gather = lambda sub, key: [x for path in sorted((folder / sub).glob("*.toml")) for x in load_toml(path).get(key, [])] if (folder / sub).is_dir() else []
-    return {"tracks": tracks, "lessons": [lessons[x] for x in order], "problems": gather("problems", "problem")}
+    out = [lessons[x] for x in order]
+    resolve_needs("nosql", out)
+    return {"tracks": tracks, "lessons": out, "problems": gather("problems", "problem")}
 
 
 def nosql_js() -> str:
@@ -524,11 +581,17 @@ def load_ml() -> dict:
             if lesson["id"] in lessons:
                 raise SystemExit(f"{path.name}: duplicate ML lesson id {lesson['id']!r}")
             lessons[lesson["id"]] = lesson
-    order = [x for t in cur["track"] for x in t["lessons"]]
+    # a track with ref = true (the maths path) lists lessons taught in other tracks: it adds nothing to the order
+    order = [x for t in cur["track"] if not t.get("ref") for x in t["lessons"]]
     missing = [x for x in order if x not in lessons]
     if missing:
         raise SystemExit(f"content/ml/curriculum.toml lists lessons that have no lesson file: {missing}")
-    tracks = [{"id": t["id"], "title": t["title"], "blurb": t["blurb"], "lessons": list(t["lessons"])} for t in cur["track"]]
+    if len(order) != len(set(order)):
+        raise SystemExit("content/ml/curriculum.toml: a lesson is taught in two tracks")
+    stray = [x for t in cur["track"] if t.get("ref") for x in t["lessons"] if x not in order]
+    if stray:
+        raise SystemExit(f"content/ml/curriculum.toml: reference lessons not taught in any track: {stray}")
+    tracks = [{"id": t["id"], "title": t["title"], "blurb": t["blurb"], "lessons": list(t["lessons"]), **({"ref": True} if t.get("ref") else {})} for t in cur["track"]]
     ch_path = folder / "challenges.toml"
     challenges = load_toml(ch_path)["challenge"] if ch_path.exists() else []
     ids = [c["id"] for c in challenges]
@@ -545,7 +608,9 @@ def load_ml() -> dict:
     bad = [c["id"] for c in code if c["lesson"] not in lessons or len(c["tests"]) < 3]
     if bad:
         raise SystemExit(f"content/ml/code.toml: exercises with a missing lesson or fewer than 3 tests: {bad}")
-    return {"tracks": tracks, "lessons": [lessons[x] for x in order], "challenges": challenges, "code": code}
+    out = [lessons[x] for x in order]
+    resolve_needs("ml", out)
+    return {"tracks": tracks, "lessons": out, "challenges": challenges, "code": code}
 
 
 def ml_js() -> str:
@@ -572,7 +637,9 @@ def load_llm() -> dict:
     model = json.loads((folder / "tiny-model.json").read_text())
     corpus = [x for x in (folder / "corpus.txt").read_text().split("\n") if x]
     gather = lambda sub, key: [x for path in sorted((folder / sub).glob("*.toml")) for x in load_toml(path).get(key, [])] if (folder / sub).is_dir() else []
-    return {"tracks": tracks, "lessons": [lessons[x] for x in order], "model": model, "corpus": corpus,
+    out = [lessons[x] for x in order]
+    resolve_needs("llm", out)
+    return {"tracks": tracks, "lessons": out, "model": model, "corpus": corpus,
             "tokText": (folder / "tokenizer-text.txt").read_text(), "problems": gather("problems", "problem"),
             "kb": load_toml(folder / "kb.toml") if (folder / "kb.toml").exists() else None}
 
@@ -880,7 +947,7 @@ def track_stats(V: dict) -> dict:
     return {
         "sql": [[len(sql_order), "lessons"], [len(V["SQL_DATASETS"]), "practice databases"]] + ([[len(V["SQL_PROBLEMS"]), "problems"]] if V["SQL_PROBLEMS"] else []),
         "nosql": [x for x in [[len(nq["lessons"]), "lessons"], [len(nq.get("problems", [])), "problems"], [len(V["NOSQL_INTERVIEW"]), "interview questions"]] if x[0]],
-        "ml-course": [[len(ml["lessons"]), "lessons"], [len(ml.get("challenges", [])) + len(ml.get("code", [])), "exercises"], [len(V["ML_INTERVIEW"]), "interview questions"], word(len(ml["tracks"]), "track", "tracks")],
+        "ml-course": [[len(ml["lessons"]), "lessons"], [len(ml.get("challenges", [])) + len(ml.get("code", [])), "exercises"], [len(V["ML_INTERVIEW"]), "interview questions"], word(len([t for t in ml["tracks"] if not t.get("ref")]), "track", "tracks")],
         "ai-sd": [[len(V["AI_CONCEPT_CATALOG"]), "concepts"]] + ([[len(V["AI_CATALOG"]), "design problems"]] if V["AI_CATALOG"] else []),
         "llm-how": [[len(lm["lessons"]), "lessons"], word(len(lm["tracks"]), "track", "tracks")],
     }
@@ -902,15 +969,17 @@ def first_wins(pairs) -> dict:
 
 def ch_for_lessons(challenges: list[dict]) -> dict:
     """24d-challenges.js chForLesson for every lesson a challenge lists: the challenge whose first lesson it is (one made
-    from a lesson first), else for a concept any challenge that lists it."""
+    from a lesson first), else any challenge that lists it. The third value is 1 when the challenge is the same system
+    as a problem lesson (LR2-UX-001: every design problem offers a challenge, the related ones say so)."""
     def pick(cs):
         return next((c for c in cs if c.get("source") == "lesson"), cs[0] if cs else None)
     out = {}
     for key in sorted({k for c in challenges for k in c.get("lessons") or []}):
         listed = [c for c in challenges if key in (c.get("lessons") or [])]
-        c = pick([x for x in listed if x["lessons"][0] == key]) or (pick(listed) if key.startswith("concept:") else None)
+        first = pick([x for x in listed if x["lessons"][0] == key])
+        c = first or pick(listed)
         if c:
-            out[key] = [c["id"], c["title"]]
+            out[key] = [c["id"], c["title"], 1 if first else 0]
     return out
 
 
@@ -974,7 +1043,8 @@ def meta_value(ps: list[tuple[str, str]]) -> dict:
         "chl": ch_for_lessons(V["CH_DATA"]),
         # free previews (07b-access.js lrTierOf): the same rules, worked out here so the shell needs no track data
         "free": {
-            "dsa": [L["id"] for L in V["DSA_LESSONS"] if L.get("module") == "foundations"],
+            # the lessons Foundations held before the Phase 3 reorder stay free: moving a lesson changes no access
+            "dsa": [L["id"] for L in V["DSA_LESSONS"] if L.get("module") == "foundations" or L["id"] in DSA_FREE_MOVED],
             "i150": [p["id"] for p in V["I150"] if p.get("level") == "Easy"][:4],
             "sd": sorted({c["id"] for c in V["SD_CONCEPT_CATALOG"] + V["AI_CONCEPT_CATALOG"] + V["AI_CATALOG"] if c.get("free")} | {"url-shortener"}),
         },

@@ -3,9 +3,11 @@
    simulation registry and engine labels: nqPlayer(host, id, {sims, engines, ...}). The names keep their nq prefix,
    where the player started, so the NoSQL pages and their tests read as before. */
 import { esc } from './00-core.js';
-import { lrSteps } from './00a-steps.js';
+import { lrFitStage, lrSteps } from './00a-steps.js';
 import { DS_ICON, dsReduce } from './20k-kit.js';
 import { dbBump, dbMorph } from './39-db-fx.js';
+/* LR2-VIS-001: the lesson's inputs start folded away (the stage must fit the window); once opened they stay open */
+let dbInputsOpen = false;
 export const nqEsc = s => esc(String(s));
 
 /* a bar per thing: [{label, v, max, tone, k}] */
@@ -101,10 +103,10 @@ export function nqPlayer(host, simId, o={}){
     host.innerHTML = `<div class="ds-ws nq-ws${o.compact ? ' compact' : ''}">
       <section class="ds-stage nq-stage" aria-label="${esc(S.title)} simulation">
         <div class="ds-stage-top"><span class="nq-model" tabindex="0" aria-describedby="nq-model-${esc(simId)}">${esc(E.name)}<span class="nq-model-tip" role="tooltip" id="nq-model-${esc(simId)}">${esc(E.real)}</span></span><span class="ds-inp">${esc(S.title)}</span><span class="spacer"></span>
-          ${S.controls.length ? `<button type="button" class="ds-tb" data-a="inputs" aria-expanded="${!o.compact}">${DS_ICON.edit}<span>Inputs</span></button>` : ''}
+          ${S.controls.length ? `<button type="button" class="ds-tb" data-a="inputs" aria-expanded="${!o.compact && dbInputsOpen}">${DS_ICON.edit}<span>Inputs</span></button>` : ''}
           ${o.onFocus ? `<button type="button" class="ds-tb" data-a="focus" aria-pressed="${!!o.focused}" title="Hide everything but the simulation (F)">${DS_ICON.focus}<span>Focus</span></button>` : ''}
           <button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button></div>
-        ${S.controls.length ? `<div class="nq-ctls"${o.compact ? ' hidden' : ''}></div>` : ''}
+        ${S.controls.length ? `<div class="nq-ctls"${o.compact || !dbInputsOpen ? ' hidden' : ''}></div>` : ''}
         <div class="nq-canvas ds-canvas"></div>
         <div class="ds-say"><div aria-live="polite"><p class="ds-what nq-what"></p><p class="ds-why nq-why" hidden></p></div></div>
         <div class="ds-ctl"></div>
@@ -125,7 +127,7 @@ export function nqPlayer(host, simId, o={}){
     else if(a==='first'){ P.stop(); P.go(0, true); }
     else if(a==='last'){ P.stop(); P.go(P.run.steps.length - 1, true); }
     else if(a==='reset'){ P.stop(); S.controls.forEach(c=> P.p[c.k] = c.def); Object.assign(P.p, o.p || {}); P.compute(); P.drawControls(); P.go(0, true); if(!dsReduce()) P.start(); }
-    else if(a==='inputs'){ const box = q('.nq-ctls'); box.hidden = !box.hidden; b.setAttribute('aria-expanded', !box.hidden); }
+    else if(a==='inputs'){ const box = q('.nq-ctls'); box.hidden = !box.hidden; b.setAttribute('aria-expanded', !box.hidden); if(!o.compact) dbInputsOpen = !box.hidden; if(P.bar) lrFitStage(P.bar.el); }
     else if(a==='focus'){ if(o.onFocus) o.onFocus(); }
     else if(a==='full'){ const st = q('.nq-stage'); if(document.fullscreenElement) document.exitFullscreen(); else if(st.requestFullscreen) st.requestFullscreen().catch(()=>{}); }
   };

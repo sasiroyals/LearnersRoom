@@ -1,6 +1,6 @@
 // The LLMs and AI Engineering module (#/llms, src/js/6*-llm-*.js). Checks:
 //   1. the LLMs hub (#/llm) shows the track with its live picture, and #/llms lists every lesson,
-//   2. every lesson opens with its simulation playing on its own, the label above the stage names what computes it
+//   2. every lesson opens with its simulation waiting for Play, and plays when asked, the label above the stage names what computes it
 //      (teaching model, BPE tokenizer or text maths), and the guide's five parts all render,
 //   3. every option of every choice recomputes without an error; a word the model does not know is refused in words,
 //   4. every "Try it" button sets the simulation's inputs and replays it from the first step,
@@ -52,11 +52,14 @@ async function site(browser, opts) {
     await page.evaluate(id => LR_LLM.open(id), L.id);
     await page.waitForSelector('#lm-player .nq-canvas');
     const i0 = await page.evaluate(() => LR_LLM.player().i);
-    await page.waitForTimeout(3900);
+    await page.waitForTimeout(700);
+    ok(await page.evaluate(i => !LR_LLM.player().play && LR_LLM.player().i === i, i0), `${L.id}: waits for Play on open (LR2-EDU-008)`);
+    await page.evaluate(() => LR_LLM.player().start());
+    await page.waitForTimeout(4000);   // a step dwells up to 3.6 s (nqDwell)
     const i1 = await page.evaluate(() => LR_LLM.player().i);
     const badge = await page.textContent('#lm-player .nq-model');
     const err = await page.$('#lm-player .nq-err');
-    ok(i1 > i0 && !err, `${L.id}: the simulation plays on its own (step ${i0 + 1} → ${i1 + 1})`);
+    ok(i1 > i0 && !err, `${L.id}: the simulation plays when asked (step ${i0 + 1} → ${i1 + 1})`);
     const want = await page.evaluate(sim => { const E = { model: 'Teaching model', bpe: 'BPE tokenizer', text: 'Text maths', serve: 'Serving model', search: 'Search engine', app: 'App runtime' }; return E[LR_LLM.sims[sim].engine]; }, L.sim);
     ok(!!want && badge.startsWith(want), `${L.id}: the stage says what computes it ("${want}")`);
     for (const ch of ['story', 'try', 'real', 'trade', 'test']) {
@@ -117,6 +120,8 @@ async function site(browser, opts) {
   await page.evaluate(id => LR_LLM.open(id), data.lessons[1].id);
   await page.waitForSelector('#lm-player .nq-canvas');
   await page.click('#lm-player .nq-canvas');
+  await page.keyboard.press('Space');   // the lesson waits for Play on open (LR2-EDU-008)
+  ok(await page.evaluate(() => LR_LLM.player().play), 'Space plays');
   await page.keyboard.press('Space');
   ok(await page.evaluate(() => !LR_LLM.player().play), 'Space pauses');
   const s0 = await page.evaluate(() => LR_LLM.player().i);

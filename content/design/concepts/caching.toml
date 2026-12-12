@@ -170,12 +170,12 @@ key = [
   {term = "Cache hit and miss", means = "A hit finds the answer in the cache. A miss does not, so the app falls back to the database."},
   {term = "Hit rate", means = "The share of reads that are hits. 95% means the database sees only 1 read in 20."},
   {term = "TTL", means = "How long an entry lives before it expires on its own."},
-  {term = "Eviction and LRU", means = "Throwing entries out when memory is full. LRU throws out the least recently used first."},
-  {term = "Invalidation", means = "Deleting or updating a cached copy because the real data changed."},
-  {term = "Stale data", means = "A cached copy that no longer matches the database."},
-  {term = "Cache stampede", means = "Many requests missing the same expired entry at once and all rebuilding it, overloading the database."},
-  {term = "Request coalescing (single-flight)", means = "Letting one request rebuild a missing entry while the others wait for its result."},
-  {term = "Write-through", means = "A different pattern: every write goes to the cache and the database together, so the cache is always fresh, at the cost of slower writes."},
+  {term = "Eviction and LRU", means = "Throwing entries out when memory is full. LRU throws out the least recently used first.", advanced = true},
+  {term = "Invalidation", means = "Deleting or updating a cached copy because the real data changed.", advanced = true},
+  {term = "Stale data", means = "A cached copy that no longer matches the database.", advanced = true},
+  {term = "Cache stampede", means = "Many requests missing the same expired entry at once and all rebuilding it, overloading the database.", advanced = true},
+  {term = "Request coalescing (single-flight)", means = "Letting one request rebuild a missing entry while the others wait for its result.", advanced = true},
+  {term = "Write-through", means = "A different pattern: every write goes to the cache and the database together, so the cache is always fresh, at the cost of slower writes.", advanced = true},
 ]
 numbers = [
   "Redis read in the same data centre: about **0.2 to 1 ms**. Indexed database read: about **1 to 10 ms**.",

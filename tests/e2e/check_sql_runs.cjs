@@ -64,6 +64,7 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) fai
       const cdp = await cx.newCDPSession(pg); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
       await pg.goto(site.base + '/#/sql/learn/aggregates');
       await pg.waitForFunction(() => typeof sqx !== 'undefined' && sqx.player && sqx.player.run, null, { timeout: 60000 });
+      await pg.evaluate(() => { if (!sqx.player.play) sqx.player.start(); });   // the lesson waits for Play (LR2-EDU-008)
       await pg.waitForTimeout(10000);
       const sh = await pg.evaluate(() => ({ sum: window.__cls.reduce((a, e) => a + e[1], 0), list: window.__cls.slice(0, 6), step: sqx.player.i }));
       ok(sh.step > 0 && sh.sum < 0.1, `phone, steps playing: layout shift ${sh.sum.toFixed(3)} by step ${sh.step + 1}` + (sh.sum >= 0.1 ? ' ' + JSON.stringify(sh.list) : ''));

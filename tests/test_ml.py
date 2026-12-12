@@ -28,9 +28,12 @@ def load():
 
 def test_every_listed_lesson_exists_once_and_every_lesson_is_listed():
     cur, lessons = load()
-    listed = [x for t in cur for x in t["lessons"]]
+    # LR2-EDU-006: the maths path is a reference track (ref = true); every lesson is taught in exactly one other track
+    listed = [x for t in cur if not t.get("ref") for x in t["lessons"]]
     assert len(listed) == len(set(listed)), "a lesson is listed twice"
     assert set(listed) == set(lessons), set(listed) ^ set(lessons)
+    ref = [x for t in cur if t.get("ref") for x in t["lessons"]]
+    assert set(ref) <= set(listed), set(ref) - set(listed)
     for t in cur:
         assert t["id"] and t["title"] and t["blurb"] and t["lessons"]
 
@@ -146,3 +149,18 @@ def test_interview_bank_is_complete_and_links_real_lessons_and_exercises():
         for ref in q["see"]:
             kind, _, ident = ref.partition("/")
             assert (kind == "ml" and ident in lessons) or (kind == "mlx" and ident in exercises), f"{q['id']}: {ref} opens nothing"
+
+
+def test_ml_opens_by_watching_a_model_learn_and_maths_comes_before_its_first_use():
+    """LR2-EDU-006 (owner chose the reorder)."""
+    cur, lessons = load()
+    order = [x for t in cur if not t.get("ref") for x in t["lessons"]]
+    assert order[:2] == ["what-is-ml", "training-loop"]
+    maths = next(t for t in cur if t.get("ref"))["lessons"]
+    for m in maths:
+        users = [i for i, x in enumerate(order) if m in lessons[x].get("needs", [])]
+        if users:
+            first = min(users)
+            assert order.index(m) < first, f"{m} comes after {order[first]}, which needs it"
+            between = [x for x in order[order.index(m) + 1:first] if x not in maths]
+            assert len(between) <= 3, f"{m} is taught {len(between)} lessons before {order[first]} first uses it"

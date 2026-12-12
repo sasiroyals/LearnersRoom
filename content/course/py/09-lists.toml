@@ -333,7 +333,7 @@ ask = [
   {line = 3, q = "What is grid[1]?", options = ["2", "[4, 5, 6]", "[1, 2, 3]"], answer = 1, why = "grid[1] is the whole second row."},
 ]
 
-[lesson.step.1]
+[lesson.step."1.2"]
 talk = "I am a list of lists."
 who = "grid"
 say = "Follow the arrows: grid's list holds two arrows, one to each row list."

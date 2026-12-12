@@ -204,8 +204,15 @@ const { loadAll } = require('./lib/site.cjs');
     if (await X(() => window.LR_BUILD.state.B.nodes.length) !== 1) bad.push('the lesson challenge did not start empty');
     if (await page.$('#ch-ref-rig')) bad.push('the lesson challenge shows the reference without asking');
   }
-  const lessons = await X(() => ({ chat: window.LR_CH.forLesson('problem', 'chat'), caching: (window.LR_CH.forLesson('concept', 'caching') || {}).id }));
-  if (lessons.chat) bad.push('a lesson without a challenge offers one');
+  /* LR2-UX-001: a problem with no challenge of its own offers one that lists it (chat -> a live chat challenge) */
+  const lessons = await X(() => ({ chat: (window.LR_CH.forLesson('problem', 'chat') || {}).id, caching: (window.LR_CH.forLesson('concept', 'caching') || {}).id }));
+  if (!['live-chat', 'messenger'].includes(lessons.chat)) bad.push('the chat problem offers ' + lessons.chat);
+  /* ... and one click from the top of the problem, before stepping through it */
+  await page.evaluate(() => { location.hash = '#/system-design/url-shortener'; });
+  await page.waitForSelector('.sd-tools [data-chgo]');
+  await page.click('.sd-tools [data-chgo]');
+  await page.waitForSelector('#ch-run');
+  if (await X(() => location.hash) !== '#/build/c/url-shortener') bad.push('"Build it yourself" at the top opened ' + await X(() => location.hash));
   if (!lessons.caching) bad.push('the caching concept offers no challenge');
   await page.click('#build [data-chv="lib"]'); await page.waitForSelector('.ch-lib');
   await page.click('#ch-more'); await page.waitForSelector('#ch-morep');

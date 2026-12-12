@@ -54,6 +54,36 @@ options = ["String", "ArrayList"]
 answer = 0
 why = ["Right.", "Not quite. ArrayList changes in place."]
 
+[lesson.step."call.new Money"]
+talk = "amount is 10."
+who = "amount"
+say = "The only place amount is ever set is the constructor. The field is final."
+
+[lesson.step."3"]
+talk = "I point at Money(10)."
+who = "price"
+say = "price's object can never change after this line."
+
+[lesson.step."call.plus"]
+talk = "extra is 5."
+who = "extra"
+say = "plus doesn't change this object; it builds a new one."
+
+[lesson.step."15"]
+talk = "I return a new Money(15)."
+who = "this"
+say = "The original is untouched. 'Changing' an immutable object means making a new one."
+
+[lesson.step."4"]
+talk = "I point at the new Money(15)."
+who = "more"
+say = "Two objects now: price is still 10, more is 15."
+
+[lesson.step."12"]
+talk = "I return 10."
+who = "this"
+say = "price kept its value: nothing could change it."
+
 [[lesson]]
 id = "java-record"
 name = "Records"
@@ -91,6 +121,35 @@ record P(int x) { }'''
 options = ["p.x()", "p.getX()"]
 answer = 0
 why = ["Right.", "Not quite. Records name accessors after the field."]
+
+[lesson.step."call.new Point"]
+talk = "x is 1, y is 2."
+who = "this"
+say = "Java wrote this constructor for you from `record Point(int x, int y)`."
+
+[lesson.step."9"]
+talk = "My x is 1 and my y is 2."
+who = "this"
+say = "The fields are set and final: a record is immutable."
+
+[lesson.step."call.new Point.2"]
+talk = "Another Point(1, 2)."
+who = "this"
+say = "A second, separate object with the same values."
+
+[lesson.step."9.3"]
+talk = "I return \"Point[x=1, y=2]\"."
+who = "this"
+say = "The toString Java generated shows the name and every field."
+
+[lesson.step."9.4"]
+talk = "I return 1."
+say = "The accessor is called x(), not getX()."
+
+[lesson.step."9.5"]
+talk = "I return true."
+who = "o"
+say = "The generated equals compares the fields, so two different objects with the same x and y are equal."
 
 [[lesson]]
 id = "java-enum"
@@ -133,6 +192,14 @@ Size.values().length'''
 options = ["3", "1"]
 answer = 0
 why = ["Right.", "Not quite. values() lists all of them."]
+
+[lesson.step."4"]
+talk = "Which case is MEDIUM?"
+say = "The **switch** looks at `s`, which is MEDIUM, and goes to the case with that name. Inside a switch on an enum you write just `MEDIUM`, not `Size.MEDIUM`."
+
+[lesson.step."6"]
+talk = "MEDIUM fits: the price is 3."
+say = "`case MEDIUM -> 3` matches, so 3 becomes the value of the whole switch. SMALL and LARGE are skipped."
 
 [[lesson]]
 id = "java-builder"
@@ -189,6 +256,46 @@ options = ["So calls can be chained with dots", "Java requires it"]
 answer = 0
 why = ["Right.", "Not quite. It is a design choice."]
 
+[lesson.step."call.new Pizza.Builder"]
+talk = "I'm a new Builder."
+who = "this"
+say = "The builder starts with sensible defaults; the Pizza itself doesn't exist yet."
+
+[lesson.step."20"]
+talk = "My size is \"medium\"."
+who = "this"
+say = "Default values are set as the builder's fields are made."
+
+[lesson.step."call.size"]
+talk = "s is \"large\"."
+who = "s"
+say = "Each setting is one short, named call, instead of a long list of constructor arguments."
+
+[lesson.step."22"]
+talk = "My size is \"large\"; I return myself."
+who = "this"
+say = "`return this` hands back the same builder, so the next call can be chained on with a dot."
+
+[lesson.step."23"]
+talk = "My cheese is true; I return myself."
+who = "this"
+say = "Another setting, chained onto the same builder."
+
+[lesson.step."call.new Pizza"]
+talk = "I'm the new Pizza, still empty."
+who = "this"
+say = "build() calls the private Pizza constructor, passing the builder with all its settings."
+
+[lesson.step."15"]
+talk = "My size is \"large\", cheese true."
+who = "this"
+say = "The Pizza copies the settings into its final fields. It can't change after this."
+
+[lesson.step."17"]
+talk = "I return \"large with cheese\"."
+who = "this"
+say = "println(p) called toString to turn the Pizza into text."
+
 [[lesson]]
 id = "java-composition"
 name = "Composition over inheritance"
@@ -235,3 +342,28 @@ code = '''
 options = ["class Library extends Book", "class Library { List<Book> books; }"]
 answer = 1
 why = ["Not quite. A library is not a book.", "Right. A library has books."]
+
+[lesson.step."call.new Engine"]
+talk = "hp is 150."
+who = "hp"
+say = "The part is built first."
+
+[lesson.step."call.new Car"]
+talk = "I'm a new Car, given an engine."
+who = "this"
+say = "The Car is handed its Engine and keeps it in a field: it **has** an engine."
+
+[lesson.step."16"]
+talk = "My engine is that Engine."
+who = "this"
+say = "A reference to the engine object, not a copy."
+
+[lesson.step."11"]
+talk = "I return \"vroom 150\"."
+who = "this"
+say = "The engine does its part; the car just asked it."
+
+[lesson.step."17"]
+talk = "I return \"Driving: vroom 150\"."
+who = "this"
+say = "The car passed the work on to its engine and added its own words."

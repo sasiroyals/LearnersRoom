@@ -56,6 +56,31 @@ options = ["Nothing", "Override f, or B will not compile"]
 answer = 1
 why = ["Not quite. B must give f a body.", "Right."]
 
+[lesson.step."call.new Bike"]
+talk = "I'm a new Bike."
+who = "this"
+say = "`new Vehicle()` would not compile: Vehicle is abstract. A Bike is a concrete child, so it can be built."
+
+[lesson.step."3"]
+talk = "I'm a Vehicle variable, pointing at a Bike."
+who = "v"
+say = "The variable can have the abstract type; the object must be of a concrete class."
+
+[lesson.step."call.trip"]
+talk = "I'm the Bike."
+who = "this"
+say = "trip() is a normal method, written once in Vehicle."
+
+[lesson.step."17"]
+talk = "I return \"pedal\"."
+who = "this"
+say = "Vehicle's move() has no body; the Bike's version fills it in."
+
+[lesson.step."12"]
+talk = "Printed: Off we go: pedal"
+who = "out"
+say = "The parent's trip() used the child's move(): shared code in the parent, details in the child."
+
 [[lesson]]
 id = "java-interface"
 name = "Interfaces"
@@ -111,6 +136,41 @@ options = ["Yes", "No, an interface cannot be built"]
 answer = 1
 why = ["Not quite.", "Right. Build a class that implements it."]
 
+[lesson.step."call.new Invoice"]
+talk = "sum is 120."
+who = "sum"
+say = "An Invoice keeps its promise to be Payable by having an amount() method."
+
+[lesson.step."call.new Salary"]
+talk = "monthly is 900."
+who = "monthly"
+say = "A Salary is a completely different class, but it makes the same promise."
+
+[lesson.step."3"]
+talk = "I hold an Invoice and a Salary."
+who = "bills"
+say = "The array's type is Payable[], so it accepts anything that implements Payable."
+
+[lesson.step."19"]
+talk = "I return 120."
+who = "this"
+say = "The Invoice's own amount() ran."
+
+[lesson.step."6"]
+talk = "total is 120."
+who = "total"
+say = "The loop doesn't know or care which class p is; it only uses the promised method."
+
+[lesson.step."call.amount.2"]
+talk = "I'm the Salary."
+who = "this"
+say = "The same call `p.amount()` now runs Salary's version."
+
+[lesson.step."6.2"]
+talk = "total is 1020."
+who = "total"
+say = "120 + 900. One loop handled two different classes through one interface."
+
 [[lesson]]
 id = "java-many-interfaces"
 name = "Many interfaces"
@@ -156,6 +216,26 @@ code = '''
 options = ["class A extends B, C", "class A implements B, C"]
 answer = 1
 why = ["Not quite. Only one parent class.", "Right. Many interfaces are fine."]
+
+[lesson.step."3"]
+talk = "I point at a new Duck."
+who = "d"
+say = "One Duck object, which keeps two promises: Swimmer and Flyer."
+
+[lesson.step."4"]
+talk = "I'm a Swimmer, pointing at the same Duck."
+who = "s"
+say = "No copy is made: s and d point at the same object. Through s, only swim() can be called."
+
+[lesson.step."15"]
+talk = "Printed: paddle"
+who = "out"
+say = "The Duck's swim() ran, called through the Swimmer view of it."
+
+[lesson.step."16"]
+talk = "Printed: flap"
+who = "out"
+say = "The same Duck, used as a Flyer. A class can implement many interfaces but extend only one class."
 
 [[lesson]]
 id = "java-default-method"
@@ -205,3 +285,23 @@ default void log() { ... }'''
 options = ["Yes", "No, it may"]
 answer = 1
 why = ["Not quite. That is for abstract methods.", "Right."]
+
+[lesson.step."3"]
+talk = "I'm a Greeter, pointing at an English."
+who = "a"
+say = "English implements Greeter but writes no greet method of its own."
+
+[lesson.step."12"]
+talk = "I return \"Hello, Ada\"."
+who = "this"
+say = "English got the interface's **default** greet for free."
+
+[lesson.step."call.greet.2"]
+talk = "name is \"Ada\"."
+who = "name"
+say = "b is a Pirate, which wrote its own greet."
+
+[lesson.step."19"]
+talk = "I return \"Ahoy, Ada\"."
+who = "this"
+say = "Pirate's own version overrides the default one."

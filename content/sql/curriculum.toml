@@ -5,10 +5,11 @@
 [[level]]
 n = 1
 title = "Foundations"
-blurb = "What a database is, how tables hold data, and the six statements you will write every day."
-concepts = ["what-is-a-database", "relational-architecture", "tables-rows-columns", "data-types", "primary-keys",
-  "foreign-keys", "unique-constraints", "composite-keys", "relationships", "schemas", "select", "insert", "update",
-  "delete", "where", "order-by", "limit-offset", "distinct", "null-handling"]
+blurb = "What a database is and how tables hold data, then reading rows, keys and constraints, and changing rows."
+# LR2-EDU-005 (owner chose the reorder): a first query by lesson 3; reading before keys, keys before changing rows
+concepts = ["what-is-a-database", "tables-rows-columns", "select", "where", "order-by", "limit-offset", "distinct",
+  "null-handling", "data-types", "primary-keys", "unique-constraints", "composite-keys", "foreign-keys",
+  "relationships", "schemas", "insert", "update", "delete", "relational-architecture"]
 
 [[level]]
 n = 2

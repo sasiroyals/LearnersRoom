@@ -59,6 +59,31 @@ options = ["One", "Many"]
 answer = 0
 why = ["Right. Use interfaces for more.", "Not quite. That will not compile."]
 
+[lesson.step."call.new Dog"]
+talk = "I'm a new Dog; my name is null."
+who = "this"
+say = "A Dog object has a name field even though Dog never declares one: it comes from Animal."
+
+[lesson.step."call.new Animal"]
+talk = "I'm the Dog, being set up as an Animal."
+who = "this"
+say = "Java runs the parent's constructor first, so the Animal part is ready before the Dog part."
+
+[lesson.step."4"]
+talk = "My name is \"Rex\"."
+who = "d"
+say = "The field lives in Animal, but a Dog has it too."
+
+[lesson.step."14"]
+talk = "Printed: Rex eats"
+who = "out"
+say = "eat() is Animal's method, and the Dog inherited it."
+
+[lesson.step."20"]
+talk = "Printed: Rex fetches"
+who = "out"
+say = "fetch() is Dog's own addition. It can use name, which it inherited."
+
 [[lesson]]
 id = "java-override"
 name = "Overriding"
@@ -111,6 +136,36 @@ options = ["1", "2"]
 answer = 1
 why = ["Not quite. B overrides f.", "Right."]
 
+[lesson.step."call.new Cat"]
+talk = "I'm a new Cat."
+who = "this"
+say = "Building a Cat also runs Animal's constructor first, because a Cat is an Animal."
+
+[lesson.step."call.new Animal.2"]
+talk = "I'm the Cat, being set up as an Animal."
+who = "this"
+say = "The parent part of the object is set up before the child part."
+
+[lesson.step."4"]
+talk = "I point at the Cat."
+who = "c"
+say = "Two objects now: a plain Animal and a Cat."
+
+[lesson.step."call.sound"]
+talk = "I'm the plain Animal."
+who = "this"
+say = "`a.sound()` runs Animal's version."
+
+[lesson.step."11"]
+talk = "I return \"...\"."
+who = "this"
+say = "The parent's method."
+
+[lesson.step."18"]
+talk = "I return \"Meow\"."
+who = "this"
+say = "The Cat's own sound() ran instead of Animal's: it **overrides** it. `@Override` made the compiler check the signature matches."
+
 [[lesson]]
 id = "java-super"
 name = "super"
@@ -158,6 +213,26 @@ return describe() + "!";'''
 options = ["Employee's describe", "Manager's own describe, forever (StackOverflowError)"]
 answer = 1
 why = ["Not quite. Without super it calls itself.", "Right."]
+
+[lesson.step."call.new Manager"]
+talk = "I'm a new Manager."
+who = "this"
+say = "A Manager is also an Employee, so both constructors run."
+
+[lesson.step."call.describe"]
+talk = "I'm the Manager."
+who = "this"
+say = "Manager overrides describe(), so its version runs first."
+
+[lesson.step."10"]
+talk = "I return \"Employee\"."
+who = "this"
+say = "`super.describe()` ran the parent's version, even though the object is a Manager."
+
+[lesson.step."17"]
+talk = "I return \"Employee (manager)\"."
+who = "this"
+say = "The child added to the parent's answer instead of replacing it."
 
 [[lesson]]
 id = "java-ctor-chain"
@@ -262,3 +337,23 @@ ___ int x;'''
 options = ["private", "protected", "public"]
 answer = 0
 why = ["Right.", "Not quite. Children can see protected.", "Not quite. Everyone can see public."]
+
+[lesson.step."call.new Savings"]
+talk = "I'm a new Savings account."
+who = "this"
+say = "A Savings object also has Account's balance field."
+
+[lesson.step."10"]
+talk = "My balance is 100.0."
+who = "this"
+say = "Account's field starts at 100. It is protected: hidden from unrelated classes, open to children."
+
+[lesson.step."call.addInterest"]
+talk = "I'm the Savings account."
+who = "this"
+say = "addInterest lives in the child class, Savings."
+
+[lesson.step."11"]
+talk = "I return \"Balance 105.0\"."
+who = "this"
+say = "report() is Account's method, reading the balance the child changed."

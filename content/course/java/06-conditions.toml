@@ -224,7 +224,7 @@ ask = [
   {line = 9, q = "What will be printed?", options = ["Weekend", "Weekday"], answer = 0, why = "case 6, 7 matched."},
 ]
 
-[lesson.step.4]
+[lesson.step."7"]
 talk = "I hold \"Weekend\"."
 who = "name"
 say = "The **switch** matched 6 and gave back that case's value."
@@ -236,6 +236,14 @@ int day = 3;'''
 options = ["Monday", "Weekday"]
 answer = 1
 why = ["Not quite. That is case 1.", "Right. default catches it."]
+
+[lesson.step."4"]
+talk = "Which case is 6?"
+say = "The **switch** looks at `day`, which is 6, and goes straight to the case that lists 6."
+
+[lesson.step."6"]
+talk = "6 fits case 6, 7."
+say = "`case 6, 7` lists 6, so \"Weekend\" becomes the value of the whole switch. The other cases are not used."
 
 [[lesson]]
 id = "java-ternary"

@@ -10,7 +10,7 @@
    was watched to the end, predictions and quiz answers. Watching is recorded apart from answering correctly: a lesson
    counts as complete only when both happened. */
 import { LR_META } from './gen/meta.js';
-import { $, esc, lrMark, lrOn, lrRing, store } from './00-core.js';
+import { $, esc, lrAdv, lrMark, lrOn, lrRing, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
 import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, lang, mode, setMode } from './00d-modes.js';
@@ -19,7 +19,7 @@ import { ivOpen, tryOpen } from './00f-late.js';
 import { dsDone, dsP } from './07d-meta.js';
 import { lrGo, routeSync } from './16-router.js';
 import { sx } from './19-search.js';
-import { DS_EASE, DS_ICON, dsCodeHidden, dsMorph, dsNarrow, dsReduce, dsTabKeys } from './20k-kit.js';
+import { DS_EASE, DS_ICON, dsCodeHidden, dsMorph, dsNarrow, dsReduce, dsTabKeys, kitGuessGate, kitQuizGuess } from './20k-kit.js';
 import { AL_EV, AL_OPS, alFind, alJava, alParse, alProgram, alTrace } from './21-algo.js';
 import { DS_LABS } from './26b-dsa-bigo.js';
 import { dsp, dspOpen, dspRender } from './28-dsa-play.js';
@@ -368,7 +368,7 @@ export function dsRenderLesson(){
           <section><h2>A real-world example</h2><p>${esc(L.analogy[0].toUpperCase() + L.analogy.slice(1))}</p></section>
           <section><h2>How it works</h2><ol class="ds-how">${L.how.map(h=> `<li>${esc(h)}</li>`).join('')}</ol></section>
         </div>
-        <section class="ds-now" id="ds-now" aria-label="Right now" aria-live="polite"></section>
+        <section class="ds-now" id="ds-now" aria-label="Why this step" aria-live="polite"></section>
         <div class="ds-gpart">
           <div class="ds-gtabs" role="tablist" aria-label="Lesson guide"></div>
           <div class="ds-chbody" id="ds-chbody" role="tabpanel"></div>
@@ -394,7 +394,7 @@ export function dsRenderLesson(){
   };
   wireNav();
   box.querySelectorAll('.ds-lh [data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les, 'story'));
-  dsCentre(L, true);
+  dsCentre(L, false);   /* LR2-EDU-008: a lesson waits for Play on open */
   dsGuide(L);
 }
 /* focus mode: only the simulation (and its controls) stays on screen */
@@ -410,7 +410,7 @@ export function dsNow(P, st){
   const el = $('#ds-now'); if(!el || !P || !P.L) return;
   /* the step in plain words: what the picture shows now, and why it matters. The code stays in the code panel. */
   const L = P.L, S = P.run.steps, why = dsWhyFor(L, S, P.i);
-  el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${S.length}</span></p>
+  el.innerHTML = `<p class="ds-now-h"><span>Why this step</span><span class="tnum">${P.i + 1} of ${S.length}</span></p>
     <p class="ds-now-w">${st.note}</p>${why ? `<p class="ds-now-y">${esc(why)}</p>` : ''}`;
 }
 /* the left column: one part of the guide at a time, so the simulation never moves */
@@ -446,8 +446,18 @@ export function dsCentre(L, autoplay){
     onStep:(P, st)=>{ if(P.L) dsNow(P, st); else dsNowNaive(P, st); },
     onLoad:()=>{ if(ds.ch==='test') dsGuide(L); },
     onEnd:()=>{ if(main && !dsP(L.id).watched){ dsSave(L.id, p=>{ p.watched = 1; }); } }});
+  if(main) kitGuessGate(ds.player, host, P=> dsGuessPick(L, P));
   const calm = typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(autoplay && !calm) ds.player.start();
+}
+/* the guess in a DSA lesson's normal path: its first live prediction on the real run (what the next step does), else
+   a fixed prediction or the first question, half way through */
+export function dsGuessPick(L, P){
+  const S = P.run.steps, n = S.length, mid = Math.max(1, Math.floor((n - 1)/2));
+  for(let j = 1; j < n - 1; j++){ const d = P.predictAt(j); if(d) return {j, q:d.p.q, why:d.p.why, opts:d.opts, kick:'Guess what happens next'}; }
+  const f = (L.predict || []).find(p=> p.choice);
+  if(f && n > 2) return {j:mid, q:f.q, why:f.why, kick:'Guess before you go on', opts:f.choice.map((c, i)=> ({label:c, ok:i===f.answer}))};
+  return n > 2 ? kitQuizGuess(L.quiz, mid) : null;
 }
 /* while the natural approach plays, the step card says so */
 export function dsNowNaive(P, st){
@@ -464,7 +474,7 @@ export const DS_CHAPTER = {
       <section class="ds-card ds-q1">${n(1, 'The problem')}<p class="ds-lead">${esc(L.problem)}</p></section>
       <section class="ds-card">${n(2, 'What most people try first')}${dsP2(L.natural)}${L.naive && !lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.naive}">${DS_ICON.play}Watch it in the simulation</button>` : ''}</section>
       <section class="ds-card ds-limit">${n(3, 'Where it breaks')}${dsP2(L.limit)}${L.naive ? '<div id="ds-grow"></div>' : ''}</section>
-      <section class="ds-card">${n(4, 'The better idea')}${dsP2(L.idea)}${!lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.sims[0]}">${DS_ICON.play}Watch ${esc(alFind(L.sims[0]).title)}</button>` : ''}${typeof SR_SORTS!=='undefined' && L.sims.some(x=> SR_SORTS.includes(x)) ? `<button type="button" class="link-btn inline ds-watch" data-race="1">${DS_ICON.play}Race it against the other sorts</button>` : ''}</section>
+      <section class="ds-card">${n(4, 'The better idea')}${dsP2(L.idea)}${L.advanced ? lrAdv(esc(L.advanced.title), dsP2(L.advanced.text)) : ''}${!lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.sims[0]}">${DS_ICON.play}Watch ${esc(alFind(L.sims[0]).title)}</button>` : ''}${typeof SR_SORTS!=='undefined' && L.sims.some(x=> SR_SORTS.includes(x)) ? `<button type="button" class="link-btn inline ds-watch" data-race="1">${DS_ICON.play}Race it against the other sorts</button>` : ''}</section>
       ${L.why ? `<section class="ds-card">${n(5, 'What to watch for')}<p class="ds-note">The card above explains each of these the moment it happens.</p><dl class="ds-moves">${Object.entries(L.why).map(([t, w])=> `<div><dt><code>${esc(dsMoveName(L, t))}</code></dt><dd>${typeof w === 'string' ? esc(w) : Object.entries(w).map(([nx, r])=> `<span class="ds-move-if">${nx === '*' || nx === 'end' ? '' : `Then <code>${esc(dsMoveName(L, nx))}</code>: `}${esc(r)}</span>`).join('')}</dd></div>`).join('')}</dl></section>` : ''}
       <section class="ds-card">${n(L.why ? 6 : 5, 'You will be able to')}<ul class="ds-goals">${L.goals.map(g=> `<li>${esc(g)}</li>`).join('')}</ul></section></div>`;
     if(L.naive) dsGrowth(el.querySelector('#ds-grow'), [L.naive, L.sims[0]]);
@@ -553,7 +563,7 @@ export function dsTryPredict(L, k, box){
     const r = box.querySelector('.ds-ask-r'); r.hidden = false;
     r.innerHTML = `<span class="${x.ok ? 'good' : 'bad'}">${x.ok ? 'Right.' : 'Not this time.'}</span> ${esc(d.p.why)} <button type="button" class="btn-ink sm" data-a2="go">See it happen</button>`;
     dsSave(L.id, p=>{ p.pred = p.pred || {right:0, of:0}; p.pred.of++; if(x.ok) p.pred.right++; });
-    r.querySelector('[data-a2="go"]').onclick = ()=>{ if(P.alive) P.go(d.j + 1); };
+    r.querySelector('[data-a2="go"]').onclick = ()=>{ if(P.alive) (P.goRaw || P.go)(d.j + 1); };
     r.querySelector('[data-a2="go"]').focus();
   });
   box.querySelector('[data-o]').focus();

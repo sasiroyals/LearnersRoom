@@ -171,6 +171,30 @@ options = ["It still works if the array size changes", "It is faster"]
 answer = 0
 why = ["Right.", "Not quite. It is about correctness."]
 
+[lesson.step."4"]
+talk = "max starts at 18."
+who = "max"
+say = "Start with the first slot; the loop begins at index 1."
+
+[lesson.step."6"]
+talk = "temps[1] is 23, more than 18."
+who = "i"
+say = "Bigger than the max so far, so the next line updates it."
+
+[lesson.step."6.2"]
+talk = "temps[2] is 21: not bigger."
+who = "i"
+say = "21 is less than 23, so max stays."
+
+[lesson.step."7.2"]
+talk = "max is 25."
+who = "max"
+say = "temps[3] beat 23."
+
+[lesson.step."5.4"]
+talk = "i is 4: 4 < 4 is false."
+say = "`i < temps.length` stops the loop exactly after the last slot, whatever the array's size."
+
 [[lesson]]
 id = "java-array-defaults"
 name = "Default values"
@@ -260,6 +284,41 @@ int[][] grid = {{1, 2, 3}, {4, 5, 6}};'''
 options = ["2", "3"]
 answer = 1
 why = ["Not quite. That is grid.length (rows).", "Right. Row 0 has 3 columns."]
+
+[lesson.step."6"]
+talk = "r is 0: row 0."
+who = "r"
+say = "The outer loop picks a row."
+
+[lesson.step."8"]
+talk = "sum is 1."
+who = "sum"
+say = "grid[0][0] is 1. The inner loop walks the columns of this row."
+
+[lesson.step."8.3"]
+talk = "sum is 6."
+who = "sum"
+say = "Row 0 is done: 1 + 2 + 3."
+
+[lesson.step."7.4"]
+talk = "Row 0 is done: c went past the last column."
+who = "r"
+say = "The inner loop ends; the outer loop moves to the next row."
+
+[lesson.step."6.2"]
+talk = "r is 1: row 1."
+who = "r"
+say = "The inner loop starts again from c = 0 for this row."
+
+[lesson.step."8.4"]
+talk = "sum is 46."
+who = "sum"
+say = "grid[1][0] is 40 now, because line 4 changed it."
+
+[lesson.step."8.6"]
+talk = "sum is 57."
+who = "sum"
+say = "Every cell of both rows has been added."
 
 [[lesson]]
 id = "java-arrays-util"

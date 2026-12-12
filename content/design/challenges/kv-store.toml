@@ -6,7 +6,7 @@ minutes = 55
 experience = ["senior", "staff"]
 topics = ["Partitioning", "Key skew", "Node failure"]
 concepts = ["consistent hashing", "replication", "hot keys"]
-lessons = ["concept:consistent-hashing", "concept:sharding", "concept:replication", "concept:cap"]
+lessons = ["concept:consistent-hashing", "concept:sharding", "concept:replication", "concept:cap", "problem:distributed-cache"]
 brief = """Build the key-value store that other teams at a large company keep their data in: get a value by key, put a value by key. It takes 100,000 requests a second, 200,000 at the peak; one in five is a write. Keys are not equally popular: normally the busiest key gets 5% of all traffic, and when a product goes viral one key can take 25% for half a minute. Machines die every day, so losing a node, or a whole zone, must not lose data or stop the service."""
 functional = [
   "get(key) returns the latest value written for that key.",

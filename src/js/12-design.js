@@ -3,7 +3,7 @@
    interview walkthrough). Both are data: content/design/*.toml become SD_CATALOG and SD_PROBLEMS, and
    content/design/concepts/*.toml become SD_STAGES, SD_CONCEPT_CATALOG and SD_CONCEPTS (injected by build.py). */
 import { LR_META } from './gen/meta.js';
-import { $, RM, esc, lrEmit, lrMark, store } from './00-core.js';
+import { $, RM, esc, lrAdv, lrEmit, lrMark, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
 import { lrHas, lrMaybe, lrMod, lrWith } from './00c-loader.js';
 import { mode, setMode } from './00d-modes.js';
@@ -13,7 +13,7 @@ import { ar, arDraw, arOpen, arReset, arSeq, arShow, arStop } from './12a-arch.j
 import { sdDrawerHtml, sdTopics, sdUI, sdWireFocus } from './12b-focus.js';
 import { SD_JOURNEY, sdJourney, sdJourneyBind } from './12c-journey.js';
 import { EVO_STAGES, evOpen, evStop } from './12d-evolution.js';
-import { chCtaBind, chLessonCta } from './12y-sd-build-cta.js';
+import { chCtaBind, chLessonCta, chTopBtn } from './12y-sd-build-cta.js';
 import { sdNextDeck } from './12z-sd-start.js';
 import { plStart, plStop } from './13-play.js';
 import { RIG_GLYPH, RIG_KINDS } from './17-rig.js';
@@ -284,6 +284,7 @@ export function sdRenderProb(){
     <span class="lr-crumb">${crumb}</span>
     <span class="spacer"></span>
     <div class="ws-tools sd-tools">
+      ${isC ? '' : chTopBtn('problem', sd.id)}
       <button type="button" class="ghost ws-btn" id="sd-panel-t" aria-pressed="${sdUI.panel}" aria-controls="sd-walkpanel" title="Show or hide the ${isC?'lesson':'ten steps'} beside the simulation (W)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg><span>${isC?'Lesson':'Ten steps'}</span></button>
       <button type="button" class="ghost ws-btn" id="sd-focus-t" aria-pressed="${sdUI.focus}" title="Focus: hide everything but this topic (F)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>${sdUI.focus?'Exit focus':'Focus'}</span></button>
     </div>
@@ -312,6 +313,7 @@ export function sdRenderProb(){
     <div class="desc-body sd-body" id="sd-body"></div>
   </section>`;
   $('#sd-back').onclick = ()=>{ sd.view = 'list'; renderDesign(); };
+  chCtaBind(root.querySelector('.sd-tools'));
   $('#sd-prev').onclick = ()=> ri>0 && sdOpen(ready[ri-1].id);
   $('#sd-next').onclick = ()=> ri<ready.length-1 && sdOpen(ready[ri+1].id);
   sdWireFocus();
@@ -947,7 +949,11 @@ export function sdLesson(P, key){
     h += L.idea.map((p,i)=>`<p class="${i?'sd-para':'sd-lead'}">${sdFmt(p)}</p>`).join('');
     if(L.flow) h += `<h3 class="desc-h">${esc(L.flow_title || 'The whole idea in one line')}</h3><ol class="sd-strip">${L.flow.map((f,i)=>`<li><span class="sd-n">${i+1}</span><b>${esc(f.t)}</b><span>${sdFmt(f.d)}</span></li>`).join('')}</ol>`;
     if(P.analogy) h += `<div class="sd-analogy"><b>In everyday terms</b><p>${sdFmt(P.analogy)}</p></div>`;
-    if(L.key) h += `<h3 class="desc-h">Words to know</h3><dl class="sd-keys">${L.key.map(k=>`<div><dt>${esc(k.term)}</dt><dd>${sdFmt(k.means)}</dd></div>`).join('')}</dl>`;
+    if(L.key){ // LR2-EDU-007: terms marked advanced wait behind a closed disclosure
+      const kd = ks=> `<dl class="sd-keys">${ks.map(k=>`<div><dt>${esc(k.term)}</dt><dd>${sdFmt(k.means)}</dd></div>`).join('')}</dl>`;
+      const core = L.key.filter(k=> !k.advanced), more = L.key.filter(k=> k.advanced);
+      h += `<h3 class="desc-h">Words to know</h3>${kd(core)}` + (more.length ? lrAdv(`${more.length} more terms: ${esc(more.map(k=> k.term).join(', '))}`, kd(more)) : '');
+    }
     if(L.numbers) h += `<h3 class="desc-h">Numbers worth remembering</h3>${sdList(L.numbers,'nums')}`;
     h += sdLinks(P.id);
   } else if(key==='how'){

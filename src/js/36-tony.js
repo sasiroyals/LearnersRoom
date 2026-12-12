@@ -339,6 +339,7 @@ export async function tnSend(text){
   const a = await tkWithText(()=> tbLibrary(text), tnLooking);
   if(a.kind==='library') return tnLibraryAnswer(c, text, a);
   if(!a.near.length && tnMissing('suggest')) await tnNeed('suggest');
+  if(a.off) return tnSay(c, {text:'That is outside what I can help with: I answer questions about what Learners Room teaches. Pick a topic, or ask me about one:', card:{type:'actions', quiet:1, items:tnTopicSuggest().map(t=> ({label:t, do:'teach', topic:t}))}});
   /* not covered (LR2-FUNC-003): say so, quote nothing, and offer the nearest things the site does have */
   if(a.near.length) return tnSay(c, {text:'I did not find that in the Learners Room library, so I will not guess at an answer. The nearest things the site has:', card:{type:'open', items:a.near}});
   return tnSay(c, {text:'I did not find that in the Learners Room library. Try other words for it, or pick a topic:', card:{type:'actions', quiet:1, items:tnTopicSuggest().map(t=> ({label:t, do:'teach', topic:t}))}});

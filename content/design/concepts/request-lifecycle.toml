@@ -174,14 +174,14 @@ flow = [
   {t = "Answer and draw", d = "HTML back, files from the CDN"},
 ]
 key = [
-  {term = "IP address", means = "The number that names one machine on the internet, such as `203.0.113.10`."},
-  {term = "DNS", means = "The internet's address book: it turns names into IP addresses."},
+  {term = "DNS", means = "The internet's address book: it turns a name like `shop.example.com` into the number of the machine to talk to (its IP address)."},
   {term = "Round trip", means = "A message there and the reply back. Across a continent, about 40 ms."},
-  {term = "TCP", means = "The rules that make a reliable connection: lost packets are sent again and the bytes arrive in the order they were sent."},
-  {term = "TLS", means = "Encryption on top of TCP, plus a certificate that proves who the server is. HTTPS is HTTP over TLS."},
-  {term = "HTTP", means = "The language of requests and replies on the web: a method, a path, headers and a body."},
-  {term = "Load balancer", means = "Spreads requests across many identical servers and skips the broken ones."},
   {term = "Latency", means = "How long one request takes from start to finish."},
+  {term = "IP address", means = "The number that names one machine on the internet, such as `203.0.113.10`.", advanced = true},
+  {term = "TCP", means = "The rules that make a reliable connection: lost packets are sent again and the bytes arrive in the order they were sent.", advanced = true},
+  {term = "TLS", means = "Encryption on top of TCP, plus a certificate that proves who the server is. HTTPS is HTTP over TLS.", advanced = true},
+  {term = "HTTP", means = "The language of requests and replies on the web: a method, a path, headers and a body.", advanced = true},
+  {term = "Load balancer", means = "Spreads requests across many identical servers and skips the broken ones.", advanced = true},
 ]
 numbers = [
   "A round trip across one continent: about **40 ms**. Across the world: **150 ms** or more.",

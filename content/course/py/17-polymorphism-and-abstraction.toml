@@ -65,6 +65,36 @@ options = ["aaa", "aba", "bbb"]
 answer = 1
 why = ["Not quite. B objects use B's f.", "Right. Each object runs its own f.", "Not quite. A objects use A's f."]
 
+[lesson.step."7"]
+talk = "My s is 2."
+who = "self"
+say = "A Square stores its side length."
+
+[lesson.step."13"]
+talk = "My r is 1."
+who = "self"
+say = "A Circle stores its radius. Both are Shapes, but they hold different data."
+
+[lesson.step."17"]
+talk = "I hold a Square and a Circle."
+who = "shapes"
+say = "Two different kinds of object in one list. The loop below won't check which is which."
+
+[lesson.step."9"]
+talk = "2 * 2 = 4."
+who = "self"
+say = "Square's own area() ran, because sh is a Square."
+
+[lesson.step."18.2"]
+talk = "sh is now the Circle."
+who = "sh"
+say = "Same loop, same line, a different kind of object."
+
+[lesson.step."15"]
+talk = "3 * 1 * 1 = 3."
+who = "self"
+say = "The same call `sh.area()` now runs Circle's version. Each object brings its own method: **polymorphism**."
+
 [[lesson]]
 id = "py-duck"
 name = "Duck typing"
@@ -113,6 +143,31 @@ print(size('hi'), size([1, 2, 3]))'''
 options = ["Yes: 2 3", "No: len needs one type"]
 answer = 0
 why = ["Right. Strings and lists both support len.", "Not quite. len works on anything that has a length."]
+
+[lesson.step."call.make_noise"]
+talk = "thing is a Duck."
+who = "thing"
+say = "make_noise never checks the class. It only needs thing to have a sound() method."
+
+[lesson.step."call.sound"]
+talk = "I'm the Duck."
+who = "self"
+say = "`thing.sound()` finds Duck's sound method."
+
+[lesson.step."10"]
+talk = "Printed: Quack"
+who = "out"
+say = "The Duck answered."
+
+[lesson.step."call.sound.2"]
+talk = "I'm the Robot."
+who = "self"
+say = "A Robot isn't a Duck and shares no parent with it, but it has sound(), so the same line works."
+
+[lesson.step."10.2"]
+talk = "Printed: Beep"
+who = "out"
+say = "If it has the method, Python is happy: **duck typing**."
 
 [[lesson]]
 id = "py-abc"
@@ -212,3 +267,28 @@ code = '''
 options = ["class Library(Book)", "A Library holds a list of Book objects"]
 answer = 1
 why = ["Not quite. A library is not a kind of book.", "Right. A library has books."]
+
+[lesson.step."call.__init__"]
+talk = "hp is 150."
+who = "hp"
+say = "First build the part: an Engine with 150 horsepower."
+
+[lesson.step."10"]
+talk = "My engine is that Engine object."
+who = "self"
+say = "The car stores a reference to the engine: it **has** an engine."
+
+[lesson.step."call.drive"]
+talk = "I'm the car, asked to drive."
+who = "self"
+say = "drive will use the engine it holds."
+
+[lesson.step."5"]
+talk = "I return 'vroom 150'."
+who = "self"
+say = "The engine does its own job; the car doesn't need to know how."
+
+[lesson.step."12"]
+talk = "'Mini: vroom 150'."
+who = "self"
+say = "The car combines its own name with what its engine returned."

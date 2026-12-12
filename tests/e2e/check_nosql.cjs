@@ -1,6 +1,6 @@
 // The NoSQL module (#/nosql, src/js/4*-nosql-*.js). Checks:
 //   1. the Databases hub lists the NoSQL track, and #/nosql lists every lesson; no empty section tabs are shown,
-//   2. every lesson opens with its simulation playing on its own (the step advances without a click), the model
+//   2. every lesson opens with its simulation waiting for Play, and plays when asked (the step advances without a click), the model
 //      label above the stage names the engine that computes it, and the guide's five parts all render,
 //   3. every input of every simulation (each option of each choice) recomputes without an error,
 //   4. every "Try it" button sets the simulation's inputs and replays it from the first step,
@@ -48,11 +48,14 @@ async function site(browser, opts) {
     await page.evaluate(id => LR_NOSQL.open(id), L.id);
     await page.waitForSelector('#nq-player .nq-canvas');
     const i0 = await page.evaluate(() => LR_NOSQL.player().i);
-    await page.waitForTimeout(3900);
+    await page.waitForTimeout(700);
+    ok(await page.evaluate(i => !LR_NOSQL.player().play && LR_NOSQL.player().i === i, i0), `${L.id}: waits for Play on open (LR2-EDU-008)`);
+    await page.evaluate(() => LR_NOSQL.player().start());
+    await page.waitForTimeout(4000);   // a step dwells up to 3.6 s (nqDwell)
     const i1 = await page.evaluate(() => LR_NOSQL.player().i);
     const badge = await page.textContent('#nq-player .nq-model');
     const err = await page.$('#nq-player .nq-err');
-    ok(i1 > i0 && !err, `${L.id}: the simulation plays on its own (step ${i0 + 1} → ${i1 + 1})`);
+    ok(i1 > i0 && !err, `${L.id}: the simulation plays when asked (step ${i0 + 1} → ${i1 + 1})`);
     const want = await page.evaluate(sim => { const E = { doc: 'Document engine', redis: 'Redis model', ddb: 'DynamoDB model', dist: 'Cluster model', vector: 'Vector maths', graph: 'Graph model', ts: 'Time-series model', calc: 'Capacity model' }; return E[LR_NOSQL.sims[sim].engine]; }, L.sim);
     ok(!!want && badge.startsWith(want), `${L.id}: the stage says what computes it ("${want}")`);
     for (const ch of ['story', 'try', 'real', 'trade', 'test']) {
@@ -112,6 +115,8 @@ async function site(browser, opts) {
   await page.evaluate(id => LR_NOSQL.open(id), data.lessons[1].id);
   await page.waitForSelector('#nq-player .nq-canvas');
   await page.click('#nq-player .nq-canvas');
+  await page.keyboard.press('Space');   // the lesson waits for Play on open (LR2-EDU-008)
+  ok(await page.evaluate(() => LR_NOSQL.player().play), 'Space plays');
   await page.keyboard.press('Space');
   ok(await page.evaluate(() => !LR_NOSQL.player().play), 'Space pauses');
   const s0 = await page.evaluate(() => LR_NOSQL.player().i);

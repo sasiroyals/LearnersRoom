@@ -93,6 +93,13 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (R.negative.length < 10) bad.push('the retrieval set needs at least 10 out-of-library questions');
   if (floor.refused.length) bad.push('labelled questions got "not covered": ' + floor.refused.join('; '));
   if (floor.answered.length) bad.push('out-of-library questions were answered from the library: ' + floor.answered.join('; '));
+  // Phase 3 gate: requests and small talk are refused before the library is searched; study questions that start with
+  // the same words are not
+  const g3 = await page.evaluate(([ns, keep]) => { const T = window.LR_TONY, K = window.LR_TONY_KB;
+    return { ns: ns.map(q => ({ q, kind: T.library(q).kind, off: !!T.library(q).off })), keep: keep.filter(q => K.notStudy(q)) }; }, [R.not_study || [], R.study_not_refused || []]);
+  if ((R.not_study || []).length < 8) bad.push('the retrieval set needs its Phase 3 gate cases (not_study)');
+  g3.ns.filter(x => x.kind !== 'none' || !x.off).forEach(x => bad.push(`"${x.q}" is not a study question but got ${x.kind}`));
+  if (g3.keep.length) bad.push('study questions taken for requests or small talk: ' + g3.keep.join('; '));
   console.log(`search: hit@1 ${hit1.toFixed(2)}, recall@3 ${rec3.toFixed(2)} on ${ev.length} questions; ${R.negative.length - floor.answered.length} of ${R.negative.length} out-of-library questions refused; known misses still answered: ${floor.misses.length} of ${(R.known_misses || []).length}`);
   // Phase 2 A3: the frozen held-out set (tests/tony/heldout.json), written after the search stopped changing and run
   // once. Reported every run; the floors only stop it getting worse. Tuning to it needs a fresh held-out set.
@@ -153,6 +160,13 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const qc = await page.locator('.cx-m.ai').last().innerText();
   if (!/did not find that in the Learners Room library/.test(qc)) bad.push('an out-of-library question did not get the "not covered" reply: ' + qc.slice(0, 120));
   if (await page.locator('.tn-lib').count() !== nLib || /From the Learners Room library/.test(qc)) bad.push('an out-of-library question was answered with a library quote');
+
+  // a request that is not a study question
+  await page.fill('#cx-text', 'book me a flight to london');
+  await page.press('#cx-text', 'Enter');
+  await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length === n, nAi + 3);
+  const off = await page.locator('.cx-m.ai').last().innerText();
+  if (!/outside what I can help with/.test(off) || await page.locator('.tn-lib').count() !== nLib) bad.push('a request to book a flight was not refused as outside: ' + off.slice(0, 120));
 
   // 4. Test my knowledge, graded against the stored answers, then the plan
   await page.click('#tn-new');

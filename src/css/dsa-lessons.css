@@ -98,6 +98,7 @@
 .lx-day b{display:grid;place-items:center;min-width:calc(var(--cwmax,48px)*.6);height:calc(var(--cwmax,48px)*.5);border:1.5px solid var(--rig-edge);border-radius:6px;font:600 calc(var(--cwmax,48px)*.24) var(--f-mono);color:var(--ink);background:var(--raised)}
 /* a grid of values (matrices) */
 .lx-grid{display:grid;gap:4px;justify-items:center}
+.ds-canvas .lx-grid .al-p:not(:has(*)){display:none} /* table rows carry no pointers: drop the empty pointer slot so a 9-row table fits the stage (LR2-VIS-001) */
 .lx-grid .al-cells{flex-wrap:nowrap}
 .lx-rowl{display:flex;align-items:center;gap:8px}.lx-rowl>i{font:12px var(--f-mono);color:var(--muted);font-style:normal;width:2.2em;text-align:right}
 /* Dutch flag: three colour zones, unknown middle dashed */
@@ -107,6 +108,7 @@
 .al-cell.unk .al-v{border-style:dashed;background:var(--surface);color:var(--muted)}
 .lx-key i.lxc0,.lx-key i.lxc1,.lx-key i.lxc2{display:inline-block;width:12px;height:12px;border:1.5px solid;border-radius:3px}
 /* trees: round nodes, depth labels, the empty spot a call is looking at */
+.lx-node.tn{min-height:0} /* Tony's page class .tn (app.css) also matches tree nodes; keep their height to their content (LR2-VIS-001) */
 .lx-node.tn .lx-blk{border-radius:50%}
 .lx-node.tn .lx-v{font-size:calc(var(--u)*16)}
 .lx-wires .lx-dl{font:500 12px var(--f-mono);fill:var(--muted);text-anchor:end}

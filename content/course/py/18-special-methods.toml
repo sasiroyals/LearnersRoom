@@ -51,6 +51,31 @@ options = ["__repr__", "The default <object at 0x...>"]
 answer = 0
 why = ["Right. print falls back to __repr__.", "Not quite. __repr__ is the fallback for __str__."]
 
+[lesson.step."call.__init__"]
+talk = "I'm a new Point."
+who = "self"
+say = "The first Point is built with x = 1 and y = 2."
+
+[lesson.step."4"]
+talk = "My x is 1 and my y is 2."
+who = "self"
+say = "Both values are stored on the object."
+
+[lesson.step."8"]
+talk = "I hold two Points."
+who = "pts"
+say = "To print a list, Python needs text for every item in it."
+
+[lesson.step."6"]
+talk = "I return 'Point(1, 2)'."
+who = "self"
+say = "`__repr__` builds text that looks like the code that would make this object."
+
+[lesson.step."call.__repr__.2"]
+talk = "Now the second Point."
+who = "self"
+say = "print(pts) asks each item in the list for its `__repr__`, in turn."
+
 [[lesson]]
 id = "py-eq"
 name = "__eq__"
@@ -97,6 +122,26 @@ options = ["True", "False"]
 answer = 1
 why = ["Not quite. Without __eq__, == checks identity.", "Right. Two different objects."]
 
+[lesson.step."call.__init__"]
+talk = "My amount is 10."
+who = "amount"
+say = "The first Money object."
+
+[lesson.step."8"]
+talk = "I'm a second, separate object."
+who = "b"
+say = "a and b hold the same amount, but they are two different objects."
+
+[lesson.step."5"]
+talk = "10 == 10, so True."
+who = "other"
+say = "`__eq__` compares the amounts, so these two count as equal."
+
+[lesson.step."9"]
+talk = "Printed: True"
+who = "out"
+say = "`a == b` called `__eq__`: equal by value."
+
 [[lesson]]
 id = "py-len-getitem"
 name = "__len__ and __getitem__"
@@ -141,6 +186,21 @@ len(p)'''
 options = ["Returns 0", "TypeError: object has no len()"]
 answer = 1
 why = ["Not quite. Python cannot guess a length.", "Right. len needs __len__."]
+
+[lesson.step."3"]
+talk = "My songs are 'Intro', 'Hit', 'Outro'."
+who = "self"
+say = "The playlist keeps its songs in a list inside it."
+
+[lesson.step."5"]
+talk = "I return 3."
+who = "self"
+say = "`len(p)` called `__len__`, which passed the question on to the inner list."
+
+[lesson.step."7"]
+talk = "songs[1] is 'Hit'."
+who = "i"
+say = "`p[1]` called `__getitem__` with i = 1. Indexes start at 0, so 1 is the second song."
 
 [[lesson]]
 id = "py-add"
@@ -187,6 +247,31 @@ options = ["b.__add__(a)", "a.__add__(b)"]
 answer = 1
 why = ["Not quite. The left object goes first.", "Right. The left object's __add__, with b as other."]
 
+[lesson.step."call.__init__"]
+talk = "x is 1, y is 2."
+who = "self"
+say = "The first vector."
+
+[lesson.step."9"]
+talk = "I'm Vec(10, 20)."
+who = "b"
+say = "Two vectors now. Next, a + b."
+
+[lesson.step."call.__init__.3"]
+talk = "x is 11, y is 22."
+who = "self"
+say = "`__add__` builds a brand-new Vec from the two sums."
+
+[lesson.step."6"]
+talk = "I return the new Vec(11, 22)."
+who = "self"
+say = "a and b are unchanged; + made a new object."
+
+[lesson.step."11"]
+talk = "Printed: 11 22"
+who = "out"
+say = "`a + b` worked because Vec defines `__add__`."
+
 [[lesson]]
 id = "py-lt-sort"
 name = "__lt__ and sorting"
@@ -230,3 +315,23 @@ sorted(rs)'''
 options = ["Sorts by name", "TypeError: '<' not supported"]
 answer = 1
 why = ["Not quite. Python does not guess.", "Right. It cannot compare the objects."]
+
+[lesson.step."4"]
+talk = "My time is 12."
+who = "self"
+say = "Ann's runner object. sorted() will compare runners by time once we tell it how."
+
+[lesson.step."8"]
+talk = "I hold Ann (12) and Bo (9)."
+who = "rs"
+say = "Not in order yet: Ann is first in the list but slower."
+
+[lesson.step."6"]
+talk = "9 < 12, so True."
+who = "other"
+say = "`__lt__` answers 'is self less than other?' by comparing times. Bo is less than Ann."
+
+[lesson.step."9"]
+talk = "I'm Bo, the fastest."
+who = "first"
+say = "sorted() used those comparisons to build a new list, fastest first, and [0] took the first runner."

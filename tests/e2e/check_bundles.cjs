@@ -344,7 +344,9 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
       same('Important 150 levels', M.i150lv, Object.fromEntries(I150.map(p => [p.id, p.level])));
       same('Playground challenge level and minutes', M.ch, Object.fromEntries(CH_DATA.map(c => [c.id, [c.level, c.minutes]])));
       // the old rules for free previews (before the split, read from the track data)
-      same('free DSA lessons', M.free.dsa, DSA_LESSONS.filter(L => L.module === 'foundations').map(L => L.id));
+      // LR2-EDU-004 moved two free lessons out of Foundations; they stay free (build.py DSA_FREE_MOVED: no access change)
+      const MOVED = ['dyn-array', 'merge-sort'];
+      same('free DSA lessons', M.free.dsa, DSA_LESSONS.filter(L => L.module === 'foundations' || MOVED.includes(L.id)).map(L => L.id));
       same('free Important 150', M.free.i150, I150.filter(p => p.level === 'Easy').slice(0, 4).map(p => p.id));
       // each catalog track's counts: META (shown before the track loads) vs the track's own stats()
       for (const t of CATALOG) if (t.bundle) { if (!t.live) out.push(`${t.id}: its bundle did not register it`); else same(`${t.id} counts`, M.tracks[t.id], t.stats()); }

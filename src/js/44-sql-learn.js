@@ -15,10 +15,10 @@
    when the learner opens "Your SQL", started when they type, and every Run after that is live. A lesson whose saved
    SQL is the learner's own, or that has no recorded run, runs live from the start. */
 import { $, esc, lrMark, store } from './00-core.js';
-import { lrSteps } from './00a-steps.js';
+import { lrFitOn, lrSteps } from './00a-steps.js';
 import { lrHas, lrNeed, lrWith } from './00c-loader.js';
 import { sqInline } from './00e-ui.js';
-import { DS_EASE, DS_ICON, dsCodeHidden, dsReduce } from './20k-kit.js';
+import { DS_EASE, DS_ICON, dsCodeHidden, dsReduce, kitGuessGate, kitQuizGuess } from './20k-kit.js';
 import { dbMorph } from './39-db-fx.js';
 import { sqlFmt, sqlLabDb, sqlLib } from './41-sql-db.js';
 import { SQL_ORDER, sq, sqDone, sqGo, sqLevelOf, sqOpen, sqP, sqSave } from './42-sql-page.js';
@@ -56,7 +56,7 @@ export function sqlRenderLesson(){
           <section><h2>A real-world example</h2><p>${sqInline(C.analogy)}</p></section>
           <section><h2>How it works</h2><ol class="ds-how">${C.how.map(h=> `<li><span>${sqInline(h)}</span></li>`).join('')}</ol></section>
         </div>
-        <section class="ds-now" id="sq-now" aria-label="Right now" aria-live="polite"></section>
+        <section class="ds-now" id="sq-now" aria-label="Why this step" aria-live="polite"></section>
         <div class="ds-gpart"><div class="ds-gtabs" role="tablist" aria-label="Lesson guide"></div><div class="ds-chbody" id="sq-chbody" role="tabpanel"></div></div>
       </div>
       <main class="ds-centre" id="sq-main" aria-label="Live simulation"><div class="ds-ctop"><div></div><button type="button" class="ds-tb ds-unfocus" id="sq-unfocus" ${sqx.focus ? '' : 'hidden'}>${DS_ICON.side}<span>Show the guide</span></button></div><div id="sq-player"></div></main>
@@ -68,6 +68,7 @@ export function sqlRenderLesson(){
   on('#sq-unfocus', ()=> sqFocus(false));
   sqGuide(C);
   sqx.player = sqPlayer($('#sq-player'), C);
+  kitGuessGate(sqx.player, $('#sq-player'), P=> P.run.steps.length > 2 ? kitQuizGuess(C.quiz, Math.max(1, Math.floor((P.run.steps.length - 1)/2))) : null);
 }
 /* `code` in lesson text becomes code; everything else is escaped */
 export function sqFocus(on){ sqx.focus = on; const l = $('#sql .ds-lesson'); if(l) l.classList.toggle('focus', on); const u = $('#sq-unfocus'); if(u) u.hidden = !on; const b = $('#sq-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
@@ -173,7 +174,7 @@ export function sqPlayer(host, C){
       P.run = run; P.sql = sql; P.i = 0; P.recorded = !!rec; P.badge(); P.fit();
       if(user){ if(sql===C.sql) store.set('lr.sql.q.' + C.id, ''); else store.set('lr.sql.q.' + C.id, sql); }
       P.code(); P.counters(); P.go(0);
-      if(user || (!dsReduce() && !P.started)){ P.started = true; P.start(); }
+      if(user){ P.started = true; P.start(); }   /* LR2-EDU-008: the lesson's own run waits for Play */
     }catch(e){
       if(!P.alive) return;
       err.textContent = e && e.message || String(e); err.hidden = false;
@@ -184,6 +185,7 @@ export function sqPlayer(host, C){
      controls under it stay put while the steps play (each step's tables are a different height) */
   P.fit = ()=>{
     const cv = q('.sq-canvas'); if(!cv || !P.run || !cv.clientWidth) return;
+    if(lrFitOn(cv)){ cv.style.minHeight = ''; P.fitW = cv.clientWidth; return; }   /* the fitted stage keeps Next still (LR2-VIS-004) */
     const probe = document.createElement('div');
     probe.className = cv.className; probe.setAttribute('aria-hidden', 'true');
     probe.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;min-height:0;width:${cv.clientWidth}px`;
@@ -209,7 +211,7 @@ export function sqPlayer(host, C){
       d.textContent = typeof v==='number' ? v.toLocaleString('en-US') : v; const row = d.closest('[data-ck]'); if(row) row.classList.toggle('chg', v!==was);
       if(before!==d.textContent && before!=='' && !dsReduce()) d.animate([{transform:'translateY(-5px)', color:'var(--ref)'}, {transform:'none'}], {duration:340, easing:DS_EASE}); });
     q('.sq-side-x').innerHTML = st.side || P.run.side || '';
-    const now = $('#sq-now'); if(now) now.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${S.length}</span></p><p class="ds-now-w">${st.note}</p>`;
+    const now = $('#sq-now'); if(now) now.innerHTML = `<p class="ds-now-h"><span>Why this step</span><span class="tnum">${P.i + 1} of ${S.length}</span></p><p class="ds-now-w">${st.note}</p>`;
     if(last && !sqDone(C.id)) sqSave(C.id, p=>{ p.watched = 1; });
     P.sync();
   };

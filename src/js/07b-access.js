@@ -17,7 +17,7 @@ export let lrPreviewLocks = false;
 export function lrTierOf(kind, id){
   if(kind==='lesson' || kind==='problem') return 'free';                       /* Python and Java courses */
   /* the free lists come from LR_META (build.py works them out from the content), so this answers before a track loads:
-     DSA Foundations lessons, the first four Easy Important 150 problems, concepts and AI SD items marked `free = true`
+     DSA Foundations lessons (and dyn-array and merge-sort, which Phase 3 moved out of it), the first four Easy Important 150 problems, concepts and AI SD items marked `free = true`
      in their catalogs (by id, so reordering cannot change it) and the URL shortener */
   if(kind==='dsa' || kind==='i150' || kind==='sd') return LR_META.free[kind].includes(id) ? 'free' : 'premium';
   if(kind==='build') return id==='url-shortener' ? 'free' : 'premium';         /* the playground challenge of the same problem */

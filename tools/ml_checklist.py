@@ -32,7 +32,8 @@ def build() -> str:
              "- Content complete, one simulation per lesson, engine label, no filler: `tests/test_ml.py`",
              "- Every option of every input runs, every step draws without NaN, seeded replays are identical, every Try it sets valid inputs, and every number in each \"What you should see\" line appears in the simulation's output: `tests/ml/sims.test.cjs`",
              "- The maths engine against NumPy and scikit-learn, and every code sample's printed output: `tests/ml/check_ml.py`",
-             "- Opens, plays on its own, model label, arithmetic panel, all five guide parts, every Try it, progress, keyboard, phone, dark: `tests/e2e/check_ml.cjs`", ""]
+             "- Opens and waits for Play, one guess on the way, model label, arithmetic panel, all five guide parts, every Try it, progress, keyboard, phone, dark: `tests/e2e/check_ml.cjs`", ""]
+    cur = [t for t in cur if not t.get("ref")]   # the maths reference track repeats lessons taught in the others
     for t in cur:
         lines += [f"## {t['title']}", "", "| Lesson | Simulation | Computed by | Try it | Code samples (output checked) | Quiz |", "|---|---|---|---|---|---|"]
         for lid in t["lessons"]:

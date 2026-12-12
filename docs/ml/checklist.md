@@ -7,42 +7,32 @@ Checks that apply to every row:
 - Content complete, one simulation per lesson, engine label, no filler: `tests/test_ml.py`
 - Every option of every input runs, every step draws without NaN, seeded replays are identical, every Try it sets valid inputs, and every number in each "What you should see" line appears in the simulation's output: `tests/ml/sims.test.cjs`
 - The maths engine against NumPy and scikit-learn, and every code sample's printed output: `tests/ml/check_ml.py`
-- Opens, plays on its own, model label, arithmetic panel, all five guide parts, every Try it, progress, keyboard, phone, dark: `tests/e2e/check_ml.cjs`
+- Opens and waits for Play, one guess on the way, model label, arithmetic panel, all five guide parts, every Try it, progress, keyboard, phone, dark: `tests/e2e/check_ml.cjs`
 
-## The maths you need
-
-| Lesson | Simulation | Computed by | Try it | Code samples (output checked) | Quiz |
-|---|---|---|---|---|---|
-| What linear algebra is for | Houses as numbers, prices as one multiplication | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Scalars and vectors | Adding and stretching arrows | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Matrices | A matrix moves every point | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Matrix multiplication | Row meets column | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| The dot product | How much two arrows agree | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Probability | Run the experiment many times | statistics of seeded data | 3 | 1 (1) | 2 |
-| Conditional probability | Rain, given clouds | statistics of seeded data | 3 | 1 (1) | 2 |
-| Bayes' theorem | A positive test, counted on 1,000 people | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Mean, median and variance | Nine deliveries and one late one | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Standard deviation | Two cafés, same average, different spread | statistics of seeded data | 3 | 1 (1) | 2 |
-| The normal distribution | Heights pile up into a bell | statistics of seeded data | 3 | 1 (1) | 2 |
-| Derivatives | Zoom in until the curve is straight | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Partial derivatives | One slope per direction | live arithmetic on the inputs | 2 | 1 (1) | 2 |
-| Gradients | The arrow that points uphill | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Loss functions | Scoring a line: squares or distances | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Gradient descent | Watch a line learn | a real model trained on seeded data | 4 | 1 (1) | 2 |
-
-## How machine learning works
+## Start here: how machine learning works
 
 | Lesson | Simulation | Computed by | Try it | Code samples (output checked) | Quiz |
 |---|---|---|---|---|---|
 | What machine learning is | Write the rule, or learn it | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| The training loop | The loop every model trains with | a real model trained on seeded data | 2 | 1 (1) | 2 |
 | Features and labels | Columns in, one column out | a real model trained on seeded data | 3 | 1 (1) | 2 |
 | Supervised learning | Learning from labelled examples | a real model trained on seeded data | 2 | 1 (1) | 2 |
 | Unsupervised learning | Finding groups nobody named | a real model trained on seeded data | 3 | 1 (1) | 2 |
 | Regression and classification | How much, or which one? | a real model trained on seeded data | 3 | 1 (1) | 2 |
-| The training loop | The loop every model trains with | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| What linear algebra is for | Houses as numbers, prices as one multiplication | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Scalars and vectors | Adding and stretching arrows | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| The dot product | How much two arrows agree | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Probability | Run the experiment many times | statistics of seeded data | 3 | 1 (1) | 2 |
+| Mean, median and variance | Nine deliveries and one late one | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Loss functions | Scoring a line: squares or distances | live arithmetic on the inputs | 3 | 1 (1) | 2 |
 | Linear regression | The best straight line, worked out exactly | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Derivatives | Zoom in until the curve is straight | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Partial derivatives | One slope per direction | live arithmetic on the inputs | 2 | 1 (1) | 2 |
+| Gradients | The arrow that points uphill | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Gradient descent | Watch a line learn | a real model trained on seeded data | 4 | 1 (1) | 2 |
 | The learning rate | Four step sizes, one valley | a real model trained on seeded data | 2 | 1 (1) | 2 |
 | Batch, mini-batch and stochastic gradient descent | All at once, or a few at a time | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Standard deviation | Two cafés, same average, different spread | statistics of seeded data | 3 | 1 (1) | 2 |
 | Feature scaling | Same data, different shape of valley | a real model trained on seeded data | 2 | 1 (1) | 2 |
 | Feature engineering | Add the right column | a real model trained on seeded data | 2 | 1 (1) | 2 |
 | Training and test data | Hold some data back | a real model trained on seeded data | 3 | 1 (1) | 2 |
@@ -57,6 +47,8 @@ Checks that apply to every row:
 | Lesson | Simulation | Computed by | Try it | Code samples (output checked) | Quiz |
 |---|---|---|---|---|---|
 | k-nearest neighbours | Ask the neighbours | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Conditional probability | Rain, given clouds | statistics of seeded data | 3 | 1 (1) | 2 |
+| Bayes' theorem | A positive test, counted on 1,000 people | live arithmetic on the inputs | 3 | 1 (1) | 2 |
 | Naive Bayes | Multiply the clues | a real model trained on seeded data | 2 | 1 (1) | 2 |
 | Decision trees | Twenty questions, learned | a real model trained on seeded data | 3 | 1 (1) | 2 |
 | Gini impurity and entropy | Which cut is best? | live arithmetic on the inputs | 2 | 1 (1) | 2 |
@@ -67,8 +59,10 @@ Checks that apply to every row:
 | k-means clustering | Centres that walk to their groups | a real model trained on seeded data | 3 | 1 (1) | 2 |
 | Hierarchical clustering | Merge the closest, again and again | a real model trained on seeded data | 3 | 1 (1) | 2 |
 | DBSCAN | Crowds grow, loners stay out | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Matrices | A matrix moves every point | live arithmetic on the inputs | 3 | 1 (1) | 2 |
 | Principal component analysis | Find the direction that matters | live arithmetic on the inputs | 3 | 1 (1) | 2 |
 | Lasso and feature selection | A fine that switches features off | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| The normal distribution | Heights pile up into a bell | statistics of seeded data | 3 | 1 (1) | 2 |
 | Anomaly detection | Spot the odd one out | statistics of seeded data | 2 | 1 (1) | 2 |
 | Recommender systems | Fill in the missing ratings | a real model trained on seeded data | 3 | 1 (1) | 2 |
 
@@ -94,6 +88,7 @@ Checks that apply to every row:
 |---|---|---|---|---|---|
 | The perceptron: one neuron | One neuron draws one line | a real model trained on seeded data | 3 | 1 (1) | 2 |
 | Activation functions | The bend that makes networks powerful | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Matrix multiplication | Row meets column | live arithmetic on the inputs | 3 | 1 (1) | 2 |
 | Layers of neurons | Hidden neurons draw several lines | a real model trained on seeded data | 3 | 1 (1) | 2 |
 | Backpropagation | Blame flows backwards | live arithmetic on the inputs | 3 | 1 (1) | 2 |
 | Training a network | Watch the boundary bend into shape | a real model trained on seeded data | 3 | 1 (1) | 2 |

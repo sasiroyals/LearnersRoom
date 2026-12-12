@@ -1901,6 +1901,8 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .lr-stagecard .co-out{display:flex;gap:12px;align-items:baseline;border:0;border-top:1px solid var(--line);border-radius:0;padding:8px 14px}
 .lr-stagecard .co-out pre{margin:0;flex:1;min-width:0}
 .lr-stagecard .co-svg{max-height:calc(100vh - 340px);min-height:220px}
+/* LR2-VIS-002: the step's words sit under the picture, inside the stage card, beside the code */
+.lr-stagecard .co-cap{border:0;border-top:1px solid var(--line);border-radius:0;min-height:0}
 .lr-strip .co-topic{position:relative;flex:none;border:0;border-radius:0;background:transparent;padding:12px 10px;font-size:13.5px;color:var(--muted);white-space:nowrap}
 .lr-strip button.co-topic:hover{background:transparent;color:var(--ink)}
 .lr-strip .co-topic.done{background:transparent;color:var(--ink-2)}
@@ -1924,6 +1926,7 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .co-ln.is-err .co-tag{color:var(--bad)}
 .co-tag.nx{color:var(--ref)}
 .tok-type{color:var(--ref)}
+.co-nowline{display:none}
 .co-cap{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;font-size:15px;line-height:1.6;min-height:120px}
 .co-cap p{margin:6px 0 0}
 .co-cap code,.co-idea code,.co-analogy code{font:500 .88em var(--f-mono);background:var(--code-bg);border-radius:4px;padding:0 4px}
@@ -1944,6 +1947,10 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .co-legend .lg-val{background:var(--hl)}
 .co-err{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bad-soft)}
 .co-err b{color:var(--bad);font-family:var(--f-mono);font-size:13.5px}
+.co-endcard{display:grid;gap:0}
+.co-endcard>.co-done:first-child{margin-top:0}
+.co-endcard>.co-next-btn{justify-self:start}
+.co-endnote{margin:10px 0 0;font-size:14px;color:var(--ink-2)}
 .co-done{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--good-soft)}
 .co-done h3{margin:0;font-size:15px;font-weight:600}
 .co-prac{margin-top:10px}
@@ -2004,12 +2011,17 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 @media (max-width:980px){
   .co-grid{grid-template-columns:1fr;padding:16px max(12px,env(safe-area-inset-right,0px)) 24px max(12px,env(safe-area-inset-left,0px));gap:14px}
   .co-left{display:contents}
-  .co-lhead{order:1}.co-right{order:2;position:static}.co-cap{order:3}.co-codecard{order:4}
+  .co-lhead{order:1}.co-right{order:2;position:static}.co-cap{order:3}.co-codecard{order:4}.co-endcard{order:5}
   .lr-stagecard .co-svg{max-height:none}
   .co-books{grid-template-columns:1fr}
   .co-code{max-height:none}
 }
 @media (max-width:640px){
+  .co-nowline:not(:empty){display:flex;gap:8px;align-items:baseline;position:sticky;top:0;z-index:3;padding:7px 12px;background:var(--code-bg);border-bottom:1px solid var(--line);font:400 13px/1.45 var(--f-mono);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .co-nowline code{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .co-nl-h{flex:none;font:600 11.5px var(--f-body);color:var(--ref)}
+  .co-right .lr-stagecard{display:flex;flex-direction:column}
+  .co-right .lr-stagecard>.co-ctl{order:1}.co-right .lr-stagecard>.co-cap{order:2}
   .co-bubble{display:none!important}
   .co-crumb-book{display:none}
   .co-stage{overflow-x:auto}
@@ -3423,7 +3435,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-nmods li.here>.ds-nm{color:var(--ref)}
 .ds-nav .ds-topics{display:block;padding:0 8px 6px 20px;margin:0}
 .ds-nav .ds-t>button,.ds-nav .ds-t.later{padding:6px 8px;font-size:13px}.ds-nav .ds-tl{display:none}
-.ds-lv{margin:0 0 6px;font-size:13px;color:var(--muted)}
+.ds-lv{margin:0 0 6px;font-size:13px;color:var(--muted)}.ds-lv .ds-after{color:var(--ref);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ref) 45%,transparent);text-underline-offset:2px}.ds-lv .ds-after:hover{text-decoration-color:currentColor}   /* underlined: a link in a line of text must not rely on colour alone (axe link-in-text-block) */
 .ds-lh h1{font:500 clamp(26px,3vw,36px)/1.1 var(--f-serif);letter-spacing:-.02em;margin:0 0 14px}
 .ds-chn{font:500 11px var(--f-mono);color:var(--muted);margin-right:6px}
 .ds-chnav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
@@ -3498,6 +3510,44 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-mini-c{margin:8px 2px 0;font-size:13px;color:var(--muted)}.ds-mini-c b{font:600 14px var(--f-mono);color:var(--ink);margin-left:4px}
 .ds-stage:fullscreen{display:flex;flex-direction:column;border-radius:0;overflow:auto}
 .ds-stage:fullscreen .ds-canvas{flex:1}
+/* LR2-VIS-001 / VIS-004: on laptops and desktops the stage is as tall as the window below it (lrFitStage sets
+   --fit-h): the step bar stays at the bottom and the step's words sit just above it (as tall as they need, up to
+   about two fifths of the stage); the picture takes the rest. Everything is on screen together and Next never moves. */
+@media (min-width:1024px) and (min-height:600px){
+  .ds-stage.lr-fit{display:flex;flex-direction:column;height:var(--fit-h)}
+  .ds-stage.lr-fit>*{flex:none}
+  .ds-stage.lr-fit>.ds-canvas{flex:1 1 0;min-height:0;overflow:auto;padding:16px 20px 12px;scrollbar-width:thin;
+    display:flex;flex-direction:column;align-items:safe center;justify-content:safe center;container:lr-cv / size}
+  /* the picture fits the box: drawings shrink with it, and drawn data (cells, nodes, bars) take a smaller size when
+     the box is short, through the --cwmax every DSA drawing is sized from */
+  .ds-stage.lr-fit>.ds-canvas>*{flex:0 1 auto;min-height:0;max-width:100%}
+  .ds-stage.lr-fit>.ds-canvas>:is(div,section,figure,ul,ol,table){width:100%}
+  .ds-stage.lr-fit>.ds-canvas>svg,.ds-stage.lr-fit>.ds-canvas .al-svg{max-height:100%}
+  /* captions, legends and memo rows keep their height: the drawing is what shrinks (a squeezed legend overlaps it) */
+  .ds-stage.lr-fit>.ds-canvas>:is(.al-cap,.al-legend,.ds-memo){flex-shrink:0}
+  /* a call tree with its call stack: side by side, so the stack is not pushed under the tree out of view */
+  .ds-stage.lr-fit .sc-row{flex-wrap:nowrap;min-height:0}
+  .ds-stage.lr-fit .sc-row>.al-svg{flex:1 1 0;min-width:0}
+  .ds-stage.lr-fit .sc-row>.sc-st{flex:none}
+  /* a graph with its matrix or list: side by side on a wide, short stage */
+  .ds-stage.lr-fit .lx-wrap:has(>.lx-grid){grid-auto-flow:column;align-items:center;justify-content:center}
+  /* a word list and its pair counts: side by side, each drawn a little smaller */
+  .ds-stage.lr-fit .lm-bpe{grid-template-columns:minmax(0,1.3fr) minmax(170px,1fr)}
+  .ds-stage.lr-fit>.ds-say{flex:0 1 auto;min-height:96px;max-height:42%;overflow:auto;scrollbar-width:thin}
+  .ds-stage.lr-fit>.ds-say:has(>.lr-guess){max-height:60%}
+  /* the guess comes when Next is pressed, after the step's words were read: while it is open it takes their place, so
+     the picture keeps its size (EDU-008, VIS-001); the words come back with the next step */
+  .ds-stage.lr-fit>.ds-say:has(>.lr-guess)>:not(.lr-guess){display:none}
+  @container lr-cv (max-height:540px){.ds-canvas>*{--cwmax:50px}}
+  @container lr-cv (max-height:470px){.ds-canvas>*{--cwmax:42px}}
+  @container lr-cv (max-height:400px){.ds-canvas>*{--cwmax:36px}}
+  @container lr-cv (max-height:340px){.ds-canvas>*{--cwmax:32px}}
+  .lr-stagecard.lr-fit{display:flex;flex-direction:column;height:var(--fit-h)}
+  .lr-stagecard.lr-fit>*{flex:none}
+  .lr-stagecard.lr-fit>.co-stage{flex:1 1 0;min-height:0}
+  .lr-stagecard.lr-fit .co-svg{height:100%;max-height:none;min-height:0}
+  .lr-stagecard.lr-fit>.co-cap{flex:0 1 auto;min-height:120px;max-height:46%;overflow:auto;scrollbar-width:thin}
+}
 .ds-simsw{margin-bottom:14px}
 .ds-labhost{min-width:0}
 
@@ -3514,6 +3564,9 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-analogy{margin:0 0 16px;font-size:15px;line-height:1.6;color:var(--ink-2)}.ds-analogy span{color:var(--ink);font-weight:500}
 .ds-now{border:1px solid var(--line);border-left:3px solid var(--ref);border-radius:12px;background:var(--surface);padding:12px 16px;margin:0 0 16px;display:grid;gap:8px}
 .ds-now[hidden]{display:none}
+/* LR2-VIS-005: the step's words are said once, under the picture; the guide's card keeps only the why and the common mistake */
+.ds-guide .ds-now-w{display:none}
+.ds-guide .ds-now:not(:has(.ds-now-y)){display:none}
 .ds-now p{margin:0}
 .ds-now-h{display:flex;justify-content:space-between;font-size:12.5px;font-weight:500;color:var(--muted)}
 .ds-now-w{font-size:15.5px;line-height:1.55;color:var(--ink)}
@@ -5135,3 +5188,25 @@ body.lr-fetching{cursor:progress}
   .acct-long{display:none}.acct-short{display:inline}
   .top{gap:4px}
 }
+
+/* LR2-EDU-007: "Advanced" disclosure for material a first lesson doesn't need. Closed by default, clearly marked. */
+.lr-adv{margin:12px 0 0;border:1px dashed var(--line-2);border-radius:10px;background:var(--surface)}
+.lr-adv>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:14px;font-weight:600;color:var(--ink-2)}
+.lr-adv>summary::-webkit-details-marker{display:none}
+.lr-adv>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);transition:transform .15s var(--ease)}
+.lr-adv[open]>summary::after{transform:rotate(-135deg)}
+.lr-adv-tag{font:600 11px var(--f-mono);color:var(--muted);border:1px solid var(--line-2);border-radius:6px;padding:1px 6px}
+.lr-adv-b{padding:0 12px 10px}
+.lr-adv-b>:first-child{margin-top:0}
+/* LR2-EDU-008: one guess in a lesson's normal path (20k-kit.js kitGuessGate) */
+.lr-guess{margin:0 0 8px;padding:9px 12px;border:1px solid var(--ref);border-radius:12px;background:var(--ref-soft)}
+.lr-guess-k{margin:0;font:600 12.5px var(--f-body);color:var(--ref);display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}
+.lr-guess-q{margin:2px 0 6px;font-size:15px;line-height:1.45}
+.lr-guess-o{display:flex;flex-wrap:wrap;gap:6px}
+.lr-guess-o .btn.ok{border-color:var(--good,#1a7f4b);color:var(--good,#1a7f4b)}
+.lr-guess-o .btn.no{border-color:var(--bad,#b42318);color:var(--bad,#b42318)}
+.lr-guess-r{margin:8px 0 0;font-size:14px;line-height:1.5}
+.lr-guess-r .good{color:var(--good,#1a7f4b);font-weight:600}.lr-guess-r .bad{color:var(--bad,#b42318);font-weight:600}
+.lr-guess-x{font:400 13px var(--f-body);color:var(--muted)}
+.lr-guess code{font:500 .88em var(--f-mono);background:var(--code-bg);border-radius:4px;padding:0 4px}
+.ds-say>.lr-guess{grid-column:1/-1}

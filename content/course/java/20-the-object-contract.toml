@@ -54,6 +54,26 @@ options = ["Object, the parent of every class", "Nowhere, it must be written"]
 answer = 0
 why = ["Right.", "Not quite. Every class inherits one."]
 
+[lesson.step."call.new Point"]
+talk = "x is 3, y is 4."
+who = "this"
+say = "A Point is built."
+
+[lesson.step."15"]
+talk = "I return \"(3, 4)\"."
+who = "this"
+say = "println(p) called the overridden toString instead of printing something like Point@1b6d3586."
+
+[lesson.step."call.toString.2"]
+talk = "Asked again, by +."
+who = "this"
+say = "Joining a String with an object also calls toString."
+
+[lesson.step."5"]
+talk = "s is \"at (3, 4)\"."
+who = "s"
+say = "The readable text became part of the new string."
+
 [[lesson]]
 id = "java-equals"
 name = "equals"
@@ -102,6 +122,31 @@ a.equals(b)'''
 options = ["true", "false"]
 answer = 1
 why = ["Not quite. The default compares identity.", "Right."]
+
+[lesson.step."call.new Money.2"]
+talk = "amount is 10, the same as a's."
+who = "amount"
+say = "A second, separate Money object with the same contents."
+
+[lesson.step."18"]
+talk = "I return true."
+who = "o"
+say = "o is a Money and its amount matches, so the overridden equals says yes."
+
+[lesson.step."7"]
+talk = "Printed: false true"
+who = "out"
+say = "`a == b` asks 'the same object?' (no). `a.equals(b)` asks 'the same contents?' (yes)."
+
+[lesson.step."call.equals.2"]
+talk = "I'm b, being compared with a."
+who = "this"
+say = "`List.contains` calls equals for you, so overriding it changes how collections search."
+
+[lesson.step."8"]
+talk = "Printed: true"
+who = "out"
+say = "The list holds a, yet contains(b) is true, because equals compares contents."
 
 [[lesson]]
 id = "java-hashcode"
@@ -157,3 +202,36 @@ a.equals(b) == true'''
 options = ["a.hashCode() == b.hashCode()", "a == b"]
 answer = 0
 why = ["Right. That is the contract.", "Not quite. They can be different objects."]
+
+[lesson.step."6"]
+talk = "I'm an empty HashSet."
+who = "hand"
+say = "A set keeps no duplicates. To spot one, it uses hashCode and equals."
+
+[lesson.step."call.new Card"]
+talk = "Ace of hearts."
+who = "this"
+say = "The first card."
+
+[lesson.step."24"]
+talk = "-1221254003"
+say = "`Objects.hash(rank, suit)` turns the card's contents into a number. The set uses it to pick a bucket."
+
+[lesson.step."7"]
+talk = "I hold 1 card."
+who = "hand"
+say = "The first card went into its bucket."
+
+[lesson.step."24.2"]
+talk = "The same number, -1221254003."
+say = "A different object, but equal contents give an equal hash code, so the set looks in the same bucket."
+
+[lesson.step."19"]
+talk = "I return true."
+who = "o"
+say = "In that bucket the set calls equals, which says the two cards match. So the second card isn't added."
+
+[lesson.step."9"]
+talk = "Printed: 1"
+who = "out"
+say = "One card, not two: hashCode and equals agreed."

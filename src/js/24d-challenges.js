@@ -49,12 +49,12 @@ export const CH_CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"
 export function chDot(id){ const s = chStatus(id); return s==='done' ? `<span class="ds-st done" aria-label="Passed">${CH_TICK}</span>` : s==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>'; }
 
 /* ---------- from a lesson: "Now build it yourself" ----------
-   A problem lesson offers the challenge whose first lesson it is; a concept lesson offers a challenge that lists it.
+   A problem lesson offers the challenge whose first lesson it is, else (like a concept lesson) a challenge that lists it.
    The challenge opens on an empty canvas: the lesson's architecture is not copied in. */
 export function chForLesson(kind, id){
   const key = kind + ':' + id, all = CH_DATA.filter(C=> (C.lessons || []).includes(key));
   const pick = L=> L.find(C=> C.source==='lesson') || L[0];
-  return pick(all.filter(C=> C.lessons[0]===key)) || (kind==='concept' ? pick(all) : null);
+  return pick(all.filter(C=> C.lessons[0]===key)) || pick(all);
 }
 
 /* ---------- switching between the free playground, the library and a challenge ---------- */

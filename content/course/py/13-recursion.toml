@@ -57,6 +57,36 @@ options = ["It stops at 0", "RecursionError: no base case, so it never stops"]
 answer = 1
 why = ["Not quite. Nothing tells it to stop.", "Right. Every recursive function needs a base case."]
 
+[lesson.step."call.countdown.4"]
+talk = "n is 0."
+who = "n"
+say = "A fourth frame. Each frame holds its own n, so the stack now has 3, 2, 1 and 0."
+
+[lesson.step."5"]
+talk = "Printed: 3"
+who = "out"
+say = "n isn't 0 yet, so this frame prints its n and then calls itself with n - 1."
+
+[lesson.step."2.4"]
+talk = "n is 0 now."
+who = "n"
+say = "This is the check that stops it all: with n at 0 the function takes the other branch instead of calling again."
+
+[lesson.step."4"]
+talk = "This frame is done."
+who = "n"
+say = "The deepest frame returns. Control goes back to the frame below it, which was waiting on line 6."
+
+[lesson.step."6"]
+talk = "My call finished, so I finish too."
+who = "n"
+say = "Nothing comes after line 6, so the frame with n = 1 returns as well. The stack unwinds one frame at a time."
+
+[lesson.step."6.3"]
+talk = "The last frame, n = 3, returns."
+who = "n"
+say = "Every frame has returned, in the reverse order they were made. The call on line 8 is complete."
+
 [[lesson]]
 id = "py-factorial"
 name = "Factorial"
@@ -96,6 +126,31 @@ x = fact(3)'''
 options = ["3", "6", "9"]
 answer = 1
 why = ["Not quite. It multiplies 3 × 2 × 1.", "Right. 3 × 2 × 1.", "Not quite. It multiplies, it does not square."]
+
+[lesson.step."2"]
+talk = "n is 4, not 1."
+who = "n"
+say = "Not the base case yet, so this frame must work out 4 * fact(3), and it waits for that call."
+
+[lesson.step."call.fact.2"]
+talk = "n is 3."
+who = "n"
+say = "A new frame for fact(3). The frame for 4 is paused in the middle of its multiplication, underneath."
+
+[lesson.step."3"]
+talk = "I return 1."
+who = "n"
+say = "**Base case**: fact(1) is 1. Now the paused multiplications can finish, top frame first."
+
+[lesson.step."4"]
+talk = "2 * 1 = 2."
+who = "n"
+say = "Back in the frame for n = 2: fact(1) came back as 1, so this frame returns 2 * 1."
+
+[lesson.step."4.3"]
+talk = "4 * 6 = 24."
+who = "n"
+say = "The first frame gets 6 from fact(3) and returns 4 * 6 = 24, the final answer."
 
 [[lesson]]
 id = "py-fib"
@@ -137,6 +192,56 @@ options = ["5", "8"]
 answer = 0
 why = ["Right. 0, 1, 1, 2, 3, 5.", "Not quite. That is fib(6)."]
 
+[lesson.step."2"]
+talk = "n is 4, not below 2."
+who = "n"
+say = "So fib(4) needs fib(3) and fib(2). It asks for fib(3) first and waits."
+
+[lesson.step."call.fib.4"]
+talk = "n is 1."
+who = "n"
+say = "Down the left side of the call tree: fib(4), fib(3), fib(2), and now fib(1)."
+
+[lesson.step."call.fib.5"]
+talk = "n is 0."
+who = "n"
+say = "fib(2) has its first answer (1) and now makes its second call, fib(0)."
+
+[lesson.step."3.2"]
+talk = "I return 0."
+who = "n"
+say = "Another base case. fib(2) can now add 1 + 0."
+
+[lesson.step."4"]
+talk = "1 + 0 = 1."
+who = "n"
+say = "fib(2) is done: 1. Back in fib(3), which still needs fib(1)."
+
+[lesson.step."call.fib.6"]
+talk = "n is 1."
+who = "n"
+say = "fib(3)'s second call. Every call that isn't a base case makes two more."
+
+[lesson.step."4.2"]
+talk = "1 + 1 = 2."
+who = "n"
+say = "fib(3) is done. fib(4) now needs fib(2), and nothing has kept the earlier answer."
+
+[lesson.step."call.fib.7"]
+talk = "n is 2, again."
+who = "n"
+say = "fib(2) is worked out a second time, from scratch. This repeated work is what makes plain recursive Fibonacci slow."
+
+[lesson.step."4.3"]
+talk = "1 + 0 = 1, the same as before."
+who = "n"
+say = "The second fib(2) gives the same 1. Nothing was remembered, so the work was repeated."
+
+[lesson.step."4.4"]
+talk = "2 + 1 = 3."
+who = "n"
+say = "fib(4) = fib(3) + fib(2) = 2 + 1. It took 9 calls to get this small answer."
+
 [[lesson]]
 id = "py-rec-sum"
 name = "Sum of a list"
@@ -176,3 +281,28 @@ x = total([])'''
 options = ["0", "None", "An error"]
 answer = 0
 why = ["Right. The base case handles the empty list.", "Not quite. The base case returns 0.", "Not quite. not [] is True, so it returns 0."]
+
+[lesson.step."2"]
+talk = "I hold [3, 4, 5]; I'm not empty."
+who = "nums"
+say = "The list isn't empty, so the answer is 3 plus the sum of the rest."
+
+[lesson.step."call.total.4"]
+talk = "I'm an empty list []."
+who = "nums"
+say = "Each call took one item off the front. Now there is nothing left to add."
+
+[lesson.step."4"]
+talk = "5 + 0 = 5."
+who = "nums"
+say = "The frame holding [5] adds its first item to the 0 that came back."
+
+[lesson.step."4.2"]
+talk = "4 + 5 = 9."
+who = "nums"
+say = "Each frame adds its own first item to the sum of the rest."
+
+[lesson.step."4.3"]
+talk = "3 + 9 = 12."
+who = "nums"
+say = "The first frame finishes the job: 3 plus the 9 from the rest of the list."

@@ -59,6 +59,36 @@ options = ["Anywhere", "Only inside its own class"]
 answer = 1
 why = ["Not quite. That is public.", "Right."]
 
+[lesson.step."call.new Account"]
+talk = "My balance starts at 0."
+who = "this"
+say = "A new Account. `balance` is private: only code inside the Account class can touch it."
+
+[lesson.step."3"]
+talk = "I point at the new Account."
+who = "acc"
+say = "main holds a reference, but it can't write `acc.balance` directly. It has to use the methods."
+
+[lesson.step."14"]
+talk = "amount is 50, more than 0."
+who = "amount"
+say = "deposit checks the amount before changing the private field."
+
+[lesson.step."15"]
+talk = "My balance is 50."
+who = "this"
+say = "The only way balance changed was through deposit's rule."
+
+[lesson.step."14.2"]
+talk = "amount is -999: refused."
+who = "amount"
+say = "The check fails, so line 15 is skipped. Because balance is private, nothing outside the class could get around this rule."
+
+[lesson.step."20"]
+talk = "I return 50."
+who = "this"
+say = "Reading also goes through a method the class chose to offer."
+
 [[lesson]]
 id = "java-getset"
 name = "Getters and setters"
@@ -111,6 +141,31 @@ private int age;'''
 options = ["getAge()", "age()"]
 answer = 0
 why = ["Right. The usual naming.", "Not quite. Records use that style, classes usually use getAge."]
+
+[lesson.step."call.new Player"]
+talk = "name is \"Ada\"."
+who = "name"
+say = "The constructor stores the name. score starts at 0."
+
+[lesson.step."18"]
+talk = "My score is 10."
+who = "this"
+say = "The private field changed only because the class offers setScore."
+
+[lesson.step."17"]
+talk = "I return 10."
+who = "this"
+say = "The getter hands out the value without exposing the field itself."
+
+[lesson.step."call.setScore.2"]
+talk = "score is 15."
+who = "score"
+say = "`p.getScore() + 5` is worked out first (10 + 5), then passed to the setter."
+
+[lesson.step."16"]
+talk = "I return \"Ada\"."
+who = "this"
+say = "name has a getter but no setter, so from outside it is read-only."
 
 [[lesson]]
 id = "java-setter-check"
@@ -170,3 +225,28 @@ t.setCelsius(x);'''
 options = ["Every caller gets the check, so no one can forget it", "It runs faster"]
 answer = 0
 why = ["Right. The rule lives in one place.", "Not quite. It is about safety."]
+
+[lesson.step."call.setCelsius"]
+talk = "c is 21.0."
+who = "c"
+say = "A normal temperature."
+
+[lesson.step."18"]
+talk = "21.0 is not below -273.15."
+who = "c"
+say = "The rule holds, so the throw is skipped and the field is set."
+
+[lesson.step."21"]
+talk = "My celsius is 21.0."
+who = "this"
+say = "Only values that passed the check ever reach the field."
+
+[lesson.step."19"]
+talk = "Below absolute zero: I throw."
+who = "c"
+say = "The setter refuses. Line 21 never runs, so celsius stays 21.0."
+
+[lesson.step."24"]
+talk = "I return 21.0."
+who = "this"
+say = "The bad value was refused, so the object still holds the last good one."

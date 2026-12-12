@@ -80,8 +80,78 @@ export function lrSteps(el, o){
       B.play.textContent = S.playing ? 'Pause' : end ? 'Replay' : 'Play';
       B.play.disabled = S.held || !n;
       B.play.setAttribute('aria-pressed', S.playing);
-      layout(); draw();
+      layout(); draw(); lrFitStage(el);
     }
   };
   return api;
 }
+
+/* LR2-VIS-001 / VIS-002 / VIS-004: on a laptop or desktop screen a lesson's stage (DSA, SQL, NoSQL, ML, LLM,
+   Important 150, and the Python and Java course) is exactly as tall as the window below it, so the picture, the
+   step's words and the step bar are all on screen without scrolling and Next never moves. The picture takes what is
+   left; the words sit above the step bar (CSS .lr-fit). */
+const LR_FIT_SEL = '.ds-centre .ds-stage, .co-right .lr-stagecard';
+const LR_FIT_MIN = {w:1024, h:600};
+/* true when the stage holding `el` is fitted to the window (so it must not reserve height of its own) */
+export function lrFitOn(el){ const st = el && el.closest && el.closest(LR_FIT_SEL); return !!st && innerWidth >= LR_FIT_MIN.w && innerHeight >= LR_FIT_MIN.h && document.fullscreenElement!==st; }
+export function lrFitStage(from){
+  const st = from && from.closest && from.closest(LR_FIT_SEL);
+  if(!st) return;
+  if(!lrFitOn(st)){ st.classList.remove('lr-fit'); st.style.removeProperty('--fit-h'); return; }
+  const top = st.getBoundingClientRect().top + scrollY;
+  const h = Math.max(460, Math.round(innerHeight - top - 16));
+  if(st.style.getPropertyValue('--fit-h')!==h + 'px') st.style.setProperty('--fit-h', h + 'px');
+  st.classList.add('lr-fit');
+  lrFitZoom(st);
+}
+// A picture taller or wider than the fitted canvas (a 9-row table, a deep tree) is drawn smaller rather than cut:
+// its zoom is the share that fits. Below LR_FIT_ZMIN the text would be too small to read, so instead the picture
+// keeps its size, the canvas scrolls, and the item the step is about (.cur, .match, ...) is scrolled into view.
+const LR_FIT_ZMIN = .7;
+const LR_FIT_FOCUS = '.cur, .on, .match, .fresh, .new, .rejected, .hit, .now';
+function lrFitShare(cv){
+  const cs = getComputedStyle(cv), py = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), px = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  return Math.min((cv.clientHeight - py) / Math.max(1, cv.scrollHeight - py), (cv.clientWidth - px) / Math.max(1, cv.scrollWidth - px));
+}
+function lrFitZoom(st){
+  const cv = st.querySelector(':scope>.ds-canvas');
+  if(!cv) return;
+  const kids = [...cv.children];
+  kids.forEach(k=>{ k.style.zoom = ''; k.style.maxWidth = ''; });
+  if(!st.classList.contains('lr-fit')) return;
+  let z = lrFitShare(cv);
+  if(z >= .998) return;
+  /* while a guess card is open (a moment's question about the picture) the picture may be drawn a little smaller; so
+     may a DSA drawing (.lx-wrap), whose nodes and cells are sized for a big screen and stay readable at .6 */
+  const zmin = st.querySelector('.lr-guess') || cv.querySelector(':scope>.lx-wrap') ? .6 : LR_FIT_ZMIN;
+  if(z >= zmin){
+    // zoom does not scale every box exactly (fixed gaps, borders), so measure again and tighten a few times
+    let zz = Math.floor(z * 100) / 100, was = z;
+    for(let i = 0; i < 6 && zz >= zmin; i++){
+      kids.forEach(k=>{ k.style.zoom = String(zz); });
+      const more = lrFitShare(cv);
+      if(more >= .998) return;
+      if(more < was + .005) break;   // zoom changes nothing here (a picture sized by its width): narrow it instead
+      was = more;
+      zz = Math.min(zz - .02, Math.floor(zz * more * 100) / 100);
+    }
+    // a picture drawn to the canvas width (an svg with a viewBox) keeps its height under zoom; narrow it instead
+    kids.forEach(k=>{ k.style.zoom = ''; });
+    let w = Math.floor(z * 100);
+    for(let i = 0; i < 6 && w >= zmin * 100; i++){
+      kids.forEach(k=>{ k.style.maxWidth = w + '%'; });
+      const more = lrFitShare(cv);
+      if(more >= .998) return;
+      w = Math.min(w - 3, Math.floor(w * more));
+    }
+    kids.forEach(k=>{ k.style.maxWidth = ''; });
+  }
+  const f = cv.querySelector(LR_FIT_FOCUS);
+  if(!f) return;
+  const r = f.getBoundingClientRect(), c = cv.getBoundingClientRect();
+  if(r.top < c.top || r.bottom > c.bottom) cv.scrollTop += r.top - c.top - Math.max(8, (c.height - r.height) / 2);
+}
+let lrFitQueued = 0;
+const lrFitAll = ()=>{ if(lrFitQueued) return; lrFitQueued = requestAnimationFrame(()=>{ lrFitQueued = 0; document.querySelectorAll('.ds-centre .ds-stage .lr-steps, .co-right .lr-stagecard .lr-steps').forEach(lrFitStage); }); };
+addEventListener('resize', lrFitAll);
+document.addEventListener('fullscreenchange', lrFitAll);

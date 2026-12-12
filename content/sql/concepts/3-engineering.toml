@@ -79,6 +79,16 @@ opts = ["The email describes the customer and repeats on every one of their orde
 a = 0
 why = "A value that depends on something other than the row's own key (the email depends on the customer) repeats wherever that thing appears. That is what normalization moves out."
 
+[[concept.quiz]]
+q = "Ines changes her email. In `orders_flat`, how many rows must the UPDATE change?"
+opts = ["1", "3", "4"]
+a = 1
+why = "Her email is copied onto each of her 3 orders, so all 3 rows must change, and missing one leaves the table disagreeing with itself. With a separate customers table it would be 1 row."
+run = '''
+SELECT count(*) FROM orders_flat WHERE customer = 'Ines';
+'''
+rows = [["3"]]
+
 [[concept]]
 id = "denormalization"
 title = "Denormalization: copy on purpose for speed"
@@ -132,6 +142,12 @@ opts = ["Update orders.total in the same transaction (or with a trigger)", "Noth
 a = 0
 why = "A plain column is just a copy. PostgreSQL doesn't know it depends on order_lines, so your write path must keep it right."
 
+[[concept.quiz]]
+q = "When is a stored copy like `orders.total` worth it?"
+opts = ["When reads of the total far outnumber changes to the lines", "When the lines change many times a second", "Whenever a query feels slow, before measuring"]
+a = 0
+why = "Every change to a line now costs an extra write to keep the copy right. That pays off only when the value is read much more often than it changes, and you have measured that the join or SUM is the slow part."
+
 [[concept]]
 id = "functional-dependencies"
 title = "Functional dependencies: what decides what"
@@ -172,6 +188,16 @@ opts = ["In a postcodes table keyed by postcode", "On every address row, as now"
 a = 0
 why = "Town depends on the postcode, not on the address. Storing it once per postcode means a spelling can't drift, as 'Fernbey' did here."
 
+[[concept.quiz]]
+q = "Does postcode → town actually hold in `addresses`?"
+opts = ["Yes, every postcode has exactly one town", "No: KT3 1AA has two different towns", "Only for PL7 2BD"]
+a = 1
+why = "Grouping by postcode and counting distinct towns gives 2 for KT3 1AA: 'Fernby' and the typo 'Fernbey'. Storing the town on every row is what let the two copies drift apart."
+run = '''
+SELECT postcode, count(DISTINCT town) FROM addresses GROUP BY postcode ORDER BY postcode;
+'''
+rows = [["KT3 1AA", "2"], ["PL7 2BD", "1"], ["RG9 4XZ", "1"]]
+
 [[concept]]
 id = "pages-and-storage"
 title = "Pages: how a table sits on disk"
@@ -210,6 +236,16 @@ opts = ["Page 3, slot 17", "Row number 317", "Page 17, slot 3"]
 a = 0
 why = "A ctid is (page, line pointer). It is the physical address PostgreSQL uses to find a row, and an index stores exactly this to point at rows."
 
+[[concept.quiz]]
+q = "How many 8 KB pages do the 1,800 rows of `readings` take?"
+opts = ["1", "12", "1,800"]
+a = 1
+why = "About 150 of these short rows fit on one 8 KB page, so 1,800 rows fill 12 pages. ANALYZE records that count in pg_class.relpages, and the planner prices a full scan by it."
+run = '''
+SELECT relpages FROM pg_class WHERE relname = 'readings';
+'''
+rows = [["12"]]
+
 [[concept]]
 id = "btree-indexes"
 title = "B-tree indexes: find a row in a few page reads"
@@ -243,6 +279,16 @@ q = "The table grows from 2,400 rows to 2.4 million. Roughly how does a B-tree l
 opts = ["It reads one or two more pages", "It takes 1,000 times longer", "It stops working"]
 a = 0
 why = "Each B-tree page holds hundreds of keys, so every extra level multiplies capacity by hundreds. A thousand times more rows adds about one level."
+
+[[concept.quiz]]
+q = "`tickets` has only its primary-key index. What plan does `WHERE holder = 'holder 1500'` get?"
+opts = ["Index Scan using tickets_pkey", "Seq Scan on tickets", "Bitmap Index Scan on tickets_pkey"]
+a = 1
+why = "The B-tree is sorted by ticket_no, so it can't find a holder. With no index on holder, PostgreSQL reads every page and filters."
+run = '''
+EXPLAIN (COSTS OFF) SELECT seat FROM tickets WHERE holder = 'holder 1500';
+'''
+rows = [["Seq Scan on tickets"], ["  Filter: (holder = 'holder 1500'::text)"]]
 
 [[concept]]
 id = "hash-indexes"
@@ -296,6 +342,17 @@ q = "Which query can use a hash index on `token`?"
 opts = ["WHERE token = 'abc'", "WHERE token > 'abc'", "ORDER BY token"]
 a = 0
 why = "Hashing scrambles the order of values, so only exact equality can be answered from it."
+
+[[concept.quiz]]
+q = "With a hash index on `token`, what plan does `WHERE token > 'f'` get?"
+opts = ["Index Scan using the hash index", "Seq Scan on sessions", "Bitmap Heap Scan on sessions"]
+a = 1
+why = "A hash scatters values with no order, so it can't answer 'greater than'. PostgreSQL falls back to reading the whole table."
+run = '''
+CREATE INDEX sessions_token_h ON sessions USING hash (token);
+EXPLAIN (COSTS OFF) SELECT user_name FROM sessions WHERE token > 'f';
+'''
+rows = [["Seq Scan on sessions"], ["  Filter: (token > 'f'::text)"]]
 
 [[concept]]
 id = "composite-indexes"
@@ -352,6 +409,16 @@ opts = ["room = 'room-7' AND day > 20", "day > 20", "guest = 'guest 5'"]
 a = 0
 why = "The index jumps to room-7 and then reads its day range in order. Without room it has no place to start."
 
+[[concept.quiz]]
+q = "The index is on (room, day). What plan does `WHERE day = 12` alone get?"
+opts = ["Index Scan using bookings_room_day", "Seq Scan on bookings", "Bitmap Index Scan on bookings_room_day"]
+a = 1
+why = "Entries are sorted by room first, so the day-12 rows are scattered through every room's section. Without the leading column the index doesn't help, and PostgreSQL scans the table."
+run = '''
+EXPLAIN (COSTS OFF) SELECT guest FROM bookings WHERE day = 12;
+'''
+rows = [["Seq Scan on bookings"], ["  Filter: (day = 12)"]]
+
 [[concept]]
 id = "covering-indexes"
 title = "Covering indexes: answer from the index alone"
@@ -400,6 +467,18 @@ q = "The covering index is on (sku) INCLUDE (name). Which query can still be an 
 opts = ["SELECT name FROM products WHERE sku = 'SKU-00042'", "SELECT notes FROM products WHERE sku = 'SKU-00042'", "SELECT * FROM products WHERE sku = 'SKU-00042'"]
 a = 0
 why = "Only sku and name are in the index. Asking for notes (or *) needs the table row."
+
+[[concept.quiz]]
+q = "The index is (sku) INCLUDE (name). Now the query asks for `name, notes`. Which plan?"
+opts = ["Index Only Scan using products_sku_cov", "Index Scan using products_sku_cov", "Seq Scan on products"]
+a = 1
+why = "`notes` isn't in the index, so after finding the entry PostgreSQL must visit the table page too. It's still an index lookup, just no longer index-only."
+run = '''
+CREATE INDEX products_sku_cov ON products (sku) INCLUDE (name);
+VACUUM ANALYZE products;
+EXPLAIN (COSTS OFF) SELECT name, notes FROM products WHERE sku = 'SKU-00042';
+'''
+rows = [["Index Scan using products_sku_cov on products"], ["  Index Cond: (sku = 'SKU-00042'::text)"]]
 
 [[concept]]
 id = "index-selectivity"
@@ -455,6 +534,16 @@ opts = ["90% of rows match, so it would read almost every page anyway, plus the 
 a = 0
 why = "Reading the index and then nearly every table page costs more than reading the table once, in order."
 
+[[concept.quiz]]
+q = "Which filter does PostgreSQL answer with the `tasks_status` index?"
+opts = ["status = 'blocked' (40 of 4,000 rows)", "status = 'done' (3,600 of 4,000 rows)", "Both, the same way"]
+a = 0
+why = "40 rows is 1% of the table, so jumping through the index is cheaper than reading every page. For 'done' (90%) the full scan wins."
+run = '''
+EXPLAIN (COSTS OFF) SELECT title FROM tasks WHERE status = 'blocked';
+'''
+rows = [["Bitmap Heap Scan on tasks"], ["  Recheck Cond: (status = 'blocked'::text)"], ["  ->  Bitmap Index Scan on tasks_status"], ["        Index Cond: (status = 'blocked'::text)"]]
+
 [[concept]]
 id = "full-table-scan"
 title = "Full table scan: read every page"
@@ -489,6 +578,16 @@ opts = ["500", "3", "1"]
 a = 0
 why = "A Seq Scan can't know where the 3 rows are, so it reads every page. That is exactly the case where an index pays off."
 
+[[concept.quiz]]
+q = "`visits` has an index only on visit_id. What does `WHERE seconds = 7` get?"
+opts = ["Index Scan using visits_pkey", "Seq Scan on visits", "No plan: it needs an index"]
+a = 1
+why = "No index knows where seconds = 7 lives, so PostgreSQL reads every page and keeps the rows that pass the filter. A Seq Scan always works; an index is a shortcut."
+run = '''
+EXPLAIN (COSTS OFF) SELECT visit_id FROM visits WHERE seconds = 7;
+'''
+rows = [["Seq Scan on visits"], ["  Filter: (seconds = 7)"]]
+
 [[concept]]
 id = "index-scan"
 title = "Index scan: jump to the right pages"
@@ -522,6 +621,16 @@ q = "Why does a Bitmap Heap Scan sort the row addresses before reading the table
 opts = ["So each table page is read once, in order", "Because the result must be sorted", "To remove duplicate rows"]
 a = 0
 why = "Several matches can sit on the same page. Sorting by page lets PostgreSQL read each page once, front to back."
+
+[[concept.quiz]]
+q = "Which filter can use the index on visit_id?"
+opts = ["visit_id BETWEEN 100 AND 120", "visit_id + 0 = 100", "Neither"]
+a = 0
+why = "A range on the indexed column is a short walk along the sorted B-tree. `visit_id + 0` is a computed value the index doesn't store, so that query falls back to a Seq Scan."
+run = '''
+EXPLAIN (COSTS OFF) SELECT page FROM visits WHERE visit_id BETWEEN 100 AND 120;
+'''
+rows = [["Index Scan using visits_pkey on visits"], ["  Index Cond: ((visit_id >= 100) AND (visit_id <= 120))"]]
 
 [[concept]]
 id = "execution-plans"
@@ -562,6 +671,16 @@ q = "In a plan, which node runs first?"
 opts = ["The deepest leaves, which read tables", "The top node", "The Sort node"]
 a = 0
 why = "Rows start at the leaves (scans) and flow up. The top node produces the final result last."
+
+[[concept.quiz]]
+q = "For `SELECT t.name, sum(s.points) … GROUP BY t.name`, which node is at the top of the plan (finishes last)?"
+opts = ["Seq Scan on scores s", "Hash Join", "Finalize HashAggregate"]
+a = 2
+why = "Plans run bottom-up: scans feed the join, and the aggregate on top only finishes once every row has arrived. The top node is the one that hands you the result."
+run = '''
+EXPLAIN (COSTS OFF) SELECT t.name, sum(s.points) FROM teams t JOIN scores s USING (team_id) GROUP BY t.name;
+'''
+rows = [["Finalize HashAggregate"], ["  Group Key: t.name"], ["  ->  Hash Join"], ["        Hash Cond: (t.team_id = s.team_id)"], ["        ->  Seq Scan on teams t"], ["        ->  Hash"], ["              ->  Partial HashAggregate"], ["                    Group Key: s.team_id"], ["                    ->  Seq Scan on scores s"]]
 
 [[concept]]
 id = "query-optimizer"
@@ -610,6 +729,18 @@ opts = ["Statistics gathered by ANALYZE", "It counts the rows first", "The size 
 a = 0
 why = "Counting first would cost as much as running the query. The planner relies on the sampled statistics ANALYZE stored."
 
+[[concept.quiz]]
+q = "After ANALYZE, what share of `events` does pg_stats record for kind = 'error'?"
+opts = ["0.002 (10 of 5,000 rows)", "0.5 (one of two kinds)", "0.02"]
+a = 0
+why = "ANALYZE samples the table and stores the most common values with their frequencies. 'error' is every 500th row, 0.002, so the planner now expects about 10 rows instead of guessing."
+run = '''
+ANALYZE events;
+SELECT u.f FROM pg_stats, unnest(most_common_vals::text::text[], most_common_freqs) AS u(v, f)
+WHERE tablename = 'events' AND attname = 'kind' AND u.v = 'error';
+'''
+rows = [["0.002"]]
+
 [[concept]]
 id = "nested-loop-join"
 title = "Nested loop join: compare every pair"
@@ -642,6 +773,16 @@ q = "Outer side 6 rows, inner side 4 rows, no index. How many key comparisons?"
 opts = ["24", "10", "6"]
 a = 0
 why = "Each of the 6 outer rows is compared with all 4 inner rows: 6 × 4 = 24."
+
+[[concept.quiz]]
+q = "The loop compares 6 trips with 4 riders, 24 pairs. How many pairs come out of the join?"
+opts = ["4", "6", "24"]
+a = 1
+why = "Each trip has exactly one rider, so 6 pairs match. The nested loop does 24 comparisons to find those 6, which is why it is only cheap when one side is small."
+run = '''
+SELECT count(*) FROM trips t JOIN riders r USING (rider_id);
+'''
+rows = [["6"]]
 
 [[concept]]
 id = "hash-join"
@@ -676,6 +817,16 @@ opts = ["A row can only match rows in its own bucket", "It sorts both sides firs
 a = 0
 why = "Equal keys produce equal hashes, so they land in the same bucket. Rows in other buckets can't match and are never looked at."
 
+[[concept.quiz]]
+q = "Trip 17 has rider_id 9, and there is no rider 9. How many rows does the inner join return?"
+opts = ["8", "7", "6"]
+a = 1
+why = "All 8 trips probe the hash table. Trip 17 finds nothing in rider 9's bucket, so it drops out and 7 rows remain."
+run = '''
+SELECT count(*) FROM trips t JOIN riders r USING (rider_id);
+'''
+rows = [["7"]]
+
 [[concept]]
 id = "merge-join"
 title = "Merge join: zip two sorted lists"
@@ -708,6 +859,16 @@ q = "In a merge join, the left key is 4 and the right key is 6. What happens nex
 opts = ["The left pointer moves down", "The right pointer moves down", "Both rows are joined"]
 a = 0
 why = "4 is smaller, and the right side only gets bigger from here, so nothing on the right can match 4. The left side moves on."
+
+[[concept.quiz]]
+q = "How many rows does joining these trips and riders produce?"
+opts = ["6", "5", "4"]
+a = 1
+why = "Walking both sorted lists: riders 1, 3 and 5 match five trips, rider 6 has no rider row, and riders 2 and 4 have no trips. Five matches."
+run = '''
+SELECT count(*) FROM trips t JOIN riders r USING (rider_id);
+'''
+rows = [["5"]]
 
 [[concept]]
 id = "explain-analyze"
@@ -749,6 +910,16 @@ q = "A node shows 'rows 5 (estimated 5000)'. What does that suggest?"
 opts = ["The statistics are wrong, and the plan may be built on a bad guess", "The query returned too few rows", "Nothing: estimates are always rough"]
 a = 0
 why = "A thousandfold miss can push the planner to the wrong join or scan. Running ANALYZE, or improving statistics, is the usual fix."
+
+[[concept.quiz]]
+q = "How many parcels does depot-3 really hold, the 'actual rows' EXPLAIN ANALYZE would report?"
+opts = ["400", "3,200", "8"]
+a = 0
+why = "3,200 parcels spread evenly over 8 depots is 400 each. Fresh statistics estimate about the same, so here estimate and reality agree."
+run = '''
+SELECT count(*) FROM parcels WHERE depot = 'depot-3';
+'''
+rows = [["400"]]
 
 [[concept]]
 id = "query-performance"
@@ -797,3 +968,13 @@ q = "With only an index on `email`, which test can use it?"
 opts = ["email = 'User1234@Mail.test'", "lower(email) = 'user1234@mail.test'", "email LIKE '%@Mail.test'"]
 a = 0
 why = "The index holds email exactly as stored, sorted. A function on the column or a leading wildcard means the stored order can't be used."
+
+[[concept.quiz]]
+q = "Emails are stored with capitals, like 'User42@Mail.test'. How many rows does `WHERE email = 'user42@mail.test'` find?"
+opts = ["1", "0", "2"]
+a = 1
+why = "Text equality is exact, so the lower-case search matches nothing. Compare `lower(email)`, and give it an index on `lower(email)` so it stays fast."
+run = '''
+SELECT count(*) FROM accounts WHERE email = 'user42@mail.test';
+'''
+rows = [["0"]]

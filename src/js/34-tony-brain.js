@@ -14,7 +14,7 @@ import { lrMaybe, lrMod } from './00c-loader.js';
 import { lrCanSee } from './07b-access.js';
 import { cxJ } from './07e-refs.js';
 import { tkTokens } from './20k-text.js';
-import { tkCode, tkCovered, tkNeedB, tkOf, tkOpen, tkSearch, tkText } from './33-tony-kb.js';
+import { tkCode, tkCovered, tkNeedB, tkNotStudy, tkOf, tkOpen, tkSearch, tkText } from './33-tony-kb.js';
 
 export const TB_QUIZ = 'lr.tony.quiz';
 /* ---------- 1. intent ---------- */
@@ -51,8 +51,12 @@ export function tbExcerpt(d, max=420){
 /* Under the library's floor (tkCovered) there is no answer: {kind:'none', near} lists the closest things the site
    has, to open, and nothing is quoted as if it answered the question (LR2-FUNC-003). */
 export function tbLibrary(q, opts={}){
+  if(tkNotStudy(q)) return {kind:'none', near:[], off:true};
   const hits = tkSearch(q, Object.assign({k:3, spoilers:false, secBoost:{idea:1.5, term:1.3, how:1.1, cost:0.7, check:0.7, mistakes:0.8}}, opts));
-  if(!tkCovered(hits[0])) return {kind:'none', near:tkSearch(q, {k:6}).filter(h=> h.cover >= 0.34 && tkOpen(h.doc.ref)).slice(0, 3).map(h=> ({ref:h.doc.ref, title:tkOpen(h.doc.ref).t, module:h.doc.module}))};
+  const nearOf = hs=> hs.filter(h=> tkOpen(h.doc.ref)).map(h=> ({ref:h.doc.ref, title:tkOpen(h.doc.ref).t, module:h.doc.module}));
+  if(!tkCovered(hits[0])){
+    return {kind:'none', near:nearOf(tkSearch(q, {k:6}).filter(h=> h.cover >= 0.34)).slice(0, 3)};
+  }
   const top = hits[0].score, keep = hits.filter(h=> h.score >= top * 0.55 && tkCovered(h)).slice(0, 3);
   return {kind:'library', parts:keep.map(h=> ({ref:h.doc.ref, title:h.doc.title, module:h.doc.module, sec:h.doc.sec, text:tbExcerpt(h.doc), code:h.doc.sec==='idea' && h.doc.kind==='lesson' ? tkCode(h.doc) : '', term:h.doc.kind==='term'})), conf:top};
 }

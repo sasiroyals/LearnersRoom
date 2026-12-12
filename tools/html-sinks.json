@@ -72,13 +72,16 @@
   },
   "10a-course.js": {
    "T[0].line": 1,
+   "at": 1,
    "cls": 1,
    "coChapterCard(c)": 1,
+   "coEnd()": 1,
    "coFmt(A.q)": 1,
    "coFmt(l.analogy)": 1,
    "coFmt(l.idea)": 1,
    "coFmt(o)": 1,
    "coFmt(talk)": 1,
+   "coHl(src, coLesson().lg)": 1,
    "coHl(t, lg)": 1,
    "coLangName(lg)": 3,
    "coLegend(lg)": 1,
@@ -107,6 +110,7 @@
    "testItem(p, p.tests[R.idx[j]], r, R.idx[j])": 1
   },
   "12-design.js": {
+   "chTopBtn('problem', sd.id)": 1,
    "chips": 1,
    "crumb": 1,
    "facts": 1,
@@ -289,7 +293,11 @@
    "sdFmt(p)": 1
   },
   "20k-kit.js": {
-   "html": 2
+   "html": 2,
+   "i": 1,
+   "kitFmt(G.q)": 1,
+   "kitFmt(G.why)": 1,
+   "kitFmt(x.label)": 1
   },
   "22-drills.js": {
    "'ABCD'[j]": 2,
@@ -514,6 +522,7 @@
    "i": 3,
    "j": 4,
    "k": 5,
+   "lrAdv(esc(L.advanced.title), dsP2(L.advanced.text))": 1,
    "m.n": 1,
    "n(1, 'The problem')": 1,
    "n(2, 'What most people try first')": 1,
@@ -719,6 +728,7 @@
    "c.max": 1,
    "c.min": 1,
    "c.step": 1,
+   "dbInputsOpen": 1,
    "html": 1,
    "n(1, 'The problem')": 1,
    "n(2, 'Why this exists')": 1,
@@ -746,6 +756,7 @@
    "P.i": 1,
    "body": 1,
    "c": 2,
+   "dsAfter(L)": 1,
    "head": 1,
    "i": 3,
    "j": 1,
@@ -881,6 +892,7 @@
    "c.max": 1,
    "c.min": 1,
    "c.step": 1,
+   "dsAfter(L)": 1,
    "h": 1,
    "head": 1,
    "html": 1,
@@ -889,6 +901,7 @@
    "k": 1,
    "lrAreaBack('ai')": 1,
    "mlIndex()": 1,
+   "mlInputsOpen": 1,
    "mlPara(L.idea)": 1,
    "mlPara(L.why)": 1,
    "n(1, 'The problem')": 1,
@@ -948,6 +961,7 @@
    "LM_GUIDE[ci - 1][1]": 1,
    "P.i": 1,
    "c": 2,
+   "dsAfter(L)": 1,
    "head": 1,
    "html": 1,
    "i": 3,

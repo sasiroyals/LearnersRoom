@@ -54,6 +54,36 @@ options = ["It works", "Compile error: 5 is not a String"]
 answer = 1
 why = ["Not quite. The type is checked.", "Right."]
 
+[lesson.step."call.new Box"]
+talk = "My item will be \"hat\"."
+who = "this"
+say = "Here T is String. The same class code will hold an Integer in the next box."
+
+[lesson.step."3"]
+talk = "I point at a Box<String>."
+who = "a"
+say = "The compiler now knows a holds Strings."
+
+[lesson.step."14.2"]
+talk = "My item is 42."
+who = "this"
+say = "In this Box, T is Integer."
+
+[lesson.step."16"]
+talk = "I return \"hat\"."
+who = "this"
+say = "get() returns a T, so for a Box<String> it returns a String: no cast needed."
+
+[lesson.step."5"]
+talk = "s is \"hat\"."
+who = "s"
+say = "Assigning to a String variable is checked by the compiler, because a is a Box<String>."
+
+[lesson.step."6"]
+talk = "n is 43."
+who = "n"
+say = "b.get() gives an Integer, so `+ 1` works as arithmetic: 42 + 1."
+
 [[lesson]]
 id = "java-generic-method"
 name = "A generic method"

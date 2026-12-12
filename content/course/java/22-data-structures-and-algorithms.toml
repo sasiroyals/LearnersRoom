@@ -134,6 +134,44 @@ options = ["10 checks", "1000 checks"]
 answer = 1
 why = ["Not quite. That is binary search.", "Right."]
 
+[lesson.step."call.find"]
+talk = "target is 9."
+who = "target"
+say = "Check each slot from the start until 9 turns up."
+
+[lesson.step."4"]
+talk = "a[0] is 7, not 9."
+who = "i"
+say = "No match, so move on to the next slot."
+
+[lesson.step."4.2"]
+talk = "a[1] is 3, not 9."
+who = "i"
+say = "Still no match."
+
+[lesson.step."5"]
+talk = "I return 2."
+who = "i"
+say = "Found at index 2 after 3 checks. The method stops at once."
+
+[lesson.step."call.find.2"]
+talk = "target is 5."
+who = "target"
+say = "This time the target isn't in the array."
+
+[lesson.step."4.7"]
+talk = "a[3] is 4, not 5."
+who = "i"
+say = "The last slot, and still no match."
+
+[lesson.step."3.8"]
+talk = "i is 4: past the end."
+say = "Every slot was checked: the worst case, n checks for n items."
+
+[lesson.step."8"]
+talk = "I return -1."
+say = "-1 means 'not found'."
+
 [[lesson]]
 id = "java-binary-search"
 name = "Binary search"
@@ -184,6 +222,36 @@ options = ["The array is sorted", "The array is small"]
 answer = 0
 why = ["Right.", "Not quite."]
 
+[lesson.step."call.search"]
+talk = "target is 23."
+who = "target"
+say = "The array is sorted, so we can throw away half of it after each check."
+
+[lesson.step."3"]
+talk = "lo is 0, hi is 6."
+who = "lo"
+say = "The whole array is still in play."
+
+[lesson.step."5"]
+talk = "mid is 3: a[3] is 12."
+who = "mid"
+say = "Look at the middle of what is left."
+
+[lesson.step."8"]
+talk = "12 < 23."
+who = "mid"
+say = "The target is bigger, so it can only be to the right of mid."
+
+[lesson.step."5.2"]
+talk = "mid is 5: a[5] is 23."
+who = "mid"
+say = "The middle of the right half, indexes 4 to 6."
+
+[lesson.step."7"]
+talk = "I return 5."
+who = "mid"
+say = "Found in 2 checks instead of 6. Each check halves what is left: O(log n)."
+
 [[lesson]]
 id = "java-bubble-sort"
 name = "Bubble sort"
@@ -230,3 +298,68 @@ a[i + 1] = a[i];'''
 options = ["Without it, the first value is lost", "It is not needed"]
 answer = 0
 why = ["Right. Both slots would end up equal.", "Not quite."]
+
+[lesson.step."6"]
+talk = "end is 3."
+who = "end"
+say = "Pass 1 compares neighbours up to index 3."
+
+[lesson.step."8"]
+talk = "a[0] is 5, a[1] is 1: wrong order."
+who = "i"
+say = "5 > 1, so these two neighbours must swap."
+
+[lesson.step."9"]
+talk = "tmp holds 5."
+who = "tmp"
+say = "Keep a copy of a[i] so it isn't lost when a[i] is overwritten."
+
+[lesson.step."10"]
+talk = "a[0] is 1 now."
+who = "a"
+say = "For a moment both slots hold 1; tmp still has the 5."
+
+[lesson.step."8.2"]
+talk = "5 > 4: swap again."
+who = "i"
+say = "The 5 keeps moving right."
+
+[lesson.step."11.2"]
+talk = "I hold 1, 4, 5, 2."
+who = "a"
+say = "The 5 has bubbled one more place."
+
+[lesson.step."11.3"]
+talk = "I hold 1, 4, 2, 5."
+who = "a"
+say = "End of pass 1: the biggest item, 5, has reached the end."
+
+[lesson.step."6.2"]
+talk = "end is 2."
+who = "end"
+say = "The last slot is final, so pass 2 stops one place earlier."
+
+[lesson.step."8.4"]
+talk = "1 > 4? No."
+who = "i"
+say = "Already in order: no swap."
+
+[lesson.step."11.4"]
+talk = "I hold 1, 2, 4, 5."
+who = "a"
+say = "Pass 2 moved the 4 into place."
+
+[lesson.step."6.3"]
+talk = "end is 1."
+who = "end"
+say = "Pass 3: only the first pair is left to check."
+
+[lesson.step."8.6"]
+talk = "1 > 2? No."
+who = "i"
+say = "No swap needed: the array is sorted."
+
+[lesson.step."15"]
+talk = "Printed: [1, 2, 4, 5]"
+who = "out"
+say = "3 passes over 4 items. Bubble sort can take about n × n comparisons."
