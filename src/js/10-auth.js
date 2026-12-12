@@ -5,7 +5,7 @@
    fall back to profiles on this device: a name only, no password, and progress kept in this browser only.
    Which keys are a learner's, and how switching learner keeps them apart, is in 00b-learner.js. */
 import { $, esc, store } from './00-core.js';
-import { LR_KEYS, LR_SESSION, LR_SYNC, lrClearMine, lrDrop, lrMine, lrMineKeys, lrPark, lrRaw, lrRestore, lrSetSession, lrSwitch } from './00b-learner.js';
+import { LR_BOX, LR_KEYS, LR_SESSION, LR_SYNC, lrClearMine, lrDrop, lrMine, lrMineKeys, lrPark, lrRaw, lrRestore, lrSetSession, lrSwitch } from './00b-learner.js';
 import { mode, setMode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
 import { lrSetPremiumRenew } from './00c-loader.js';
@@ -374,6 +374,28 @@ export const Auth = (()=>{
       user = null;
       return 'reload';
     },
+    /* the learner's own copy of everything the account holds on the server (GET /v1/export), as a file */
+    async exportAccount(){
+      const j = await api('GET', '/v1/export');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], {type:'application/json'}));
+      a.download = 'learners-room-data.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=> URL.revokeObjectURL(a.href), 10000);
+      return Object.keys(j.progress || {}).length;
+    },
+    /* DELETE /v1/me: the account's progress and its sign-in go; then this browser forgets the account too (its box,
+       its tokens) and the guest's own work comes back. The purchase record stays on the server (see the API). */
+    async deleteAccount(){
+      if(!cfg || !user || user.local) throw localErr('Only a Google account can be deleted here.');
+      await api('DELETE', '/v1/me', {confirm:'delete'});
+      const uid = user.uid;
+      await session('end').catch(e=> console.warn('Could not end the sign-in session', e));
+      lrClearMine(); lrDrop(LR_BOX('g.' + uid)); lrRestore('');
+      drop(WHO); drop(META); tok = null; user = null; access = null; clearTimeout(passT); lrSetAccess({full:false});
+      try{ sessionStorage.setItem('lr.flash', 'Your account is deleted: its progress and its sign-in are gone from Learners Room.'); }catch(e){}
+      location.assign(`https://${cfg.authDomain}/logout?` + new URLSearchParams({client_id:cfg.clientId, logout_uri:redirectUri()}));
+      return 'away';
+    },
     save: push,
     progress: progressKeys,
     syncs: k=> SYNC.test(k)
@@ -492,6 +514,26 @@ export function askSameEmail(){
   d.querySelector('[data-a="join"]').focus({preventScroll:true});
 }
 
+/* Delete my account: the same ask box as above. A typed word, not one click, so it cannot happen by accident; nothing
+   changes in this browser before the server has deleted the account. */
+export function askDelete(){
+  const old = document.getElementById('lr-ask'); if(old) old.remove();
+  const d = document.createElement('div');
+  d.id = 'lr-ask'; d.className = 'lr-retry lr-ask'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-labelledby', 'lr-ask-h'); d.setAttribute('aria-describedby', 'lr-ask-t');
+  d.innerHTML = '<b id="lr-ask-h">Delete your Learners Room account?</b><span id="lr-ask-t">All progress saved to your account and your sign-in are deleted, and this cannot be undone. A Full Access purchase stays on record for its receipt. Download your data first if you want a copy. Type DELETE to confirm.</span>'
+    + '<input type="text" class="lr-ask-in" aria-label="Type DELETE to confirm" autocomplete="off" spellcheck="false"><button type="button" class="btn primary" data-a="del" disabled>Delete my account</button><button type="button" class="btn" data-a="keep">Keep it</button>';
+  const close = ()=> d.remove(), inp = d.querySelector('input'), go = d.querySelector('[data-a="del"]');
+  inp.oninput = ()=>{ go.disabled = inp.value.trim()!=='DELETE'; };
+  d.querySelector('[data-a="keep"]').onclick = close;
+  go.onclick = async ()=>{
+    go.disabled = true;
+    try{ await Auth.deleteAccount(); }
+    catch(err){ go.disabled = false; toast(err.friendly || 'Your account was not deleted. Please try again.'); }
+  };
+  document.body.appendChild(d);
+  inp.focus({preventScroll:true});
+}
+
 /* ---------------- account menu in the header ---------------- */
 export function renderAcct(){
   const u = Auth.user, el = $('#acct');
@@ -501,12 +543,16 @@ export function renderAcct(){
   } else {
     const ini = profIni(u.name || u.email);
     el.innerHTML = `<button class="avatar" id="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.name)}">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(ini)}</button>
-      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${u.local ? 'Profile on this browser, no password' : esc(u.email||'')}</span>${Auth.access ? `<span class="tier-pill" data-tier="${Auth.access}">${Auth.access==='full' ? 'Full Access Member' : 'Free Member'}</span>` : ''}${Auth.cloud ? '<em class="menu-sync" id="acct-sync"></em>' : ''}</div><button role="menuitem" id="acct-home">Home</button>${u.local ? '<button role="menuitem" id="acct-switch">Switch profile</button>' : ''}<button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button><button role="menuitem" id="acct-out">${u.local ? 'Sign out' : 'Log out'}</button></div>`;
+      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${u.local ? 'Profile on this browser, no password' : esc(u.email||'')}</span>${Auth.access ? `<span class="tier-pill" data-tier="${Auth.access}">${Auth.access==='full' ? 'Full Access Member' : 'Free Member'}</span>` : ''}${Auth.cloud ? '<em class="menu-sync" id="acct-sync"></em>' : ''}</div><button role="menuitem" id="acct-home">Home</button>${u.local ? '<button role="menuitem" id="acct-switch">Switch profile</button>' : ''}<button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button>${u.local ? '' : '<button role="menuitem" id="acct-export">Download my account data</button><button role="menuitem" id="acct-delete">Delete my account…</button>'}<button role="menuitem" id="acct-out">${u.local ? 'Sign out' : 'Log out'}</button></div>`;
     bindProg($('#acct-menu'));
     const btn = $('#acct-btn'), menu = $('#acct-menu');
     btn.onclick = ev=>{ ev.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); };
     $('#acct-home').onclick = ()=> goHome();
     if(u.local) $('#acct-switch').onclick = ()=>{ menu.hidden = true; openAuth('login'); };
+    const ex = $('#acct-export'); if(ex) ex.onclick = async ()=>{ menu.hidden = true;
+      try{ const n = await Auth.exportAccount(); toast(`Downloaded learners-room-data.json: your account and ${n} saved progress item${n===1 ? '' : 's'}.`); }
+      catch(err){ toast(err.friendly || 'The download did not work. Please try again.'); } };
+    const del = $('#acct-delete'); if(del) del.onclick = ()=>{ menu.hidden = true; askDelete(); };
     $('#acct-out').onclick = async ()=>{
       try{ const r = await Auth.logOut(); if(r==='reload') authReload(`Signed out of ${u.name}’s profile. Its progress is kept on this browser, apart from other learners.`); }
       catch(err){ menu.hidden = true; toast(err.friendly || 'Logging out did not work. Please try again.'); }

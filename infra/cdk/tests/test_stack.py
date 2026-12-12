@@ -42,7 +42,7 @@ SESSION = {"POST /api/v1/session/start", "POST /api/v1/session/refresh", "POST /
 def test_every_route_needs_a_signed_in_learner_except_the_cookie_session():
     t = template()
     routes = {r["Properties"]["RouteKey"]: r["Properties"] for r in t.find_resources("AWS::ApiGatewayV2::Route").values()}
-    assert set(routes) == {"GET /v1/me", "GET /v1/progress", "PUT /v1/progress"} | SESSION
+    assert set(routes) == {"GET /v1/me", "GET /v1/progress", "PUT /v1/progress", "GET /v1/export", "DELETE /v1/me"} | SESSION
     assert all(p["AuthorizationType"] == "JWT" for k, p in routes.items() if k not in SESSION)
     # the session routes carry their own credential (the HttpOnly cookie) and check the Origin themselves
     assert all(p.get("AuthorizationType", "NONE") == "NONE" for k, p in routes.items() if k in SESSION)
@@ -96,7 +96,7 @@ def test_java_runner_has_no_way_out_and_only_signed_in_learners_reach_it():
 def test_per_learner_limits_are_configured_and_counters_expire():
     t = template()
     t.has_resource_properties("AWS::DynamoDB::Table", {"TimeToLiveSpecification": {"AttributeName": "exp", "Enabled": True}})
-    fns = t.find_resources("AWS::Lambda::Function", {"Properties": {"Description": Match.string_like_regexp("/me and /progress")}})
+    fns = t.find_resources("AWS::Lambda::Function", {"Properties": {"Description": Match.string_like_regexp("account API")}})
     env = next(iter(fns.values()))["Properties"]["Environment"]["Variables"]
     assert env["PER_MINUTE"] == "120" and env["ITEMS_PER_MINUTE"] == "2000" and env["ITEMS_PER_DAY"] == "20000"
     assert "dynamodb:UpdateItem" in str(t.find_resources("AWS::IAM::Policy"))
@@ -143,3 +143,15 @@ def test_premium_pass_least_privilege_and_jwt():
     assert route["Properties"]["AuthorizationType"] == "JWT"
     assert '"premium":"on"' in json.dumps(t["Outputs"]["SiteConfig"]).replace('\\"', '"').replace(" ", "")
 
+
+def test_account_deletion_may_remove_only_users_of_this_pool():
+    R = template().to_json()["Resources"]
+    [fn_id] = [k for k, r in R.items() if r["Type"] == "AWS::Lambda::Function" and "account API" in r["Properties"].get("Description", "")]
+    role = R[fn_id]["Properties"]["Role"]["Fn::GetAtt"][0]
+    sts = [st for r in R.values() if r["Type"] == "AWS::IAM::Policy" and {"Ref": role} in r["Properties"]["Roles"]
+           for st in r["Properties"]["PolicyDocument"]["Statement"]]
+    [cog] = [st for st in sts if "cognito" in json.dumps(st["Action"])]
+    assert cog["Action"] == "cognito-idp:AdminDeleteUser"
+    [pool] = [k for k, r in R.items() if r["Type"] == "AWS::Cognito::UserPool"]
+    assert cog["Resource"] == {"Fn::GetAtt": [pool, "Arn"]}
+    assert R[fn_id]["Properties"]["Environment"]["Variables"]["USER_POOL_ID"] == {"Ref": pool}

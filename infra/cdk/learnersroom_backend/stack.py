@@ -144,11 +144,14 @@ class AccountsStack(cdk.Stack):
             memory_size=256,
             timeout=cdk.Duration.seconds(10),
             # per-learner limits (LR-SEC-005): requests a minute, progress items written a minute and a day
-            environment={"TABLE": table.table_name, "PER_MINUTE": "120", "ITEMS_PER_MINUTE": "2000", "ITEMS_PER_DAY": "20000"},
+            environment={"TABLE": table.table_name, "PER_MINUTE": "120", "ITEMS_PER_MINUTE": "2000", "ITEMS_PER_DAY": "20000",
+                         "USER_POOL_ID": pool.user_pool_id},   # DELETE /v1/me removes the learner's sign-in too
             log_group=logs.LogGroup(self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH),
-            description="Learners Room account API: /me and /progress",
+            description="Learners Room account API: /me, /progress, /export and account deletion",
         )
         table.grant(api_fn, "dynamodb:Query", "dynamodb:GetItem", "dynamodb:BatchWriteItem", "dynamodb:PutItem", "dynamodb:UpdateItem")
+        # account deletion (DELETE /v1/me): the learner's own Cognito user, this pool only
+        api_fn.add_to_role_policy(iam.PolicyStatement(actions=["cognito-idp:AdminDeleteUser"], resources=[pool.user_pool_arn]))
 
         jwt = authz.HttpJwtAuthorizer(
             "Cognito",
@@ -161,7 +164,7 @@ class AccountsStack(cdk.Stack):
             create_default_stage=False,
             cors_preflight=apigw.CorsPreflightOptions(
                 allow_origins=[site],
-                allow_methods=[apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.PUT, apigw.CorsHttpMethod.POST],
+                allow_methods=[apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.PUT, apigw.CorsHttpMethod.POST, apigw.CorsHttpMethod.DELETE],
                 allow_headers=["authorization", "content-type"],
                 max_age=cdk.Duration.minutes(10),
             ),
@@ -171,7 +174,8 @@ class AccountsStack(cdk.Stack):
             throttle=apigw.ThrottleSettings(rate_limit=50, burst_limit=100),   # caps cost if someone floods it
         )
         to_fn = integ.HttpLambdaIntegration("Fn", api_fn)
-        for method, path in ((apigw.HttpMethod.GET, "/v1/me"), (apigw.HttpMethod.GET, "/v1/progress"), (apigw.HttpMethod.PUT, "/v1/progress")):
+        for method, path in ((apigw.HttpMethod.GET, "/v1/me"), (apigw.HttpMethod.GET, "/v1/progress"), (apigw.HttpMethod.PUT, "/v1/progress"),
+                             (apigw.HttpMethod.GET, "/v1/export"), (apigw.HttpMethod.DELETE, "/v1/me")):
             api.add_routes(path=path, methods=[method], integration=to_fn, authorizer=jwt)
 
         # ---------- the sign-in session (LR-SEC-003): the refresh token lives in an HttpOnly cookie ----------

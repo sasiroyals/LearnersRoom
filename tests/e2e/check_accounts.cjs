@@ -14,6 +14,9 @@
 //  10. an account made on this browser before moves into the Google account with its progress; one made with the
 //      same email as the Google account moves only after the learner says yes (10b), or stays separate (10c),
 //  11. Full Access shows once the server says so (the payment webhook writes it; nothing in the browser can).
+//  12. Download my account data gives the account's progress as a file; Delete my account needs the typed word,
+//      then removes the account's progress on the server (the purchase record stays), forgets it in this browser
+//      and leaves through Cognito's logout.
 const chromium = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=firefox or webkit: the same checks in that engine
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -258,6 +261,29 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
       await post('/test/access', { sub: 'g-ben' });
       await p.reload(); await signedIn(p); await p.click('#acct-btn');
       await p.waitForFunction(() => /Full Access Member/.test(document.querySelector('.tier-pill') && document.querySelector('.tier-pill').textContent), null, { timeout: 5000 }).catch(() => bad.push('Full Access from the server is not shown'));
+      // 12. the learner's own data: a copy, then deletion
+      {
+        const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#acct-export')]);
+        const j = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+        if (dl.suggestedFilename() !== 'learners-room-data.json' || j.format !== 'learners-room-export/1' || j.account.sub !== 'g-ben' || !Object.keys(j.progress).length || !j.purchase)
+          bad.push('12: the data download is not the account\'s data: ' + JSON.stringify(j).slice(0, 200));
+        if (Object.keys(j.progress).some(k => !/^(cs|lr)\./.test(k))) bad.push('12: the download holds something that is not progress');
+        await p.click('#acct-btn'); await p.click('#acct-delete');
+        await p.waitForSelector('#lr-ask input');
+        if (!await p.isDisabled('#lr-ask [data-a="del"]')) bad.push('12: Delete is possible before the word is typed');
+        await p.fill('#lr-ask input', 'delete');
+        if (!await p.isDisabled('#lr-ask [data-a="del"]')) bad.push('12: a different word enables Delete');
+        await p.fill('#lr-ask input', 'DELETE');
+        const before = (await post('/test/items', { sub: 'g-ben' })).sk, outs = (await (await fetch(B + '/test/state')).json()).log.filter(x => x.logout).length;
+        await Promise.all([p.waitForNavigation({ timeout: 15000 }), p.click('#lr-ask [data-a="del"]')]);
+        const after = (await post('/test/items', { sub: 'g-ben' })).sk;
+        if (!before.some(k => k.startsWith('PROG#')) || after.join() !== 'ENT#full_access') bad.push('12: on the server before ' + before.length + ' items, after ' + after.join(','));
+        const left = await p.evaluate(() => Object.keys(localStorage));
+        if (left.some(k => k === 'lr.acct.g.g-ben' || k === 'lr.cloud.who')) bad.push('12: this browser still holds the deleted account: ' + left.join(','));
+        const log = (await (await fetch(B + '/test/state')).json()).log;
+        if (log.filter(x => x.logout).length !== outs + 1) bad.push('12: deleting the account did not go through Cognito logout');
+        await p.waitForSelector('#acct [data-go="login"]', { timeout: 10000 }).catch(() => bad.push('12: after deletion the page is not signed out'));
+      }
       await ctx.close();
     }
   } catch (e) {

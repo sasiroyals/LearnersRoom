@@ -3,6 +3,10 @@
 GET  /v1/me        -> who is signed in and their access level ("free" or "full")
 GET  /v1/progress  -> saved progress items newer than ?since=<ms>
 PUT  /v1/progress  -> {"set": {key: value}} saves items; each gets the server time
+GET  /v1/export    -> everything the account holds, as one JSON file (the learner's copy of their data)
+DELETE /v1/me      -> {"confirm": "delete"}: deletes the account's progress and its sign-in (the Cognito user). The
+                      purchase record (ENT#full_access) is kept, marked with the deletion time: it holds no learner
+                      data beyond the payment id, and the owner's records of sales must outlive the account
 
 Table layout (one table, partition key pk, sort key sk):
   pk=USER#<sub>  sk=PROG#<progress key>  v=<string value>  t=<server ms>
@@ -18,6 +22,7 @@ import boto3
 from boto3.dynamodb.conditions import Key
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE"])
+USER_POOL_ID = os.environ.get("USER_POOL_ID", "")
 
 # The same keys the site syncs (LR_KEYS.sync in src/js/00b-learner.js; tests/test_learner_keys.py keeps the
 # two lists equal). Anything else is refused: Tony's conversations and the browser's own keys never come here.
@@ -97,6 +102,55 @@ def get_progress(pk, since):
             return items
 
 
+def account_items(pk):
+    out, start = [], None
+    while True:
+        args = {"KeyConditionExpression": Key("pk").eq(pk), "ConsistentRead": True}
+        if start:
+            args["ExclusiveStartKey"] = start
+        page = TABLE.query(**args)
+        out += page["Items"]
+        start = page.get("LastEvaluatedKey")
+        if not start:
+            return out
+
+
+def export(pk, c):
+    items = account_items(pk)
+    ent = next((it for it in items if it["sk"] == "ENT#full_access"), None)
+    progress = {it["sk"][5:]: {"v": it["v"], "t": int(it["t"])} for it in items if it["sk"].startswith("PROG#")}
+    r = reply(200, {
+        "format": "learners-room-export/1",
+        "exported_at": int(time.time() * 1000),
+        "account": {"sub": c.get("sub"), **({"email": c["email"]} if c.get("email") else {})},
+        "purchase": {k: (int(v) if k == "since" else v) for k, v in ent.items() if k in ("level", "since", "source")} if ent else None,
+        "progress": progress,
+    })
+    r["headers"]["content-disposition"] = 'attachment; filename="learners-room-data.json"'
+    return r
+
+
+def delete_account(pk, c, body):
+    if not isinstance(body, dict) or body.get("confirm") != "delete":
+        return reply(400, {"error": 'send {"confirm": "delete"} to delete this account'})
+    items = account_items(pk)
+    gone = 0
+    with TABLE.batch_writer() as batch:
+        for it in items:
+            if it["sk"] == "ENT#full_access":
+                continue
+            batch.delete_item(Key={"pk": pk, "sk": it["sk"]})
+            gone += 1 if it["sk"].startswith("PROG#") else 0
+    kept = any(it["sk"] == "ENT#full_access" for it in items)
+    if kept:
+        TABLE.update_item(Key={"pk": pk, "sk": "ENT#full_access"}, UpdateExpression="SET account_deleted_at = :t",
+                          ExpressionAttributeValues={":t": int(time.time() * 1000)})
+    user = c.get("cognito:username") or c.get("username")
+    if USER_POOL_ID and user:
+        boto3.client("cognito-idp").admin_delete_user(UserPoolId=USER_POOL_ID, Username=user)
+    return reply(200, {"deleted_progress_items": gone, "sign_in_removed": bool(USER_POOL_ID and user), "purchase_record_kept": kept})
+
+
 def put_progress(pk, body):
     values = body.get("set") if isinstance(body, dict) else None
     if not isinstance(values, dict):
@@ -126,7 +180,7 @@ def handler(event, _context):
     pk = "USER#" + sub
     route = event.get("routeKey")
     body = None
-    if route == "PUT /v1/progress":
+    if route in ("PUT /v1/progress", "DELETE /v1/me"):
         raw = event.get("body") or ""
         if event.get("isBase64Encoded"):
             raw = base64.b64decode(raw).decode("utf-8")
@@ -134,7 +188,7 @@ def handler(event, _context):
             body = json.loads(raw)
         except ValueError:
             return reply(400, {"error": "body is not JSON"})
-    values = body.get("set") if isinstance(body, dict) else None
+    values = body.get("set") if isinstance(body, dict) and route == "PUT /v1/progress" else None
     limited = over_limit(pk, len(values) if isinstance(values, dict) and len(values) <= MAX_ITEMS else 0)
     if limited:
         return limited
@@ -148,4 +202,8 @@ def handler(event, _context):
         return reply(200, {"items": get_progress(pk, since)})
     if route == "PUT /v1/progress":
         return put_progress(pk, body)
+    if route == "GET /v1/export":
+        return export(pk, c)
+    if route == "DELETE /v1/me":
+        return delete_account(pk, c, body)
     return reply(404, {"error": "no such route"})
