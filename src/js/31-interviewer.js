@@ -346,7 +346,8 @@ export function ivSdConcepts(pid){ return (LR_META.sdrel[pid] || []).slice(); }
    recent interview when another is left. Falls back to questions that point at the problem itself, then to any. */
 export function ivConceptQ(L){
   const p = lrMod('sd').SD_PROBLEMS[L.ref], cs = ivSdConcepts(p.id).map(c=> 'sd/' + c);
-  const can = id=> typeof lrCanSee!=='function' || lrCanSee('iq', id);
+  /* a premium question counts only once its answer and key points have arrived (iq-prem, Full Access) */
+  const can = id=> (typeof lrCanSee!=='function' || lrCanSee('iq', id)) && IQ_BY[id] && !IQ_BY[id].prem;
   const T = IQ_DATA.find(x=> x.key==='sd'), bank = T ? T.q.filter(q=> can(q.id)) : [];
   let pool = bank.filter(q=> (q.see || []).some(s=> cs.includes(s)));
   if(!pool.length) pool = bank.filter(q=> (q.see || []).includes('sd/' + p.id));

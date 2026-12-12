@@ -292,6 +292,44 @@ If CloudShell was reset since part D, run part D step 2 again instead; it does t
 **Switch it off:** set `"javaRunner": "off"` in `infra/cdk/cdk.json`, deploy as above, then run the **deploy to AWS** workflow. The page goes back
 to saying Java is not run.
 
+## Premium lessons (LR-SEC-004): locked on the server (off until you say yes)
+
+Today every lesson file is public. The build already keeps premium lessons apart: they are in `p/` (DSA lessons
+outside Foundations, Important 150 problems after the first four Easy ones, System Design and AI System Design
+chapters outside the free ones, playground challenges other than the URL shortener, premium interview answers and
+Tony's passages from them). These steps make CloudFront send `p/` only to a browser holding a cookie signed by the
+accounts API, which signs it only for an account whose purchase record says Full Access.
+
+**Switch it on only together with a checkout** (payments, next phase): with the locks on and no way to buy, premium
+lessons cannot be opened by anyone. Google sign-in (parts A–F above) must be on first.
+
+1. **Make the key pair** (CloudShell, us-east-1). The private half never leaves AWS:
+
+   ```bash
+   openssl genrsa -out premium.pem 2048 && openssl rsa -pubout -in premium.pem -out premium.pub.pem
+   awk 'NF {printf "%s\\n", $0}' premium.pub.pem; echo     # the public half as one line, for step 2
+   ```
+
+2. **Give the public half to the hosting stack**: CloudFormation → `learnersroom-hosting` → **Update** → **Use
+   existing template** → parameter **PremiumPublicKeyPem** = the line from step 1 → Submit. From now on `/p/*`
+   answers 403 without the cookie. Copy the output **PremiumKeyId**.
+
+3. **Keep the private half in Secrets Manager**, then delete the file:
+
+   ```bash
+   python3 -c "import json,sys; print(json.dumps({'private_key_pem': open('premium.pem').read(), 'key_id': sys.argv[1]}))" KEY_ID_FROM_STEP_2 > s.json
+   aws secretsmanager create-secret --name learnersroom/premium-signing --secret-string file://s.json
+   shred -u premium.pem s.json
+   ```
+
+4. **Turn on the pass**: set `"premium": "on"` in `infra/cdk/cdk.json`, deploy the accounts stack as in part D, then
+   run the **deploy to AWS** workflow. The site's `config/accounts.json` now says `"premium": "on"`, the page shows
+   locks, and the deploy checks that the live `p/` files answer 403 without the cookie.
+
+**Rotate the key**: repeat steps 1–3 with a new secret value (update-secret) and the new public key; the
+`CallerReference` in the template must change too (`-premium-2`). **Switch it off**: empty **PremiumPublicKeyPem**,
+set `"premium": "off"`, deploy both, run the deploy workflow.
+
 ## Staging site (staging.learners-room.com) — ready, not created yet
 
 A second, separate copy of the site where any branch can be checked before it reaches learners-room.com.

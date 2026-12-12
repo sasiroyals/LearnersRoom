@@ -33,6 +33,7 @@ BINARY_TYPE = "application/octet-stream"
 def deployable() -> list[Path]:
     files = [ROOT / "index.html", ROOT / "robots.txt", ROOT / "sitemap.xml"]   # robots and sitemap: LR-SEO-001
     files += sorted(p for p in (ROOT / "b").glob("*.js"))    # the track bundles (build.py, Phase 2 B2)
+    files += sorted(p for p in (ROOT / "p").glob("*.js"))    # the premium lessons (build.py PREMIUM_DIR, LR-SEC-004)
     files += sorted(p for p in (ROOT / "assets").rglob("*") if p.is_file())
     return files
 

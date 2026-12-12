@@ -8,6 +8,8 @@ import { $, esc, store } from './00-core.js';
 import { LR_KEYS, LR_SESSION, LR_SYNC, lrClearMine, lrDrop, lrMine, lrMineKeys, lrPark, lrRaw, lrRestore, lrSetSession, lrSwitch } from './00b-learner.js';
 import { mode, setMode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
+import { lrSetPremiumRenew } from './00c-loader.js';
+import { lrSetAccess } from './07b-access.js';
 import { goHome } from './11-boot.js';
 import { routeNow } from './16-router.js';
 import { renderHome } from './18-home.js';
@@ -15,7 +17,7 @@ import { renderHome } from './18-home.js';
 export const Auth = (()=>{
   let user = null, cfg = null, elsewhere = null, ready = null, sync = {state:'idle', at:0}, access = null;
   const subs = [];
-  const emit = ()=> subs.forEach(f=>f(user));
+  const emit = ()=>{ lrSetAccess({cloud: !!(user && !user.local)}); subs.forEach(f=>f(user)); };
   /* what follows a learner between devices (LR_KEYS.sync in 00b-learner.js) */
   const SYNC = LR_SYNC;
   const progressKeys = ()=> Object.fromEntries(Object.entries(lrMineKeys()).filter(([k])=> SYNC.test(k)));
@@ -72,7 +74,7 @@ export const Auth = (()=>{
   }
   /* the refresh token expired or was revoked: this browser's progress stays as a guest's, to join whoever signs in next */
   function ended(){
-    drop(WHO); drop(META); tok = null; user = null; access = null; emit();
+    drop(WHO); drop(META); tok = null; user = null; access = null; clearTimeout(passT); lrSetAccess({full:false}); emit();
     toast('Your sign-in has ended, so progress is only saved in this browser for now. Log in with Google to keep saving it to your account.');
   }
   async function api(method, path, body){
@@ -89,9 +91,30 @@ export const Auth = (()=>{
     return j;
   }
 
-  /* Free Member or Full Access Member: only the server knows (the payment webhook writes it) */
+  /* Free Member or Full Access Member: only the server knows (the payment webhook writes it). With the locks on
+     (cfg.premium), a Full Access account also needs the premium pass: a CloudFront signed cookie for p/, which the API
+     sets on this site's own address (POST /api/v1/premium/pass, through CloudFront) after checking the purchase record
+     again. It lasts an hour; it is renewed ten minutes before it ends. */
+  let passT = null;
+  async function premiumPass(){
+    clearTimeout(passT);
+    const a = await accessToken();
+    const r = await fetch('/api/v1/premium/pass', {method:'POST', credentials:'same-origin', cache:'no-store', headers:{authorization:'Bearer ' + a, 'content-type':'application/json'}, body:'{}'});
+    const j = await r.json().catch(()=>({}));
+    if(r.status===403){ access = 'free'; lrSetAccess({full:false}); emit(); return false; }   /* refunded, or never bought */
+    if(!r.ok) throw localErr('The premium pass could not be renewed (' + r.status + ')');
+    passT = setTimeout(()=> premiumPass().catch(e=> console.warn(e)), Math.max(60000, (j.expires_in || 3600) * 1000 - 600000));
+    return true;
+  }
+  lrSetPremiumRenew(()=> cfg && user && access==='full' ? premiumPass() : Promise.resolve(false));
   async function loadAccess(){
-    try{ const r = await api('GET', '/v1/me'); access = r.access==='full' ? 'full' : 'free'; emit(); }
+    try{
+      const r = await api('GET', '/v1/me');
+      access = r.access==='full' ? 'full' : 'free';
+      if(access==='full' && cfg.premium==='on') await premiumPass().then(ok=> lrSetAccess({full:ok}));
+      else lrSetAccess({full: access==='full'});
+      emit();
+    }
     catch(e){ console.warn('Could not read the account’s access level', e); }
   }
   /* every change to a synced key while signed in is marked, then saved to the account two seconds later */
@@ -253,6 +276,7 @@ export const Auth = (()=>{
     init(){
       ready = (async()=>{
         await loadConfig();
+        lrSetAccess({locks: !!(cfg && cfg.premium==='on')});
         if(!cfg){
           const s = lrRaw(LS_SESSION), u = s && users()[s];
           user = u ? {uid:s, name:u.name || 'Learner', email:'', local:true} : null; emit(); return;

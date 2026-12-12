@@ -266,6 +266,18 @@ copyright = "Copyright Amazon.com, Inc. or its affiliates"
 modified = "No. Not packaged with our Lambda code."
 
 [[dep]]
+name = "cryptography"
+version = "50.0.1"
+use = "build"
+what = "Test-only: checks the premium pass signature (infra/cdk/lambda/premium) against an independent RSA implementation. Not shipped."
+declared_in = "infra/cdk/requirements-dev.txt"
+source = "https://github.com/pyca/cryptography"
+licence = "Apache-2.0"
+licence_from = "PyPI metadata for cryptography 50.0.1 (dual-licensed Apache-2.0 OR BSD-3-Clause; used under Apache-2.0)"
+copyright = "Copyright (c) Individual contributors"
+modified = "No."
+
+[[dep]]
 name = "moto"
 version = ">=5"
 use = "build"

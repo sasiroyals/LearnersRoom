@@ -209,6 +209,15 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence text taken from:** PyPI metadata for boto3 1.44.19
 - **Modified by us:** No. Not packaged with our Lambda code.
 
+### cryptography 50.0.1
+
+- **What it does:** Test-only: checks the premium pass signature (infra/cdk/lambda/premium) against an independent RSA implementation. Not shipped.
+- **Source:** https://github.com/pyca/cryptography
+- **Licence:** Apache-2.0
+- **Copyright:** Copyright (c) Individual contributors
+- **Licence text taken from:** PyPI metadata for cryptography 50.0.1 (dual-licensed Apache-2.0 OR BSD-3-Clause; used under Apache-2.0)
+- **Modified by us:** No.
+
 ### moto >=5
 
 - **What it does:** Local AWS stand-in for the accounts tests.

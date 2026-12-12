@@ -5111,6 +5111,10 @@ body.lr-fetching{cursor:progress}
   max-width:min(560px,calc(100% - 32px));padding:14px 16px;border-radius:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line-2);box-shadow:var(--shadow-lg,0 12px 32px rgba(0,0,0,.18))}
 .lr-retry b{flex:1 1 100%;font-weight:600}
 .lr-retry span{flex:1 1 220px;color:var(--ink-2)}
+.lr-locked b .ico{width:1.05em;height:1.05em;vertical-align:-.15em;margin-right:6px}
+/* a premium item in a list, for a learner without Full Access (07b-access.js lrMarkIn): the same row, a small lock after it */
+.lr-lock{display:inline-flex;align-items:center;margin-left:8px;color:var(--muted);flex:none}
+.lr-lock .ico{width:14px;height:14px}
 
 /* ---------- Subject colours and chapter progress rings (Phase 2, owner: every module richer, easier at a glance) ----------
    Each subject keeps the colour it has on the Practice hub (07c-practice-hub.js). A chapter's number sits on a ring that

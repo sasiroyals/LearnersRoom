@@ -122,3 +122,24 @@ def test_monitoring_endpoint_when_on_keeps_counters_only():
            if "RumFn" in json.dumps(p["Properties"].get("Roles", []))]
     acts = {a for st in pol for s in st for a in ([s["Action"]] if isinstance(s["Action"], str) else s["Action"])}
     assert acts == {"dynamodb:UpdateItem"}, acts
+
+
+def test_premium_pass_off_by_default():
+    t = template()
+    assert not [r for r in t.to_json()["Resources"].values()
+                if r["Type"] == "AWS::Lambda::Function" and "premium pass" in r["Properties"].get("Description", "")]
+    assert '"premium"' not in json.dumps(t.to_json()["Outputs"]["SiteConfig"])
+
+
+def test_premium_pass_least_privilege_and_jwt():
+    t = template(premium="on").to_json()
+    R = t["Resources"]
+    [fn_id] = [k for k, r in R.items() if r["Type"] == "AWS::Lambda::Function" and "premium pass" in r["Properties"].get("Description", "")]
+    role = R[fn_id]["Properties"]["Role"]["Fn::GetAtt"][0]
+    pols = [r for r in R.values() if r["Type"] == "AWS::IAM::Policy" and {"Ref": role} in r["Properties"]["Roles"]]
+    actions = sorted({a for p in pols for st in p["Properties"]["PolicyDocument"]["Statement"] for a in ([st["Action"]] if isinstance(st["Action"], str) else st["Action"])})
+    assert actions == ["dynamodb:GetItem", "secretsmanager:GetSecretValue"]
+    [route] = [r for r in R.values() if r["Type"] == "AWS::ApiGatewayV2::Route" and r["Properties"]["RouteKey"] == "POST /api/v1/premium/pass"]
+    assert route["Properties"]["AuthorizationType"] == "JWT"
+    assert '"premium":"on"' in json.dumps(t["Outputs"]["SiteConfig"]).replace('\\"', '"').replace(" ", "")
+

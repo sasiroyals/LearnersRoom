@@ -254,12 +254,39 @@ class AccountsStack(cdk.Stack):
             for path in ("/v1/java/judge", "/v1/java/trace"):
                 api.add_routes(path=path, methods=[apigw.HttpMethod.POST], integration=to_java, authorizer=jwt)
 
+        # ---------- the premium pass (LR-SEC-004): the Full Access cookie for /p/* ----------
+        # Off until cdk.json says "premium": "on". Then the owner has made the signing key pair, put the private half in
+        # Secrets Manager (premiumSecretName, {"private_key_pem", "key_id"}) and the public half in the hosting stack
+        # (PremiumPublicKeyPem): infra/aws/README.md, "Premium lessons". Only this function can read that secret, and it
+        # can only read purchase records (GetItem), never write them.
+        premium_fn = None
+        if ctx("premium") == "on":
+            secret_name = ctx("premiumSecretName") or "learnersroom/premium-signing"
+            premium_fn = lambda_.Function(
+                self, "Premium",
+                runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
+                handler="handler.handler",
+                code=lambda_.Code.from_asset(str(LAMBDA_DIR / "premium")),
+                memory_size=256,
+                timeout=cdk.Duration.seconds(5),
+                environment={"TABLE": table.table_name, "SITE": site, "SECRET": secret_name, "PASS_SECONDS": "3600"},
+                log_group=logs.LogGroup(self, "PremiumLogs", retention=logs.RetentionDays.ONE_MONTH),
+                description="Learners Room premium pass: signs the Full Access cookie for /p/* after checking the purchase record",
+            )
+            table.grant(premium_fn, "dynamodb:GetItem")
+            premium_fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["secretsmanager:GetSecretValue"],
+                resources=[f"arn:aws:secretsmanager:{self.region}:{self.account}:secret:{secret_name}-??????"]))
+            api.add_routes(path="/api/v1/premium/pass", methods=[apigw.HttpMethod.POST],
+                           integration=integ.HttpLambdaIntegration("PremiumInt", premium_fn), authorizer=jwt)
+
         # ---------- someone is told when it breaks ----------
         topic = sns.Topic.from_topic_arn(self, "Alerts", f"arn:aws:sns:{self.region}:{self.account}:{ctx('alertTopicName')}")
         for name, metric in (
             ("ApiErrors", api_fn.metric_errors(period=cdk.Duration.minutes(5))),
             ("Api5xx", api.metric_server_error(period=cdk.Duration.minutes(5))),
-        ) + ((("JavaThrottles", java_fn.metric_throttles(period=cdk.Duration.minutes(5))),) if java_fn else ()):
+        ) + ((("JavaThrottles", java_fn.metric_throttles(period=cdk.Duration.minutes(5))),) if java_fn else ()) + (
+            (("PremiumErrors", premium_fn.metric_errors(period=cdk.Duration.minutes(5))),) if premium_fn else ()):
             alarm = cw.Alarm(self, name, metric=metric, threshold=5, evaluation_periods=1,
                              treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                              alarm_description="Learners Room account API errors (sign-in or progress saving may be failing)")
@@ -278,6 +305,7 @@ class AccountsStack(cdk.Stack):
             "api": api.api_endpoint,
             "session": "/api/v1/session",
             **({"java": "on"} if java_fn else {}),
+            **({"premium": "on"} if premium_fn else {}),
         })
         cdk.CfnOutput(self, "SiteConfig", value=config, description="Published by the site deploy as /config/accounts.json")
         cdk.CfnOutput(self, "GoogleRedirectURI", value=f"https://{auth_domain}/oauth2/idpresponse",
