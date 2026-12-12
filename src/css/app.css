@@ -3517,12 +3517,22 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
   .ds-stage.lr-fit{display:flex;flex-direction:column;height:var(--fit-h)}
   .ds-stage.lr-fit>*{flex:none}
   .ds-stage.lr-fit>.ds-canvas{flex:1 1 0;min-height:0;overflow:auto;padding:16px 20px 12px;scrollbar-width:thin;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;container:lr-cv / size}
+    display:flex;flex-direction:column;align-items:safe center;justify-content:safe center;container:lr-cv / size}
   /* the picture fits the box: drawings shrink with it, and drawn data (cells, nodes, bars) take a smaller size when
      the box is short, through the --cwmax every DSA drawing is sized from */
   .ds-stage.lr-fit>.ds-canvas>*{flex:0 1 auto;min-height:0;max-width:100%}
   .ds-stage.lr-fit>.ds-canvas>:is(div,section,figure,ul,ol,table){width:100%}
   .ds-stage.lr-fit>.ds-canvas>svg,.ds-stage.lr-fit>.ds-canvas .al-svg{max-height:100%}
+  /* captions, legends and memo rows keep their height: the drawing is what shrinks (a squeezed legend overlaps it) */
+  .ds-stage.lr-fit>.ds-canvas>:is(.al-cap,.al-legend,.ds-memo){flex-shrink:0}
+  /* a call tree with its call stack: side by side, so the stack is not pushed under the tree out of view */
+  .ds-stage.lr-fit .sc-row{flex-wrap:nowrap;min-height:0}
+  .ds-stage.lr-fit .sc-row>.al-svg{flex:1 1 0;min-width:0}
+  .ds-stage.lr-fit .sc-row>.sc-st{flex:none}
+  /* a graph with its matrix or list: side by side on a wide, short stage */
+  .ds-stage.lr-fit .lx-wrap:has(>.lx-grid){grid-auto-flow:column;align-items:center;justify-content:center}
+  /* a word list and its pair counts: side by side, each drawn a little smaller */
+  .ds-stage.lr-fit .lm-bpe{grid-template-columns:minmax(0,1.3fr) minmax(170px,1fr)}
   .ds-stage.lr-fit>.ds-say{flex:0 1 auto;min-height:96px;max-height:42%;overflow:auto;scrollbar-width:thin}
   .ds-stage.lr-fit>.ds-say:has(>.lr-guess){max-height:60%}
   /* the guess comes when Next is pressed, after the step's words were read: while it is open it takes their place, so

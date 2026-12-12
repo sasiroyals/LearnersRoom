@@ -4395,16 +4395,22 @@ NQ_SIMS["mongo-find"] = {
   engine: "doc",
   controls: [{ k: "filter", type: "text", label: "Filter", def: "{ price: { $lt: 20 }, stock: { $gt: 0 } }" }],
   run(p) {
-    const c = mgShop(), steps = [], t = mgParse(p.filter, "filter"), F = ["name", "cat", "price", "stock"];
+    const c = mgShop(), steps = [], t = mgParse(p.filter, "filter");
+    let F = ["name", "cat", "price", "stock"];
+    const slim = (d) => Object.fromEntries(F.filter((k) => k in d).map((k) => [k, d[k]]));
     const view = (left2, res2, cur, ok, gate2) => ({ cols: [
-      { id: "c", title: "products", cap: `${c.docs.length} documents`, docs: left2.map((d) => ({ d, fields: F, cls: d === cur ? ok ? "cur" : "fail cur" : left2.indexOf(d) < left2.indexOf(cur) || cur === "done" ? "dim" : "" })) },
-      { id: "r", title: "result", cap: `${res2.length} matched`, gate: gate2, gateCls: "", docs: res2.map((d) => ({ d, fields: F, cls: d === cur ? "new" : "" })) }
+      { id: "c", title: "products", cap: `${c.docs.length} documents`, docs: left2.map((d) => ({ d: slim(d), k: mgKey(d), cls: d === cur ? ok ? "cur" : "fail cur" : left2.indexOf(d) < left2.indexOf(cur) || cur === "done" ? "dim" : "" })) },
+      { id: "r", title: "result", cap: `${res2.length} matched`, gate: gate2, gateCls: "", docs: res2.map((d) => ({ d: slim(d), k: mgKey(d), cls: d === cur ? "new" : "" })) }
     ] });
     if (t.err || !mgDoc(t.v)) {
       steps.push({ note: esc3(t.err || "A filter is a { … } document."), view: view(c.docs, []), kind: "fail" });
       return { steps };
     }
     const f = t.v, gate = nqShow(f, 0).slice(0, 44), res = [];
+    {
+      const read = Object.keys(f).filter((k) => k[0] !== "$").map((k) => k.split(".")[0]);
+      if (read.length) F = ["name", ...new Set(read.filter((k) => k !== "name"))];
+    }
     const bad = nqTry(() => c.find(f));
     if (bad && bad.err !== void 0) {
       steps.push({ note: "The query failed: " + esc3(bad.err), view: view(c.docs, []), log: [[`db.products.find(${nqShow(f, 0)})`, bad.err, "bad"]], kind: "fail" });
@@ -4901,14 +4907,14 @@ NQ_SIMS["mongo-lookup"] = {
     const orders = [{ _id: 201, customerId: "c1", amount: 40 }, { _id: 202, customerId: "c2", amount: 25 }, { _id: 203, customerId: "c1", amount: 15 }, { _id: 204, customerId: "c3", amount: 90 }];
     const db = { customers: cust }, steps = [];
     const lk = { $lookup: { from: "customers", localField: "customerId", foreignField: "_id", as: "customer" } }, uw = p.unwind === "plain" ? { $unwind: "$customer" } : { $unwind: { path: "$customer", preserveNullAndEmptyArrays: true } };
-    const cols = (left, mid, o = {}) => ({ cols: [{ id: "o", title: o.lt || "orders", cap: `${left.length} documents`, docs: left.map((d) => ({ d, k: o.lk ? o.lk(d) : mgKey(d), full: !!o.full, cls: o.cls ? o.cls(d) : "" })) }, { id: "c", title: "customers", cap: `${cust.length} documents`, gate: o.gate || "", docs: cust.map((d) => ({ d, k: "c" + d._id, cls: (o.hiC || []).includes(d._id) ? "cur" : "" })) }] });
+    const cols = (left, mid, o = {}) => ({ cols: [{ id: "o", title: o.lt || "orders", cap: `${left.length} documents`, docs: left.map((d) => ({ d, k: o.lk ? o.lk(d) : mgKey(d), full: o.full ? o.full(d) : false, cls: o.cls ? o.cls(d) : "" })) }, { id: "c", title: "customers", cap: `${cust.length} documents`, gate: o.gate || "", docs: cust.map((d) => ({ d, k: "c" + d._id, cls: (o.hiC || []).includes(d._id) ? "cur" : "" })) }] });
     steps.push({ note: "Orders point at customers by customerId, like a foreign key. $lookup fetches the matching customers into each order.", view: cols(orders), log: [["db.orders.find()", orders.map((d) => nqShow(d, 0)).join("\n")]] });
     const looked = nqAggregate(orders.map(nqClone), [lk], db).out;
     looked.forEach((d, i) => {
       const so = looked.slice(0, i + 1).concat(orders.slice(i + 1));
       steps.push({
         note: `Order ${d._id}: find customers whose _id is "${esc3(d.customerId)}" → ${d.customer.length ? esc3(d.customer.map((x) => x.name).join(", ")) : "none"}. The match is copied into a new list field, customer.${d.customer.length ? "" : " An empty list, because nobody matched."}`,
-        view: cols(so, null, { full: true, cls: (x) => x._id === d._id ? d.customer.length ? "new" : "fail cur" : "", hiC: d.customer.map((x) => x._id), gate: "$lookup" }),
+        view: cols(so, null, { full: (x) => x._id === d._id, cls: (x) => x._id === d._id ? d.customer.length ? "new" : "fail cur" : "", hiC: d.customer.map((x) => x._id), gate: "$lookup" }),
         metrics: [["Lookups", i + 1]],
         kind: d.customer.length ? "ok" : "stale"
       });
@@ -4916,12 +4922,12 @@ NQ_SIMS["mongo-lookup"] = {
     const out = nqAggregate(orders.map(nqClone), [lk, uw], db).out;
     steps.push({
       note: `${p.unwind === "plain" ? "$unwind" : "$unwind with preserveNullAndEmptyArrays"} turns each one-element list into a plain sub-document. ${out.length < orders.length ? `Order ${orders.find((o) => !out.some((x) => x._id === o._id))._id} had an empty list, so plain $unwind drops it, like an inner join.` : p.data === "gone" ? "The order with no customer is kept, with no customer field, like a left join." : "Every order kept its customer."}`,
-      view: { cols: [{ id: "o", title: "result", cap: `${out.length} documents`, gate: "$unwind", docs: out.map((d) => ({ d, k: mgKey(d), full: true, cls: "new" })) }] },
+      view: { cols: [{ id: "o", title: "result", cap: `${out.length} documents`, gate: "$unwind", docs: out.map((d, i) => ({ d, k: mgKey(d), full: i === 0, cls: "new" })) }] },
       log: [[`db.orders.aggregate([${nqShow(lk, 0)}, ${nqShow(uw, 0)}])`, out.map((d) => nqShow(d, 0)).join("\n")]],
       metrics: [["Orders in", orders.length], ["Out", out.length, out.length < orders.length ? "warn" : ""]],
       kind: out.length < orders.length ? "stale" : "ok"
     });
-    steps.push({ note: "$lookup runs one search per order. Index customers on the field you join (here _id, which always is), or each lookup reads the whole customers collection.", view: { cols: [{ id: "o", title: "result", cap: `${out.length} documents`, docs: out.map((d) => ({ d, k: mgKey(d), full: true })) }] } });
+    steps.push({ note: "$lookup runs one search per order. Index customers on the field you join (here _id, which always is), or each lookup reads the whole customers collection.", view: { cols: [{ id: "o", title: "result", cap: `${out.length} documents`, docs: out.map((d, i) => ({ d, k: mgKey(d), full: i === 0 })) }] } });
     return { steps };
   },
   draw: mgFlowDraw
