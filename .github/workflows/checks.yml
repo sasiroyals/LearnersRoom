@@ -4,6 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# CI minutes (production readiness, repository going private: GitHub Free includes $12 of Actions a month).
+# A newer push to the same pull request cancels the run still going for the older one; runs on main are never
+# cancelled (each one deploys). The browser, Lighthouse and oracle jobs skip draft pull requests: mark a pull request
+# ready for review to run them. Pushes to main always run everything.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lessons:
@@ -56,6 +65,7 @@ jobs:
           npx -y aws-cdk@2 synth -q
 
   browser:
+    if: github.event_name == 'push' || !github.event.pull_request.draft   # heavy: not on draft pull requests
     # Every tests/e2e/check_*.cjs, split into four balanced shards that run in parallel. Each shard runs all of its
     # suites and reports each one, so one failure never hides another (tests/e2e/run_all.cjs).
     timeout-minutes: 90   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
@@ -109,6 +119,7 @@ jobs:
         run: BROWSER=firefox SD_VP=1440x900 node tests/e2e/check_sd_workspace.cjs
 
   lighthouse:
+    if: github.event_name == 'push' || !github.event.pull_request.draft   # heavy: not on draft pull requests
     # Phase 2 B9 (Phase 2B: one page of every track): Home and 14 track pages, mobile and desktop, median of 3 runs each, against the
     # Phase 2 budgets (tools/lighthouse_budget.cjs). Fails on a miss not listed in tools/lighthouse-known-misses.json
     # and on a listed miss that now passes. Phone (mobile) numbers are report only since 2026-12-11 (owner decision).
@@ -131,6 +142,7 @@ jobs:
         run: node tools/lighthouse_budget.cjs "$RUNNER_TEMP/dist" --runs 3 --out "$RUNNER_TEMP/lighthouse.json"
 
   ml-oracles:
+    if: github.event_name == 'push' || !github.event.pull_request.draft   # heavy: not on draft pull requests
     # The Machine Learning module's maths against NumPy and scikit-learn, every lesson's code sample against what it
     # prints, and every simulation input and "Try it" line against what the simulation shows.
     timeout-minutes: 25   # Phase 2B: a stuck job stops here, not after GitHub's 6-hour default
@@ -155,6 +167,7 @@ jobs:
         run: node tests/ml/play.test.cjs
 
   nosql-oracles:
+    if: github.event_name == 'push' || !github.event.pull_request.draft   # heavy: not on draft pull requests
     # The NoSQL module's engines against real or independent implementations: mingo (MongoDB queries), PyMongo's
     # bson (BSON bytes), a real redis-server, moto (DynamoDB), the DataStax Cassandra driver (Murmur3 tokens) and NetworkX
     # (graph algorithms).
