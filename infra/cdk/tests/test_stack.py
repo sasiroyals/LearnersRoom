@@ -176,3 +176,12 @@ def test_payments_off_by_default_and_test_mode_only_unless_live_is_switched_on()
     live = template(payments="sandbox", paymentsLive="on").to_json()
     [fn] = [r for r in live["Resources"].values() if r["Type"] == "AWS::Lambda::Function" and "purchases" in r["Properties"].get("Description", "")]
     assert fn["Properties"]["Environment"]["Variables"]["ALLOW_LIVE"] == "yes"
+
+
+def test_payment_problems_email_at_once():
+    R = template(payments="sandbox").to_json()["Resources"]
+    alarms = {r["Properties"]["AlarmDescription"][:40]: r["Properties"] for r in R.values() if r["Type"] == "AWS::CloudWatch::Alarm"}
+    unapplied = [a for d, a in alarms.items() if d.startswith("A payment webhook could not be matched")]
+    assert unapplied and unapplied[0]["Threshold"] == 1 and unapplied[0]["AlarmActions"]
+    filters = [r["Properties"]["FilterPattern"] for r in R.values() if r["Type"] == "AWS::Logs::MetricFilter"]
+    assert any("unknown_transaction" in f and "wrong_items" in f for f in filters) and any("bad_signature" in f for f in filters)

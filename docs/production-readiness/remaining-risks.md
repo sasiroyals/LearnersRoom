@@ -10,7 +10,7 @@ Ordered by what would hurt a paid launch most. "Blocker" means: do not take mone
 | Payment provider not chosen; checkout never run end to end (LR-COM-001) | Yes | Backend is tested against simulated signed events only | Choose provider, sandbox account, end-to-end test | You + me |
 | Legal pages unpublished; owner details blank (PR-LEGAL-001) | Yes | Selling needs terms, privacy and refund policy with a named seller | Your details and a lawyer's review | You |
 | No branch protection on main (PR-SEC-002) | Yes | One mistaken merge deploys production | GitHub settings | You |
-| Monitoring thin: no alarm for unknown webhooks, spend, CloudFront errors; no runbook (PR-OPS-001) | Yes | A payment problem could go unnoticed | Phase 5 alarms + runbook | Me, then your go to deploy |
+| Monitoring partial: site errors and spend alarms are live; payment alarms built locally; no runbook (PR-OPS-001) | Yes | A payment problem could go unnoticed | Deploy with payments; write the runbook | Me, then your go to deploy |
 | No tested restore (PR-DR-001) | Yes | Purchase records must survive a mistake | Restore test into a separate table | Me + your go |
 | Premium-derived text still public (PR-SEC-003) | No | Previews (summaries, stories, the algorithm library) can be read without paying | Decide which previews stay free | You |
 | Purchase-record retention after account deletion undecided (ADR-003) | No, before launch | Privacy policy must state it | Your decision with legal | You |

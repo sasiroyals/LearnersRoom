@@ -17,7 +17,8 @@ Tick a box only with evidence. State on 12 Dec 2026, from the local branch `clau
 - [ ] Terms, Privacy Policy and Refund Policy published with the seller's real details (owner + lawyer)
 - [ ] Refund window decided by the owner (nothing invented here)
 - [ ] Branch protection on `main`
-- [ ] Alarms: webhook failures, unknown transactions, API errors, spend; runbook written
+- [x] Alarms in code: site errors and spend (live), API errors, unapplied payments, forged webhooks (local)
+- [ ] Operations runbook written
 - [ ] Restore of the purchase records tested
 - [ ] Owner's explicit go for live payments (`"paymentsLive": "on"`)
 

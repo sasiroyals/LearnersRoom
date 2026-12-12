@@ -30,7 +30,7 @@ Status words: **Fixed locally** means committed on `claude/project-thread-dfntxl
 | S12 | A06 Components | npm audit: 0 vulnerabilities (12 Dec 2026). Licences checked in CI; SBOM `third_party/sbom.cdx.json` | Verified | `npm audit`, `tools/licenses.py --check` |
 | S13 | A08 | Whole-graph SRI: every bundle, chunk and engine file is hash-checked before it runs, including `p/` | Verified (Chromium here; Firefox and WebKit in CI) | `check_sri_graph.cjs`, `check_premium_locks.cjs` |
 | S14 | A09 Logging | Payment logs hold ids and event types only; no names, emails, tokens or card data | Verified | `test_events_expire_and_logs_hold_no_personal_data` |
-| S15 | A09 Monitoring | Alarms only for Lambda errors and API 5xx; none yet for unknown-transaction webhooks, budget or CloudFront 5xx (PR-OPS-001) | Open (Phase 5) | `stack.py` |
+| S15 | A09 Monitoring | Live: CloudFront 5xx alarm and monthly cost budget email. Accounts stack: Lambda errors, API 5xx. Payment alarms (unapplied payment, bad signatures) added locally. No runbook yet (PR-OPS-001) | Partly fixed locally | `learnersroom-hosting.yaml`, `stack.py`, `test_payment_problems_email_at_once` |
 | S16 | Privacy | No account deletion or data export (PR-PRIV-001) | Fixed locally (ADR-003); retention period of purchase records is the owner's and legal's call | `test_api.py`, `check_accounts.cjs` step 12 |
 | S17 | A04 | Learners' Python runs in a sandboxed frame with no same-origin access and an enforced frame CSP | Verified (Phase 2B, live) | `check_sandbox.cjs` |
 | S18 | A02 Crypto | Premium signing key only in Secrets Manager, readable by one function; signing is RSA SHA-1 PKCS #1 v1.5 because CloudFront requires it | Accepted (CloudFront's scheme) | `test_premium.py` |

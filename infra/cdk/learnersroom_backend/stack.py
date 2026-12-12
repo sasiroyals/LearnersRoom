@@ -312,6 +312,18 @@ class AccountsStack(cdk.Stack):
             api.add_routes(path="/v1/checkout", methods=[apigw.HttpMethod.POST], integration=to_pay, authorizer=jwt)
             # Paddle calls this one; the function checks the Paddle-Signature header (HMAC with the webhook secret)
             api.add_routes(path="/v1/pay/webhook", methods=[apigw.HttpMethod.POST], integration=to_pay)
+            # a payment that could not be applied (someone paid but has no access) or forged webhooks: an email at once
+            pay_logs = pay_fn.log_group
+            for name, words, threshold, why in (
+                    ("PayUnapplied", '"unknown_transaction" || "wrong_items"', 1, "A payment webhook could not be matched to a checkout made by the site: someone may have paid without getting Full Access. Runbook: payments."),
+                    ("PayBadSignatures", '"bad_signature"', 5, "Payment webhooks with a wrong signature: the webhook secret may have changed, or someone is sending forged events. Runbook: payments.")):
+                mf = logs.MetricFilter(self, name + "Filter", log_group=pay_logs, metric_namespace="LearnersRoom",
+                                       metric_name=name, filter_pattern=logs.FilterPattern.any_term(*[w.strip('" ') for w in words.split("||")]),
+                                       metric_value="1")
+                a = cw.Alarm(self, name, metric=mf.metric(period=cdk.Duration.minutes(5), statistic="Sum"), threshold=threshold,
+                             comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, evaluation_periods=1,
+                             treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description=why)
+                a.add_alarm_action(cw_actions.SnsAction(sns.Topic.from_topic_arn(self, name + "Topic", f"arn:aws:sns:{self.region}:{self.account}:{ctx('alertTopicName')}")))
             cdk.CfnOutput(self, "PaddleWebhookURL", value=api.api_endpoint + "/v1/pay/webhook",
                           description="Paddle > Developer tools > Notifications > New destination (transaction.completed, adjustment.created, adjustment.updated)")
         if premium_fn and not pay_fn:
