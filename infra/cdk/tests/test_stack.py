@@ -132,7 +132,7 @@ def test_premium_pass_off_by_default():
 
 
 def test_premium_pass_least_privilege_and_jwt():
-    t = template(premium="on").to_json()
+    t = template(premium="on", payments="sandbox").to_json()
     R = t["Resources"]
     [fn_id] = [k for k, r in R.items() if r["Type"] == "AWS::Lambda::Function" and "premium pass" in r["Properties"].get("Description", "")]
     role = R[fn_id]["Properties"]["Role"]["Fn::GetAtt"][0]
@@ -155,3 +155,24 @@ def test_account_deletion_may_remove_only_users_of_this_pool():
     [pool] = [k for k, r in R.items() if r["Type"] == "AWS::Cognito::UserPool"]
     assert cog["Resource"] == {"Fn::GetAtt": [pool, "Arn"]}
     assert R[fn_id]["Properties"]["Environment"]["Variables"]["USER_POOL_ID"] == {"Ref": pool}
+
+
+def test_locks_need_a_checkout():
+    import pytest
+    with pytest.raises(ValueError):
+        template(premium="on")
+
+
+def test_payments_off_by_default_and_test_mode_only_unless_live_is_switched_on():
+    R = template().to_json()["Resources"]
+    assert not [r for r in R.values() if r["Type"] == "AWS::Lambda::Function" and "purchases" in r["Properties"].get("Description", "")]
+    t = template(payments="sandbox").to_json()
+    [fn] = [r for r in t["Resources"].values() if r["Type"] == "AWS::Lambda::Function" and "purchases" in r["Properties"].get("Description", "")]
+    assert "ALLOW_LIVE" not in fn["Properties"]["Environment"]["Variables"]
+    routes = {r["Properties"]["RouteKey"]: r["Properties"] for r in t["Resources"].values() if r["Type"] == "AWS::ApiGatewayV2::Route"}
+    assert routes["POST /v1/checkout"]["AuthorizationType"] == "JWT"
+    assert routes["POST /v1/pay/webhook"].get("AuthorizationType", "NONE") == "NONE"   # Paddle's signature is checked in the function
+    assert '"checkout":"paddle"' in json.dumps(t["Outputs"]["SiteConfig"]).replace('\\"', '"').replace(" ", "")
+    live = template(payments="sandbox", paymentsLive="on").to_json()
+    [fn] = [r for r in live["Resources"].values() if r["Type"] == "AWS::Lambda::Function" and "purchases" in r["Properties"].get("Description", "")]
+    assert fn["Properties"]["Environment"]["Variables"]["ALLOW_LIVE"] == "yes"

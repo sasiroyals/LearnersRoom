@@ -284,13 +284,47 @@ class AccountsStack(cdk.Stack):
             api.add_routes(path="/api/v1/premium/pass", methods=[apigw.HttpMethod.POST],
                            integration=integ.HttpLambdaIntegration("PremiumInt", premium_fn), authorizer=jwt)
 
+        # ---------- purchases (Full Access, $19.99 one-time) through Paddle, test mode ----------
+        # Off until cdk.json says "payments": "sandbox". The owner has a Paddle sandbox account and has put its keys in
+        # Secrets Manager (paymentsSecretName: {"api_key", "webhook_secret", "client_token", "price_id",
+        # "environment": "sandbox"}). Live payments also need "paymentsLive": "on" (the owner's explicit go); without it
+        # the function refuses a live secret. Only the webhook (signed by Paddle) writes purchase records.
+        pay_fn = None
+        if ctx("payments") == "sandbox":
+            pay_secret = ctx("paymentsSecretName") or "learnersroom/paddle"
+            pay_fn = lambda_.Function(
+                self, "Pay",
+                runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
+                handler="handler.handler",
+                code=lambda_.Code.from_asset(str(LAMBDA_DIR / "pay")),
+                memory_size=256,
+                timeout=cdk.Duration.seconds(10),
+                environment={"TABLE": table.table_name, "SECRET": pay_secret, "SIGNATURE_TOLERANCE": "30", "CHECKOUTS_PER_HOUR": "10",
+                             **({"ALLOW_LIVE": "yes"} if ctx("paymentsLive") == "on" else {})},
+                log_group=logs.LogGroup(self, "PayLogs", retention=logs.RetentionDays.ONE_YEAR),
+                description="Learners Room purchases: server-made Paddle checkout and signed webhooks write the purchase record",
+            )
+            table.grant(pay_fn, "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem")
+            pay_fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["secretsmanager:GetSecretValue"],
+                resources=[f"arn:aws:secretsmanager:{self.region}:{self.account}:secret:{pay_secret}-??????"]))
+            to_pay = integ.HttpLambdaIntegration("PayInt", pay_fn)
+            api.add_routes(path="/v1/checkout", methods=[apigw.HttpMethod.POST], integration=to_pay, authorizer=jwt)
+            # Paddle calls this one; the function checks the Paddle-Signature header (HMAC with the webhook secret)
+            api.add_routes(path="/v1/pay/webhook", methods=[apigw.HttpMethod.POST], integration=to_pay)
+            cdk.CfnOutput(self, "PaddleWebhookURL", value=api.api_endpoint + "/v1/pay/webhook",
+                          description="Paddle > Developer tools > Notifications > New destination (transaction.completed, adjustment.created, adjustment.updated)")
+        if premium_fn and not pay_fn:
+            raise ValueError('"premium": "on" needs "payments" too: with the lessons locked and no checkout nobody could open them')
+
         # ---------- someone is told when it breaks ----------
         topic = sns.Topic.from_topic_arn(self, "Alerts", f"arn:aws:sns:{self.region}:{self.account}:{ctx('alertTopicName')}")
         for name, metric in (
             ("ApiErrors", api_fn.metric_errors(period=cdk.Duration.minutes(5))),
             ("Api5xx", api.metric_server_error(period=cdk.Duration.minutes(5))),
         ) + ((("JavaThrottles", java_fn.metric_throttles(period=cdk.Duration.minutes(5))),) if java_fn else ()) + (
-            (("PremiumErrors", premium_fn.metric_errors(period=cdk.Duration.minutes(5))),) if premium_fn else ()):
+            (("PremiumErrors", premium_fn.metric_errors(period=cdk.Duration.minutes(5))),) if premium_fn else ()) + (
+            (("PayErrors", pay_fn.metric_errors(period=cdk.Duration.minutes(5))),) if pay_fn else ()):
             alarm = cw.Alarm(self, name, metric=metric, threshold=5, evaluation_periods=1,
                              treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                              alarm_description="Learners Room account API errors (sign-in or progress saving may be failing)")
@@ -310,6 +344,7 @@ class AccountsStack(cdk.Stack):
             "session": "/api/v1/session",
             **({"java": "on"} if java_fn else {}),
             **({"premium": "on"} if premium_fn else {}),
+            **({"checkout": "paddle"} if pay_fn else {}),
         })
         cdk.CfnOutput(self, "SiteConfig", value=config, description="Published by the site deploy as /config/accounts.json")
         cdk.CfnOutput(self, "GoogleRedirectURI", value=f"https://{auth_domain}/oauth2/idpresponse",
