@@ -218,6 +218,7 @@ export function coGo(k, animate){
   coNowLine(k);
   coCaption(k, asks);
   coButtons(n);
+  if(coBubbleAt){ coBubbleAt(); coBubbleAt = null; }
   if(k===n && co.tryIdx<0){ store.set('lr.course.done.'+co.id, '1'); }
 }
 /* LR2-VIS-003 (phone, light): the line that just ran, pinned above the picture, so the code and the memory are seen
@@ -762,17 +763,29 @@ export function coBubble(k, anchors, st){
   if(!a && top) a = anchors['f:'+fi];
   if(!a){ b.hidden = true; return; }
   b.innerHTML = `<b>${esc(label)}</b>${coFmt(talk)}`;
+  coBubbleAt = null;
   b.hidden = false; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  coPlaceBubble(b, a, st, anchors);
+  coBubbleAt = ()=> { if(!b.hidden) coPlaceBubble(b, a, st, anchors); };
+}
+/* the step's words and notes are written after the drawing, which can change the fitted stage's height
+   (LR2-VIS-002): coGo places the bubble again once the whole step is laid out */
+let coBubbleAt = null;
+function coPlaceBubble(b, a, st, anchors){
   const stage = $('#co-stage'), svg = $('#co-svg');
+  if(!stage || !svg) return;
   if(a==='out'){ b.dataset.side = 'above'; b.style.left = '16px'; b.style.top = ''; b.style.bottom = '12px'; b.style.setProperty('--tail', '40px'); b.style.maxWidth = '340px'; return; }
-  const box = svg.getBoundingClientRect(), sb = stage.getBoundingClientRect(), vb = svg.viewBox.baseVal, sc = box.width / vb.width;
-  const ox = box.left - sb.left, oy = box.top - sb.top, px = ox + a.x*sc, py = oy + a.y*sc;
+  /* the drawing keeps its shape inside the svg box (centred, xMidYMid meet): on a fitted stage the box can be wider or
+     taller than the drawing, so measure the drawn scale and offset rather than assume it fills the width */
+  const box = svg.getBoundingClientRect(), sb = stage.getBoundingClientRect(), vb = svg.viewBox.baseVal, sc = Math.min(box.width / vb.width, box.height / vb.height);
+  const ox = box.left - sb.left + (box.width - vb.width*sc)/2, oy = box.top - sb.top + (box.height - vb.height*sc)/2, px = ox + a.x*sc, py = oy + a.y*sc;
   b.style.bottom = ''; b.style.maxWidth = Math.min(300, sb.width - 24) + 'px';
   const bw = b.offsetWidth, bh = b.offsetHeight;
   /* Never cover the objects: try right of the name, then above, then below, and take the spot that hides the least. */
   const L = coLayout, boxes = Object.keys(st.heap).filter(r=>L.pos[r]).map(r=>({x: ox + L.pos[r].x*sc, y: oy + L.pos[r].y*sc, w: (L.size[r].w+8)*sc, h: (L.size[r].h+30)*sc}))
     .concat(st.frames.map((f, i)=> anchors['f:'+i]).filter(Boolean).map(f=>({x: ox + (f.x-60)*sc, y: oy + f.y*sc, w: f.w*sc, h: f.h*sc})));
-  const hides = (x, y)=> boxes.reduce((t, o)=> t + Math.max(0, Math.min(x+bw, o.x+o.w) - Math.max(x, o.x)) * Math.max(0, Math.min(y+bh, o.y+o.h) - Math.max(y, o.y)), 0)
+  /* keep a small gap (G) from every object: the bubble pops in from a few pixels away and must not touch on the way */
+  const G = 8, hides = (x, y)=> boxes.reduce((t, o)=> t + Math.max(0, Math.min(x+bw, o.x+o.w+G) - Math.max(x, o.x-G)) * Math.max(0, Math.min(y+bh, o.y+o.h+G) - Math.max(y, o.y-G)), 0)
     + (x < 4 || x + bw > sb.width - 4 || y < 4 || y + bh > sb.height - 4 ? 1e7 : 0);
   const cands = [];
   if(a.right){ const rx = ox + a.right*sc + 16, cy = py + (a.h*sc)/2, tt = Math.max(6, cy - bh/2); cands.push({side:'right', x: rx, y: tt, tailY: cy - tt}); }

@@ -238,7 +238,7 @@ import {
   wsSetFocus,
   wsSync,
   wsToggleNotes
-} from "./c.MZBWABE3.js";
+} from "./c.4PAXSFTG.js";
 import {
   loadSkulpt,
   pr

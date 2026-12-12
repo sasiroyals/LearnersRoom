@@ -3435,7 +3435,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-nmods li.here>.ds-nm{color:var(--ref)}
 .ds-nav .ds-topics{display:block;padding:0 8px 6px 20px;margin:0}
 .ds-nav .ds-t>button,.ds-nav .ds-t.later{padding:6px 8px;font-size:13px}.ds-nav .ds-tl{display:none}
-.ds-lv{margin:0 0 6px;font-size:13px;color:var(--muted)}.ds-lv .ds-after{color:var(--ref);text-decoration:none}.ds-lv .ds-after:hover{text-decoration:underline}
+.ds-lv{margin:0 0 6px;font-size:13px;color:var(--muted)}.ds-lv .ds-after{color:var(--ref);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ref) 45%,transparent);text-underline-offset:2px}.ds-lv .ds-after:hover{text-decoration-color:currentColor}   /* underlined: a link in a line of text must not rely on colour alone (axe link-in-text-block) */
 .ds-lh h1{font:500 clamp(26px,3vw,36px)/1.1 var(--f-serif);letter-spacing:-.02em;margin:0 0 14px}
 .ds-chn{font:500 11px var(--f-mono);color:var(--muted);margin-right:6px}
 .ds-chnav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
@@ -5195,7 +5195,7 @@ body.lr-fetching{cursor:progress}
 .lr-adv>summary::-webkit-details-marker{display:none}
 .lr-adv>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);transition:transform .15s var(--ease)}
 .lr-adv[open]>summary::after{transform:rotate(-135deg)}
-.lr-adv-tag{font:600 11px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line-2);border-radius:6px;padding:1px 6px}
+.lr-adv-tag{font:600 11px var(--f-mono);color:var(--muted);border:1px solid var(--line-2);border-radius:6px;padding:1px 6px}
 .lr-adv-b{padding:0 12px 10px}
 .lr-adv-b>:first-child{margin-top:0}
 /* LR2-EDU-008: one guess in a lesson's normal path (20k-kit.js kitGuessGate) */

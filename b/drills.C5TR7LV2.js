@@ -3,7 +3,7 @@ import {
   curProblem,
   openProblem,
   renderPractice
-} from "./c.MZBWABE3.js";
+} from "./c.4PAXSFTG.js";
 import {
   pr,
   runPy
