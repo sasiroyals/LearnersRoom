@@ -4207,6 +4207,68 @@ var Auth = (() => {
     return true;
   }
   lrSetPremiumRenew(() => cfg && user && access === "full" ? premiumPass() : Promise.resolve(false));
+  let paddleP = null, paddleOn = null;
+  function paddleJs() {
+    return paddleP || (paddleP = new Promise((ok, no) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
+      s.onload = () => window.Paddle ? ok(window.Paddle) : no(localErr("The checkout could not be loaded."));
+      s.onerror = () => {
+        paddleP = null;
+        s.remove();
+        no(localErr("The checkout could not be loaded. Check your connection and try again."));
+      };
+      document.head.appendChild(s);
+    }));
+  }
+  async function waitForFull(ms) {
+    for (const end = Date.now() + ms; Date.now() < end; ) {
+      await new Promise((r) => setTimeout(r, 2500));
+      await loadAccess();
+      if (access === "full") return true;
+    }
+    return false;
+  }
+  async function buy() {
+    if (!cfg || !user || user.local) throw localErr("Sign in with Google first: Full Access belongs to your account.");
+    let t;
+    try {
+      t = await api("POST", "/v1/checkout");
+    } catch (e) {
+      if (e.status === 409) {
+        await loadAccess();
+        return access === "full";
+      }
+      throw e;
+    }
+    const P = await paddleJs();
+    return new Promise((done) => {
+      paddleOn = async (ev) => {
+        if (ev && ev.name === "checkout.completed") {
+          paddleOn = null;
+          toast("Payment received. Opening Full Access…");
+          const ok = await waitForFull(9e4);
+          try {
+            P.Checkout.close();
+          } catch (e) {
+          }
+          toast(ok ? "Full Access is open. Thank you!" : "Your payment went through. Full Access can take a few minutes; reload the page soon. Nothing more to pay.");
+          done(ok);
+        } else if (ev && ev.name === "checkout.closed") {
+          paddleOn = null;
+          done(false);
+        }
+      };
+      if (!P.lrReady) {
+        if (t.environment === "sandbox") P.Environment.set("sandbox");
+        P.Initialize({ token: t.client_token, eventCallback: (ev) => {
+          if (paddleOn) paddleOn(ev);
+        } });
+        P.lrReady = true;
+      }
+      P.Checkout.open({ transactionId: t.transaction_id });
+    });
+  }
   async function loadAccess() {
     try {
       const r = await api("GET", "/v1/me");
@@ -4495,7 +4557,7 @@ var Auth = (() => {
     init() {
       ready = (async () => {
         await loadConfig();
-        lrSetAccess({ locks: !!(cfg && cfg.premium === "on") });
+        lrSetAccess({ locks: !!(cfg && cfg.premium === "on"), buy: cfg && cfg.checkout === "paddle" ? () => buy() : null });
         if (!cfg) {
           const s = lrRaw(LS_SESSION), u = s && users()[s];
           user = u ? { uid: s, name: u.name || "Learner", email: "", local: true } : null;
@@ -4681,6 +4743,10 @@ var Auth = (() => {
       location.assign(`https://${cfg.authDomain}/logout?` + new URLSearchParams({ client_id: cfg.clientId, logout_uri: redirectUri() }));
       return "away";
     },
+    get canBuy() {
+      return !!(cfg && cfg.checkout === "paddle" && user && !user.local && access === "free");
+    },
+    buy,
     save: push,
     progress: progressKeys,
     syncs: (k) => SYNC.test(k)
@@ -4906,7 +4972,7 @@ function renderAcct() {
   } else {
     const ini = profIni(u.name || u.email);
     el.innerHTML = `<button class="avatar" id="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.name)}">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(ini)}</button>
-      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${u.local ? "Profile on this browser, no password" : esc(u.email || "")}</span>${Auth.access ? `<span class="tier-pill" data-tier="${Auth.access}">${Auth.access === "full" ? "Full Access Member" : "Free Member"}</span>` : ""}${Auth.cloud ? '<em class="menu-sync" id="acct-sync"></em>' : ""}</div><button role="menuitem" id="acct-home">Home</button>${u.local ? '<button role="menuitem" id="acct-switch">Switch profile</button>' : ""}<button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button>${u.local ? "" : '<button role="menuitem" id="acct-export">Download my account data</button><button role="menuitem" id="acct-delete">Delete my account…</button>'}<button role="menuitem" id="acct-out">${u.local ? "Sign out" : "Log out"}</button></div>`;
+      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${u.local ? "Profile on this browser, no password" : esc(u.email || "")}</span>${Auth.access ? `<span class="tier-pill" data-tier="${Auth.access}">${Auth.access === "full" ? "Full Access Member" : "Free Member"}</span>` : ""}${Auth.cloud ? '<em class="menu-sync" id="acct-sync"></em>' : ""}</div><button role="menuitem" id="acct-home">Home</button>${u.local ? '<button role="menuitem" id="acct-switch">Switch profile</button>' : ""}<button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button>${Auth.canBuy ? '<button role="menuitem" id="acct-buy">Get Full Access ($19.99, one time)</button>' : ""}${u.local ? "" : '<button role="menuitem" id="acct-export">Download my account data</button><button role="menuitem" id="acct-delete">Delete my account…</button>'}<button role="menuitem" id="acct-out">${u.local ? "Sign out" : "Log out"}</button></div>`;
     bindProg($("#acct-menu"));
     const btn = $("#acct-btn"), menu = $("#acct-menu");
     btn.onclick = (ev) => {
@@ -4918,6 +4984,11 @@ function renderAcct() {
     if (u.local) $("#acct-switch").onclick = () => {
       menu.hidden = true;
       openAuth("login");
+    };
+    const by = $("#acct-buy");
+    if (by) by.onclick = () => {
+      menu.hidden = true;
+      Auth.buy().catch((err) => toast(err.friendly || "The checkout did not open. Please try again."));
     };
     const ex = $("#acct-export");
     if (ex) ex.onclick = async () => {

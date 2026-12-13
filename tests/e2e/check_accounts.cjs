@@ -14,6 +14,8 @@
 //  10. an account made on this browser before moves into the Google account with its progress; one made with the
 //      same email as the Google account moves only after the learner says yes (10b), or stays separate (10c),
 //  11. Full Access shows once the server says so (the payment webhook writes it; nothing in the browser can).
+//  13. Get Full Access: the server makes the checkout; Paddle's "completed" alone opens nothing; Full Access
+//      shows once the server's purchase record says so (the webhook's job)
 //  12. Download my account data gives the account's progress as a file; Delete my account needs the typed word,
 //      then removes the account's progress on the server (the purchase record stays), forgets it in this browser
 //      and leaves through Cognito's logout.
@@ -24,7 +26,7 @@ const path = require('path');
 
 const PORT = 8000 + Math.floor(Math.random() * 900);
 const B = `http://127.0.0.1:${PORT}`;
-const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test', session: '/api/v1/session' };
+const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test', session: '/api/v1/session', checkout: 'paddle' };
 
 // passes a request for Cognito's domain or the API to the stand-in backend (Node's fetch, so no proxy is involved)
 async function relayTo(r) {
@@ -258,6 +260,27 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
       await p.evaluate(() => localStorage.setItem('lr.access', 'full'));
       await p.reload(); await signedIn(p); await p.click('#acct-btn');
       if ((await p.textContent('.tier-pill')).trim() !== 'Free Member') bad.push('a value in the browser changed the access level');
+      // 13. buying: Paddle's script is a stand-in here; the checkout comes from the server
+      {
+        await p.route('https://cdn.paddle.com/**', r => r.fulfill({ contentType: 'text/javascript', body:
+          'window.Paddle={Environment:{set:function(e){window.__pEnv=e}},Initialize:function(o){window.__pInit=o},Checkout:{open:function(o){window.__pOpen=o},close:function(){window.__pClosed=1}}};' }));
+        let made = 0;
+        await p.route('https://api.lr.test/v1/checkout', r => { made++; r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': 'https://lr.test' },
+          body: JSON.stringify({ transaction_id: 'txn_test', client_token: 'test_ctok', environment: 'sandbox' }) }); });
+        await p.reload(); await signedIn(p); await p.click('#acct-btn');
+        if (!await p.isVisible('#acct-buy')) bad.push('13: a Free Member has no "Get Full Access" in the menu');
+        await p.click('#acct-buy');
+        await p.waitForFunction(() => window.__pOpen, null, { timeout: 10000 }).catch(() => bad.push('13: the checkout did not open'));
+        const o = await p.evaluate(() => ({ open: window.__pOpen, env: window.__pEnv, token: window.__pInit && window.__pInit.token }));
+        if (made !== 1 || !o.open || o.open.transactionId !== 'txn_test' || o.env !== 'sandbox' || o.token !== 'test_ctok') bad.push('13: the checkout was not the server-made one: ' + JSON.stringify(o));
+        await p.evaluate(() => window.__pInit.eventCallback({ name: 'checkout.completed' }));
+        await p.waitForTimeout(4000);
+        if (await p.evaluate(() => LR_ACCESS.full)) bad.push('13: Paddle\'s "completed" alone opened Full Access');
+        await post('/test/access', { sub: 'g-ben' });   // what the signed webhook writes
+        await p.waitForFunction(() => LR_ACCESS.full, null, { timeout: 10000 }).catch(() => bad.push('13: Full Access did not open after the purchase record was written'));
+        await p.waitForFunction(() => /Full Access is open/.test(document.querySelector('#toast') && document.querySelector('#toast').textContent), null, { timeout: 5000 }).catch(() => bad.push('13: no "Full Access is open" message'));
+        await p.unroute('https://cdn.paddle.com/**'); await p.unroute('https://api.lr.test/v1/checkout');
+      }
       await post('/test/access', { sub: 'g-ben' });
       await p.reload(); await signedIn(p); await p.click('#acct-btn');
       await p.waitForFunction(() => /Full Access Member/.test(document.querySelector('.tier-pill') && document.querySelector('.tier-pill').textContent), null, { timeout: 5000 }).catch(() => bad.push('Full Access from the server is not shown'));
