@@ -167,3 +167,12 @@ def test_every_job_that_builds_or_bundles_installs_esbuild_first():
 def test_ml_simulation_tests_have_the_generated_lesson_data():
     job = _jobs(CHECKS)["ml-oracles"]
     assert job.index("run: python build.py") < job.index("tests/ml/sims.test.cjs"), "src/js/gen is not committed: build it first"
+
+
+def test_ci_minutes_are_spent_once_per_pull_request_and_main_always_runs_everything():
+    import yaml
+    wf = yaml.safe_load((ROOT / ".github/workflows/checks.yml").read_text())
+    assert wf["concurrency"]["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+    for job in ("browser", "lighthouse", "ml-oracles", "nosql-oracles"):
+        assert wf["jobs"][job]["if"].startswith("github.event_name == 'push' ||"), job
+    assert "if" not in wf["jobs"]["lessons"] and "if" not in wf["jobs"]["backend"]

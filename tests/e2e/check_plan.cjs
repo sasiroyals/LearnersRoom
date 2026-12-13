@@ -45,6 +45,11 @@ const path = require('path');
 
   /* drag a chip to another day in the week view */
   await page.click('[data-v="week"]');
+  /* late in the week (on a Sunday the whole week is past or today, and its days may be off) there may be nothing to
+     move in this week, or nowhere to move it: then use next week */
+  const movable = () => page.evaluate(() => { const T = window.LR_PLAN.pd.today(), cols = [...document.querySelectorAll('.pl-col')].filter(c => c.dataset.drop >= T);
+    return cols.length > 1 && [...document.querySelectorAll('.pl-chip')].some(c => window.LR_PLAN.plan.tasks.find(t => t.id === c.dataset.t).kind !== 'daily'); });
+  if (!await movable()) { await page.click('#pl-nw'); await page.waitForTimeout(80); }
   /* the first chip that can move (a daily fix belongs to its own day) */
   const id = await page.evaluate(() => [...document.querySelectorAll('.pl-chip')].map(c => c.dataset.t).find(i => window.LR_PLAN.plan.tasks.find(t => t.id === i).kind !== 'daily'));
   const before = await page.evaluate(i => window.LR_PLAN.plan.tasks.find(t => t.id === i).date, id);
