@@ -109,6 +109,7 @@ import {
   sqlKb,
   sqlLab,
   sqlLabDb,
+  sqlLabSnapshot,
   sqlLessonStop,
   sqlLib,
   sqlPlanText,
@@ -142,7 +143,7 @@ import {
   sqpSetup,
   sqpState,
   sqx
-} from "./c.XZLJ2FZK.js";
+} from "./c.J3V73U5D.js";
 import "./c.QAXUBL3Y.js";
 import "./c.MYMF6FYF.js";
 import "./c.RWPEW3MO.js";
@@ -2564,6 +2565,7 @@ export {
   sqlKb,
   sqlLab,
   sqlLabDb,
+  sqlLabSnapshot,
   sqlLessonStop,
   sqlLib,
   sqlPlanText,

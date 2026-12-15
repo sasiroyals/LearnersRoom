@@ -1637,7 +1637,7 @@ function sqlErDiagram(host, tables) {
 
 // src/js/41-sql-db.js
 var SQL_VENDOR = "assets/vendor/pglite-0.6.2/";
-var sqlEng = { lib: null, play: null, lab: null, labQ: Promise.resolve(), labBusy: 0, open: {} };
+var sqlEng = { lib: null, play: null, lab: null, labQ: Promise.resolve(), labBusy: 0, open: {}, labImg: null, labGlobals: null };
 async function sqlRelease(which) {
   const db = sqlEng.open[which];
   if (!db) return;
@@ -1646,11 +1646,33 @@ async function sqlRelease(which) {
   sqlEng[which] = null;
   delete sqlEng.open[which];
   if (which === "play" && typeof sp !== "undefined" && sp.db === db) sp.db = null;
+  if (which === "lab" && !sqlEng.labImg) await sqlLabSnapshot(db);
   try {
     await db.close();
   } catch (e) {
     console.warn("Could not close the database engine:", e && e.message);
   }
+}
+var SQL_GLOBALS = `SELECT (SELECT count(*) FROM pg_roles) AS r, (SELECT count(*) FROM pg_database) AS d, (SELECT count(*) FROM pg_db_role_setting) AS s, (SELECT count(*) FROM pg_file_settings WHERE sourcefile LIKE '%auto.conf') AS a`;
+async function sqlLabSnapshot(db) {
+  try {
+    if (db.isInTransaction && db.isInTransaction()) return;
+    const now = JSON.stringify((await db.query(SQL_GLOBALS)).rows[0]);
+    if (now !== sqlEng.labGlobals) return;
+    await sqlWipe(db);
+    const tar = await db.dumpDataDir("none");
+    sqlEng.labImg = tar;
+    if (typeof CompressionStream === "function") new Response(tar.stream().pipeThrough(new CompressionStream("gzip"))).blob().then((gz) => {
+      if (sqlEng.labImg === tar) sqlEng.labImg = gz;
+    }, () => {
+    });
+  } catch (e) {
+    sqlEng.labImg = null;
+  }
+}
+async function sqlWipe(db) {
+  await db.exec(`DISCARD TEMP; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
+  await db.exec(`DO $$ DECLARE s text; BEGIN FOR s IN SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public') LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP; END $$;`);
 }
 var sqlServed = /* @__PURE__ */ new Map();
 function sqlServe(url, bytes) {
@@ -1692,10 +1714,10 @@ function sqlLib() {
   });
   return sqlEng.lib;
 }
-async function sqlCreate(dataDir) {
+async function sqlCreate(dataDir, image) {
   const { PGlite, pageinspect, wasm, initdb, data } = await sqlLib();
   const opts = { extensions: { pageinspect }, pgliteWasmModule: wasm, initdbWasmModule: initdb, fsBundle: data };
-  const db = await PGlite.create(dataDir ? { dataDir, ...opts } : opts);
+  const db = await PGlite.create(dataDir ? { dataDir, ...opts } : image ? { ...opts, loadDataDir: image } : opts);
   await db.exec("CREATE EXTENSION IF NOT EXISTS pageinspect");
   return db;
 }
@@ -1818,7 +1840,20 @@ RESET search_path;`);
 function sqlLabDb() {
   if (!sqlEng.lab) sqlEng.lab = (async () => {
     await sqlRelease("play");
-    const db = await sqlCreate();
+    let db = null;
+    if (sqlEng.labImg) {
+      try {
+        db = await sqlCreate(null, sqlEng.labImg);
+        db.lrFromImage = true;
+      } catch (e) {
+        sqlEng.labImg = null;
+        console.warn("The saved lab database could not be used; starting a new one:", e && e.message);
+      }
+    }
+    if (!db) {
+      db = await sqlCreate();
+      sqlEng.labGlobals = JSON.stringify((await db.query(SQL_GLOBALS)).rows[0]);
+    }
     sqlEng.open.lab = db;
     return db;
   })().catch((e) => {
@@ -1833,8 +1868,7 @@ function sqlLab(setup, fn) {
     try {
       const db = await sqlLabDb();
       if (db.isInTransaction && db.isInTransaction()) await db.exec("ROLLBACK");
-      await db.exec(`DISCARD TEMP; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
-      await db.exec(`DO $$ DECLARE s text; BEGIN FOR s IN SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public') LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP; END $$;`);
+      await sqlWipe(db);
       if (setup) await db.exec(setup);
       return await fn(db);
     } finally {
@@ -1891,7 +1925,7 @@ function sqlFmt(v) {
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
 }
-window.LR_SQL = { engines: () => Object.keys(sqlEng.open), lib: sqlLib, play: sqlPlayDb, lab: sqlLab, run: sqlRunScript, explain: sqlExplain, totals: sqlPlanTotals, split: sqlSplit, ensure: sqlEnsureDataset };
+window.LR_SQL = { engines: () => Object.keys(sqlEng.open), labState: () => ({ image: !!sqlEng.labImg, fromImage: !!(sqlEng.open.lab && sqlEng.open.lab.lrFromImage) }), lib: sqlLib, play: sqlPlayDb, lab: sqlLab, run: sqlRunScript, explain: sqlExplain, totals: sqlPlanTotals, split: sqlSplit, ensure: sqlEnsureDataset };
 
 // src/js/45-sql-sims.js
 var SQL_SIMS = {};
@@ -2678,6 +2712,7 @@ export {
   SQL_VENDOR,
   sqlEng,
   sqlRelease,
+  sqlLabSnapshot,
   sqlVendorUrl,
   sqlLib,
   sqlCreate,

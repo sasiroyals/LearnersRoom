@@ -17,7 +17,7 @@ import { lrBytes, lrImport } from './00c-loader.js';
 import { sp } from './43-sql-play.js';
 import { SQL_DATASETS } from './gen/sql.js';
 export const SQL_VENDOR = 'assets/vendor/pglite-0.6.2/';
-export const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve(), labBusy:0, open:{} };   // open.play / open.lab: the started engines
+export const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve(), labBusy:0, open:{}, labImg:null, labGlobals:null };   // open.play / open.lab: the started engines
 /* One PostgreSQL engine at a time (LR2-FUNC-006). Each PGlite engine reserves about 190 MB of WebAssembly memory, and
    the Playground (kept in IndexedDB) and the lab (lessons and Practice) each had one, so a visit to both held about
    380 MB until the tab closed. Starting one now closes the other: the Playground's tables are saved in IndexedDB and
@@ -29,7 +29,33 @@ export async function sqlRelease(which){
   if(which==='play' && db.isInTransaction && db.isInTransaction()) return;
   sqlEng[which] = null; delete sqlEng.open[which];
   if(which==='play' && typeof sp!=='undefined' && sp.db===db) sp.db = null;
+  if(which==='lab' && !sqlEng.labImg) await sqlLabSnapshot(db);
   try{ await db.close(); }catch(e){ console.warn('Could not close the database engine:', e && e.message); }
+}
+/* Phase 4 (LR-PERF-005): a new lab engine runs PostgreSQL's initdb, which held the page still for about 1.1 s every
+   time a learner came back to a lesson from the Playground (2 s the first time). The first lab engine to be closed
+   leaves a copy of its data directory, wiped as before every use, and later lab engines start from that copy (about
+   0.3 s, no long freeze). The copy is kept gzipped in memory (about 4 MB), for this visit only. It is taken only when
+   the learner left nothing outside the schemas the wipe removes (roles, databases, server settings), so a lab started
+   from it is the same as a fresh one after its wipe. */
+const SQL_GLOBALS = `SELECT (SELECT count(*) FROM pg_roles) AS r, (SELECT count(*) FROM pg_database) AS d, (SELECT count(*) FROM pg_db_role_setting) AS s, (SELECT count(*) FROM pg_file_settings WHERE sourcefile LIKE '%auto.conf') AS a`;
+export async function sqlLabSnapshot(db){
+  try{
+    if(db.isInTransaction && db.isInTransaction()) return;
+    const now = JSON.stringify((await db.query(SQL_GLOBALS)).rows[0]);
+    if(now!==sqlEng.labGlobals) return;
+    await sqlWipe(db);
+    const tar = await db.dumpDataDir('none');
+    sqlEng.labImg = tar;
+    if(typeof CompressionStream==='function') new Response(tar.stream().pipeThrough(new CompressionStream('gzip'))).blob()
+      .then(gz=>{ if(sqlEng.labImg===tar) sqlEng.labImg = gz; }, ()=>{});
+  }catch(e){ sqlEng.labImg = null; }
+}
+/* the lab's wipe: every table, temporary object and schema a lesson or the learner made, and every setting */
+async function sqlWipe(db){
+  await db.exec(`DISCARD TEMP; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
+  /* every schema a lesson made (datasets, CREATE SCHEMA lessons, the server-model schemas) goes too */
+  await db.exec(`DO $$ DECLARE s text; BEGIN FOR s IN SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public') LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP; END $$;`);
 }
 /* Checked bytes that a library fetches by address. PGlite reads its extension archive with fetch(): answering a blob:
    address instead would need blob: in the page's connect-src, so the archive's real address answers with the copy
@@ -66,10 +92,10 @@ export function sqlLib(){
     .catch(e=>{ sqlEng.lib = null; throw new Error('The database engine could not be downloaded (' + (e && e.message || e) + '). Check your connection and try again.'); });
   return sqlEng.lib;
 }
-export async function sqlCreate(dataDir){
+export async function sqlCreate(dataDir, image){
   const {PGlite, pageinspect, wasm, initdb, data} = await sqlLib();
   const opts = {extensions:{pageinspect}, pgliteWasmModule: wasm, initdbWasmModule: initdb, fsBundle: data};
-  const db = await PGlite.create(dataDir ? {dataDir, ...opts} : opts);
+  const db = await PGlite.create(dataDir ? {dataDir, ...opts} : image ? {...opts, loadDataDir: image} : opts);
   await db.exec('CREATE EXTENSION IF NOT EXISTS pageinspect');
   return db;
 }
@@ -134,7 +160,11 @@ export async function sqlEnsureDataset(db, id, fresh){
 }
 /* a scratch database for one lesson or problem: the shared lab engine, wiped and set up again for each use */
 export function sqlLabDb(){
-  if(!sqlEng.lab) sqlEng.lab = (async()=>{ await sqlRelease('play'); const db = await sqlCreate(); sqlEng.open.lab = db; return db; })().catch(e=>{ sqlEng.lab = null; throw e; });
+  if(!sqlEng.lab) sqlEng.lab = (async()=>{ await sqlRelease('play');
+    let db = null;
+    if(sqlEng.labImg){ try{ db = await sqlCreate(null, sqlEng.labImg); db.lrFromImage = true; }catch(e){ sqlEng.labImg = null; console.warn('The saved lab database could not be used; starting a new one:', e && e.message); } }
+    if(!db){ db = await sqlCreate(); sqlEng.labGlobals = JSON.stringify((await db.query(SQL_GLOBALS)).rows[0]); }
+    sqlEng.open.lab = db; return db; })().catch(e=>{ sqlEng.lab = null; throw e; });
   return sqlEng.lab;
 }
 /* uses of the lab are queued, so one lesson's setup can never interleave with another's queries */
@@ -142,9 +172,7 @@ export function sqlLab(setup, fn){
   const job = sqlEng.labQ.then(async()=>{ sqlEng.labBusy++; try{
     const db = await sqlLabDb();
     if(db.isInTransaction && db.isInTransaction()) await db.exec('ROLLBACK');
-    await db.exec(`DISCARD TEMP; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
-    /* every schema a lesson made (datasets, CREATE SCHEMA lessons, the server-model schemas) goes too */
-    await db.exec(`DO $$ DECLARE s text; BEGIN FOR s IN SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public') LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP; END $$;`);
+    await sqlWipe(db);
     if(setup) await db.exec(setup);
     return await fn(db);
   } finally { sqlEng.labBusy--; } });
@@ -184,4 +212,4 @@ export function sqlFmt(v){
   if(typeof v==='object') return JSON.stringify(v);
   return String(v);
 }
-window.LR_SQL = { engines: ()=> Object.keys(sqlEng.open), lib: sqlLib, play: sqlPlayDb, lab: sqlLab, run: sqlRunScript, explain: sqlExplain, totals: sqlPlanTotals, split: sqlSplit, ensure: sqlEnsureDataset };
+window.LR_SQL = { engines: ()=> Object.keys(sqlEng.open), labState: ()=> ({image: !!sqlEng.labImg, fromImage: !!(sqlEng.open.lab && sqlEng.open.lab.lrFromImage)}), lib: sqlLib, play: sqlPlayDb, lab: sqlLab, run: sqlRunScript, explain: sqlExplain, totals: sqlPlanTotals, split: sqlSplit, ensure: sqlEnsureDataset };
