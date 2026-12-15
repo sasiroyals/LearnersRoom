@@ -11,7 +11,7 @@ OVR = {
  'LR2-FUNC-003': ('Partially implemented','Sealed set 3: Tony top-1 72.2%, top-3 85.0%; 84/180 answerable told "not covered"; target 90% not met','Checklist 9'),
  'LR-SEC-003': ('Partially implemented','Prod index.html sends Content-Security-Policy-Report-Only (checked 2026-12-12 21:48Z); session cookie code not live (accounts stack not deployed)','Checklist 5'),
  'LR-SEC-005': ('Blocked','Code only; accounts stack not deployed (prod /config/accounts.json 403, 2026-12-12)','Checklist 5'),
- 'LR-PERF-001': ('Partially implemented','Phase 2B: LCP 3.6-4.7 s on lesson pages (desktop LH 99-100 but phone LCP misses); desktop budgets block in CI; to re-measure on 614d552','Checklist 10'),
+ 'LR-PERF-001': ('Partially implemented','Phase 4 (15 Dec, local build of launch-phase4): desktop LH 99-100 on all 15 pages, LCP 0.41-1.00 s, TBT 0-46 ms, CLS <= 0.052, Home 253 KB, track entry 198-358 KB (performance-report.md); desktop score >= 90 now gated on all 15 pages. Phone LCP 3.5-4.7 s (Phase 2B) stays report-only by owner decision','Checklist 10'),
  'LR2-OPS-001': ('Requires approval','Own monitoring endpoint built, off; needs privacy notice + owner go','Checklist 12'),
  'LR-SEO-001': ('Requires approval','Path addresses proposal waits for owner','-'),
  'LR-COM-001': ('Missing','No checkout, no webhook, no purchase records; provider card posted 2026-12-12','Checklist 7'),
@@ -61,6 +61,10 @@ NEW = [
  ('PR-DR-001','P1','Disaster recovery','Missing','DynamoDB PITR on in code (not deployed); no RPO/RTO, no restore test, no rollback drill on record','13','Yes','DR plan + restore test in an isolated account/stack'),
  ('PR-LEGAL-001','P1','Legal','Requires approval','Terms/Privacy/Refund drafts unpublished; owner name, address, jurisdiction, refund window blank','14','Yes','Owner details + lawyer review'),
  ('PR-SWEEP-001','P2','Desktop visibility','Partially implemented','Nightly full sweep red on b8669c8 (6 listed gaps: ML/NoSQL 1280, SQL, SD)','4','No','Close gaps without changing visuals'),
+ ('PR-PERF-004','P2','Lesson players','Partially implemented','Next press re-measured the stage several times (forced layouts). Fixed (8137ed1): one fit per press; CPU 4x Next median DSA 96->64-72 ms, ML 80->56, LLM 88->64, SQL 112->96. New check_responsiveness.cjs (CPU 2x, median <= 100 ms) passes 24-56 ms','10','No','Verified locally; merge + deploy needed for production'),
+ ('PR-PERF-005','P2','SQL','Partially implemented','Lesson after the SQL Playground froze the page ~1.1 s each time (initdb). Fixed (9ec3606): later lab engines load a wiped data-dir copy; 1.3-1.4 s -> 0.35-0.41 s, longest task <= 170 ms; check_sql step 5','10','No','Verified locally; merge + deploy needed for production'),
+ ('PR-PERF-006','P2','SQL','Requires approval','First PostgreSQL start of a visit still freezes the page 1.2-2 s (PGlite on the main thread)','10','No','Owner decision: PGlite in a Web Worker (architecture change)'),
+ ('PR-PERF-007','P3','Measurement','Requires approval','Field INP cannot be measured: no real-user performance data is collected','10','No','Owner decision on privacy-reviewed performance telemetry'),
  ('PR-TONY-001','P1','Tony','Requires approval','Hosted inference: none (by owner choice); on-device prototype unshipped; accuracy below target','9','No','Owner decision on model-based retrieval/judge'),
 ]
 for n in NEW:

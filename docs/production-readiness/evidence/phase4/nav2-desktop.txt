@@ -1,0 +1,16 @@
+desktop home {"coldKB":253,"coldMs":89,"switchKB":null,"switchMs":null,"warmMs":null}
+desktop course {"coldKB":454,"coldMs":201,"switchKB":201,"switchMs":167,"warmMs":19}
+desktop dsa {"coldKB":500,"coldMs":305,"switchKB":247,"switchMs":253,"warmMs":32}
+desktop i150 {"coldKB":577,"coldMs":268,"switchKB":324,"switchMs":270,"warmMs":10}
+desktop sd {"coldKB":484,"coldMs":256,"switchKB":231,"switchMs":216,"warmMs":19}
+desktop sql {"coldKB":519,"coldMs":264,"switchKB":266,"switchMs":214,"warmMs":19}
+desktop nosql {"coldKB":510,"coldMs":265,"switchKB":257,"switchMs":250,"warmMs":22}
+desktop ml {"coldKB":502,"coldMs":276,"switchKB":248,"switchMs":258,"warmMs":22}
+desktop llm {"coldKB":480,"coldMs":232,"switchKB":227,"switchMs":215,"warmMs":18}
+desktop interview {"coldKB":526,"coldMs":267,"switchKB":272,"switchMs":250,"warmMs":17}
+desktop tony {"coldKB":589,"coldMs":187,"switchKB":358,"switchMs":174,"warmMs":13}
+desktop practice {"coldKB":452,"coldMs":194,"switchKB":198,"switchMs":159,"warmMs":14}
+desktop java {"coldKB":454,"coldMs":202,"switchKB":200,"switchMs":189,"warmMs":15}
+desktop build {"coldKB":548,"coldMs":278,"switchKB":295,"switchMs":269,"warmMs":29}
+desktop aisd {"coldKB":479,"coldMs":251,"switchKB":225,"switchMs":227,"warmMs":24}
+desktop mock {"coldKB":546,"coldMs":257,"switchKB":292,"switchMs":254,"warmMs":14}
