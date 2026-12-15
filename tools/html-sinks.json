@@ -48,6 +48,10 @@
    "tracks.map(lrTrackCard)": 1,
    "tracks.map(lrTrackRow)": 1
   },
+  "07b-access.js": {
+   "LOCK_ICON": 2,
+   "act": 1
+  },
   "07c-practice-hub.js": {
    "all": 1,
    "done": 1,

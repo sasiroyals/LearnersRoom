@@ -1,0 +1,54 @@
+{
+ "why": "Known overlaps of premium text with free/public text: DSA algorithm library in the public dsa bundle (PR-SEC-003), catalog summaries repeated in lessons, free LLM labs that use the same sentence. See tests/test_premium_split.py",
+ "leaks": [
+  [
+   "design.SD_CONCEPTS",
+   6,
+   "Most systems read far more than they write, and th"
+  ],
+  [
+   "design.SD_CONCEPTS.ai",
+   13,
+   "No single threshold separates attacks from ordinar"
+  ],
+  [
+   "dsa.DSA_LESSONS",
+   47,
+   "The head and the meeting point are the same distan"
+  ],
+  [
+   "dsa.DSA_LESSONS",
+   49,
+   "Each pointer walks at most its own list and then t"
+  ],
+  [
+   "dsa.DSA_LESSONS",
+   111,
+   "best value using the first i items in a bag of siz"
+  ],
+  [
+   "i150.I150",
+   111,
+   "Keep only the k largest values seen so far, in a m"
+  ]
+ ],
+ "iq": [
+  [
+   "aiq-rag-eval",
+   "if the right passage is not retrieved, no model ca"
+  ],
+  [
+   "sq-consistent-hashing",
+   "Consistent hashing places servers and keys on a ri"
+  ],
+  [
+   "sq-k8s-basics",
+   "Kubernetes runs containers across a cluster of mac"
+  ],
+  [
+   "sq-sharding",
+   "A good key spreads data and traffic evenly and kee"
+  ]
+ ],
+ "tony_max": 329
+}

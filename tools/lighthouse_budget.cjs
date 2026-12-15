@@ -26,7 +26,7 @@ const TRACKS = Object.keys(PAGES).filter(k => k !== 'home');
 const KB = 1024;
 // [check, preset, pages, test(median) -> number, limit, unit]; one budget = one case key "preset | page | check"
 const BUDGETS = [
-  ['score', 'mobile', ['home'], 80], ['score', 'mobile', TRACKS, 70], ['score', 'desktop', ['home', 'lesson', 'i150'], 90],
+  ['score', 'mobile', ['home'], 80], ['score', 'mobile', TRACKS, 70], ['score', 'desktop', ['home', ...TRACKS], 90],   // Phase 4: every page (was Home, a lesson and I150)
   ['lcp', 'both', 'all', 2500], ['tbt', 'both', 'all', 200], ['cls', 'both', 'all', 0.1],
   ['bytes', 'both', ['home'], 350 * KB],
 ];

@@ -127,3 +127,44 @@ def test_rate_counters_expire_and_are_not_progress(api):
     rate = [i for i in items if i["sk"].startswith("RATE#")]
     assert rate and all("exp" in i for i in rate)
     assert call(api, "GET /v1/progress", sub="t")[1] == {"items": {}}
+
+
+# ---------- the learner's own data: export and account deletion (production readiness PR-PRIV-001) ----------
+def test_export_holds_the_accounts_progress_and_purchase_and_nothing_of_others(api):
+    call(api, "PUT /v1/progress", body={"set": {"lr.dsa.done": "[1]", "lr.notes.x": "mine"}})
+    call(api, "PUT /v1/progress", sub="user-b", body={"set": {"lr.notes.x": "theirs"}})
+    api.TABLE.put_item(Item={"pk": "USER#user-a", "sk": "ENT#full_access", "level": "full", "since": 5, "source": "pay_1"})
+    ev = {"routeKey": "GET /v1/export", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "user-a", "email": "a@example.test"}}}}}
+    r = api.handler(ev, None)
+    assert r["statusCode"] == 200 and "attachment" in r["headers"]["content-disposition"]
+    j = json.loads(r["body"])
+    assert j["format"] == "learners-room-export/1" and j["account"] == {"sub": "user-a", "email": "a@example.test"}
+    assert {k: v["v"] for k, v in j["progress"].items()} == {"lr.dsa.done": "[1]", "lr.notes.x": "mine"}
+    assert j["purchase"] == {"level": "full", "since": 5, "source": "pay_1"}
+    assert not any(k.startswith("RATE") for k in j["progress"])
+
+
+def test_delete_needs_the_confirmation_word(api):
+    call(api, "PUT /v1/progress", body={"set": {"lr.notes.x": "mine"}})
+    assert call(api, "DELETE /v1/me")[0] == 400
+    assert call(api, "DELETE /v1/me", body={"confirm": True})[0] == 400
+    assert call(api, "GET /v1/progress")[1]["items"]["lr.notes.x"]["v"] == "mine"
+
+
+def test_delete_removes_progress_and_sign_in_keeps_the_purchase_record_and_spares_others(api, monkeypatch):
+    idp = boto3.client("cognito-idp")
+    pool = idp.create_user_pool(PoolName="p")["UserPool"]["Id"]
+    idp.admin_create_user(UserPoolId=pool, Username="google_123")
+    monkeypatch.setattr(api, "USER_POOL_ID", pool)
+    call(api, "PUT /v1/progress", body={"set": {"lr.notes.x": "mine", "lr.dsa.done": "[1]"}})
+    call(api, "PUT /v1/progress", sub="user-b", body={"set": {"lr.notes.x": "theirs"}})
+    api.TABLE.put_item(Item={"pk": "USER#user-a", "sk": "ENT#full_access", "level": "full", "since": 5, "source": "pay_1"})
+    ev = {"routeKey": "DELETE /v1/me", "body": json.dumps({"confirm": "delete"}),
+          "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "user-a", "cognito:username": "google_123"}}}}}
+    r = api.handler(ev, None)
+    assert r["statusCode"] == 200
+    assert json.loads(r["body"]) == {"deleted_progress_items": 2, "sign_in_removed": True, "purchase_record_kept": True}
+    left = api.TABLE.query(KeyConditionExpression=boto3.dynamodb.conditions.Key("pk").eq("USER#user-a"))["Items"]
+    assert [it["sk"] for it in left] == ["ENT#full_access"] and left[0]["account_deleted_at"] > 0
+    assert idp.list_users(UserPoolId=pool)["Users"] == []
+    assert call(api, "GET /v1/progress", sub="user-b")[1]["items"]["lr.notes.x"]["v"] == "theirs"

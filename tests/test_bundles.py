@@ -81,14 +81,14 @@ def gz(path: Path) -> int:
 
 
 def test_every_file_in_the_manifest_is_the_file_it_names():
-    M, C = manifest(), {f: c for f, c in chunks().items() if f.startswith("b/")}
+    M, C = manifest(), {f: c for f, c in chunks().items() if f.startswith(("b/", "p/"))}   # p/: premium (LR-SEC-004)
     assert M, "no bundles"
     for f, c in C.items():
         data = (ROOT / f).read_bytes()
         if f in site_data()["more"]["files"].values():
             assert re.fullmatch(rf"b/more-[a-z0-9]+\.{hashlib.sha256(data).hexdigest()[:10]}\.js", f) and c["imports"] == []
         else:
-            assert re.fullmatch(r"b/([a-z0-9-]+|c)\.[A-Z0-9]{8}\.js", f), f"{f}: not an esbuild entry or chunk name"
+            assert re.fullmatch(r"[bp]/([a-z0-9-]+|c)\.[A-Z0-9]{8}\.js", f), f"{f}: not an esbuild entry or chunk name"
         assert c["sri"] == "sha384-" + base64.b64encode(hashlib.sha384(data).digest()).decode(), f"{f}: SRI does not match"
         for i in c["imports"]:
             assert i in C, f"{f} imports {i}, which the manifest does not list"
@@ -99,10 +99,12 @@ def test_every_file_in_the_manifest_is_the_file_it_names():
         if v["src"] is None:   # an umbrella: no code of its own, it brings its deps
             assert v["files"] == [] and v["deps"] and v["pages"] == [], b
             continue
-        assert v["src"] == v["files"][0] and re.fullmatch(rf"b/{re.escape(b)}\.[A-Z0-9]{{8}}\.js", v["src"]), b
+        d = "p" if v.get("premium") else "b"
+        assert v["src"] == v["files"][0] and re.fullmatch(rf"{d}/{re.escape(b)}\.[A-Z0-9]{{8}}\.js", v["src"]), b
         assert set(v["files"]) == {v["src"]} | {i for f in v["files"] for i in C[f]["imports"]}, f"{b}: files is not the entry's import closure"
         assert v["bytes"] == sum((ROOT / f).stat().st_size for f in v["files"]), f"{b}: size in the manifest is wrong"
-    assert sorted(p.name for p in (ROOT / "b").glob("*.js")) == sorted([Path(f).name for f in C] + [Path(shell_src()).name]), "b/ holds files the page does not name"
+    assert sorted(p.name for p in (ROOT / "b").glob("*.js")) == sorted([Path(f).name for f in C if f.startswith("b/")] + [Path(shell_src()).name]), "b/ holds files the page does not name"
+    assert sorted(p.name for p in (ROOT / "p").glob("*.js")) == sorted(Path(f).name for f in C if f.startswith("p/")), "p/ holds files the page does not name"
 
 
 def test_the_page_carries_no_inline_code_but_its_two_boot_scripts():

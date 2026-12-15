@@ -103,7 +103,7 @@ export function tkCollect(){
   CATALOG.forEach(t=>{
     if(typeof t.kb!=='function') return;
     let items = []; try{ items = t.kb() || []; }catch(e){ console.warn('Tony could not index ' + t.id + ': ' + e.message); return; }
-    items.forEach(x=>{ const n = out.length; tkAdd(out, {kind:'track', id:t.id + ':' + x.id, sec:x.sec || 'idea', title:x.title, area:t.area, module:t.title, level:x.level || '', text:x.text, code:x.code, spoiler:x.spoiler, tier:x.tier || t.tier || 'premium'});
+    items.forEach(x=>{ const n = out.length; tkAdd(out, {kind:'track', id:t.id + ':' + x.id, sec:x.sec || 'idea', title:x.title, area:t.area, module:t.title, level:x.level || '', text:x.text, code:x.code, spoiler:x.spoiler, tier:x.tier || t.tier || 'free'});   /* no access decision locks SQL or ML yet (owner, 2026-12-09): free unless the track says otherwise */
       if(out.length > n){ out[n].open = x.open || null; extra++; } });
   });
   TK.extra = extra;
@@ -151,7 +151,8 @@ export function tkExport(){
   return out;
 }
 export const TK_TEXT = [];   /* passage text by doc number, filled by the tony-t<n> bundles (lrTonyText) */
-export function lrTonyText(start, rows){ rows.forEach((r, j)=>{ TK_TEXT[start + j] = r; const d = TK.docs && TK.docs[start + j]; if(d && TK.fromIdx){ d.text = r[0]; d.code = r[1] || ''; } }); }
+/* ids: the passages' numbers (build.py tony_parts; a number is the first of consecutive passages, as before) */
+export function lrTonyText(ids, rows){ rows.forEach((r, j)=>{ const n = Array.isArray(ids) ? ids[j] : ids + j; TK_TEXT[n] = r; const d = TK.docs && TK.docs[n]; if(d && TK.fromIdx){ d.text = r[0]; d.code = r[1] || ''; } }); }
 export function tkFromIdx(X){
   const docs = X.docs.map(([kind, id, sec, title, area, module, level, tier, spoiler, open], i)=>{
     const d = {key:`${kind}/${id}#${sec}`, ref:`${kind}/${id}`, kind, id, sec, title, area, module, level, tier, spoiler:!!spoiler, open:open ? true : null, n:i};
@@ -170,8 +171,8 @@ export function tkFromIdx(X){
   TK.docs = docs; TK.idx = {tf, df, lens, avg:lens.reduce((a, b)=> a + b, 0) / Math.max(1, lens.length), N:docs.length};
   TK.ver = X.ver; TK.extra = X.extra; TK.fromIdx = true; TK.cat = -1;
 }
-/* the text bundle that holds passage n */
-export const tkShardOf = n=> { const S = LR_TONY_IDX.shards; let k = 0; while(k + 1 < S.length && S[k + 1] <= n) k++; return 'tony-t' + k; };
+/* the text bundle that holds passage n: tony-t<k> for free passages, tony-q<k> (p/, Full Access only) for premium ones */
+export const tkShardOf = n=> { const c = LR_TONY_IDX.shard[n]; return c >= 'a' ? 'tony-q' + (c.charCodeAt(0) - 97) : 'tony-t' + c; };
 /* A passage's text and code. Not here yet: the passage's text bundle is noted in TK.want and '' is returned, so
    tkWithText can fetch what was missing and ask again. Same for a track's own data (tkNeedB). */
 export function tkText(d){ if(d.text===undefined){ (TK.want = TK.want || new Set()).add(tkShardOf(d.n)); return ''; } return d.text; }

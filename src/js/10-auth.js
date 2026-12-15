@@ -5,9 +5,11 @@
    fall back to profiles on this device: a name only, no password, and progress kept in this browser only.
    Which keys are a learner's, and how switching learner keeps them apart, is in 00b-learner.js. */
 import { $, esc, store } from './00-core.js';
-import { LR_KEYS, LR_SESSION, LR_SYNC, lrClearMine, lrDrop, lrMine, lrMineKeys, lrPark, lrRaw, lrRestore, lrSetSession, lrSwitch } from './00b-learner.js';
+import { LR_BOX, LR_KEYS, LR_SESSION, LR_SYNC, lrClearMine, lrDrop, lrMine, lrMineKeys, lrPark, lrRaw, lrRestore, lrSetSession, lrSwitch } from './00b-learner.js';
 import { mode, setMode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
+import { lrSetPremiumRenew } from './00c-loader.js';
+import { lrSetAccess } from './07b-access.js';
 import { goHome } from './11-boot.js';
 import { routeNow } from './16-router.js';
 import { renderHome } from './18-home.js';
@@ -15,7 +17,7 @@ import { renderHome } from './18-home.js';
 export const Auth = (()=>{
   let user = null, cfg = null, elsewhere = null, ready = null, sync = {state:'idle', at:0}, access = null;
   const subs = [];
-  const emit = ()=> subs.forEach(f=>f(user));
+  const emit = ()=>{ lrSetAccess({cloud: !!(user && !user.local)}); subs.forEach(f=>f(user)); };
   /* what follows a learner between devices (LR_KEYS.sync in 00b-learner.js) */
   const SYNC = LR_SYNC;
   const progressKeys = ()=> Object.fromEntries(Object.entries(lrMineKeys()).filter(([k])=> SYNC.test(k)));
@@ -72,7 +74,7 @@ export const Auth = (()=>{
   }
   /* the refresh token expired or was revoked: this browser's progress stays as a guest's, to join whoever signs in next */
   function ended(){
-    drop(WHO); drop(META); tok = null; user = null; access = null; emit();
+    drop(WHO); drop(META); tok = null; user = null; access = null; clearTimeout(passT); lrSetAccess({full:false}); emit();
     toast('Your sign-in has ended, so progress is only saved in this browser for now. Log in with Google to keep saving it to your account.');
   }
   async function api(method, path, body){
@@ -89,9 +91,78 @@ export const Auth = (()=>{
     return j;
   }
 
-  /* Free Member or Full Access Member: only the server knows (the payment webhook writes it) */
+  /* Free Member or Full Access Member: only the server knows (the payment webhook writes it). With the locks on
+     (cfg.premium), a Full Access account also needs the premium pass: a CloudFront signed cookie for p/, which the API
+     sets on this site's own address (POST /api/v1/premium/pass, through CloudFront) after checking the purchase record
+     again. It lasts an hour; it is renewed ten minutes before it ends. */
+  let passT = null;
+  async function premiumPass(){
+    clearTimeout(passT);
+    const a = await accessToken();
+    const r = await fetch('/api/v1/premium/pass', {method:'POST', credentials:'same-origin', cache:'no-store', headers:{authorization:'Bearer ' + a, 'content-type':'application/json'}, body:'{}'});
+    const j = await r.json().catch(()=>({}));
+    if(r.status===403){ access = 'free'; lrSetAccess({full:false}); emit(); return false; }   /* refunded, or never bought */
+    if(!r.ok) throw localErr('The premium pass could not be renewed (' + r.status + ')');
+    passT = setTimeout(()=> premiumPass().catch(e=> console.warn(e)), Math.max(60000, (j.expires_in || 3600) * 1000 - 600000));
+    return true;
+  }
+  lrSetPremiumRenew(()=> cfg && user && access==='full' ? premiumPass() : Promise.resolve(false));
+
+  /* Buying Full Access (cfg.checkout === 'paddle'). The server makes the transaction (POST /v1/checkout: the one price,
+     for this account), Paddle's own checkout takes the payment, and Full Access opens only when the server's purchase
+     record says so: Paddle's signed webhook writes it. The page waits for that record; reaching Paddle's "thank you"
+     never opens anything by itself. Paddle's script is fetched only when the learner presses Buy. */
+  let paddleP = null, paddleOn = null;
+  function paddleJs(){
+    return paddleP || (paddleP = new Promise((ok, no)=>{
+      const s = document.createElement('script');
+      s.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
+      s.onload = ()=> window.Paddle ? ok(window.Paddle) : no(localErr('The checkout could not be loaded.'));
+      s.onerror = ()=>{ paddleP = null; s.remove(); no(localErr('The checkout could not be loaded. Check your connection and try again.')); };
+      document.head.appendChild(s);
+    }));
+  }
+  async function waitForFull(ms){
+    for(const end = Date.now() + ms; Date.now() < end;){
+      await new Promise(r=> setTimeout(r, 2500));
+      await loadAccess();
+      if(access==='full') return true;
+    }
+    return false;
+  }
+  async function buy(){
+    if(!cfg || !user || user.local) throw localErr('Sign in with Google first: Full Access belongs to your account.');
+    let t;
+    try{ t = await api('POST', '/v1/checkout'); }
+    catch(e){ if(e.status===409){ await loadAccess(); return access==='full'; } throw e; }
+    const P = await paddleJs();
+    return new Promise(done=>{
+      paddleOn = async ev=>{
+        if(ev && ev.name==='checkout.completed'){
+          paddleOn = null;
+          toast('Payment received. Opening Full Access…');
+          const ok = await waitForFull(90000);
+          try{ P.Checkout.close(); }catch(e){}
+          toast(ok ? 'Full Access is open. Thank you!' : 'Your payment went through. Full Access can take a few minutes; reload the page soon. Nothing more to pay.');
+          done(ok);
+        } else if(ev && ev.name==='checkout.closed'){ paddleOn = null; done(false); }
+      };
+      if(!P.lrReady){
+        if(t.environment==='sandbox') P.Environment.set('sandbox');
+        P.Initialize({token:t.client_token, eventCallback: ev=>{ if(paddleOn) paddleOn(ev); }});
+        P.lrReady = true;
+      }
+      P.Checkout.open({transactionId:t.transaction_id});
+    });
+  }
   async function loadAccess(){
-    try{ const r = await api('GET', '/v1/me'); access = r.access==='full' ? 'full' : 'free'; emit(); }
+    try{
+      const r = await api('GET', '/v1/me');
+      access = r.access==='full' ? 'full' : 'free';
+      if(access==='full' && cfg.premium==='on') await premiumPass().then(ok=> lrSetAccess({full:ok}));
+      else lrSetAccess({full: access==='full'});
+      emit();
+    }
     catch(e){ console.warn('Could not read the account’s access level', e); }
   }
   /* every change to a synced key while signed in is marked, then saved to the account two seconds later */
@@ -253,6 +324,7 @@ export const Auth = (()=>{
     init(){
       ready = (async()=>{
         await loadConfig();
+        lrSetAccess({locks: !!(cfg && cfg.premium==='on'), buy: cfg && cfg.checkout==='paddle' ? ()=> buy() : null});
         if(!cfg){
           const s = lrRaw(LS_SESSION), u = s && users()[s];
           user = u ? {uid:s, name:u.name || 'Learner', email:'', local:true} : null; emit(); return;
@@ -350,6 +422,30 @@ export const Auth = (()=>{
       user = null;
       return 'reload';
     },
+    /* the learner's own copy of everything the account holds on the server (GET /v1/export), as a file */
+    async exportAccount(){
+      const j = await api('GET', '/v1/export');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], {type:'application/json'}));
+      a.download = 'learners-room-data.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=> URL.revokeObjectURL(a.href), 10000);
+      return Object.keys(j.progress || {}).length;
+    },
+    /* DELETE /v1/me: the account's progress and its sign-in go; then this browser forgets the account too (its box,
+       its tokens) and the guest's own work comes back. The purchase record stays on the server (see the API). */
+    async deleteAccount(){
+      if(!cfg || !user || user.local) throw localErr('Only a Google account can be deleted here.');
+      await api('DELETE', '/v1/me', {confirm:'delete'});
+      const uid = user.uid;
+      await session('end').catch(e=> console.warn('Could not end the sign-in session', e));
+      lrClearMine(); lrDrop(LR_BOX('g.' + uid)); lrRestore('');
+      drop(WHO); drop(META); tok = null; user = null; access = null; clearTimeout(passT); lrSetAccess({full:false});
+      try{ sessionStorage.setItem('lr.flash', 'Your account is deleted: its progress and its sign-in are gone from Learners Room.'); }catch(e){}
+      location.assign(`https://${cfg.authDomain}/logout?` + new URLSearchParams({client_id:cfg.clientId, logout_uri:redirectUri()}));
+      return 'away';
+    },
+    get canBuy(){ return !!(cfg && cfg.checkout==='paddle' && user && !user.local && access==='free'); },
+    buy,
     save: push,
     progress: progressKeys,
     syncs: k=> SYNC.test(k)
@@ -468,6 +564,26 @@ export function askSameEmail(){
   d.querySelector('[data-a="join"]').focus({preventScroll:true});
 }
 
+/* Delete my account: the same ask box as above. A typed word, not one click, so it cannot happen by accident; nothing
+   changes in this browser before the server has deleted the account. */
+export function askDelete(){
+  const old = document.getElementById('lr-ask'); if(old) old.remove();
+  const d = document.createElement('div');
+  d.id = 'lr-ask'; d.className = 'lr-retry lr-ask'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-labelledby', 'lr-ask-h'); d.setAttribute('aria-describedby', 'lr-ask-t');
+  d.innerHTML = '<b id="lr-ask-h">Delete your Learners Room account?</b><span id="lr-ask-t">All progress saved to your account and your sign-in are deleted, and this cannot be undone. A Full Access purchase stays on record for its receipt. Download your data first if you want a copy. Type DELETE to confirm.</span>'
+    + '<input type="text" class="lr-ask-in" aria-label="Type DELETE to confirm" autocomplete="off" spellcheck="false"><button type="button" class="btn primary" data-a="del" disabled>Delete my account</button><button type="button" class="btn" data-a="keep">Keep it</button>';
+  const close = ()=> d.remove(), inp = d.querySelector('input'), go = d.querySelector('[data-a="del"]');
+  inp.oninput = ()=>{ go.disabled = inp.value.trim()!=='DELETE'; };
+  d.querySelector('[data-a="keep"]').onclick = close;
+  go.onclick = async ()=>{
+    go.disabled = true;
+    try{ await Auth.deleteAccount(); }
+    catch(err){ go.disabled = false; toast(err.friendly || 'Your account was not deleted. Please try again.'); }
+  };
+  document.body.appendChild(d);
+  inp.focus({preventScroll:true});
+}
+
 /* ---------------- account menu in the header ---------------- */
 export function renderAcct(){
   const u = Auth.user, el = $('#acct');
@@ -477,12 +593,17 @@ export function renderAcct(){
   } else {
     const ini = profIni(u.name || u.email);
     el.innerHTML = `<button class="avatar" id="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.name)}">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(ini)}</button>
-      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${u.local ? 'Profile on this browser, no password' : esc(u.email||'')}</span>${Auth.access ? `<span class="tier-pill" data-tier="${Auth.access}">${Auth.access==='full' ? 'Full Access Member' : 'Free Member'}</span>` : ''}${Auth.cloud ? '<em class="menu-sync" id="acct-sync"></em>' : ''}</div><button role="menuitem" id="acct-home">Home</button>${u.local ? '<button role="menuitem" id="acct-switch">Switch profile</button>' : ''}<button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button><button role="menuitem" id="acct-out">${u.local ? 'Sign out' : 'Log out'}</button></div>`;
+      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${u.local ? 'Profile on this browser, no password' : esc(u.email||'')}</span>${Auth.access ? `<span class="tier-pill" data-tier="${Auth.access}">${Auth.access==='full' ? 'Full Access Member' : 'Free Member'}</span>` : ''}${Auth.cloud ? '<em class="menu-sync" id="acct-sync"></em>' : ''}</div><button role="menuitem" id="acct-home">Home</button>${u.local ? '<button role="menuitem" id="acct-switch">Switch profile</button>' : ''}<button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button>${Auth.canBuy ? '<button role="menuitem" id="acct-buy">Get Full Access ($19.99, one time)</button>' : ''}${u.local ? '' : '<button role="menuitem" id="acct-export">Download my account data</button><button role="menuitem" id="acct-delete">Delete my account…</button>'}<button role="menuitem" id="acct-out">${u.local ? 'Sign out' : 'Log out'}</button></div>`;
     bindProg($('#acct-menu'));
     const btn = $('#acct-btn'), menu = $('#acct-menu');
     btn.onclick = ev=>{ ev.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); };
     $('#acct-home').onclick = ()=> goHome();
     if(u.local) $('#acct-switch').onclick = ()=>{ menu.hidden = true; openAuth('login'); };
+    const by = $('#acct-buy'); if(by) by.onclick = ()=>{ menu.hidden = true; Auth.buy().catch(err=> toast(err.friendly || 'The checkout did not open. Please try again.')); };
+    const ex = $('#acct-export'); if(ex) ex.onclick = async ()=>{ menu.hidden = true;
+      try{ const n = await Auth.exportAccount(); toast(`Downloaded learners-room-data.json: your account and ${n} saved progress item${n===1 ? '' : 's'}.`); }
+      catch(err){ toast(err.friendly || 'The download did not work. Please try again.'); } };
+    const del = $('#acct-delete'); if(del) del.onclick = ()=>{ menu.hidden = true; askDelete(); };
     $('#acct-out').onclick = async ()=>{
       try{ const r = await Auth.logOut(); if(r==='reload') authReload(`Signed out of ${u.name}’s profile. Its progress is kept on this browser, apart from other learners.`); }
       catch(err){ menu.hidden = true; toast(err.friendly || 'Logging out did not work. Please try again.'); }

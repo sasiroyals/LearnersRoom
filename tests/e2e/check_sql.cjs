@@ -170,6 +170,30 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   await page.waitForFunction(() => /\d+ \/ \d+/.test(((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#sq-player .lr-steps')))), null, { timeout: 60000 });
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'a lesson has no sideways scroll on a phone');
 
+  // 5 (Phase 4, LR-PERF-005): coming back to a lesson from the Playground starts the lab from a wiped copy of a clean
+  // database instead of running initdb again; the copy behaves like a fresh lab, and none is kept when the learner
+  // made something the wipe cannot remove (a role)
+  for (const role of [false, true]) {
+    const p2 = await ctx.newPage(); p2.on('pageerror', e => errors.push(String(e)));
+    await p2.goto(B + '/#/sql/learn/select'); await p2.waitForFunction(() => window.LR_SQL, null, { timeout: 30000 });
+    const r = await p2.evaluate(async role => {
+      const S = window.LR_SQL, tables = db => db.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1").then(x => x.rows.map(y => y.tablename));
+      await S.lab('CREATE TABLE left_over (x int); CREATE SCHEMA extra;', async db => { if (role) await db.exec('CREATE ROLE lr_check_role'); return 1; });
+      await S.play(); const kept = S.labState().image;
+      const t0 = performance.now();
+      const got = await S.lab('CREATE TABLE t (x int); INSERT INTO t VALUES (7);', async db => ({ x: (await db.query('SELECT x FROM t')).rows[0].x, tables: await tables(db),
+        schemas: (await db.query("SELECT nspname FROM pg_namespace WHERE nspname = 'extra'")).rows.length,
+        pageinspect: (await db.exec('CREATE EXTENSION IF NOT EXISTS pageinspect'), (await db.query("SELECT count(*)::int AS n FROM pg_extension WHERE extname = 'pageinspect'")).rows[0].n),   // as sqInspect does
+        page: (await db.query("SELECT lower FROM page_header(get_raw_page('t', 0))")).rows.length,
+        role: (await db.query("SELECT count(*)::int AS n FROM pg_roles WHERE rolname = 'lr_check_role'")).rows[0].n }));
+      return { kept, from: S.labState().fromImage, ms: Math.round(performance.now() - t0), ...got };
+    }, role);
+    if (!role) ok(r.kept && r.from && r.x === 7 && JSON.stringify(r.tables) === '["t"]' && !r.schemas && r.pageinspect === 1 && r.page === 1,
+      `back from the Playground, the lab starts from the saved clean copy in ${r.ms} ms: lesson setup runs, nothing left from before, pageinspect works (${JSON.stringify(r)})`);
+    else ok(!r.kept && !r.from && r.x === 7 && r.role === 0, `a lab where the learner made a role is not saved; the next lab is a fresh one (${JSON.stringify(r)})`);
+    await p2.close();
+  }
+
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close(); server.close();
   console.log(fails ? `${fails} check(s) failed` : 'all SQL checks passed');

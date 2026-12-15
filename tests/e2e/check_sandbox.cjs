@@ -41,7 +41,7 @@ async function engine(name) {
       if (u.pathname === '/canary/nav') return r.fulfill({ status: 200, contentType: 'text/html', body: '<p>somewhere else</p>' });
       return r.fulfill({ status: 204, body: '' });
     }
-    const file = require('path').join(S.ROOT, /^\/(b|assets)\//.test(u.pathname) ? decodeURIComponent(u.pathname) : 'index.html');
+    const file = require('path').join(S.ROOT, /^\/(b|p|assets)\//.test(u.pathname) ? decodeURIComponent(u.pathname) : 'index.html');
     const fs = require('fs');
     const real = fs.existsSync(file) && fs.statSync(file).isFile() ? file : require('path').join(S.ROOT, 'index.html');
     const headers = real.endsWith('index.html') ? { 'content-security-policy': pageCsp, 'x-frame-options': 'DENY' } : S.headersFor(real);

@@ -1,4 +1,6 @@
 -r requirements.txt
 pytest
 boto3
-moto[dynamodb]>=5
+moto[dynamodb,secretsmanager,cognitoidp]>=5
+# test-only: checks the premium pass signature (infra/cdk/lambda/premium) against an independent RSA implementation
+cryptography==50.0.1

@@ -64,7 +64,7 @@ class H(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("access-control-allow-origin", SITE)
         self.send_header("access-control-allow-headers", "authorization,content-type")
-        self.send_header("access-control-allow-methods", "GET,PUT,POST")
+        self.send_header("access-control-allow-methods", "GET,PUT,POST,DELETE")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         data = b"" if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
@@ -134,6 +134,10 @@ class H(BaseHTTPRequestHandler):
             state["refresh"].clear()
             state["access"].clear()
             return self.send(200, {})
+        if u.path == "/test/items":             # what the table holds for one learner (account deletion check)
+            from boto3.dynamodb.conditions import Key
+            items = boto3.resource("dynamodb").Table("learners").query(KeyConditionExpression=Key("pk").eq("USER#" + f["sub"]))["Items"]
+            return self.send(200, {"sk": sorted(it["sk"] for it in items)})
         if u.path == "/test/access":            # what the payment webhook will write
             boto3.resource("dynamodb").Table("learners").put_item(Item={"pk": "USER#" + f["sub"], "sk": "ENT#full_access", "level": "full", "since": 1})
             return self.send(200, {})
@@ -162,6 +166,9 @@ class H(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         self.api("PUT", urlparse(self.path))
+
+    def do_DELETE(self):
+        self.api("DELETE", urlparse(self.path))
 
     def api(self, method, u):
         auth = self.headers.get("authorization", "")

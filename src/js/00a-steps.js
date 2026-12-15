@@ -35,7 +35,8 @@ export function lrSteps(el, o){
   const S = {k:0, n:0, playing:false, zero:false, held:false, title:'', nextLabel:'', startLabel:'', total:''};
   let groups = 0, drawnFor = '';
   /* how many segments fit: about 9px each, never more than one per step */
-  const fit = ()=> Math.max(1, Math.min(S.n, Math.floor((seg.clientWidth || 300)/9)));
+  let sw = 0;   /* the track's width, kept until the bar's size or layout changes (see layout below) */
+  const fit = ()=>{ if(!sw) sw = seg.clientWidth; return Math.max(1, Math.min(S.n, Math.floor((sw || 300)/9))); };
   const first = j=> Math.floor(j*S.n/groups) + 1;                 /* the first step of segment j */
   const last = j=> Math.floor((j + 1)*S.n/groups);                /* the last step of segment j */
   const segOf = k=> Math.min(groups - 1, Math.floor((k - 1)*groups/S.n));
@@ -59,11 +60,14 @@ export function lrSteps(el, o){
     else if(e.key==='Home'){ e.preventDefault(); e.stopPropagation(); jump(S.zero ? 0 : 1); }
     else if(e.key==='End'){ e.preventDefault(); e.stopPropagation(); jump(S.n); } };
   /* the track stays beside the buttons while each step still gets about 10px there; otherwise it takes its own row */
-  const layout = ()=>{ const w = el.clientWidth; if(!w) return; el.classList.toggle('stack', w - 450 < Math.max(240, Math.min(S.n, 60)*10)); el.classList.toggle('narrow', w < 480); };
+  /* the width comes from the ResizeObserver below once it has reported (reading clientWidth on every step made the
+     browser lay the page out in the middle of each press); before that, and without the observer, it is measured */
+  let bw = 0;
+  const layout = ()=>{ const w = bw || el.clientWidth; if(!w) return; const was = el.className; el.classList.toggle('stack', w - 450 < Math.max(240, Math.min(S.n, 60)*10)); el.classList.toggle('narrow', w < 480); if(el.className!==was) sw = 0; };
   /* in the next frame: layout() changes the bar's own size, and doing that inside the observer's callback makes Safari
      (WebKit) report "ResizeObserver loop completed with undelivered notifications" as a page error */
   let rof = 0;
-  if(window.ResizeObserver) new ResizeObserver(()=>{ if(rof) return; rof = requestAnimationFrame(()=>{ rof = 0; layout(); if(S.n) draw(); }); }).observe(el);
+  if(window.ResizeObserver) new ResizeObserver(()=>{ bw = sw = 0; if(rof) return; rof = requestAnimationFrame(()=>{ rof = 0; bw = sw = 0; layout(); bw = el.clientWidth; if(S.n) draw(); }); }).observe(el);
   const api = { el,
     sync(p){
       Object.assign(S, {title:'', nextLabel:'', startLabel:'', total:'', held:false}, p);
@@ -94,9 +98,20 @@ const LR_FIT_SEL = '.ds-centre .ds-stage, .co-right .lr-stagecard';
 const LR_FIT_MIN = {w:1024, h:600};
 /* true when the stage holding `el` is fitted to the window (so it must not reserve height of its own) */
 export function lrFitOn(el){ const st = el && el.closest && el.closest(LR_FIT_SEL); return !!st && innerWidth >= LR_FIT_MIN.w && innerHeight >= LR_FIT_MIN.h && document.fullscreenElement!==st; }
+/* Phase 4 (LR-PERF-004): a Next press calls this several times (the bar's sync, the guess card, the picture's own
+   redraw), and each call measures the stage, which makes the browser lay the page out again in the middle of the
+   press. So the calls are gathered and the stage is fitted once, at the end of the current task: after every change
+   the press makes and before the browser paints, so the first frame shown is already fitted. */
+const lrFitPend = new Set();
+const lrFitFlush = ()=>{ const all = [...lrFitPend]; lrFitPend.clear(); all.forEach(lrFitNow); };
 export function lrFitStage(from){
   const st = from && from.closest && from.closest(LR_FIT_SEL);
-  if(!st) return;
+  if(!st || lrFitPend.has(st)) return;
+  lrFitPend.add(st);
+  if(lrFitPend.size===1) queueMicrotask(lrFitFlush);
+}
+function lrFitNow(st){
+  if(!st.isConnected) return;
   if(!lrFitOn(st)){ st.classList.remove('lr-fit'); st.style.removeProperty('--fit-h'); return; }
   const top = st.getBoundingClientRect().top + scrollY;
   const h = Math.max(460, Math.round(innerHeight - top - 16));

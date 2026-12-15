@@ -624,6 +624,37 @@
     },
     {
       "type": "library",
+      "bom-ref": "cryptography@50.0.1",
+      "name": "cryptography",
+      "version": "50.0.1",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) Individual contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/pyca/cryptography"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "build"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No."
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "moto@>=5",
       "name": "moto",
       "version": ">=5",

@@ -8,12 +8,13 @@
    SQL, NoSQL, LLMs, ML and AI Design have no mock round (their topics set mock:false). Routes: #/interview/<py|java|dsa|sd|sql|nosql|llm|ml|aisd>, #/interview/<topic>/mock, #/interview/<topic>/<question id>.
    Storage: lr.iq.rate {id: {r, at}} and lr.iq.ans {id: {t, ticks, fb:{cov, of, at}}}; both sync with the account. */
 import { $, RM, esc } from './00-core.js';
-import { lrMod, lrWith } from './00c-loader.js';
+import { lrHeavy, lrLight, lrMod, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { pd, toast } from './00e-ui.js';
 import { nqTryCode, sqlTryCode, tryOpen } from './00f-late.js';
 import { metaSd } from './07d-meta.js';
 import { cxJ, cxRef } from './07e-refs.js';
+import { lrCanSee, lrLockedShow } from './07b-access.js';
 import { routeSync } from './16-router.js';
 import { IQ_ANS, IQ_RATE, IQ_RATES, iqJ, iqSet } from './20k-kit.js';
 import { ivCovers, ivPartial, ivToks, ivWords } from './20k-text.js';
@@ -47,6 +48,12 @@ IQ_DATA.push({topic:'ml', title:'Machine Learning', q:ML_INTERVIEW});
 IQ_DATA.push({topic:'aisd', title:'AI System Design', q:AISD_INTERVIEW});
 IQ_DATA.forEach((T, i)=>{ T.key = IQ_TOPICS[i].key; });
 export const IQ_BY = {}; IQ_DATA.forEach(T=> T.q.forEach(Q=>{ Q.topic = T.key; IQ_BY[Q.id] = Q; }));
+/* LR-SEC-004: a premium question (DSA, System Design, AI System Design: build.py iq_split) arrives without its answer,
+   key points, trap and follow-up ("prem" names them); they come in the iq-prem bundle (p/, Full Access only), which
+   the loader fetches after this one when the learner may have it. Reading one before it has arrived is a bug: the
+   page shows a locked question instead (lrCanSee). */
+Object.values(IQ_BY).forEach(Q=>{ if(Array.isArray(Q.prem)) lrLight(IQ_BY, [Q.id], Q.prem, 'iq-prem'); });
+export function lrIqPrem(H){ lrHeavy(IQ_BY, H); Object.keys(H).forEach(id=>{ if(IQ_BY[id]) delete IQ_BY[id].prem; }); return H; }
 export const IQ_LEVELS = ['Junior', 'Mid-level', 'Senior'];
 export const iq = {topic:'py', view:'list', id:null, lvl:'all', round:null, open:{}, fbBusy:null};
 export const iqRate = id=> iqJ(IQ_RATE)[id] || null;
@@ -86,7 +93,12 @@ export function renderInterview(){
   box.querySelectorAll('[data-iqt]').forEach(b=> b.onclick = ()=>{ iqGoTopic(b.dataset.iqt, iq.view==='mock' ? 'mock' : 'list'); });
   const v = $('#cx-view');
   if(iq.view==='mock' && iqMeta(iq.topic).mock!==false) return iqRenderMock(v);
-  if(iq.view==='q' && IQ_BY[iq.id] && IQ_BY[iq.id].topic===iq.topic) return iqRenderQ(v, IQ_BY[iq.id]);
+  if(iq.view==='q' && IQ_BY[iq.id] && IQ_BY[iq.id].topic===iq.topic){
+    const Q = IQ_BY[iq.id];
+    /* a deep link to a premium question: its answer first (iqOpen), the list meanwhile */
+    if(!Q.prem) return iqRenderQ(v, Q);
+    iq.view = 'list'; iq.id = null; setTimeout(()=> iqOpen(Q.id));
+  }
   iq.view = 'list'; iqRenderList(v);
 }
 export function iqGoTopic(key, view){
@@ -138,6 +150,9 @@ export function iqStartRound(){
 }
 export function iqOpen(id){
   const Q = IQ_BY[id]; if(!Q) return;
+  /* a premium question whose answer has not arrived: fetch it (p/, refused without Full Access: the loader then shows
+     the Full Access note), or say so at once when the page already knows the learner has no Full Access */
+  if(Q.prem){ if(!lrCanSee('iq', id)) return lrLockedShow(); return lrWith('iq-prem', ()=> iqOpen(id)); }
   iq.topic = Q.topic; iq.id = id; iq.view = 'q';
   if(mode!=='interview') setMode('interview'); else { renderInterview(); routeSync(); }
   window.scrollTo(0, 0);

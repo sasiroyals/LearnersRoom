@@ -1,0 +1,3 @@
+long session: 20.1 min, 55 cycles, 825 page switches, 275 left while loading, 55 Python runs, 55 SQL queries, 55 Tony questions, 275 simulation starts/stops (Python 8 ms, SQL 699 ms at the end); heap 30.6 -> 33.4 MB, nodes 8338, listeners 1025, frames 2, workers 0, wasm 1, intervals 0, long tasks 65 (33131 ms)
+long session: all checks pass
+EXIT 0

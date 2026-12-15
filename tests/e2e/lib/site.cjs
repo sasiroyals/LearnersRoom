@@ -93,7 +93,7 @@ function singleHtml() {
    everything else is the page (as when every request got the one-file page). */
 function siteFile(url) {
   const p = decodeURIComponent(new URL(url).pathname);
-  if (/^\/(b|assets)\//.test(p)) {
+  if (/^\/(b|p|assets)\//.test(p)) {
     const file = path.join(ROOT, p);
     if (file.startsWith(ROOT) && fs.existsSync(file) && fs.statSync(file).isFile()) return file;
   }
@@ -116,8 +116,8 @@ async function openSite(page, hash = '', opts = {}) {
 }
 /* the whole split site as text: index.html and every bundle (for checks that scan what the site ships) */
 function siteText() {
-  const b = path.join(ROOT, 'b');
-  return [path.join(ROOT, 'index.html'), ...(fs.existsSync(b) ? fs.readdirSync(b).sort().map(f => path.join(b, f)) : [])].map(f => fs.readFileSync(f, 'utf8')).join('\n');
+  const dirs = ['b', 'p'].map(d => path.join(ROOT, d)).filter(d => fs.existsSync(d));   // p/: premium lessons (LR-SEC-004)
+  return [path.join(ROOT, 'index.html'), ...dirs.flatMap(d => fs.readdirSync(d).sort().map(f => path.join(d, f)))].map(f => fs.readFileSync(f, 'utf8')).join('\n');
 }
 
 /* a value build.py generated, as the site ships it: src/js/gen/<module>.js holds `export const NAME = <JSON>;` (run

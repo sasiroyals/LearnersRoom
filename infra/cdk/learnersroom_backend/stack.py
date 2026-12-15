@@ -144,11 +144,14 @@ class AccountsStack(cdk.Stack):
             memory_size=256,
             timeout=cdk.Duration.seconds(10),
             # per-learner limits (LR-SEC-005): requests a minute, progress items written a minute and a day
-            environment={"TABLE": table.table_name, "PER_MINUTE": "120", "ITEMS_PER_MINUTE": "2000", "ITEMS_PER_DAY": "20000"},
+            environment={"TABLE": table.table_name, "PER_MINUTE": "120", "ITEMS_PER_MINUTE": "2000", "ITEMS_PER_DAY": "20000",
+                         "USER_POOL_ID": pool.user_pool_id},   # DELETE /v1/me removes the learner's sign-in too
             log_group=logs.LogGroup(self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH),
-            description="Learners Room account API: /me and /progress",
+            description="Learners Room account API: /me, /progress, /export and account deletion",
         )
         table.grant(api_fn, "dynamodb:Query", "dynamodb:GetItem", "dynamodb:BatchWriteItem", "dynamodb:PutItem", "dynamodb:UpdateItem")
+        # account deletion (DELETE /v1/me): the learner's own Cognito user, this pool only
+        api_fn.add_to_role_policy(iam.PolicyStatement(actions=["cognito-idp:AdminDeleteUser"], resources=[pool.user_pool_arn]))
 
         jwt = authz.HttpJwtAuthorizer(
             "Cognito",
@@ -161,7 +164,7 @@ class AccountsStack(cdk.Stack):
             create_default_stage=False,
             cors_preflight=apigw.CorsPreflightOptions(
                 allow_origins=[site],
-                allow_methods=[apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.PUT, apigw.CorsHttpMethod.POST],
+                allow_methods=[apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.PUT, apigw.CorsHttpMethod.POST, apigw.CorsHttpMethod.DELETE],
                 allow_headers=["authorization", "content-type"],
                 max_age=cdk.Duration.minutes(10),
             ),
@@ -171,7 +174,8 @@ class AccountsStack(cdk.Stack):
             throttle=apigw.ThrottleSettings(rate_limit=50, burst_limit=100),   # caps cost if someone floods it
         )
         to_fn = integ.HttpLambdaIntegration("Fn", api_fn)
-        for method, path in ((apigw.HttpMethod.GET, "/v1/me"), (apigw.HttpMethod.GET, "/v1/progress"), (apigw.HttpMethod.PUT, "/v1/progress")):
+        for method, path in ((apigw.HttpMethod.GET, "/v1/me"), (apigw.HttpMethod.GET, "/v1/progress"), (apigw.HttpMethod.PUT, "/v1/progress"),
+                             (apigw.HttpMethod.GET, "/v1/export"), (apigw.HttpMethod.DELETE, "/v1/me")):
             api.add_routes(path=path, methods=[method], integration=to_fn, authorizer=jwt)
 
         # ---------- the sign-in session (LR-SEC-003): the refresh token lives in an HttpOnly cookie ----------
@@ -254,12 +258,85 @@ class AccountsStack(cdk.Stack):
             for path in ("/v1/java/judge", "/v1/java/trace"):
                 api.add_routes(path=path, methods=[apigw.HttpMethod.POST], integration=to_java, authorizer=jwt)
 
+        # ---------- the premium pass (LR-SEC-004): the Full Access cookie for /p/* ----------
+        # Off until cdk.json says "premium": "on". Then the owner has made the signing key pair, put the private half in
+        # Secrets Manager (premiumSecretName, {"private_key_pem", "key_id"}) and the public half in the hosting stack
+        # (PremiumPublicKeyPem): infra/aws/README.md, "Premium lessons". Only this function can read that secret, and it
+        # can only read purchase records (GetItem), never write them.
+        premium_fn = None
+        if ctx("premium") == "on":
+            secret_name = ctx("premiumSecretName") or "learnersroom/premium-signing"
+            premium_fn = lambda_.Function(
+                self, "Premium",
+                runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
+                handler="handler.handler",
+                code=lambda_.Code.from_asset(str(LAMBDA_DIR / "premium")),
+                memory_size=256,
+                timeout=cdk.Duration.seconds(5),
+                environment={"TABLE": table.table_name, "SITE": site, "SECRET": secret_name, "PASS_SECONDS": "3600"},
+                log_group=logs.LogGroup(self, "PremiumLogs", retention=logs.RetentionDays.ONE_MONTH),
+                description="Learners Room premium pass: signs the Full Access cookie for /p/* after checking the purchase record",
+            )
+            table.grant(premium_fn, "dynamodb:GetItem")
+            premium_fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["secretsmanager:GetSecretValue"],
+                resources=[f"arn:aws:secretsmanager:{self.region}:{self.account}:secret:{secret_name}-??????"]))
+            api.add_routes(path="/api/v1/premium/pass", methods=[apigw.HttpMethod.POST],
+                           integration=integ.HttpLambdaIntegration("PremiumInt", premium_fn), authorizer=jwt)
+
+        # ---------- purchases (Full Access, $19.99 one-time) through Paddle, test mode ----------
+        # Off until cdk.json says "payments": "sandbox". The owner has a Paddle sandbox account and has put its keys in
+        # Secrets Manager (paymentsSecretName: {"api_key", "webhook_secret", "client_token", "price_id",
+        # "environment": "sandbox"}). Live payments also need "paymentsLive": "on" (the owner's explicit go); without it
+        # the function refuses a live secret. Only the webhook (signed by Paddle) writes purchase records.
+        pay_fn = None
+        if ctx("payments") == "sandbox":
+            pay_secret = ctx("paymentsSecretName") or "learnersroom/paddle"
+            pay_fn = lambda_.Function(
+                self, "Pay",
+                runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
+                handler="handler.handler",
+                code=lambda_.Code.from_asset(str(LAMBDA_DIR / "pay")),
+                memory_size=256,
+                timeout=cdk.Duration.seconds(10),
+                environment={"TABLE": table.table_name, "SECRET": pay_secret, "SIGNATURE_TOLERANCE": "30", "CHECKOUTS_PER_HOUR": "10",
+                             **({"ALLOW_LIVE": "yes"} if ctx("paymentsLive") == "on" else {})},
+                log_group=logs.LogGroup(self, "PayLogs", retention=logs.RetentionDays.ONE_YEAR),
+                description="Learners Room purchases: server-made Paddle checkout and signed webhooks write the purchase record",
+            )
+            table.grant(pay_fn, "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem")
+            pay_fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["secretsmanager:GetSecretValue"],
+                resources=[f"arn:aws:secretsmanager:{self.region}:{self.account}:secret:{pay_secret}-??????"]))
+            to_pay = integ.HttpLambdaIntegration("PayInt", pay_fn)
+            api.add_routes(path="/v1/checkout", methods=[apigw.HttpMethod.POST], integration=to_pay, authorizer=jwt)
+            # Paddle calls this one; the function checks the Paddle-Signature header (HMAC with the webhook secret)
+            api.add_routes(path="/v1/pay/webhook", methods=[apigw.HttpMethod.POST], integration=to_pay)
+            # a payment that could not be applied (someone paid but has no access) or forged webhooks: an email at once
+            pay_logs = pay_fn.log_group
+            for name, words, threshold, why in (
+                    ("PayUnapplied", '"unknown_transaction" || "wrong_items"', 1, "A payment webhook could not be matched to a checkout made by the site: someone may have paid without getting Full Access. Runbook: payments."),
+                    ("PayBadSignatures", '"bad_signature"', 5, "Payment webhooks with a wrong signature: the webhook secret may have changed, or someone is sending forged events. Runbook: payments.")):
+                mf = logs.MetricFilter(self, name + "Filter", log_group=pay_logs, metric_namespace="LearnersRoom",
+                                       metric_name=name, filter_pattern=logs.FilterPattern.any_term(*[w.strip('" ') for w in words.split("||")]),
+                                       metric_value="1")
+                a = cw.Alarm(self, name, metric=mf.metric(period=cdk.Duration.minutes(5), statistic="Sum"), threshold=threshold,
+                             comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, evaluation_periods=1,
+                             treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description=why)
+                a.add_alarm_action(cw_actions.SnsAction(sns.Topic.from_topic_arn(self, name + "Topic", f"arn:aws:sns:{self.region}:{self.account}:{ctx('alertTopicName')}")))
+            cdk.CfnOutput(self, "PaddleWebhookURL", value=api.api_endpoint + "/v1/pay/webhook",
+                          description="Paddle > Developer tools > Notifications > New destination (transaction.completed, adjustment.created, adjustment.updated)")
+        if premium_fn and not pay_fn:
+            raise ValueError('"premium": "on" needs "payments" too: with the lessons locked and no checkout nobody could open them')
+
         # ---------- someone is told when it breaks ----------
         topic = sns.Topic.from_topic_arn(self, "Alerts", f"arn:aws:sns:{self.region}:{self.account}:{ctx('alertTopicName')}")
         for name, metric in (
             ("ApiErrors", api_fn.metric_errors(period=cdk.Duration.minutes(5))),
             ("Api5xx", api.metric_server_error(period=cdk.Duration.minutes(5))),
-        ) + ((("JavaThrottles", java_fn.metric_throttles(period=cdk.Duration.minutes(5))),) if java_fn else ()):
+        ) + ((("JavaThrottles", java_fn.metric_throttles(period=cdk.Duration.minutes(5))),) if java_fn else ()) + (
+            (("PremiumErrors", premium_fn.metric_errors(period=cdk.Duration.minutes(5))),) if premium_fn else ()) + (
+            (("PayErrors", pay_fn.metric_errors(period=cdk.Duration.minutes(5))),) if pay_fn else ()):
             alarm = cw.Alarm(self, name, metric=metric, threshold=5, evaluation_periods=1,
                              treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                              alarm_description="Learners Room account API errors (sign-in or progress saving may be failing)")
@@ -278,6 +355,8 @@ class AccountsStack(cdk.Stack):
             "api": api.api_endpoint,
             "session": "/api/v1/session",
             **({"java": "on"} if java_fn else {}),
+            **({"premium": "on"} if premium_fn else {}),
+            **({"checkout": "paddle"} if pay_fn else {}),
         })
         cdk.CfnOutput(self, "SiteConfig", value=config, description="Published by the site deploy as /config/accounts.json")
         cdk.CfnOutput(self, "GoogleRedirectURI", value=f"https://{auth_domain}/oauth2/idpresponse",

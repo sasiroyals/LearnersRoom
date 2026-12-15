@@ -104,9 +104,13 @@ jobs:
           # a tab still running the previous page keeps fetching the bundles it names (old ones are pruned below).
           aws s3 sync b "s3://$BUCKET/b" --exclude "*" --include "*.js" \
             --content-type "text/javascript; charset=utf-8" --cache-control "$long"
+          # Premium lessons (build.py PREMIUM_DIR, LR-SEC-004): the same rules; CloudFront serves p/* only with the Full
+          # Access cookie once the hosting stack has PremiumPublicKeyPem (output PremiumProtected=yes; until then like b/)
+          aws s3 sync p "s3://$BUCKET/p" --exclude "*" --include "*.js" \
+            --content-type "text/javascript; charset=utf-8" --cache-control "$long"
           # which bundles this deploy's page names, so the prune step keeps them
           rec="deploys/$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA:-local}.txt"
-          ls b/*.js > deploy-record.txt
+          ls b/*.js p/*.js > deploy-record.txt
           aws s3 cp deploy-record.txt "s3://$BUCKET/$rec" --content-type "text/plain" --cache-control "no-cache"
           # Brotli and gzip copies, uploaded before the page so a new page never points at a missing copy.
           for f in $(find . -name "*.br" -o -name "*.gz" | sed 's|^\./||'); do
@@ -137,7 +141,9 @@ jobs:
           set -euo pipefail
           mkdir -p records
           aws s3 sync "s3://$BUCKET/deploys" records --exclude "*" --include "*.txt"
-          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix b/ --output json > objects.json
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix b/ --output json > objects-b.json
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix p/ --output json > objects-p.json
+          python3 -c "import json; print(json.dumps({'Contents': sum((json.load(open(f)).get('Contents') or [] for f in ('objects-b.json', 'objects-p.json')), [])}))" > objects.json
           python tools/prune_bundles.py --objects objects.json --deploys records > prune.txt
           while read -r key; do [ -n "$key" ] && aws s3 rm "s3://$BUCKET/$key"; done < prune.txt
           echo "Old bundles deleted: $(wc -l < prune.txt)" >> "$GITHUB_STEP_SUMMARY"
@@ -188,6 +194,15 @@ jobs:
           find assets b -type f | while read -r f; do
             curl -fsS -o /dev/null -w "%{http_code} %{content_type}  $f\n" "$URL/$f"
           done
+          # premium lessons: 403 without the Full Access cookie once the stack protects p/ (PremiumProtected = yes);
+          # 200 before that. Anything else (404: a missing file) fails.
+          prot=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='PremiumProtected'].OutputValue" --output text 2>/dev/null || echo no)
+          want_p=$([ "$prot" = yes ] && echo 403 || echo 200)
+          for f in p/*.js; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$URL/$f")
+            [ "$code" = "$want_p" ] || { echo "$f answered $code, expected $want_p (PremiumProtected=$prot)"; exit 1; }
+          done
+          echo "Premium lessons without the Full Access cookie: $want_p (PremiumProtected=$prot)" >> "$GITHUB_STEP_SUMMARY"
           # search engines get the robots file and the sitemap (both answered 403 before LR-SEO-001)
           curl -fsS "$URL/robots.txt" | grep -q "^Sitemap: https://learners-room.com/sitemap.xml"
           curl -fsS "$URL/sitemap.xml" | grep -q "<loc>https://learners-room.com/</loc>"

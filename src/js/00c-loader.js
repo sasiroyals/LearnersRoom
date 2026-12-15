@@ -82,6 +82,7 @@ export function lrPreload(b, seen){
   seen = seen || new Set();
   if(!LR_BUNDLES || seen.has(b) || lrHas(b)) return; seen.add(b);
   const M = LR_BUNDLES[b]; if(!M){ if(lrFamOf(b)) lrMore(lrFamOf(b)).then(()=>{ if(LR_BUNDLES[b]) lrPreload(b); }, ()=>{}); return; }
+  if(M.premium && !lrGate()) return;
   M.deps.forEach(d=> lrPreload(d, seen));
   M.files.forEach(f=> lrFetch(f).catch(()=>{}));
 }
@@ -92,8 +93,10 @@ const lrB64 = buf=> btoa(String.fromCharCode(...new Uint8Array(buf)));
    on the way in; both hashes are build.py's, so either is ours. */
 export async function lrGet(p, sri){
   if(!(window.crypto && crypto.subtle)) throw new Error('This browser cannot check ' + p + ' before using it (no crypto.subtle: the page must be served over https)');
-  const r = await fetch(p, {credentials: 'same-origin'});
-  if(!r.ok) throw new Error('Could not load ' + p + ' (' + r.status + ')');
+  let r = await fetch(p, {credentials: 'same-origin'});
+  /* a premium file refused: the pass (cookie) ran out while the page was open; renew it once and try again */
+  if(r.status===403 && /^p\//.test(p) && lrRenew && await lrRenew().catch(()=> false)) r = await fetch(p, {credentials: 'same-origin'});
+  if(!r.ok) throw Object.assign(new Error('Could not load ' + p + ' (' + r.status + ')'), {locked: r.status===403 && /^p\//.test(p)});
   const buf = await r.arrayBuffer();
   if(![].concat(sri).includes('sha384-' + lrB64(await crypto.subtle.digest('SHA-384', buf)))) throw new Error(p + ' does not match its integrity hash: refused');
   return buf;
@@ -131,11 +134,31 @@ export function lrNeed(b){
   if(lrLoading[b]) return lrLoading[b];
   const M = LR_BUNDLES[b];
   if(!M) return lrMore(lrFamOf(b) || '-').then(()=> LR_BUNDLES[b] ? lrNeed(b) : Promise.reject(new Error('Unknown part of the site: ' + b)));
+  if(M.premium && !lrGate()) return Promise.reject(Object.assign(new Error('Full Access is needed for ' + b), {locked: true}));
   lrPreload(b);
-  /* an umbrella (build.py: sd-p, sd-c, ...) has no code of its own: it has arrived once every bundle it names has */
-  return lrLoading[b] = Promise.all(M.deps.map(lrNeed)).then(()=> M.src ? lrBlob(M.src).then(u=> import(u)) : LR_NONE).then(ns=>{
+  /* an umbrella (build.py: sd-p, sd-c, ...) has no code of its own: it has arrived once every bundle it names has
+     (its premium lessons only when the learner may have them) */
+  const deps = M.deps.filter(d=> !lrIsPremium(d) || lrGate());
+  return lrLoading[b] = Promise.all(deps.map(lrNeed)).then(()=> M.src ? lrBlob(M.src).then(u=> import(u)) : LR_NONE).then(ns=>{
     lrNS[b] = ns; lrLoaded.add(b); lrExpose(ns);
-  }).catch(e=>{ delete lrLoading[b]; lrEmit('bundle:fail', b); throw e; });
+    /* "after" bundles need this one, so they come once it has run (they find it loaded, never waiting on it) */
+    /* (one already being fetched is waiting for this bundle: it finishes by itself, so it is not waited for here) */
+    if(M.after && lrGate()) return Promise.all(M.after.filter(a=> !lrLoading[a]).map(a=> lrNeed(a).catch(e=> console.warn(e))));
+  }).catch(e=>{ delete lrLoading[b]; if(!lrLoaded.has(b)) lrEmit('bundle:fail', b); throw e; });
+}
+/* Premium bundles (build.py PREMIUM_DIR: "premium": true in the manifest, files in p/) are fetched only while the
+   learner may have them: the access module sets the gate (07b-access.js; nothing locked, or the account has Full
+   Access). A premium bundle a free bundle names as a dependency or as "after" is skipped when the gate is shut, so
+   the free bundle still works and its premium items show locked. */
+let lrGate = ()=> true, lrRenew = null;
+export function lrSetPremiumGate(fn){ lrGate = fn; }
+export function lrSetPremiumRenew(fn){ lrRenew = fn; }
+export const lrIsPremium = b=> !!(LR_BUNDLES && LR_BUNDLES[b] && LR_BUNDLES[b].premium);
+export const lrPremiumOK = ()=> lrGate();
+/* the gate opened (a purchase, a sign-in): bring the premium bundles that loaded bundles want after them */
+export function lrPremiumOpened(){
+  if(!LR_BUNDLES || !lrGate()) return Promise.resolve();
+  return Promise.all([...lrLoaded].flatMap(b=> (LR_BUNDLES[b] && LR_BUNDLES[b].after) || []).map(a=> lrNeed(a).catch(()=>{})));
 }
 /* the newest navigation wins: a slow bundle that arrives after the learner moved on does not pull them back */
 export let lrSeq = 0;
@@ -153,9 +176,13 @@ export function lrWith(b, go){
     if(seq!==lrSeq) return;
     document.body.classList.remove('lr-fetching');
     console.warn(e);
+    /* a Full Access item the learner does not have: say so (07b-access.js), never "check your connection" */
+    if(e && e.locked && lrLockedView) return lrLockedView(()=> lrWith(b, go));
     lrRetryShow(()=> lrWith(b, go));
   });
 }
+let lrLockedView = null;
+export function lrSetLockedView(fn){ lrLockedView = fn; }
 /* a page switch that needed no fetch (00d-modes.js setMode) also cancels a fetch still running for another page */
 export function lrNavigated(){ lrSeq++; document.body.classList.remove('lr-fetching'); lrRetryHide(); }
 export function lrRetryHide(){ const r = document.getElementById('lr-retry'); if(r) r.remove(); }

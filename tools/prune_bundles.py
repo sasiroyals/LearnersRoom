@@ -8,7 +8,7 @@ whose tab still runs an older index.html keeps fetching the bundles that page na
 and deletes only what is older than both.
 
     python tools/prune_bundles.py --objects objects.json --deploys DIR [--now ISO]
-        objects.json: the output of  aws s3api list-objects-v2 --bucket B --prefix b/
+        objects.json: the output of  aws s3api list-objects-v2 --bucket B --prefix b/ (and --prefix p/, merged)
         DIR: the deploy records (deploys/<time>-<commit>.txt, one bundle path per line)
         prints the keys to delete, one per line
 """
@@ -35,7 +35,7 @@ def to_delete(objects: list[dict], deploys: dict[str, list[str]], now: datetime,
     out = []
     for o in objects:
         key = o["Key"]
-        if not key.startswith("b/") or not key.endswith(".js") or key in named:
+        if not key.startswith(("b/", "p/")) or not key.endswith(".js") or key in named:
             continue
         when = datetime.fromisoformat(o["LastModified"].replace("Z", "+00:00"))
         if when < cutoff:

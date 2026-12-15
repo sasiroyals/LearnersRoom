@@ -43,6 +43,15 @@ Parameters:
       The learnersroom-accounts stack's output ApiOriginDomain (for example abc123.execute-api.us-east-1.amazonaws.com).
       When set, https://<site>/api/* goes to it, so the Google sign-in cookie is first-party (LR-SEC-003).
       Leave empty until the accounts stack exists.
+  PremiumPublicKeyPem:
+    Type: String
+    Default: ""
+    Description: >
+      LR-SEC-004 (premium lessons). The PUBLIC half of the key pair that signs the Full Access cookie, as one line
+      with \n for line breaks, or empty. When set, CloudFront serves /p/* (premium lessons) only to a browser holding
+      a cookie signed with the private half, which the accounts API keeps in Secrets Manager and gives only to an
+      account whose purchase record says Full Access. Empty: /p/* is served like the rest of the site (nothing locked).
+      Steps: infra/aws/README.md, "Premium lessons".
   EnableWaf:
     Type: String
     Default: "no"
@@ -94,6 +103,7 @@ Conditions:
   HasAccountsApi: !Not [!Equals [!Ref AccountsApiDomain, ""]]
   HasAccessLogs: !Equals [!Ref EnableAccessLogs, "yes"]
   HasWaf: !Equals [!Ref EnableWaf, "yes"]
+  HasPremium: !Not [!Equals [!Ref PremiumPublicKeyPem, ""]]
 
 Resources:
   # ---------- where the site files live (private, only CloudFront can read) ----------
@@ -215,6 +225,22 @@ Resources:
               - - EventType: viewer-request
                   FunctionARN: !GetAtt WwwRedirectFunction.FunctionMetadata.FunctionARN
               - !Ref AWS::NoValue
+          # premium lessons (LR-SEC-004): with PremiumPublicKeyPem set, only with the signed Full Access cookie
+          # (CloudFront answers 403 before the cache or the bucket is asked); otherwise exactly like the default
+          - PathPattern: /p/*
+            TargetOriginId: site-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized (no cookie in the key: one copy for every member)
+            ResponseHeadersPolicyId: !Ref SiteHeaders
+            TrustedKeyGroups: !If [HasPremium, [!Ref PremiumKeyGroup], !Ref AWS::NoValue]
+            FunctionAssociations: !If
+              - HasDomain
+              - - EventType: viewer-request
+                  FunctionARN: !GetAtt WwwRedirectFunction.FunctionMetadata.FunctionARN
+              - !Ref AWS::NoValue
           - !If
             - HasAccountsApi
             - PathPattern: /api/*
@@ -241,6 +267,24 @@ Resources:
             - - EventType: viewer-request
                 FunctionARN: !GetAtt WwwRedirectFunction.FunctionMetadata.FunctionARN
             - !Ref AWS::NoValue
+
+  # ---------- the key that checks the Full Access cookie on /p/* (LR-SEC-004) ----------
+  PremiumPublicKey:
+    Type: AWS::CloudFront::PublicKey
+    Condition: HasPremium
+    Properties:
+      PublicKeyConfig:
+        CallerReference: !Sub "${AWS::StackName}-premium-1"
+        Name: !Sub "${AWS::StackName}-premium"
+        Comment: Checks the Full Access cookie the accounts API signs (infra/cdk/lambda/premium)
+        EncodedKey: !Join ["\n", !Split ["\\n", !Ref PremiumPublicKeyPem]]
+  PremiumKeyGroup:
+    Type: AWS::CloudFront::KeyGroup
+    Condition: HasPremium
+    Properties:
+      KeyGroupConfig:
+        Name: !Sub "${AWS::StackName}-premium"
+        Items: [!Ref PremiumPublicKey]
 
   # ---------- response headers (Phase 2 B4, rest of LR-SEC-003) ----------
   # Replaces Managed-SecurityHeadersPolicy on the site: the same HSTS, nosniff and referrer rules, plus
@@ -641,3 +685,9 @@ Outputs:
   SecurityHeaders:
     Description: '"v2" when the site sends the Phase 2 security headers and the report-only content policy (SiteHeaders)'
     Value: v2
+  PremiumProtected:
+    Description: '"yes" when /p/* (premium lessons) needs the signed Full Access cookie (the deploy checks the live site answers 403 without it)'
+    Value: !If [HasPremium, "yes", "no"]
+  PremiumKeyId:
+    Description: The CloudFront public key ID; goes into the accounts stack's premium signing secret as key_id
+    Value: !If [HasPremium, !Ref PremiumPublicKey, "none"]

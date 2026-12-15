@@ -23,6 +23,15 @@ Parameters:
     Type: String
     Default: sasiroyals@36105446/LearnersRoom@1473837023
     Description: The same repository in the id-based form GitHub may send instead of the name.
+  PremiumPublicKeyPem:
+    Type: String
+    Default: ""
+    Description: >
+      LR-SEC-004, as on the live site (learnersroom-hosting.yaml): the public half of the Full Access cookie key, one
+      line with \n for line breaks, or empty (then /p/* is served like the rest of staging).
+
+Conditions:
+  HasPremium: !Not [!Equals [!Ref PremiumPublicKeyPem, ""]]
 
 Rules:
   MustBeUsEast1:
@@ -221,6 +230,19 @@ Resources:
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt StagingViewerFunction.FunctionMetadata.FunctionARN
+          # premium lessons (LR-SEC-004): only with the signed Full Access cookie when PremiumPublicKeyPem is set
+          - PathPattern: /p/*
+            TargetOriginId: staging-bucket
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6   # Managed-CachingOptimized
+            ResponseHeadersPolicyId: !Ref StagingHeaders
+            TrustedKeyGroups: !If [HasPremium, [!Ref StagingPremiumKeyGroup], !Ref AWS::NoValue]
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt StagingViewerFunction.FunctionMetadata.FunctionARN
         DefaultCacheBehavior:
           TargetOriginId: staging-bucket
           ViewerProtocolPolicy: redirect-to-https
@@ -232,6 +254,23 @@ Resources:
           FunctionAssociations:
             - EventType: viewer-request
               FunctionARN: !GetAtt StagingViewerFunction.FunctionMetadata.FunctionARN
+
+  StagingPremiumPublicKey:
+    Type: AWS::CloudFront::PublicKey
+    Condition: HasPremium
+    Properties:
+      PublicKeyConfig:
+        CallerReference: !Sub "${AWS::StackName}-premium-1"
+        Name: !Sub "${AWS::StackName}-premium"
+        Comment: Checks the Full Access cookie on staging
+        EncodedKey: !Join ["\n", !Split ["\\n", !Ref PremiumPublicKeyPem]]
+  StagingPremiumKeyGroup:
+    Type: AWS::CloudFront::KeyGroup
+    Condition: HasPremium
+    Properties:
+      KeyGroupConfig:
+        Name: !Sub "${AWS::StackName}-premium"
+        Items: [!Ref StagingPremiumPublicKey]
 
   StagingIPv4:
     Type: AWS::Route53::RecordSet
@@ -338,3 +377,5 @@ Outputs:
     Value: !GetAtt StagingDeployRole.Arn
   PrecompressedCopies:
     Value: "on"
+  PremiumProtected:
+    Value: !If [HasPremium, "yes", "no"]
