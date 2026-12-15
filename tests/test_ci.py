@@ -115,7 +115,7 @@ def test_lighthouse_budgets_are_the_briefs_and_misses_are_tracked_exactly():
     assert got["judgeFixed"]["fixed"] == ["desktop | home | bytes"]
     assert got["median"] == [2, 2.5]
     src = (ROOT / "tools" / "lighthouse_budget.cjs").read_text()
-    for budget in ("['score', 'mobile', ['home'], 80]", "['score', 'mobile', TRACKS, 70]", "['score', 'desktop', ['home', 'lesson', 'i150'], 90]",
+    for budget in ("['score', 'mobile', ['home'], 80]", "['score', 'mobile', TRACKS, 70]", "['score', 'desktop', ['home', ...TRACKS], 90]",
                    "['lcp', 'both', 'all', 2500]", "['tbt', 'both', 'all', 200]", "['cls', 'both', 'all', 0.1]", "['bytes', 'both', ['home'], 350 * KB]"):
         assert budget in src, budget
     known = json.loads((ROOT / "tools" / "lighthouse-known-misses.json").read_text())

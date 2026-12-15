@@ -407,7 +407,11 @@ function lrSteps(el, o) {
   });
   const S = { k: 0, n: 0, playing: false, zero: false, held: false, title: "", nextLabel: "", startLabel: "", total: "" };
   let groups = 0, drawnFor = "";
-  const fit = () => Math.max(1, Math.min(S.n, Math.floor((seg.clientWidth || 300) / 9)));
+  let sw = 0;
+  const fit = () => {
+    if (!sw) sw = seg.clientWidth;
+    return Math.max(1, Math.min(S.n, Math.floor((sw || 300) / 9)));
+  };
   const first = (j) => Math.floor(j * S.n / groups) + 1;
   const last = (j) => Math.floor((j + 1) * S.n / groups);
   const segOf = (k) => Math.min(groups - 1, Math.floor((k - 1) * groups / S.n));
@@ -467,18 +471,24 @@ function lrSteps(el, o) {
       jump(S.n);
     }
   };
+  let bw = 0;
   const layout = () => {
-    const w = el.clientWidth;
+    const w = bw || el.clientWidth;
     if (!w) return;
+    const was = el.className;
     el.classList.toggle("stack", w - 450 < Math.max(240, Math.min(S.n, 60) * 10));
     el.classList.toggle("narrow", w < 480);
+    if (el.className !== was) sw = 0;
   };
   let rof = 0;
   if (window.ResizeObserver) new ResizeObserver(() => {
+    bw = sw = 0;
     if (rof) return;
     rof = requestAnimationFrame(() => {
       rof = 0;
+      bw = sw = 0;
       layout();
+      bw = el.clientWidth;
       if (S.n) draw();
     });
   }).observe(el);
@@ -515,9 +525,20 @@ function lrFitOn(el) {
   const st = el && el.closest && el.closest(LR_FIT_SEL);
   return !!st && innerWidth >= LR_FIT_MIN.w && innerHeight >= LR_FIT_MIN.h && document.fullscreenElement !== st;
 }
+var lrFitPend = /* @__PURE__ */ new Set();
+var lrFitFlush = () => {
+  const all = [...lrFitPend];
+  lrFitPend.clear();
+  all.forEach(lrFitNow);
+};
 function lrFitStage(from) {
   const st = from && from.closest && from.closest(LR_FIT_SEL);
-  if (!st) return;
+  if (!st || lrFitPend.has(st)) return;
+  lrFitPend.add(st);
+  if (lrFitPend.size === 1) queueMicrotask(lrFitFlush);
+}
+function lrFitNow(st) {
+  if (!st.isConnected) return;
   if (!lrFitOn(st)) {
     st.classList.remove("lr-fit");
     st.style.removeProperty("--fit-h");
