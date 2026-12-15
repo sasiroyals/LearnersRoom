@@ -101,7 +101,7 @@ event listeners (1,025) flat; one WebAssembly memory; no intervals left running;
 
 | Item | Why it is left | What would close it |
 |---|---|---|
-| The first PostgreSQL start of a visit still freezes the page 1.2-2 s (first SQL edit, first Playground visit) | PGlite runs on the page's own thread; moving it to a background worker is an architecture change (worker script under the whole-graph SRI, CSP `worker-src`) | Your decision: run PGlite in a Web Worker |
+| The first PostgreSQL start of a visit still freezes the page 1.2-2 s (first SQL edit, first Playground visit) | PGlite runs on the page's own thread; moving it to a background worker is an architecture change (worker script under the whole-graph SRI, CSP `worker-src`) | Accepted as is: you chose on 15 Dec 2026 not to move PGlite to a Web Worker |
 | On a slow laptop (CPU 4x slower) System Design Next is still 112-144 ms median | The time is the browser drawing System Design's pictures (style, layout, paint), not our code; making it cheaper means changing how those pictures are built, and they must stay exactly as they are | Accept, or a later look at SVG paint cost that keeps every picture identical |
 | Field INP | No real-user data is collected | Your decision on privacy-reviewed performance telemetry (the brief requires approval) |
 | Firefox and WebKit numbers | Not installable in this sandbox | CI runs both engines for function, not timing |
