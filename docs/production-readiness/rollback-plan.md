@@ -30,5 +30,14 @@ are back on, events not yet applied are applied once (`EVT#` deduplication).
 ## Accounts stack
 
 The DynamoDB table has deletion protection, keeps its data if the stack is removed (`RemovalPolicy.RETAIN`), and has
-point-in-time recovery (35 days) once deployed. A restore goes to a new table (see the disaster-recovery plan, still
-to be written and tested: PR-DR-001).
+point-in-time recovery (35 days) once deployed. A restore goes to a new table: `operations-runbook.md`, section
+"Disaster recovery", and the rehearsal script `tools/dr/restore_test.sh` (rehearsed on moto, to be run once on AWS
+when the table exists: PR-DR-001). Lost or doubled access after an incident is found with
+`tools/reconcile_entitlements.py` (lists every mismatch; `--apply` only restores access for payments that were made).
+
+## Rollback drill (verified)
+
+The 15 Dec 2026 release (PR 131) was checked the same way before merging: `check_releases.cjs` opened storage written
+by an earlier production build (614d552 here, the Phase 2 release 6ddb9ca in CI), by the new build, and by the old one
+again, byte for byte; `check_deploy.cjs` kept an
+open tab working across the switch. Both pass in CI on every PR.

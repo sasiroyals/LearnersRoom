@@ -14,6 +14,7 @@ on another site cannot post here, and a browser always asks first before sending
 Access and id tokens stay short-lived (1 hour) and live only in the page's memory.
 """
 import json
+import time
 import os
 import urllib.error
 import urllib.parse
@@ -66,7 +67,7 @@ def tokens(j):
     return {"id_token": j.get("id_token"), "access_token": j.get("access_token"), "expires_in": j.get("expires_in", 3600)}
 
 
-def handler(event, _context):
+def _handle(event, _context):
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     route = event.get("routeKey", "")
     if headers.get("origin") != SITE:
@@ -109,3 +110,21 @@ def handler(event, _context):
         return reply(200, {"revoked": revoked}, [set_cookie("", 0)])
 
     return reply(404, {"error": "no_such_route"})
+
+
+FN = "session"
+
+def handler(event, context):
+    """Phase 5 (observability): one structured line per request, with API Gateway's request id as the correlation
+    id the learner's browser also sees (apigw-requestid header). Route, status and time only: no tokens, no learner
+    data. An unexpected error is logged with its type and raised again, so Lambda's Errors metric (and its alarm) see it."""
+    t0 = time.time()
+    rid = ((event or {}).get("requestContext") or {}).get("requestId", "")
+    route = (event or {}).get("routeKey", "")
+    try:
+        r = _handle(event, context)
+    except Exception as e:
+        print(json.dumps({"req": rid, "fn": FN, "route": route, "status": 500, "ms": int((time.time() - t0) * 1000), "error": type(e).__name__}, sort_keys=True))
+        raise
+    print(json.dumps({"req": rid, "fn": FN, "route": route, "status": (r or {}).get("statusCode"), "ms": int((time.time() - t0) * 1000)}, sort_keys=True))
+    return r
