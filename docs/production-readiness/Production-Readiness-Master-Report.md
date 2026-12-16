@@ -84,7 +84,8 @@ Full method and raw data: `performance-report.md`, `evidence/phase4/`.
 |---|---|---|
 | Unit and content tests (`pytest tests/`) | 4,380 tests | local + CI |
 | Infrastructure and Lambda tests (`infra/cdk/tests`) | 84 tests | local + CI |
-| Browser suites (`tests/e2e/run_all.cjs`, Chromium here; Chromium, Firefox and WebKit in CI) | see `test-coverage-report.md` | local + CI |
+| Browser suites (`tests/e2e/run_all.cjs`, Chromium here; Chromium, Firefox and WebKit in CI) | 77 of 79 as expected; 2 passed on a rerun (test timing race under load, see `test-coverage-report.md`); 0 content-policy reports | local + CI |
+| Whole learner journey in one tab (`check_journeys.cjs`) | pass: 9 steps, progress and own code kept after reload | local |
 | Educational correctness against independent references (NumPy, scikit-learn, mingo, PyMongo, redis-server, moto, NetworkX, PostgreSQL) | pass | CI |
 | PR 131 checks before merge; checks and deploy on main | 9/9 green; deploy succeeded 15 Dec 21:30 UTC | CI + production |
 

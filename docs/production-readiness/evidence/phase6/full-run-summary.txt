@@ -1,0 +1,83 @@
+=== summary
+check_accounts.cjs            passed             27 s  ok check_accounts: Google sign-in, progress sync across devices, merge, logout, failures, old accounts, access level
+check_algos.cjs               passed             65 s  Algorithms: 137 visualizers, 959 Python runs matched, 33209 steps drawn
+check_answers.cjs             passed              7 s  118 lessons stepped to the end, 118 trophies awarded
+check_audit.cjs               passed            108 s  Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, Random inputs of every simu
+check_axe.cjs                 expected failure  245 s  axe: 3 conditions with problems
+check_build.cjs               passed              8 s  Playground: 4 presets solved and reviewed, cache routing, loop guard and the flash sale checked
+check_build_edit.cjs          passed              9 s  Playground editing: drag-to-connect, refusals, picker, click-to-connect, wire editing, undo/redo, keyboard and menus checked
+check_build_parts.cjs         passed              5 s  Playground parts: search index, WebSocket gateway, stream processor, external API and auth service modelled, wired, configured, saved and sc
+check_build_parts2.cjs        passed              6 s  Playground parts, second batch: scheduler, circuit breaker, service registry, change data capture, geo index and data warehouse modelled, wi
+check_build_tools.cjs         passed              7 s  Playground tools: library, limiter, collector, multi-select, tidy, reset, saved designs, file checks, export and bottleneck tag checked
+check_bundles.cjs             passed             62 s  ok check_bundles: 30 addresses (Home fetches nothing, each page only its own bundles), Try again on a blocked and a tampered bundle, slow bu
+check_catalog.cjs             passed              2 s  all catalog checks passed
+check_challenges.cjs          passed            340 s  Interview challenges: 66 challenges evaluated (30 hard interview challenges; traffic shapes checked against their formulas) (reference, alte
+check_course.cjs              passed            172 s  course: 237 lessons, 2278 steps and 474 guess questions checked
+check_credits.cjs             passed              2 s  footer and credits checks passed
+check_csp.cjs                 passed             32 s  report-only policy: 0 violations
+check_db_look.cjs             passed             11 s  all Databases look checks passed
+check_decoding.cjs            passed             33 s  ok check_decoding: Brotli, gzip and plain pages and pglite.data decode and run in every engine
+check_degenerate_designs.cjs  passed            234 s  degenerate designs: all four fail all 66 challenges, 160 broken references fail with nothing shown as passing, every reference passes
+check_deploy.cjs              passed             12 s  all deploy checks passed
+check_design.cjs              passed            603 s  System design: 96 concepts and 44 problems, 2754 steps, 585 guess questions, 404 quiz answers, 228 playgrounds and 0 operate labs checked
+check_drills.cjs              passed              8 s  Drills: 48 checked (14 predict, 8 bug, 6 arrange, 6 complete, 4 match, 6 arch, 3 capacity, 1 bottleneck), one of each type answered in the p
+check_dsa.cjs                 passed             36 s  137 simulations, 959 inputs: Python and Java both print what every simulation shows. 131 lessons point at real simulations.
+check_dsa_lesson.cjs          passed            241 s  DSA lessons: 131 lessons keep the live simulation in the centre with the guide on the left, wait for Play, stop once for their guess, then p
+check_dsa_reasons.cjs         passed              4 s  DSA reasons: every reason at a branch point belongs to its branch (202 reviewed as true for every outcome)
+check_dsa_steps.cjs           passed              6 s  DSA steps: every step has its line, sentence and picture; binary search covers 8 cases ({"bigger":8,"smaller":11,"equal":4,"right":11,"left"
+check_edu_state.cjs           passed            972 s  CASES-CHECKED 824
+check_evolution.cjs           passed             53 s  evolution: 17 stages walked with the step player, ceilings rise to 529,443 requests a second, every break switch lowers its ceiling; all che
+check_i150.cjs                passed             36 s  Important 150: 150 problems; all 150 reference solutions pass in the browser judge (3.2 s); all 150 recorded and drawn in Watch it run (1172
+check_i150_help.cjs           passed             11 s  compare: 150 brute-force answers right on every test they can finish in the browser (112 do more work than ours on the largest test); no com
+check_i150_java.cjs           passed             14 s  Java in Important 150: login needed, a right answer solves it in Java, a wrong one shows expected vs actual, Visualize my code records the l
+check_interview.cjs           passed             23 s  interview: 753 questions in 9 topics, coding, design and Python interviews scored by rules with real Pyodide runs; no request left the page;
+check_interview_mode.cjs      passed              2 s  check_interview_mode: OK (clock 29:59, hints and solution locked)
+check_interview_scoring.cjs   FAILED             19 s  }
+check_journeys.cjs            passed             12 s  PASS: one learner, one tab, 9 steps
+check_llm.cjs                 passed            463 s  all LLM checks pass
+check_llm_tabs.cjs            passed              8 s  ok   no page errors
+check_long_session.cjs        passed            142 s  long session: all checks pass
+check_ml.cjs                  passed            102 s  all Machine Learning checks passed
+check_ml_code.cjs             passed              9 s  all ML code exercise checks passed
+check_ml_interview.cjs        passed              8 s  all ML interview checks passed
+check_ml_motion.cjs           passed             82 s  ML motion: no size goes below zero mid-glide; 73 lessons, 228 steps with motion on, 0 console errors
+check_ml_play.cjs             passed             36 s  all ML Playground checks passed
+check_monitor.cjs             passed             37 s  monitoring: off in the build (no observer, no request); when on, one report with no ids, text, query or cookies
+check_nosql.cjs               passed            480 s  all NoSQL checks pass
+check_nosql_interview.cjs     passed              7 s  all NoSQL interview checks passed
+check_nosql_play.cjs          passed             11 s  all NoSQL Playground checks pass
+check_nosql_problems.cjs      passed              3 s  all NoSQL practice checks passed
+check_plan.cjs                passed              6 s  My Plan: 860 tasks planned (136 lesson, 131 dsa, 138 sd, 119 problem, 82 drills, 150 i150, 37 interview, 66 build, 1 daily), moves, catch-up
+check_practice_hub.cjs        passed             13 s  check_practice_hub: OK (7 subjects, 119 Python problems, side editor at 3 sizes)
+check_practice_links.cjs      passed             20 s  check_practice_links: OK
+check_premium_locks.cjs       passed              7 s  ok check_premium_locks
+check_problems.cjs            passed              6 s  119 problems checked, 0 failed
+check_profile_migration.cjs   passed              8 s  ok check_profile_migration: real d0f4f8b storage migrates with a backup, restores, and rolls back with the reader
+check_releases.cjs            FAILED              2 s  }
+check_responsiveness.cjs      passed             64 s  ok check_responsiveness: 9 lessons answer Next within 100 ms (median) on a laptop-speed CPU
+check_rich.cjs                passed             45 s  rings follow progress in 6 subjects; DSA hero searches, pauses, stops; 6 sizes x 2 themes clean
+check_sandbox.cjs             passed             45 s  sandbox: learners' Python stays inside the frame in chromium
+check_sd_board.cjs            passed             84 s  System Design boards: pictures are big enough and nothing covers a name, the message or fresh data
+check_sd_focus.cjs            passed            124 s  System design workspace: topic list, walkthrough and focus checked; final step on 42 problems, 1052 replayed steps, 42 inspected parts
+check_sd_modes.cjs            passed            681 s  all 138 chapters: three modes in order, Watch first, Operate goals reachable
+check_sd_workspace.cjs        passed            130 s  check_sd_workspace: ok
+check_session_engines.cjs     passed              5 s  ok check_session_engines: sign-in survives reloads and tabs, the cookie stays first-party, log-out ends it, in every engine
+check_sql.cjs                 passed             41 s  all SQL checks passed
+check_sql_memory.cjs          passed            182 s  SQL memory: 20 switches after warm-up in 1 tab(s): one engine (191.1 MB WebAssembly), JS heap 9.2 -> 9.5 MB, no crash
+check_sql_problems.cjs        passed             29 s  all SQL practice checks passed
+check_sql_quiz.cjs            passed              9 s  SQL check questions: 75 run against PostgreSQL, 78/78 lessons meet the floor (2 questions + a mistake note), 0 problems
+check_sql_runs.cjs            passed             29 s  all SQL recorded-run checks passed
+check_sri.cjs                 passed             14 s  integrity: a changed Skulpt file, runner engine or Pyodide file is refused, nothing of it runs, and the learner is told
+check_sri_graph.cjs           passed              7 s  integrity holds over the whole module graph in every engine
+check_states.cjs              passed             41 s  ok check_states: loading sign, "Try again" (on screen, focused, announced, works from the keyboard) and new-learner empty states at 6 sizes 
+check_sweep_desktop.cjs       expected failure  270 s  visibility sweep (desktop): 6 problems
+check_sweep_phone.cjs         expected failure  133 s  visibility sweep (phone): 7 problems
+check_theme.cjs               passed              4 s  ok check_theme: first visit follows the device (dark and light), follows device changes until the learner chooses, then keeps the choice
+check_titles.cjs              passed             23 s  ok check_titles: 29 addresses have their own title and description; titles follow navigation and Back
+check_tony.cjs                passed             75 s  tony: 3839 knowledge passages, search hit@1 0.84 recall@3 0.97 on 61 labelled questions, no model, no request left the page, code judged wit
+check_two_learners.cjs        passed             20 s  learners on one browser: A's 11 learning keys never reach B or a guest; switching, two tabs, interrupted switches, full storage, guest work 
+check_workspace.cjs           passed             36 s  Workspace: autosave, per-problem notes, focus mode, shortcut list and the blank editor checked
+check_xss.cjs                 passed             43 s  injection probes: 14 tampered learner keys, a hostile progress file and hostile addresses on 52 screens; nothing ran
+77 of 79 suites as expected; 2 not: check_interview_scoring.cjs, check_releases.cjs
+
+=== content policy (report-only): 0 violations (0 distinct) in 79 suites; 0 from planted scripts in check_xss.cjs; 0 from test tools (check_axe.cjs)
