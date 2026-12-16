@@ -331,15 +331,23 @@ class AccountsStack(cdk.Stack):
 
         # ---------- someone is told when it breaks ----------
         topic = sns.Topic.from_topic_arn(self, "Alerts", f"arn:aws:sns:{self.region}:{self.account}:{ctx('alertTopicName')}")
-        for name, metric in (
-            ("ApiErrors", api_fn.metric_errors(period=cdk.Duration.minutes(5))),
-            ("Api5xx", api.metric_server_error(period=cdk.Duration.minutes(5))),
-        ) + ((("JavaThrottles", java_fn.metric_throttles(period=cdk.Duration.minutes(5))),) if java_fn else ()) + (
-            (("PremiumErrors", premium_fn.metric_errors(period=cdk.Duration.minutes(5))),) if premium_fn else ()) + (
-            (("PayErrors", pay_fn.metric_errors(period=cdk.Duration.minutes(5))),) if pay_fn else ()):
-            alarm = cw.Alarm(self, name, metric=metric, threshold=5, evaluation_periods=1,
-                             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
-                             alarm_description="Learners Room account API errors (sign-in or progress saving may be failing)")
+        # Phase 5: each alarm says what is failing and which runbook section to open (docs/production-readiness/
+        # operations-runbook.md); latency, database and throttling alarms added. Thresholds: 5 in 5 minutes for errors
+        # (one bad request is not an incident), p95 latency over 3 s for 15 minutes, any throttled database request.
+        five = cdk.Duration.minutes(5)
+        fns = [("Api", api_fn, "progress saving and account data")] + ([("Premium", premium_fn, "opening premium lessons")] if premium_fn else []) + (
+            [("Pay", pay_fn, "checkout and payment webhooks")] if pay_fn else []) + ([("Java", java_fn, "running Java")] if java_fn else [])
+        checks = [("Api5xx", api.metric_server_error(period=five), 5, 1, "The account API returned 5 or more server errors in 5 minutes: sign-in, progress saving or Full Access may be failing. Runbook: API errors."),
+                  ("ApiLatency", api.metric_latency(period=five, statistic="p95"), 3000, 3, "Account API p95 latency over 3 s for 15 minutes. Runbook: API errors."),
+                  ("TableThrottles", table.metric_throttled_requests_for_operations(period=five, operations=[ddb.Operation.GET_ITEM, ddb.Operation.PUT_ITEM, ddb.Operation.QUERY, ddb.Operation.DELETE_ITEM, ddb.Operation.UPDATE_ITEM, ddb.Operation.BATCH_WRITE_ITEM]), 1, 1, "DynamoDB throttled requests on the learners table. Runbook: database."),
+                  ("TableErrors", table.metric_system_errors_for_operations(period=five, operations=[ddb.Operation.GET_ITEM, ddb.Operation.PUT_ITEM, ddb.Operation.QUERY, ddb.Operation.DELETE_ITEM, ddb.Operation.UPDATE_ITEM, ddb.Operation.BATCH_WRITE_ITEM]), 1, 1, "DynamoDB system errors on the learners table. Runbook: database.")]
+        for name, fn, what in fns:
+            checks.append((name + "Errors", fn.metric_errors(period=five), 5, 1, f"Lambda {name} failed 5 or more times in 5 minutes: {what} may be failing. Runbook: API errors."))
+            checks.append((name + "Throttles", fn.metric_throttles(period=five), 1, 1, f"Lambda {name} was throttled (concurrency limit): {what} is being refused. Runbook: quotas."))
+        for name, metric, threshold, periods, why in checks:
+            alarm = cw.Alarm(self, name, metric=metric, threshold=threshold, evaluation_periods=periods,
+                             comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+                             treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description=why)
             alarm.add_alarm_action(cw_actions.SnsAction(topic))
 
         # ---------- the site deploy reads these outputs and publishes /config/accounts.json ----------

@@ -172,7 +172,7 @@ def put_progress(pk, body):
     return reply(200, {"saved": saved, "skipped": skipped, "t": now})
 
 
-def handler(event, _context):
+def _handle(event, _context):
     c = claims(event)
     sub = c.get("sub")
     if not sub:
@@ -207,3 +207,21 @@ def handler(event, _context):
     if route == "DELETE /v1/me":
         return delete_account(pk, c, body)
     return reply(404, {"error": "no such route"})
+
+
+FN = "api"
+
+def handler(event, context):
+    """Phase 5 (observability): one structured line per request, with API Gateway's request id as the correlation
+    id the learner's browser also sees (apigw-requestid header). Route, status and time only: no tokens, no learner
+    data. An unexpected error is logged with its type and raised again, so Lambda's Errors metric (and its alarm) see it."""
+    t0 = time.time()
+    rid = ((event or {}).get("requestContext") or {}).get("requestId", "")
+    route = (event or {}).get("routeKey", "")
+    try:
+        r = _handle(event, context)
+    except Exception as e:
+        print(json.dumps({"req": rid, "fn": FN, "route": route, "status": 500, "ms": int((time.time() - t0) * 1000), "error": type(e).__name__}, sort_keys=True))
+        raise
+    print(json.dumps({"req": rid, "fn": FN, "route": route, "status": (r or {}).get("statusCode"), "ms": int((time.time() - t0) * 1000)}, sort_keys=True))
+    return r

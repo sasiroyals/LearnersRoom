@@ -185,3 +185,15 @@ def test_payment_problems_email_at_once():
     assert unapplied and unapplied[0]["Threshold"] == 1 and unapplied[0]["AlarmActions"]
     filters = [r["Properties"]["FilterPattern"] for r in R.values() if r["Type"] == "AWS::Logs::MetricFilter"]
     assert any("unknown_transaction" in f and "wrong_items" in f for f in filters) and any("bad_signature" in f for f in filters)
+
+
+def test_every_alarm_names_its_failure_and_runbook():
+    """Phase 5: latency, database and throttle alarms exist, and no two alarms share one generic description."""
+    R = template(payments="sandbox", premium="on").to_json()["Resources"]
+    al = [r["Properties"] for r in R.values() if r["Type"] == "AWS::CloudWatch::Alarm"]
+    descs = [a["AlarmDescription"] for a in al]
+    assert len(descs) == len(set(descs))
+    assert all("Runbook:" in d for d in descs)
+    names = " ".join(descs)
+    for w in ("p95 latency", "DynamoDB throttled", "DynamoDB system errors", "Lambda Api was throttled", "Lambda Pay failed", "Lambda Premium failed"):
+        assert w in names, w
