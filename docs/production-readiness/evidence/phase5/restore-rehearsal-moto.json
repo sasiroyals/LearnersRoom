@@ -1,0 +1,8 @@
+{"source": "learners", "copy": "learnersroom-restore-test-20261216-153027", "restore_seconds": 1, "pitr": {
+    "PointInTimeRecoveryStatus": "ENABLED",
+    "RecoveryPeriodInDays": 35,
+    "EarliestRestorableDateTime": 1797435012.493,
+    "LatestRestorableDateTime": 1797435012.493
+},
+ "purchases": [3, 3], "transactions": [3, 3], "progress": [3, 3],
+ "sample_purchase_identical": "yes", "copy_deleted": true}
