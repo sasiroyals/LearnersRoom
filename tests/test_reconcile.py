@@ -51,3 +51,20 @@ def test_every_mismatch_is_listed_and_apply_only_adds_lost_payments(table, tmp_p
     assert table.get_item(Key={"pk": "USER#c", "sk": "ENT#full_access"}).get("Item")
     r2 = R.reconcile(table, json.loads(paid.read_text()))
     assert r2["missing_access"] == [] and r2["ok"] == 2
+
+
+def test_the_paddle_key_never_follows_a_next_page_to_another_host(monkeypatch):
+    import io
+    import reconcile_entitlements as rec
+
+    sent = []
+
+    def fake_open(req, timeout=0):
+        sent.append(req.full_url)
+        body = {"data": [{"id": "t1"}], "meta": {"pagination": {"has_more": True, "next": "https://evil.example/transactions?after=t1"}}}
+        return io.BytesIO(json.dumps(body).encode())
+
+    monkeypatch.setattr(rec.urllib.request, "urlopen", fake_open)
+    with pytest.raises(SystemExit):
+        rec.paddle_completed("sandbox", "k")
+    assert sent == [sent[0]] and sent[0].startswith("https://sandbox-api.paddle.com/")

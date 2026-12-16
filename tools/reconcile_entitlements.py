@@ -40,6 +40,8 @@ def paddle_completed(env, key):
         out += [t["id"] for t in body.get("data", [])]
         meta = (body.get("meta") or {}).get("pagination") or {}
         url = meta.get("next") if meta.get("has_more") else None
+        if url and not url.startswith(API[env] + "/"):   # the key is only ever sent to Paddle's own API host
+            raise SystemExit("refusing to follow a next page outside " + API[env])
     return out
 
 
