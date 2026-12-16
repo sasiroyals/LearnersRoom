@@ -14,7 +14,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 @pytest.fixture
 def table():
-    os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
+    for k, v in (("AWS_DEFAULT_REGION", "us-east-1"), ("AWS_ACCESS_KEY_ID", "testing"), ("AWS_SECRET_ACCESS_KEY", "testing")):
+        os.environ.setdefault(k, v)
     with moto.mock_aws():
         ddb = boto3.resource("dynamodb", region_name="us-east-1")
         t = ddb.create_table(TableName="learners", BillingMode="PAY_PER_REQUEST",
