@@ -45,8 +45,11 @@ const { serve } = require('./lib/site.cjs');
     await page.waitForSelector('#learnml .lr-steps [data-s="next"]', { timeout: 15000 }).catch(() => bad.push(`${id}: no step controls`));
     for (let k = 0; k < 80; k++) {
       const before = await page.$eval('#learnml .lr-steps', e => e.dataset.k).catch(() => null);
-      const next = await page.$('#learnml .lr-steps [data-s="next"]:not([disabled])'); if (!next) break;
-      await next.click(); steps++; await page.waitForTimeout(250);
+      // a locator, not an element handle: right after the hash changes the previous lesson's step bar can still be on
+      // the page and is then replaced, which left a handle pointing at a removed button (CI, 16 Dec 2026)
+      const next = page.locator('#learnml .lr-steps [data-s="next"]:not([disabled])').first();
+      if (!(await next.count())) break;
+      await next.click({ timeout: 5000 }); steps++; await page.waitForTimeout(250);
       if (await page.$eval('#learnml .lr-steps', e => e.dataset.k).catch(() => null) === before) break;
     }
   }
