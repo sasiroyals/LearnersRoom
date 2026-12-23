@@ -886,7 +886,7 @@ def premium_item(item: str, free: dict) -> bool:
     return iid not in free[kind]
 BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     # name, which parts (regular expression on the part name), the bundles it needs (fetched first)
-    ("shell", r"^(00|07a-|07b-|07c-|07d-|07e-|10-auth|10b-flow|11-boot|16-router|17-rig|18-home|19-search|31-credits\.|99-start)", ()),
+    ("shell", r"^(00|07a-|07b-|07c-|07d-|07e-|10-auth|10b-flow|11-boot|16-router|17-rig|18-home|18a-|19-search|31-credits\.|99-start)", ()),
     # each track's interview questions: its own Interview tab and the Interview section both show them
     ("iq-sql", r"\.SQL_INTERVIEW$", ()),
     ("iq-nosql", r"\.NOSQL_INTERVIEW$", ()),

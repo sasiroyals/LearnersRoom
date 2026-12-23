@@ -15,6 +15,7 @@ import { coOpen, courseMap, dsOpen, ivOpen, sdOpen } from './00f-late.js';
 import { CATALOG, lrHomeTracks, lrOpenTrack } from './07a-catalog.js';
 import { coDone, coLangName, isSolved, metaLesson, metaLessons, metaSd } from './07d-meta.js';
 import { RIG_KINDS, Rig, RigModel, rigFmt, rigRand } from './17-rig.js';
+import { upStart, upStop } from './18a-under.js';
 export const HOME_RIG = {
   nodes: [
     {id:'users', kind:'client', x:52,  y:134, label:'Shoppers'},
@@ -227,7 +228,7 @@ export function homePlanItem(){
 }
 
 /* ---------- page ---------- */
-export function hrStop(){ bsPause(); hbgStop(); if(hr.rig && hr.rig.raf){ cancelAnimationFrame(hr.rig.raf); hr.rig.raf = 0; } }
+export function hrStop(){ bsPause(); hbgStop(); upStop(); if(hr.rig && hr.rig.raf){ cancelAnimationFrame(hr.rig.raf); hr.rig.raf = 0; } }
 /* the first screen (the hero's words and action) is drawn at once; the live shop, the paper and the sections further
    down follow in their own tasks after the next frame, so a phone paints the hero and answers taps sooner (Phase 2
    B12: one 450 ms task became several short ones). Leaving Home in between cancels what has not run yet. */
@@ -237,7 +238,7 @@ export function renderHome(){
   homeCta(); homeYou(); homeWire();
   const later = [
     ()=>{ if(!hr.rig || !document.contains(hr.rig.host) || !hr.rig.svg.isConnected) hrMount(); else { hrSync(); Rig.kick(hr.rig); } },
-    homeTracks, homeAlgo, ()=>{ homePred(); homeRail(); }, hbgStart];
+    upStart, homeTracks, homeAlgo, ()=>{ homePred(); homeRail(); }, hbgStart];
   const next = ()=>{ if(tok!==hmSeq || mode!=='home' || !later.length) return; later.shift()(); setTimeout(next, 0); };
   requestAnimationFrame(()=> setTimeout(next, 0));
 }
@@ -323,8 +324,8 @@ export function hbgLayout(){
   const W = home.clientWidth, H = home.scrollHeight; hbg.w = W; hbg.h = H;
   const rel = el=>{ const r = el.getBoundingClientRect(); return {l:r.left-hbg.ox, t:r.top-hbg.oy, r:r.right-hbg.ox, b:r.bottom-hbg.oy}; };
   /* solid things (cards, diagrams) get no wires under them; text gets faint ones */
-  const solid = ['#h-demo', '#h-bs', '#h-pred .hp-card', '.h-you-list', '.h-you-empty'].flatMap(q=> [...home.querySelectorAll(q)]).map(rel);
-  const calm = ['.h-copy', '.h-head', '.h-tracks', '.h-beats', '.h-feature-text', '.foot-in'].flatMap(q=> [...home.querySelectorAll(q)]).map(rel);
+  const solid = ['#h-demo', '#up-stage', '#h-bs', '#h-pred .hp-card', '.h-you-list', '.h-you-empty'].flatMap(q=> [...home.querySelectorAll(q)]).map(rel);
+  const calm = ['.h-copy', '.up-t', '.h-head', '.h-tracks', '.h-beats', '.h-feature-text', '.foot-in'].flatMap(q=> [...home.querySelectorAll(q)]).map(rel);
   const inR = (R, x, y, m)=> R.some(r=> x > r.l-m && x < r.r+m && y > r.t-m && y < r.b+m);
   const card = rel($('#h-demo')), hero = rel($('#h-hero'));
   hbg.card = card;

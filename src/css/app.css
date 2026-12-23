@@ -512,6 +512,51 @@ body.rig-locked{overflow:hidden}
 .h-head{margin-bottom:40px;max-width:640px}
 .h-head h2,.h-feature-text h2{font:500 clamp(28px,3vw,40px)/1.1 var(--f-display);letter-spacing:-.03em;margin:0;text-wrap:balance}
 .h-head p,.h-feature-text>p{font-size:17px;line-height:1.55;color:var(--ink-2);margin:12px 0 0}
+/* "Under the page" (18a-under.js): words on the left, the glass on the right, one name per sheet */
+.h-up{padding:0}
+.h-up .up-w{position:relative;display:grid;grid-template-columns:350px minmax(0,1fr);column-gap:24px;--up-h:clamp(640px,calc(100svh - 56px),844px);height:var(--up-h)}
+.up-t{align-self:center;padding-bottom:24px}
+.up-t h2{font:500 clamp(38px,3.7vw,52px)/1.04 var(--f-display);letter-spacing:-.04em;margin:0;min-height:2.08em;text-wrap:balance}
+.up-t #up-p{font-size:18px;line-height:1.55;color:var(--ink-2);margin:22px 0 0;min-height:4.65em;text-wrap:pretty}
+.up-acts{display:flex;align-items:center;gap:8px;margin-top:22px}
+.up-go{height:44px;padding:0 18px;border:1px solid var(--line-2);border-radius:11px;background:var(--surface);font-weight:500;font-size:15px;transition:background-color .15s var(--ease),border-color .15s var(--ease),transform .12s var(--ease)}
+.up-go:hover{border-color:var(--ink-2)}.up-go:active{transform:scale(.97)}
+.up-close{height:44px;padding:0 14px;border:0;border-radius:11px;background:transparent;color:var(--ink-2);font-size:15px}
+.up-close:hover{color:var(--ink)}
+.up-num{display:flex;align-items:baseline;gap:14px;margin:26px 0 0;min-height:84px;visibility:hidden;opacity:0;transition:opacity .5s var(--ease)}
+.up-num b{font:500 84px/1 var(--f-display);letter-spacing:-.05em;color:var(--ref);font-variant-numeric:tabular-nums}
+.up-num span{font-size:16px;line-height:1.35;color:var(--ink-2);max-width:210px}
+.h-up.open .up-num{visibility:visible;opacity:1}
+.up-stage{position:relative;height:var(--up-h);margin-right:calc(-1*clamp(0px,(100vw - 1136px)/2 - 24px,72px))}
+.up-cv canvas{position:absolute;top:0;display:block;touch-action:manipulation}
+.up-list{list-style:none;margin:0;padding:0;visibility:hidden}
+.h-up.open .up-list{visibility:visible}
+.up-lb{position:absolute;left:0;top:0;display:flex;align-items:flex-start;width:210px;min-height:44px;padding:0;border:0;background:transparent;text-align:left;opacity:0;transition:opacity .5s var(--ease)}
+.h-up.open .up-lb{opacity:1}
+.h-up.open li:nth-child(2) .up-lb{transition-delay:.35s}.h-up.open li:nth-child(3) .up-lb{transition-delay:.5s}.h-up.open li:nth-child(4) .up-lb{transition-delay:.65s}.h-up.open li:nth-child(5) .up-lb{transition-delay:.8s}
+.up-lb i{width:30px;height:1px;margin:11px 10px 0 0;background:var(--line-2);flex:none;transition:background-color .2s var(--ease)}
+.up-lb b,.up-lb-s{transition:color .3s var(--ease)}
+.up-lb b{display:block;font-weight:500;font-size:16px;line-height:1.4;color:var(--ink)}
+.up-lb-s{display:block;font-size:14px;line-height:1.4;color:var(--muted)}
+.up-lb.hot i,button.up-lb:hover i{background:var(--sig)}.up-lb.hot .up-lb-s{color:var(--ink-2)}
+.h-up.hot li:last-child b,.h-up.hot li:last-child .up-lb-s{color:var(--bad)}
+.up-how{position:absolute;left:32px;bottom:14px;width:350px;z-index:2;border:0;padding:0}
+.up-how[open]{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:0 14px;left:18px;width:378px}
+@media (max-width:1080px){
+  .h-up .up-w{display:block;height:auto;padding-block:64px}
+  .up-t{max-width:560px;padding-bottom:0}.up-t h2,.up-t #up-p{min-height:0}
+  .up-t #up-p{min-height:3.1em}
+  .up-num{margin-top:18px;min-height:56px}.up-num b{font-size:56px}
+  .up-stage{height:auto;margin:16px 0 0}
+  .up-cv{position:relative;height:var(--up-ch,560px)}
+  .up-how,.up-how[open]{position:static;width:auto;margin-top:16px}
+  /* under 600px of room the names become rows below the glass */
+  .up-rows .up-list{display:grid;border-top:1px solid var(--line);margin-top:8px}
+  .up-rows:not(.open) .up-list{display:none}
+  .up-rows .up-lb{position:static;width:100%;min-height:44px;padding:3px 0;align-items:center;border-bottom:1px solid var(--line)}
+  .up-rows .up-lb i{width:3px;height:24px;margin:0 12px 0 0;border-radius:2px}
+}
+@media (prefers-reduced-motion: reduce){.up-num,.up-lb,.up-go,.up-lb i{transition:none!important}}
 /* tracks: an index, not a grid of cards */
 .h-tracks{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .h-track{display:grid;grid-template-columns:56px minmax(140px,1.1fr) minmax(0,2.4fr) minmax(170px,1fr) 24px;align-items:center;gap:24px;width:100%;padding:24px 8px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;transition:background-color .15s var(--ease)}
