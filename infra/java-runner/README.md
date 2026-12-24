@@ -27,8 +27,8 @@ Each program runs with an empty environment (no AWS keys), in its own process gr
 the request ends; in Lambda every leftover process is killed after each request (`LR_SWEEP=1`). The function has no
 network route out (isolated subnets, no NAT, a security group with no rules) and a role that can only write logs.
 Only signed-in learners reach it (the Cognito JWT authorizer of the accounts API), and at most `javaConcurrency`
-(default 3) run at once. Not done yet: a per-learner daily limit.
+(default 3) run at once. Each learner gets 150 runs a day and 10 a minute (`infra/cdk/lambda/javagate`).
 
 ## Switching it on
 
-Approved by the owner on 2026-12-08 (`"javaRunner": "on"` in `infra/cdk/cdk.json`). `infra/aws/README.md`, "Java answers", has the deploy steps and the cost.
+`bash infra/aws/golive.sh java production on` (`infra/aws/README.md`, "Going live"; the cost is there too). It is off until then.

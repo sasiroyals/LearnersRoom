@@ -82,6 +82,8 @@ def cloud(tmp_path):
     repo = tmp_path / "LearnersRoom-main"
     for d in ("infra/aws", "infra/cdk", "tools", "content"):
         (repo / d).mkdir(parents=True)
+    (repo / "content/legal").mkdir(parents=True)
+    (repo / "content/legal/owner.toml").write_text("published = false\n")
     for f in ("infra/aws/golive.sh", "infra/aws/learnersroom-hosting.yaml", "infra/aws/learnersroom-staging.yaml",
               "infra/cdk/requirements.txt", "infra/cdk/cdk.json", "content/plan.json"):
         shutil.copy(ROOT / f, repo / f)
@@ -91,6 +93,9 @@ def cloud(tmp_path):
                                  "ssm": {}, "secrets": {}, "s3": {}, "log": [], "concurrency": 10}))
 
     class Cloud:
+        def __init__(self):
+            self.repo = repo
+
         def run(self, *args, answers=()):
             env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "LR_STATE": str(state), "LR_VENV": str(venv.parent)}
             r = subprocess.run(["bash", str(repo / "infra/aws/golive.sh"), *args], input="".join(a + "\n" for a in answers),
@@ -140,6 +145,8 @@ def test_from_nothing_to_staging_with_test_payments_then_production_with_real_on
     assert set(s["stacks"]["learnersroom-hosting"]) == {"SiteBucketName", "DistributionId"} and "learnersroom-accounts" not in s["stacks"]
 
     assert cloud.run("sign-in", "production", answers=GOOGLE) == 0, cloud.text
+    assert cloud.run("payments", "production", answers=["GO LIVE", *LIVE_KEYS]) == 1 and "content/legal/owner.toml" in cloud.text   # no selling without terms
+    (cloud.repo / "content/legal/owner.toml").write_text("published = true\n")
     assert cloud.run("payments", "production", answers=["yes"]) == 1                      # the exact words, or nothing
     assert "learnersroom/paddle" not in cloud.state["secrets"] and "/learnersroom/production/switches" not in cloud.state["ssm"]
     assert cloud.run("payments", "production", answers=["GO LIVE", *LIVE_KEYS]) == 0, cloud.text

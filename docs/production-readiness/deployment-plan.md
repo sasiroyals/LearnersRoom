@@ -1,7 +1,6 @@
 # Deployment plan: from local branch to a paid launch
 
-State on 16 Dec 2026: steps 1 and 4 are done for Phases 0, 1 and 4 (PR 131, merged and deployed 15 Dec, locks,
-accounts and payments off). Phases 5 to 7 are on a local branch, waiting for your go to push. Every step marked **(you)** or **(your go)** waits for the owner. The order matters:
+State on 24 Dec 2026: Phases 0 to 7 are live with locks, accounts and payments off. Every step marked **(you)** or **(your go)** waits for the owner. The order matters:
 a later step assumes the earlier ones are done.
 
 ## How a release reaches production today
@@ -19,18 +18,18 @@ a later step assumes the earlier ones are done.
 
 | Step | What | Who | Reversible |
 |---|---|---|---|
-| 1 | Push branch `claude/project-thread-dfntxl` and open the PR (done for Phases 0/1/4: PR 131; Phases 5–7: card open) | your go | yes |
+| 1 | The production-ready pull request (`claude/project-thread-cassk7`) | open | yes |
 | 2 | Protect `main`: required checks, one review (PR-SEC-002) | you (GitHub settings) | yes |
 | 3 | Make the repository private; move the github.io forwarding page to its own tiny public repo (PR-SEC-001) | your go on the card | yes, but anything already copied stays copied |
-| 4 | Merge the PR (done 15 Dec for PR 131). Production gets the new build with locks **off**: `p/` is served like `b/` until step 8 | your go | yes (revert, see rollback plan) |
-| 5 | Accounts stack: Google sign-in parts A–F in `infra/aws/README.md` (PR-AUTH-001) | you, about 45 min | yes |
-| 6 | Paddle sandbox account; put its keys in Secrets Manager; `"payments": "sandbox"` in `cdk.json`; deploy | you + me | yes |
+| 4 | Merge it. Production gets the new build with locks **off**: `p/` is served like `b/` until step 8 | your go | yes (revert, see rollback plan) |
+| 5 | Staging, then sign-in there: `golive.sh staging-site`, `sign-in staging` (`infra/aws/README.md`, "Going live") | you, about 45 min | yes |
+| 6 | Paddle sandbox account, then `golive.sh payments staging` and `premium staging` | you + me | yes |
 | 7 | End-to-end purchase in sandbox: buy, webhook grants, premium pass, refund removes access | me, with you watching | test mode only |
-| 8 | Premium locks: key pair, hosting stack parameter, secret, `"premium": "on"` (README "Premium lessons") | you, about 15 min | yes (empty the parameter) |
-| 9 | Legal pages published with your details (PR-LEGAL-001) | you + lawyer | yes |
-| 10 | Live payments: live Paddle keys, `"paymentsLive": "on"` | **your explicit go** | refunds possible; sales are real |
+| 8 | Sign-in for everyone: `golive.sh sign-in production` (and `java production on` once the quota is there) | you, about 30 min | yes |
+| 9 | Fill in `content/legal/owner.toml` and publish the pricing, terms, privacy, refund and contact pages (PR-LEGAL-001) | you + lawyer | yes |
+| 10 | Live payments, then the locks: `golive.sh payments production`, `premium production` | **your explicit go** | refunds possible; sales are real |
 
-Staging (`staging.learners-room.com`, about $0 to $1 a month) can run steps 5 to 8 first if you approve creating it.
+Until step 8 everything happens on staging (about $1 a month), away from real learners and real money.
 
 ## After every deploy (automatic, in `deploy to AWS`)
 

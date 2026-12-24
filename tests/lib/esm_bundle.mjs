@@ -22,14 +22,17 @@ const stub = { name: 'stub', setup(b) {
 } };
 const LOADER = {
   lrLight: 'export function lrLight(T, ids, keys, b){ ids.forEach(id => T[id] && Object.defineProperty(T[id], "_b", {value: b, configurable: true})); }',
-  lrHeavy: 'export function lrHeavy(T, H){ Object.entries(H).forEach(([id, f]) => Object.assign(T[id], f)); }' };
+  lrHeavy: 'export function lrHeavy(T, H){ Object.entries(H).forEach(([id, f]) => Object.assign(T[id], f)); }',
+  lrPrem: 'export function lrPrem(list, H){ list.forEach(r => { if (H[r.id]) { Object.assign(r, H[r.id]); delete r.prem; delete r.pb; } }); return true; }' };
 /* Generated data split into a light module and per-lesson heavy ones (gen/X.js + gen/X.heavy.N.js): the tests read whole
-   lessons, so every heavy part of each data module the entries reach is imported first (a heavy part imports its light module). */
+   lessons, so every heavy part of each data module the entries reach is imported first (a heavy part imports its light module). The same for a list's
+   premium fields (gen/X_PREM.js, build.py prem_split). */
 const build = pre => esbuild.build({ stdin: { contents: [...pre.map(f => `import ${JSON.stringify(f)};`), ...job.entries.map(f => `export * from ${JSON.stringify('./' + f)};`)].join('\n'), resolveDir: JS, sourcefile: 'test-entry.js' },
   bundle: true, write: false, metafile: true, format: 'iife', globalName: '__LR', platform: 'neutral', target: 'esnext', charset: 'utf8', logLevel: 'silent', plugins: [stub] });
 let r = await build([]);
 const GEN = path.join(JS, 'gen'), genFiles = fs.existsSync(GEN) ? fs.readdirSync(GEN) : [];
 const heavy = Object.keys(r.metafile.inputs).map(i => path.resolve(i)).filter(p => path.dirname(p) === GEN)
-  .flatMap(p => { const base = path.basename(p, '.js'); return genFiles.filter(f => f.startsWith(base + '.heavy.') && /\.heavy\.\d+\.js$/.test(f)).map(f => './gen/' + f); });
+  .flatMap(p => { const base = path.basename(p, '.js'); return genFiles.filter(f => (f.startsWith(base + '.heavy.') && /\.heavy\.\d+\.js$/.test(f))
+    || (/_PREM\.js$/.test(f) && fs.readFileSync(path.join(GEN, f), 'utf8').slice(0, 2000).includes(`'./${base}.js'`))).map(f => './gen/' + f); });
 if (heavy.length) r = await build(heavy);
 process.stdout.write(r.outputFiles[0].text);

@@ -51,7 +51,7 @@ Parameters:
       with \n for line breaks, or empty. When set, CloudFront serves /p/* (premium lessons) only to a browser holding
       a cookie signed with the private half, which the accounts API keeps in Secrets Manager and gives only to an
       account whose purchase record says Full Access. Empty: /p/* is served like the rest of the site (nothing locked).
-      Steps: infra/aws/README.md, "Premium lessons".
+      Steps: infra/aws/README.md, "Going live".
   EnableWaf:
     Type: String
     Default: "no"

@@ -29,8 +29,8 @@ $0.0000133334 per GB-second.
 | 10,000 | $0 (200 GB) | $0 (5 M) | $0 (free 10,000) | $3 | about $0.40 | $6.25 | $1.60 | **about $11** |
 | 100,000 | about $85 (2 TB: 1 TB over the free tier) | about $40 (50 M) | about $495 (90,000 over the free tier at $0.0055) | $30 | about $6 | $62.50 | $1.60 | **about $720** |
 
-Paddle's fee is per sale (5% + $0.50, about $1.50 on $19.99) and is not in the table. At 100,000 learners the bill is
-covered by about 40 sales a month.
+Paddle's fee is per sale (5% + $0.50, about $2.00 on $29.99) and is not in the table. At 100,000 learners the bill is
+covered by about 26 sales a month.
 
 **The biggest line at scale is Cognito**, and it counts only learners who sign in. Guests (who keep progress in the
 browser) cost almost nothing.

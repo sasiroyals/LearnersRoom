@@ -282,7 +282,7 @@ class AccountsStack(cdk.Stack):
         # ---------- the premium pass (LR-SEC-004): the Full Access cookie for /p/* ----------
         # Off until cdk.json says "premium": "on". Then the owner has made the signing key pair, put the private half in
         # Secrets Manager (premiumSecretName, {"private_key_pem", "key_id"}) and the public half in the hosting stack
-        # (PremiumPublicKeyPem): infra/aws/README.md, "Premium lessons". Only this function can read that secret, and it
+        # (PremiumPublicKeyPem): infra/aws/README.md, "Going live". Only this function can read that secret, and it
         # can only read purchase records (GetItem), never write them.
         premium_fn = None
         if ctx("premium") == "on":

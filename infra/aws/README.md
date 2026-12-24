@@ -1,4 +1,4 @@
-# Learners Room on AWS — Phase 0 (hosting only)
+# Learners Room on AWS
 
 This puts the same site that GitHub Pages serves onto AWS:
 
@@ -127,235 +127,113 @@ Checked against AWS pricing in December 2026. CloudFront's always-free allowance
 **Expected bill: $0 a month at today's traffic**, and a few cents at most. The budget alert emails you if the month
 is forecast to pass **$5** (change `MonthlyBudgetUSD` to adjust).
 
-## Sign in with Google (Phase 1: accounts)
+## Going live: accounts, payments, locks and Java
 
-Learners press **Continue with Google**, pick their Google account on Google's own page, and come back signed in.
-Their progress is then saved to their account and follows them to every device. The first time someone signs in
-on a browser, whatever progress that browser already has moves into their account.
+One script does the AWS side, one step at a time: [`golive.sh`](golive.sh). It says what is already set up and which
+command comes next, and every step can be run again. Each part stays off until you run its step. Staging comes
+first: it is a full copy of the site with its own accounts and Paddle's test cards, so nothing there touches real money
+or a real learner.
 
-```
-learner ─▶ learners-room.com ─"Continue with Google"─▶ auth.learners-room.com (Amazon Cognito) ─▶ Google's sign-in page
-              ▲                                                                                      │
-              └──────────────────────────── back with a one-time code ───────────────────────────────┘
-learners-room.com ─(signed-in token)─▶ API Gateway ─▶ Python Lambda ─▶ DynamoDB (each learner's progress)
-```
+**Open it once in AWS CloudShell** (the `>_` button at the top of the AWS console, region **us-east-1**):
 
-The backend is a CDK app in [`infra/cdk`](../cdk). Learners Room never sees a Google password, and the Google
-client secret is kept in AWS Secrets Manager: you paste it into the AWS console, never into chat or GitHub.
-
-**What it costs:** Cognito is free for the first 10,000 learners who sign in each month. The API, the Lambda
-and the table cost about $1 a month at 1,000 active learners and up to about $7 at 10,000. The secret in Secrets
-Manager is $0.40 a month. Your $5 budget alert covers this.
-
-Do the parts below in order. All of it is clicks, except part D, where you paste four lines into AWS's own
-browser terminal.
-
-### A. Create the Google sign-in (Google Cloud, free, about 10 minutes)
-
-1. Open <https://console.cloud.google.com/> and sign in with the Google account that should own the app.
-2. Top bar → project picker → **New project** → name `Learners Room` → **Create**, then select that project.
-3. Left menu (☰) → **APIs & Services** → **OAuth consent screen** (Google may call it **Google Auth Platform**)
-   → **Get started**.
-   * **App name:** `Learners Room` · **User support email:** your email → **Next**
-   * **Audience:** **External** → **Next**
-   * **Contact information:** your email → **Next** → tick the agreement → **Create**
-4. Left menu → **Branding**. Under **Authorized domains** → **Add domain** → `learners-room.com`.
-   **Application home page:** `https://learners-room.com` → **Save**.
-5. Left menu → **Audience** → **Publish app** → **Confirm**. (Learners Room only asks for name, email and
-   profile picture, so Google does not need to review it. Without this step only test users you list could sign in.)
-6. Left menu → **Clients** → **Create client**.
-   * **Application type:** **Web application** · **Name:** `Learners Room`
-   * **Authorized JavaScript origins** → **Add URI** → `https://auth.learners-room.com`
-   * **Authorized redirect URIs** → **Add URI** → `https://auth.learners-room.com/oauth2/idpresponse`
-   * **Create**. A box shows the **Client ID** and **Client secret**. Leave it open for part B
-     (or press **Download JSON** and keep that file private).
-
-### B. Put the Google keys in AWS Secrets Manager (about 3 minutes)
-
-1. Open <https://console.aws.amazon.com/>, region **US East (N. Virginia) us-east-1** (top right).
-2. Search bar → **Secrets Manager** → **Store a new secret**.
-3. **Secret type:** **Other type of secret**. Under **Key/value pairs** add two rows:
-   * key `client_id`, value: the Client ID from Google
-   * **Add row** → key `client_secret`, value: the Client secret from Google
-4. **Next** → **Secret name:** `learnersroom/google-oauth` (exactly this) → **Next** → **Next** → **Store**.
-
-### C. Check the alert email (no clicks if you already confirmed it)
-
-The account API sends its error alarms to the same `learnersroom-alerts` email as the website. If you never
-clicked *Confirm subscription* in the AWS email from Phase 0, search your inbox for it and click it now.
-
-### D. Create the accounts backend (AWS CloudShell, about 20 minutes, mostly waiting)
-
-1. In the AWS console (still **us-east-1**), click the **CloudShell** icon (a `>_` square) in the top bar.
-   A terminal opens at the bottom of the page. It is already signed in as you.
-2. Paste these lines and press Enter. They download this repository, install the tools, prepare CDK in your
-   account once (`bootstrap`), and create the stack:
+1. On GitHub: the repository → **Code** → **Download ZIP**. (This works while the repository is public and after it is private.)
+2. In CloudShell: **Actions** → **Upload file** → the ZIP. Then paste:
    ```bash
-   sudo dnf install -y -q python3.11 && git clone -q --depth 1 https://github.com/sasiroyals/LearnersRoom.git && cd LearnersRoom/infra/cdk
-   python3.11 -m venv .venv && . .venv/bin/activate && pip install -q -r requirements.txt
-   npx -y aws-cdk@2 bootstrap
-   npx -y aws-cdk@2 deploy --require-approval never
+   rm -rf ~/LearnersRoom-main && unzip -q -o ~/LearnersRoom-main.zip -d ~ && cd ~/LearnersRoom-main && bash infra/aws/golive.sh
    ```
-3. Wait until it prints **✅ learnersroom-accounts** and a list of **Outputs** (10–25 minutes: AWS issues a
-   certificate for `auth.learners-room.com` and sets up the sign-in domain). If CloudShell is closed meanwhile,
-   the work carries on; check **CloudFormation → Stacks → learnersroom-accounts** for **CREATE_COMPLETE**.
 
-### D2. Send learners-room.com/api to the accounts backend (3 minutes)
+After a newer version is merged, upload a new ZIP the same way before running a step.
 
-Sign-in keeps its long-lived token in a secure cookie on the site's own address, so the page's scripts never see it.
-For that, CloudFront must pass `https://learners-room.com/api/...` to the accounts backend:
+| Step | Command | What you need at hand |
+|---|---|---|
+| 1. Room for Java | `bash infra/aws/golive.sh quota` | nothing; free, AWS answers in a day or two |
+| 2. The staging site | `bash infra/aws/golive.sh staging-site` | GitHub open, for the three clicks it prints |
+| 3. Sign-in on staging | `bash infra/aws/golive.sh sign-in staging` | the Google client from "The Google sign-in" below |
+| 4. Test payments | `bash infra/aws/golive.sh payments staging` | a Paddle **sandbox** account |
+| 5. Locks on staging | `bash infra/aws/golive.sh premium staging` | nothing |
+| 6. Sign-in for everyone | `bash infra/aws/golive.sh sign-in production` | the same Google client |
+| 7. Java (when AWS has said yes) | `bash infra/aws/golive.sh java production on` | nothing |
+| 8. **Real payments** | `bash infra/aws/golive.sh payments production` | Paddle's approval, the published pages, live keys |
+| 9. **Lock the paid lessons** | `bash infra/aws/golive.sh premium production` | nothing |
 
-1. **CloudFormation → Stacks → learnersroom-accounts → Outputs**: copy the value of **ApiOriginDomain**
-   (it looks like `abc123.execute-api.us-east-1.amazonaws.com`).
-2. **CloudFormation → learnersroom-hosting → Update** (*Make a direct update*) → **Replace existing template** →
-   upload the newest `learnersroom-hosting.yaml` → **Next** → paste it into **AccountsApiDomain**, leave the other
-   values as they are → **Next** → **Next** → **Submit**. Wait for **UPDATE_COMPLETE** (CloudFront takes a few minutes).
+Between 5 and 6, try the whole path on staging: buy with card `4242 4242 4242 4242`, open a paid lesson, refund it in
+Paddle's sandbox, and see the lesson lock again. Steps 8 and 9 ask you to type `GO LIVE` and `LOCK`.
 
-The site turns Google sign-in on only when its settings name this route, so do this before step E.
+**Undo:** `golive.sh premium <site> off` opens every lesson again, and `golive.sh java <site> off` stops the Java
+runner. To stop selling, archive the price in Paddle. To remove staging: delete the stacks `learnersroom-staging-accounts`
+and then `learnersroom-staging` (empty its bucket first).
 
-The same update can switch on **EnableWaf** (per-address rate limits in front of the whole site). It costs about
-7 US dollars a month, so it stays **no** unless you decide otherwise. Without it, the account API still limits each
-learner (120 requests a minute, 2,000 saved items a minute, 20,000 a day) and caps the whole API at 50 requests a second.
+**What it costs a month:** accounts and payments about $1 at 1,000 active learners and up to about $7 at 10,000 (Cognito
+is free for the first 10,000), $0.40 for each secret (up to 3 a site), staging about $1. Java: below.
 
-### E. Turn it on in the site (1 minute)
+### The Google sign-in (Google Cloud, free, about 10 minutes, once)
 
-GitHub → repository → **Actions** → **deploy to AWS** → **Run workflow** → **Run workflow**. When it turns green,
-its summary says **Sign in with Google: on**. From now on every deploy keeps it on.
+1. Open <https://console.cloud.google.com/> with the Google account that should own the app. Top bar → project picker →
+   **New project** → `Learners Room` → **Create**, then select it.
+2. ☰ → **APIs & Services** → **OAuth consent screen** (or **Google Auth Platform**) → **Get started**: app name
+   `Learners Room`, your support email, audience **External**, your contact email → **Create**.
+3. **Branding** → **Authorized domains** → `learners-room.com`; home page `https://learners-room.com` → **Save**. Once the
+   privacy policy is published, add `https://learners-room.com/#/legal/privacy` too.
+4. **Audience** → **Publish app** → **Confirm**. Learners Room asks only for name, email and picture, so Google has nothing to review.
+5. **Clients** → **Create client** → **Web application** → `Learners Room`, with both sites in it:
+   * **Authorized JavaScript origins:** `https://auth.learners-room.com` and `https://auth-staging.learners-room.com`
+   * **Authorized redirect URIs:** `https://auth.learners-room.com/oauth2/idpresponse` and `https://auth-staging.learners-room.com/oauth2/idpresponse`
+   * **Create**. Keep the **Client ID** and **Client secret** for steps 3 and 6: the script asks for them, and the
+     secret goes straight to AWS Secrets Manager.
 
-### F. Try it
+### Paddle
 
-Open <https://learners-room.com> in a private window → **Log in** → **Continue with Google** → choose your
-account. You come back signed in, the avatar menu says **Free Member** and **All progress saved to your account**.
-Open the site on your phone, sign in with the same Google account, and your progress is there.
+Price, product and currency are in [`content/plan.json`](../../content/plan.json); the script checks that Paddle's price
+is the same before it saves any key. In Paddle (sandbox first, then live): **Catalog** → a product `Full Access` with one
+**one-time** price. The script prints the webhook address to paste and names each key it needs. Before Paddle approves
+the live account it looks at the site, so publish the pricing, terms, privacy and refund pages first
+([`content/legal/README.md`](../../content/legal/README.md)). The script refuses real payments until they are published.
+
+### What is locked
+
+Python and Java are free. Every other module is in Full Access, with the first 3 lessons, problems and interview questions
+of each free (`preview` in `content/plan.json`; `build.py` `free_lists`). A paid lesson's files are in `p/`, which
+CloudFront sends only to a browser holding a cookie that the accounts API signs for an account with a purchase. Each
+deploy checks that `p/` answers 403 without it.
+
+While the repository or its GitHub Pages copy is public, anyone can read the paid lessons there. **Make it private
+before step 8.**
+
+### Java answers for Important 150
+
+Python runs in the learner's browser. Java needs a server: a Lambda function (`infra/java-runner`) that only signed-in
+learners reach, up to **150 runs a day and 10 a minute each**.
+
+* About **$1 to $1.50 per 10,000 runs**; Lambda's free tier covers roughly the first 50,000 to 80,000 a month.
+* **Worst case about $260 a month**, because at most 3 runs happen at once (`javaConcurrency` in `infra/cdk/cdk.json`; 1 gives about
+  $90). An alarm emails you when runs are turned away because all 3 are busy.
 
 ### If something goes wrong
 
-* **Google says "redirect_uri_mismatch"**: in Google Cloud → Clients → your client, the redirect URI must be
-  exactly `https://auth.learners-room.com/oauth2/idpresponse` (no slash at the end).
-* **The deploy in part D stops with "Secrets Manager can't find the specified secret"**: the secret name in part B
-  must be exactly `learnersroom/google-oauth`, in us-east-1.
-* **The deploy says the domain is not valid / parent domain has no A record**: `learners-room.com` itself must open
-  the site first (Phase 0, "Your own domain").
-* **Update the backend later** (after a pull request changes `infra/cdk`): open CloudShell and paste
-  ```bash
-  cd LearnersRoom && git pull -q && cd infra/cdk && . .venv/bin/activate && pip install -q -r requirements.txt && npx -y aws-cdk@2 deploy --require-approval never
-  ```
-  (If CloudShell was reset, run all of part D step 2 again; it updates the stack instead of making a new one.)
-* **Turn accounts off:** CloudFormation → `learnersroom-accounts` → **Delete**, then run the **deploy to AWS**
-  workflow once. The learner list and the progress table are kept on purpose (deletion protection), so nobody's
-  progress is lost.
+* **"redirect_uri_mismatch" from Google:** the redirect address in the Google client must be exactly the one the script
+  prints, with no slash at the end.
+* **"parent domain has no A record":** the site itself must open first ("Your own domain" above, or step 2 for staging).
+* **A step stopped halfway:** run the same command again. It carries on from what exists.
+* **CloudShell closed during a deploy:** the deploy goes on. Look at **CloudFormation** → **Stacks**, then run the step again.
+* **New backend code** (a pull request changed `infra/`): `bash infra/aws/golive.sh deploy staging`, try it, then `deploy production`.
+* **Change a key:** run the site's `sign-in` or `payments` step again with the new one.
+* **Remove accounts altogether:** delete the stack `learnersroom-accounts`, then run the **deploy to AWS** workflow. The list of learners, their
+  progress and purchases are kept on purpose (deletion protection).
 
 ### Good to know
 
-* Signing in keeps a learner signed in on that browser for up to 90 days. **Log out** saves their progress, ends
-  the sign-in, and clears this browser, so the next person starts clean.
-* When the same item was changed on two devices before signing in, the account keeps both where it can (lists are
-  joined, records merged, the larger number kept); for a code draft the account's copy wins.
-* Accounts made earlier with an email and password on one browser are still offered on that browser's
-  **Log in** page under *move an account made on this browser*: entering the old password moves its progress into
-  the Google account. No new email/password accounts can be made once Google sign-in is on.
-* Google shows its account chooser when more than one Google account is signed in on the device; with only one,
-  it continues with that account (Cognito's free tier cannot force the chooser).
+* A learner stays signed in on a browser for up to 90 days. **Log out** saves their progress and clears that browser.
+* A purchase belongs to the Google account, not to the sign-in record: someone who deletes their account and comes back
+  with the same Google account still has Full Access. A test purchase never counts on the real site.
+* When something was changed on two devices before signing in, the account keeps both where it can (lists are joined, the
+  larger number kept); for a code draft the account's copy wins.
+* Google shows its account chooser only when more than one Google account is signed in on the device.
+* `EnableWaf` in the hosting stack adds per-address rate limits for about $7 a month. It is off. Without it the API
+  still limits each learner (120 requests a minute) and the whole API (50 requests a second).
 
-## Java answers for Important 150 (off until you say yes)
+### The staging site
 
-Python answers run in the learner's browser for free. Java answers need a server: the Java runner
-(`infra/java-runner`) is a Lambda function behind the accounts API, so the accounts backend (above) must be on first,
-and only signed-in learners can run Java.
-
-**What it costs** (Lambda x86 in us-east-1, 2 GB of memory, [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/)):
-
-* One run is about 3 to 6 GB-seconds (javac, then the program, or the debugger for Visualize): roughly **$1 to $1.50
-  per 10,000 Java runs**, plus $0.01 for the API calls.
-* Lambda's free tier (400,000 GB-seconds a month) covers roughly the first 50,000 to 80,000 runs every month.
-* The image is stored in ECR: about $0.07 a month. The network is private subnets with no NAT gateway: $0.
-* **Worst case:** at most 3 runs at once (`javaConcurrency`), so even if someone kept it busy around the clock the
-  bill cannot pass about **$260 a month**; set `javaConcurrency` to 1 for a cap of about $90. An alarm emails you when
-  runs are being turned away because all 3 are busy.
-
-**Before you switch it on: ask AWS for more Lambda runs (free, once).** A new AWS account may run only 10 Lambda
-functions at once, and the runner needs room for 3 of its own. In the AWS console (us-east-1): **Service Quotas** →
-**AWS services** → **AWS Lambda** → **Concurrent executions** → **Request increase at account level** → **1000** →
-**Request**. AWS usually approves within a day and emails you. Until then the deploy below leaves the Java runner
-off by itself and prints a note saying so; Google sign-in deploys as usual.
-
-**Switch it on** (`cdk.json` already says `"javaRunner": "on"`). Use CloudShell; it takes about 15 minutes, mostly building the image, and CloudShell has Docker:
-
-```bash
-cd LearnersRoom && git pull -q && cd infra/cdk && . .venv/bin/activate && pip install -q -r requirements.txt
-npx -y aws-cdk@2 deploy --require-approval never
-```
-
-Then run the **deploy to AWS** workflow once, so that the site's `config/accounts.json` says `"java": "on"`.
-If CloudShell was reset since part D, run part D step 2 again instead; it does the same.
-
-**Switch it off:** set `"javaRunner": "off"` in `infra/cdk/cdk.json`, deploy as above, then run the **deploy to AWS** workflow. The page goes back
-to saying Java is not run.
-
-## Premium lessons (LR-SEC-004): locked on the server (off until you say yes)
-
-Today every lesson file is public. The build already keeps premium lessons apart: they are in `p/` (DSA lessons
-outside Foundations, Important 150 problems after the first four Easy ones, System Design and AI System Design
-chapters outside the free ones, playground challenges other than the URL shortener, premium interview answers and
-Tony's passages from them). These steps make CloudFront send `p/` only to a browser holding a cookie signed by the
-accounts API, which signs it only for an account whose purchase record says Full Access.
-
-**Switch it on only together with a checkout** (payments, next phase): with the locks on and no way to buy, premium
-lessons cannot be opened by anyone. Google sign-in (parts A–F above) must be on first.
-
-1. **Make the key pair** (CloudShell, us-east-1). The private half never leaves AWS:
-
-   ```bash
-   openssl genrsa -out premium.pem 2048 && openssl rsa -pubout -in premium.pem -out premium.pub.pem
-   awk 'NF {printf "%s\\n", $0}' premium.pub.pem; echo     # the public half as one line, for step 2
-   ```
-
-2. **Give the public half to the hosting stack**: CloudFormation → `learnersroom-hosting` → **Update** → **Use
-   existing template** → parameter **PremiumPublicKeyPem** = the line from step 1 → Submit. From now on `/p/*`
-   answers 403 without the cookie. Copy the output **PremiumKeyId**.
-
-3. **Keep the private half in Secrets Manager**, then delete the file:
-
-   ```bash
-   python3 -c "import json,sys; print(json.dumps({'private_key_pem': open('premium.pem').read(), 'key_id': sys.argv[1]}))" KEY_ID_FROM_STEP_2 > s.json
-   aws secretsmanager create-secret --name learnersroom/premium-signing --secret-string file://s.json
-   shred -u premium.pem s.json
-   ```
-
-4. **Turn on the pass**: set `"premium": "on"` in `infra/cdk/cdk.json`, deploy the accounts stack as in part D, then
-   run the **deploy to AWS** workflow. The site's `config/accounts.json` now says `"premium": "on"`, the page shows
-   locks, and the deploy checks that the live `p/` files answer 403 without the cookie.
-
-**Rotate the key**: repeat steps 1–3 with a new secret value (update-secret) and the new public key; the
-`CallerReference` in the template must change too (`-premium-2`). **Switch it off**: empty **PremiumPublicKeyPem**,
-set `"premium": "off"`, deploy both, run the deploy workflow.
-
-## Staging site (staging.learners-room.com) — ready, not created yet
-
-A second, separate copy of the site where any branch can be checked before it reaches learners-room.com.
-Nothing here is created until you run these steps; the owner approved the idea on 2026-12-09, and creating it
-needs a separate go.
-
-* `learnersroom-staging.yaml` — its own private bucket, CloudFront address (cheapest edge set, `PriceClass_100`),
-  certificate and DNS records for `staging.learners-room.com`. Every page carries `X-Robots-Tag: noindex` and the
-  deploy writes a `robots.txt` that blocks crawlers, so staging never shows up in search results. No sign-in, no API,
-  no WAF. Its deploy role `learnersroom-staging-deploy` trusts only GitHub jobs in the repository's **staging**
-  environment and can write only to the staging bucket.
-* `../../.github/workflows/deploy-staging.yml` — manual only: **Actions → deploy staging → Run workflow**, pick a
-  branch. It builds, uploads with the same rules as production (`publish-site.sh`), refreshes CloudFront and checks
-  that staging serves exactly that commit, Brotli-compressed and not indexed.
-* Cost: about $0 to $1 a month. CloudFront's always-free tier (1 TB and 10 million requests a month) and the CloudFront
-  Functions free tier cover a checking site; S3 holds about 40 MB; DNS alias records in the existing zone are free.
-  The production stack's monthly cost alert covers the whole account, staging included.
-
-**Steps (about 15 minutes, once you say go):**
-1. Route 53 → **Hosted zones** → `learners-room.com` → copy the **Hosted zone ID**.
-2. CloudFormation (us-east-1) → **Create stack** → upload `learnersroom-staging.yaml` → stack name
-   `learnersroom-staging` → **HostedZoneId**: the id from step 1 → tick the IAM acknowledgement → **Submit**.
-   Wait for **CREATE_COMPLETE** (about 10 minutes; the certificate is checked through DNS by itself).
-3. GitHub → repository **Settings → Environments → New environment** → name it `staging`. Optional: under
-   *Deployment branches* allow only the branches you want to try. Add the environment **variable**
-   `AWS_STAGING_DEPLOY_ROLE_ARN` = the stack's **DeployRoleArn** output.
-4. **Actions → deploy staging → Run workflow**, pick a branch. The summary shows the address.
-
-To remove it later: empty the staging bucket, then delete the `learnersroom-staging` stack.
+`learnersroom-staging.yaml` is its own bucket, CloudFront address, certificate and DNS records for
+`staging.learners-room.com`, hidden from search engines. Its deploy role trusts only this repository's **staging**
+environment on GitHub and can write only to the staging bucket. **Actions → deploy staging → Run workflow** puts any
+branch there, with the same upload rules as production, and checks that staging serves exactly that commit.

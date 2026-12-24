@@ -226,14 +226,14 @@ def test_a_lesson_brings_only_its_own_text():
     """Phase 2B (LR-PERF-001): each System Design lesson's chapters, each DSA lesson's page text, each Important 150
     problem's text, solutions and help and each Architecture Playground challenge's brief, tests and reference are a
     bundle of their own (build.py heavy_split), so a lesson page does not
-    download all its deck's lessons; the umbrellas (sd-p, ai-p, sd-c, ai-c, dsa-l, i150-p, ch, nq-l, ml-l, lm-l) still bring a whole deck
+    download all its deck's lessons; the umbrellas (sd-p, ai-p, sd-c, ai-c, dsa-l, i150-p, ch, nq-l, ml-l, lm-l, sql-l) still bring a whole deck
     for the interview bank, the mock interview and Tony. The page itself carries none of their hashes (each family's
     second manifest does)."""
     M, page, more = manifest(), site_data(), more_data()
     fam = page["more"]["decks"]
     assert fam == {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150", "ch": "build", "nq-l": "nosql", "ml-l": "ml", "lm-l": "llm", "sql-l": "sql"}
     assert set(fam) <= set(more["bundles"]) and not set(fam) & set(page["bundles"])
-    slots = {b: v for b, v in M.items() if re.fullmatch(r"((sd|ai)-[pc]|dsa-l|i150-p|ch|nq-l|ml-l|lm-l)-\d+", b)}
+    slots = {b: v for b, v in M.items() if re.fullmatch(r"((sd|ai)-[pc]|dsa-l|i150-p|ch|nq-l|ml-l|lm-l|sql-l)-\d+", b)}
     assert set(slots) <= set(more["bundles"]) and not set(slots) & set(page["bundles"])
     deck = lambda b: b.rsplit("-", 1)[0]
     assert all(v["deps"] == [fam[deck(b)]] for b, v in slots.items())

@@ -54,8 +54,8 @@ different words; the learner can compare with the strong answer.
 
 ## Access and privacy
 
-`src/js/07b-access.js` holds the free/premium rules (Python and Java free; DSA Foundations, the first four Easy
-Important 150 problems, the first four System Design concepts and the URL shortener free; the rest premium).
+`src/js/07b-access.js` holds the free/premium rules (Python and Java free; the first 3 lessons, problems and
+interview questions of every other module free; the rest premium).
 Retrieval and quizzes skip anything `lrCanSee` refuses, so Tony cannot quote locked content. Locks are off on the
 live site until server-side entitlements exist; the test switches on a preview to check that nothing leaks.
 
