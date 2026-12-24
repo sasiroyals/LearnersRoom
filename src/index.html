@@ -110,6 +110,30 @@
       </div>
     </div>
 
+    <section class="h-sec h-up" id="h-up" aria-labelledby="up-h">
+      <div class="h-wrap up-w">
+        <div class="up-t">
+          <h2 id="up-h">You only ever see the page.</h2>
+          <p id="up-p" aria-live="polite">Every tap falls through layers most people never see. Look underneath.</p>
+          <div class="up-acts"><button type="button" class="up-go" id="up-go"><span id="up-go-t">Look underneath</span></button><button type="button" class="up-close" id="up-close" hidden>Close it</button></div>
+          <p class="up-num"><b id="up-num-n"></b><span id="up-num-t"></span></p>
+        </div>
+        <div class="up-stage" id="up-stage">
+          <div class="up-cv"><canvas id="up-c" aria-hidden="true"></canvas></div>
+          <ol class="up-list" id="up-list" aria-label="The layers under the page">
+          <li><div class="up-lb"><i aria-hidden="true"></i><span><b>Your page</b><span class="up-lb-s"></span></span></div></li>
+          <li><button type="button" class="up-lb" aria-pressed="false"><i aria-hidden="true"></i><span><b>CDN</b><span class="up-lb-s"></span></span></button></li>
+          <li><button type="button" class="up-lb" aria-pressed="false"><i aria-hidden="true"></i><span><b>App servers</b><span class="up-lb-s"></span></span></button></li>
+          <li><button type="button" class="up-lb" aria-pressed="false"><i aria-hidden="true"></i><span><b>Redis</b><span class="up-lb-s"></span></span></button></li>
+          <li><button type="button" class="up-lb" aria-pressed="false"><i aria-hidden="true"></i><span><b>Postgres</b><span class="up-lb-s"></span></span></button></li>
+          </ol>
+        </div>
+        <details class="h-how up-how"><summary>How these numbers are made</summary>
+          <p>The same model as the live shop above, at 30,000 page views a second: the CDN answers 80% of them, Redis answers 90% of the reads that reach it, and nine app servers run your code. Real trips take milliseconds. They are slowed down here so you can follow one.</p>
+        </details>
+      </div>
+    </section>
+
     <section class="h-sec" aria-labelledby="h-tracks-h">
       <div class="h-wrap">
         <header class="h-head"><h2 id="h-tracks-h">Four tracks, one way of learning</h2><p>Start anywhere. Each track runs on the same idea: see the machine work, then change it.</p></header>

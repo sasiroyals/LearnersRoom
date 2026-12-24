@@ -74,6 +74,7 @@ __export(entry_shell_exports, {
   RM: () => RM,
   Rig: () => Rig,
   RigModel: () => RigModel,
+  UP_SPEC: () => UP_SPEC,
   afterAuth: () => afterAuth,
   alOpen: () => alOpen,
   askDelete: () => askDelete,
@@ -340,6 +341,28 @@ __export(entry_shell_exports, {
   toast: () => toast,
   tryOpen: () => tryOpen,
   tt: () => tt,
+  up: () => up,
+  upBind: () => upBind,
+  upDraw: () => upDraw,
+  upFacts: () => upFacts,
+  upFocus: () => upFocus,
+  upFrame: () => upFrame,
+  upHit: () => upHit,
+  upKick: () => upKick,
+  upLabels: () => upLabels,
+  upModel: () => upModel,
+  upPaintSprites: () => upPaintSprites,
+  upRoute: () => upRoute,
+  upSetOpen: () => upSetOpen,
+  upSheets: () => upSheets,
+  upSize: () => upSize,
+  upStart: () => upStart,
+  upStep: () => upStep,
+  upStill: () => upStill,
+  upStop: () => upStop,
+  upSync: () => upSync,
+  upTargets: () => upTargets,
+  upWords: () => upWords,
   youSubLocal: () => youSubLocal
 });
 
@@ -719,18 +742,18 @@ function lrClearMine(only) {
   keys.forEach(lrDrop);
 }
 function lrPark(id, only) {
-  const box = Object.fromEntries(Object.entries(lrMineKeys()).filter(([k]) => !only || only(k)));
+  const box2 = Object.fromEntries(Object.entries(lrMineKeys()).filter(([k]) => !only || only(k)));
   const old = lrJSON(LR_BOX(id));
   if (old) Object.entries(old).forEach(([k, v]) => {
-    if (!(k in box) && typeof v === "string") box[k] = v;
+    if (!(k in box2) && typeof v === "string") box2[k] = v;
   });
-  if (Object.keys(box).length) lrPut(LR_BOX(id), JSON.stringify(box));
+  if (Object.keys(box2).length) lrPut(LR_BOX(id), JSON.stringify(box2));
   lrClearMine(only);
 }
 function lrRestore(id, merge) {
-  const box = lrJSON(LR_BOX(id));
-  if (!box) return false;
-  Object.entries(box).forEach(([k, v]) => {
+  const box2 = lrJSON(LR_BOX(id));
+  if (!box2) return false;
+  Object.entries(box2).forEach(([k, v]) => {
     if (!lrMine(k) || typeof v !== "string") return;
     const here = lrRaw(k);
     lrPut(k, merge && here !== null && here !== v ? merge(v, here) : v);
@@ -1128,10 +1151,10 @@ function modeDraw(m, was) {
   $("#home").hidden = m !== "home";
   $("#auth").hidden = m !== "auth";
   $("#sd").hidden = m !== "design";
-  Object.entries(PAGES).forEach(([k, P]) => {
-    const el = $(P.el);
+  Object.entries(PAGES).forEach(([k, P2]) => {
+    const el = $(P2.el);
     if (el) el.hidden = k !== m;
-    if (k !== m && was === k && P.stop) P.stop();
+    if (k !== m && was === k && P2.stop) P2.stop();
   });
   document.body.dataset.mode = m;
   if (m !== "auth" && /^#\/(login|signup)$/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
@@ -1150,18 +1173,18 @@ function modeDraw(m, was) {
   }
 }
 document.addEventListener("keydown", (e) => {
-  const P = PAGES[mode];
-  if (P && P.keys) P.keys(e);
+  const P2 = PAGES[mode];
+  if (P2 && P2.keys) P2.keys(e);
 });
 document.querySelectorAll(".modes .tab").forEach((t) => t.onclick = () => {
   const m = t.dataset.mode;
   lrWith(lrPageNeeds(m), () => {
-    const P = PAGES[m];
-    if (P && mode === m && P.home) {
-      P.home();
+    const P2 = PAGES[m];
+    if (P2 && mode === m && P2.home) {
+      P2.home();
       return;
     }
-    if (P && P.fromTab) P.fromTab();
+    if (P2 && P2.fromTab) P2.fromTab();
     setMode(m);
   });
 });
@@ -1439,9 +1462,9 @@ function routeQuiet(fn) {
 }
 function routeNow() {
   if (mode === "home") return "#/";
-  const P = PAGES[mode];
-  if (!P) return null;
-  return P.hash ? P.hash() : "#/" + mode + (P.route ? P.route() : "");
+  const P2 = PAGES[mode];
+  if (!P2) return null;
+  return P2.hash ? P2.hash() : "#/" + mode + (P2.route ? P2.route() : "");
 }
 function routeSync() {
   if (routing || mode === "auth") return;
@@ -1747,7 +1770,7 @@ function lrOpenTrack(id) {
   window.scrollTo(0, 0);
 }
 function lrRenderHub(area) {
-  const a = LR_AREA[area], box = $("#hub");
+  const a = LR_AREA[area], box2 = $("#hub");
   const tracks = lrTracks(area);
   const need = tracks.filter((t) => t.bundle && !t.live).map((t) => t.bundle);
   if (need.length) return lrWith(need, () => {
@@ -1758,12 +1781,12 @@ function lrRenderHub(area) {
     return;
   }
   const cards = tracks.some((t) => t.visual);
-  box.innerHTML = `<div class="dr-in lr-hub${cards ? " cards" : ""}"><header class="dr-top"><p class="al-eye">Learning catalog</p><h1>${esc(a.title)}</h1>
+  box2.innerHTML = `<div class="dr-in lr-hub${cards ? " cards" : ""}"><header class="dr-top"><p class="al-eye">Learning catalog</p><h1>${esc(a.title)}</h1>
       ${a.lede ? `<p class="al-lede">${esc(a.lede)}</p>` : ""}</header>
     ${cards ? `<div class="lr-cards">${tracks.map(lrTrackCard).join("")}</div>` : `<ol class="h-tracks">${tracks.map(lrTrackRow).join("")}</ol>`}</div>`;
-  box.querySelectorAll("[data-lr-track]").forEach((b) => b.onclick = () => lrOpenTrack(b.dataset.lrTrack));
+  box2.querySelectorAll("[data-lr-track]").forEach((b) => b.onclick = () => lrOpenTrack(b.dataset.lrTrack));
   if (cards) tracks.forEach((t) => {
-    const v = box.querySelector(`[data-lr-vis="${t.id}"]`);
+    const v = box2.querySelector(`[data-lr-vis="${t.id}"]`);
     if (v && t.visual) t.visual(v);
   });
 }
@@ -2015,9 +2038,9 @@ function prHubCard(S) {
   </a></li>`;
 }
 function renderPracticeHub() {
-  const box = $("#pr-list");
+  const box2 = $("#pr-list");
   const counts = PR_HUB.map(prHubCount), rows = PR_HUB.filter((S, i) => counts[i].n > 0), all = counts.reduce((a, c) => a + c.n, 0), done = counts.reduce((a, c) => a + c.d, 0);
-  box.innerHTML = `<div class="pset-in ph"><div class="ph-top"><div><h1>Practice</h1>
+  box2.innerHTML = `<div class="pset-in ph"><div class="ph-top"><div><h1>Practice</h1>
       <p class="pset-sub">Every subject’s exercises in one place. Pick a subject: its problems open in its own workspace, checked the same way as in the lessons.</p></div>
       <div class="ph-all"><span><b class="tnum">${done}</b> of <span class="tnum">${all}</span> exercises solved</span><span class="bar"><i style="width:${all ? (100 * done / all).toFixed(1) : 0}%"></i></span></div></div>
     <ul class="ph-grid" role="list">${rows.map(prHubCard).join("")}</ul>
@@ -2107,8 +2130,8 @@ Object.assign(RIG_KINDS, {
     help: "Stores embeddings (lists of numbers that stand for the meaning of text or images) and finds the nearest ones to a query with an approximate index such as HNSW. Copies add query capacity; shards split vectors that do not fit in one machine's memory.",
     prep(n) {
       if (typeof lrMaybe("sd").aiVector !== "function") return null;
-      const V = lrMod("sd").aiVector({ n: n.vectors, dims: n.dims, bits: n.bits, ef: n.ef });
-      return { cap: V.qps, ms: V.ms, cost: V.usdMonth, facts: [["Index", `${rigFmt.rps(V.n)} vectors × ${V.dims} numbers (${V.bits === 8 ? "int8" : "float32"}): ${lrMod("sd").aiFmt.gb(V.bytes)}`], ["Shards per copy", `${V.shards} × ${lrMod("sd").AI_SHARD.name} (${rigFmt.rps(V.perShard)} vectors each)`], ["Each query", `about ${V.comps.toLocaleString("en")} distances per shard, ${V.ms.toFixed(1)} ms`]] };
+      const V2 = lrMod("sd").aiVector({ n: n.vectors, dims: n.dims, bits: n.bits, ef: n.ef });
+      return { cap: V2.qps, ms: V2.ms, cost: V2.usdMonth, facts: [["Index", `${rigFmt.rps(V2.n)} vectors × ${V2.dims} numbers (${V2.bits === 8 ? "int8" : "float32"}): ${lrMod("sd").aiFmt.gb(V2.bytes)}`], ["Shards per copy", `${V2.shards} × ${lrMod("sd").AI_SHARD.name} (${rigFmt.rps(V2.perShard)} vectors each)`], ["Each query", `about ${V2.comps.toLocaleString("en")} distances per shard, ${V2.ms.toFixed(1)} ms`]] };
     }
   },
   /* embed: an encoder model on one L4 GPU turning text into vectors; cap is short queries a second (aiEmbed). */
@@ -2138,8 +2161,8 @@ Object.assign(RIG_KINDS, {
     help: "Keeps answers to earlier prompts with the embedding of each prompt. A new prompt whose embedding is close enough to a stored one gets the stored answer without calling the model. Set the closeness threshold too low and people get answers to a different question.",
     prep(n) {
       if (typeof lrMaybe("sd").aiVector !== "function") return null;
-      const V = lrMod("sd").aiVector({ n: n.entries || 1e6, dims: n.dims || 384 });
-      return { cap: V.qps, ms: V.ms + 1, cost: V.usdMonth, facts: [["Cached prompts", `${rigFmt.rps(V.n)} embeddings × ${V.dims} numbers: ${lrMod("sd").aiFmt.gb(V.bytes)} on ${V.shards} × ${lrMod("sd").AI_SHARD.name}`], ["Each lookup", `nearest stored prompt in ${V.ms.toFixed(1)} ms, plus 1 ms to fetch the answer`]] };
+      const V2 = lrMod("sd").aiVector({ n: n.entries || 1e6, dims: n.dims || 384 });
+      return { cap: V2.qps, ms: V2.ms + 1, cost: V2.usdMonth, facts: [["Cached prompts", `${rigFmt.rps(V2.n)} embeddings × ${V2.dims} numbers: ${lrMod("sd").aiFmt.gb(V2.bytes)} on ${V2.shards} × ${lrMod("sd").AI_SHARD.name}`], ["Each lookup", `nearest stored prompt in ${V2.ms.toFixed(1)} ms, plus 1 ms to fetch the answer`]] };
     }
   },
   /* guard: a guardrail classifier (a small encoder on one L4) reading each request's text once (aiGuard) */
@@ -2384,9 +2407,9 @@ var RigModel = {
       } else if (k === "dwh") {
         const scan = (spec.scan || I.n.scan || 200) * (I.n.part ? (spec.days || 7) / (spec.keep || 365) : 1), rate = RIG_DWH_SCAN * I.inst;
         const capQ = rate > 0 ? rate / scan : 0, capL = I.cap;
-        const useQ = capQ ? inR / capQ : inR ? 9 : 0, useL = capL ? inW / capL : inW ? 9 : 0, up = I.inst > 0 ? 1 : 0;
-        servedR = inR * up * (useQ > 1 ? 1 / useQ : 1);
-        servedW = inW * up * (useL > 1 ? 1 / useL : 1);
+        const useQ = capQ ? inR / capQ : inR ? 9 : 0, useL = capL ? inW / capL : inW ? 9 : 0, up2 = I.inst > 0 ? 1 : 0;
+        servedR = inR * up2 * (useQ > 1 ? 1 / useQ : 1);
+        servedW = inW * up2 * (useL > 1 ? 1 / useL : 1);
         r.util = Math.max(useQ, useL);
         I.ms = rate > 0 ? 1e3 * scan / rate : 0;
         r.facts.push(["Each report reads", `${scan >= 10 ? Math.round(scan) : scan.toFixed(1)} GB${I.n.part ? " (only the days it needs)" : " (everything: not partitioned)"}`], ["Report time", rigFmt.ms(I.ms)], ["Reports a second", rigFmt.rps(capQ)]);
@@ -3134,6 +3157,963 @@ var Rig = {
 };
 window.LR_RIG = { RigModel, RIG_KINDS };
 
+// src/js/18a-under.js
+var UP_SPEC = { rps: 3e4, reads: 1, cdn: 0.8, redis: 0.9, servers: 9 };
+function upModel(redis) {
+  const nodes = [
+    { id: "users", kind: "client" },
+    { id: "cdn", kind: "cdn", hit: UP_SPEC.cdn },
+    { id: "app", kind: "app", n: UP_SPEC.servers },
+    ...redis ? [{ id: "cache", kind: "cache", hit: UP_SPEC.redis }] : [],
+    { id: "db", kind: "sql" }
+  ];
+  return RigModel.solve({ nodes, edges: nodes.slice(1).map((n, i) => [nodes[i].id, n.id]), rps: UP_SPEC.rps, reads: UP_SPEC.reads });
+}
+function upFacts(redis) {
+  const M = upModel(redis), of100 = (id) => M.node[id] ? Math.round(M.node[id].offered / UP_SPEC.rps * 100) : 0;
+  return { cdn: of100("cdn"), app: of100("app"), cache: of100("cache"), db: of100("db"), err: Math.round(M.errPct) };
+}
+var HW = 292;
+var HH = 134;
+var V = 0.8;
+var THICK = 11;
+var TAU = Math.PI * 2;
+var UP_PAD = 34;
+var UP_W = 2 * (HW + UP_PAD);
+var UP_H = 844;
+var PORT = [-0.5, 0.42];
+var SPOT = [null, [0.18, -0.12], [0.24, -0.08], [0.18, -0.12], [0.18, -0.12]];
+var lerp = (a, b, x) => a + (b - a) * x;
+var clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+var P = (u, v, z = 0) => [(u - v) * HW / (1 + V), (u + v) * HH / (1 + V) - z];
+var UP_TINT = { cdn: [14, 143, 176], app: [91, 84, 232], cache: [15, 148, 136], db: [46, 91, 216], hot: [199, 51, 66] };
+var UP_THEME = {
+  dark: {
+    smoke: "38,44,58",
+    a: 0.5,
+    edge: "210,222,245",
+    sheen: 0.13,
+    ink: "237,238,240",
+    grid: 0.07,
+    shadow: 0.55,
+    req: "255,106,43",
+    ans: "196,226,255",
+    bad: "242,85,90",
+    reqDot: "#FFE3D3",
+    ansDot: "#FFFFFF",
+    add: "lighter",
+    side: 0.32,
+    glow: 0.55,
+    beam: 0.42,
+    page: "rgba(18,20,25,.86)",
+    art: ["#3A2A20", "#1C1614"],
+    line: "#F4EDE6"
+  },
+  light: {
+    smoke: "70,80,102",
+    a: 0.3,
+    edge: "255,255,255",
+    sheen: 0.34,
+    ink: "15,17,21",
+    grid: 0.09,
+    shadow: 0.2,
+    req: "245,84,18",
+    ans: "30,96,214",
+    bad: "217,45,32",
+    reqDot: "rgb(245,84,18)",
+    ansDot: "rgb(30,96,214)",
+    add: "source-over",
+    side: 0.75,
+    glow: 0.38,
+    beam: 0.34,
+    page: "rgba(255,255,255,.88)",
+    art: ["#FCE3D3", "#F6C9AE"],
+    line: "#20242C"
+  }
+};
+var mix = (a, b, x) => a.map((v, i) => Math.round(lerp(v, b[i], x)));
+var rgb = (a, o = 1) => `rgba(${a[0]},${a[1]},${a[2]},${o})`;
+var WHITE = [255, 255, 255];
+var NIGHT = [8, 10, 18];
+var up = {
+  el: null,
+  cv: null,
+  c: null,
+  th: null,
+  S: 1,
+  D: 2,
+  Q: 1,
+  w: 0,
+  h: 0,
+  spr: {},
+  small: [],
+  raf: 0,
+  last: 0,
+  t: 0,
+  seen: false,
+  ready: false,
+  open: false,
+  redis: true,
+  hover: -1,
+  pin: -1,
+  px: 0,
+  py: 0,
+  reqs: [],
+  due: 0,
+  born: 0,
+  F: null,
+  slow: 0,
+  frames: 0,
+  lag: 0,
+  /* everything that moves eases towards its target like a damped spring: [value, speed, target, stiffness] */
+  s: { open: [0, 0, 0, 3.4], f1: [0, 0, 0, 9], f2: [0, 0, 0, 9], f3: [0, 0, 0, 9], f4: [0, 0, 0, 9], redis: [1, 0, 1, 8], hot: [0, 0, 0, 3.2], num: [0, 0, 0, 7], px: [0, 0, 0, 5], py: [0, 0, 0, 5] }
+};
+var sv = (k) => up.s[k][0];
+var upFocus = () => !up.open ? -1 : up.hover > 0 ? up.hover : up.pin;
+function upSprite(key, x0, y0, x1, y1, paint) {
+  const k = up.S * up.D, cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.ceil((x1 - x0) * k));
+  cv.height = Math.max(1, Math.ceil((y1 - y0) * k));
+  const c = cv.getContext("2d");
+  c.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+  paint(c);
+  up.spr[key] = { cv, x: x0, y: y0, w: cv.width / k, h: cv.height / k };
+}
+function upPut(key, alpha = 1) {
+  const s = up.spr[key];
+  if (!s || alpha <= 4e-3) return;
+  const c = up.c, a = c.globalAlpha;
+  c.globalAlpha = a * alpha;
+  c.drawImage(s.cv, s.x, s.y, s.w, s.h);
+  c.globalAlpha = a;
+}
+function poly(c, pts) {
+  c.beginPath();
+  pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+  c.closePath();
+}
+function round(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function flat(c, fn) {
+  c.save();
+  const a = HW / (1 + V) / 100, b = HH / (1 + V) / 100;
+  c.transform(a, b, -a, b, 0, 0);
+  fn();
+  c.restore();
+}
+function sheetPath(c) {
+  const r = 0.07, co = [[1 - r, -V + r, -90], [1 - r, V - r, 0], [-1 + r, V - r, 90], [-1 + r, -V + r, 180]];
+  c.beginPath();
+  let first = true;
+  co.forEach(([u, v, a]) => {
+    for (let i = 0; i <= 6; i++) {
+      const g = (a + 15 * i) * Math.PI / 180, p = P(u + r * Math.cos(g), v + r * Math.sin(g));
+      if (first) c.moveTo(p[0], p[1]);
+      else c.lineTo(p[0], p[1]);
+      first = false;
+    }
+  });
+  c.closePath();
+}
+function box(c, u, v, d, z0, z1, col) {
+  const A = P(u - d, v + d, z0), B = P(u + d, v + d, z0), C = P(u + d, v - d, z0), A1 = P(u - d, v + d, z1), B1 = P(u + d, v + d, z1), C1 = P(u + d, v - d, z1), D1 = P(u - d, v - d, z1);
+  const face = (pts, x0, y0, x1, y1, from, to) => {
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, rgb(from));
+    g.addColorStop(1, rgb(to));
+    poly(c, pts);
+    c.fillStyle = g;
+    c.fill();
+  };
+  face([A1, B1, B, A], 0, A1[1], 0, B[1], mix(col, WHITE, 0.1), mix(col, NIGHT, 0.35));
+  face([B1, C1, C, B], 0, C1[1], 0, B[1], mix(col, NIGHT, 0.25), mix(col, NIGHT, 0.6));
+  face([D1, C1, B1, A1], D1[0] - 30, D1[1], B1[0] + 20, B1[1], mix(col, WHITE, 0.62), mix(col, WHITE, 0.22));
+  c.strokeStyle = "rgba(255,255,255,.5)";
+  c.lineWidth = 0.8;
+  c.beginPath();
+  c.moveTo(A1[0], A1[1]);
+  c.lineTo(B1[0], B1[1]);
+  c.lineTo(C1[0], C1[1]);
+  c.stroke();
+}
+function cylinder(c, u, v, r, z0, z1, col) {
+  const o = P(u, v, z0), rx = r * HW / (1 + V) * 1.414, ry = r * HH / (1 + V) * 1.414, h = z1 - z0;
+  let g = c.createLinearGradient(o[0] - rx, 0, o[0] + rx, 0);
+  g.addColorStop(0, rgb(mix(col, WHITE, 0.35)));
+  g.addColorStop(0.3, rgb(mix(col, WHITE, 0.12)));
+  g.addColorStop(1, rgb(mix(col, NIGHT, 0.6)));
+  c.beginPath();
+  c.ellipse(o[0], o[1], rx, ry, 0, 0, Math.PI);
+  c.lineTo(o[0] - rx, o[1] - h);
+  c.ellipse(o[0], o[1] - h, rx, ry, 0, Math.PI, 0, true);
+  c.closePath();
+  c.fillStyle = g;
+  c.fill();
+  g = c.createLinearGradient(o[0] - rx, o[1] - h - ry, o[0] + rx, o[1] - h + ry);
+  g.addColorStop(0, rgb(mix(col, WHITE, 0.7)));
+  g.addColorStop(1, rgb(mix(col, WHITE, 0.2)));
+  c.beginPath();
+  c.ellipse(o[0], o[1] - h, rx, ry, 0, 0, TAU);
+  c.fillStyle = g;
+  c.fill();
+  c.strokeStyle = "rgba(255,255,255,.55)";
+  c.lineWidth = 0.8;
+  c.stroke();
+}
+function pool(c, u, v, r, col, a) {
+  flat(c, () => {
+    const g = c.createRadialGradient(u * 100, v * 100, 0, u * 100, v * 100, r * 100);
+    g.addColorStop(0, rgb(col, a));
+    g.addColorStop(0.5, rgb(col, a * 0.36));
+    g.addColorStop(1, rgb(col, 0));
+    c.fillStyle = g;
+    c.fillRect((u - r) * 100, (v - r) * 100, 2 * r * 100, 2 * r * 100);
+  });
+}
+var server = (i, j) => [SPOT[2][0] - 0.24 + i * 0.27, SPOT[2][1] - 0.3 + j * 0.27];
+var GLOBE = { z: 56, r: 43 };
+function upPaintSprites() {
+  const T = up.th;
+  up.spr = {};
+  upSprite("glass", -HW - 4, -HH - 4, HW + 4, HH + THICK + 4, (c) => {
+    const a = P(-1, V), b = P(1, V), d = P(1, -V), l1 = P(-1 + 0.028, V), l2 = P(1 - 0.028, V), l3 = P(1, -V + 0.028), l4 = P(1, V - 0.028), dn = (p) => [p[0], p[1] + THICK];
+    let g = c.createLinearGradient(a[0], 0, b[0], 0);
+    g.addColorStop(0, `rgba(${T.edge},${T.side * 0.9})`);
+    g.addColorStop(1, `rgba(${T.edge},${T.side * 0.35})`);
+    poly(c, [l1, l2, dn(l2), dn(l1)]);
+    c.fillStyle = g;
+    c.fill();
+    g = c.createLinearGradient(b[0], 0, d[0], 0);
+    g.addColorStop(0, `rgba(${T.edge},${T.side * 0.5})`);
+    g.addColorStop(1, `rgba(${T.edge},${T.side * 0.16})`);
+    poly(c, [l2, l4, l3, dn(l3), dn(l4), dn(l2)]);
+    c.fillStyle = g;
+    c.fill();
+    c.save();
+    sheetPath(c);
+    c.clip();
+    flat(c, () => {
+      c.strokeStyle = `rgba(${T.ink},${T.grid})`;
+      c.lineWidth = 0.4;
+      c.beginPath();
+      for (let i = -100; i <= 100; i += 20) {
+        c.moveTo(i, -100);
+        c.lineTo(i, 100);
+        c.moveTo(-100, i);
+        c.lineTo(100, i);
+      }
+      c.stroke();
+    });
+    c.restore();
+    sheetPath(c);
+    g = c.createLinearGradient(a[0], -HH, d[0], HH);
+    g.addColorStop(0, `rgba(${T.edge},.95)`);
+    g.addColorStop(0.5, `rgba(${T.edge},.35)`);
+    g.addColorStop(1, `rgba(${T.edge},.7)`);
+    c.strokeStyle = g;
+    c.lineWidth = 1.2;
+    c.stroke();
+  });
+  const glow = (key, k, col) => upSprite(key, -HW, -HH, HW, HH, (c) => {
+    const [u, v] = SPOT[k];
+    c.save();
+    sheetPath(c);
+    c.clip();
+    pool(c, u + 0.06, v + 0.06, 0.66, col, T.glow * 1.25);
+    pool(c, u + 0.1, v + 0.1, 0.5, [0, 0, 0], T.shadow * 0.8);
+    c.restore();
+  });
+  glow("g1", 1, UP_TINT.cdn);
+  glow("g2", 2, UP_TINT.app);
+  glow("g3", 3, UP_TINT.cache);
+  glow("g4", 4, UP_TINT.db);
+  glow("g4hot", 4, UP_TINT.hot);
+  {
+    const o = P(SPOT[1][0], SPOT[1][1], GLOBE.z), r = GLOBE.r, col = UP_TINT.cdn;
+    upSprite("p1", o[0] - 58, o[1] - r - 4, o[0] + 58, o[1] + 98, (c) => {
+      cylinder(c, SPOT[1][0], SPOT[1][1], 0.22, 0, 10, mix(col, [20, 26, 40], 0.45));
+      const g = c.createRadialGradient(o[0] - 15, o[1] - 18, 4, o[0], o[1], r * 1.05);
+      g.addColorStop(0, rgb(mix(col, WHITE, 0.8)));
+      g.addColorStop(0.35, rgb(mix(col, WHITE, 0.22)));
+      g.addColorStop(1, rgb(mix(col, [4, 10, 22], 0.6)));
+      c.beginPath();
+      c.arc(o[0], o[1], r, 0, TAU);
+      c.fillStyle = g;
+      c.fill();
+      c.strokeStyle = "rgba(255,255,255,.5)";
+      c.lineWidth = 1.1;
+      [-0.5, 0, 0.5].forEach((y) => {
+        c.beginPath();
+        c.ellipse(o[0], o[1] + y * r, r * Math.sqrt(1 - y * y), r * 0.2, 0, 0, Math.PI);
+        c.stroke();
+      });
+      c.beginPath();
+      c.arc(o[0], o[1], r, 0, TAU);
+      c.stroke();
+    });
+  }
+  {
+    const o = P(SPOT[2][0], SPOT[2][1]);
+    upSprite("p2", o[0] - 150, o[1] - 126, o[0] + 150, o[1] + 90, (c) => {
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+        const [u, v] = server(i, j);
+        box(c, u, v, 0.098, 0, 50, UP_TINT.app);
+      }
+    });
+  }
+  {
+    const o = P(SPOT[3][0], SPOT[3][1]);
+    upSprite("p3", o[0] - 92, o[1] - 100, o[0] + 92, o[1] + 46, (c) => {
+      [0, 20, 40].forEach((z) => box(c, SPOT[3][0], SPOT[3][1], 0.27, z, z + 13, UP_TINT.cache));
+      const t = P(SPOT[3][0], SPOT[3][1], 53);
+      c.transform(1, 0, 0, 0.62, t[0], t[1]);
+      c.rotate(0.25);
+      c.fillStyle = "#fff";
+      poly(c, [[4, -24], [-15, 5], [-2, 5], [-5, 24], [15, -6], [2, -6]]);
+      c.fill();
+    });
+  }
+  const disks = (key, col) => {
+    const o = P(SPOT[4][0], SPOT[4][1]);
+    upSprite(key, o[0] - 68, o[1] - 110, o[0] + 68, o[1] + 34, (c) => [0, 27, 54].forEach((z) => cylinder(c, SPOT[4][0], SPOT[4][1], 0.27, z, z + 22, col)));
+  };
+  disks("p4", UP_TINT.db);
+  disks("p4hot", UP_TINT.hot);
+  upSprite("page", -HW, -HH, HW, HH, (c) => flat(c, () => upPageArt(c, T)));
+  upSprite("ground", -HW - UP_PAD, -HH, HW + UP_PAD, HH, (c) => {
+    c.scale(1, 0.36);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, HW + UP_PAD);
+    g.addColorStop(0, `rgba(0,0,0,${T.shadow})`);
+    g.addColorStop(0.62, `rgba(0,0,0,${T.shadow * 0.72})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, 0, HW + UP_PAD, 0, TAU);
+    c.fill();
+  });
+  const dot = (key, col, core, a) => upSprite(key, -15, -15, 15, 15, (c) => {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 15);
+    g.addColorStop(0, `rgba(${col},${a})`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = g;
+    c.fillRect(-15, -15, 30, 30);
+    if (core) {
+      c.fillStyle = core;
+      c.beginPath();
+      c.arc(0, 0, 2.7, 0, TAU);
+      c.fill();
+    }
+  });
+  dot("req", T.req, T.reqDot, 0.6);
+  dot("ans", T.ans, T.ansDot, 0.6);
+}
+function upPageArt(c, T) {
+  const ink = (a) => `rgba(${T.ink},${a})`, bar = (x, y, w, h, r, f) => {
+    round(c, x, y, w, h, r);
+    c.fillStyle = f;
+    c.fill();
+  };
+  round(c, -93, -73, 186, 146, 5);
+  c.clip();
+  c.fillStyle = T.page;
+  c.fillRect(-100, -100, 200, 200);
+  c.fillStyle = ink(0.07);
+  c.fillRect(-100, -73, 200, 17);
+  bar(-86, -67.5, 20, 5.5, 2, ink(0.85));
+  [20, 40, 60].forEach((x) => bar(x, -66.5, 13, 3.5, 1.5, ink(0.3)));
+  const g = c.createLinearGradient(-86, -48, 0, 60);
+  g.addColorStop(0, T.art[0]);
+  g.addColorStop(1, T.art[1]);
+  bar(-86, -47, 92, 112, 5, g);
+  c.strokeStyle = T.line;
+  c.lineWidth = 3.5;
+  c.lineCap = c.lineJoin = "round";
+  c.beginPath();
+  c.moveTo(-50, 47);
+  c.lineTo(-62, 8);
+  c.lineTo(-36, -20);
+  c.stroke();
+  c.fillStyle = "rgba(255,196,120,.45)";
+  poly(c, [[-42, -10], [-22, 45], [4, 20], [-22, -24]]);
+  c.fill();
+  c.fillStyle = "#FF6A2B";
+  poly(c, [[-50, -16], [-27, -36], [-14, -16], [-36, 4]]);
+  c.fill();
+  c.fillStyle = T.line;
+  c.beginPath();
+  c.ellipse(-50, 50, 17, 5.5, 0, 0, TAU);
+  c.fill();
+  const font = getComputedStyle(up.el).fontFamily;
+  c.fillStyle = ink(0.95);
+  c.font = `600 13.5px ${font}`;
+  c.fillText("Desk lamp", 16, -30);
+  c.fillStyle = ink(0.65);
+  c.font = `500 10px ${font}`;
+  c.fillText("$48", 16, -13);
+  [62, 55, 38].forEach((w, i) => bar(16, i * 7, w, 2.8, 1.4, ink(0.2)));
+  bar(16, 34, 62, 20, 5, "#FF6A2B");
+  c.fillStyle = "#fff";
+  c.font = `600 9.5px ${font}`;
+  c.fillText("Buy", 39.5, 47.2);
+}
+var UP_ORDER = (() => {
+  const a = [...Array(100).keys()];
+  let r = 7;
+  for (let i = 99; i > 0; i--) {
+    r = r * 16807 % 2147483647;
+    const j = r % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+})();
+var FALL = 0.42;
+var RUN = 0.26;
+var UP_RATE = 22;
+function upRoute(o, F, redis) {
+  if (o < F.cdn - F.app) return { stop: 1, fail: false };
+  if (redis && o < 100 - F.db) return { stop: 3, fail: false };
+  return { stop: 4, fail: o >= 100 - F.err };
+}
+function upTrip(stop, redis) {
+  const T = [];
+  for (let k = 1; k <= stop; k++) {
+    T.push(["fall", k, FALL]);
+    if (k === 3 && !redis) continue;
+    T.push(["in", k, RUN]);
+    if (k < stop) T.push(["out", k, RUN]);
+  }
+  T.push(["ans", stop, RUN]);
+  for (let k = stop; k >= 1; k--) T.push(["rise", k, FALL * 0.8]);
+  return T;
+}
+function upAt(T, x) {
+  if (x < 0) return null;
+  for (const p of T) {
+    if (x < p[2]) return { how: p[0], k: p[1], x: x / p[2], air: p[0] === "fall" || p[0] === "rise", back: p[0] === "ans" || p[0] === "rise" };
+    x -= p[2];
+  }
+  return null;
+}
+function upSpawn(t) {
+  const n = up.born++, F = up.F[up.redis ? "on" : "off"], r = upRoute(UP_ORDER[n % 100], F, up.redis);
+  up.reqs.push({ T: upTrip(r.stop, up.redis), redis: up.redis, stop: r.stop, fail: r.fail, born: t, j: [n * 37 % 11 / 5 - 1, n * 53 % 13 / 6 - 1] });
+}
+function upPos(a, j, Y, X) {
+  const at = (k, u, v) => {
+    const p = P(u, v);
+    return [p[0] + X[k], p[1] + Y[k]];
+  };
+  if (a.air) {
+    const u = PORT[0] + j[0] * 0.05, v = PORT[1] + j[1] * 0.05, A = at(a.k - 1, u, v), B = at(a.k, u, v), e = a.how === "fall" ? a.x * a.x * 0.5 + a.x * 0.5 : 1 - a.x;
+    return [lerp(A[0], B[0], e), lerp(A[1], B[1], e)];
+  }
+  const [su, sv_] = SPOT[a.k], bu = su - 0.12, L1 = bu - PORT[0], L2 = PORT[1] - (sv_ + 0.25), d = (a.how === "in" ? a.x : 1 - a.x) * (L1 + L2);
+  return d < L1 ? at(a.k, PORT[0] + d, PORT[1] + j[1] * 0.02) : at(a.k, bu + j[0] * 0.02, PORT[1] - (d - L1));
+}
+function upSheets(rest) {
+  const o = sv("open"), f = [1, 2, 3, 4].map((k) => rest ? 0 : sv("f" + k)), sum = f[0] + f[1] + f[2] + f[3], g = lerp(27, 121, o), Y = [lerp(up.list ? 256 : 330, 178, o) - UP_H / 2];
+  for (let k = 0; k < 4; k++) Y.push(Y[k] + g + o * (f[k] * 58 - (sum - f[k]) * 19));
+  return Y;
+}
+function upDraw() {
+  const o = sv("open"), f = [0, sv("f1"), sv("f2"), sv("f3"), sv("f4")], red = clamp(sv("redis")), hot = clamp(sv("hot")), t = up.t;
+  const Y = upSheets(), X = Y.map((_, k) => sv("px") * (k - 2) * -3.2 * o), F = up.F[up.redis ? "on" : "off"], share = [0, 100, F.app, up.redis ? F.cache : F.db, F.db];
+  Y.forEach((_, k) => {
+    Y[k] += sv("py") * (k - 2) * -2.2 * o;
+  });
+  const any = Math.max(f[1], f[2], f[3], f[4]), look = lerp(0.15, 0.62, 1 - any) * o;
+  const clear = [Math.max(0.6 * o, 0.97 * f[1]), ...[1, 2, 3, 4].map((k) => Math.max(look, f[k] * 0.9, k < 4 ? f[k + 1] * 0.75 : 0, k < 3 ? f[k + 2] * 0.35 : 0))];
+  const [lo, a, b] = up.small, main = up.cv.getContext("2d"), low = lo.getContext("2d");
+  const both = (fn) => {
+    for (const c of [low, main]) {
+      up.c = c;
+      const k0 = up.S * up.D * c.canvas.width / up.cv.width;
+      fn(c, () => c.setTransform(k0, 0, 0, k0, c.canvas.width / 2, c.canvas.height / 2));
+    }
+  };
+  both((c, base) => {
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+    c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+    c.lineCap = "round";
+    base();
+    c.translate(X[4] + 14, Y[4] + HH * 0.45);
+    upPut("ground");
+  });
+  const live = [];
+  up.reqs.forEach((r) => {
+    const a2 = upAt(r.T, t - r.born);
+    if (a2) live.push([r, a2]);
+  });
+  for (let k = 4; k >= 0; k--) {
+    const smoke = 1 - clamp(clear[k]), frost = k < 4 && smoke > 0.04;
+    if (frost) {
+      const ca = a.getContext("2d"), cb = b.getContext("2d");
+      cb.globalCompositeOperation = "copy";
+      cb.drawImage(lo, 0, 0, b.width, b.height);
+      ca.clearRect(0, 0, a.width, a.height);
+      ca.globalCompositeOperation = "lighter";
+      ca.globalAlpha = 0.25;
+      [[-1, -1], [2, -1], [-1, 2], [2, 2]].forEach(([dx, dy]) => ca.drawImage(b, dx - 0.5, dy - 0.5, a.width, a.height));
+    }
+    both((c, base) => {
+      base();
+      c.translate(X[k], Y[k]);
+      upGlass(smoke, frost && a);
+      if (!k) return upPut("page", lerp(lerp(1, 0.3, clamp(o)), 0.1, clamp(f[1])));
+      upWires(k, red);
+      upPart(k, f[k], red, hot, t);
+      base();
+      upLights(live, k, false, Y, X, t);
+      upBeam(k, share[k], o, hot, Y, X);
+      upLights(live, k, true, Y, X, t);
+    });
+  }
+}
+function upGlass(smoke, frosted) {
+  const c = up.c, T = up.th;
+  if (frosted) {
+    c.save();
+    sheetPath(c);
+    c.clip();
+    c.globalAlpha = smoke;
+    c.globalCompositeOperation = "destination-out";
+    c.fillStyle = "#000";
+    c.fillRect(-HW, -HH, 2 * HW, 2 * HH);
+    c.globalCompositeOperation = "lighter";
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(frosted, 0, 0, c.canvas.width, c.canvas.height);
+    c.restore();
+  }
+  sheetPath(c);
+  c.fillStyle = `rgba(${T.smoke},${lerp(T.a * 0.28, T.a, smoke)})`;
+  c.fill();
+  const p = P(-0.9, -0.6), sx2 = sv("px") * 46, g = c.createLinearGradient(p[0] - 60 + sx2, p[1] - 120, p[0] + 300 + sx2, p[1] + 170), s = T.sheen * (0.55 + 0.45 * smoke);
+  [[0, 0], [0.2, 0.9], [0.44, 0.25], [0.445, 0], [0.5, 0], [0.505, 0.5], [0.56, 0.3], [0.565, 0], [1, 0]].forEach(([q, a]) => g.addColorStop(q, `rgba(255,255,255,${s * a})`));
+  c.fillStyle = g;
+  c.fill();
+  upPut("glass");
+}
+function upWires(k, red) {
+  const c = up.c, T = up.th, [u, v] = SPOT[k], a = k === 3 ? red : 1;
+  flat(c, () => {
+    c.strokeStyle = `rgba(${T.req},${0.35 * a})`;
+    c.lineWidth = 2.2;
+    c.lineJoin = "miter";
+    c.beginPath();
+    c.moveTo(PORT[0] * 100, PORT[1] * 100);
+    c.lineTo((u - 0.12) * 100, PORT[1] * 100);
+    c.lineTo((u - 0.12) * 100, (v + 0.25) * 100);
+    c.stroke();
+    c.strokeStyle = `rgba(${T.req},.9)`;
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.arc(PORT[0] * 100, PORT[1] * 100, 8.5, 0, TAU);
+    c.stroke();
+    c.fillStyle = `rgba(${T.req},.16)`;
+    c.fill();
+  });
+}
+function upPart(k, lit, red, hot, t) {
+  const c = up.c, a = k === 3 ? red : 1;
+  if (a < 0.01) return;
+  const bright = a * (0.72 + 0.28 * clamp(lit));
+  if (k === 4) {
+    upPut("g4", bright * (1 - hot));
+    upPut("g4hot", bright * hot);
+    upPut("p4");
+    upPut("p4hot", hot);
+    return;
+  }
+  upPut("g" + k, bright);
+  upPut("p" + k, a);
+  if (k === 1) {
+    const o = P(SPOT[1][0], SPOT[1][1], GLOBE.z), r = GLOBE.r;
+    c.strokeStyle = "rgba(255,255,255,.5)";
+    c.lineWidth = 1.1;
+    for (let i = 0; i < 5; i++) {
+      const g = (t * 0.09 + i / 5) % 1 * Math.PI - Math.PI / 2;
+      c.beginPath();
+      c.ellipse(o[0], o[1], Math.abs(Math.sin(g)) * r, r, 0, g > 0 ? -Math.PI / 2 : Math.PI / 2, g > 0 ? Math.PI / 2 : Math.PI * 1.5);
+      c.stroke();
+    }
+  }
+  if (k === 2) {
+    c.lineWidth = 1.7;
+    for (const on of [true, false]) {
+      c.strokeStyle = on ? "rgba(190,255,220,.95)" : "rgba(255,255,255,.28)";
+      c.beginPath();
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) for (let y = 0; y < 4; y++) {
+        if ((i * 7 + j * 3 + y * 5 + Math.floor(t * 5)) % 7 > 1 !== on) continue;
+        const [u, v] = server(i, j), A = P(u - 0.098, v + 0.098, 50), B = P(u + 0.098, v + 0.098, 50), x0 = lerp(A[0], B[0], 0.2), y0 = lerp(A[1], B[1], 0.2) + 8 + y * 10, x1 = lerp(A[0], B[0], 0.42), y1 = lerp(A[1], B[1], 0.42) + 8 + y * 10;
+        c.moveTo(x0, y0);
+        c.lineTo(x1, y1);
+      }
+      c.stroke();
+    }
+  }
+}
+function upBeam(k, share, open, hot, Y, X) {
+  if (!share) return;
+  const c = up.c, T = up.th, p = P(PORT[0], PORT[1]), q = Math.sqrt(share / 100), w = lerp(3, 17, q), x = p[0] + X[k], a = T.beam * lerp(0.45, 1, q) * lerp(0.25, 1, clamp(open)), col = k === 4 && hot > 0.3 ? T.bad : T.req;
+  const g = c.createLinearGradient(x - w, 0, x + w, 0);
+  g.addColorStop(0, `rgba(${col},0)`);
+  g.addColorStop(0.5, `rgba(${col},${a})`);
+  g.addColorStop(1, `rgba(${col},0)`);
+  c.globalCompositeOperation = T.add;
+  c.fillStyle = g;
+  c.fillRect(x - w, p[1] + Y[k - 1], 2 * w, Y[k] - Y[k - 1]);
+  c.globalCompositeOperation = "source-over";
+  c.save();
+  c.translate(X[k], Y[k]);
+  pool(c, PORT[0], PORT[1], 0.26, col.split(",").map(Number), a * 1.1 * clamp(open));
+  c.restore();
+}
+function upLights(live, k, air, Y, X, t) {
+  const c = up.c, T = up.th, big = Math.max(1, 0.8 / up.S);
+  for (const [r, a] of live) {
+    if (a.k !== k || a.air !== air) continue;
+    if (r.fail && a.back) {
+      if (a.how !== "ans") continue;
+      const p2 = upPos({ k, how: "in", x: 0.8 }, r.j, Y, X), z = (5 + a.x * 6) * big;
+      c.strokeStyle = `rgba(${T.bad},${1 - a.x * 0.6})`;
+      c.lineWidth = 2.4 * big;
+      c.beginPath();
+      c.moveTo(p2[0] - z, p2[1] - z);
+      c.lineTo(p2[0] + z, p2[1] + z);
+      c.moveTo(p2[0] + z, p2[1] - z);
+      c.lineTo(p2[0] - z, p2[1] + z);
+      c.stroke();
+      continue;
+    }
+    const p = upPos(a, r.j, Y, X), col = a.back ? T.ans : T.req;
+    let q = p;
+    c.globalCompositeOperation = T.add;
+    for (let i = 1; i <= 5; i++) {
+      const b = upAt(r.T, t - r.born - i * 0.032);
+      if (!b || b.k !== k || b.air !== air) break;
+      const z = upPos(b, r.j, Y, X);
+      c.strokeStyle = `rgba(${col},${0.5 * (1 - i / 6)})`;
+      c.lineWidth = lerp(4.6, 1.2, i / 5) * big;
+      c.beginPath();
+      c.moveTo(q[0], q[1]);
+      c.lineTo(z[0], z[1]);
+      c.stroke();
+      q = z;
+    }
+    c.globalCompositeOperation = "source-over";
+    c.save();
+    c.translate(p[0], p[1]);
+    c.scale(big, big);
+    upPut(a.back ? "ans" : "req");
+    c.restore();
+  }
+}
+function upTargets() {
+  const f = upFocus(), s = up.s;
+  s.open[2] = up.open ? 1 : 0;
+  [1, 2, 3, 4].forEach((k) => {
+    s["f" + k][2] = f === k ? 1 : 0;
+  });
+  s.redis[2] = up.redis ? 1 : 0;
+  s.num[2] = up.F[up.redis ? "on" : "off"].db;
+  s.px[2] = up.px;
+  s.py[2] = up.py;
+  s.hot[2] = !up.redis && up.reqs.some((r) => {
+    const a = !r.redis && r.stop === 4 && upAt(r.T, up.t - r.born);
+    return a && a.k === 4 && !a.air;
+  }) ? 1 : up.redis ? 0 : s.hot[2];
+}
+function upStep(dt) {
+  up.t += dt;
+  upTargets();
+  for (const k in up.s) {
+    const s = up.s[k], w = s[3];
+    s[1] += ((s[2] - s[0]) * w * w - 2 * w * s[1]) * dt;
+    s[0] += s[1] * dt;
+    if (Math.abs(s[2] - s[0]) < 5e-4 && Math.abs(s[1]) < 5e-4) {
+      s[0] = s[2];
+      s[1] = 0;
+    }
+  }
+  while (up.due <= up.t) {
+    upSpawn(up.due);
+    up.due += 1 / UP_RATE;
+  }
+  if (up.reqs.length > 40) up.reqs = up.reqs.filter((r) => up.t - r.born < 9);
+}
+function upStill() {
+  if (!up.th) return;
+  up.reqs = [];
+  up.due = up.t;
+  const end = up.t + 4;
+  while (up.due <= end) {
+    upSpawn(up.due);
+    up.due += 1 / UP_RATE;
+  }
+  up.t = end;
+  upTargets();
+  up.s.hot[2] = up.redis ? 0 : 1;
+  for (const k in up.s) {
+    up.s[k][0] = up.s[k][2];
+    up.s[k][1] = 0;
+  }
+  upDraw();
+  upLabels();
+}
+function upFrame(now) {
+  up.raf = 0;
+  if (!up.seen || mode !== "home" || document.hidden) return;
+  const gap = up.last ? now - up.last : 16;
+  up.last = now;
+  upStep(Math.min(0.033, gap / 1e3));
+  upDraw();
+  upLabels();
+  if (gap < 250) {
+    up.frames++;
+    up.slow += gap;
+    if (up.frames >= 40) {
+      up.lag = up.slow / up.frames > 24 ? up.lag + 1 : 0;
+      if (up.lag > 1 && up.Q > 0.5) {
+        up.lag = 0;
+        up.Q -= 0.25;
+        upSize();
+      }
+      up.frames = up.slow = 0;
+    }
+  }
+  up.raf = requestAnimationFrame(upFrame);
+}
+function upKick() {
+  if (!up.ready || mode !== "home") return;
+  if (RM) {
+    upStill();
+    return;
+  }
+  if (!up.raf && up.seen && !document.hidden) {
+    up.last = 0;
+    up.frames = up.slow = 0;
+    up.raf = requestAnimationFrame(upFrame);
+  }
+}
+function upStop() {
+  if (up.raf) {
+    cancelAnimationFrame(up.raf);
+    up.raf = 0;
+  }
+}
+function upWords() {
+  const A = up.F.on, B = up.F.off, f = upFocus(), hits = A.cache - A.db;
+  if (!up.open) return ["You only ever see the page.", "Every tap falls through layers most people never see. Look underneath."];
+  if (!up.redis) return ["Take one layer away.", f === 3 ? `Redis is off, so nothing is remembered. All ${B.app} requests pass straight through.` : f === 4 ? `${B.db} arrive and it can only answer ${B.db - B.err}. The other ${B.err} shoppers get an error.` : f === 1 ? `The CDN still answers ${B.cdn - B.app} of every 100. It cannot help with the rest.` : `Redis had been answering ${hits} of every ${A.cache} that got this far. Now they all fall through to Postgres.`];
+  return ["Under it is a machine.", f === 1 ? "Most requests stop at the first layer. A copy of the page is already close by." : f === 2 ? "Some need the shop itself, so your code runs." : f === 3 ? "Has someone just asked this? Then the answer is still in memory." : f === 4 ? "Hardly anything falls this far. That is what the layers are for." : `Each light is one shopper’s request. ${matchMedia("(hover:none)").matches ? "Tap" : "Point at"} a layer to follow it down.`];
+}
+function upSync() {
+  const A = up.F.on, B = up.F.off, set = (e, v) => {
+    if (e.textContent !== v) e.textContent = v;
+  }, [h, p] = upWords(), f = upFocus();
+  set($("#up-h"), h);
+  set($("#up-p"), p);
+  up.el.classList.toggle("open", up.open);
+  set($("#up-go-t"), !up.open ? "Look underneath" : up.redis ? "Turn Redis off" : "Turn Redis back on");
+  $("#up-close").hidden = !up.open;
+  $("#up-list").inert = !up.open;
+  set($("#up-num-t"), up.redis ? "of 100 shoppers reach the database" : `of 100 reach the database, and ${B.err} get an error`);
+  const sub = [
+    "100 shoppers open it",
+    `answers ${A.cdn - A.app} of them, from a city nearby`,
+    `${A.app} get this far. ${UP_SPEC.servers === 9 ? "Nine" : UP_SPEC.servers} copies share the work`,
+    up.redis ? `remembers the answer for ${A.cache - A.db} more` : "switched off",
+    up.redis ? `only ${A.db} ever reach it` : `${B.db} arrive. ${B.err} get an error`
+  ];
+  up.el.querySelectorAll(".up-lb").forEach((e, k) => {
+    set(e.querySelector(".up-lb-s"), sub[k]);
+    e.classList.toggle("hot", f === k);
+    if (k) e.setAttribute("aria-pressed", up.pin === k);
+  });
+  if (RM) upStill();
+  else upKick();
+}
+function upLabels() {
+  set0($("#up-num-n"), String(Math.round(sv("num"))));
+  up.el.classList.toggle("hot", sv("hot") > 0.3);
+  if (up.list) return;
+  const Y = upSheets();
+  (up.lbs || []).forEach((e, k) => {
+    const p = P(1, -V), y = Math.round((up.h / 2 + (Y[k] + p[1]) * up.S) * 2) / 2 - 12;
+    if (e._y !== y) {
+      e._y = y;
+      e.style.transform = `translate(${up.lx}px,${y}px)`;
+    }
+  });
+}
+var set0 = (e, v) => {
+  if (e.textContent !== v) e.textContent = v;
+};
+function upSize() {
+  const st = $("#up-stage"), W = st.clientWidth, theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  if (!W) return;
+  up.list = W < 600;
+  up.el.classList.toggle("up-rows", up.list);
+  const side = up.list ? 0 : 214, wide = matchMedia("(min-width:1081px)").matches, S = Math.min(1, (W - side) / (up.list ? UP_W - 30 : 2 * HW + 12), wide ? st.clientHeight / UP_H : 1);
+  up.S = S;
+  up.h = wide ? st.clientHeight : Math.round(UP_H * S);
+  if (!wide) $("#up-c").parentNode.style.setProperty("--up-ch", up.h + "px");
+  const D = Math.min(2, window.devicePixelRatio || 1) * up.Q;
+  up.D = D;
+  up.th = UP_THEME[theme];
+  up.w = UP_W * S;
+  const cx = (W - side) / 2;
+  up.lx = Math.round(cx + HW * S + 4);
+  const cv = up.cv;
+  cv.width = Math.round(up.w * D);
+  cv.height = Math.round(up.h * D);
+  cv.style.width = up.w + "px";
+  cv.style.height = up.h + "px";
+  cv.style.left = cx - up.w / 2 + "px";
+  up.small = [3, 3, 9].map((n) => {
+    const e = document.createElement("canvas");
+    e.width = Math.ceil(up.w / n);
+    e.height = Math.ceil(up.h / n);
+    return e;
+  });
+  up.lbs = [...up.el.querySelectorAll(".up-lb")];
+  up.lbs.forEach((e) => {
+    e._y = null;
+    if (up.list) e.style.transform = "";
+  });
+  upPaintSprites();
+  if (RM) upStill();
+  else {
+    upDraw();
+    upLabels();
+  }
+}
+function upHit(e) {
+  const b = up.cv.getBoundingClientRect(), x = (e.clientX - b.left - up.w / 2) / up.S, y = (e.clientY - b.top - up.h / 2) / up.S, Y = upSheets(true);
+  if (Math.abs(x) > HW || y < Y[0] - HH || y > Y[4] + HH) return -1;
+  let best = 0;
+  Y.forEach((v, k) => {
+    if (Math.abs(y - (v - 26)) < Math.abs(y - (Y[best] - 26))) best = k;
+  });
+  return best;
+}
+function upSetOpen(v) {
+  up.open = v;
+  up.hover = up.pin = -1;
+  if (!v) up.redis = true;
+  upSync();
+}
+function upBind() {
+  $("#up-go").onclick = () => {
+    if (!up.open) return upSetOpen(true);
+    up.redis = !up.redis;
+    upSync();
+  };
+  $("#up-close").onclick = () => {
+    upSetOpen(false);
+    $("#up-go").focus({ preventScroll: true });
+  };
+  const cv = up.cv, look = (k) => {
+    if (k !== up.hover) {
+      up.hover = k;
+      upSync();
+    }
+  };
+  cv.onpointermove = (e) => {
+    if (e.pointerType === "touch") return;
+    const b = cv.getBoundingClientRect();
+    if (!RM) {
+      up.px = clamp((e.clientX - b.left) / b.width * 2 - 1, -1, 1);
+      up.py = clamp((e.clientY - b.top) / b.height * 2 - 1, -1, 1);
+    }
+    const k = upHit(e);
+    cv.style.cursor = up.open ? k > 0 ? "pointer" : "" : k >= 0 ? "pointer" : "";
+    if (up.open) look(k);
+  };
+  cv.onpointerleave = () => {
+    up.px = up.py = 0;
+    look(-1);
+  };
+  cv.onclick = (e) => {
+    const k = upHit(e);
+    if (!up.open) {
+      if (k >= 0) upSetOpen(true);
+      return;
+    }
+    up.pin = k > 0 && up.pin !== k ? k : -1;
+    upSync();
+  };
+  up.el.querySelectorAll(".up-lb").forEach((b, k) => {
+    if (!k) return;
+    b.onclick = () => {
+      up.pin = up.pin === k ? -1 : k;
+      upSync();
+    };
+    b.onpointerenter = (e) => {
+      if (e.pointerType !== "touch") look(k);
+    };
+    b.onpointerleave = () => look(-1);
+  });
+}
+function upStart() {
+  if (up.el) {
+    if (up.ready) {
+      upSize();
+      upKick();
+    }
+    return;
+  }
+  up.el = $("#h-up");
+  up.cv = $("#up-c");
+  up.F = { on: upFacts(true), off: upFacts(false) };
+  up.s.num[0] = up.F.on.db;
+  up.lbs = [];
+  upBind();
+  upSync();
+  const begin = () => {
+    if (up.ready) return;
+    up.ready = true;
+    upSize();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+      if (mode === "home") upSize();
+    });
+  };
+  const near = new IntersectionObserver((es) => {
+    if (es.some((e) => e.isIntersecting)) {
+      near.disconnect();
+      begin();
+      upKick();
+    }
+  }, { rootMargin: "500px 0px" });
+  near.observe(up.el);
+  new IntersectionObserver((es) => {
+    up.seen = es[es.length - 1].isIntersecting;
+    if (up.seen) upKick();
+    else upStop();
+  }).observe(up.cv.parentNode);
+  let tm = 0;
+  const later = () => {
+    clearTimeout(tm);
+    tm = setTimeout(() => {
+      if (up.ready && mode === "home") upSize();
+    }, 120);
+  };
+  window.addEventListener("resize", later);
+  document.addEventListener("visibilitychange", () => upKick());
+  new MutationObserver(() => {
+    if (up.ready && mode === "home") upSize();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+}
+
 // src/js/18-home.js
 var HOME_RIG = {
   nodes: [
@@ -3310,11 +4290,11 @@ function bsTrace(a, target) {
   return F;
 }
 function bsRender() {
-  const f = hb.frames[hb.k], a = hb.a, box = $("#h-bs");
-  if (!box || !f) return;
-  if (!box.querySelector(".bs-main")) {
-    box.innerHTML = '<div class="bs-main"></div><div class="bs-ctl"></div>';
-    hb.bar = lrSteps(box.querySelector(".bs-ctl"), {
+  const f = hb.frames[hb.k], a = hb.a, box2 = $("#h-bs");
+  if (!box2 || !f) return;
+  if (!box2.querySelector(".bs-main")) {
+    box2.innerHTML = '<div class="bs-main"></div><div class="bs-ctl"></div>';
+    hb.bar = lrSteps(box2.querySelector(".bs-ctl"), {
       back() {
         bsPause();
         hb.k = Math.max(0, hb.k - 1);
@@ -3353,7 +4333,7 @@ function bsRender() {
       }
     });
   }
-  const root = box.querySelector(".bs-main");
+  const root = box2.querySelector(".bs-main");
   const cells = a.map((v, i) => {
     const out = i < f.lo || i > f.hi, cls = [out ? "out" : "", i === f.mid ? "mid" : "", f.found === i ? "hit" : ""].join(" ");
     return `<button type="button" class="bs-c ${cls}" data-v="${v}" aria-label="Search for ${v}"><span class="bs-v">${v}</span><span class="bs-i">${i}</span></button>`;
@@ -3403,20 +4383,20 @@ var HOME_PRED = {
 };
 var hp = { pick: null };
 function homePred() {
-  const P = HOME_PRED, root = $("#h-pred");
+  const P2 = HOME_PRED, root = $("#h-pred");
   if (!root) return;
-  const done = hp.pick != null, right = hp.pick === P.answer;
+  const done = hp.pick != null, right = hp.pick === P2.answer;
   root.innerHTML = `<div class="hp-card"><div class="hp-h"><span>Predict the output</span><span class="hp-file">aliasing.py</span></div>
-    <pre class="hp-code">${P.code.map((l2, i) => `<span><i>${i + 1}</i>${esc(l2)}</span>`).join("")}</pre>
-    <div class="hp-opts" role="group" aria-label="What does it print?">${P.options.map((o, i) => `<button type="button" class="hp-o${done && i === P.answer ? " right" : ""}${done && i === hp.pick && !right ? " wrong" : ""}" data-i="${i}" ${done ? "disabled" : ""}><code>${esc(o)}</code></button>`).join("")}</div>
-    ${done ? `<div class="hp-res ${right ? "ok" : "no"}" aria-live="polite"><b>${right ? "Right, it prints 4" : "It prints 4"}</b><p>${P.why}</p>
-      <div class="hp-acts">${metaLesson(P.lesson) ? `<button type="button" class="link-arrow" id="hp-lesson">Watch it run in the lesson<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ""}<button type="button" class="link-btn" id="hp-again">Try again</button></div></div>` : ""}</div>`;
+    <pre class="hp-code">${P2.code.map((l2, i) => `<span><i>${i + 1}</i>${esc(l2)}</span>`).join("")}</pre>
+    <div class="hp-opts" role="group" aria-label="What does it print?">${P2.options.map((o, i) => `<button type="button" class="hp-o${done && i === P2.answer ? " right" : ""}${done && i === hp.pick && !right ? " wrong" : ""}" data-i="${i}" ${done ? "disabled" : ""}><code>${esc(o)}</code></button>`).join("")}</div>
+    ${done ? `<div class="hp-res ${right ? "ok" : "no"}" aria-live="polite"><b>${right ? "Right, it prints 4" : "It prints 4"}</b><p>${P2.why}</p>
+      <div class="hp-acts">${metaLesson(P2.lesson) ? `<button type="button" class="link-arrow" id="hp-lesson">Watch it run in the lesson<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ""}<button type="button" class="link-btn" id="hp-again">Try again</button></div></div>` : ""}</div>`;
   root.querySelectorAll(".hp-o").forEach((b) => b.onclick = () => {
     hp.pick = +b.dataset.i;
     homePred();
   });
   const l = $("#hp-lesson");
-  if (l) l.onclick = () => coOpen(P.lesson);
+  if (l) l.onclick = () => coOpen(P2.lesson);
   const a = $("#hp-again");
   if (a) a.onclick = () => {
     hp.pick = null;
@@ -3449,16 +4429,16 @@ function homeYou() {
 }
 function homePlanItem() {
   if (typeof lrMaybe("plan").plHomeItem === "function") return lrMod("plan").plHomeItem();
-  let P = null;
+  let P2 = null;
   try {
-    P = JSON.parse(store.get("lr.plan") || "null");
+    P2 = JSON.parse(store.get("lr.plan") || "null");
   } catch (e) {
   }
-  if (!P || !Array.isArray(P.tasks)) return null;
+  if (!P2 || !Array.isArray(P2.tasks)) return null;
   const T = pd.today();
-  const ts = P.tasks.filter((t) => t.date === T), open = ts.filter((t) => !t.done), left = open.reduce((s, t) => s + t.mins, 0);
-  const total = P.tasks.reduce((s, t) => s + t.mins, 0), pct = total ? P.tasks.filter((t) => t.done).reduce((s, t) => s + t.mins, 0) / total : 0;
-  const missed = P.tasks.filter((t) => !t.done && t.date < T).length, min = (m) => m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min";
+  const ts = P2.tasks.filter((t) => t.date === T), open = ts.filter((t) => !t.done), left = open.reduce((s, t) => s + t.mins, 0);
+  const total = P2.tasks.reduce((s, t) => s + t.mins, 0), pct = total ? P2.tasks.filter((t) => t.done).reduce((s, t) => s + t.mins, 0) / total : 0;
+  const missed = P2.tasks.filter((t) => !t.done && t.date < T).length, min = (m) => m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min";
   return {
     k: "My Plan",
     t: ts.length ? open.length ? `${min(left)} left today` : "Today is done" : "Nothing planned today",
@@ -3470,6 +4450,7 @@ function homePlanItem() {
 function hrStop() {
   bsPause();
   hbgStop();
+  upStop();
   if (hr.rig && hr.rig.raf) {
     cancelAnimationFrame(hr.rig.raf);
     hr.rig.raf = 0;
@@ -3489,6 +4470,7 @@ function renderHome() {
         Rig.kick(hr.rig);
       }
     },
+    upStart,
     homeTracks,
     homeAlgo,
     () => {
@@ -3584,8 +4566,8 @@ var HC_V = (() => {
   return v;
 })();
 function hrChal(M) {
-  const box = $("#h-chal");
-  if (!box) return;
+  const box2 = $("#h-chal");
+  if (!box2) return;
   const db = M.node.db, alive = hr.n - (hr.kill ? 1 : 0);
   const c = [
     { ok: hr.rps >= HC.rps, t: "Traffic ≥ 10k", v: rigFmt.rps(hr.rps) + "/s" },
@@ -3593,9 +4575,9 @@ function hrChal(M) {
     { ok: M.errPct < HC.fail, t: "Failed < 1%", v: rigFmt.pct(M.errPct) }
   ];
   const done = c.every((x) => x.ok);
-  box.classList.toggle("done", done);
+  box2.classList.toggle("done", done);
   const tick = (ok) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ok ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<circle cx="12" cy="12" r="6.5"/>'}</svg>`;
-  box.innerHTML = `<div class="h-chal-q">${done ? `<b>Challenge met.</b> ${rigFmt.rps(hr.rps)} a second on ${alive} app server${alive === 1 ? "" : "s"}, Postgres at ${rigFmt.pct(db.util * 100)}, ${rigFmt.pct(M.errPct)} failed.${hr.cache ? " Redis took the reads that would have buried the database." : ""}${M.p95 > 400 ? ` p95 is still ${rigFmt.ms(M.p95)}, so add app servers to shorten the queue.` : ""}` : `<b>Challenge</b> Can you handle 10,000 requests a second without overloading Postgres?`}</div>
+  box2.innerHTML = `<div class="h-chal-q">${done ? `<b>Challenge met.</b> ${rigFmt.rps(hr.rps)} a second on ${alive} app server${alive === 1 ? "" : "s"}, Postgres at ${rigFmt.pct(db.util * 100)}, ${rigFmt.pct(M.errPct)} failed.${hr.cache ? " Redis took the reads that would have buried the database." : ""}${M.p95 > 400 ? ` p95 is still ${rigFmt.ms(M.p95)}, so add app servers to shorten the queue.` : ""}` : `<b>Challenge</b> Can you handle 10,000 requests a second without overloading Postgres?`}</div>
     <ul class="h-chal-c">${c.map((x) => `<li class="${x.ok ? "ok" : ""}">${tick(x.ok)}<span>${x.t}</span><span class="h-chal-v">${x.v}</span></li>`).join("")}</ul>
     ${c[0].ok ? "" : `<button type="button" class="h-chal-go" id="h-chal-go">Set traffic to ${rigFmt.rps(hrRps(HC_V))}/s</button>`}`;
   const go = $("#h-chal-go");
@@ -3635,8 +4617,8 @@ function hbgLayout() {
     const r = el.getBoundingClientRect();
     return { l: r.left - hbg.ox, t: r.top - hbg.oy, r: r.right - hbg.ox, b: r.bottom - hbg.oy };
   };
-  const solid = ["#h-demo", "#h-bs", "#h-pred .hp-card", ".h-you-list", ".h-you-empty"].flatMap((q) => [...home.querySelectorAll(q)]).map(rel);
-  const calm = [".h-copy", ".h-head", ".h-tracks", ".h-beats", ".h-feature-text", ".foot-in"].flatMap((q) => [...home.querySelectorAll(q)]).map(rel);
+  const solid = ["#h-demo", "#up-stage", "#h-bs", "#h-pred .hp-card", ".h-you-list", ".h-you-empty"].flatMap((q) => [...home.querySelectorAll(q)]).map(rel);
+  const calm = [".h-copy", ".up-t", ".h-head", ".h-tracks", ".h-beats", ".h-feature-text", ".foot-in"].flatMap((q) => [...home.querySelectorAll(q)]).map(rel);
   const inR = (R, x, y, m) => R.some((r) => x > r.l - m && x < r.r + m && y > r.t - m && y < r.b + m);
   const card = rel($("#h-demo")), hero = rel($("#h-hero"));
   hbg.card = card;
@@ -4262,7 +5244,7 @@ var Auth = (() => {
       }
       throw e;
     }
-    const P = await paddleJs();
+    const P2 = await paddleJs();
     return new Promise((done) => {
       paddleOn = async (ev) => {
         if (ev && ev.name === "checkout.completed") {
@@ -4270,7 +5252,7 @@ var Auth = (() => {
           toast("Payment received. Opening Full Access…");
           const ok = await waitForFull(9e4);
           try {
-            P.Checkout.close();
+            P2.Checkout.close();
           } catch (e) {
           }
           toast(ok ? "Full Access is open. Thank you!" : "Your payment went through. Full Access can take a few minutes; reload the page soon. Nothing more to pay.");
@@ -4280,14 +5262,14 @@ var Auth = (() => {
           done(false);
         }
       };
-      if (!P.lrReady) {
-        if (t.environment === "sandbox") P.Environment.set("sandbox");
-        P.Initialize({ token: t.client_token, eventCallback: (ev) => {
+      if (!P2.lrReady) {
+        if (t.environment === "sandbox") P2.Environment.set("sandbox");
+        P2.Initialize({ token: t.client_token, eventCallback: (ev) => {
           if (paddleOn) paddleOn(ev);
         } });
-        P.lrReady = true;
+        P2.lrReady = true;
       }
-      P.Checkout.open({ transactionId: t.transaction_id });
+      P2.Checkout.open({ transactionId: t.transaction_id });
     });
   }
   async function loadAccess() {
@@ -4449,7 +5431,7 @@ var Auth = (() => {
       store.set(LS_USERS, JSON.stringify(all));
       lrSetSession("");
     } else {
-      lrRestore("g." + user.uid, (box, here) => combine(here, box));
+      lrRestore("g." + user.uid, (box2, here) => combine(here, box2));
       if (user.email && users()[user.email]) try {
         sessionStorage.setItem(ASK, user.email);
       } catch (e) {
@@ -4666,7 +5648,7 @@ var Auth = (() => {
       const p = this.sameEmail;
       if (!p) throw localErr("That profile is no longer on this browser.");
       const before = progressKeys();
-      lrRestore(p.id, (box, here) => combine(here, box));
+      lrRestore(p.id, (box2, here) => combine(here, box2));
       const all = users();
       delete all[p.id];
       store.set(LS_USERS, JSON.stringify(all));
@@ -5473,9 +6455,9 @@ function crRow(d) {
   </li>`;
 }
 function renderCredits() {
-  const box = $("#credits");
-  if (!box) return;
-  box.innerHTML = `<div class="dr-in oc-page"><header class="dr-top"><p class="al-eye">About</p><h1>Open-source credits</h1>
+  const box2 = $("#credits");
+  if (!box2) return;
+  box2.innerHTML = `<div class="dr-in oc-page"><header class="dr-top"><p class="al-eye">About</p><h1>Open-source credits</h1>
     <p class="al-lede">Learners Room is built on work that other people share. These projects keep their own licences; nothing in our terms changes or limits them.</p></header>
     ${CR_GROUPS.map(([k, h, sub]) => {
     const rows = CREDITS.filter((d) => d.use === k);
@@ -5612,6 +6594,7 @@ export {
   RM,
   Rig,
   RigModel,
+  UP_SPEC,
   afterAuth,
   alOpen,
   askDelete,
@@ -5878,5 +6861,27 @@ export {
   toast,
   tryOpen,
   tt,
+  up,
+  upBind,
+  upDraw,
+  upFacts,
+  upFocus,
+  upFrame,
+  upHit,
+  upKick,
+  upLabels,
+  upModel,
+  upPaintSprites,
+  upRoute,
+  upSetOpen,
+  upSheets,
+  upSize,
+  upStart,
+  upStep,
+  upStill,
+  upStop,
+  upSync,
+  upTargets,
+  upWords,
   youSubLocal
 };
