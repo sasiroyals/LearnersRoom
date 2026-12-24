@@ -363,6 +363,8 @@ path.ml-fit{fill:none}
    the other share the height; a matrix sum has its chart beside it */
 .ds-stage.lr-fit>.ml-canvas .ml-svg{max-height:100cqh}
 .ds-stage.lr-fit>.ml-canvas .ml-pane:has(>.ml-svg+*) .ml-svg{max-height:calc(100cqh - 30px)}
+.ds-stage.lr-fit>.ml-canvas:has(>.ml-sc+*) .ml-svg{max-height:calc(100cqh - 46px)}   /* a line of numbers under the plot */
+.ds-stage.lr-fit>.ml-canvas:has(>.ml-sc+*) .ml-pane:has(>.ml-svg+*) .ml-svg{max-height:calc(100cqh - 76px)}
 .ds-stage.lr-fit>.ml-canvas>.ml-sc{align-items:safe center}
 @media (min-width:1024px) and (min-height:600px){
   .ds-stage.lr-fit>.ml-canvas>.ml-sc.col:has(>:nth-child(2)){align-items:stretch}
