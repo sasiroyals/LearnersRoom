@@ -13,6 +13,7 @@ import json
 import os
 import secrets
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -40,6 +41,10 @@ session = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(session)   # the real session Lambda; its Cognito calls come back to this stand-in
 
 SITE, CLIENT = "https://lr.test", "test-client"
+# A Lambda instance answers one request at a time, so handler.py keeps one boto3 table for all of them. This server is
+# threaded, and boto3 resources are not safe to share between threads: two parallel reads could swap each other's
+# query and fail with "missed key schema element: pk". One at a time here too.
+one_at_a_time = threading.Lock()
 state = {"next": {"sub": "g-asha", "email": "asha@gmail.com", "name": "Asha Rao"}, "deny": False,
          "codes": {}, "refresh": {}, "access": {}, "revoked": [], "log": []}
 
@@ -179,7 +184,8 @@ class H(BaseHTTPRequestHandler):
         ev = {"routeKey": f"{method} {u.path}", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": who["sub"]}}}},
               "queryStringParameters": {k: v[0] for k, v in parse_qs(u.query).items()} or None,
               "body": self.rfile.read(n).decode() if n else None, "isBase64Encoded": False}
-        r = handler.handler(ev, None)
+        with one_at_a_time:
+            r = handler.handler(ev, None)
         self.send(r["statusCode"], r["body"].encode())
 
 
