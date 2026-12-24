@@ -1,7 +1,7 @@
 /* ml.css: the Machine Learning module (#/learnml). Built on the site's lesson desk (.ds-*) and the NoSQL stage
    controls (.nq-ctls, .nq-model); only the plots and pictures are new. Colours come from the theme: ember (--ref)
    is the thing that learns or the first vector, violet (--kw) the second, green (--good) a result. */
-.ml-canvas{position:relative;container-type:inline-size;display:flex;flex-direction:column;justify-content:center;background:var(--canvas);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px;padding:18px 16px 14px;overflow-x:auto}
+.ml-canvas{position:relative;container-type:inline-size;display:flex;flex-direction:column;justify-content:safe center;background:var(--canvas);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px;padding:18px 16px 14px;overflow-x:auto}
 .ml-sc{display:flex;gap:14px;align-items:center;min-width:0}
 .ml-sc.col{flex-direction:column;align-items:stretch}
 .ml-pane{min-width:0}
@@ -358,3 +358,16 @@ path.ml-fit{fill:none}
 .mlcx-err{margin:4px 0 0;color:var(--ink-2);line-height:1.5}
 @media (max-width:900px){.mlcx-cols{grid-template-columns:minmax(0,1fr)}.mlcx-r{position:static}}
 .lr-card-v.ai-live{display:grid;align-content:center;gap:4px;min-height:244px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--canvas)}
+
+/* on a fitted stage (.lr-fit) a plot is never taller than the canvas: it is drawn smaller, whole. Two pictures one above
+   the other share the height; a matrix sum has its chart beside it */
+.ds-stage.lr-fit>.ml-canvas .ml-svg{max-height:100cqh}
+.ds-stage.lr-fit>.ml-canvas .ml-pane:has(>.ml-svg+*) .ml-svg{max-height:calc(100cqh - 30px)}
+.ds-stage.lr-fit>.ml-canvas>.ml-sc{align-items:safe center}
+@media (min-width:1024px) and (min-height:600px){
+  .ds-stage.lr-fit>.ml-canvas>.ml-sc.col:has(>:nth-child(2)){align-items:stretch}
+  .ds-stage.lr-fit>.ml-canvas>.ml-sc.col:has(>:nth-child(2)) .ml-svg{max-height:max(120px,calc(50cqh - 12px))}
+  .ds-stage.lr-fit>.ml-canvas>.ml-sc.col:has(.ml-la){flex-direction:row;align-items:safe center}
+  .ds-stage.lr-fit>.ml-canvas>.ml-sc.col:has(.ml-la)>.ml-pane{flex:1.35 1 0!important}
+  .ds-stage.lr-fit>.ml-canvas>.ml-sc.col:has(.ml-la)>.ml-pane:has(>.ml-svg){flex:1 1 0!important}
+}

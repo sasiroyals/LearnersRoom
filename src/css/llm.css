@@ -249,3 +249,11 @@
 .lpl-chg{animation:lpl-chg 1.6s var(--ease)}
 @keyframes lpl-chg{0%{background:var(--ref-soft)}100%{background:transparent}}
 @media (prefers-reduced-motion:reduce){.lpl-chg{animation:none}}
+
+/* on a fitted stage: pairs stand side by side, a long list of separate questions takes two columns */
+@media (min-width:1024px) and (min-height:600px){
+  .ds-stage.lr-fit>.nq-canvas>.lm-pad{padding:4px 0}
+  .ds-stage.lr-fit>.nq-canvas .lm-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ds-stage.lr-fit>.nq-canvas .ap-chat{gap:6px}.ds-stage.lr-fit>.nq-canvas .ap-msg{padding:6px 11px;gap:1px}
+  .ds-stage.lr-fit>.nq-canvas .ap-chat:has(>:nth-child(14)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}

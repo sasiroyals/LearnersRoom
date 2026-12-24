@@ -3608,6 +3608,10 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
   .ds-stage.lr-fit>.ds-canvas>*{flex:0 1 auto;min-height:0;max-width:100%}
   .ds-stage.lr-fit>.ds-canvas>:is(div,section,figure,ul,ol,table){width:100%}
   .ds-stage.lr-fit>.ds-canvas>svg,.ds-stage.lr-fit>.ds-canvas .al-svg{max-height:100%}
+  /* the edge that hides more of the picture fades (lrFitMore) */
+  .ds-stage.lr-fit>.ds-canvas.lr-down{-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
+  .ds-stage.lr-fit>.ds-canvas.lr-up{-webkit-mask-image:linear-gradient(transparent,#000 44px);mask-image:linear-gradient(transparent,#000 44px)}
+  .ds-stage.lr-fit>.ds-canvas.lr-up.lr-down{-webkit-mask-image:linear-gradient(transparent,#000 44px calc(100% - 44px),transparent);mask-image:linear-gradient(transparent,#000 44px calc(100% - 44px),transparent)}
   /* captions, legends and memo rows keep their height: the drawing is what shrinks (a squeezed legend overlaps it) */
   .ds-stage.lr-fit>.ds-canvas>:is(.al-cap,.al-legend,.ds-memo){flex-shrink:0}
   /* a call tree with its call stack: side by side, so the stack is not pushed under the tree out of view */

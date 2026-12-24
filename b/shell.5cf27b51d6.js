@@ -629,6 +629,7 @@ function lrFitZoom(st) {
     k.style.zoom = "";
     k.style.maxWidth = "";
   });
+  cv.classList.remove("lr-up", "lr-down");
   if (!st.classList.contains("lr-fit")) return;
   let z = lrFitShare(cv);
   if (z >= 0.998) return;
@@ -661,10 +662,21 @@ function lrFitZoom(st) {
       k.style.maxWidth = "";
     });
   }
-  const f = cv.querySelector(LR_FIT_FOCUS);
-  if (!f) return;
-  const r = f.getBoundingClientRect(), c = cv.getBoundingClientRect();
-  if (r.top < c.top || r.bottom > c.bottom) cv.scrollTop += r.top - c.top - Math.max(8, (c.height - r.height) / 2);
+  const f = cv.querySelector(LR_FIT_FOCUS) || cv.querySelector(".ap-msg.bad") || [...cv.querySelectorAll(".ap-chat>.ap-msg:last-child")].pop();
+  if (f) {
+    const r = f.getBoundingClientRect(), c = cv.getBoundingClientRect();
+    if (r.top < c.top || r.bottom > c.bottom) cv.scrollTop += r.top - c.top - Math.max(8, (c.height - r.height) / 2);
+  }
+  lrFitMore(cv);
+}
+function lrFitMore(cv) {
+  const over = cv.scrollHeight - cv.clientHeight, on = cv.closest(".lr-fit") && over > 4;
+  cv.classList.toggle("lr-up", !!on && cv.scrollTop > 4);
+  cv.classList.toggle("lr-down", !!on && cv.scrollTop < over - 4);
+  if (on && !cv._more) {
+    cv._more = true;
+    cv.addEventListener("scroll", () => lrFitMore(cv), { passive: true });
+  }
 }
 var lrFitQueued = 0;
 var lrFitAll = () => {
