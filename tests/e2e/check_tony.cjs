@@ -75,7 +75,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
     await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai:not(.live)').length === n, nA + 1);
     const said = await page.locator('.cx-m.ai:not(.live)').last().innerText();
     if (!/O\(n log n\)/.test(said)) bad.push('asked straight after opening, the merge sort answer had no O(n log n): ' + said.slice(0, 160));
-    const shards = await page.evaluate(() => [...lrLoaded].filter(b => /^tony-t\d$/.test(b)));
+    const shards = await page.evaluate(() => [...lrLoaded].filter(b => /^tony-[tq]\d$/.test(b)));
     if (!shards.length || shards.length > 3) bad.push('one answer fetched ' + shards.length + ' passage shards (expected 1 to 3): ' + shards.join(','));
     console.log('lazy: opening Tony loaded ' + opened.join(',') + '; the first answer fetched ' + shards.join(','));
     const fresh = await page.evaluate(async () => { await lrMore(); await Promise.all(Object.keys(LR_BUNDLES).map(lrNeed)); return { built: LR_TONY_IDX && LR_TONY_IDX.ver, now: window.LR_TONY_KB.export().ver }; });
