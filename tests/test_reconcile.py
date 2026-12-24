@@ -22,12 +22,12 @@ def table():
                              KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}],
                              AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}, {"AttributeName": "sk", "AttributeType": "S"}])
         put = t.put_item
-        put(Item={"pk": "TXN#t_ok", "sk": "TXN", "sub": "a", "state": "paid"})
-        put(Item={"pk": "USER#a", "sk": "ENT#full_access", "level": "full", "source": "t_ok"})
-        put(Item={"pk": "TXN#t_lost", "sk": "TXN", "sub": "b", "state": "created"})            # webhook never arrived
-        put(Item={"pk": "TXN#t_ref", "sk": "TXN", "sub": "c", "state": "refunded"})
-        put(Item={"pk": "USER#c", "sk": "ENT#full_access", "level": "full", "source": "t_ref"})
-        put(Item={"pk": "USER#d", "sk": "ENT#full_access", "level": "full", "source": "t_never"})  # no payment
+        put(Item={"pk": "TXN#t_ok", "sk": "TXN", "env": "sandbox", "account": "a", "state": "paid"})
+        put(Item={"pk": "USER#a", "sk": "ENT#full_access", "level": "full", "env": "sandbox", "source": "t_ok"})
+        put(Item={"pk": "TXN#t_lost", "sk": "TXN", "env": "sandbox", "account": "b", "state": "created"})            # webhook never arrived
+        put(Item={"pk": "TXN#t_ref", "sk": "TXN", "env": "sandbox", "account": "c", "state": "refunded"})
+        put(Item={"pk": "USER#c", "sk": "ENT#full_access", "level": "full", "env": "sandbox", "source": "t_ref"})
+        put(Item={"pk": "USER#d", "sk": "ENT#full_access", "level": "full", "env": "sandbox", "source": "t_never"})  # no payment
         put(Item={"pk": "USER#a", "sk": "PROG#x", "v": 1})
         yield t
 
@@ -38,10 +38,10 @@ def test_every_mismatch_is_listed_and_apply_only_adds_lost_payments(table, tmp_p
     paid.write_text(json.dumps(["t_ok", "t_lost", "t_ref", "t_stranger"]))
     r = R.reconcile(table, json.loads(paid.read_text()))
     assert r["ok"] == 1
-    assert r["missing_access"] == [{"txn": "t_lost", "sub": "b"}]
+    assert r["missing_access"] == [{"txn": "t_lost", "account": "b", "env": "sandbox"}]
     assert r["unknown_transaction"] == [{"txn": "t_stranger"}]
-    assert r["refunded_with_access"] == [{"txn": "t_ref", "sub": "c"}]
-    assert {"sub": "d", "source": "t_never"} in r["access_without_payment"]
+    assert r["refunded_with_access"] == [{"txn": "t_ref", "account": "c"}]
+    assert {"account": "d", "source": "t_never"} in r["access_without_payment"]
     assert R.main(["--table", "learners", "--paddle-json", str(paid)]) == 1            # mismatches: non-zero exit
     assert table.get_item(Key={"pk": "USER#b", "sk": "ENT#full_access"}).get("Item") is None   # read-only by default
     R.main(["--table", "learners", "--paddle-json", str(paid), "--apply"])
@@ -49,6 +49,9 @@ def test_every_mismatch_is_listed_and_apply_only_adds_lost_payments(table, tmp_p
     # nothing else was changed: the unpaid and the refunded access are left for a person to decide
     assert table.get_item(Key={"pk": "USER#d", "sk": "ENT#full_access"}).get("Item")
     assert table.get_item(Key={"pk": "USER#c", "sk": "ENT#full_access"}).get("Item")
+    assert table.get_item(Key={"pk": "USER#b", "sk": "ENT#full_access"})["Item"]["env"] == "sandbox"
+    live = R.reconcile(table, [], "production")            # test-card records are not part of the live books
+    assert live["access_without_payment"] == [] and live["ok"] == 0
     r2 = R.reconcile(table, json.loads(paid.read_text()))
     assert r2["missing_access"] == [] and r2["ok"] == 2
 

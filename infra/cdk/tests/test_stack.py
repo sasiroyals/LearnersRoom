@@ -7,12 +7,13 @@ from aws_cdk.assertions import Match, Template
 from learnersroom_backend.stack import AccountsStack
 
 
-def template(**extra):
+def template(_over=None, **extra):
     app = cdk.App(context={**extra, 
         "domain": "learners-room.com", "authSubdomain": "auth", "googleSecretName": "learnersroom/google-oauth",
         "deployRoleName": "learnersroom-github-deploy", "alertTopicName": "learnersroom-alerts",
         "hosted-zone:account=123456789012:domainName=learners-room.com:region=us-east-1":
             {"Id": "/hostedzone/Z0123456789ABC", "Name": "learners-room.com."},
+        **(_over or {}),
     })
     return Template.from_stack(AccountsStack(app, "t", env=cdk.Environment(account="123456789012", region="us-east-1")))
 
@@ -91,6 +92,30 @@ def test_java_runner_has_no_way_out_and_only_signed_in_learners_reach_it():
     managed = str(t.find_resources("AWS::IAM::Role")[role]["Properties"]["ManagedPolicyArns"])
     assert "AWSLambdaBasicExecutionRole" in managed and "AWSLambdaVPCAccessExecutionRole" in managed
     assert not any(role in str(p["Properties"]["Roles"]) for p in t.find_resources("AWS::IAM::Policy").values())
+
+
+def test_java_runs_are_counted_before_the_runner_is_called():
+    R = template(javaRunner="on").to_json()["Resources"]
+    [(gid, gate)] = [(k, r) for k, r in R.items() if r["Type"] == "AWS::Lambda::Function" and "counts each learner" in r["Properties"].get("Description", "")]
+    env = gate["Properties"]["Environment"]["Variables"]
+    assert env["JAVA_PER_DAY"] == "150" and env["JAVA_PER_MINUTE"] == "10"
+    for r in R.values():
+        if r["Type"] == "AWS::ApiGatewayV2::Route" and "/v1/java/" in r["Properties"]["RouteKey"]:
+            integ = r["Properties"]["Target"]["Fn::Join"][1][1]["Ref"]
+            assert gid in json.dumps(R[integ]["Properties"]["IntegrationUri"]), "Java routes must go through the counter"
+    role = gate["Properties"]["Role"]["Fn::GetAtt"][0]
+    acts = {a for r in R.values() if r["Type"] == "AWS::IAM::Policy" and {"Ref": role} in r["Properties"]["Roles"]
+            for st in r["Properties"]["PolicyDocument"]["Statement"] for a in ([st["Action"]] if isinstance(st["Action"], str) else st["Action"])}
+    assert acts == {"dynamodb:UpdateItem", "lambda:InvokeFunction"}
+
+
+def test_test_card_purchases_count_only_in_test_mode():
+    def marked(**kw):
+        R = template(**kw).to_json()["Resources"]
+        return sum("TEST_PURCHASES" in r["Properties"].get("Environment", {}).get("Variables", {}) for r in R.values() if r["Type"] == "AWS::Lambda::Function")
+    assert marked() == 0
+    assert marked(payments="sandbox", premium="on") == 3      # api, premium, pay
+    assert marked(payments="sandbox", premium="on", paymentsLive="on") == 0
 
 
 def test_per_learner_limits_are_configured_and_counters_expire():
@@ -197,3 +222,18 @@ def test_every_alarm_names_its_failure_and_runbook():
     names = " ".join(descs)
     for w in ("p95 latency", "DynamoDB throttled", "DynamoDB system errors", "Lambda Api was throttled", "Lambda Pay failed", "Lambda Premium failed"):
         assert w in names, w
+
+
+def test_staging_shares_no_name_address_or_secret_with_production():
+    from pathlib import Path
+    ctx = json.loads((Path(__file__).resolve().parent.parent / "cdk.json").read_text())["context"]["staging"]
+    t = template(**{"payments": "sandbox", "premium": "on"}, _over=ctx)
+    text = json.dumps(t.to_json())
+    t.has_resource_properties("AWS::Cognito::UserPool", {"UserPoolName": "learnersroom-staging-learners"})
+    t.has_resource_properties("AWS::ApiGatewayV2::Api", {"Name": "learnersroom-staging-api", "CorsConfiguration": Match.object_like({"AllowOrigins": ["https://staging.learners-room.com"]})})
+    t.has_resource_properties("AWS::Cognito::UserPoolClient", {"CallbackURLs": ["https://staging.learners-room.com/"]})
+    t.has_resource_properties("AWS::Cognito::UserPoolDomain", {"Domain": "auth-staging.learners-room.com"})
+    for name in ("google-oauth", "paddle", "premium-signing"):
+        assert f"learnersroom-staging/{name}" in text and f"learnersroom/{name}" not in text
+    assert "learnersroom-staging-deploy" in text and "learnersroom-github-deploy" not in text
+    assert "https://learners-room.com" not in text

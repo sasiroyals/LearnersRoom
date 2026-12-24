@@ -119,3 +119,11 @@ def test_signature_matches_cryptography_exactly(fn):
     msg = b'{"Statement":[]}'
     ours = fn.rsa_sign(fn.load_private_key(pem), msg)
     assert ours == key.sign(msg, padding.PKCS1v15(), hashes.SHA1())
+
+
+def test_a_test_card_purchase_opens_lessons_only_in_test_mode(fn):
+    boto3.resource("dynamodb").Table("learners").put_item(
+        Item={"pk": "USER#user-t", "sk": "ENT#full_access", "level": "full", "since": 1, "env": "sandbox"})
+    assert call(fn, "user-t")[0] == 403
+    fn.TEST_PURCHASES = True
+    assert call(fn, "user-t")[0] == 200

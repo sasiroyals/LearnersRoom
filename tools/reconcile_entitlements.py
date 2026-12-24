@@ -55,33 +55,34 @@ def scan(table, prefix_pk, sk=None):
         kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
 
 
-def reconcile(table, paid_ids):
+def reconcile(table, paid_ids, env="sandbox"):
+    """env: the Paddle environment paid_ids came from; the other environment's records are not looked at"""
     paid = set(paid_ids)
-    txns = {i["pk"][4:]: i for i in scan(table, "TXN#", "TXN")}
-    ents = {i["pk"][5:]: i for i in scan(table, "USER#", "ENT#full_access")}
-    by_source = {e.get("source"): sub for sub, e in ents.items()}
+    txns = {i["pk"][4:]: i for i in scan(table, "TXN#", "TXN") if i["env"] == env}
+    ents = {i["pk"][5:]: i for i in scan(table, "USER#", "ENT#full_access") if i.get("env") == env}
+    by_source = {e.get("source"): account for account, e in ents.items()}
     R = {"missing_access": [], "unknown_transaction": [], "access_without_payment": [], "refunded_with_access": [], "ok": 0}
     for t in sorted(paid):
         rec = txns.get(t)
         if not rec:
             R["unknown_transaction"].append({"txn": t})
         elif rec.get("state") in ("refunded", "chargeback"):
-            if rec["sub"] in ents and ents[rec["sub"]].get("source") == t:
-                R["refunded_with_access"].append({"txn": t, "sub": rec["sub"]})
-        elif rec["sub"] in ents:
+            if rec["account"] in ents and ents[rec["account"]].get("source") == t:
+                R["refunded_with_access"].append({"txn": t, "account": rec["account"]})
+        elif rec["account"] in ents:
             R["ok"] += 1
         else:
-            R["missing_access"].append({"txn": t, "sub": rec["sub"]})
-    for src, sub in sorted(by_source.items(), key=lambda x: str(x[0])):
+            R["missing_access"].append({"txn": t, "account": rec["account"], "env": rec["env"]})
+    for src, account in sorted(by_source.items(), key=lambda x: str(x[0])):
         if src not in paid:
-            R["access_without_payment"].append({"sub": sub, "source": src})
+            R["access_without_payment"].append({"account": account, "source": src})
     return R
 
 
 def apply(table, R):
     for m in R["missing_access"]:
-        table.put_item(Item={"pk": "USER#" + m["sub"], "sk": "ENT#full_access", "level": "full", "since": int(time.time() * 1000),
-                             "source": m["txn"], "restored_by": "reconcile"})
+        table.put_item(Item={"pk": "USER#" + m["account"], "sk": "ENT#full_access", "level": "full", "since": int(time.time() * 1000),
+                             "source": m["txn"], "env": m["env"], "restored_by": "reconcile"})
     return len(R["missing_access"])
 
 
@@ -103,7 +104,7 @@ def main(argv=None):
         if not key:
             sys.exit("set PADDLE_API_KEY or --secret")
         paid = paddle_completed(o.paddle_env, key)
-    R = reconcile(table, paid)
+    R = reconcile(table, paid, o.paddle_env)
     if o.apply:
         R["granted"] = apply(table, R)
     print(json.dumps(R, indent=1, sort_keys=True, default=str))

@@ -1,4 +1,4 @@
-"""Learners Room purchases (Full Access, $19.99 one-time) through Paddle Billing, merchant of record.
+"""Learners Room purchases (Full Access, one-time) through Paddle Billing, merchant of record.
 
 POST /v1/checkout       (Bearer token, JWT authorizer) -> {"transaction_id", "client_token", "environment"}
     Creates the Paddle transaction here, on the server, with the one Full Access price (PRICE_ID in the secret) and
@@ -14,6 +14,9 @@ because a page reached a success screen. Each event is applied once (EVT#<event_
 twice or out of order: a refund that arrives before its payment leaves the transaction refunded, and the payment
 then grants nothing.
 
+Purchase and transaction records carry the environment they were made in ("env"): a test-card purchase opens the
+lessons only while the stack is in test mode (TEST_PURCHASES), never once live payments are on.
+
 Test mode only: the secret's "environment" must be "sandbox" unless the stack was deployed with live payments allowed
 (ALLOW_LIVE=yes, which needs the owner's explicit go).
 
@@ -25,6 +28,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -38,6 +42,7 @@ TOLERANCE = int(os.environ.get("SIGNATURE_TOLERANCE", "30"))     # seconds betwe
 CHECKOUTS_PER_HOUR = int(os.environ.get("CHECKOUTS_PER_HOUR", "10"))
 API = {"sandbox": "https://sandbox-api.paddle.com", "production": "https://api.paddle.com"}
 EVENT_DAYS = 90
+TEST_PURCHASES = os.environ.get("TEST_PURCHASES") == "yes"     # set only while payments are in test mode
 _CFG = {}
 
 
@@ -50,12 +55,13 @@ def log(**kv):
 
 
 def cfg():
-    if not _CFG:
+    if _CFG.get("until", 0) < time.time():        # read again every 5 minutes, so new keys work without a deploy
         c = json.loads(boto3.client("secretsmanager").get_secret_value(SecretId=SECRET)["SecretString"])
         env = c.get("environment")
         if env not in API or (env == "production" and not ALLOW_LIVE):
             raise RuntimeError("payments: environment must be sandbox (live payments are not switched on)")
-        _CFG.update(c)
+        _CFG.clear()
+        _CFG.update(c, until=time.time() + 300)
     return _CFG
 
 
@@ -73,14 +79,29 @@ def signature_ok(header, raw, secret, now=None):
 
 
 # ---------- the purchase record ----------
-def grant(sub, txn):
-    TABLE.put_item(Item={"pk": "USER#" + sub, "sk": "ENT#full_access", "level": "full", "since": int(time.time() * 1000), "source": txn})
+def account_key(c):
+    """The learner's own key in the table: their Google account number, "g.<number>", from the token's user name
+    ("google_<number>", which Cognito makes and the learner cannot change). Cognito's own id (sub) changes when the
+    sign-in system is rebuilt or an account is deleted and made again; the Google number does not, so a purchase still
+    belongs to its learner. The same function is in lambda/api, premium, pay and javagate (tests/test_account_key.py)."""
+    m = re.match(r"google_(\d+)$", c.get("username") or c.get("cognito:username") or "", re.I)
+    return "g." + m.group(1) if m else c.get("sub")
 
 
-def revoke(sub, txn):
+def full_access(item):
+    """A purchase record that opens the lessons. One made with Paddle's test cards (env "sandbox") counts only while the
+    stack is in test mode (TEST_PURCHASES), so it can never become real access once live payments are on."""
+    return bool(item) and item.get("level") == "full" and (item.get("env") != "sandbox" or TEST_PURCHASES)
+
+
+def grant(account, txn, env):
+    TABLE.put_item(Item={"pk": "USER#" + account, "sk": "ENT#full_access", "level": "full", "since": int(time.time() * 1000), "source": txn, "env": env})
+
+
+def revoke(account, txn):
     """removes Full Access only if it came from this transaction"""
     try:
-        TABLE.delete_item(Key={"pk": "USER#" + sub, "sk": "ENT#full_access"}, ConditionExpression="#s = :t",
+        TABLE.delete_item(Key={"pk": "USER#" + account, "sk": "ENT#full_access"}, ConditionExpression="#s = :t",
                           ExpressionAttributeNames={"#s": "source"}, ExpressionAttributeValues={":t": txn})
     except TABLE.meta.client.exceptions.ConditionalCheckFailedException:
         pass
@@ -96,18 +117,18 @@ def set_state(txn, state):
 
 
 # ---------- POST /v1/checkout ----------
-def checkout(sub):
-    if (TABLE.get_item(Key={"pk": "USER#" + sub, "sk": "ENT#full_access"}, ConsistentRead=True).get("Item") or {}).get("level") == "full":
+def checkout(account):
+    if full_access(TABLE.get_item(Key={"pk": "USER#" + account, "sk": "ENT#full_access"}, ConsistentRead=True).get("Item")):
         return reply(409, {"error": "already_full_access"})
     hour = int(time.time()) // 3600
     try:
-        TABLE.update_item(Key={"pk": "USER#" + sub, "sk": f"RATE#PAY{hour}"}, UpdateExpression="ADD c :one SET #x = :exp",
+        TABLE.update_item(Key={"pk": "USER#" + account, "sk": f"RATE#PAY{hour}"}, UpdateExpression="ADD c :one SET #x = :exp",
                           ConditionExpression="attribute_not_exists(c) OR c < :cap", ExpressionAttributeNames={"#x": "exp"},
                           ExpressionAttributeValues={":one": 1, ":cap": CHECKOUTS_PER_HOUR, ":exp": (hour + 2) * 3600})
     except TABLE.meta.client.exceptions.ConditionalCheckFailedException:
         return reply(429, {"error": "too many checkouts started; try again later"})
     c = cfg()
-    body = json.dumps({"items": [{"price_id": c["price_id"], "quantity": 1}], "custom_data": {"lr_sub": sub}}).encode()
+    body = json.dumps({"items": [{"price_id": c["price_id"], "quantity": 1}], "custom_data": {"lr_account": account}}).encode()
     req = urllib.request.Request(API[c["environment"]] + "/transactions", data=body, method="POST",
                                  headers={"authorization": "Bearer " + c["api_key"], "content-type": "application/json"})
     try:
@@ -116,7 +137,7 @@ def checkout(sub):
     except (urllib.error.URLError, TimeoutError, KeyError, ValueError) as e:
         log(event="checkout_failed", error=type(e).__name__)
         return reply(502, {"error": "the payment service did not answer; nothing was charged"})
-    TABLE.put_item(Item={"pk": "TXN#" + txn, "sk": "TXN", "sub": sub, "state": "created", "t": int(time.time() * 1000)})
+    TABLE.put_item(Item={"pk": "TXN#" + txn, "sk": "TXN", "account": account, "env": c["environment"], "state": "created", "t": int(time.time() * 1000)})
     log(event="checkout", txn=txn)
     return reply(200, {"transaction_id": txn, "client_token": c["client_token"], "environment": c["environment"]})
 
@@ -137,7 +158,7 @@ def apply(ev, c):
         if rec["state"] in ("refunded", "chargeback"):
             return "already_reversed"
         set_state(txn, "paid")
-        grant(rec["sub"], txn)
+        grant(rec["account"], txn, rec["env"])
         return "granted"
     if kind in ("adjustment.created", "adjustment.updated"):
         txn, action = d.get("transaction_id", ""), d.get("action")
@@ -149,11 +170,11 @@ def apply(ev, c):
             if rec["state"] in ("refunded", "chargeback"):
                 return "already_reversed"
             set_state(txn, state)
-            revoke(rec["sub"], txn)
+            revoke(rec["account"], txn)
             return "revoked"
         if action == "chargeback_reverse" and rec["state"] == "chargeback":
             set_state(txn, "paid")
-            grant(rec["sub"], txn)
+            grant(rec["account"], txn, rec["env"])
             return "granted"
         return "ignored"                                     # partial refunds, credits, warnings: access stays
     return "ignored"
@@ -186,10 +207,10 @@ def _handle(event, _context):
     if route == "POST /v1/pay/webhook":
         return webhook(event)
     if route == "POST /v1/checkout":
-        sub = event["requestContext"]["authorizer"]["jwt"]["claims"].get("sub")
-        if not sub:
+        account = account_key(event["requestContext"]["authorizer"]["jwt"]["claims"])
+        if not account:
             return reply(401, {"error": "not signed in"})
-        return checkout(sub)
+        return checkout(account)
     return reply(404, {"error": "no such route"})
 
 

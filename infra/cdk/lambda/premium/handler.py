@@ -3,7 +3,7 @@
 POST /api/v1/premium/pass   (Bearer access token; the API Gateway JWT authorizer has checked it)
   -> 200 {"expires_in": 3600} and three cookies CloudFront checks on every /p/* request
      (CloudFront-Policy, CloudFront-Signature, CloudFront-Key-Pair-Id; Path=/p/, Secure, HttpOnly, SameSite=Strict),
-     when the learner's purchase record says Full Access (pk=USER#<sub>, sk=ENT#full_access, level="full")
+     when the learner's purchase record says Full Access (pk=USER#<account key>, sk=ENT#full_access, level="full")
   -> 403 {"error": "no_full_access"} and the cookies removed, otherwise (never bought, refunded, disputed)
 
 The record is read with a consistent read on every call, so a refund takes effect at the next renewal: the page
@@ -19,6 +19,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import time
 
 import boto3
@@ -26,6 +27,7 @@ import boto3
 SITE = os.environ.get("SITE", "")                      # https://learners-room.com
 PASS_SECONDS = int(os.environ.get("PASS_SECONDS", "3600"))
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE"])
+TEST_PURCHASES = os.environ.get("TEST_PURCHASES") == "yes"     # set only while payments are in test mode
 _KEY = {}
 
 
@@ -119,6 +121,21 @@ def pass_cookies(now):
             cookie("CloudFront-Key-Pair-Id", key_id, PASS_SECONDS)]
 
 
+def account_key(c):
+    """The learner's own key in the table: their Google account number, "g.<number>", from the token's user name
+    ("google_<number>", which Cognito makes and the learner cannot change). Cognito's own id (sub) changes when the
+    sign-in system is rebuilt or an account is deleted and made again; the Google number does not, so a purchase still
+    belongs to its learner. The same function is in lambda/api, premium, pay and javagate (tests/test_account_key.py)."""
+    m = re.match(r"google_(\d+)$", c.get("username") or c.get("cognito:username") or "", re.I)
+    return "g." + m.group(1) if m else c.get("sub")
+
+
+def full_access(item):
+    """A purchase record that opens the lessons. One made with Paddle's test cards (env "sandbox") counts only while the
+    stack is in test mode (TEST_PURCHASES), so it can never become real access once live payments are on."""
+    return bool(item) and item.get("level") == "full" and (item.get("env") != "sandbox" or TEST_PURCHASES)
+
+
 def _handle(event, _context):
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     if headers.get("origin") not in (None, SITE):
@@ -127,8 +144,8 @@ def _handle(event, _context):
     sub = claims.get("sub")
     if not sub:
         return reply(401, {"error": "not_signed_in"})
-    item = TABLE.get_item(Key={"pk": "USER#" + sub, "sk": "ENT#full_access"}, ConsistentRead=True).get("Item")
-    if not item or item.get("level") != "full":
+    item = TABLE.get_item(Key={"pk": "USER#" + account_key(claims), "sk": "ENT#full_access"}, ConsistentRead=True).get("Item")
+    if not full_access(item):
         return reply(403, {"error": "no_full_access"}, gone())
     return reply(200, {"expires_in": PASS_SECONDS}, pass_cookies(int(time.time())))
 

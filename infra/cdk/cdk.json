@@ -6,6 +6,14 @@
     "googleSecretName": "learnersroom/google-oauth",
     "deployRoleName": "learnersroom-github-deploy",
     "alertTopicName": "learnersroom-alerts",
-    "javaRunner": "on"
+    "javaRunner": "off",
+    "staging": {
+      "siteDomain": "staging.learners-room.com",
+      "namePrefix": "learnersroom-staging",
+      "authSubdomain": "auth-staging",
+      "googleSecretName": "learnersroom-staging/google-oauth",
+      "deployRoleName": "learnersroom-staging-deploy",
+      "javaRunner": "off"
+    }
   }
 }

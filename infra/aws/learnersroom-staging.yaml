@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   Learners Room staging site (staging.learners-room.com): a private bucket behind its own CloudFront address, where a
-  branch can be checked before it reaches learners-room.com. Not indexed by search engines, no sign-in, no API, no WAF.
+  branch can be checked before it reaches learners-room.com. Not indexed by search engines, no WAF. Sign-in and test-card
+  payments come from its own accounts stack (learnersroom-staging-accounts) once AccountsApiDomain is set.
   Deploys come only from the "deploy staging" workflow running in the GitHub environment named "staging".
   Expected cost: about $0 to $1 a month (CloudFront and CloudFront Functions free tiers, a few MB in S3). The
   account-wide monthly cost alert of the learnersroom-hosting stack covers it; resources carry the tag
@@ -23,6 +24,11 @@ Parameters:
     Type: String
     Default: sasiroyals@36105446/LearnersRoom@1473837023
     Description: The same repository in the id-based form GitHub may send instead of the name.
+  AccountsApiDomain:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^[a-z0-9]+\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com$"
+    Description: The learnersroom-staging-accounts stack's output ApiOriginDomain, or empty until that stack exists.
   PremiumPublicKeyPem:
     Type: String
     Default: ""
@@ -31,6 +37,7 @@ Parameters:
       line with \n for line breaks, or empty (then /p/* is served like the rest of staging).
 
 Conditions:
+  HasAccountsApi: !Not [!Equals [!Ref AccountsApiDomain, ""]]
   HasPremium: !Not [!Equals [!Ref PremiumPublicKeyPem, ""]]
 
 Rules:
@@ -161,13 +168,16 @@ Resources:
               Override: true
             # the same report-only policy and headers as the live site (learnersroom-hosting.yaml SiteHeaders)
             - Header: Content-Security-Policy-Report-Only
-              Value: "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self'"
+              Value: !If
+                - HasAccountsApi
+                - !Sub "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval' https://cdn.paddle.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com; font-src 'self'; img-src 'self' data: blob:; frame-src 'self' https://buy.paddle.com https://sandbox-buy.paddle.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://${AccountsApiDomain}"
+                - "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self'"
               Override: true
             - Header: Permissions-Policy
-              Value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
+              Value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com"), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()'
               Override: true
             - Header: Cross-Origin-Opener-Policy
-              Value: same-origin
+              Value: same-origin-allow-popups
               Override: true
 
   StagingRunFrameHeaders:
@@ -217,6 +227,14 @@ Resources:
             OriginAccessControlId: !GetAtt StagingOriginAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ""
+          - !If
+            - HasAccountsApi
+            - Id: accounts-api
+              DomainName: !Ref AccountsApiDomain
+              CustomOriginConfig:
+                OriginProtocolPolicy: https-only
+                OriginSSLProtocols: [TLSv1.2]
+            - !Ref AWS::NoValue
         CacheBehaviors:
           # the Python runner frame, with the same headers as the live site's (learnersroom-hosting.yaml RunFrameHeaders)
           - PathPattern: /assets/run/*
@@ -243,6 +261,18 @@ Resources:
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt StagingViewerFunction.FunctionMetadata.FunctionARN
+          - !If
+            - HasAccountsApi
+            - PathPattern: /api/*
+              TargetOriginId: accounts-api
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+              CachedMethods: [GET, HEAD]
+              Compress: false
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+              ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+            - !Ref AWS::NoValue
         DefaultCacheBehavior:
           TargetOriginId: staging-bucket
           ViewerProtocolPolicy: redirect-to-https
@@ -379,3 +409,7 @@ Outputs:
     Value: "on"
   PremiumProtected:
     Value: !If [HasPremium, "yes", "no"]
+  PremiumKeyId:
+    Condition: HasPremium
+    Description: Goes in the learnersroom-staging/premium-signing secret as key_id
+    Value: !Ref StagingPremiumPublicKey

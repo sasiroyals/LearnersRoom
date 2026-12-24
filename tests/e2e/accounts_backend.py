@@ -49,6 +49,15 @@ state = {"next": {"sub": "g-asha", "email": "asha@gmail.com", "name": "Asha Rao"
          "codes": {}, "refresh": {}, "access": {}, "revoked": [], "log": []}
 
 
+def username(sub):
+    """what Cognito calls a Google learner: google_<their Google account number>"""
+    return "google_%d" % int(hashlib.sha256(sub.encode()).hexdigest()[:12], 16)
+
+
+def pk(sub):
+    return "USER#" + handler.account_key({"username": username(sub)})
+
+
 def b64(d):
     return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
 
@@ -56,7 +65,7 @@ def b64(d):
 def tokens(who):
     exp = int(time.time()) + 3600
     idt = "h." + b64({"sub": who["sub"], "email": who["email"], "name": who["name"], "aud": CLIENT, "exp": exp}) + ".s"
-    acc = "h." + b64({"sub": who["sub"], "client_id": CLIENT, "exp": exp, "n": secrets.token_hex(4)}) + ".s"
+    acc = "h." + b64({"sub": who["sub"], "username": username(who["sub"]), "client_id": CLIENT, "exp": exp, "n": secrets.token_hex(4)}) + ".s"
     state["access"][acc] = who
     return {"id_token": idt, "access_token": acc, "expires_in": 3600, "token_type": "Bearer"}
 
@@ -141,10 +150,10 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {})
         if u.path == "/test/items":             # what the table holds for one learner (account deletion check)
             from boto3.dynamodb.conditions import Key
-            items = boto3.resource("dynamodb").Table("learners").query(KeyConditionExpression=Key("pk").eq("USER#" + f["sub"]))["Items"]
+            items = boto3.resource("dynamodb").Table("learners").query(KeyConditionExpression=Key("pk").eq(pk(f["sub"])))["Items"]
             return self.send(200, {"sk": sorted(it["sk"] for it in items)})
         if u.path == "/test/access":            # what the payment webhook will write
-            boto3.resource("dynamodb").Table("learners").put_item(Item={"pk": "USER#" + f["sub"], "sk": "ENT#full_access", "level": "full", "since": 1})
+            boto3.resource("dynamodb").Table("learners").put_item(Item={"pk": pk(f["sub"]), "sk": "ENT#full_access", "level": "full", "since": 1})
             return self.send(200, {})
         if u.path == "/oauth2/token":
             if f.get("client_id") != CLIENT:
@@ -181,7 +190,7 @@ class H(BaseHTTPRequestHandler):
         if not who:
             return self.send(401, {"message": "Unauthorized"})
         n = int(self.headers.get("content-length") or 0)
-        ev = {"routeKey": f"{method} {u.path}", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": who["sub"]}}}},
+        ev = {"routeKey": f"{method} {u.path}", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": who["sub"], "username": username(who["sub"])}}}},
               "queryStringParameters": {k: v[0] for k, v in parse_qs(u.query).items()} or None,
               "body": self.rfile.read(n).decode() if n else None, "isBase64Encoded": False}
         with one_at_a_time:

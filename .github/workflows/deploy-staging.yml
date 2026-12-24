@@ -81,6 +81,29 @@ jobs:
           aws s3 cp dist/robots.txt "s3://${{ steps.stack.outputs.bucket }}/robots.txt" \
             --content-type "text/plain" --cache-control "no-cache"
 
+      - name: publish the account settings (Sign in with Google and test-card payments on staging)
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          BUCKET: ${{ steps.stack.outputs.bucket }}
+        run: |
+          set -uo pipefail
+          # its own accounts stack, never production's: that one does not let this role read it
+          if cfg=$(aws cloudformation describe-stacks --stack-name learnersroom-staging-accounts \
+                     --query "Stacks[0].Outputs[?OutputKey=='SiteConfig'].OutputValue" --output text 2>err.txt); then
+            set -e
+            echo "$cfg" | python3 -c "import json,sys; c=json.load(sys.stdin); assert all(c.get(k) for k in ('site','authDomain','clientId','api')), c; assert 'staging' in c['site'], c"
+            echo "$cfg" > accounts.json
+            aws s3 cp accounts.json "s3://$BUCKET/config/accounts.json" \
+              --content-type "application/json" --cache-control "no-cache"
+            echo "Sign in with Google on staging: on ($cfg)" >> "$GITHUB_STEP_SUMMARY"
+          elif grep -qE "AccessDenied|does not exist" err.txt; then
+            set -e
+            aws s3 rm "s3://$BUCKET/config/accounts.json"
+            echo "Sign in with Google on staging: off (no learnersroom-staging-accounts stack yet)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            cat err.txt; exit 1
+          fi
+
       - name: refresh CloudFront
         if: steps.ready.outputs.ok == 'true'
         env:
