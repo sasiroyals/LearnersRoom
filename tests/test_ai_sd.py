@@ -85,10 +85,6 @@ def test_problem_catalog():
             assert (p["title"], p["level"], p["focus"]) == (sd["title"], sd["level"], sd["focus"]), p["id"]
 
 
-def test_free_preview_is_pinned_by_id():
-    assert {c["id"] for c in CCAT["concept"] if c.get("free")} <= {"ai-request-path", "tokens-cost", "streaming-tokens", "ai-capacity"}
-
-
 # ---------- the serving maths ----------
 CASES = [{}, {"batching": False}, {"paged": False}, {"model": "70b"}, {"model": "70b", "tp": 2}, {"model": "70b", "tp": 4},
          {"model": "70b", "bits": 8, "tp": 2}, {"model": "70b", "bits": 4}, {"gpu": "l4"}, {"gpu": "l4", "bits": 4},

@@ -36,8 +36,6 @@ TAG_EXTRA = [
     ("divide-conquer", "Divide and Conquer"), ("queue", "Queue"), ("recursion", "Recursion"), ("sorting", "Sorting"),
     ("design", "Design"), ("bfs", "Breadth-first search"), ("dfs", "Depth-first search"), ("simulation", "Simulation"), ("counting", "Counting"),
 ]
-# The problems anyone can open without buying Full Access.
-FREE = ["best-trade", "majority-vote", "last-word-length", "find-in-text"]
 
 
 def files():

@@ -12,7 +12,7 @@ import { routeSync } from './16-router.js';
 import { DS_ICON } from './20k-kit.js';
 import { sqlEnsureDataset, sqlErr, sqlExplain, sqlFmt, sqlPlanTotals, sqlPlayDb, sqlRunScript, sqlSplit } from './41-sql-db.js';
 import { sq } from './42-sql-page.js';
-import { SQL_DATASETS } from './gen/sql.js';
+import { SQL_DATASETS } from './gen/sql.SQL_DATASETS.js';
 export const sp = { db:null, err:'', out:null, plan:null, cmp:false, view:'res', busy:false, hist:null, chart:false };
 export const SP_SNIP = [
   ['Create a table', `CREATE TABLE wishlist (\n  customer_id integer NOT NULL REFERENCES customers(customer_id),\n  product_id  integer NOT NULL REFERENCES products(product_id),\n  added_on    date NOT NULL DEFAULT current_date,\n  PRIMARY KEY (customer_id, product_id)\n);`, 'shop'],

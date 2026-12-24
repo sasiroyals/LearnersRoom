@@ -10,7 +10,7 @@
    4. Every answer says what it is: "From the Learners Room library" (the site's own text, word for word) or a tool
       result. No language model is used anywhere. */
 import { store } from './00-core.js';
-import { lrMaybe, lrMod } from './00c-loader.js';
+import { lrHas, lrMaybe, lrMod } from './00c-loader.js';
 import { lrCanSee } from './07b-access.js';
 import { cxJ } from './07e-refs.js';
 import { tkTokens } from './20k-text.js';
@@ -92,15 +92,17 @@ export function tbOpen(q){
 /* every multiple-choice question the site already grades: DSA lesson checks and course "check yourself" items */
 export function tbQuizPool(){
   if(tbQuizPool.v) return tbQuizPool.v;
+  const here = r=> !r._b || lrHas(r._b);   /* a premium lesson's questions exist only once its bundle came */
   const out = [];
-  lrMod('dsa').DSA_LESSONS.forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`dsa/${L.id}#${i}`, ref:'dsa/' + L.id, title:L.title, area:'dsa', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  lrMod('dsa').DSA_LESSONS.filter(here).forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`dsa/${L.id}#${i}`, ref:'dsa/' + L.id, title:L.title, area:'dsa', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
   /* the other tracks' own graded questions (LR2-FUNC-004): System Design concept checks, SQL concepts, Machine Learning lessons */
-  Object.values(lrMod('sd').SD_CONCEPTS).forEach(C=> ((C.learn || {}).check || []).forEach((x, i)=>{ if(x.options && x.options.length > 1) out.push({id:`sd/${C.id}#${i}`, ref:'sd/' + C.id, title:C.title, area:'system-design', q:x.q, opts:x.options, a:x.answer, why:x.why}); }));
-  if(typeof lrMaybe('sql').SQL_CONCEPTS!=='undefined') Object.values(lrMod('sql').SQL_CONCEPTS).forEach(C=> (C.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/sql:${C.id}:idea#${i}`, ref:`track/sql:${C.id}:idea`, title:C.title, area:'databases', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
-  if(typeof lrMaybe('ml').ML_DATA!=='undefined') (lrMod('ml').ML_DATA.lessons || []).forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/ml-course:${L.id}:idea#${i}`, ref:`track/ml-course:${L.id}:idea`, title:L.title, area:'ml', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  Object.values(lrMod('sd').SD_CONCEPTS).filter(here).forEach(C=> ((C.learn || {}).check || []).forEach((x, i)=>{ if(x.options && x.options.length > 1) out.push({id:`sd/${C.id}#${i}`, ref:'sd/' + C.id, title:C.title, area:'system-design', q:x.q, opts:x.options, a:x.answer, why:x.why}); }));
+  if(typeof lrMaybe('sql').SQL_CONCEPTS!=='undefined') Object.values(lrMod('sql').SQL_CONCEPTS).filter(here).forEach(C=> (C.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/sql:${C.id}:idea#${i}`, ref:`track/sql:${C.id}:idea`, title:C.title, area:'databases', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
+  if(typeof lrMaybe('ml').ML_DATA!=='undefined') (lrMod('ml').ML_DATA.lessons || []).filter(here).forEach(L=> (L.quiz || []).forEach((x, i)=>{ if(x.opts && x.opts.length > 1) out.push({id:`track/ml-course:${L.id}:idea#${i}`, ref:`track/ml-course:${L.id}:idea`, title:L.title, area:'ml', q:x.q, opts:x.opts, a:x.a, why:x.why}); }));
   ['py', 'java'].forEach(lg=> lrMod('course').coAll(lg).forEach(({l})=>{ const c = l.check; if(c && c.options && c.options.length > 1) out.push({id:`lesson/${l.id}#check`, ref:'lesson/' + l.id, title:l.name || l.title, area:'programming', lang:lg, q:c.q, code:c.code || '', opts:c.options, a:c.answer, why:c.why}); }));
   return tbQuizPool.v = out;
 }
+document.addEventListener('lr-access', ()=>{ tbQuizPool.v = null; });   /* Full Access brings more of them */
 /* pick n questions on a topic (by searching their lessons), skipping ones answered right recently */
 export function tbQuizPick(topic, n=5){
   const pool = tbQuizPool().filter(x=>{ const [k, id] = x.ref.split('/'); return k==='track' ? tkOf(x.ref).length > 0 : lrCanSee(k, id); }), log = cxJ(TB_QUIZ, {});

@@ -30,6 +30,21 @@
    "i150.I150",
    111,
    "Keep only the k largest values seen so far, in a m"
+  ],
+  [
+   "sql.SQL_CONCEPTS",
+   70,
+   "opens a few connections once and lends them to req"
+  ],
+  [
+   "nosql.NOSQL_DATA",
+   23,
+   "Equality fields first, then Sort fields, then Rang"
+  ],
+  [
+   "ml.ML_DATA",
+   50,
+   "is a common default when misses and false alarms m"
   ]
  ],
  "iq": [
@@ -50,5 +65,12 @@
    "A good key spreads data and traffic evenly and kee"
   ]
  ],
- "tony_max": 329
+ "tony_max": 329,
+ "practice": [
+  [
+   "mlx",
+   "nn-underfit",
+   "on new points by changing only the learning rate a"
+  ]
+ ]
 }

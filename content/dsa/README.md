@@ -150,8 +150,7 @@ counts per idea are fixed in `tools/i150.py` (`TOPICS`) and add up to 150. Every
 - `tags`: other ideas the problem uses, shown under the title (a topic id from `TOPICS` or one of `TAG_EXTRA`).
 - `learn`: DSA lesson ids to study first, shown as "Learn first" links; each must be a real lesson.
 - `former` (optional): the title we used before, so search still finds it.
-- `free = true` on exactly the four Easy problems of the free tier (`FREE` in `tools/i150.py`). The lock for the
-  other 146 is not built yet; it needs a server-side check.
+- The first Easy problems in order are the free preview (`preview` in `content/plan.json`, `free_lists` in `build.py`).
 - Either `sig` (a Java signature such as `int bestTrade(int[] prices)`; the Python name is its snake_case form)
   or, for a design problem, `kind = "design"`, `cls` and `methods`.
 - `tests`: at least five lines like `'[args as JSON] -> expected JSON'`. Write a test without ` -> …` and

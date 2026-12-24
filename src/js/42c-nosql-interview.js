@@ -9,6 +9,7 @@
    Progress is shared with the NoSQL topic of the Interview section (32-interview.js lists these same questions):
    lr.iq.rate {id: {r, at}} and lr.iq.ans {id: {t, ticks, shown}}, both synced with the account.
    ===================================================================== */
+import { lrPremOpen } from './00c-loader.js';
 import { esc, store } from './00-core.js';
 import { mode, setMode } from './00d-modes.js';
 import { sqInline } from './00e-ui.js';
@@ -62,6 +63,7 @@ export function nqiCard(q, s){
 }
 export function nqInterviewRender(host){
   const Q = NOSQL_INTERVIEW, st = nqiState();
+  if(nq.iq && lrPremOpen(Q.find(q=> q.id===nq.iq), (id=> ()=> nqOpenQuestion(id))(nq.iq))) nq.iq = null;
   if(nq.iq && Q.some(q=> q.id===nq.iq)){ nqi.open[nq.iq] = true; if(nqi.lvl!=='all' || nqi.area!=='all'){ const q = Q.find(x=> x.id===nq.iq); if((nqi.lvl!=='all' && q.level!==nqi.lvl) || (nqi.area!=='all' && q.area!==nqi.area)){ nqi.lvl = 'all'; nqi.area = 'all'; } } }
   const areas = [...new Set(Q.map(q=> q.area))];
   const list = Q.filter(q=> (nqi.lvl==='all' || q.level===nqi.lvl) && (nqi.area==='all' || q.area===nqi.area));
@@ -75,7 +77,7 @@ export function nqInterviewRender(host){
   const re = id=>{ nq.iq = nqi.open[id] ? id : null; nqInterviewRender(host); routeSync(); const el = document.getElementById('nqi-' + id); if(el) el.scrollIntoView({block:'nearest'}); };
   host.querySelectorAll('[data-nqilv]').forEach(b=> b.onclick = ()=>{ nqi.lvl = b.dataset.nqilv; nq.iq = null; nqInterviewRender(host); routeSync(); });
   host.querySelectorAll('[data-nqiarea]').forEach(b=> b.onclick = ()=>{ nqi.area = b.dataset.nqiarea; nq.iq = null; nqInterviewRender(host); routeSync(); });
-  host.querySelectorAll('[data-nqiopen]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.nqiopen; nqi.open[id] = !nqi.open[id]; re(id); });
+  host.querySelectorAll('[data-nqiopen]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.nqiopen, go = ()=>{ nqi.open[id] = !nqi.open[id]; re(id); }; if(!lrPremOpen(NOSQL_INTERVIEW.find(q=> q.id===id), go)) go(); });
   host.querySelectorAll('[data-nqishow]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.nqishow, t = host.querySelector(`[data-nqians="${id}"]`); nqiSave(id, {shown:true, t:t ? t.value : ''}); re(id); });
   host.querySelectorAll('[data-nqians]').forEach(t=> t.oninput = ()=> nqiSave(t.dataset.nqians, {t:t.value}));
   host.querySelectorAll('[data-nqitick]').forEach(c=> c.onchange = ()=>{ const id = c.dataset.nqitick; nqiSave(id, {ticks:[...host.querySelectorAll(`[data-nqitick="${id}"]`)].filter(x=> x.checked).map(x=> +x.value)}); });
@@ -85,7 +87,7 @@ export function nqInterviewRender(host){
   host.querySelectorAll('[data-nqitry]').forEach(b=> b.onclick = ()=>{ const q = Q.find(x=> x.id===b.dataset.nqitry); if(q) nqTryCode(q.engine, q.code); });
   if(nq.iq){ const el = document.getElementById('nqi-' + nq.iq); if(el) requestAnimationFrame(()=> el.scrollIntoView({block:'start'})); }
 }
-export function nqOpenQuestion(id){ if(!NOSQL_INTERVIEW.some(q=> q.id===id)) return; nqStop(); nq.tab = 'interview'; nq.id = null; nq.iq = id; nqi.open[id] = true;
+export function nqOpenQuestion(id){ if(!NOSQL_INTERVIEW.some(q=> q.id===id)) return; nqStop(); nq.tab = 'interview'; nq.id = null; nq.iq = id;   /* nqInterviewRender opens it */
   if(mode!=='nosql') setMode('nosql'); else { renderNosql(); routeSync(); } }
 /* test hook: run a question's example commands on the Playground's starting data; returns the replies */
 window.LR_NOSQL_INTERVIEW = { questions:NOSQL_INTERVIEW,

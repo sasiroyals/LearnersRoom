@@ -60,12 +60,6 @@ def test_tags_and_prerequisite_lessons():
             assert les in LESSONS, f"{p['id']}: no lesson {les}"
 
 
-def test_free_problems_are_the_four_easy_ones_we_promised():
-    free = [p["id"] for p in PROBLEMS if p.get("free")]
-    assert sorted(free) == sorted(i150.FREE) and len(free) == 4
-    assert all(p["level"] == "Easy" for p in PROBLEMS if p.get("free"))
-
-
 def test_every_problem_is_complete():
     ids = set()
     for p in PROBLEMS:

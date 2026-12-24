@@ -9,6 +9,7 @@
    Progress is shared with the SQL topic of the Interview section (32-interview.js, which lists these same questions):
    lr.iq.rate {id: {r, at}} and lr.iq.ans {id: {t, ticks, shown}}, both synced with the account.
    ===================================================================== */
+import { lrPremOpen } from './00c-loader.js';
 import { esc, store } from './00-core.js';
 import { sqInline } from './00e-ui.js';
 import { IQ_ANS, IQ_RATE, iqJ, iqSet } from './20k-kit.js';
@@ -16,7 +17,9 @@ import { sqlLab, sqlRunScript } from './41-sql-db.js';
 import { renderSql, sq, sqGo } from './42-sql-page.js';
 import { sqlPracticeOpen } from './49-sql-practice.js';
 import { SQL_INTERVIEW } from './gen/interview.SQL_INTERVIEW.js';
-import { SQL_CONCEPTS, SQL_DATASETS, SQL_PROBLEMS } from './gen/sql.js';
+import { SQL_CONCEPTS } from './gen/sql.SQL_CONCEPTS.js';
+import { SQL_DATASETS } from './gen/sql.SQL_DATASETS.js';
+import { SQL_PROBLEMS } from './gen/sql.SQL_PROBLEMS.js';
 export const sqi = { lvl:'all', area:'all', open:{} };
 export const SQI_LV = ['Junior', 'Mid-level', 'Senior'];
 export const SQI_RATES = [['good', 'I had it'], ['part', 'Partly'], ['miss', 'Missed it']];
@@ -74,7 +77,7 @@ export function sqlInterviewWire(box){
   const re = id=>{ renderSql(); const el = document.getElementById('sqi-' + id); if(el) el.scrollIntoView({block:'nearest'}); };
   box.querySelectorAll('[data-sqilv]').forEach(b=> b.onclick = ()=>{ sqi.lvl = b.dataset.sqilv; renderSql(); });
   box.querySelectorAll('[data-sqiarea]').forEach(b=> b.onclick = ()=>{ sqi.area = b.dataset.sqiarea; renderSql(); });
-  box.querySelectorAll('[data-sqiopen]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.sqiopen; sqi.open[id] = !sqi.open[id]; re(id); });
+  box.querySelectorAll('[data-sqiopen]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.sqiopen, go = ()=>{ sqi.open[id] = !sqi.open[id]; re(id); }; if(!lrPremOpen(SQL_INTERVIEW.find(q=> q.id===id), go)) go(); });
   box.querySelectorAll('[data-sqishow]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.sqishow, t = box.querySelector(`[data-sqians="${id}"]`); sqiSave(id, {shown:true, t:t ? t.value : ''}); re(id); });
   box.querySelectorAll('[data-sqians]').forEach(t=> t.oninput = ()=> sqiSave(t.dataset.sqians, {t:t.value}));
   box.querySelectorAll('[data-sqitick]').forEach(c=> c.onchange = ()=>{ const id = c.dataset.sqitick; const ticks = [...box.querySelectorAll(`[data-sqitick="${id}"]`)].filter(x=> x.checked).map(x=> +x.value); sqiSave(id, {ticks}); });

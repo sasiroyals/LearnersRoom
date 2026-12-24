@@ -103,7 +103,7 @@ export function tkCollect(){
   CATALOG.forEach(t=>{
     if(typeof t.kb!=='function') return;
     let items = []; try{ items = t.kb() || []; }catch(e){ console.warn('Tony could not index ' + t.id + ': ' + e.message); return; }
-    items.forEach(x=>{ const n = out.length; tkAdd(out, {kind:'track', id:t.id + ':' + x.id, sec:x.sec || 'idea', title:x.title, area:t.area, module:t.title, level:x.level || '', text:x.text, code:x.code, spoiler:x.spoiler, tier:x.tier || t.tier || 'free'});   /* no access decision locks SQL or ML yet (owner, 2026-12-09): free unless the track says otherwise */
+    items.forEach(x=>{ const n = out.length; tkAdd(out, {kind:'track', id:t.id + ':' + x.id, sec:x.sec || 'idea', title:x.title, area:t.area, module:t.title, level:x.level || '', text:x.text, code:x.code, spoiler:x.spoiler, tier:x.tier || t.tier || lrTierOf('track', t.id + ':' + x.id)});
       if(out.length > n){ out[n].open = x.open || null; extra++; } });
   });
   TK.extra = extra;

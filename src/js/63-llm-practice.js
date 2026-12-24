@@ -4,6 +4,7 @@
    text for the tokenizer, a search query, a tool call, an MCP request, an agent's plan, a JSON Schema, a guardrail
    pattern or a number, and the judge (60-llm-c-judge.js) runs it through the module's own engines and lists every
    rule it checked. Progress stays in this browser (lr.llm.prob) and travels with the account like other progress. */
+import { lrPremOpen } from './00c-loader.js';
 import { $, esc, store } from './00-core.js';
 import { mode, setMode } from './00d-modes.js';
 import { Auth } from './10-auth.js';
@@ -63,6 +64,8 @@ export function lmpRules(p){
 /* ---------- the list ---------- */
 export function lmPracticeRender(host){
   if(!host) return;
+  /* an exercise after the free preview whose text is not here yet: the list shows, and it opens once it arrives */
+  if(lmp.id && lrPremOpen(lmpById(lmp.id), (id=> ()=> lmOpenProblem(id))(lmp.id))) lmp.id = null;
   if(lmp.id && lmpById(lmp.id)) return lmpRenderOne(host, lmpById(lmp.id));
   const P = LM.problems || [], st = lmpState(), solved = P.filter(p=> st[p.id] && st[p.id].solved).length;
   const kinds = [...new Set(P.map(p=> p.kind))];

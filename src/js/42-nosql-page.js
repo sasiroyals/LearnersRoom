@@ -12,7 +12,7 @@
    simulation reached its last step, quiz answers. */
 import { $, esc, lrMark, lrRing, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
-import { lrHas, lrWith } from './00c-loader.js';
+import { lrHas, lrPremOpen, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { sqInline } from './00e-ui.js';
 import { lrAreaBack, lrTrack } from './07a-catalog.js';
@@ -197,6 +197,8 @@ export function renderNosql(){
     if(b && !lrHas(b)) return lrWith(b, ()=>{ if(mode==='nosql' && nq.tab==='learn' && nq.id===id) renderNosql(); });
     return nqRenderLesson();
   }
+  /* a problem after the free preview whose text is not here yet: the list shows, and it opens once it arrives */
+  if(nq.tab==='practice' && nq.prob && lrPremOpen((NQ.problems || []).find(p=> p.id===nq.prob), (id=> ()=> nqOpenProblem(id))(nq.prob))) nq.prob = null;
   if(nq.tab==='practice' && nq.prob && typeof nqRenderProblem==='function') return nqRenderProblem();
   let body = '';
   if(nq.tab==='learn') body = nqIndex();

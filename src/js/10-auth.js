@@ -9,7 +9,7 @@ import { LR_BOX, LR_KEYS, LR_SESSION, LR_SYNC, lrClearMine, lrDrop, lrMine, lrMi
 import { mode, setMode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
 import { lrSetPremiumRenew } from './00c-loader.js';
-import { lrSetAccess } from './07b-access.js';
+import { lrPrice, lrSetAccess } from './07b-access.js';
 import { goHome } from './11-boot.js';
 import { routeNow } from './16-router.js';
 import { renderHome } from './18-home.js';
@@ -87,7 +87,7 @@ export const Auth = (()=>{
       if(tok) tok.exp = 0;   /* refresh once and try again */
     }
     const j = await r.json().catch(()=>({}));
-    if(!r.ok){ const x = localErr(`The ${/^\/v1\/java\//.test(path) ? 'Java runner' : 'progress service'} answered ${r.status}${j.error ? ': ' + j.error : ''}`); x.status = r.status; throw x; }
+    if(!r.ok){ const x = localErr(`The ${/^\/v1\/java\//.test(path) ? 'Java runner' : 'progress service'} answered ${r.status}${j.error ? ': ' + j.error : ''}`); x.status = r.status; x.limit = j.limit; x.cap = j.cap; x.wait = j.retry_after; throw x; }
     return j;
   }
 
@@ -593,7 +593,7 @@ export function renderAcct(){
   } else {
     const ini = profIni(u.name || u.email);
     el.innerHTML = `<button class="avatar" id="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.name)}">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(ini)}</button>
-      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${u.local ? 'Profile on this browser, no password' : esc(u.email||'')}</span>${Auth.access ? `<span class="tier-pill" data-tier="${Auth.access}">${Auth.access==='full' ? 'Full Access Member' : 'Free Member'}</span>` : ''}${Auth.cloud ? '<em class="menu-sync" id="acct-sync"></em>' : ''}</div><button role="menuitem" id="acct-home">Home</button>${u.local ? '<button role="menuitem" id="acct-switch">Switch profile</button>' : ''}<button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button>${Auth.canBuy ? '<button role="menuitem" id="acct-buy">Get Full Access ($19.99, one time)</button>' : ''}${u.local ? '' : '<button role="menuitem" id="acct-export">Download my account data</button><button role="menuitem" id="acct-delete">Delete my account…</button>'}<button role="menuitem" id="acct-out">${u.local ? 'Sign out' : 'Log out'}</button></div>`;
+      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${u.local ? 'Profile on this browser, no password' : esc(u.email||'')}</span>${Auth.access ? `<span class="tier-pill" data-tier="${Auth.access}">${Auth.access==='full' ? 'Full Access Member' : 'Free Member'}</span>` : ''}${Auth.cloud ? '<em class="menu-sync" id="acct-sync"></em>' : ''}</div><button role="menuitem" id="acct-home">Home</button>${u.local ? '<button role="menuitem" id="acct-switch">Switch profile</button>' : ''}<button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button>${Auth.canBuy ? '<button role="menuitem" id="acct-buy">Get Full Access (' + lrPrice() + ', one time)</button>' : ''}${u.local ? '' : '<button role="menuitem" id="acct-export">Download my account data</button><button role="menuitem" id="acct-delete">Delete my account…</button>'}<button role="menuitem" id="acct-out">${u.local ? 'Sign out' : 'Log out'}</button></div>`;
     bindProg($('#acct-menu'));
     const btn = $('#acct-btn'), menu = $('#acct-menu');
     btn.onclick = ev=>{ ev.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); };

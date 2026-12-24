@@ -3,7 +3,7 @@
 # A concept is listed only once content/ai-sd/concepts/<id>.toml exists (tests/test_ai_sd.py checks both ways).
 # `needs` may name System Design concepts too (the parts every AI system is built on). `inside` links the lessons of
 # the LLMs and AI Engineering (llm/<id>) and Machine Learning (ml/<id>) modules that explain the mechanism inside the
-# model. `free = true` marks the free preview, by id.
+# model. The first ones are the free preview (content/plan.json).
 
 [[stage]]
 id = "path"
@@ -43,7 +43,6 @@ title = "Anatomy of a model call"
 focus = "From an app's prompt to streamed tokens, hop by hop"
 needs = ["request-lifecycle"]
 inside = ["llm/next-token-prediction", "llm/autoregressive-generation"]
-free = true
 
 [[concept]]
 id = "tokens-cost"
@@ -52,7 +51,6 @@ title = "Tokens: the unit of load and cost"
 focus = "Why prompt length, history and answer length set the bill"
 needs = ["ai-request-path"]
 inside = ["llm/tokenization", "llm/bpe"]
-free = true
 
 [[concept]]
 id = "streaming-tokens"
@@ -61,7 +59,6 @@ title = "Streaming answers"
 focus = "Time to first token, time per token, and keeping a stream alive"
 needs = ["tokens-cost"]
 inside = ["llm/streaming"]
-free = true
 
 [[concept]]
 id = "ai-capacity"
@@ -70,7 +67,6 @@ title = "Estimating AI capacity"
 focus = "From daily users to tokens a second, GPU servers and a monthly bill"
 needs = ["tokens-cost"]
 inside = ["llm/token-throughput", "llm/inference-latency"]
-free = true
 
 # ---------- Serving models on GPUs ----------
 [[concept]]

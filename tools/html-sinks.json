@@ -50,7 +50,9 @@
   },
   "07b-access.js": {
    "LOCK_ICON": 2,
-   "act": 1
+   "LR_META.plan.preview": 1,
+   "act": 1,
+   "lrPrice()": 1
   },
   "07c-practice-hub.js": {
    "all": 1,
@@ -70,6 +72,7 @@
   "10-auth.js": {
    "Auth.access": 1,
    "T.sw": 1,
+   "lrPrice()": 1,
    "profileRows(profs, move)": 1,
    "v": 1,
    "youSubLocal": 1
