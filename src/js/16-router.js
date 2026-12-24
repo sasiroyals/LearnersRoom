@@ -112,6 +112,7 @@ export function lrTitleOf(h){
     case 'nosql': return [[p[1]==='practice' && lrLoadedTitle('nosql', p[2]), T.nosql[p[1]] || (p[1] ? p[1][0].toUpperCase() + p[1].slice(1) : ''), 'NoSQL', 'Databases'], info('nosql')[1]];
     case 'learnml': return [[p[1]==='practice' && lrLoadedTitle('ml', p[2]), T.ml[p[1]] || (p[1] ? p[1][0].toUpperCase() + p[1].slice(1) : ''), 'Machine Learning', 'AI'], info('learnml')[1]];
     case 'llms': return [[T.llm[p[1]] || (p[1] ? p[1][0].toUpperCase() + p[1].slice(1) : ''), 'LLMs and AI Engineering', 'AI'], info('llms')[1]];
+    case 'legal': return [[(M.legal.find(x=> x[0]===p[1]) || [])[1]], LR_DESC];
     case 'login': return [['Sign in'], LR_DESC];
     case 'signup': return [['Add a profile'], LR_DESC];
     default: { const i = info(p[0]); return [[i[0]], i[1]]; }

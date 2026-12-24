@@ -56,6 +56,8 @@ function lrTrackTier([track, a, b]){
 }
 /* does this learner have Full Access? Only the server can say yes (GET /v1/me, from the purchase record) */
 export function lrHasFullAccess(){ return lrFull; }
+/* for the pricing page: Full Access held, and whether it can be bought at all (a checkout is set up) */
+export const lrAccessState = ()=> ({full:lrFull, onSale:!!lrBuy});
 export function lrCanSee(kind, id, tier){
   if(!lrLocksOn()) return true;
   return (tier || lrTierOf(kind, id))==='free' || lrHasFullAccess();
@@ -78,10 +80,10 @@ export function lrLockedShow(again){
     : lrBuy ? '<button type="button" class="btn primary" data-a="buy">Get Full Access</button>' : '';
   d.innerHTML = `<b>${LOCK_ICON} This is part of Full Access.</b><span>${lrCloud
       ? `Full Access opens every lesson, problem and interview question on the site: one payment of ${lrPrice()}, no subscription. Python, Java and the first ${LR_META.plan.preview} lessons of every module stay free.`
-      : 'Full Access is bought with a Google account. Sign in, and what you have bought opens on every device.'}</span>${act}<button type="button" class="btn" data-a="close">Close</button>`;
+      : 'Full Access is bought with a Google account. Sign in, and what you have bought opens on every device.'}${LR_META.legal.length ? ' <a href="#/legal/pricing" data-a="see">See what is included</a>' : ''}</span>${act}<button type="button" class="btn" data-a="close">Close</button>`;
   const close = ()=> d.remove();
   d.querySelector('[data-a="close"]').onclick = close;
-  const inb = d.querySelector('[data-a="in"]'); if(inb) inb.onclick = close;
+  d.querySelectorAll('a').forEach(a=> a.onclick = close);
   const buy = d.querySelector('[data-a="buy"]'); if(buy) buy.onclick = ()=>{ close(); Promise.resolve(lrBuy()).then(ok=>{ if(ok && again) again(); }, e=> console.warn(e)); };
   document.body.appendChild(d);
   /* a link straight to a premium lesson has drawn nothing yet: show its module's list, not an empty page */

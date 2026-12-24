@@ -1,0 +1,15 @@
+# Who sells Full Access, and the choices only the owner can make. The pricing, terms, privacy, refund and contact pages
+# (the .md files here) take these values. Nothing here is shown on the site, and no link to those pages exists, while
+# published = false. To publish: fill in every value marked "needed", have a lawyer read the five pages, then set
+# published = true. build.py refuses to build with published = true and a needed value missing.
+
+published = false
+
+legal_name = ""       # needed: the person or registered business that sells Full Access. Paddle checks it is in the terms
+address = ""          # optional: a postal address, when the law where you sell from asks for one
+email = ""            # needed: the public address for help, privacy requests, refunds and copyright notices
+jurisdiction = ""     # needed: whose law applies, such as "the State of X, USA"
+minimum_age = ""      # needed: youngest age that may have an account, as a number in quotes
+refund_days = ""      # needed: days to ask for a full refund, as a number in quotes; "0" = only where the law gives the right
+effective_date = ""   # needed: the date these pages start to apply, such as "2027-01-15"
+liability = ""        # optional: the liability and warranty paragraph your lawyer writes, added to the terms

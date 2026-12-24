@@ -158,6 +158,7 @@ do_payments() {
   local env word key token price hook
   if [ "$SITE" = production ]; then
     env=production word=live
+    grep -q '^published = true' "$ROOT/content/legal/owner.toml" || stop "the pricing, terms, privacy and refund pages are not published yet: fill in content/legal/owner.toml first (content/legal/README.md)"
     head_ "REAL payments on $URL"
     say "After this, a learner's card is charged. Before you go on, all of these must be true:"
     say "  - staging worked from start to finish: buy with a test card, lessons open, refund, lessons lock again"

@@ -231,7 +231,7 @@ def test_a_lesson_brings_only_its_own_text():
     second manifest does)."""
     M, page, more = manifest(), site_data(), more_data()
     fam = page["more"]["decks"]
-    assert fam == {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150", "ch": "build", "nq-l": "nosql", "ml-l": "ml", "lm-l": "llm"}
+    assert fam == {"sd-p": "sd", "ai-p": "sd", "sd-c": "sd", "ai-c": "sd", "dsa-l": "dsa", "i150-p": "i150", "ch": "build", "nq-l": "nosql", "ml-l": "ml", "lm-l": "llm", "sql-l": "sql"}
     assert set(fam) <= set(more["bundles"]) and not set(fam) & set(page["bundles"])
     slots = {b: v for b, v in M.items() if re.fullmatch(r"((sd|ai)-[pc]|dsa-l|i150-p|ch|nq-l|ml-l|lm-l)-\d+", b)}
     assert set(slots) <= set(more["bundles"]) and not set(slots) & set(page["bundles"])

@@ -696,6 +696,10 @@
    "t.key": 1,
    "ticks.includes(i)": 1
   },
+  "35-legal.js": {
+   "LEGAL[lg.id]": 1,
+   "lrPrice()": 1
+  },
   "36-tony.js": {
    "CX_ICON.back": 1,
    "CX_ICON.gear": 1,

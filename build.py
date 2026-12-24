@@ -20,8 +20,10 @@ from __future__ import annotations
 
 import argparse
 import base64
+import datetime
 import gzip
 import hashlib
+import html
 import json
 import re
 import sys
@@ -549,6 +551,90 @@ def load_llm_interview() -> list:
     return out
 
 
+LEGAL_BEFORE = "35-legal.js"   # the pricing, terms, privacy, refund and contact pages (content/legal/)
+LEGAL_PAGES = [("pricing", "Pricing"), ("terms", "Terms of use"), ("privacy", "Privacy policy"), ("refunds", "Refund policy"), ("contact", "Contact")]
+LEGAL_NEEDED = ("legal_name", "email", "jurisdiction", "minimum_age", "refund_days", "effective_date")
+
+
+def legal_values(owner: dict) -> dict:
+    """What the pages' {names} stand for: the owner's values, and the price and preview size from content/plan.json."""
+    missing = [k for k in LEGAL_NEEDED if not str(owner.get(k, "")).strip()]
+    if missing:
+        raise SystemExit("content/legal/owner.toml: published = true, but these are empty: " + ", ".join(missing))
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", owner["email"]):
+        raise SystemExit("content/legal/owner.toml: email is not an address")
+    if not (owner["refund_days"].isdigit() and owner["minimum_age"].isdigit()):
+        raise SystemExit("content/legal/owner.toml: refund_days and minimum_age are whole numbers in quotes")
+    days = int(owner["refund_days"])
+    try:
+        when = datetime.date.fromisoformat(owner["effective_date"])
+    except ValueError:
+        raise SystemExit("content/legal/owner.toml: effective_date is a date such as 2027-01-15")
+    return {
+        **owner, "operator": owner["legal_name"] + (f", {owner['address']}" if owner.get("address") else ""),
+        "effective_date": f"{when.day} {when:%B %Y}", "price": "$" + PLAN["price"], "preview": str(PREVIEW), "buy": "{buy}",
+        "refund_short": f"You can get a full refund within {days} days of buying." if days else "Try the free lessons first: refunds are given where the law gives you the right to one.",
+        "refund_rule": (f"Ask within **{days} days** of buying Full Access and you get all of your money back. You do not have to give a reason."
+                        if days else "Full Access opens at once, and you can try every module before you buy. We give refunds where the law gives you the right to one."),
+    }
+
+
+def legal_html(md: str, values: dict) -> str:
+    """A content/legal page as HTML. Only what those pages use: # and ## headings, paragraphs, > lede, - and 1. lists, one
+    kind of table, **bold** and [links](address). Everything else is text, escaped."""
+    md = re.sub(r"\{(\w+)\}", lambda m: values[m.group(1)], md)
+    esc = lambda s: html.escape(s, quote=False)
+
+    def inline(s):
+        s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", esc(s))
+        def link(m):
+            text, to = m.group(1), m.group(2)
+            if not re.match(r"(https://|mailto:|#/)", to):
+                raise SystemExit(f"content/legal: a link to {to}")
+            return f'<a href="{html.escape(to)}"' + (' target="_blank" rel="noopener"' if to.startswith("https") else "") + f">{text}</a>"
+        return re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, s)
+    out = []
+    for block in re.split(r"\n\s*\n", md.strip()):
+        lines = [x for x in block.strip().split("\n") if x]
+        i = 0
+        while i < len(lines):
+            kind = next((k for k, r in (("h2", r"## "), ("h1", r"# "), ("lede", r"> "), ("ul", r"- "), ("ol", r"\d+\. "), ("table", r"\| ")) if re.match(r, lines[i])), "p")
+            j = i + 1
+            while j < len(lines) and kind in ("ul", "ol", "table") and re.match({"ul": r"- ", "ol": r"\d+\. ", "table": r"\| "}[kind], lines[j]):
+                j += 1
+            rows = lines[i:j]
+            if kind in ("h1", "h2"):
+                out.append(f"<{kind}>{inline(rows[0].lstrip('# '))}</{kind}>")
+            elif kind == "lede":
+                out.append(f'<p class="al-lede">{inline(rows[0][2:])}</p>')
+            elif kind in ("ul", "ol"):
+                out.append(f"<{kind}>" + "".join(f"<li>{inline(re.sub(r'^(- |[0-9]+[.] )', '', r))}</li>" for r in rows) + f"</{kind}>")
+            elif kind == "table":
+                cells = [[c.strip() for c in r.strip("|").split("|")] for r in rows]
+                head, body = cells[0], cells[2:]
+                out.append('<div class="lg-tbl" tabindex="0" role="region" aria-label="Table"><table><thead><tr>' + "".join(f'<th scope="col">{inline(c)}</th>' for c in head) + "</tr></thead><tbody>"
+                           + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body) + "</tbody></table></div>")
+            elif rows[0] == "{buy}":
+                out.append('<div id="lg-buy"></div>')
+            else:
+                out.append(f"<p>{inline(rows[0])}</p>")
+            i = j
+    return "".join(out)
+
+
+def load_legal(folder: Path = CONTENT / "legal") -> dict:
+    """{page id: its HTML}, or {} while the owner has not published these pages (content/legal/owner.toml)."""
+    owner = load_toml(folder / "owner.toml")
+    if owner.pop("published") is not True:
+        return {}
+    values = legal_values(owner)
+    return {k: legal_html((folder / f"{k}.md").read_text(encoding="utf-8"), values) for k, _title in LEGAL_PAGES}
+
+
+def legal_js() -> str:
+    return f"const LEGAL = {js_value(load_legal())};"
+
+
 def credits_js() -> str:
     sys.path.insert(0, str(ROOT / "tools"))
     import licenses
@@ -722,7 +808,7 @@ GENERATED = {  # source file -> the generated part placed just before it (named 
     DATA_BEFORE: ("data_js", lambda: data_js()), DESIGN_BEFORE: ("design_js", lambda: design_js()),
     CHALLENGES_BEFORE: ("challenges_js", lambda: challenges_js()), COURSE_BEFORE: ("course_js", lambda: course_js()),
     DSA_BEFORE: ("dsa_js", lambda: dsa_js()), I150_BEFORE: ("i150_js", lambda: i150_js()), SQL_BEFORE: ("sql_js", lambda: sql_js()),
-    CREDITS_BEFORE: ("credits_js", lambda: credits_js()), INTERVIEW_BEFORE: ("interview_js", lambda: interview_js()),
+    CREDITS_BEFORE: ("credits_js", lambda: credits_js()), LEGAL_BEFORE: ("legal_js", lambda: legal_js()), INTERVIEW_BEFORE: ("interview_js", lambda: interview_js()),
     NOSQL_BEFORE: ("nosql_js", lambda: nosql_js()), ML_BEFORE: ("ml_js", lambda: ml_js()), LLM_BEFORE: ("llm_js", lambda: llm_js()),
 }
 
@@ -786,7 +872,7 @@ def heavy_split(name: str, chunk: str, var: str, added: bool) -> list[tuple[str,
     lead = f"Object.assign({var}, {js_value(light)});\n" if added else f"const {var} = {js_value(light)};\n"
     T = f"{var}.{path}" if path else var
     HEAVY_ITEMS.update({f"{bundle}-{n}": f"{fam}:{r['id'] if isinstance(value, list) else k}" for n, (k, r) in enumerate(recs)})
-    marks = "".join(f"lrLight({T}, {js_value([k])}, {js_value(list(keys))}, {json.dumps(f'{bundle}-{n}')});\n" for n, (k, _r) in enumerate(recs))
+    marks = "".join(f"lrLight({T}, {js_value([k])}, {js_value([f for f in keys if f in r])}, {json.dumps(f'{bundle}-{n}')});\n" for n, (k, r) in enumerate(recs))
     return [(name, head + lead + marks)] + [
         (f"{name}.heavy.{n}", f"lrHeavy({T}, {js_value({str(k): {f: r[f] for f in keys if f in r}})});\n") for n, (k, r) in enumerate(recs)]
 
@@ -986,6 +1072,7 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     ("tony", r"^3[346]-", ("kit", "tony-idx")),
 ] + [(f"tony-t{k}", rf"^tony\.text\.{k}$", ("tony",)) for k in range(TONY_SHARDS)] + [
 ] + [(f"tony-q{k}", rf"^tony\.prem\.{k}$", ("tony",)) for k in range(TONY_PREMIUM_SHARDS)] + [
+    ("legal", r"^35-legal", ()),
     ("dbfx", r"^(39-|css\.nosql$)", ("kit",)),
     ("nosql", r"^(40-|41-nosql|42-nosql|42a|42b|42c)", ("dbfx", "iq-nosql")),
     ("sql", r"^(41-sql|42-sql|4[3-9]-|50-)", ("dbfx", "iq-sql")),
@@ -1204,6 +1291,7 @@ def meta_value(ps: list[tuple[str, str]]) -> dict:
         # the playground challenge a System Design lesson offers (24d-challenges.js chForLesson): {"kind:id": [id, title]}
         "chl": ch_for_lessons(V["CH_DATA"]),
         # Full Access: the price, and the free previews (07b-access.js lrTierOf)
+        "legal": [[k, t] for k, t in LEGAL_PAGES] if V["LEGAL"] else [],   # the published pages: the footer's links and their titles
         "plan": {"price": PLAN["price"], "currency": PLAN["currency"], "preview": PREVIEW},
         "free": free_lists(V),
     }
