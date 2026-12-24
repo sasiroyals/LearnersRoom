@@ -126,7 +126,7 @@ async function context(browser, viewport) {
     const cut = await p.evaluate(() => { const b = document.querySelector('#acct .btn-primary'); return b ? b.getBoundingClientRect().right - window.innerWidth : 0; });
     if (cut > 0) bad.push(`${name}: "Add profile" is cut off by ${Math.round(cut)}px`);
     // every section tab is on screen, not hidden inside a scrolling strip
-    const hid = await p.evaluate(() => [...document.querySelectorAll('.modes .tab')].filter(t => t.offsetParent).filter(t => { const r = t.getBoundingClientRect(), m = t.parentElement.getBoundingClientRect(); return r.right > m.right + 1 || r.left < m.left - 1 || r.right > window.innerWidth; }).map(t => t.textContent.trim()));
+    const hid = await p.evaluate(() => [...document.querySelectorAll('.modes .tab')].filter(t => t.offsetParent).filter(t => { const r = t.getBoundingClientRect(), m = t.closest('.modes').getBoundingClientRect(); return r.right > m.right + 1 || r.left < m.left - 1 || r.right > window.innerWidth; }).map(t => t.textContent.trim()));
     if (hid.length) bad.push(`${name}: section tabs off screen: ${hid.join(', ')}`);
     await c.close();
   }

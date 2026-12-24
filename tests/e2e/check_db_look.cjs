@@ -40,7 +40,9 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
 
   // 1
   await page.goto(B + '/#/databases');
-  await page.waitForSelector('#hub .lr-card .rig-svg');
+  // the cards are there before any course has arrived; each machine follows with its own course
+  await page.waitForSelector('#hub .lr-card'); ok((await page.$$('#hub .lr-card')).length === 2, 'both cards are drawn before their courses arrive');
+  await page.waitForFunction(() => document.querySelectorAll('#hub .lr-card .rig-svg').length === 2);
   const cards = await page.$$eval('#hub .lr-card', cs => cs.map(c => ({ id: c.querySelector('[data-lr-track]').dataset.lrTrack, rig: !!c.querySelector('.rig-svg'), model: (c.querySelector('.db-model') || {}).textContent, text: c.textContent, go: (c.querySelector('.lr-card-go') || {}).textContent })));
   const counts = await page.evaluate(() => ({ sql: window.LR_SQL_DATA.order.length, nosql: window.LR_NOSQL ? window.LR_NOSQL.data.lessons.length : 0 }));
   ok(cards.length === 2 && cards.map(c => c.id).join() === 'sql,nosql', 'the hub shows a card for SQL and for NoSQL, in order');

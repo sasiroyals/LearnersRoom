@@ -195,7 +195,7 @@ export function renderLlm(){
   const c = lmCounts(), nx = lmNextLesson(), tabs = LM_TABS.filter(t=> lmTabReady(t[0]));
   const lede = 'How a language model turns text into numbers, pays attention, learns and writes, and how to build real applications on one. Every lesson runs real maths on a tiny model you can open up.';
   const facts = [[LM.lessons.length, 'lessons'], [LM.tracks.length, LM.tracks.length===1 ? 'track' : 'tracks'], [(LM.problems || []).length, 'exercises'], [LLM_INTERVIEW.length, 'interview questions'], [LMM.params.toLocaleString('en-US'), 'weights you can inspect']].filter(x=> x[0]);
-  const head = lmS.tab==='learn' ? dbHero({id:'lm-mach', kick:'Course 1 · LLMs and AI Engineering', title:'How LLMs Work', lede, facts, done:c.done, all:c.all,
+  const head = lmS.tab==='learn' ? dbHero({id:'lm-mach', kick:'Course 2 · AI and ML', title:'How LLMs Work', lede, facts, done:c.done, all:c.all,
       next: nx ? {attr:`data-lmles="${nx.id}"`, text:`${nx.why}: ${LM_LES[nx.id].title}`} : null})
     : `<header class="ds-head"><h1>How LLMs Work</h1><p class="ds-lede">${esc(lede)}</p></header>`;
   box.innerHTML = `<div class="lr-subbar nq-hubbar">${lrAreaBack('llm')}</div><div class="ds-in db-mod">${head}
@@ -229,7 +229,7 @@ PAGES.llms = {
 };
 /* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
 lrTrack({id:'llm-how',
-  stats:()=> [[LM.lessons.length, 'lessons'], [LM.tracks.length, LM.tracks.length===1 ? 'track' : 'tracks']],
+  stats:()=> [[LM.lessons.length, 'lessons'], [(LM.problems || []).length, 'exercises'], [LLM_INTERVIEW.length, 'interview questions']].filter(x=> x[0]),
   progress:()=>{ const c = lmCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = lmCounts(); return c.done / Math.max(1, c.all); },
   next:()=>{ const n = lmNextLesson(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${LM_LES[n.id].title}` : ''; },

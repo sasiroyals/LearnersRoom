@@ -1,6 +1,6 @@
 import {
   sdOpen
-} from "./c.ZYH2VFXE.js";
+} from "./c.VO2G63DG.js";
 import {
   CH_DATA
 } from "./c.M2X5NQPP.js";
@@ -1845,6 +1845,7 @@ function chBlame(run) {
 window.LR_CH_ENGINE = { deadEnds: chDeadEnds, data: CH_DATA, checks: chChecks, run: chRun, scens: chScens, evaluate: chEvaluate, flows: chFlows, scen: CH_SCEN, fmt: chFmt, target: chFmtTarget };
 
 // src/js/24d-challenges.js
+import { sdPath } from "lr-shell";
 import { $ as $4, RM as RM2, esc as esc4, store as store3 } from "lr-shell";
 import { lrSteps } from "lr-shell";
 import { lrHas as lrHas2, lrWith as lrWith2 } from "lr-shell";
@@ -2196,7 +2197,7 @@ function chForLesson(kind, id) {
 }
 function chTabs(active) {
   const done = CH_DATA.filter((C) => chP2(C.id).solved).length;
-  return `<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active === "free"}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active === "lib"}">Interview challenges <span class="tnum">${done ? done + "/" : ""}${CH_DATA.length}</span></button></div>`;
+  return `${sdPath("sd", "build", { build: [done, CH_DATA.length] })}<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active === "free"}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active === "lib"}">Interview challenges <span class="tnum">${done ? done + "/" : ""}${CH_DATA.length}</span></button></div>`;
 }
 function chTabsBind() {
   document.querySelectorAll("#build [data-chv]").forEach((b) => b.onclick = () => {

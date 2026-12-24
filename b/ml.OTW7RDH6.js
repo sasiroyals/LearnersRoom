@@ -6799,7 +6799,7 @@ function renderMl() {
   const tabs = ML_TABS.filter((t) => mlTabReady(t[0])), learn = ml.tab === "learn";
   const head = learn ? dbHero({
     id: "ml-hero-v",
-    kick: "Course 1 · Machine Learning",
+    kick: "Course 1 · AI and ML",
     title: "Machine Learning, from the maths up",
     lede,
     facts,
@@ -6933,7 +6933,7 @@ function mlKbOpen(x) {
 }
 lrTrack({
   id: "ml-course",
-  stats: () => [[MLD.lessons.length, "lessons"], [(MLD.challenges || []).length + (MLD.code || []).length, "exercises"], [ML_INTERVIEW.length, "interview questions"], [ML_TRACKS.length, ML_TRACKS.length === 1 ? "track" : "tracks"]],
+  stats: () => [[MLD.lessons.length, "lessons"], [(MLD.challenges || []).length + (MLD.code || []).length, "exercises"], [ML_INTERVIEW.length, "interview questions"]],
   progress: () => {
     const c = mlCounts();
     return c.done ? `${c.done} of ${c.all} lessons done` : "";
@@ -7071,7 +7071,7 @@ lrStyle("ml", `/* ml.css: the Machine Learning module (#/learnml). Built on the 
 .ml-live{display:grid;gap:4px;align-content:center;padding:10px 12px;background:var(--canvas);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px;border-radius:12px;container-type:inline-size}
 .ml-live .ml-sc{gap:8px}
 .ml-live .ml-svg{max-height:300px}
-.lr-card-v .ml-live .ml-svg{max-height:190px}
+.lr-card-v.ml-live{min-height:244px;border-radius:0;border-bottom:1px solid var(--line)}.lr-card-v.ml-live .ml-svg{max-height:200px}
 .ml-live-t{margin:0;font-size:12px;font-weight:650;color:var(--muted)}
 .ml-live-n{margin:0;font-size:12px;color:var(--ref);font-weight:600}
 .ml-live .ml-cap{display:none}
@@ -7312,6 +7312,7 @@ path.ml-fit{fill:none}
 .mlcx-got{color:var(--muted);margin-left:6px}
 .mlcx-err{margin:4px 0 0;color:var(--ink-2);line-height:1.5}
 @media (max-width:900px){.mlcx-cols{grid-template-columns:minmax(0,1fr)}.mlcx-r{position:static}}
+.lr-card-v.ai-live{display:grid;align-content:center;gap:4px;min-height:244px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--canvas)}
 `);
 export {
   ML,

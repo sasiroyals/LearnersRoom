@@ -37,6 +37,7 @@ const stepOf = page => page.evaluate(() => { const P = LR_ML.player(); return P 
   ok(await page.isVisible('.modes .tab[data-mode="ai"]'), 'the AI and ML header tab is shown');
   await page.click('.modes .tab[data-mode="ai"]');
   await page.waitForSelector('#hub [data-lr-track="ml-course"]');
+  await page.waitForSelector('#hub [data-lr-vis="ml-course"] .ml-svg', { timeout: 20000 }).catch(() => {});
   ok(page.url().endsWith('#/ai'), 'the tab opens the AI hub at #/ai');
   ok(await page.getAttribute('.modes .tab[data-mode="ai"]', 'aria-selected') === 'true', 'the AI tab is lit on the hub');
   ok(await page.$('#hub [data-lr-vis="ml-course"] .ml-svg') !== null, 'the hub card shows the live training picture');

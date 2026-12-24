@@ -1,5 +1,5 @@
 /* 18-home.js: the home page.
-   The hero is a working Rig (17-rig.js): a shop's product page behind a load balancer, app servers, Redis and Postgres.
+   The hero is a working model (17-rig.js) drawn as a small world (18c-city.js): a shop's product page behind a load balancer, app servers, Redis and Postgres.
    The student drags traffic and servers, turns the cache on, breaks a server, and the model answers.
    Below it: the four tracks (counted from the content), the lesson method, a binary search you can step through,
    one prediction question, and the student's own progress. Nothing here is a screenshot. */
@@ -14,51 +14,42 @@ import { pd } from './00e-ui.js';
 import { coOpen, courseMap, dsOpen, ivOpen, sdOpen } from './00f-late.js';
 import { CATALOG, lrHomeTracks, lrOpenTrack } from './07a-catalog.js';
 import { coDone, coLangName, isSolved, metaLesson, metaLessons, metaSd } from './07d-meta.js';
-import { RIG_KINDS, Rig, RigModel, rigFmt, rigRand } from './17-rig.js';
+import { RIG_KINDS, RigModel, rigFmt, rigRand } from './17-rig.js';
 import { upStart, upStop } from './18a-under.js';
+import { cityKick, cityMount, cityScale, cityStop, citySync } from './18c-city.js';
+/* the shop's parts, solved by RigModel and drawn by 18c-city.js */
 export const HOME_RIG = {
-  nodes: [
-    {id:'users', kind:'client', x:52,  y:134, label:'Shoppers'},
-    {id:'lb',    kind:'lb',     x:168, y:134, label:'Load balancer', tools:'AWS ALB, NGINX, HAProxy'},
-    {id:'app',   kind:'app',    x:294, y:134, label:'App servers', n:3, tools:'Python, Java or Node services'},
-    {id:'cache', kind:'cache',  x:420, y:54,  label:'Redis', hit:.9, tools:'Redis, Memcached'},
-    {id:'db',    kind:'sql',    x:506, y:162, label:'Postgres', tools:'PostgreSQL, MySQL'},
-  ],
+  nodes: [{id:'users', kind:'client'}, {id:'lb', kind:'lb'}, {id:'app', kind:'app', n:3}, {id:'cache', kind:'cache', hit:.9}, {id:'db', kind:'sql'}],
   edges: [['users','lb'],['lb','app'],['app','cache'],['cache','db'],['app','db']],
 };
-/* on a phone the same parts sit in two rows, so nothing has to shrink below a readable size */
-export const HOME_RIG_NARROW = {users:[44,62], lb:[160,62], app:[286,62], cache:[160,196], db:[286,196]};
-export const hrNarrow = ()=>{ const h = $('#h-rig'); return !!h && h.clientWidth > 0 && h.clientWidth < 520; };
-export const hr = { rig:null, cache:false, kill:false, rps:0, n:3, shape:'' };
+export const HR_NAMES = {users:'Shoppers', lb:'Load balancer', app:'App servers', cache:'Redis', db:'Postgres'};
+export const hr = { M:null, cache:false, kill:false, rps:0, n:3, look:'' };
 export const hrRps = v=> Math.round(200 * Math.pow(150, v/100) / 50) * 50;   /* the slider is logarithmic: 200 to 30,000 a second */
 export function hrSpec(){
   const on = hr.cache;
-  const nodes = HOME_RIG.nodes.filter(n=> on || n.id!=='cache').map(n=> Object.assign({}, n, n.id==='app' ? {n:hr.n, down: hr.kill ? 1 : 0} : {},
-    hr.narrow ? {x:HOME_RIG_NARROW[n.id][0], y:HOME_RIG_NARROW[n.id][1]} : {}));
+  const nodes = HOME_RIG.nodes.filter(n=> on || n.id!=='cache').map(n=> Object.assign({}, n, n.id==='app' ? {n:hr.n, down: hr.kill ? 1 : 0} : {}));
   const edges = HOME_RIG.edges.filter(([a,b])=> on || (a!=='cache' && b!=='cache'));
   return {nodes, edges, rps:hr.rps, reads:.95};
 }
 export function hrMount(){
-  const host = $('#h-rig'); if(!host) return;
-  if(hr.rig) Rig.stop(hr.rig);
-  hr.shape = ''; hr.narrow = hrNarrow();
-  hr.rig = Rig.mount(host, {id:'home', w: hr.narrow ? 340 : 560, h: hr.narrow ? 268 : 236, label:'A live model of a shop: shoppers, a load balancer, app servers, an optional Redis cache and Postgres', compact:true, fx:true,
-    nodes: hrSpec().nodes, edges: hrSpec().edges, fullEl: $('#h-demo'),
-    onNode: id=>{ if(id==='app'){ hr.kill = !hr.kill; hrSync(); } else if(id==='cache' || id==='db'){ if(id==='cache'){ hr.cache = false; hrSync(); } } }});
+  hrSync();   /* the model first, so the first picture is already the real one */
+  cityMount($('#h-rig'), {look: id=>{ hr.look = id; hrWords(); }, kill: ()=>{ hr.kill = !hr.kill; hrSync(); }, cache: ()=>{ hr.cache = !hr.cache; hrSync(); }}, HR_NAMES);
   hrSync();
+}
+/* what stands under each part's name in the picture: its own numbers from the solved model, and how it is doing */
+export function hrLabels(M){
+  const st = u=> u > 1 ? 'bad' : u > .85 ? 'warn' : '', busy = id=> `${Math.min(999, Math.round(M.node[id].util*100))}% busy`;
+  return {users:['', rigFmt.rps(hr.rps) + '/s', ''], lb:['', 'shares them out', st(M.node.lb.util)], app:['', `×${hr.n} · ${busy('app')}`, st(M.node.app.util)],
+    cache: hr.cache ? ['', busy('cache'), st(M.node.cache.util)] : ['', 'click to add it', 'off'], db:['', busy('db'), st(M.node.db.util)]};
 }
 export function hrSync(){
   hr.rps = hrRps(+$('#h-rps').value); hr.n = +$('#h-n').value;
   $('#h-rps-o').textContent = rigFmt.rps(hr.rps) + ' a second';
   $('#h-n-o').textContent = hr.n + (hr.kill ? ` (1 down)` : '');
   $('#h-cache').setAttribute('aria-pressed', hr.cache); $('#h-kill').setAttribute('aria-pressed', hr.kill);
-  const S = hrSpec(), M = RigModel.solve(S), R = hr.rig;
-  /* redraw only when the shape changes (the cache comes or goes, or the stack of servers grows); otherwise repaint */
-  const shape = S.nodes.map(n=>n.id).join() + '|' + Math.min(3, hr.n);
-  R.o.nodes = S.nodes; R.o.edges = S.edges;
-  if(shape !== hr.shape){ hr.shape = shape; Rig.draw(R); }
-  else { const c = R.gN.querySelector('[data-id="app"] .rig-cnt'); if(c && c.textContent !== '×'+hr.n){ c.textContent = '×'+hr.n; Rig.bump(R, 'app'); } }
-  Rig.paint(R, M);
+  const S = hrSpec(), M = hr.M = RigModel.solve(S);
+  $('#h-scale').textContent = `1 light ≈ ${cityScale(hr.rps).toLocaleString('en')} requests`;
+  citySync({n:hr.n, kill:hr.kill ? 1 : 0, cache:hr.cache, rps:hr.rps, reads:S.reads, hit:.9}, M, hrLabels(M));
   const db = M.node.db, app = M.node.app;
   $('#h-nums').innerHTML = [
     ['p95 latency', rigFmt.ms(M.p95), M.p95 > 400 ? 'bad' : M.p95 > 150 ? 'warn' : ''],
@@ -66,8 +57,14 @@ export function hrSync(){
     ['Postgres busy', rigFmt.pct(Math.min(999, db.util*100)), db.util > 1 ? 'bad' : db.util > .85 ? 'warn' : ''],
     ['Cost a month', rigFmt.usd(M.cost), ''],
   ].map(([t,v,c])=>`<div class="${c}"><dt>${t}</dt><dd>${v}</dd></div>`).join('');
-  $('#h-say').innerHTML = hrSay(M, app, db);
+  hrWords();
   hrChal(M);
+}
+/* the line under the numbers: what the system is doing, or, while the pointer rests on a part, what that part is for */
+export function hrWords(){
+  const M = hr.M, K = {users:'client', lb:'lb', app:'app', cache:'cache', db:'sql'}[hr.look]; if(!M) return;
+  const act = hr.look==='app' ? (hr.kill ? ' <b>Click to bring the server back.</b>' : ' <b>Click to break one.</b>') : hr.look==='cache' ? (hr.cache ? ' <b>Click to take it out.</b>' : ' <b>Click to add it.</b>') : '';
+  $('#h-say').innerHTML = K ? `<b>${esc(HR_NAMES[hr.look])}.</b> ${esc(RIG_KINDS[K].help)}${act}` : hrSay(M, M.node.app, M.node.db);
 }
 export function hrSay(M, app, db){
   const alive = hr.n - (hr.kill ? 1 : 0), capApp = alive * RIG_KINDS.app.cap;
@@ -228,7 +225,7 @@ export function homePlanItem(){
 }
 
 /* ---------- page ---------- */
-export function hrStop(){ bsPause(); hbgStop(); upStop(); if(hr.rig && hr.rig.raf){ cancelAnimationFrame(hr.rig.raf); hr.rig.raf = 0; } }
+export function hrStop(){ bsPause(); hbgStop(); upStop(); cityStop(); }
 /* the first screen (the hero's words and action) is drawn at once; the live shop, the paper and the sections further
    down follow in their own tasks after the next frame, so a phone paints the hero and answers taps sooner (Phase 2
    B12: one 450 ms task became several short ones). Leaving Home in between cancels what has not run yet. */
@@ -237,7 +234,7 @@ export function renderHome(){
   const tok = ++hmSeq;
   homeCta(); homeYou(); homeWire();
   const later = [
-    ()=>{ if(!hr.rig || !document.contains(hr.rig.host) || !hr.rig.svg.isConnected) hrMount(); else { hrSync(); Rig.kick(hr.rig); } },
+    ()=>{ if(!hr.M) hrMount(); else { hrSync(); cityKick(); } },
     upStart, homeTracks, homeAlgo, ()=>{ homePred(); homeRail(); }, hbgStart];
   const next = ()=>{ if(tok!==hmSeq || mode!=='home' || !later.length) return; later.shift()(); setTimeout(next, 0); };
   requestAnimationFrame(()=> setTimeout(next, 0));
@@ -246,7 +243,6 @@ $('#home-start').onclick = ()=>{ const r = homeResume(); if(r) r.go(); else cour
 document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot;
   if(f==='practice') return setMode('practice'); if(f==='design') return setMode('design'); courseMap(f); });
 hrBind();
-window.addEventListener('resize', ()=>{ if(mode==='home' && hr.rig && hrNarrow()!==hr.narrow) hrMount(); });
 
 /* ---------- the one hero action ----------
    New students get "Start learning". Anyone with saved progress gets "Continue learning", which opens the place they
@@ -386,7 +382,7 @@ export function hbgFrame(t){
   hbg.raf = 0;
   if(mode!=='home' || document.hidden) return;
   const dt = hbg.last ? Math.min(.05, (t - hbg.last)/1000) : 0; hbg.last = t;
-  const M = hr.rig && hr.rig.M;
+  const M = hr.M;
   if(M && hbg.edges.length){
     /* the live shop's traffic, on the same log scale its own wires use for packets; they start in the part of the page you can see */
     const top = -hbg.oy, bot = top + hbg.vh;

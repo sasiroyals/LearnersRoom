@@ -66,12 +66,13 @@ function chTopBtn(kind, id) {
 }
 
 // src/js/12a-arch.js
-import { $ as $8, RM as RM4, esc as esc8 } from "lr-shell";
+import { $ as $8, RM as RM5, esc as esc8 } from "lr-shell";
 import { lrSteps as lrSteps3 } from "lr-shell";
 
 // src/js/12-design.js
+import { sdPath as sdPath2 } from "lr-shell";
 import { LR_META as LR_META2 } from "lr-shell";
-import { $ as $7, RM as RM3, esc as esc7, lrAdv, lrEmit, lrMark, store as store7 } from "lr-shell";
+import { $ as $7, RM as RM4, esc as esc7, lrAdv, lrEmit, lrMark, store as store7 } from "lr-shell";
 import { lrSteps as lrSteps2 } from "lr-shell";
 import { lrHas, lrMaybe, lrMod, lrWith } from "lr-shell";
 import { mode as mode3, setMode as setMode3 } from "lr-shell";
@@ -349,6 +350,7 @@ function sdJourneyBind(body) {
 }
 
 // src/js/12d-evolution.js
+import { sdPath } from "lr-shell";
 import { $ as $3, esc as esc4, store as store4 } from "lr-shell";
 import { lrSteps } from "lr-shell";
 import { routeSync } from "lr-shell";
@@ -736,6 +738,7 @@ function evOpen() {
   const k = Math.max(0, Math.min(EVO_STAGES.length - 1, +(store4.get("lr.sd.evo") || 0) || 0));
   root.innerHTML = `<div class="pset-in evo-page" id="evo">
     <button type="button" class="link-btn evo-back" id="evo-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>System design</button>
+    ${sdPath("sd", "evo")}
     <div class="pset-top"><div><h1>From one server to millions of users</h1>
       <p class="pset-sub">One design, grown in ${EVO_STAGES.length} steps. Each step fixes what broke the one before it. Every number is the live model's answer: push the traffic and see where this stage gives out.</p></div></div>
     <div class="evo-steps" id="evo-steps"></div>
@@ -890,7 +893,8 @@ function evGuide() {
     <div class="evo-sec"><h2>Why</h2><p>${sdFmt(S.why)}</p></div>
     <div class="evo-sec evo-ceil" id="evo-ceil"><h2>How far it goes</h2><p>${ceilTxt}${gain}${pile}</p></div>
     <div class="evo-sec"><h2>What breaks next</h2><p>${sdFmt(S.next)}</p></div>
-    ${links ? `<div class="evo-sec"><h2>Learn the idea</h2><div class="evo-links">${links}</div></div>` : ""}`;
+    ${links ? `<div class="evo-sec"><h2>Learn the idea</h2><div class="evo-links">${links}</div></div>` : ""}
+    ${i === EVO_STAGES.length - 1 ? `<div class="evo-sec"><button type="button" class="btn primary" id="evo-on" data-sdgo="#/system-design/problems">Next step: Design whole products →</button></div>` : ""}`;
 }
 window.LR_EVO = { go: (i) => {
   evHalt();
@@ -952,9 +956,10 @@ lrRoute(/^#\/(ai-)?system-design(?:\/(.+))?$/, (m) => {
 import { $ as $5, esc as esc5 } from "lr-shell";
 
 // src/js/70-aisd-0-model.js
-import { lrOn as lrOn2, store as store5 } from "lr-shell";
+import { RM as RM2, lrOn as lrOn2, store as store5 } from "lr-shell";
 import { setMode as setMode2 } from "lr-shell";
 import { lrTrack } from "lr-shell";
+import { Rig as Rig2, RigModel as RigModel2 } from "lr-shell";
 var AI_GPUS = {
   h100: { name: "H100", mem: 8e10, bw: 335e10, flops: 989e12, usd: 6.88, note: "H100 SXM: 80 GB, 3.35 TB/s, 989 dense TFLOPS; $6.88 an hour (one of the 8 GPUs in an AWS p5.48xlarge at $55.04/h)" },
   l4: { name: "L4", mem: 24e9, bw: 3e11, flops: 121e12, usd: 0.8048, note: "L4: 24 GB, 300 GB/s, 121 dense TFLOPS; $0.80 an hour (AWS g6.xlarge)" }
@@ -1056,6 +1061,30 @@ function aiOpenDeck(cat) {
   sd.view = "list";
   setMode2("design");
 }
+function aiLive(el) {
+  const nodes = [{ id: "users", kind: "client", x: 46, y: 92, label: "Users" }, { id: "gw", kind: "gateway", x: 170, y: 92, label: "API gateway" }, { id: "gpu", kind: "gpu", n: 3, x: 300, y: 92, label: "GPU servers" }], edges = [["users", "gw"], ["gw", "gpu"]];
+  el.classList.add("ai-live");
+  el.innerHTML = '<div class="ai-live-r"></div><p class="ml-live-n tnum"></p>';
+  const R = Rig2.mount(el.firstChild, { id: "aihub", w: 350, h: 184, label: "A model server fleet under live traffic", compact: true, tools: false, nodes, edges });
+  const load = [18, 30, 42, 54, 42, 30];
+  let i = 0;
+  const show = () => {
+    const M = RigModel2.solve({ nodes, edges, rps: load[i], reads: 1 });
+    Rig2.paint(R, M);
+    el.lastChild.textContent = `${load[i]} prompts a second · GPUs ${Math.round(M.node.gpu.util * 100)}% busy`;
+  };
+  el.firstChild.inert = true;
+  Rig2.draw(R);
+  show();
+  if (RM2) return;
+  const tick = () => {
+    if (!document.contains(el)) return Rig2.stop(R);
+    i = (i + 1) % load.length;
+    show();
+    setTimeout(tick, 2200);
+  };
+  setTimeout(tick, 2200);
+}
 if (AI_CONCEPT_CATALOG.length) lrTrack({
   id: "ai-sd",
   stats: () => [[AI_CONCEPT_CATALOG.length, "concepts"]].concat(AI_CATALOG.length ? [[AI_CATALOG.length, "design problems"]] : []),
@@ -1071,6 +1100,7 @@ if (AI_CONCEPT_CATALOG.length) lrTrack({
     const s = aiSeen(), n = AI_CONCEPT_CATALOG.find((c) => SD_CONCEPTS[c.id] && !s.includes(c.id));
     return n ? `${s.length ? "Continue" : "Start"}: ${n.title}` : "";
   },
+  visual: (el) => aiLive(el),
   open: () => aiOpenDeck("concepts")
 });
 window.LR_AISD = Object.assign(window.LR_AISD || {}, { serve: aiServe, gpus: AI_GPUS, models: AI_MODELS, open: aiOpenDeck });
@@ -1544,11 +1574,11 @@ window.LR_PLAY = { state: () => pl, model: () => plModel(), cfg: () => plCfg(), 
 import { RIG_GLYPH, RIG_KINDS as RIG_KINDS2 } from "lr-shell";
 
 // src/js/20-ops.js
-import { $ as $6, RM as RM2, esc as esc6, store as store6 } from "lr-shell";
+import { $ as $6, RM as RM3, esc as esc6, store as store6 } from "lr-shell";
 import { toast } from "lr-shell";
 import { opKey, opSaved } from "lr-shell";
 import { Auth } from "lr-shell";
-import { Rig as Rig2, rigFmt as rigFmt2, rigRand } from "lr-shell";
+import { Rig as Rig3, rigFmt as rigFmt2, rigRand } from "lr-shell";
 var OP_BEATS = [["problem", "The problem"], ["observe", "Observe"], ["experiment", "Experiment"], ["concept", "The concept"], ["why", "Why it works"], ["challenge", "Challenge"], ["test", "Test yourself"], ["takeaway", "Takeaway"]];
 var OPS = {};
 var OP_LABS = /* @__PURE__ */ new Set([
@@ -1699,7 +1729,7 @@ function opStop() {
     op.timer = 0;
   }
   if (op.R) {
-    Rig2.stop(op.R);
+    Rig3.stop(op.R);
     op.R = null;
   }
 }
@@ -1762,8 +1792,8 @@ function opDraw() {
     return;
   }
   op.layoutKey = key;
-  if (op.R) Rig2.stop(op.R);
-  op.R = Rig2.mount($6("#op-rig"), {
+  if (op.R) Rig3.stop(op.R);
+  op.R = Rig3.mount($6("#op-rig"), {
     id: "op",
     w: lay.w,
     h: lay.h,
@@ -1848,7 +1878,7 @@ function opUpdate(fromTick) {
   const M = L.solve(S);
   op.M = M;
   if (L.paint) L.paint(S, M, $6("#op-rig"));
-  else Rig2.paint(op.R, M.rig);
+  else Rig3.paint(op.R, M.rig);
   $6("#op-clock").textContent = L.paint ? "" : "t = " + Math.floor(S.t || 0) + " s";
   $6("#op-nums").innerHTML = M.nums.map(([t, v, c]) => `<div class="${c || ""}"><dt>${esc6(t)}</dt><dd>${esc6(v)}</dd></div>`).join("");
   if (fromTick) {
@@ -1885,7 +1915,7 @@ function opMark(k) {
   opTrack();
 }
 function opCelebrate(el) {
-  if (RM2) return;
+  if (RM3) return;
   el.animate([{ transform: "scale(1)" }, { transform: "scale(1.015)" }, { transform: "scale(1)" }], { duration: 360, easing: "cubic-bezier(.22,1,.36,1)" });
 }
 function opChart(C, hist) {
@@ -1931,7 +1961,7 @@ function opBeat(i, first) {
   if (B.say) h += `<blockquote class="op-sayit"><span>Say it in an interview</span>${sdFmt(B.say)}</blockquote>`;
   const last = i === OP_BEATS.length - 1;
   const nextOk = !B.goal || goalDone || B.optional;
-  h += `<div class="op-nav"><button type="button" class="btn" id="op-prev" ${i ? "" : "disabled"}>Back</button>${last ? opNextConcept() ? `<button type="button" class="btn-ink" id="op-done">Next concept: ${esc6(opNextConcept().title)}</button>` : "" : `<button type="button" class="btn-ink" id="op-next" ${nextOk ? "" : "disabled"}>${esc6(i === 0 ? "Start" : "Next: " + OP_BEATS[i + 1][1])}</button>`}</div>`;
+  h += `<div class="op-nav"><button type="button" class="btn" id="op-prev" ${i ? "" : "disabled"}>Back</button>${last ? opNextConcept() ? `<button type="button" class="btn-ink" id="op-done">Next ${opNextConcept().kind}: ${esc6(opNextConcept().title)}</button>` : "" : `<button type="button" class="btn-ink" id="op-next" ${nextOk ? "" : "disabled"}>${esc6(i === 0 ? "Start" : "Next: " + OP_BEATS[i + 1][1])}</button>`}</div>`;
   if (B.goal && !goalDone && !B.optional) h += `<p class="op-skip"><button type="button" class="link-btn inline" id="op-skip">Skip this step</button></p>`;
   el.innerHTML = h;
   if (!first) el.scrollTop = 0;
@@ -1966,9 +1996,8 @@ function opBeatLive() {
   if (el && B.live && op.M) el.innerHTML = B.live(op.S, op.M);
 }
 function opNextConcept() {
-  const i = SD_CONCEPT_CATALOG.findIndex((c) => c.id === op.id);
-  const nx = SD_CONCEPT_CATALOG.slice(i + 1).find((c) => SD_CONCEPTS[c.id]);
-  return nx ? { id: nx.id, title: nx.title } : null;
+  const P = !!SD_PROBLEMS[op.id], L = P ? sdD().pc : sdD().cc, S = P ? SD_PROBLEMS : SD_CONCEPTS, i = L.findIndex((c) => c.id === op.id), nx = i < 0 ? null : L.slice(i + 1).find((c) => S[c.id]);
+  return nx ? { id: nx.id, title: nx.title, kind: P ? "problem" : "concept" } : null;
 }
 OPS["load-balancing"] = {
   scene: "A shop on Monday morning",
@@ -2876,24 +2905,23 @@ function designDraw() {
   sd.view = "list";
   root.className = "sd view-list" + (sd.deck === "ai" ? " sd-deck-ai" : "");
   const D = sdD(), ai = sd.deck === "ai";
-  const nC = D.cc.filter((c) => SD_CONCEPTS[c.id]).length, nP = D.pc.filter((c) => SD_PROBLEMS[c.id]).length;
-  const tabs = `<div class="seg-tabs sd-cats" role="tablist" aria-label="${esc7(D.title)}"><button role="tab" data-cat="concepts" aria-selected="${sdIsC()}">Concepts <span class="sd-cat-n">${nC}</span></button><button role="tab" data-cat="problems" aria-selected="${!sdIsC()}">Design problems <span class="sd-cat-n">${nP}</span></button></div>`;
-  const ways = ai ? `<div class="pset-ways"><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build an AI system from GPU servers, vector stores and caches, then send it traffic</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-tosd"><span><b>System Design basics</b><span>Load balancers, caches, queues and databases: the parts every AI system is built on</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>` : `<div class="pset-ways"><button type="button" class="pset-algo" id="sd-evo"><span><b>From one server to millions</b><span>Grow one design in ${EVO_STAGES.length} steps and see what breaks at each</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build your own system, send it traffic, run a flash sale</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-drills"><span><b>Architecture challenge</b><span>Choose designs, estimate capacity, find the bottleneck</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>${AI_CONCEPT_CATALOG.length ? `<button type="button" class="pset-algo" id="sd-toai"><span><b>AI System Design</b><span>Model calls, GPU servers, batching and cost: the same ideas for AI products</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ""}</div>`;
-  const sub = ai ? sdIsC() ? "How AI products run at scale: the path of a model call, GPU servers, retrieval, caching and cost. Each concept is a short lesson in chapters: watch tokens and requests move, guess what happens next, then push live traffic through it yourself." : "AI design problems, each worked through in the same ten steps around a live simulation, from requirements and token maths to GPU fleets, failures and cost." : null;
+  const here = sdIsC() ? "concepts" : "problems", cc = D.cc.filter((c) => SD_CONCEPTS[c.id]), pc = D.pc.filter((c) => SD_PROBLEMS[c.id]), evK = +(store7.get("lr.sd.evo") || 0);
+  const nums = { concepts: [cc.filter((c) => sdDone(c.id)).length, cc.length], problems: [pc.filter((c) => sdDone(c.id)).length, pc.length] };
+  if (!ai) nums.evo = [evK ? evK + 1 : 0, EVO_STAGES.length];
+  const arrow = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>', way = (id, t, s) => `<button type="button" class="pset-algo" id="${id}"><span><b>${t}</b><span>${s}</span></span>${arrow}</button>`;
+  const ways = ai ? way("sd-tosd", "New to servers and databases?", "Take System Design first: the load balancers, caches and queues every AI system is built on") : way("sd-drills", "Quick check: Architecture challenge", "Choose designs, estimate capacity, find the bottleneck. About 10 minutes") + (AI_CONCEPT_CATALOG.length ? way("sd-toai", "After this: AI System Design", "The same ideas for AI products: model calls, GPU servers, batching and cost") : "");
   root.innerHTML = `<div class="pset-in"><div class="pset-top"><div><h1>${esc7(D.title.charAt(0).toUpperCase() + D.title.slice(1))}</h1>
-    <p class="pset-sub">${sub ? sub : sdIsC() ? "Start with the basics. Each concept is a short lesson in chapters: watch requests move through the parts one step at a time, guess what happens next, then check yourself." : "Design problems, each worked through in ten steps around a live simulation: understand the problem, estimate the load, build a first design, watch requests flow, push the traffic, improve it, break it, weigh the cost, then defend the final design."}</p></div>
-    ${tabs}</div>${ways}` + (sdIsC() ? sdConceptList() : sdProblemList()) + `</div>`;
-  root.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
+    <p class="pset-sub">${ai ? "How AI products run at scale. Follow the steps in order, or jump to the one you need." : "From what a server is to a design you can defend in an interview. Follow the steps in order, or jump to the one you need."}</p></div></div>
+    ${sdPath2(ai ? "ai" : "sd", here, nums)}` + sdNextCard() + (sdIsC() ? sdConceptList() : sdProblemList()) + `<div class="pset-ways">${ways}</div></div>`;
+  root.querySelectorAll("[data-cat]:not([data-sdgo])").forEach((b) => b.onclick = () => {
     sd.cat = b.dataset.cat;
     store7.set("lr.sd.cat", sd.cat);
     renderDesign();
   });
-  root.querySelectorAll("[data-sd]:not([disabled])").forEach((b) => b.onclick = () => sdOpen(b.dataset.sd));
-  if ($7("#sd-evo")) $7("#sd-evo").onclick = () => {
-    sd.view = "evo";
-    renderDesign();
-  };
-  $7("#sd-build").onclick = () => setMode3("build");
+  root.querySelectorAll("[data-sd]").forEach((b) => b.onclick = () => sdOpen(b.dataset.sd));
+  root.querySelectorAll(".sd-st").forEach((d) => d.ontoggle = () => {
+    sdOpenSt[d.dataset.st] = d.open;
+  });
   if ($7("#sd-drills")) $7("#sd-drills").onclick = () => drStart("arch");
   if ($7("#sd-toai")) $7("#sd-toai").onclick = () => {
     sd.deck = "ai";
@@ -2908,29 +2936,58 @@ function designDraw() {
     window.scrollTo(0, 0);
   };
 }
-function sdProblemList() {
-  const D = sdD(), built = D.pc.filter((c) => SD_PROBLEMS[c.id]).length;
-  return `<div class="sd-how"><b>How to use it.</b> Open a problem and press <b>Next</b> to send a request through the design one hop at a time. Click any part to read what it does. Then follow the ten numbered steps beside it, in order: they are how an engineer takes a system from a blank page to a design they can defend.${D.cc.some((c) => SD_CONCEPTS[c.id]) ? " New to " + esc7(D.title) + '? <button type="button" class="link-btn inline" data-cat="concepts">Start with the concepts</button>.' : ""}</div>
-    <p class="sd-ready">${built} of ${D.pc.length} problems ready</p>` + D.ps.map((st, si) => {
-    const cs = D.pc.filter((c) => c.stage === st.id);
+var sdP = (id) => {
+  try {
+    const p = JSON.parse(store7.get("lr.sd.p." + id) || "null");
+    return p && Array.isArray(p.c) ? p : { c: [], n: 0 };
+  } catch (e) {
+    return { c: [], n: 0 };
+  }
+};
+var sdDone = (id) => {
+  const p = sdP(id);
+  return p.n > 0 && p.c.length >= p.n;
+};
+function sdWatched(id, k, n) {
+  const p = sdP(id);
+  if (p.c.includes(k) && p.n === n) return;
+  store7.set("lr.sd.p." + id, JSON.stringify({ c: [...new Set(p.c.concat(k))].filter((x) => x < n), n, at: Date.now() }));
+}
+function sdUpNext() {
+  const L = sdCatalog().filter((c2) => sdStore()[c2.id]), last = L.find((c2) => c2.id === store7.get("lr.sd.last")), begun = L.some((c2) => sdP(c2.id).c.length) || !!last;
+  const c = last && !sdDone(last.id) ? last : (last ? L.slice(L.indexOf(last) + 1).concat(L.slice(0, L.indexOf(last))) : L).find((x) => !sdDone(x.id));
+  return c ? { c, i: L.indexOf(c), begun } : null;
+}
+function sdNextCard() {
+  const N = sdUpNext(), isC = sdIsC();
+  if (!N) return "";
+  const c = N.c, C = sdStore()[c.id], p = sdP(c.id), D = sdD(), st = (isC ? D.st : D.ps).find((s) => s.id === c.stage), kind = isC ? C.icon || (C.node && C.node[1] ? C.node[1].kind : "service") : "service";
+  return `<button type="button" class="sd-now" data-sd="${c.id}"><span class="sd-now-i" aria-hidden="true">${sdIcon(kind)}</span><span class="sd-now-t"><span class="sd-now-k">${N.begun ? p.c.length ? `Carry on: ${p.c.length} of ${p.n} watched` : "Up next" : "Start here"}</span><b>${esc7(c.title)}</b><span class="sd-now-s">${esc7(c.focus)}${st ? ` · ${esc7(st.title)}` : ""}</span></span><span class="sd-now-go">${N.begun ? "Continue" : "Start"}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>`;
+}
+var sdOpenSt = {};
+function sdStageList(stages, L, row, word) {
+  const N = sdUpNext(), now = N ? N.c.stage : null, one = L.length === 1;
+  return `<div class="sd-stages">` + stages.map((st, si) => {
+    const cs = L.filter((c) => c.stage === st.id);
     if (!cs.length) return "";
-    return `<div class="sd-stage-h"><span class="sd-stage-n">${si + 1}</span><div><h2>${esc7(st.title)}</h2><p>${esc7(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map((c) => {
-      const ready = !!SD_PROBLEMS[c.id], num = D.pc.indexOf(c) + 1;
-      return `<li><button class="pset-row sd-row" data-sd="${c.id}" ${ready ? "" : "disabled"}><span class="sd-i" aria-hidden="true">${num}</span><span class="pt">${esc7(c.title)}</span><span class="ps">${esc7(c.focus)}</span><span class="lvl ${ready ? "lvl-" + esc7(c.level.toLowerCase()) : "soon"}">${ready ? esc7(c.level) : "Soon"}</span></button></li>`;
-    }).join("") + `</ul></div>`;
-  }).join("") + `<p class="sd-tm">Problems are named for what they do, not after any company's product. Where a company or product is mentioned in a lesson, its name and trademarks belong to its owner; Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>`;
+    const d = cs.filter((c) => sdDone(c.id)).length, key = sd.deck + sd.cat + st.id, open = key in sdOpenSt ? sdOpenSt[key] : now === st.id || one;
+    return `<details class="sd-st${d === cs.length ? " full" : ""}${now === st.id ? " now" : ""}" data-st="${esc7(key)}"${open ? " open" : ""}><summary class="sd-stage-h"><span class="sd-stage-n">${d === cs.length ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : si + 1}</span><span class="sd-st-t"><h2>${esc7(st.title)}</h2><span class="sd-st-b">${esc7(st.blurb)}</span></span><span class="sd-st-c tnum">${d ? `${d} of ${cs.length} done` : `${cs.length} ${cs.length === 1 ? word : word + "s"}`}</span><svg class="ico sd-st-v" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="pset-topic"><ul class="pset-rows">${cs.map((c) => row(c, N && N.c === c)).join("")}</ul></div></details>`;
+  }).join("") + `</div>`;
+}
+var sdRowEnd = (id, fresh, next) => {
+  const p = sdP(id);
+  return sdDone(id) ? `<span class="lvl sd-r-done"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Done</span>` : p.c.length ? `<span class="lvl">${p.c.length} of ${p.n}</span>` : next ? `<span class="lvl sd-r-next">Next</span>` : fresh;
+};
+function sdProblemList() {
+  const D = sdD(), L = D.pc.filter((c) => SD_PROBLEMS[c.id]);
+  return sdStageList(D.ps, L, (c, next) => `<li><button class="pset-row sd-row${next ? " sd-next" : ""}" data-sd="${c.id}"><span class="sd-i" aria-hidden="true">${D.pc.indexOf(c) + 1}</span><span class="pt">${esc7(c.title)}</span><span class="ps">${esc7(c.focus)}</span>${sdRowEnd(c.id, `<span class="lvl lvl-${esc7(c.level.toLowerCase())}">${esc7(c.level)}</span>`, false)}</button></li>`, "problem") + `<p class="sd-tm">Problems are named for what they do, not after any company's product. Where a company or product is mentioned in a lesson, its name and trademarks belong to its owner; Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>`;
 }
 function sdConceptList() {
-  const D = sdD(), built = D.cc.filter((c) => SD_CONCEPTS[c.id]).length, first = D.cc.find((c) => SD_CONCEPTS[c.id]);
-  return `<div class="sd-how"><b>How to use it.</b> Go in order: each concept uses the ones before it. Inside a concept, press <b>Next</b> to move one step, answer the guesses, and read the lesson beside it. Every interview problem is built from these parts.${first ? ` <button type="button" class="link-btn inline" data-sd="${first.id}">Start with ${esc7(first.title.toLowerCase())}</button>.` : ""}</div>
-    <p class="sd-ready">${built} of ${D.cc.length} concepts ready</p>` + D.st.map((st, si) => {
-    const cs = D.cc.filter((c) => c.stage === st.id);
-    if (!cs.length) return "";
-    return `<div class="sd-stage-h"><span class="sd-stage-n">${si + 1}</span><div><h2>${esc7(st.title)}</h2><p>${esc7(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map((c) => {
-      const C = SD_CONCEPTS[c.id], num = D.cc.indexOf(c) + 1, kind = C && C.icon || (C && C.node && C.node[1] ? C.node[1].kind : "service");
-      return `<li><button class="pset-row sd-row sd-crow" data-sd="${c.id}" ${C ? "" : "disabled"}><span class="sd-i" aria-hidden="true">${num}</span><span class="sd-cico k-${esc7(kind)}" aria-hidden="true">${C ? sdIcon(kind) : ""}</span><span class="pt">${esc7(c.title)}</span><span class="ps">${esc7(c.focus)}</span><span class="lvl ${C ? "" : "soon"}">${C ? `${C.chapters} chapters` : "Soon"}</span></button></li>`;
-    }).join("") + `</ul></div>`;
-  }).join("");
+  const D = sdD(), L = D.cc.filter((c) => SD_CONCEPTS[c.id]);
+  return sdStageList(D.st, L, (c, next) => {
+    const C = SD_CONCEPTS[c.id], kind = C.icon || (C.node && C.node[1] ? C.node[1].kind : "service");
+    return `<li><button class="pset-row sd-row sd-crow${next ? " sd-next" : ""}" data-sd="${c.id}"><span class="sd-i" aria-hidden="true">${D.cc.indexOf(c) + 1}</span><span class="sd-cico k-${esc7(kind)}" aria-hidden="true">${sdIcon(kind)}</span><span class="pt">${esc7(c.title)}</span><span class="ps">${esc7(c.focus)}</span>${sdRowEnd(c.id, `<span class="lvl">${C.chapters} chapters</span>`, next)}</button></li>`;
+  }, "concept");
 }
 function sdOpen(id, sim = 0, cat) {
   const r = sdOpenNow(id, sim, cat);
@@ -2969,7 +3026,7 @@ function sdRenderProb() {
   const isC = sdIsC(), ready = sdCatalog().filter((c) => sdStore()[c.id]);
   const ri = ready.findIndex((c) => c.id === sd.id), num = sdCatalog().findIndex((c) => c.id === sd.id) + 1;
   const stage = isC ? sdD().st.find((s) => s.id === P.stage) : null;
-  const chips = isC ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s, j) => `<li><button role="tab" class="${sd.seen[sd.id + "|" + j] ? "done" : ""}" data-scen="${j}" aria-pressed="${j === sd.sim}" aria-selected="${j === sd.sim}"><span class="sd-ch-n">${j + 1}</span><span class="sd-ch-t">${esc7(s.title)}</span></button></li>`).join("")}</ol>` : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s, j) => `<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j === sd.sim && !ar.on}" aria-selected="${j === sd.sim && !ar.on}">${esc7(s.title)}</button>`).join("")}<button role="tab" class="chip sd-arch-chip" id="sd-arch-chip" aria-pressed="${ar.on}" aria-selected="${ar.on}" title="The final step: the whole design and how every request flows through it"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg>Overall architecture &amp; flow</button></div>`;
+  const chips = isC ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s, j) => `<li><button role="tab" class="${sdP(sd.id).c.includes(j) ? "done" : ""}" data-scen="${j}" aria-pressed="${j === sd.sim}" aria-selected="${j === sd.sim}"><span class="sd-ch-n">${j + 1}</span><span class="sd-ch-t">${esc7(s.title)}</span></button></li>`).join("")}</ol>` : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s, j) => `<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j === sd.sim && !ar.on}" aria-selected="${j === sd.sim && !ar.on}">${esc7(s.title)}</button>`).join("")}<button role="tab" class="chip sd-arch-chip" id="sd-arch-chip" aria-pressed="${ar.on}" aria-selected="${ar.on}" title="The final step: the whole design and how every request flows through it"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg>Overall architecture &amp; flow</button></div>`;
   const crumb = (sd.deck === "ai" ? "AI · " : "") + (isC ? `Concept ${num} of ${sdD().cc.length} · ${esc7(stage ? stage.title : "")}` : `Design problem ${num} of ${sdD().pc.length}`);
   const facts = isC ? `<span>${P.sim.length} chapters</span>` : `<span class="sd-lv sd-lv-${esc7((P.level || "").toLowerCase())}">${esc7(P.level)}</span><span>${esc7(P.focus)}</span>`;
   root.innerHTML = `
@@ -3094,7 +3151,7 @@ function sdPlay() {
   sd.play = setInterval(() => {
     if (sd.k >= S.step.length || sd.pending) return sdPause();
     sdGo(sd.k + 1, true);
-  }, RM3 ? 3200 : 3600);
+  }, RM4 ? 3200 : 3600);
   sdSyncPlay();
 }
 function sdPause() {
@@ -3191,7 +3248,7 @@ function sdGo(k, animate) {
   sdFitBoard(S);
   sd.k = k;
   const st = sd.k ? S.step[sd.k - 1] : null;
-  sdDraw(S, st, animate && !RM3);
+  sdDraw(S, st, animate && !RM4);
   const cap = $7("#sd-cap");
   if (st) {
     const words = sdWords(S, sd.k);
@@ -3207,7 +3264,7 @@ function sdGo(k, animate) {
   if (sd.k === n && n) {
     const asks = S.step.map((s, i) => s.ask ? sd.answers[sdAkey(i + 1)] : void 0).filter((v) => v !== void 0);
     const right = S.step.filter((s, i) => s.ask && sd.answers[sdAkey(i + 1)] === s.ask.answer).length;
-    sd.seen[sd.id + "|" + sd.sim] = 1;
+    sdWatched(sd.id, sd.sim, P.sim.length);
     const chip = document.querySelector(`#sd .sd-chapters [data-scen="${sd.sim}"]`);
     if (chip) chip.classList.add("done");
     cap.innerHTML += (sdIsC() ? `<p class="sd-whole-note">The diagram now shows <b>every part of this concept</b>: the lit links are the path you just followed, the faint ones are used by the other chapters.</p>` : `<p class="sd-whole-note">The diagram now shows the <b>whole architecture</b>: the lit links are the path you just followed, the faint ones are used by the other scenarios.</p>`) + `<div class="sd-done"><p>${sdFmt(S.outro || "That is the whole path. Try another scenario above, or open the walkthrough on the right.")}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right === asks.length ? ". Nicely done." : ". Press Restart to try the questions again."}</p>` : ""}</div>` + sdNextUp() + sdBudget(S);
@@ -3217,13 +3274,14 @@ function sdGo(k, animate) {
     const nx2 = $7("#sd-nextup");
     if (nx2) nx2.onclick = () => {
       const t = nx2.dataset;
-      if (t.arch) arOpen();
+      if (t.modeGo) document.querySelector(`#sd .sd-mode [data-mode="${t.modeGo}"]`).click();
+      else if (t.arch) arOpen();
       else if (t.ch) sdScenario(+t.ch);
       else if (t.go) sdOpen(t.go);
       else {
         sd.sec = 0;
         sdRenderWalk();
-        if (innerWidth <= 980) $7(".sd-walk").scrollIntoView({ behavior: RM3 ? "auto" : "smooth" });
+        if (innerWidth <= 980) $7(".sd-walk").scrollIntoView({ behavior: RM4 ? "auto" : "smooth" });
       }
     };
   }
@@ -3239,8 +3297,8 @@ function sdNextUp() {
   const P = sdProb();
   if (!sdIsC()) return sd.sim < P.sim.length - 1 ? `<button type="button" class="btn sd-nextup" id="sd-nextup" data-ch="${sd.sim + 1}">Next scenario: ${esc7(P.sim[sd.sim + 1].title)} →</button>` : `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-arch="1">Final step: Overall architecture &amp; flow →</button>`;
   if (sd.sim < P.sim.length - 1) return `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-ch="${sd.sim + 1}">Next chapter: ${esc7(P.sim[sd.sim + 1].title)} →</button>`;
-  const ready = sdD().cc.filter((c) => SD_CONCEPTS[c.id]), i = ready.findIndex((c) => c.id === sd.id), nx = ready[i + 1];
-  return `<div class="sd-nextrow"><button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>${nx ? `<button type="button" class="btn primary" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc7(nx.title)} →</button>` : ""}</div>${chLessonCta("concept", sd.id)}`;
+  const ready = sdD().cc.filter((c) => SD_CONCEPTS[c.id]), nx = ready[ready.findIndex((c) => c.id === sd.id) + 1], op2 = document.querySelector('#sd .sd-mode [data-mode="op"]'), run = document.querySelector('#sd .sd-mode [data-mode="play"]'), on = op2 || run;
+  return `<div class="sd-nextrow">${on ? `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-mode-go="${op2 ? "op" : "play"}">${op2 ? "Now operate it yourself" : "Now run it yourself"} →</button>` : `<button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>`}` + (nx ? `<button type="button" class="btn${on ? "" : " primary"}" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc7(nx.title)} →</button>` : `<button type="button" class="btn${on ? "" : " primary"}" data-sdgo="${sd.deck === "ai" ? "#/ai-system-design/problems" : "#/system-design/evolution"}">Next step: ${sd.deck === "ai" ? "Design AI products" : "Grow one system"} →</button>`) + `</div>${chLessonCta("concept", sd.id)}`;
 }
 function sdFacts(S, st) {
   const t = sdTime(st), tot = sdTotal(S, sd.k), box = st.to && st.from !== st.to ? st.to : st.from, tools = sdToolsFor(box);
@@ -3934,7 +3992,7 @@ function sdRenderWalk() {
     }
     sdScenario(+b.dataset.watch, true);
     const c = $7("#sd-canvas");
-    if (c && innerWidth <= 980) c.scrollIntoView({ behavior: RM3 ? "auto" : "smooth", block: "center" });
+    if (c && innerWidth <= 980) c.scrollIntoView({ behavior: RM4 ? "auto" : "smooth", block: "center" });
   });
 }
 function sdRestart() {
@@ -4019,7 +4077,7 @@ function arOpen() {
   Object.assign(ar, { on: true, k: 0, flow: -1, sel: null, evo: null, risk: null });
   arShow();
   const box = $8("#sd-arch");
-  if (box) box.scrollIntoView({ block: "nearest", behavior: RM4 ? "auto" : "smooth" });
+  if (box) box.scrollIntoView({ block: "nearest", behavior: RM5 ? "auto" : "smooth" });
 }
 function arShow() {
   const on = ar.on && !sdIsC(), wb = $8("#sd-watchbody"), box = $8("#sd-arch");
@@ -4096,7 +4154,7 @@ function arPlay() {
   ar.play = setInterval(() => {
     if (ar.k >= arSeq(sdProb()).length) return arStop();
     arGo(ar.k + 1, true);
-  }, RM4 ? 2600 : 2400);
+  }, RM5 ? 2600 : 2400);
   arSyncPlay();
 }
 function arSyncPlay() {
@@ -4117,7 +4175,7 @@ function arGo(k, animate) {
     ar.risk = null;
   }
   const cur = k ? seq[k - 1] : null;
-  arDraw(cur, animate && !RM4);
+  arDraw(cur, animate && !RM5);
   arCaption(P, seq, cur);
   arSyncPlay();
   document.querySelectorAll("#ar-body [data-ark]").forEach((b) => b.closest("li").className = +b.dataset.ark < k ? "done" : +b.dataset.ark === k ? "on" : "");
@@ -4298,7 +4356,7 @@ function arCaption(P, seq, cur) {
     ar.tab = +b.dataset.artabGo;
     arTab();
     const t2 = $8(".ar-tabs-wrap");
-    if (t2) t2.scrollIntoView({ block: "start", behavior: RM4 ? "auto" : "smooth" });
+    if (t2) t2.scrollIntoView({ block: "start", behavior: RM5 ? "auto" : "smooth" });
   });
 }
 function arTab() {
@@ -4356,7 +4414,7 @@ function arTab() {
   chCtaBind(body);
   const toBoard = () => {
     const c = $8("#ar-canvas");
-    if (c) c.scrollIntoView({ block: "nearest", behavior: RM4 ? "auto" : "smooth" });
+    if (c) c.scrollIntoView({ block: "nearest", behavior: RM5 ? "auto" : "smooth" });
   };
   const cur = () => {
     const seq = arSeq(P);
@@ -4503,6 +4561,7 @@ export {
   aiSeen,
   aiLessons,
   aiOpenDeck,
+  aiLive,
   AI_SHARD,
   AI_VEC_RAM,
   AI_VEC_META,
@@ -4638,6 +4697,13 @@ export {
   sdNeeds,
   renderDesign,
   designDraw,
+  sdP,
+  sdDone,
+  sdWatched,
+  sdUpNext,
+  sdNextCard,
+  sdOpenSt,
+  sdStageList,
   sdProblemList,
   sdConceptList,
   sdOpen,

@@ -45,6 +45,7 @@
    "k": 1
   },
   "07a-catalog.js": {
+   "lrTrackCard(t)": 1,
    "tracks.map(lrTrackCard)": 1,
    "tracks.map(lrTrackRow)": 1
   },
@@ -148,15 +149,15 @@
    "sdFmt(st.talk)": 2,
    "sdHeldLine(st)": 1,
    "sdMsFmt(sdTotal(S, sd.k))": 1,
+   "sdNextCard()": 1,
    "sdNextUp()": 1,
+   "sdPath(ai ? 'ai' : 'sd', here, nums)": 1,
    "sdProblemList()": 1,
    "sdStatsHtml(most, null)": 1,
    "sdStatsHtml(stats, st, sdStatsMost(S))": 1,
    "sdUI.focus": 1,
    "sdUI.panel": 1,
    "sdWaterfall(S)": 1,
-   "sub": 1,
-   "tabs": 1,
    "ways": 1
   },
   "12a-arch.js": {
@@ -184,7 +185,8 @@
    "pos(evo.rps)": 1,
    "sdFmt(S.change)": 1,
    "sdFmt(S.next)": 1,
-   "sdFmt(S.why)": 1
+   "sdFmt(S.why)": 1,
+   "sdPath('sd', 'evo')": 1
   },
   "13-play.js": {
    "S.cost": 1,
@@ -254,6 +256,7 @@
   "18-home.js": {
    "P.why": 1,
    "a[f.mid]": 1,
+   "act": 1,
    "alive": 1,
    "c": 1,
    "cells": 1,
@@ -261,7 +264,7 @@
    "f.lo": 1,
    "f.mid": 1,
    "hb.target": 1,
-   "hrSay(M, app, db)": 1,
+   "hrSay(M, M.node.app, M.node.db)": 1,
    "i": 3,
    "lrHomeTracks(rows.length)": 1,
    "ptr('hi', f.hi)": 1,

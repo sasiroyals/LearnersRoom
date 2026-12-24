@@ -30,10 +30,27 @@ const ok = (cond, what) => { checked++; if (!cond) { bad.push(what); console.log
     await page.locator('#h-up').scrollIntoViewIfNeeded();
     await page.waitForFunction(() => up.ready);
     ok(await inked(page) > .1, `${where}: the closed stack is drawn`);
-    ok(!(await page.locator('.up-lb >> nth=1').isVisible()) , `${where}: the layers' names are hidden while it is closed`);
+    if (!touch || motion === 'reduce') ok(!(await page.locator('.up-lb >> nth=1').isVisible()) , `${where}: the layers' names are hidden while it is closed`);
+
+    // a mouse opens it by pointing: no click. Leaving folds it up again. With a finger it opens by itself.
+    const st = () => page.evaluate(() => ({ open: up.open, keep: up.keep, redis: up.redis }));
+    if (!touch) {
+      const c = await page.locator('#up-c').boundingBox();
+      await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2 - 20, { steps: 4 });
+      ok((await st()).open, `${where}: pointing at the page opens it`);
+      await page.mouse.move(2, 20); await page.waitForTimeout(1000);
+      ok(!(await st()).open, `${where}: leaving folds it up`);
+      await page.hover('#up-go'); ok((await st()).open && (await st()).redis, `${where}: pointing at the button opens it, Redis still on`);
+      await page.hover('#up-h'); await page.hover('#up-go'); ok(!(await st()).redis, `${where}: resting on "Turn Redis off" shows it`);
+      await page.hover('#up-h'); ok((await st()).redis, `${where}: and moving off gives it back`);
+      await page.mouse.move(2, 20); await page.waitForTimeout(1000);
+      // from the keyboard the same button opens it and it stays
+      await page.focus('#up-go'); await page.keyboard.press('Enter');
+    } else if (motion === 'reduce') await page.tap('#up-go');
+    else { await page.locator('.up-cv').scrollIntoViewIfNeeded(); await page.locator('.up-cv').evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForFunction(() => up.open, null, { timeout: 5000 }).catch(() => ok(false, `${where}: opens by itself when in view`)); }
+    ok((await st()).keep, `${where}: it stays open`);
 
     // open: the numbers on the page are the model's
-    await page.click('#up-go');
     await page.waitForFunction(() => up.s.open[0] > .98, null, { timeout: 20000 });
     const M = await page.evaluate(() => { const of = (m, id) => Math.round(m.node[id].offered / UP_SPEC.rps * 100), a = upModel(true), b = upModel(false);
       return { app: of(a, 'app'), db: of(a, 'db'), dbOff: of(b, 'db'), errOff: Math.round(b.errPct) }; });

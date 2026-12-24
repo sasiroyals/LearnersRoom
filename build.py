@@ -1031,7 +1031,7 @@ def premium_item(item: str, free: dict) -> bool:
 
 BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     # name, which parts (regular expression on the part name), the bundles it needs (fetched first)
-    ("shell", r"^(00|07a-|07b-|07c-|07d-|07e-|10-auth|10b-flow|11-boot|16-router|17-rig|18-home|18a-|19-search|31-credits\.|99-start)", ()),
+    ("shell", r"^(00|07a-|07b-|07c-|07d-|07e-|07f-|10-auth|10b-flow|11-boot|16-router|17-rig|18-home|18a-|18b-solid|18c-city|19-search|31-credits\.|99-start)", ()),
     # each track's interview questions: its own Interview tab and the Interview section both show them
     ("iq-sql-prem", r"\.SQL_INTERVIEW_PREM$", ("iq-sql",)),
     ("iq-nosql-prem", r"\.NOSQL_INTERVIEW_PREM$", ("iq-nosql",)),
@@ -1192,13 +1192,12 @@ def data_values(text: str) -> dict:
 def track_stats(V: dict) -> dict:
     sql_order = [c for lv in V["SQL_LEVELS"] for c in lv["concepts"] if c in V["SQL_CONCEPTS"]]
     nq, ml, lm = V["NOSQL_DATA"], V["ML_DATA"], V["LLM_DATA"]
-    word = lambda n, one, many: [n, one if n == 1 else many]
     return {
         "sql": [[len(sql_order), "lessons"], [len(V["SQL_DATASETS"]), "practice databases"]] + ([[len(V["SQL_PROBLEMS"]), "problems"]] if V["SQL_PROBLEMS"] else []),
         "nosql": [x for x in [[len(nq["lessons"]), "lessons"], [len(nq.get("problems", [])), "problems"], [len(V["NOSQL_INTERVIEW"]), "interview questions"]] if x[0]],
-        "ml-course": [[len(ml["lessons"]), "lessons"], [len(ml.get("challenges", [])) + len(ml.get("code", [])), "exercises"], [len(V["ML_INTERVIEW"]), "interview questions"], word(len([t for t in ml["tracks"] if not t.get("ref")]), "track", "tracks")],
+        "ml-course": [[len(ml["lessons"]), "lessons"], [len(ml.get("challenges", [])) + len(ml.get("code", [])), "exercises"], [len(V["ML_INTERVIEW"]), "interview questions"]],
         "ai-sd": [[len(V["AI_CONCEPT_CATALOG"]), "concepts"]] + ([[len(V["AI_CATALOG"]), "design problems"]] if V["AI_CATALOG"] else []),
-        "llm-how": [[len(lm["lessons"]), "lessons"], word(len(lm["tracks"]), "track", "tracks")],
+        "llm-how": [x for x in [[len(lm["lessons"]), "lessons"], [len(lm.get("problems", [])), "exercises"], [len(V["LLM_INTERVIEW"]), "interview questions"]] if x[0]],
     }
 
 

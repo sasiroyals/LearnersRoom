@@ -213,7 +213,7 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     release();
     await page.waitForFunction(b => lrLoaded.has(b), slotOf('request-lifecycle'), { timeout: 15000 }).catch(() => bad.push('slow lesson bundle never arrived'));
     await page.waitForTimeout(500);
-    const st = await page.evaluate(() => ({ board: !!document.querySelector('#sd-back'), cat: (document.querySelector('[data-cat][aria-selected="true"]') || {}).dataset?.cat, hash: location.hash }));
+    const st = await page.evaluate(() => ({ board: !!document.querySelector('#sd-back'), cat: (document.querySelector('[data-cat][aria-current="step"]') || {}).dataset?.cat, hash: location.hash }));
     if (st.board || st.cat !== 'problems' || st.hash !== '#/system-design/problems') bad.push(`slow lesson bundle pulled the learner back into the lesson: board ${st.board}, list ${st.cat}, address ${st.hash}`);
     errs.forEach(e => bad.push('slow lesson bundle: ' + e));
     checked++;

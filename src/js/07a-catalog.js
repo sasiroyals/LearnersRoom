@@ -16,7 +16,7 @@
    open    optional: opens the track instead of setMode(page), for a track that lives on another module's page */
 import { LR_META } from './gen/meta.js';
 import { $, esc, lrOn } from './00-core.js';
-import { lrWith } from './00c-loader.js';
+import { lrNeed } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { lrGo } from './16-router.js';
 export const LR_AREAS = [
@@ -84,7 +84,8 @@ export function lrTrackRow(t, i){
    visual(el) draws the picture; next() names the lesson to open next ('' when there is none); pct() is 0..1 done */
 export function lrTrackCard(t){
   const stats = t.stats ? t.stats() : [], p = t.progress ? t.progress() : '', nx = t.next ? t.next() : '', pct = t.pct ? t.pct() : 0;
-  return `<article class="lr-card">${t.visual ? `<div class="lr-card-v" data-lr-vis="${esc(t.id)}"></div>` : ''}
+  const wait = t.bundle && !t.live;   /* its live picture is still on the way */
+  return `<article class="lr-card" data-lr-card="${esc(t.id)}">${t.visual || wait ? `<div class="lr-card-v${wait ? ' wait' : ''}" data-lr-vis="${esc(t.id)}"></div>` : ''}
     <button type="button" class="lr-card-b" data-lr-track="${esc(t.id)}"><b class="lr-card-t">${esc(t.title)}</b><span class="lr-card-s">${esc(t.blurb)}</span>
       <span class="lr-card-n">${stats.map(([n, w])=> `<span><b class="tnum">${esc(n)}</b> ${esc(w)}</span>`).join('')}</span>
       <span class="lr-card-bar" aria-hidden="true"><i style="width:${Math.round(100*pct)}%"></i></span>
@@ -115,17 +116,24 @@ export function lrOpenTrack(id){
 export function lrRenderHub(area){
   const a = LR_AREA[area], box = $('#hub');
   const tracks = lrTracks(area);
-  /* the cards show each track's live picture and next lesson: fetch the tracks first */
-  const need = tracks.filter(t=> t.bundle && !t.live).map(t=> t.bundle);
-  if(need.length) return lrWith(need, ()=>{ if(mode===area) lrRenderHub(area); });
   if(!tracks.length){ setTimeout(()=> setMode('home')); return; }
-  /* an area whose tracks bring a live picture (visual) shows them as cards, picture on top; otherwise as rows */
-  const cards = tracks.some(t=> t.visual);
+  /* The page is drawn at once from what the shell knows (title, words, counts), so every course can be opened straight
+     away. Each course's own file then brings its live picture, progress and next lesson into its card, one after
+     another in the order shown: a slow or failed file never holds back the page or the other cards. */
+  const cards = tracks.some(t=> t.visual || (t.bundle && !t.live));
   box.innerHTML = `<div class="dr-in lr-hub${cards ? ' cards' : ''}"><header class="dr-top"><p class="al-eye">Learning catalog</p><h1>${esc(a.title)}</h1>
       ${a.lede ? `<p class="al-lede">${esc(a.lede)}</p>` : ''}</header>
     ${cards ? `<div class="lr-cards">${tracks.map(lrTrackCard).join('')}</div>` : `<ol class="h-tracks">${tracks.map(lrTrackRow).join('')}</ol>`}</div>`;
-  box.querySelectorAll('[data-lr-track]').forEach(b=> b.onclick = ()=> lrOpenTrack(b.dataset.lrTrack));
-  if(cards) tracks.forEach(t=>{ const v = box.querySelector(`[data-lr-vis="${t.id}"]`); if(v && t.visual) t.visual(v); });
+  const bind = el=> el.querySelectorAll('[data-lr-track]').forEach(b=> b.onclick = ()=> lrOpenTrack(b.dataset.lrTrack));
+  const look = t=>{ const v = box.querySelector(`[data-lr-vis="${t.id}"]`); if(v && t.visual) t.visual(v); };
+  bind(box); if(cards) tracks.filter(t=> !t.bundle || t.live).forEach(look);
+  const hub = box.firstElementChild;
+  tracks.filter(t=> t.bundle && !t.live).reduce((before, t)=> before.then(()=> document.contains(hub) && mode===area ? lrNeed(t.bundle) : null).then(()=>{
+    const old = document.contains(hub) && t.live && box.querySelector(`[data-lr-card="${t.id}"]`); if(!old) return;
+    const held = old.contains(document.activeElement);
+    old.outerHTML = lrTrackCard(t); const now = box.querySelector(`[data-lr-card="${t.id}"]`);
+    bind(now); look(t); if(held) now.querySelector('.lr-card-b').focus({preventScroll:true});
+  }).catch(e=>{ console.warn(e); const v = box.querySelector(`[data-lr-vis="${t.id}"]`); if(v){ v.classList.add('off'); v.textContent = 'The live picture did not load. The course still opens.'; } }), Promise.resolve());
 }
 /* every hub area is one PAGES entry sharing the #hub section */
 LR_AREAS.filter(a=> a.hub).forEach(a=>{

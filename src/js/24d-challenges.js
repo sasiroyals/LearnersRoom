@@ -6,6 +6,7 @@
    The learner builds with the same editor as the free playground. "Run the tests" sends their design through the
    challenge's scenarios with the engine in 24c-challenge-engine.js; nothing here looks for particular parts.
    Storage (synced, in the progress file): lr.build.ch.<id>.d = the learner's design, lr.build.ch.<id>.p = progress. */
+import { sdPath } from './07f-sd-path.js';
 import { $, RM, esc, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
 import { lrHas, lrWith } from './00c-loader.js';
@@ -60,7 +61,7 @@ export function chForLesson(kind, id){
 /* ---------- switching between the free playground, the library and a challenge ---------- */
 export function chTabs(active){
   const done = CH_DATA.filter(C=> chP(C.id).solved).length;
-  return `<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active==='free'}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active==='lib'}">Interview challenges <span class="tnum">${done ? done + '/' : ''}${CH_DATA.length}</span></button></div>`;
+  return `${sdPath('sd', 'build', {build:[done, CH_DATA.length]})}<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active==='free'}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active==='lib'}">Interview challenges <span class="tnum">${done ? done + '/' : ''}${CH_DATA.length}</span></button></div>`;
 }
 export function chTabsBind(){ document.querySelectorAll('#build [data-chv]').forEach(b=> b.onclick = ()=>{ if(b.getAttribute('aria-selected')==='true' && !bd.ch) return; chLeave(b.dataset.chv); }); }
 export function chReset(){ bd.undo = []; bd.redo = []; bd.sel = null; bd.esel = null; bd.multi = []; bd.link = null; bd.scen = null; bd.hist = []; bd.t = 0; bd.M = null; bd.chRes = null; bd.chRef = false; bd.chRefE = null; bd.chStep = 0; bd.chBusy = null; clearInterval(bd.chIvT); bd.chIvT = 0; }

@@ -26,7 +26,8 @@ __export(entry_shell_exports, {
   HL_RE: () => HL_RE,
   HOME_PRED: () => HOME_PRED,
   HOME_RIG: () => HOME_RIG,
-  HOME_RIG_NARROW: () => HOME_RIG_NARROW,
+  HR_NAMES: () => HR_NAMES,
+  ISO_UP: () => ISO_UP,
   LR_AREA: () => LR_AREA,
   LR_AREAS: () => LR_AREAS,
   LR_ASSETS: () => LR_ASSETS,
@@ -53,6 +54,7 @@ __export(entry_shell_exports, {
   LR_SWITCH: () => LR_SWITCH,
   LR_SYNC: () => LR_SYNC,
   LR_TRACKS: () => LR_TRACKS,
+  NIGHT: () => NIGHT,
   PAGES: () => PAGES,
   PROFILE_NOTE: () => PROFILE_NOTE,
   PROFILE_TEXT: () => PROFILE_TEXT,
@@ -74,7 +76,10 @@ __export(entry_shell_exports, {
   RM: () => RM,
   Rig: () => Rig,
   RigModel: () => RigModel,
+  SD_PATHS: () => SD_PATHS,
+  TAU: () => TAU,
   UP_SPEC: () => UP_SPEC,
+  WHITE: () => WHITE,
   afterAuth: () => afterAuth,
   alOpen: () => alOpen,
   askDelete: () => askDelete,
@@ -99,6 +104,21 @@ __export(entry_shell_exports, {
   chLevelName: () => chLevelName,
   chOpen: () => chOpen,
   chP: () => chP,
+  city: () => city,
+  cityDraw: () => cityDraw,
+  cityFrame: () => cityFrame,
+  cityGrid: () => cityGrid,
+  cityHit: () => cityHit,
+  cityKick: () => cityKick,
+  cityMount: () => cityMount,
+  cityRate: () => cityRate,
+  cityScale: () => cityScale,
+  citySize: () => citySize,
+  cityStep: () => cityStep,
+  cityStill: () => cityStill,
+  cityStop: () => cityStop,
+  citySync: () => citySync,
+  cityTrip: () => cityTrip,
   coDone: () => coDone,
   coLangName: () => coLangName,
   coOpen: () => coOpen,
@@ -156,19 +176,35 @@ __export(entry_shell_exports, {
   hr: () => hr,
   hrBind: () => hrBind,
   hrChal: () => hrChal,
+  hrLabels: () => hrLabels,
   hrMount: () => hrMount,
-  hrNarrow: () => hrNarrow,
   hrRps: () => hrRps,
   hrSay: () => hrSay,
   hrSpec: () => hrSpec,
   hrStop: () => hrStop,
   hrSync: () => hrSync,
+  hrWords: () => hrWords,
   hrailIO: () => hrailIO,
   hwDone: () => hwDone,
   interviewStart: () => interviewStart,
   iqGoTopic: () => iqGoTopic,
   iqOpen: () => iqOpen,
   isSolved: () => isSolved,
+  isoBall: () => isoBall,
+  isoBox: () => isoBox,
+  isoClamp: () => isoClamp,
+  isoCyl: () => isoCyl,
+  isoDraw: () => isoDraw,
+  isoEase: () => isoEase,
+  isoHex: () => isoHex,
+  isoLight: () => isoLight,
+  isoMix: () => isoMix,
+  isoNear: () => isoNear,
+  isoP: () => isoP,
+  isoPoly: () => isoPoly,
+  isoPool: () => isoPool,
+  isoPop: () => isoPop,
+  isoRgb: () => isoRgb,
   ivOpen: () => ivOpen,
   ivP: () => ivP,
   ivSolved: () => ivSolved,
@@ -315,6 +351,7 @@ __export(entry_shell_exports, {
   routing: () => routing,
   running: () => running,
   sdOpen: () => sdOpen,
+  sdPath: () => sdPath,
   setAuthView: () => setAuthView,
   setLang: () => setLang,
   setMode: () => setMode,
@@ -366,6 +403,7 @@ __export(entry_shell_exports, {
   upStop: () => upStop,
   upSync: () => upSync,
   upTargets: () => upTargets,
+  upTouch: () => upTouch,
   upWords: () => upWords,
   youSubLocal: () => youSubLocal
 });
@@ -1725,7 +1763,8 @@ function lrTrackRow(t, i) {
 }
 function lrTrackCard(t) {
   const stats = t.stats ? t.stats() : [], p = t.progress ? t.progress() : "", nx = t.next ? t.next() : "", pct = t.pct ? t.pct() : 0;
-  return `<article class="lr-card">${t.visual ? `<div class="lr-card-v" data-lr-vis="${esc(t.id)}"></div>` : ""}
+  const wait = t.bundle && !t.live;
+  return `<article class="lr-card" data-lr-card="${esc(t.id)}">${t.visual || wait ? `<div class="lr-card-v${wait ? " wait" : ""}" data-lr-vis="${esc(t.id)}"></div>` : ""}
     <button type="button" class="lr-card-b" data-lr-track="${esc(t.id)}"><b class="lr-card-t">${esc(t.title)}</b><span class="lr-card-s">${esc(t.blurb)}</span>
       <span class="lr-card-n">${stats.map(([n, w]) => `<span><b class="tnum">${esc(n)}</b> ${esc(w)}</span>`).join("")}</span>
       <span class="lr-card-bar" aria-hidden="true"><i style="width:${Math.round(100 * pct)}%"></i></span>
@@ -1793,23 +1832,39 @@ function lrOpenTrack(id) {
 function lrRenderHub(area) {
   const a = LR_AREA[area], box2 = $("#hub");
   const tracks = lrTracks(area);
-  const need = tracks.filter((t) => t.bundle && !t.live).map((t) => t.bundle);
-  if (need.length) return lrWith(need, () => {
-    if (mode === area) lrRenderHub(area);
-  });
   if (!tracks.length) {
     setTimeout(() => setMode("home"));
     return;
   }
-  const cards = tracks.some((t) => t.visual);
+  const cards = tracks.some((t) => t.visual || t.bundle && !t.live);
   box2.innerHTML = `<div class="dr-in lr-hub${cards ? " cards" : ""}"><header class="dr-top"><p class="al-eye">Learning catalog</p><h1>${esc(a.title)}</h1>
       ${a.lede ? `<p class="al-lede">${esc(a.lede)}</p>` : ""}</header>
     ${cards ? `<div class="lr-cards">${tracks.map(lrTrackCard).join("")}</div>` : `<ol class="h-tracks">${tracks.map(lrTrackRow).join("")}</ol>`}</div>`;
-  box2.querySelectorAll("[data-lr-track]").forEach((b) => b.onclick = () => lrOpenTrack(b.dataset.lrTrack));
-  if (cards) tracks.forEach((t) => {
+  const bind = (el) => el.querySelectorAll("[data-lr-track]").forEach((b) => b.onclick = () => lrOpenTrack(b.dataset.lrTrack));
+  const look = (t) => {
     const v = box2.querySelector(`[data-lr-vis="${t.id}"]`);
     if (v && t.visual) t.visual(v);
-  });
+  };
+  bind(box2);
+  if (cards) tracks.filter((t) => !t.bundle || t.live).forEach(look);
+  const hub = box2.firstElementChild;
+  tracks.filter((t) => t.bundle && !t.live).reduce((before, t) => before.then(() => document.contains(hub) && mode === area ? lrNeed(t.bundle) : null).then(() => {
+    const old = document.contains(hub) && t.live && box2.querySelector(`[data-lr-card="${t.id}"]`);
+    if (!old) return;
+    const held = old.contains(document.activeElement);
+    old.outerHTML = lrTrackCard(t);
+    const now = box2.querySelector(`[data-lr-card="${t.id}"]`);
+    bind(now);
+    look(t);
+    if (held) now.querySelector(".lr-card-b").focus({ preventScroll: true });
+  }).catch((e) => {
+    console.warn(e);
+    const v = box2.querySelector(`[data-lr-vis="${t.id}"]`);
+    if (v) {
+      v.classList.add("off");
+      v.textContent = "The live picture did not load. The course still opens.";
+    }
+  }), Promise.resolve());
 }
 LR_AREAS.filter((a) => a.hub).forEach((a) => {
   PAGES[a.id] = {
@@ -3206,6 +3261,127 @@ var Rig = {
 };
 window.LR_RIG = { RigModel, RIG_KINDS };
 
+// src/js/18b-solid.js
+var ISO_UP = 0.46;
+var TAU = Math.PI * 2;
+var WHITE = [255, 255, 255];
+var NIGHT = [8, 10, 18];
+var isoHex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+var isoMix = (a, b, x) => a.map((v, i) => Math.round(v + (b[i] - v) * x));
+var isoRgb = (a, o = 1) => `rgba(${a[0]},${a[1]},${a[2]},${o})`;
+var isoClamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+var isoEase = (x) => {
+  x = isoClamp(x);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+};
+var isoPop = (x) => {
+  x = isoClamp(x);
+  return x >= 1 ? 1 : 1 - Math.pow(1 - x, 3) * Math.cos(x * 5.2);
+};
+var isoLight = (c) => isoMix(c, WHITE, 0.5);
+function isoP(v, x, y, z = 0) {
+  const cs = Math.cos(v.yaw), sn = Math.sin(v.yaw), rx = x * cs - y * sn, ry = x * sn + y * cs;
+  return [v.x + rx * v.K, v.y + ry * v.K * v.up - z * v.K * Math.sqrt(1 - v.up * v.up)];
+}
+var isoNear = (v, x, y) => x * Math.sin(v.yaw) + y * Math.cos(v.yaw);
+function isoPoly(v, pts, fill, stroke, w = 1) {
+  const c = v.c;
+  c.beginPath();
+  pts.forEach((p, i) => {
+    const q = isoP(v, p[0], p[1], p[2]);
+    if (i) c.lineTo(q[0], q[1]);
+    else c.moveTo(q[0], q[1]);
+  });
+  if (fill) {
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  }
+  if (stroke) {
+    c.strokeStyle = stroke;
+    c.lineWidth = w;
+    c.stroke();
+  }
+}
+function isoBox(v, x, y, hx, hy, z0, z1, col, o = {}) {
+  if (z1 - z0 < 4e-3 && !o.flat) return;
+  const c = v.c, a = isoP(v, 0, 0, z0)[1], b = isoP(v, 0, 0, z1)[1], cy = isoP(v, x, y, 0)[1] - v.y;
+  const side = (from, to) => {
+    const g = c.createLinearGradient(0, cy + b, 0, cy + a + 6);
+    g.addColorStop(0, isoRgb(from));
+    g.addColorStop(1, isoRgb(to));
+    return g;
+  };
+  isoPoly(v, [[x - hx, y + hy, z1], [x + hx, y + hy, z1], [x + hx, y + hy, z0], [x - hx, y + hy, z0]], side(isoMix(col, WHITE, 0.1), isoMix(col, NIGHT, 0.35)));
+  isoPoly(v, [[x + hx, y + hy, z1], [x + hx, y - hy, z1], [x + hx, y - hy, z0], [x + hx, y + hy, z0]], side(isoMix(col, NIGHT, 0.25), isoMix(col, NIGHT, 0.6)));
+  const p = isoP(v, x - hx, y - hy, z1), q = isoP(v, x + hx, y + hy, z1), t = c.createLinearGradient(p[0], p[1], q[0], q[1] + 0.1);
+  t.addColorStop(0, isoRgb(isoMix(col, WHITE, o.top || 0.62)));
+  t.addColorStop(1, isoRgb(isoMix(col, WHITE, (o.top || 0.62) * 0.36)));
+  isoPoly(v, [[x - hx, y - hy, z1], [x + hx, y - hy, z1], [x + hx, y + hy, z1], [x - hx, y + hy, z1]], t);
+  isoPoly(v, [[x - hx, y + hy, z1], [x + hx, y + hy, z1], [x + hx, y - hy, z1]], null, "rgba(255,255,255,.5)", 0.8);
+}
+function isoCyl(v, x, y, r, z0, z1, col) {
+  if (z1 - z0 < 4e-3) return;
+  const c = v.c, o = isoP(v, x, y, z0), h = o[1] - isoP(v, x, y, z1)[1], rx = r * v.K, ry = rx * v.up;
+  let g = c.createLinearGradient(o[0] - rx, 0, o[0] + rx, 0);
+  g.addColorStop(0, isoRgb(isoMix(col, WHITE, 0.35)));
+  g.addColorStop(0.3, isoRgb(isoMix(col, WHITE, 0.12)));
+  g.addColorStop(1, isoRgb(isoMix(col, NIGHT, 0.6)));
+  c.beginPath();
+  c.ellipse(o[0], o[1], rx, ry, 0, 0, Math.PI);
+  c.lineTo(o[0] - rx, o[1] - h);
+  c.ellipse(o[0], o[1] - h, rx, ry, 0, Math.PI, 0, true);
+  c.closePath();
+  c.fillStyle = g;
+  c.fill();
+  g = c.createLinearGradient(o[0] - rx, o[1] - h - ry, o[0] + rx, o[1] - h + ry);
+  g.addColorStop(0, isoRgb(isoMix(col, WHITE, 0.7)));
+  g.addColorStop(1, isoRgb(isoMix(col, WHITE, 0.2)));
+  c.beginPath();
+  c.ellipse(o[0], o[1] - h, rx, ry, 0, 0, TAU);
+  c.fillStyle = g;
+  c.fill();
+  c.strokeStyle = "rgba(255,255,255,.55)";
+  c.lineWidth = 0.8;
+  c.stroke();
+}
+function isoBall(v, x, y, z, r, col) {
+  const c = v.c, o = isoP(v, x, y, z), R = r * v.K, g = c.createRadialGradient(o[0] - R * 0.35, o[1] - R * 0.42, R * 0.08, o[0], o[1], R * 1.05);
+  g.addColorStop(0, isoRgb(isoMix(col, WHITE, 0.85)));
+  g.addColorStop(0.35, isoRgb(isoMix(col, WHITE, 0.22)));
+  g.addColorStop(1, isoRgb(isoMix(col, NIGHT, 0.55)));
+  c.beginPath();
+  c.arc(o[0], o[1], R, 0, TAU);
+  c.fillStyle = g;
+  c.fill();
+}
+function isoPool(v, x, y, r, col, a, z = 0) {
+  if (a <= 4e-3) return;
+  const c = v.c, o = isoP(v, x, y, z), R = r * v.K;
+  c.save();
+  c.translate(o[0], o[1]);
+  c.scale(1, v.up);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+  g.addColorStop(0, isoRgb(col, a));
+  g.addColorStop(0.5, isoRgb(col, a * 0.36));
+  g.addColorStop(1, isoRgb(col, 0));
+  c.fillStyle = g;
+  c.fillRect(-R, -R, 2 * R, 2 * R);
+  c.restore();
+}
+function isoDraw(v, pts, part, stroke, w) {
+  if (part <= 0) return;
+  const L = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), all = L.reduce((a, b) => a + b, 0);
+  let left = all * isoClamp(part);
+  const out = [pts[0]];
+  for (let i = 0; i < L.length && left > 0; i++) {
+    const k = Math.min(1, left / L[i]), a = pts[i], b = pts[i + 1];
+    out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] || 0]);
+    left -= L[i];
+  }
+  isoPoly(v, out, null, stroke, w);
+}
+
 // src/js/18a-under.js
 var UP_SPEC = { rps: 3e4, reads: 1, cdn: 0.8, redis: 0.9, servers: 9 };
 function upModel(redis) {
@@ -3226,7 +3402,6 @@ var HW = 292;
 var HH = 134;
 var V = 0.8;
 var THICK = 11;
-var TAU = Math.PI * 2;
 var UP_PAD = 34;
 var UP_W = 2 * (HW + UP_PAD);
 var UP_H = 844;
@@ -3282,8 +3457,6 @@ var UP_THEME = {
 };
 var mix = (a, b, x) => a.map((v, i) => Math.round(lerp(v, b[i], x)));
 var rgb = (a, o = 1) => `rgba(${a[0]},${a[1]},${a[2]},${o})`;
-var WHITE = [255, 255, 255];
-var NIGHT = [8, 10, 18];
 var up = {
   el: null,
   cv: null,
@@ -3301,7 +3474,12 @@ var up = {
   t: 0,
   seen: false,
   ready: false,
+  /* keep: opened with a click, so leaving does not close it. armed: the button may now switch Redis (not on the visit that opened the stack). peek: Redis is off only while the pointer rests on the button */
   open: false,
+  keep: false,
+  armed: false,
+  peek: false,
+  away: 0,
   redis: true,
   hover: -1,
   pin: -1,
@@ -3959,11 +4137,12 @@ function upStop() {
     up.raf = 0;
   }
 }
+var upTouch = () => matchMedia("(hover:none)").matches;
 function upWords() {
   const A = up.F.on, B = up.F.off, f = upFocus(), hits = A.cache - A.db;
-  if (!up.open) return ["You only ever see the page.", "Every tap falls through layers most people never see. Look underneath."];
+  if (!up.open) return ["You only ever see the page.", `Every tap falls through layers most people never see. ${upTouch() ? "Look underneath." : "Point at it to look underneath."}`];
   if (!up.redis) return ["Take one layer away.", f === 3 ? `Redis is off, so nothing is remembered. All ${B.app} requests pass straight through.` : f === 4 ? `${B.db} arrive and it can only answer ${B.db - B.err}. The other ${B.err} shoppers get an error.` : f === 1 ? `The CDN still answers ${B.cdn - B.app} of every 100. It cannot help with the rest.` : `Redis had been answering ${hits} of every ${A.cache} that got this far. Now they all fall through to Postgres.`];
-  return ["Under it is a machine.", f === 1 ? "Most requests stop at the first layer. A copy of the page is already close by." : f === 2 ? "Some need the shop itself, so your code runs." : f === 3 ? "Has someone just asked this? Then the answer is still in memory." : f === 4 ? "Hardly anything falls this far. That is what the layers are for." : `Each light is one shopper’s request. ${matchMedia("(hover:none)").matches ? "Tap" : "Point at"} a layer to follow it down.`];
+  return ["Under it is a machine.", f === 1 ? "Most requests stop at the first layer. A copy of the page is already close by." : f === 2 ? "Some need the shop itself, so your code runs." : f === 3 ? "Has someone just asked this? Then the answer is still in memory." : f === 4 ? "Hardly anything falls this far. That is what the layers are for." : `Each light is one shopper’s request. ${upTouch() ? "Tap" : "Point at"} a layer to follow it down.`];
 }
 function upSync() {
   const A = up.F.on, B = up.F.off, set = (e, v) => {
@@ -3972,8 +4151,8 @@ function upSync() {
   set($("#up-h"), h);
   set($("#up-p"), p);
   up.el.classList.toggle("open", up.open);
-  set($("#up-go-t"), !up.open ? "Look underneath" : up.redis ? "Turn Redis off" : "Turn Redis back on");
-  $("#up-close").hidden = !up.open;
+  set($("#up-go-t"), !up.open ? "Look underneath" : up.redis || up.peek ? "Turn Redis off" : "Turn Redis back on");
+  $("#up-close").hidden = !up.open || !(up.keep || upTouch());
   $("#up-list").inert = !up.open;
   set($("#up-num-t"), up.redis ? "of 100 shoppers reach the database" : `of 100 reach the database, and ${B.err} get an error`);
   const sub = [
@@ -4055,17 +4234,57 @@ function upHit(e) {
   });
   return best;
 }
-function upSetOpen(v) {
+function upSetOpen(v, keep) {
+  clearTimeout(up.away);
   up.open = v;
+  up.keep = !!(v && keep);
+  up.armed = false;
+  up.peek = false;
   up.hover = up.pin = -1;
   if (!v) up.redis = true;
   upSync();
 }
 function upBind() {
-  $("#up-go").onclick = () => {
-    if (!up.open) return upSetOpen(true);
-    up.redis = !up.redis;
+  const go = $("#up-go"), mouse = (e) => e.pointerType !== "touch";
+  go.onclick = () => {
+    if (!up.open) {
+      upSetOpen(true, true);
+      up.armed = true;
+      return;
+    }
+    up.keep = true;
+    if (!up.armed) {
+      up.armed = true;
+      return upSync();
+    }
+    if (up.peek) up.peek = false;
+    else up.redis = !up.redis;
     upSync();
+  };
+  go.onpointerenter = (e) => {
+    if (!mouse(e)) return;
+    if (!up.open) return upSetOpen(true);
+    up.armed = true;
+    if (up.redis) {
+      up.peek = true;
+      up.redis = false;
+      upSync();
+    }
+  };
+  go.onpointerleave = () => {
+    if (up.open) up.armed = true;
+    if (up.peek) {
+      up.peek = false;
+      up.redis = true;
+      upSync();
+    }
+  };
+  up.el.onpointerenter = () => clearTimeout(up.away);
+  up.el.onpointerleave = (e) => {
+    if (mouse(e) && up.open && !up.keep) {
+      clearTimeout(up.away);
+      up.away = setTimeout(() => upSetOpen(false), 700);
+    }
   };
   $("#up-close").onclick = () => {
     upSetOpen(false);
@@ -4087,6 +4306,7 @@ function upBind() {
     const k = upHit(e);
     cv.style.cursor = up.open ? k > 0 ? "pointer" : "" : k >= 0 ? "pointer" : "";
     if (up.open) look(k);
+    else if (k >= 0) upSetOpen(true);
   };
   cv.onpointerleave = () => {
     up.px = up.py = 0;
@@ -4095,15 +4315,17 @@ function upBind() {
   cv.onclick = (e) => {
     const k = upHit(e);
     if (!up.open) {
-      if (k >= 0) upSetOpen(true);
+      if (k >= 0) upSetOpen(true, true);
       return;
     }
+    up.keep = true;
     up.pin = k > 0 && up.pin !== k ? k : -1;
     upSync();
   };
   up.el.querySelectorAll(".up-lb").forEach((b, k) => {
     if (!k) return;
     b.onclick = () => {
+      up.keep = true;
       up.pin = up.pin === k ? -1 : k;
       upSync();
     };
@@ -4148,7 +4370,17 @@ function upStart() {
     up.seen = es[es.length - 1].isIntersecting;
     if (up.seen) upKick();
     else upStop();
-  }).observe(up.cv.parentNode);
+  }).observe(up.cv);
+  if (upTouch() && !RM) {
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.intersectionRatio > 0.7)) {
+        io.disconnect();
+        if (!up.open) upSetOpen(true, true);
+        up.armed = true;
+      }
+    }, { threshold: [0.7] });
+    io.observe(up.cv.parentNode);
+  }
   let tm = 0;
   const later = () => {
     clearTimeout(tm);
@@ -4163,64 +4395,531 @@ function upStart() {
   }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 }
 
+// src/js/18c-city.js
+var CITY_W = 900;
+var CITY_H = 452;
+var CITY_K = 101;
+var CITY_YAW = 0.5;
+var AT = { users: [-4, 0], lb: [-1.75, 0], app: [1.05, 0], cache: [1.9, -2.75], db: [4.3, 0] };
+var TINT = { users: isoHex("#3D6BE0"), lb: isoHex("#2F6FEB"), app: isoHex("#5B54E8"), cache: isoHex("#0F9488"), db: isoHex("#2E5BD8") };
+var WARM = isoHex("#E8932B");
+var HOT = isoHex("#DB3340");
+var DEAD = [92, 96, 108];
+var CITY_THEME = {
+  dark: { ink: "237,238,240", grid: 0.075, plan: "255,138,76", shade: 0.5, glow: 0.42, req: "255,106,43", ans: "186,220,255", bad: "242,85,90", reqDot: "#FFE3D3", ansDot: "#FFFFFF", add: "lighter", track: 0.2 },
+  light: { ink: "15,17,21", grid: 0.085, plan: "194,65,12", shade: 0.2, glow: 0.3, req: "245,84,18", ans: "30,96,214", bad: "217,45,32", reqDot: "rgb(245,84,18)", ansDot: "rgb(30,96,214)", add: "source-over", track: 0.2 }
+};
+var city = {
+  host: null,
+  cv: null,
+  th: null,
+  S: 1,
+  D: 1,
+  Q: 1,
+  w: 0,
+  h: 0,
+  raf: 0,
+  last: 0,
+  t: 0,
+  seen: true,
+  spec: null,
+  M: null,
+  hooks: {},
+  hover: "",
+  px: 0,
+  py: 0,
+  vx: 0,
+  vy: 0,
+  boxes: [],
+  lights: [],
+  acc: 0,
+  made: 0,
+  lift: {},
+  heat: {},
+  cache: 0,
+  lag: 0,
+  slow: 0,
+  frames: 0,
+  lbs: {}
+};
+function cityGrid(n) {
+  const cols = Math.min(4, Math.ceil(Math.sqrt(n))), rows = Math.ceil(n / cols), gap = n > 12 ? 0.5 : 0.58;
+  return { cols, rows, gap, at: (i) => {
+    const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols;
+    return [AT.app[0] + (r - (rows - 1) / 2) * gap, AT.app[1] + (i % cols - (inRow - 1) / 2) * gap];
+  } };
+}
+function cityPlate(id) {
+  if (id !== "app") return id === "users" ? [0.82, 0.82] : id === "lb" ? [0.62, 0.62] : [0.72, 0.72];
+  const g = cityGrid(city.spec.n);
+  return [Math.max(0.6, g.rows * g.gap / 2 + 0.22), Math.max(0.6, g.cols * g.gap / 2 + 0.22)];
+}
+var heatOf = (u) => u > 1 ? 1 : u > 0.85 ? 0.6 : u > 0.6 ? 0.28 : 0;
+var heated = (col, h) => h <= 0.5 ? isoMix(col, WARM, h * 1.5) : isoMix(isoMix(col, WARM, 0.75), HOT, (h - 0.5) * 1.9);
+function cityTrip(rnd, M, S) {
+  const nd = M.node, lane = (rnd() - 0.5) * 0.12, U = AT.users, B = AT.lb, A = AT.app, alive = city.boxes.filter((b2) => b2.want && !b2.dead), pass = (r) => r && r.offered > 0 ? r.served / r.offered : 0;
+  const go = [[U[0] + 0.7, U[1] + lane], [B[0], B[1] + lane]];
+  if (!alive.length) return { go, fail: true };
+  const b = alive[Math.floor(rnd() * alive.length)], cx = AT.cache[0] + lane;
+  go.push([b.x, B[1] + lane], [b.x, b.y]);
+  if (rnd() > pass(nd.app)) return { go, fail: true };
+  const read = rnd() < S.reads;
+  if (S.cache && read) {
+    go.push([b.x, A[1] + lane], [cx, A[1] + lane], [cx, AT.cache[1] + 0.62]);
+    if (rnd() < S.hit) return { go, fail: false };
+    go.push([cx, A[1] + lane]);
+  } else go.push([b.x, A[1] + lane]);
+  go.push([AT.db[0] - 0.6, A[1] + lane]);
+  return { go, fail: rnd() > pass(nd.db) };
+}
+var lengths = (pts) => pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+function along(l, d) {
+  if (d < 0) return null;
+  let i = 0;
+  while (i < l.L.length && d > l.L[i]) {
+    d -= l.L[i];
+    i++;
+  }
+  if (i >= l.L.length) return null;
+  const a = l.pts[i], b = l.pts[i + 1], k = l.L[i] ? d / l.L[i] : 0;
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, i >= l.turn];
+}
+function cityLight() {
+  const T = cityTrip(Math.random, city.M, city.spec), back = T.fail ? [] : T.go.slice(0, -1).reverse().map((p) => [p[0] + 0.1, p[1] + 0.1]);
+  const pts = T.go.concat(back);
+  return { pts, L: lengths(pts), turn: T.go.length - 1, d: 0, fail: T.fail, dead: 0, end: T.go[T.go.length - 1] };
+}
+var cityRate = (rps) => 5 + 9 * Math.log10(Math.max(1, rps / 200));
+var cityScale = (rps) => Math.max(1, Math.round(rps / cityRate(rps) / 10) * 10);
+function cityView(c, k) {
+  const open = RM ? 1 : isoEase((city.t - 0.35) / 1.5);
+  return { c, x: CITY_W * 0.5 - 12, y: CITY_H * 0.5 - 4 * open, K: CITY_K * (0.86 + 0.14 * open), yaw: CITY_YAW * open + city.vx * 0.085 * open, up: 1 - (1 - ISO_UP) * open - city.vy * 0.045 * open, k };
+}
+var rise = (i) => RM ? 1 : isoPop((city.t - 0.95 - i * 0.17) / 0.85);
+function cityDraw() {
+  const cv = city.cv, c = cv.getContext("2d"), T = city.th, k = city.S * city.D, M = city.M, S = city.spec;
+  if (!T || !M) return;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, cv.width, cv.height);
+  c.setTransform(k, 0, 0, k, (cv.width - CITY_W * k) / 2, (cv.height - CITY_H * k) / 2);
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  const v = cityView(c), plan = RM ? 1 : isoEase(city.t / 0.95), ink = (a) => `rgba(${T.ink},${a})`;
+  const g = c.createRadialGradient(v.x, v.y, 40, v.x, v.y, 470);
+  g.addColorStop(0, ink(T.grid * 1.5));
+  g.addColorStop(0.55, ink(T.grid));
+  g.addColorStop(1, ink(0));
+  c.strokeStyle = g;
+  c.lineWidth = 1;
+  c.beginPath();
+  for (let i = -6; i <= 6; i++) {
+    const a = isoP(v, i, -6), b = isoP(v, i, 6), p = isoP(v, -6, i), q = isoP(v, 6, i);
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.moveTo(p[0], p[1]);
+    c.lineTo(q[0], q[1]);
+  }
+  c.globalAlpha = plan;
+  c.stroke();
+  c.globalAlpha = 1;
+  const flow = (from, to, share2, i) => {
+    const w = 1.4 + 2.2 * Math.sqrt(share2);
+    isoDraw(v, [AT[from], AT[to]], plan * 1.6 - i * 0.15, `rgba(${T.req},${T.track + 0.16 * Math.sqrt(share2)})`, w);
+  };
+  const share = (id) => M.node[id] ? isoClamp(M.node[id].offered / Math.max(1, M.rps)) : 0;
+  flow("users", "lb", 1, 0);
+  flow("lb", "app", 1, 1);
+  if (city.cache > 0.02) {
+    c.globalAlpha = city.cache;
+    flow("app", "cache", share("cache"), 2);
+    c.globalAlpha = 1;
+  }
+  flow("app", "db", share("db"), 3);
+  ["users", "lb", "app", "cache", "db"].forEach((id, i) => cityOutline(v, id, plan * 1.7 - i * 0.16));
+  const parts = ["users", "lb", "cache", "db"];
+  parts.concat("app").forEach((id, i) => {
+    const r = id === "app" ? rise(2) : rise(["users", "lb", "app", "cache", "db"].indexOf(id)), a = id === "cache" ? city.cache : 1, [hx, hy] = cityPlate(id), big = Math.max(hx, hy), p = AT[id], h = city.heat[id] || 0;
+    isoPool(v, p[0] + 0.1, p[1] + 0.1, big * 1.7, heated(TINT[id], h), T.glow * r * a * (1 + (city.lift[id] || 0) * 0.7));
+    isoPool(v, p[0] + 0.16, p[1] + 0.16, big * 1.05, [0, 0, 0], T.shade * r * a);
+  });
+  cityLights(v, T);
+  const draw = [];
+  parts.forEach((id) => draw.push([isoNear(v, AT[id][0], AT[id][1]), () => citySolid(v, id, T)]));
+  city.boxes.forEach((b) => draw.push([isoNear(v, b.x, b.y), () => cityServer(v, b)]));
+  draw.sort((a, b) => a[0] - b[0]).forEach((d) => d[1]());
+  cityLabels(v);
+}
+function cityOutline(v, id, part) {
+  const [hx, hy] = cityPlate(id), [x, y] = AT[id], T = city.th, hov = city.lift[id] || 0, off = id === "cache" ? 1 - city.cache : 0, c = v.c;
+  if (off > 0.5) c.setLineDash([5, 6]);
+  isoDraw(v, [[x - hx, y + hy], [x + hx, y + hy], [x + hx, y - hy], [x - hx, y - hy], [x - hx, y + hy]], part, `rgba(${hov > 0.05 || part < 1 ? T.plan : T.ink},${part < 1 ? 0.75 : 0.2 + hov * 0.6})`, 1.2 + hov * 0.6);
+  c.setLineDash([]);
+}
+function citySolid(v, id, T) {
+  const [x, y] = AT[id], i = { users: 0, lb: 1, cache: 3, db: 4 }[id], r = rise(i), c = v.c, z = (city.lift[id] || 0) * 0.12, col = heated(TINT[id], city.heat[id] || 0);
+  if (r <= 4e-3) return;
+  if (id === "users") {
+    isoBox(v, x - 0.1, y - 0.32, 0.5, 0.035, 0.05 * r, 0.05 * r + 0.62 * r, [54, 60, 78], { top: 0.4 });
+    isoPoly(v, [[x - 0.55, y - 0.28, 0.12 * r], [x + 0.35, y - 0.28, 0.12 * r], [x + 0.35, y - 0.28, 0.61 * r], [x - 0.55, y - 0.28, 0.61 * r]], isoRgb(isoMix(TINT.users, [255, 255, 255], 0.22)));
+    for (let n = 0; n < 3; n++) isoPoly(v, [[x - 0.45, y - 0.28, (0.5 - n * 0.12) * r], [x - 0.45 + [0.5, 0.66, 0.34][n], y - 0.28, (0.5 - n * 0.12) * r]], null, "rgba(255,255,255,.75)", 2);
+    isoBox(v, x - 0.1, y - 0.02, 0.5, 0.27, 0, 0.06 * r, [120, 128, 150], { top: 0.55 });
+    [[0.5, 0.5], [-0.05, 0.56]].forEach(([a, b], n) => {
+      isoBox(v, x + a, y + b, 0.13, 0.035, 0, 0.5 * r, [54, 60, 78], { top: 0.4 });
+      isoPoly(v, [[x + a - 0.1, y + b + 0.04, 0.05 * r], [x + a + 0.1, y + b + 0.04, 0.05 * r], [x + a + 0.1, y + b + 0.04, 0.45 * r], [x + a - 0.1, y + b + 0.04, 0.45 * r]], isoRgb(isoMix(n ? TINT.cache : [255, 122, 60], [255, 255, 255], 0.25)));
+    });
+  }
+  if (id === "lb") {
+    isoCyl(v, x, y, 0.46, z, z + 0.16 * r, isoMix(col, [20, 26, 40], 0.45));
+    isoCyl(v, x, y, 0.38, z + 0.16 * r, z + 0.46 * r, col);
+    const h = z + 0.462 * r, a = "rgba(255,255,255,.95)";
+    if (r > 0.5) {
+      isoPoly(v, [[x - 0.24, y, h], [x + 0.02, y, h]], null, a, 2.4);
+      [-0.2, 0, 0.2].forEach((d) => {
+        isoPoly(v, [[x + 0.02, y, h], [x + 0.22, y + d, h]], null, a, 2.4);
+        const q = isoP(v, x + 0.22, y + d, h);
+        c.fillStyle = a;
+        c.beginPath();
+        c.arc(q[0], q[1], 2.6, 0, TAU2);
+        c.fill();
+      });
+    }
+  }
+  if (id === "cache" && city.cache > 0.01) {
+    const a = isoPop(city.cache) * r, fall = (1 - city.cache) * 0.5;
+    c.save();
+    c.globalAlpha = Math.min(1, city.cache * 1.4);
+    [0, 1, 2].forEach((n) => isoBox(v, x, y, 0.44, 0.44, z + n * (0.21 * a + fall * n * 0.4), z + n * (0.21 * a + fall * n * 0.4) + 0.14 * a, col));
+    const t = isoP(v, x, y, z + 2 * (0.21 * a) + 0.15 * a);
+    c.translate(t[0], t[1]);
+    c.scale(1.05, 0.66);
+    c.rotate(0.25);
+    c.fillStyle = "#fff";
+    c.beginPath();
+    [[4, -24], [-15, 5], [-2, 5], [-5, 24], [15, -6], [2, -6]].forEach((p, n) => n ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+  if (id === "db") [0, 1, 2].forEach((n) => isoCyl(v, x, y, 0.5, z + n * 0.29 * r, z + n * 0.29 * r + 0.24 * r, col));
+}
+var TAU2 = Math.PI * 2;
+function cityServer(v, b) {
+  const r = b.h * rise(2);
+  if (r < 0.01) return;
+  const s = city.spec.n > 12 ? 0.175 : 0.205, c = v.c, z = (city.lift.app || 0) * 0.1, col = isoMix(heated(TINT.app, city.heat.app || 0), DEAD, b.off), H = (b.off > 0 ? 0.78 - 0.5 * b.off : 0.78) * r;
+  isoBox(v, b.x, b.y, s, s, z, z + H, col);
+  if (r < 0.6 || v.up > 0.8) return;
+  c.lineWidth = 1.7;
+  for (let n = 0; n < (b.off > 0.5 ? 1 : 4); n++) {
+    const on = b.off > 0.5 ? 0 : (b.i * 7 + n * 5 + Math.floor(city.t * (2 + 5 * isoClamp(city.M.node.app.util)))) % 7 > 1, h = z + H - 0.14 - n * 0.15, x0 = b.x - s * 0.7, y0 = b.y + s + 2e-3;
+    isoPoly(v, [[x0, y0, h], [x0 + s * 0.5, y0, h]], null, b.off > 0.5 ? "rgba(242,85,90,.95)" : on ? "rgba(190,255,220,.95)" : "rgba(255,255,255,.28)", 1.8);
+    isoPoly(v, [[x0 + s * 0.7, y0, h], [x0 + s * 1.4, y0, h]], null, "rgba(255,255,255,.22)", 1.6);
+  }
+}
+function cityLights(v, T) {
+  const c = v.c;
+  for (const l of city.lights) {
+    if (l.dead) {
+      const p2 = isoP(v, l.end[0], l.end[1], 0.05), z = 5 + l.dead * 7;
+      c.strokeStyle = `rgba(${T.bad},${1 - l.dead})`;
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(p2[0] - z, p2[1] - z);
+      c.lineTo(p2[0] + z, p2[1] + z);
+      c.moveTo(p2[0] + z, p2[1] - z);
+      c.lineTo(p2[0] - z, p2[1] + z);
+      c.stroke();
+      continue;
+    }
+    const a = along(l, l.d);
+    if (!a) continue;
+    const p = isoP(v, a[0], a[1], 0.05), col = a[2] ? T.ans : T.req;
+    let q = p;
+    c.globalCompositeOperation = T.add;
+    for (let i = 1; i <= 4; i++) {
+      const b = along(l, l.d - i * 0.09);
+      if (!b) break;
+      const z = isoP(v, b[0], b[1], 0.05);
+      c.strokeStyle = `rgba(${col},${0.55 * (1 - i / 5)})`;
+      c.lineWidth = 4.6 - i * 0.8;
+      c.beginPath();
+      c.moveTo(q[0], q[1]);
+      c.lineTo(z[0], z[1]);
+      c.stroke();
+      q = z;
+    }
+    c.globalCompositeOperation = "source-over";
+    c.fillStyle = `rgba(${col},.22)`;
+    c.beginPath();
+    c.arc(p[0], p[1], 8, 0, TAU2);
+    c.fill();
+    c.fillStyle = a[2] ? T.ansDot : T.reqDot;
+    c.beginPath();
+    c.arc(p[0], p[1], 2.8, 0, TAU2);
+    c.fill();
+  }
+}
+function cityLabels(v) {
+  const S = city.S, off = (city.w - CITY_W * S) / 2, oy = (city.h - CITY_H * S) / 2;
+  for (const id in city.lbs) {
+    const e = city.lbs[id], [hx, hy] = cityPlate(id), up2 = id === "cache", p = up2 ? isoP(v, AT.cache[0], AT.cache[1], 0.22 + 0.62 * city.cache) : isoP(v, AT[id][0] + hx, AT[id][1] + hy);
+    const half = (e._w || (e._w = e.offsetWidth)) / 2 + 4, x = Math.round(isoClamp(off + p[0] * S, half, city.w - half) * 2) / 2, y = Math.round((oy + p[1] * S + (up2 ? -10 : 6)) * 2) / 2, k = x + "," + y;
+    if (e._k !== k) {
+      e._k = k;
+      e.style.transform = `translate(${x}px,${y}px) translate(-50%,${up2 ? "-100%" : "0"})`;
+    }
+  }
+}
+function cityStep(dt) {
+  city.t += dt;
+  const S = city.spec, M = city.M, to = (v, w, k) => v + (w - v) * (1 - Math.exp(-dt * k));
+  city.vx = to(city.vx, city.px, 4);
+  city.vy = to(city.vy, city.py, 4);
+  city.cache = to(city.cache, S.cache ? 1 : 0, 6);
+  if (Math.abs(city.cache - (S.cache ? 1 : 0)) < 3e-3) city.cache = S.cache ? 1 : 0;
+  for (const id in AT) {
+    city.lift[id] = to(city.lift[id] || 0, city.hover === id ? 1 : 0, 10);
+    const n = M.node[id];
+    city.heat[id] = to(city.heat[id] || 0, n && id !== "users" ? heatOf(n.util) : 0, 3);
+  }
+  const G = cityGrid(S.n);
+  city.boxes.forEach((b) => {
+    if (b.want) {
+      const p = G.at(b.i);
+      b.x = to(b.x, p[0], 7);
+      b.y = to(b.y, p[1], 7);
+    }
+    b.h = to(b.h, b.want ? 1 : 0, 8);
+    b.off = to(b.off, b.dead ? 1 : 0, 7);
+  });
+  city.boxes = city.boxes.filter((b) => b.want || b.h > 0.02);
+  if (city.t < 2.1 && !RM) return;
+  city.acc += cityRate(S.rps) * dt;
+  while (city.acc >= 1) {
+    city.acc -= 1;
+    if (city.lights.length < 160) {
+      city.lights.push(cityLight());
+      city.made++;
+    }
+  }
+  city.lights = city.lights.filter((l) => {
+    if (l.dead) {
+      l.dead += dt * 2.2;
+      return l.dead < 1;
+    }
+    l.d += dt * 3.1;
+    const n = l.L.reduce((a, b) => a + b, 0);
+    if (l.d < n) return true;
+    if (l.fail) {
+      l.dead = 0.01;
+      return true;
+    }
+    return false;
+  });
+}
+function cityStill() {
+  if (!city.th || !city.M) return;
+  city.lights = [];
+  city.t = 9;
+  city.boxes = city.boxes.filter((b) => b.want);
+  const G = cityGrid(city.spec.n);
+  for (let i = 0; i < 130; i++) cityStep(0.033);
+  city.boxes.forEach((b) => {
+    const p = G.at(b.i);
+    b.x = p[0];
+    b.y = p[1];
+    b.h = 1;
+  });
+  cityDraw();
+}
+function cityFrame(now) {
+  city.raf = 0;
+  if (!city.seen || mode !== "home" || document.hidden) return;
+  const gap = city.last ? now - city.last : 16;
+  city.last = now;
+  cityStep(Math.min(0.033, gap / 1e3));
+  cityDraw();
+  if (gap < 250 && city.t > 1) {
+    city.frames++;
+    city.slow += gap;
+    if (city.frames >= 40) {
+      city.lag = city.slow / city.frames > 24 ? city.lag + 1 : 0;
+      if (city.lag > 1 && city.Q > 0.5) {
+        city.lag = 0;
+        city.Q -= 0.25;
+        citySize();
+      }
+      city.frames = city.slow = 0;
+    }
+  }
+  city.raf = requestAnimationFrame(cityFrame);
+}
+function cityKick() {
+  if (!city.cv || mode !== "home") return;
+  if (RM) return cityStill();
+  if (!city.raf && city.seen && !document.hidden) {
+    city.last = 0;
+    city.frames = city.slow = 0;
+    city.raf = requestAnimationFrame(cityFrame);
+  }
+}
+function cityStop() {
+  if (city.raf) {
+    cancelAnimationFrame(city.raf);
+    city.raf = 0;
+  }
+}
+function citySync(spec, M, words) {
+  city.spec = spec;
+  city.M = M;
+  const G = cityGrid(spec.n);
+  for (let i = 0; i < spec.n; i++) if (!city.boxes.some((b) => b.i === i && b.want)) {
+    const p = G.at(i);
+    city.boxes.push({ i, x: p[0], y: p[1], h: city.t < 1 ? 1 : 0, off: 0, want: true, dead: false });
+  }
+  city.boxes.forEach((b) => {
+    if (b.i >= spec.n) b.want = false;
+    b.dead = b.want && b.i >= spec.n - spec.kill;
+  });
+  for (const id in city.lbs) {
+    const e = city.lbs[id], w = words[id];
+    if (e.lastChild.textContent !== w[1]) {
+      e.lastChild.textContent = w[1];
+      e._w = 0;
+    }
+    e.dataset.s = w[2] || "";
+  }
+  if (RM) cityStill();
+  else cityKick();
+}
+function citySize() {
+  const w = city.host.clientWidth, h = city.host.clientHeight;
+  if (!w || !h) return;
+  city.th = CITY_THEME[document.documentElement.dataset.theme === "dark" ? "dark" : "light"];
+  city.w = w;
+  city.h = h;
+  city.S = Math.min(w / (w < 600 ? CITY_W - 60 : CITY_W), h / CITY_H, 1.25);
+  city.D = Math.min(2, window.devicePixelRatio || 1) * city.Q;
+  city.cv.width = Math.round(w * city.D);
+  city.cv.height = Math.round(h * city.D);
+  for (const id in city.lbs) city.lbs[id]._k = "";
+  if (RM) cityStill();
+  else cityDraw();
+}
+function cityHit(e) {
+  const b = city.cv.getBoundingClientRect(), v = cityView(null), k = city.S, x = (e.clientX - b.left - (city.w - CITY_W * k) / 2) / k, y = (e.clientY - b.top - (city.h - CITY_H * k) / 2) / k;
+  let best = "", d0 = 1;
+  for (const id in AT) {
+    const p = isoP(v, AT[id][0], AT[id][1], 0.3), h = cityPlate(id), d = Math.hypot((x - p[0]) / (Math.max(h[0], h[1]) * 118), (y - p[1]) / (Math.max(h[0], h[1]) * 88));
+    if (d < d0) {
+      d0 = d;
+      best = id;
+    }
+  }
+  return best;
+}
+function cityMount(host, hooks, names) {
+  if (city.cv) {
+    citySize();
+    cityKick();
+    return;
+  }
+  city.host = host;
+  city.hooks = hooks;
+  const cv = city.cv = document.createElement("canvas");
+  cv.setAttribute("aria-hidden", "true");
+  host.append(cv);
+  for (const id in AT) {
+    const e = document.createElement("div");
+    e.className = "hc-lb";
+    const a = document.createElement("b"), s = document.createElement("span");
+    a.textContent = names[id];
+    e.append(a, s);
+    host.append(e);
+    city.lbs[id] = e;
+  }
+  const hero = $("#h-hero");
+  hero.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch" || RM) return;
+    const b = hero.getBoundingClientRect();
+    city.px = isoClamp((e.clientX - b.left) / b.width * 2 - 1, -1, 1);
+    city.py = isoClamp((e.clientY - b.top) / b.height * 2 - 1, -1, 1);
+  });
+  hero.addEventListener("pointerleave", () => {
+    city.px = city.py = 0;
+  });
+  cv.onpointermove = (e) => {
+    if (e.pointerType === "touch") return;
+    const h = cityHit(e);
+    if (h === city.hover) return;
+    city.hover = h;
+    cv.style.cursor = h === "app" || h === "cache" ? "pointer" : "";
+    for (const id in city.lbs) city.lbs[id].classList.toggle("on", id === h);
+    hooks.look(h);
+    if (RM) cityStill();
+  };
+  cv.onpointerleave = () => {
+    city.hover = "";
+    for (const id in city.lbs) city.lbs[id].classList.remove("on");
+    hooks.look("");
+  };
+  cv.onclick = (e) => {
+    const h = cityHit(e);
+    if (h === "app") hooks.kill();
+    if (h === "cache") hooks.cache();
+  };
+  new IntersectionObserver((es) => {
+    city.seen = es[es.length - 1].isIntersecting;
+    if (city.seen) cityKick();
+    else cityStop();
+  }).observe(host);
+  new ResizeObserver(() => {
+    if (mode === "home" && (host.clientWidth !== city.w || host.clientHeight !== city.h)) citySize();
+  }).observe(host);
+  new MutationObserver(() => {
+    if (mode === "home") citySize();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  document.addEventListener("visibilitychange", () => cityKick());
+  citySize();
+}
+
 // src/js/18-home.js
 var HOME_RIG = {
-  nodes: [
-    { id: "users", kind: "client", x: 52, y: 134, label: "Shoppers" },
-    { id: "lb", kind: "lb", x: 168, y: 134, label: "Load balancer", tools: "AWS ALB, NGINX, HAProxy" },
-    { id: "app", kind: "app", x: 294, y: 134, label: "App servers", n: 3, tools: "Python, Java or Node services" },
-    { id: "cache", kind: "cache", x: 420, y: 54, label: "Redis", hit: 0.9, tools: "Redis, Memcached" },
-    { id: "db", kind: "sql", x: 506, y: 162, label: "Postgres", tools: "PostgreSQL, MySQL" }
-  ],
+  nodes: [{ id: "users", kind: "client" }, { id: "lb", kind: "lb" }, { id: "app", kind: "app", n: 3 }, { id: "cache", kind: "cache", hit: 0.9 }, { id: "db", kind: "sql" }],
   edges: [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
 };
-var HOME_RIG_NARROW = { users: [44, 62], lb: [160, 62], app: [286, 62], cache: [160, 196], db: [286, 196] };
-var hrNarrow = () => {
-  const h = $("#h-rig");
-  return !!h && h.clientWidth > 0 && h.clientWidth < 520;
-};
-var hr = { rig: null, cache: false, kill: false, rps: 0, n: 3, shape: "" };
+var HR_NAMES = { users: "Shoppers", lb: "Load balancer", app: "App servers", cache: "Redis", db: "Postgres" };
+var hr = { M: null, cache: false, kill: false, rps: 0, n: 3, look: "" };
 var hrRps = (v) => Math.round(200 * Math.pow(150, v / 100) / 50) * 50;
 function hrSpec() {
   const on = hr.cache;
-  const nodes = HOME_RIG.nodes.filter((n) => on || n.id !== "cache").map((n) => Object.assign(
-    {},
-    n,
-    n.id === "app" ? { n: hr.n, down: hr.kill ? 1 : 0 } : {},
-    hr.narrow ? { x: HOME_RIG_NARROW[n.id][0], y: HOME_RIG_NARROW[n.id][1] } : {}
-  ));
+  const nodes = HOME_RIG.nodes.filter((n) => on || n.id !== "cache").map((n) => Object.assign({}, n, n.id === "app" ? { n: hr.n, down: hr.kill ? 1 : 0 } : {}));
   const edges = HOME_RIG.edges.filter(([a, b]) => on || a !== "cache" && b !== "cache");
   return { nodes, edges, rps: hr.rps, reads: 0.95 };
 }
 function hrMount() {
-  const host = $("#h-rig");
-  if (!host) return;
-  if (hr.rig) Rig.stop(hr.rig);
-  hr.shape = "";
-  hr.narrow = hrNarrow();
-  hr.rig = Rig.mount(host, {
-    id: "home",
-    w: hr.narrow ? 340 : 560,
-    h: hr.narrow ? 268 : 236,
-    label: "A live model of a shop: shoppers, a load balancer, app servers, an optional Redis cache and Postgres",
-    compact: true,
-    fx: true,
-    nodes: hrSpec().nodes,
-    edges: hrSpec().edges,
-    fullEl: $("#h-demo"),
-    onNode: (id) => {
-      if (id === "app") {
-        hr.kill = !hr.kill;
-        hrSync();
-      } else if (id === "cache" || id === "db") {
-        if (id === "cache") {
-          hr.cache = false;
-          hrSync();
-        }
-      }
-    }
-  });
   hrSync();
+  cityMount($("#h-rig"), { look: (id) => {
+    hr.look = id;
+    hrWords();
+  }, kill: () => {
+    hr.kill = !hr.kill;
+    hrSync();
+  }, cache: () => {
+    hr.cache = !hr.cache;
+    hrSync();
+  } }, HR_NAMES);
+  hrSync();
+}
+function hrLabels(M) {
+  const st = (u) => u > 1 ? "bad" : u > 0.85 ? "warn" : "", busy = (id) => `${Math.min(999, Math.round(M.node[id].util * 100))}% busy`;
+  return {
+    users: ["", rigFmt.rps(hr.rps) + "/s", ""],
+    lb: ["", "shares them out", st(M.node.lb.util)],
+    app: ["", `×${hr.n} · ${busy("app")}`, st(M.node.app.util)],
+    cache: hr.cache ? ["", busy("cache"), st(M.node.cache.util)] : ["", "click to add it", "off"],
+    db: ["", busy("db"), st(M.node.db.util)]
+  };
 }
 function hrSync() {
   hr.rps = hrRps(+$("#h-rps").value);
@@ -4229,21 +4928,9 @@ function hrSync() {
   $("#h-n-o").textContent = hr.n + (hr.kill ? ` (1 down)` : "");
   $("#h-cache").setAttribute("aria-pressed", hr.cache);
   $("#h-kill").setAttribute("aria-pressed", hr.kill);
-  const S = hrSpec(), M = RigModel.solve(S), R = hr.rig;
-  const shape = S.nodes.map((n) => n.id).join() + "|" + Math.min(3, hr.n);
-  R.o.nodes = S.nodes;
-  R.o.edges = S.edges;
-  if (shape !== hr.shape) {
-    hr.shape = shape;
-    Rig.draw(R);
-  } else {
-    const c = R.gN.querySelector('[data-id="app"] .rig-cnt');
-    if (c && c.textContent !== "×" + hr.n) {
-      c.textContent = "×" + hr.n;
-      Rig.bump(R, "app");
-    }
-  }
-  Rig.paint(R, M);
+  const S = hrSpec(), M = hr.M = RigModel.solve(S);
+  $("#h-scale").textContent = `1 light ≈ ${cityScale(hr.rps).toLocaleString("en")} requests`;
+  citySync({ n: hr.n, kill: hr.kill ? 1 : 0, cache: hr.cache, rps: hr.rps, reads: S.reads, hit: 0.9 }, M, hrLabels(M));
   const db = M.node.db, app = M.node.app;
   $("#h-nums").innerHTML = [
     ["p95 latency", rigFmt.ms(M.p95), M.p95 > 400 ? "bad" : M.p95 > 150 ? "warn" : ""],
@@ -4251,8 +4938,14 @@ function hrSync() {
     ["Postgres busy", rigFmt.pct(Math.min(999, db.util * 100)), db.util > 1 ? "bad" : db.util > 0.85 ? "warn" : ""],
     ["Cost a month", rigFmt.usd(M.cost), ""]
   ].map(([t, v, c]) => `<div class="${c}"><dt>${t}</dt><dd>${v}</dd></div>`).join("");
-  $("#h-say").innerHTML = hrSay(M, app, db);
+  hrWords();
   hrChal(M);
+}
+function hrWords() {
+  const M = hr.M, K = { users: "client", lb: "lb", app: "app", cache: "cache", db: "sql" }[hr.look];
+  if (!M) return;
+  const act = hr.look === "app" ? hr.kill ? " <b>Click to bring the server back.</b>" : " <b>Click to break one.</b>" : hr.look === "cache" ? hr.cache ? " <b>Click to take it out.</b>" : " <b>Click to add it.</b>" : "";
+  $("#h-say").innerHTML = K ? `<b>${esc(HR_NAMES[hr.look])}.</b> ${esc(RIG_KINDS[K].help)}${act}` : hrSay(M, M.node.app, M.node.db);
 }
 function hrSay(M, app, db) {
   const alive = hr.n - (hr.kill ? 1 : 0), capApp = alive * RIG_KINDS.app.cap;
@@ -4500,10 +5193,7 @@ function hrStop() {
   bsPause();
   hbgStop();
   upStop();
-  if (hr.rig && hr.rig.raf) {
-    cancelAnimationFrame(hr.rig.raf);
-    hr.rig.raf = 0;
-  }
+  cityStop();
 }
 var hmSeq = 0;
 function renderHome() {
@@ -4513,10 +5203,10 @@ function renderHome() {
   homeWire();
   const later = [
     () => {
-      if (!hr.rig || !document.contains(hr.rig.host) || !hr.rig.svg.isConnected) hrMount();
+      if (!hr.M) hrMount();
       else {
         hrSync();
-        Rig.kick(hr.rig);
+        cityKick();
       }
     },
     upStart,
@@ -4547,9 +5237,6 @@ document.querySelectorAll("[data-foot]").forEach((b) => b.onclick = () => {
   courseMap(f);
 });
 hrBind();
-window.addEventListener("resize", () => {
-  if (mode === "home" && hr.rig && hrNarrow() !== hr.narrow) hrMount();
-});
 function homePlace(k, id) {
   if (k === "course") {
     const f = metaLesson(id);
@@ -4789,7 +5476,7 @@ function hbgFrame(t) {
   if (mode !== "home" || document.hidden) return;
   const dt = hbg.last ? Math.min(0.05, (t - hbg.last) / 1e3) : 0;
   hbg.last = t;
-  const M = hr.rig && hr.rig.M;
+  const M = hr.M;
   if (M && hbg.edges.length) {
     const top = -hbg.oy, bot = top + hbg.vh;
     hbg.acc += Math.min(6, 0.35 + Math.log10(M.rps + 1) * 0.9 - 1.4) * dt * Math.max(1, hbg.vh / 900);
@@ -5116,6 +5803,34 @@ var CX_ICON = {
   back: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   clock: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>'
 };
+
+// src/js/07f-sd-path.js
+var SD_PATHS = {
+  sd: [
+    { k: "concepts", t: "Learn the parts", s: "One idea at a time, in order", go: "#/system-design/concepts", cat: "concepts", unit: "concepts" },
+    { k: "evo", id: "sd-evo", t: "Grow one system", s: "From one server to millions of users", go: "#/system-design/evolution", unit: "steps" },
+    { k: "problems", t: "Design whole products", s: "Interview problems, worked in ten steps", go: "#/system-design/problems", cat: "problems", unit: "problems" },
+    { k: "build", id: "sd-build", t: "Build and defend it", s: "Your own design, under real traffic", go: "#/build/challenges", unit: "challenges" }
+  ],
+  ai: [
+    { k: "concepts", t: "Learn the parts", s: "From one model call to a GPU fleet", go: "#/ai-system-design/concepts", cat: "concepts", unit: "concepts" },
+    { k: "problems", t: "Design AI products", s: "Interview problems, worked in ten steps", go: "#/ai-system-design/problems", cat: "problems", unit: "problems" },
+    { k: "build", id: "sd-build", t: "Build and run it", s: "GPU servers, vector stores and caches", go: "#/build", unit: "" }
+  ]
+};
+function sdPath(deck, here, n = {}) {
+  const P2 = SD_PATHS[deck] || SD_PATHS.sd;
+  return `<nav class="sd-path${here === "evo" || here === "build" ? " slim" : ""}" aria-label="The route through ${deck === "ai" ? "AI System Design" : "System Design"}"><ol style="--n:${P2.length}">${P2.map((x, i) => {
+    const c = n[x.k], full = c && c[0] >= c[1];
+    return `<li class="${x.k === here ? "on" : ""}${full ? " full" : ""}"><button type="button"${x.id && (here === "concepts" || here === "problems") ? ` id="${x.id}"` : ""}${x.cat ? ` data-cat="${x.cat}"` : ""} data-sdgo="${x.go}"${x.k === here ? ' aria-current="step"' : ""}><span class="sd-path-n">${full ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : i + 1}</span><b>${esc(x.t)}</b><span class="sd-path-s">${esc(x.s)}</span>${c ? `<span class="sd-path-c tnum">${c[0] ? `${c[0]} of ${c[1]} done` : `${c[1]} ${x.unit}`}</span>` : ""}</button></li>`;
+  }).join("")}</ol></nav>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-sdgo]");
+  if (!b || b.getAttribute("aria-current")) return;
+  lrGo(b.dataset.sdgo);
+  window.scrollTo(0, 0);
+});
 
 // src/js/10-auth.js
 var Auth = (() => {
@@ -6603,7 +7318,8 @@ export {
   HL_RE,
   HOME_PRED,
   HOME_RIG,
-  HOME_RIG_NARROW,
+  HR_NAMES,
+  ISO_UP,
   LR_AREA,
   LR_AREAS,
   LR_ASSETS,
@@ -6630,6 +7346,7 @@ export {
   LR_SWITCH,
   LR_SYNC,
   LR_TRACKS,
+  NIGHT,
   PAGES,
   PROFILE_NOTE,
   PROFILE_TEXT,
@@ -6651,7 +7368,10 @@ export {
   RM,
   Rig,
   RigModel,
+  SD_PATHS,
+  TAU,
   UP_SPEC,
+  WHITE,
   afterAuth,
   alOpen,
   askDelete,
@@ -6676,6 +7396,21 @@ export {
   chLevelName,
   chOpen,
   chP,
+  city,
+  cityDraw,
+  cityFrame,
+  cityGrid,
+  cityHit,
+  cityKick,
+  cityMount,
+  cityRate,
+  cityScale,
+  citySize,
+  cityStep,
+  cityStill,
+  cityStop,
+  citySync,
+  cityTrip,
   coDone,
   coLangName,
   coOpen,
@@ -6733,19 +7468,35 @@ export {
   hr,
   hrBind,
   hrChal,
+  hrLabels,
   hrMount,
-  hrNarrow,
   hrRps,
   hrSay,
   hrSpec,
   hrStop,
   hrSync,
+  hrWords,
   hrailIO,
   hwDone,
   interviewStart,
   iqGoTopic,
   iqOpen,
   isSolved,
+  isoBall,
+  isoBox,
+  isoClamp,
+  isoCyl,
+  isoDraw,
+  isoEase,
+  isoHex,
+  isoLight,
+  isoMix,
+  isoNear,
+  isoP,
+  isoPoly,
+  isoPool,
+  isoPop,
+  isoRgb,
   ivOpen,
   ivP,
   ivSolved,
@@ -6892,6 +7643,7 @@ export {
   routing,
   running,
   sdOpen,
+  sdPath,
   setAuthView,
   setLang,
   setMode,
@@ -6943,6 +7695,7 @@ export {
   upStop,
   upSync,
   upTargets,
+  upTouch,
   upWords,
   youSubLocal
 };

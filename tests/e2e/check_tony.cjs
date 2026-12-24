@@ -51,7 +51,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
 
   // 1. the tab, the welcome screen, the old address
   if (!/^#\/tony/.test(await page.evaluate(() => location.hash))) bad.push('#/coach did not open Tony: ' + await page.evaluate(() => location.hash));
-  if ((await page.locator('.modes [data-mode="tony"]').innerText()).trim() !== 'Tony') bad.push('the header tab is not called Tony');
+  if ((await page.locator('.modes [data-mode="tony"]').innerText()).trim() !== 'Ask Tony') bad.push('the header tab is not called Ask Tony');
   const cards = await page.locator('.tn-card b').allInnerTexts();
   if (cards.join('|') !== 'Teach me|Coding mentor|Interview me|Review my design|Test my knowledge|My learning plan') bad.push('welcome cards: ' + cards.join('|'));
   if (!/Hey, I'm Tony\./.test(await page.locator('.tn-hello h1').innerText())) bad.push('the welcome heading is missing');
