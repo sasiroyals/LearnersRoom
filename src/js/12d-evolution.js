@@ -8,7 +8,7 @@
    - the traffic starts at the previous stage's ceiling, so each stage opens on the load that broke the one before;
    - the "break it" switches change the design (a dead server, a lost zone, an empty cache) and solve it again.
    Stages are written in JS like the concept labs, so the model, the pictures and the text stay in one place. */
-import { $, esc, store } from './00-core.js';
+import { $, RM, esc, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
 import { renderDesign, sd, sdFmt, sdStop } from './12-design.js';
 import { routeSync } from './16-router.js';
@@ -286,8 +286,13 @@ export function evGo(i){
 }
 export function evMount(){
   if(evo.R) Rig.stop(evo.R);
-  const d = evDesign(evo.k, evo.broken);
+  const d = evDesign(evo.k, evo.broken), last = evo.at === evo.k - 1 && !RM ? evDesign(evo.k - 1) : null; evo.at = evo.k;
   evo.R = Rig.mount($('#evo-rig'), {id:'evo', solid:true, w:EVO_W, h:EVO_H, label:'Step ' + (evo.k + 1) + ': ' + EVO_STAGES[evo.k].title, nodes:d.nodes, edges:d.edges, fullEl:$('#evo-card'), compact:true});
+  /* what this step brought: a new part drops onto the floor, a part that got more servers sends out a ring */
+  if(last){ let i = 0; const was = Object.fromEntries(last.nodes.map(n=> [n.id, n]));
+    d.nodes.forEach(n=>{ const o = was[n.id], g = evo.R.gN.querySelector(`[data-id="${CSS.escape(n.id)}"]`); if(!g || o && (o.n || 1) === (n.n || 1) && o.kind === n.kind) return;
+      g.style.setProperty('--at', (i++)*160 + 'ms'); g.classList.add(o ? 'rig-more' : 'rig-new');
+      g.querySelector('.rig-halo').insertAdjacentHTML('afterend', `<path class="sd-ring" d="${g.querySelector('.rig-halo').getAttribute('d')}"/>`); }); }
 }
 export function evControls(){
   const S = EVO_STAGES[evo.k], el = $('#evo-ctl');

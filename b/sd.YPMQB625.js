@@ -65,6 +65,7 @@ import {
   SD_LBL,
   SD_MIN,
   SD_MOVED,
+  SD_NEAR,
   SD_PSTAGES,
   SD_RIG,
   SD_SCALE,
@@ -234,6 +235,7 @@ import {
   sdFly,
   sdFmt,
   sdGear,
+  sdGlide,
   sdGlyph,
   sdGo,
   sdHeldLine,
@@ -316,8 +318,9 @@ import {
   sdWire,
   sdWireFocus,
   sdWords,
-  sdWrap
-} from "./c.MFDPSGPO.js";
+  sdWrap,
+  sdZoom
+} from "./c.HZRTCN3S.js";
 import "./c.EZ2ZXQAE.js";
 import {
   SD_CONCEPTS
@@ -395,6 +398,7 @@ export {
   SD_LBL,
   SD_MIN,
   SD_MOVED,
+  SD_NEAR,
   SD_PROBLEMS,
   SD_PSTAGES,
   SD_RIG,
@@ -565,6 +569,7 @@ export {
   sdFly,
   sdFmt,
   sdGear,
+  sdGlide,
   sdGlyph,
   sdGo,
   sdHeldLine,
@@ -647,5 +652,6 @@ export {
   sdWire,
   sdWireFocus,
   sdWords,
-  sdWrap
+  sdWrap,
+  sdZoom
 };

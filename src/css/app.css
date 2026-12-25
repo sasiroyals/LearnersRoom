@@ -1450,8 +1450,18 @@ body.rig-locked{overflow:hidden}
 .sd-floor{position:absolute;inset:0;overflow:hidden;border-radius:12px;pointer-events:none}
 .sd-floor::before{content:"";position:absolute;left:-40%;right:-40%;top:-20%;bottom:-30%;--fl:color-mix(in srgb,var(--depth) 75%,var(--grid));background-image:linear-gradient(var(--fl) 1.5px,transparent 1.5px),linear-gradient(90deg,var(--fl) 1.5px,transparent 1.5px);background-size:48px 48px;transform:perspective(760px) rotateX(42deg);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 35%);mask-image:linear-gradient(to bottom,transparent 0,#000 35%)}
 .sd-svg{position:relative}
-.sd-node.new{animation:sd-in .6s var(--ease);transform-box:fill-box;transform-origin:center}
-@keyframes sd-in{0%{opacity:0;transform:translateY(-18px) scale(.85)}70%{opacity:1;transform:translateY(2px) scale(1.02)}100%{transform:none}}
+/* a part arrives: it drops onto the floor, its plate opens under it, its name follows, and a ring runs out from it */
+.sd-node.new .rig-g,.rig-n.rig-new .rig-g{animation:sd-drop .62s var(--at,0ms) backwards}
+.sd-node.new .sd-spot,.rig-new .rig-halo,.rig-new .s3-light{animation:sd-show .3s calc(var(--at,0ms) + .16s) backwards}
+.rig-new .rig-lbl,.rig-new .rig-pct,.sd-node.new .sd-lbl,.sd-node.new .sd-opt,.sd-data.late{animation:sd-show .3s calc(var(--at,0ms) + .36s) backwards}
+.sd-ring{fill:none;stroke:var(--ref);stroke-width:2.5;opacity:0;pointer-events:none;animation:sd-ring .85s calc(var(--at,0ms) + .3s) ease-out}
+.sd-pipe.grow,.sd-edge.grow{stroke-dasharray:1.01;animation:sd-grow .42s var(--at,0ms) ease-out backwards}
+.sd-wait .sd-flow{animation:sd-dash .9s linear infinite,sd-show .25s .7s backwards}
+.sd-wait #sd-chip,.sd-wait #sd-pkt,.sd-wait .sd-work.pop,.sd-wait .sd-data.fresh{animation:sd-show .2s .66s backwards}
+@keyframes sd-drop{0%{opacity:0;transform:translateY(-84px)}30%{opacity:1}56%{transform:translateY(0)}72%{transform:translateY(-9px)}88%{transform:translateY(0)}94%{transform:translateY(-2px)}100%{transform:none}}
+@keyframes sd-show{from{opacity:0}}
+@keyframes sd-ring{0%{opacity:.9;transform:scale(.9)}100%{opacity:0;transform:scale(1.7)}}
+@keyframes sd-grow{from{stroke-dashoffset:var(--off,1)}}
 .sd-clock{position:absolute;left:12px;top:10px;z-index:2;padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:0 2px 0 var(--depth);font:500 12.5px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
 .sd-clock b{color:var(--ink);font-weight:600}
 .sd-whole{position:absolute;right:12px;top:10px;z-index:2;padding:4px 10px;border-radius:999px;background:var(--ref-soft);border:1px solid var(--ref);color:var(--ref);font:500 12.5px var(--f-body);animation:sd-pulse .5s var(--ease)}
@@ -1594,7 +1604,7 @@ body.rig-locked{overflow:hidden}
   .sd-clock{display:none}
   .sd-note{position:static;width:auto;margin:8px;box-shadow:none}
 }
-@media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-node.new{animation:none}.sd-top{transition:none}.sd-node.hot .sd-spin{animation:none}}
+@media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-top{transition:none}.sd-node.hot .sd-spin{animation:none}}
 /* System Design, focused workspace: one topic on screen. Other topics live in a collapsible list (Topics),
    the walkthrough beside the simulation can be hidden, and Focus also hides the site header and summary. */
 .sd.view-prob{position:relative}
@@ -1772,7 +1782,7 @@ body.rig-locked{overflow:hidden}
 .sd-bubble[data-side="right"]::after{bottom:auto;left:-8px;top:calc(var(--tail-y,50%) - 7px);transform:rotate(135deg)}
 .sd-bubble[data-side="none"]::after{display:none}
 .sd-bubble[data-side="left"]::after{bottom:auto;left:auto;right:-8px;top:calc(var(--tail-y,50%) - 7px);transform:rotate(-45deg)}
-.sd-bubble.pop{animation:sd-pulse .45s var(--ease)}
+.sd-bubble.pop{animation:sd-show .2s backwards,sd-pulse .45s var(--ease)}
 .sd-bubble code{font:500 12.5px var(--f-mono);background:var(--code-bg);border-radius:4px;padding:0 3px}
 .sd-ask{border:1.5px solid var(--ref);background:var(--ref-soft);border-radius:12px;padding:12px 14px;margin-top:2px}
 .sd-ask-h{font:500 12px var(--f-body);color:var(--ref)}

@@ -72,7 +72,7 @@
    "i": 1,
    "x.go": 1,
    "x.id": 1,
-   "x.k": 1,
+   "x.k": 2,
    "x.unit": 1
   },
   "08-trace-lessons.js": {
@@ -193,6 +193,7 @@
    "c": 1,
    "ceilTxt": 1,
    "evo.broken": 1,
+   "g.querySelector('.rig-halo').getAttribute('d')": 1,
    "gain": 1,
    "links": 1,
    "pile": 1,

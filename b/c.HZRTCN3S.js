@@ -66,12 +66,12 @@ function chTopBtn(kind, id) {
 }
 
 // src/js/12a-arch.js
-import { $ as $8, RM as RM5, esc as esc8 } from "lr-shell";
+import { $ as $8, RM as RM6, esc as esc8 } from "lr-shell";
 import { lrSteps as lrSteps3 } from "lr-shell";
 
 // src/js/12-design.js
 import { LR_META as LR_META2 } from "lr-shell";
-import { $ as $7, RM as RM4, esc as esc7, lrAdv, lrEmit, lrMark, store as store7 } from "lr-shell";
+import { $ as $7, RM as RM5, esc as esc7, lrAdv, lrEmit, lrMark, store as store7 } from "lr-shell";
 import { lrSteps as lrSteps2 } from "lr-shell";
 import { lrHas, lrMaybe, lrMod, lrWith } from "lr-shell";
 import { mode as mode3, setMode as setMode3 } from "lr-shell";
@@ -349,7 +349,7 @@ function sdJourneyBind(body) {
 }
 
 // src/js/12d-evolution.js
-import { $ as $3, esc as esc4, store as store4 } from "lr-shell";
+import { $ as $3, RM as RM2, esc as esc4, store as store4 } from "lr-shell";
 import { lrSteps } from "lr-shell";
 import { routeSync } from "lr-shell";
 import { RIG_KINDS, Rig, RigModel, rigFmt } from "lr-shell";
@@ -823,8 +823,20 @@ function evGo(i) {
 }
 function evMount() {
   if (evo.R) Rig.stop(evo.R);
-  const d = evDesign(evo.k, evo.broken);
+  const d = evDesign(evo.k, evo.broken), last = evo.at === evo.k - 1 && !RM2 ? evDesign(evo.k - 1) : null;
+  evo.at = evo.k;
   evo.R = Rig.mount($3("#evo-rig"), { id: "evo", solid: true, w: EVO_W, h: EVO_H, label: "Step " + (evo.k + 1) + ": " + EVO_STAGES[evo.k].title, nodes: d.nodes, edges: d.edges, fullEl: $3("#evo-card"), compact: true });
+  if (last) {
+    let i = 0;
+    const was = Object.fromEntries(last.nodes.map((n) => [n.id, n]));
+    d.nodes.forEach((n) => {
+      const o = was[n.id], g = evo.R.gN.querySelector(`[data-id="${CSS.escape(n.id)}"]`);
+      if (!g || o && (o.n || 1) === (n.n || 1) && o.kind === n.kind) return;
+      g.style.setProperty("--at", i++ * 160 + "ms");
+      g.classList.add(o ? "rig-more" : "rig-new");
+      g.querySelector(".rig-halo").insertAdjacentHTML("afterend", `<path class="sd-ring" d="${g.querySelector(".rig-halo").getAttribute("d")}"/>`);
+    });
+  }
 }
 function evControls() {
   const S = EVO_STAGES[evo.k], el = $3("#evo-ctl");
@@ -946,7 +958,7 @@ lrRoute(/^#\/(ai-)?system-design(?:\/(.+))?$/, (m) => {
 import { $ as $5, esc as esc5 } from "lr-shell";
 
 // src/js/70-aisd-0-model.js
-import { RM as RM2, lrOn as lrOn2, store as store5 } from "lr-shell";
+import { RM as RM3, lrOn as lrOn2, store as store5 } from "lr-shell";
 import { setMode as setMode2 } from "lr-shell";
 import { lrTrack } from "lr-shell";
 import { Rig as Rig2, RigModel as RigModel2 } from "lr-shell";
@@ -1066,7 +1078,7 @@ function aiLive(el) {
   el.firstChild.inert = true;
   Rig2.draw(R);
   show();
-  if (RM2) return;
+  if (RM3) return;
   const tick = () => {
     if (!document.contains(el)) return Rig2.stop(R);
     i = (i + 1) % load.length;
@@ -1565,7 +1577,7 @@ import { RIG_GLYPH, RIG_KINDS as RIG_KINDS2 } from "lr-shell";
 import { s3Fit, s3Grid, s3Image, s3Light, s3Picture, s3Plate, s3Road } from "lr-shell";
 
 // src/js/20-ops.js
-import { $ as $6, RM as RM3, esc as esc6, store as store6 } from "lr-shell";
+import { $ as $6, RM as RM4, esc as esc6, store as store6 } from "lr-shell";
 import { toast } from "lr-shell";
 import { opKey, opSaved } from "lr-shell";
 import { Auth } from "lr-shell";
@@ -1907,7 +1919,7 @@ function opMark(k) {
   opTrack();
 }
 function opCelebrate(el) {
-  if (RM3) return;
+  if (RM4) return;
   el.animate([{ transform: "scale(1)" }, { transform: "scale(1.015)" }, { transform: "scale(1)" }], { duration: 360, easing: "cubic-bezier(.22,1,.36,1)" });
 }
 function opChart(C, hist) {
@@ -3149,7 +3161,7 @@ function sdPlay() {
   sd.play = setInterval(() => {
     if (sd.k >= S.step.length || sd.pending) return sdPause();
     sdGo(sd.k + 1, true);
-  }, RM4 ? 3200 : 3600);
+  }, RM5 ? 3200 : 3600);
   sdSyncPlay();
 }
 function sdPause() {
@@ -3246,7 +3258,7 @@ function sdGo(k, animate) {
   sdFitBoard(S);
   sd.k = k;
   const st = sd.k ? S.step[sd.k - 1] : null;
-  sdDraw(S, st, animate && !RM4);
+  sdDraw(S, st, animate && !RM5);
   const cap = $7("#sd-cap");
   if (st) {
     const words = sdWords(S, sd.k);
@@ -3279,7 +3291,7 @@ function sdGo(k, animate) {
       else {
         sd.sec = 0;
         sdRenderWalk();
-        if (innerWidth <= 980) $7(".sd-walk").scrollIntoView({ behavior: RM4 ? "auto" : "smooth" });
+        if (innerWidth <= 980) $7(".sd-walk").scrollIntoView({ behavior: RM5 ? "auto" : "smooth" });
       }
     };
   }
@@ -3438,45 +3450,48 @@ function sdWire(A, B) {
 function sdDraw(S, st, animate) {
   sdSizeStepView();
   sdUseScale(sdProb(), sdStepView() ? innerWidth < 360 ? 180 : 240 : 380);
-  const P = sdProb(), { shown, used, data, end, down, cut, stats } = sdState(S, sd.k), ghost = !sd.full && !end, prev = sd.k ? sdState(S, sd.k - 1).shown : shown;
+  const P = sdProb(), { shown, used, data, end, down, cut, stats } = sdState(S, sd.k), before = sd.k ? sdState(S, sd.k - 1) : null, prev = before ? before.shown : /* @__PURE__ */ new Set();
+  const come = sd.full || !animate ? [] : [st && st.from, st && st.to].filter(Boolean).concat(P.node.map((n) => n.id).filter((id) => !st || id !== st.from && id !== st.to)).filter((id, i, a) => a.indexOf(id) === i && shown.has(id) && !prev.has(id));
+  const wait = st && come.some((id) => id === st.from || id === st.to) ? 700 : 0, late = (i) => Math.min(i, 9) * (wait || !st ? 110 : 90) + (end && st && !wait ? 500 : 0);
   const changed = new Set(st ? Object.keys(st.data || {}) : []);
   const N = Object.fromEntries(P.node.map((n) => [n.id, n]));
   const activeEdge = st && st.to && st.from !== st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc7(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>${sdFloor("sd-fl")}`;
+  let h = `<svg class="sd-svg${wait ? " sd-wait" : ""}" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc7(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>${sdFloor("sd-fl")}`;
   P.edge.forEach(([a, b]) => {
     const both = shown.has(a) && shown.has(b);
-    if (!both && !ghost) return;
+    if (!both) return;
     const key = sdKey(a, b), isCut = cut.has(key);
-    const idle = !both || !sd.full && !end && !isCut && !used.has(key) && key !== activeEdge;
-    if (idle && !ghost) return;
+    if (!sd.full && !end && !isCut && !used.has(key) && key !== activeEdge) return;
     const w = sdWire(N[a], N[b]);
-    const cls = idle || !both ? "faint" : isCut ? "cut" : key === activeEdge ? "on" : used.has(key) ? "used" : "";
-    h += `<path class="sd-pipe ${cls}" data-a="${a}" data-b="${b}" d="${w.d}"/><path class="sd-edge ${cls}" data-a="${a}" data-b="${b}" d="${w.d}"/>`;
+    const cls = isCut ? "cut" : key === activeEdge ? "on" : used.has(key) ? "used" : "";
+    const grow = animate && !sd.full && (come.includes(a) || come.includes(b) || key === activeEdge && !(before && before.used.has(key)));
+    const gr = grow ? ` grow" pathLength="1" style="--off:${come.includes(a) && !come.includes(b) || key === activeEdge && st.from === b ? -1 : 1};--at:${Math.max(late(come.indexOf(a)), late(come.indexOf(b)), 0) + (come.length ? 280 : 0)}ms` : "";
+    h += `<path class="sd-pipe ${cls}${gr}" data-a="${a}" data-b="${b}" d="${w.d}"/><path class="sd-edge ${cls}${gr}" data-a="${a}" data-b="${b}" d="${w.d}"/>`;
     if (isCut) {
       const m = w.at(0.5);
       h += `<g class="sd-break" transform="translate(${m.x},${m.y})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`;
     }
   });
   P.node.forEach((n) => {
-    if (!shown.has(n.id) && !ghost) return;
-    const isNew = !sd.full && st && !prev.has(n.id);
-    const cls = [shown.has(n.id) ? "" : "faint", hot.has(n.id) ? "hot" : "", down.has(n.id) ? "down" : "", sd.sel === n.id ? "sel" : "", isNew && animate ? "new" : "", n.kind === "ext" ? "ext" : ""].join(" ");
-    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc7(n.label)}, ${esc7(SD_KIND[n.kind] || n.kind)}${n.optional ? ", optional" : ""}${down.has(n.id) ? ", down" : ""}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${down.has(n.id) ? `<g class="sd-downmark" transform="translate(${n.x - NW / 2 + SD_ART_S - 4},${n.y - NH / 2 + 2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>` : ""}</g>`;
+    if (!shown.has(n.id)) return;
+    const nth = come.indexOf(n.id), isNew = nth >= 0;
+    const cls = [hot.has(n.id) ? "hot" : "", down.has(n.id) ? "down" : "", sd.sel === n.id ? "sel" : "", isNew ? "new" : "", n.kind === "ext" ? "ext" : ""].join(" ");
+    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}"${isNew ? ` style="--at:${late(nth)}ms"` : ""} tabindex="0" role="button" aria-label="${esc7(n.label)}, ${esc7(SD_KIND[n.kind] || n.kind)}${n.optional ? ", optional" : ""}${down.has(n.id) ? ", down" : ""}">${sdBlock(n)}<g class="sd-top">${isNew ? `<g transform="translate(${n.x},${n.y})"><path class="sd-ring" d="${s3Plate(SD_F)}"/></g>` : ""}${sdFace(n)}</g>${down.has(n.id) ? `<g class="sd-downmark" transform="translate(${n.x - NW / 2 + SD_ART_S - 4},${n.y - NH / 2 + 2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>` : ""}</g>`;
   });
   const dataBoxes = [];
   P.node.forEach((n) => {
     if (!shown.has(n.id) || !data[n.id]) return;
     const t = sdDataTag(n, data[n.id], changed.has(n.id));
     dataBoxes.push(t.box);
-    h += t.svg;
+    h += come.includes(n.id) ? t.svg.replace('class="sd-data', `style="--at:${late(come.indexOf(n.id))}ms" class="sd-data late`) : t.svg;
   });
   if (st) {
     const A = N[st.from], B = st.to ? N[st.to] : null;
     if (B && st.from !== st.to) {
       const w = sdWire(A, B), p = w.at(0), vert = Math.abs(B.x - A.x) < Math.abs(B.y - A.y) * 0.6;
-      const spot = sdChipSpot(w, st.msg || "", vert, Object.fromEntries(P.node.filter((n) => shown.has(n.id) || ghost).map((n) => [n.id, n])), null, dataBoxes), m = spot.at;
+      const spot = sdChipSpot(w, st.msg || "", vert, Object.fromEntries(P.node.filter((n) => shown.has(n.id)).map((n) => [n.id, n])), null, dataBoxes), m = spot.at;
       h += `<path class="sd-flow" d="${w.d}" marker-end="url(#sd-ah)"/>`;
       h += `<g class="sd-work" id="sd-chip" data-rest="translate(${m.x},${m.y})" transform="translate(${animate ? p.x : m.x},${animate ? p.y : m.y})">${sdTag(st.msg, spot.dir, spot.side)}</g>`;
       if (animate) h += `<circle class="sd-dot rig-pkt" id="sd-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
@@ -3488,20 +3503,24 @@ function sdDraw(S, st, animate) {
   h += `</svg>`;
   const c = $7("#sd-canvas");
   const sv = sdStepView();
-  const hint = sv ? `<div class="sd-maprow"><span class="sd-map-t">${sd.full ? "Every part" : "Where you are"}</span><button type="button" class="link-btn" id="sd-full">${sd.full ? "Back to this step" : "Show all"}</button></div>` : `<p class="sd-hint">Faint parts light up as the request reaches them. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? "Build it step by step" : "Show the whole design"}</button></p>`;
+  const hint = sv ? `<div class="sd-maprow"><span class="sd-map-t">${sd.full ? "Every part" : "Where you are"}</span><button type="button" class="link-btn" id="sd-full">${sd.full ? "Back to this step" : "Show all"}</button></div>` : `<p class="sd-hint">Each part arrives when the request needs it. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? "Build it step by step" : "Show the whole design"}</button></p>`;
   c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel ? "" : " hidden"}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? "in total" : "so far"}` : "Press Start"}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ""}${sdStatsHtml(stats, st, sdStatsMost(S))}${hint}`;
   sdFit(c);
   sdWfMount(S);
   if (sv) {
     sdStatsPlace();
     sdCamera(c, S, st, fly);
-  } else sdStatsHold(c, S);
+  } else {
+    sdStatsHold(c, S);
+    sdZoom(c, end);
+  }
   $7("#sd-full").onclick = () => {
     sd.full = !sd.full;
     sdDraw(S, st, false);
   };
-  if (fly) sdFly(fly);
-  sdBubble(st, N, animate);
+  if (fly) sdFly(fly, wait);
+  sdBubble(st, N, animate, wait);
+  sdGlide(c, animate);
   if (!sv && st && c.scrollWidth > c.clientWidth + 4) {
     const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x) / 2 / SD_W * c.scrollWidth;
     c.scrollTo({ left: Math.max(0, mid - c.clientWidth / 2), behavior: animate ? "smooth" : "auto" });
@@ -3604,6 +3623,41 @@ var sdUnion = (bs) => {
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
   return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y };
 };
+var SD_NEAR = 1.4;
+function sdZoom(c, end) {
+  const svg = c.querySelector(".sd-svg");
+  if (!svg || sd.full || end) return;
+  const r = SD_W / SD_VH, parts = sdUnion([...svg.querySelectorAll("[data-node]")].map(sdPartBB));
+  if (!parts) return;
+  const said = sdUnion([...svg.querySelectorAll(".sd-data, .sd-work")].map(sdBB));
+  const T = sdUnion([{ x: parts.x - 6, y: parts.y - 4, w: parts.w + 12, h: parts.h + 8 }, said && { x: said.x - 6, y: said.y - 6, w: said.w + 12, h: said.h + 12 }]), U = sdUnion([T, { x: parts.x - 95, y: parts.y - 55, w: parts.w + 190, h: parts.h + 80 }]);
+  const w = Math.min(SD_W, Math.max(SD_W / SD_NEAR, U.w, U.h * r)), h = w / r;
+  const mid = (at, size, lo, len) => Math.max(lo + len - size, Math.min(lo, at - size / 2));
+  svg.setAttribute("viewBox", [mid(U.x + U.w / 2, w, T.x, T.w), mid(U.y + U.h / 2, h, T.y, T.h), w, h].map((v) => v.toFixed(1)).join(" "));
+}
+function sdGlide(c, animate) {
+  if (sd.glide) {
+    cancelAnimationFrame(sd.glide);
+    sd.glide = null;
+  }
+  const svg = c.querySelector(".sd-svg"), key = [sd.id, sd.sim, innerWidth].join("|"), was = sd.cam;
+  if (!svg) return;
+  const to = svg.getAttribute("viewBox").split(" ").map(Number);
+  sd.cam = { key, at: to };
+  if (!animate || !was || was.key !== key || was.at.every((v, i) => Math.abs(v - to[i]) < 1)) return;
+  const t0 = performance.now(), D = 650, set = (q) => {
+    const at = was.at.map((v, i) => v + (to[i] - v) * q);
+    sd.cam.at = at;
+    svg.setAttribute("viewBox", at.map((v) => v.toFixed(1)).join(" "));
+  };
+  const tick = (t) => {
+    const k = Math.max(0, Math.min(1, (t - t0) / D));
+    set(k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2);
+    sd.glide = k < 1 ? requestAnimationFrame(tick) : null;
+  };
+  set(0);
+  sd.glide = requestAnimationFrame(tick);
+}
 function sdCamera(c, S, st, fly) {
   const svg = c.querySelector(".sd-svg");
   if (!svg) return;
@@ -3682,7 +3736,7 @@ function sdCamera(c, S, st, fly) {
   const row = c.querySelector(".sd-maprow");
   if (!row) return;
   const P = sdProb(), N = Object.fromEntries(P.node.map((n) => [n.id, n])), hot = new Set(st ? [st.from, st.to] : []);
-  const map = `<svg class="sd-map" viewBox="0 ${SD_Y0} ${SD_W} ${SD_VH}" aria-hidden="true">${P.edge.map(([a, b]) => `<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}"/>`).join("")}${P.node.map((n) => `<circle class="${hot.has(n.id) ? "hot" : off.has(n.id) ? "off" : ""}" cx="${n.x}" cy="${n.y}" r="30"/>`).join("")}${sd.full ? "" : `<rect class="cam" x="${cam.x}" y="${cam.y}" width="${cam.w}" height="${cam.h}" rx="14"/>`}</svg>`;
+  const map = `<svg class="sd-map" viewBox="0 ${SD_Y0} ${SD_W} ${SD_VH}" aria-hidden="true">${P.edge.map(([a, b]) => `<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}"/>`).join("")}${P.node.map((n) => `<circle class="${hot.has(n.id) ? "hot" : off.has(n.id) || !svg.querySelector(`[data-node="${n.id}"]`) ? "off" : ""}" cx="${n.x}" cy="${n.y}" r="30"/>`).join("")}${sd.full ? "" : `<rect class="cam" x="${cam.x}" y="${cam.y}" width="${cam.w}" height="${cam.h}" rx="14"/>`}</svg>`;
   row.insertAdjacentHTML("afterbegin", map);
 }
 function sdStatsHtml(stats, st, keep) {
@@ -3783,7 +3837,7 @@ function sdChipSpot(w, msg, vert, N, skip, extra) {
   }
   return best;
 }
-function sdBubble(st, N, animate) {
+function sdBubble(st, N, animate, wait) {
   const b = $7("#sd-bubble");
   if (!b || !st || !st.talk) return;
   const who = st.who || st.from, n = N[who], stage = b.parentElement, svg = stage.querySelector("svg"), g = stage.querySelector(`[data-node="${who}"]`);
@@ -3847,14 +3901,17 @@ function sdBubble(st, N, animate) {
     b.hidden = true;
     return;
   }
-  if (animate) b.classList.add("pop");
+  if (animate) {
+    b.classList.add("pop");
+    b.style.animationDelay = Math.max(wait, 350) + "ms";
+  }
 }
-function sdFly(w) {
+function sdFly(w, wait) {
   const g = $7("#sd-pkt"), chip = $7("#sd-chip");
   if (!g) return;
-  const t0 = performance.now(), D = 1100;
+  const t0 = performance.now() + (wait || 0), D = 1100;
   const tick = (t) => {
-    const k = Math.min(1, (t - t0) / D), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, at = w.at(e);
+    const k = Math.max(0, Math.min(1, (t - t0) / D)), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, at = w.at(e);
     g.setAttribute("cx", at.x);
     g.setAttribute("cy", at.y);
     if (chip) {
@@ -3998,7 +4055,7 @@ function sdRenderWalk() {
     }
     sdScenario(+b.dataset.watch, true);
     const c = $7("#sd-canvas");
-    if (c && innerWidth <= 980) c.scrollIntoView({ behavior: RM4 ? "auto" : "smooth", block: "center" });
+    if (c && innerWidth <= 980) c.scrollIntoView({ behavior: RM5 ? "auto" : "smooth", block: "center" });
   });
 }
 function sdRestart() {
@@ -4083,7 +4140,7 @@ function arOpen() {
   Object.assign(ar, { on: true, k: 0, flow: -1, sel: null, evo: null, risk: null });
   arShow();
   const box = $8("#sd-arch");
-  if (box) box.scrollIntoView({ block: "nearest", behavior: RM5 ? "auto" : "smooth" });
+  if (box) box.scrollIntoView({ block: "nearest", behavior: RM6 ? "auto" : "smooth" });
 }
 function arShow() {
   const on = ar.on && !sdIsC(), wb = $8("#sd-watchbody"), box = $8("#sd-arch");
@@ -4160,7 +4217,7 @@ function arPlay() {
   ar.play = setInterval(() => {
     if (ar.k >= arSeq(sdProb()).length) return arStop();
     arGo(ar.k + 1, true);
-  }, RM5 ? 2600 : 2400);
+  }, RM6 ? 2600 : 2400);
   arSyncPlay();
 }
 function arSyncPlay() {
@@ -4181,7 +4238,7 @@ function arGo(k, animate) {
     ar.risk = null;
   }
   const cur = k ? seq[k - 1] : null;
-  arDraw(cur, animate && !RM5);
+  arDraw(cur, animate && !RM6);
   arCaption(P, seq, cur);
   arSyncPlay();
   document.querySelectorAll("#ar-body [data-ark]").forEach((b) => b.closest("li").className = +b.dataset.ark < k ? "done" : +b.dataset.ark === k ? "on" : "");
@@ -4362,7 +4419,7 @@ function arCaption(P, seq, cur) {
     ar.tab = +b.dataset.artabGo;
     arTab();
     const t2 = $8(".ar-tabs-wrap");
-    if (t2) t2.scrollIntoView({ block: "start", behavior: RM5 ? "auto" : "smooth" });
+    if (t2) t2.scrollIntoView({ block: "start", behavior: RM6 ? "auto" : "smooth" });
   });
 }
 function arTab() {
@@ -4420,7 +4477,7 @@ function arTab() {
   chCtaBind(body);
   const toBoard = () => {
     const c = $8("#ar-canvas");
-    if (c) c.scrollIntoView({ block: "nearest", behavior: RM5 ? "auto" : "smooth" });
+    if (c) c.scrollIntoView({ block: "nearest", behavior: RM6 ? "auto" : "smooth" });
   };
   const cur = () => {
     const seq = arSeq(P);
@@ -4758,6 +4815,9 @@ export {
   sdLblBB,
   sdPartBB,
   sdUnion,
+  SD_NEAR,
+  sdZoom,
+  sdGlide,
   sdCamera,
   sdStatsHtml,
   SD_WF,
