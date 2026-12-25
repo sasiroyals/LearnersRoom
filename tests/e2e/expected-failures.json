@@ -64,7 +64,6 @@
    "desktop dark | sd-evolution | nested-interactive",
    "desktop dark | sd-problem | aria-allowed-attr",
    "desktop dark | sd-problem | label-content-name-mismatch",
-   "desktop dark | sd-problem | nested-interactive",
    "desktop dark | sql-home | label-content-name-mismatch",
    "desktop dark | sql-home | nested-interactive",
    "desktop dark | sql-lesson | label-content-name-mismatch",
@@ -138,7 +137,6 @@
    "desktop light | sd-evolution | nested-interactive",
    "desktop light | sd-problem | aria-allowed-attr",
    "desktop light | sd-problem | label-content-name-mismatch",
-   "desktop light | sd-problem | nested-interactive",
    "desktop light | sql-home | label-content-name-mismatch",
    "desktop light | sql-home | nested-interactive",
    "desktop light | sql-lesson | color-contrast",
@@ -190,7 +188,6 @@
    "phone light | sd-evolution | nested-interactive",
    "phone light | sd-problem | aria-allowed-attr",
    "phone light | sd-problem | button-name",
-   "phone light | sd-problem | nested-interactive",
    "phone light | sql-home | nested-interactive",
    "phone light | sql-lesson | button-name",
    "phone light | sql-lesson | color-contrast"
