@@ -5490,6 +5490,7 @@ body.lr-fetching{cursor:progress}
 .st-node[data-state="hot"] .sd-box,.st-node[data-state="over"] .sd-box,.st-node.st-slow .sd-box{stroke:var(--bad);fill:color-mix(in srgb,var(--bad) 18%,var(--canvas))}
 .st-node[data-state="dead"]{opacity:.55}
 .st-tag rect{fill:var(--surface);stroke:var(--line-2)}
+.st-stage.tight .st-tag,.st-stage.tight .st-pips{display:none}
 .st-tag text{font:500 11.5px var(--f-mono);fill:var(--ink)}
 .st-tag circle{fill:var(--good)}
 .st-node[data-state="warm"] .st-tag circle{fill:var(--warn)}
@@ -5574,4 +5575,5 @@ body.lr-fetching{cursor:progress}
   .st-cards{max-width:none;right:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.st-cards>div{min-width:0;padding:5px 6px}.st-cards dt{white-space:normal;font-size:10.5px;line-height:1.15}.st-cards dd{font-size:13px}
   .st-tools{top:auto;bottom:10px}.st-legend{display:none}.st-panel{position:static;width:auto;border-width:1px 0 0;border-radius:0}.st-plot{max-height:96px}
 }
+@media (max-width:640px) and (max-height:640px){.st-stage{height:326px}}
 @media (prefers-reduced-motion:reduce){.st-cards .st-ch,.st-goals .just,.st-node.st-gone{animation:none}}

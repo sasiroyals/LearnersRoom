@@ -35,10 +35,11 @@ export function stMount(host, L, label){
     <div class="st-panel" id="st-panel" hidden></div></div>`;
   Object.assign(st, {host, L, svg:$('#st-svg'), world:host.querySelector('.st-world'), nodes:new Map(), wires:new Map(), cam:null, dots:[], paused:false, c:null, q:null, t:0, shown:{}});
   st.gW = host.querySelector('.st-wires'); st.gN = host.querySelector('.st-nodes'); st.gD = host.querySelector('.st-dots');
-  if(innerWidth <= 640) $('#st-stage').after($('#st-panel'));   /* a phone's board is too small for it: the picture stands under the board */
+  /* a phone's board is too small for it: the picture stands under the words (under the board in Operate It), so Next never moves */
+  if(innerWidth <= 640){ const old = document.querySelector('.st-under'); if(old) old.remove(); const p = $('#st-panel'), cap = $('#sd-cap'); (cap && host.id==='sd-canvas' ? cap : $('#st-stage')).after(p); p.classList.add('st-under'); }
   $('#st-pause').onclick = ()=>{ st.paused = !st.paused; const b = $('#st-pause'); b.textContent = st.paused ? 'Resume' : 'Pause'; b.setAttribute('aria-pressed', st.paused); };
   $('#st-replay').onclick = ()=>{ if(st.paused) $('#st-pause').click(); if(st.replay) st.replay(); };
-  let W = 0; if(window.ResizeObserver) new ResizeObserver(()=>{ if(st.host!==host || !host.isConnected) return; const w = $('#st-stage').clientWidth; if(w!==W){ W = w; if(st.c) stFrame(false); } }).observe($('#st-stage'));
+  let W = 0; if(window.ResizeObserver) new ResizeObserver(()=>{ const box = $('#st-stage'); if(st.host!==host || !box) return; const w = box.clientWidth; if(w!==W){ W = w; if(st.c) stFrame(false); } }).observe($('#st-stage'));
 }
 
 /* ---------- a setting on the board ---------- */
@@ -60,7 +61,7 @@ export function stSet(c, o = {}){
   st.q = L.run(c, 4000, 1 + (st.runs = (st.runs || 0) + 1)); st.t = st.M.stuck ? c.rtt/2 : 900 + c.rtt; st.hold = go && late ? now + 650 : 0;
   stCards(go && was); stPanel(); stFrame(go);
   if(!st.raf) st.raf = requestAnimationFrame(stTick);
-  if(RM) stLive();
+  if(RM){ stPlace(now); stLive(); }
 }
 function stNode(g, n, go, at){
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'g'), tint = RIG_KINDS[SD_RIG[n.kind] || n.kind].tint;
@@ -80,13 +81,15 @@ function stPaint(g, n, ring){
 
 /* ---------- the camera: as close as it can be while no part is under the numbers, the picture or the edge ---------- */
 function stFrame(go){
-  const box = $('#st-stage'), W = box.clientWidth, H = box.clientHeight; if(!W || !H) return;
+  const box = $('#st-stage'); if(!box) return; const W = box.clientWidth, H = box.clientHeight; if(!W || !H) return;
   const rel = e=>{ const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(); return {x:r.left - b.left, y:r.top - b.top, w:r.width, h:r.height}; };
   const busy = [$('#st-cards'), box.querySelector('.st-tools'), $('#st-panel'), box.querySelector('.st-legend')].filter(e=> e && !e.hidden && e.offsetWidth).map(rel);
-  const parts = st.sc.nodes.map(n=>{ const p = ST_F.at(n.x, n.y); return {x:p.x, y:p.y, name:Math.max(n.label.length*7.4, (n.tag || '').length*7.1 + 26)/2 + 4, foot:n.low ? 66 : n.pips ? 34 : 20, tag:n.tag && !n.low ? 40 : 0}; });
+  const parts = st.sc.nodes.map(n=>{ const p = ST_F.at(n.x, n.y); return {x:p.x, y:p.y, name:Math.max(n.label.length*7.4, (n.tag || '').length*7.1 + 26)/2 + 4, word:n.label.length*3.7 + 4, foot:n.low ? 66 : n.pips ? 34 : 20, tag:n.tag && !n.low ? 40 : 0}; });
   const at = (p, s, x, y)=> ({l:p.x*s + x - Math.max(.74*ST_K*s, p.name), r:p.x*s + x + Math.max(.74*ST_K*s, p.name), t:p.y*s + y - .98*ST_K*s - p.tag, b:p.y*s + y + .42*ST_K*s + p.foot});
-  let best = null;
-  for(let s = 1.1; s >= .18 && !best; s -= .04){
+  let best = null; box.classList.remove('tight');
+  /* a very small phone: first everything, then without the notes over the parts and the worker dots (the numbers above say the same) */
+  for(const tight of [false, true]) for(let s = 1.1; s >= .14 && !best; s -= .04){
+    if(tight && !box.classList.contains('tight')){ box.classList.add('tight'); parts.forEach(p=>{ p.tag = 0; p.foot = 20; p.name = p.word; }); }
     const B = parts.map(p=> at(p, s, 0, 0)), l = Math.min(...B.map(b=> b.l)), r = Math.max(...B.map(b=> b.r)), t = Math.min(...B.map(b=> b.t)), b = Math.max(...B.map(q=> q.b)); if(r - l > W - 16 || b - t > H - 12) continue;
     for(let i = 0; i <= 14; i++) for(let j = 0; j <= 14; j++){
       const x = 8 - l + (W - 16 - (r - l))*i/14, y = 6 - t + (H - 12 - (b - t))*j/14;
@@ -125,6 +128,7 @@ function stTick(now){
   st.raf = requestAnimationFrame(stTick);
 }
 function stLive(){
+  if(!st.cam) return;   /* the board is not on screen yet */
   const q = st.q, L = st.L; if(!q) return; if(RM) stPlace(performance.now());
   if(st.t > q[q.length - 1].t0 - 50 || st.M.stuck && st.t > 12000){ q.lo = 0; st.t = st.M.stuck ? st.c.rtt/2 : 900 + st.c.rtt; }
   let i = 0; const dot = (x, y, cls, r)=>{ let d = st.dots[i]; if(!d){ d = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); st.gD.append(d); st.dots.push(d); } i++; if(d._c!==cls){ d._c = cls; d.setAttribute('class', 'st-dot ' + cls); } d.setAttribute('cx', x.toFixed(1)); d.setAttribute('cy', y.toFixed(1)); d.setAttribute('r', (r || 4.5)/st.cam.s); };

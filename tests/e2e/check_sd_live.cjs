@@ -31,15 +31,20 @@ function mmc(rate, S, c) { const a = rate * S, rho = a / c; let t = 1, sum = 1; 
     const p = await open(w, h), n = await p.evaluate(() => window.LR_SD.prob().sim[0].step.length);
     want((await p.$$eval('.sd-mode [data-mode]', b => b.map(x => x.textContent.trim()).join())) === 'Watch It,Operate It', 'two modes, Watch It first');
     want((await p.evaluate(() => window.LR_LIVE.state().nodes.join())) === 'u', 'the board starts with the users alone');
+    let at = null;
     for (let k = 1; k <= n; k++) {
       await p.click('#sd-fw'); await p.waitForTimeout(1500);
       const out = await p.evaluate(w => { const o = [], s = document.querySelector('#st-stage').getBoundingClientRect(), R = e => e.getBoundingClientRect(), hit = (a, b, d) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > d && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > d;
-        const names = [...document.querySelectorAll('.st-node')].flatMap(g => [...g.querySelectorAll('.sd-lbl,.st-tag text')].filter(t => t.textContent).map(t => ({ id: g.dataset.node, t: t.textContent, r: R(t) })));
+        const names = [...document.querySelectorAll('.st-node')].flatMap(g => [...g.querySelectorAll('.sd-lbl,.st-tag text')].filter(t => t.textContent && t.getClientRects().length).map(t => ({ id: g.dataset.node, t: t.textContent, r: R(t) })));
         names.forEach(a => { if (a.r.left < s.left || a.r.right > s.right || a.r.top < s.top || a.r.bottom > s.bottom) o.push(`"${a.t}" leaves the board`);
           names.forEach(b => { if (a.t < b.t && a.id !== b.id && hit(a.r, b.r, 2)) o.push(`"${a.t}" on "${b.t}"`); });
           document.querySelectorAll('.st-cards>div,.st-tools button,#st-panel:not([hidden])').forEach(e => { if (hit(a.r, R(e), 1)) o.push(`"${a.t}" under ${e.className || e.id || 'the numbers'}`); }); });
         const st = window.LR_LIVE.state(); if (!st.seen || !st.seen.now) o.push('no traffic'); if (!document.querySelector('.st-t')) o.push('no words'); return o; }, w);
       out.forEach(m => bad.push(`${w}x${h} step ${k}: ${m}`));
+      /* Next stays under the finger: on screen, and in the same place on every step */
+      const fw = await p.$eval('#sd-fw', e => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), seen: r.top >= 0 && r.bottom <= innerHeight, wide: document.documentElement.scrollWidth - innerWidth }; });
+      if (w <= 980) { want(at === null || Math.abs(fw.top - at) <= 1, `${w}x${h} step ${k}: Next moved ${at} -> ${fw.top}`); at = fw.top; }
+      want(fw.seen, `${w}x${h} step ${k}: Next is off the screen`); want(fw.wide <= 1, `${w}x${h} step ${k}: the page scrolls sideways`);
     }
     if (w > 1000) {
       const S = await p.evaluate(() => { const s = window.LR_SD.prob().sim[0]; return s.step.map((x, i) => window.LR_LIVE.solve('latency', window.LR_LIVE.cfg(s, i + 1))); });
@@ -65,7 +70,7 @@ function mmc(rate, S, c) { const a = rate * S, rho = a / c; let t = 1, sum = 1; 
     await p.click('[data-guide="1"]'); await p.waitForSelector('#op-ctl'); await p.click('[data-guide="0"]'); await p.waitForSelector('#st-rps');
     await p.context().close();
   };
-  await Promise.all([model(), watch(1288, 800), watch(1920, 1080), watch(390, 844), operate()]);
+  await Promise.all([model(), watch(1288, 800), watch(1920, 1080), watch(390, 844), watch(320, 568), watch(768, 1024), operate()]);
   await browser.close(); site.close();
   bad.forEach(b => console.log('FAIL ' + b)); console.log(bad.length ? `check_sd_live: ${bad.length} problems` : 'check_sd_live: ok'); process.exit(bad.length ? 1 : 0);
 })();

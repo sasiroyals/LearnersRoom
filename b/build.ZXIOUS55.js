@@ -1,6 +1,6 @@
 import {
   sdOpen
-} from "./c.BQG3NQGU.js";
+} from "./c.2SRHTSEL.js";
 import {
   CH_DATA
 } from "./c.M2X5NQPP.js";

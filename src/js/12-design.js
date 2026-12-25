@@ -635,7 +635,8 @@ export function sdDraw(S, st, animate){
       if(animate) h += `<circle class="sd-dot rig-pkt" id="sd-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
       fly = Object.assign({rest: spot.t}, w);
     } else if(st.msg){
-      h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-SD_WORK})">${sdTag(st.msg, 0)}</g>`;
+      const half = sdTagBox(st.msg, 0).w/2 + 4, x = half*2 > SD_W ? SD_W/2 : Math.max(half, Math.min(SD_W - half, A.x));   /* never past the edge of the board */
+      h += `<g class="sd-work${animate?' pop':''}" transform="translate(${x},${A.y-SD_WORK})">${sdTag(st.msg, 0)}</g>`;
     }
   }
   h += `</svg>`;

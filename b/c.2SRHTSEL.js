@@ -1819,7 +1819,13 @@ function stMount(host, L, label) {
   st.gW = host.querySelector(".st-wires");
   st.gN = host.querySelector(".st-nodes");
   st.gD = host.querySelector(".st-dots");
-  if (innerWidth <= 640) $6("#st-stage").after($6("#st-panel"));
+  if (innerWidth <= 640) {
+    const old = document.querySelector(".st-under");
+    if (old) old.remove();
+    const p = $6("#st-panel"), cap = $6("#sd-cap");
+    (cap && host.id === "sd-canvas" ? cap : $6("#st-stage")).after(p);
+    p.classList.add("st-under");
+  }
   $6("#st-pause").onclick = () => {
     st.paused = !st.paused;
     const b = $6("#st-pause");
@@ -1832,8 +1838,9 @@ function stMount(host, L, label) {
   };
   let W = 0;
   if (window.ResizeObserver) new ResizeObserver(() => {
-    if (st.host !== host || !host.isConnected) return;
-    const w = $6("#st-stage").clientWidth;
+    const box = $6("#st-stage");
+    if (st.host !== host || !box) return;
+    const w = box.clientWidth;
     if (w !== W) {
       W = w;
       if (st.c) stFrame(false);
@@ -1896,7 +1903,10 @@ function stSet(c, o = {}) {
   stPanel();
   stFrame(go);
   if (!st.raf) st.raf = requestAnimationFrame(stTick);
-  if (RM4) stLive();
+  if (RM4) {
+    stPlace(now);
+    stLive();
+  }
 }
 function stNode(g, n, go, at) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", "g"), tint = RIG_KINDS3[SD_RIG[n.kind] || n.kind].tint;
@@ -1926,7 +1936,9 @@ function stPaint(g, n, ring) {
   }
 }
 function stFrame(go) {
-  const box = $6("#st-stage"), W = box.clientWidth, H = box.clientHeight;
+  const box = $6("#st-stage");
+  if (!box) return;
+  const W = box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
   const rel = (e) => {
     const r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
@@ -1935,11 +1947,20 @@ function stFrame(go) {
   const busy = [$6("#st-cards"), box.querySelector(".st-tools"), $6("#st-panel"), box.querySelector(".st-legend")].filter((e) => e && !e.hidden && e.offsetWidth).map(rel);
   const parts = st.sc.nodes.map((n) => {
     const p = ST_F.at(n.x, n.y);
-    return { x: p.x, y: p.y, name: Math.max(n.label.length * 7.4, (n.tag || "").length * 7.1 + 26) / 2 + 4, foot: n.low ? 66 : n.pips ? 34 : 20, tag: n.tag && !n.low ? 40 : 0 };
+    return { x: p.x, y: p.y, name: Math.max(n.label.length * 7.4, (n.tag || "").length * 7.1 + 26) / 2 + 4, word: n.label.length * 3.7 + 4, foot: n.low ? 66 : n.pips ? 34 : 20, tag: n.tag && !n.low ? 40 : 0 };
   });
   const at = (p, s, x, y) => ({ l: p.x * s + x - Math.max(0.74 * ST_K * s, p.name), r: p.x * s + x + Math.max(0.74 * ST_K * s, p.name), t: p.y * s + y - 0.98 * ST_K * s - p.tag, b: p.y * s + y + 0.42 * ST_K * s + p.foot });
   let best = null;
-  for (let s = 1.1; s >= 0.18 && !best; s -= 0.04) {
+  box.classList.remove("tight");
+  for (const tight of [false, true]) for (let s = 1.1; s >= 0.14 && !best; s -= 0.04) {
+    if (tight && !box.classList.contains("tight")) {
+      box.classList.add("tight");
+      parts.forEach((p) => {
+        p.tag = 0;
+        p.foot = 20;
+        p.name = p.word;
+      });
+    }
     const B = parts.map((p) => at(p, s, 0, 0)), l = Math.min(...B.map((b2) => b2.l)), r = Math.max(...B.map((b2) => b2.r)), t = Math.min(...B.map((b2) => b2.t)), b = Math.max(...B.map((q) => q.b));
     if (r - l > W - 16 || b - t > H - 12) continue;
     for (let i = 0; i <= 14; i++) for (let j = 0; j <= 14; j++) {
@@ -2011,6 +2032,7 @@ function stTick(now) {
   st.raf = requestAnimationFrame(stTick);
 }
 function stLive() {
+  if (!st.cam) return;
   const q = st.q, L = st.L;
   if (!q) return;
   if (RM4) stPlace(performance.now());
@@ -4240,7 +4262,8 @@ function sdDraw(S, st2, animate) {
       if (animate) h += `<circle class="sd-dot rig-pkt" id="sd-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
       fly = Object.assign({ rest: spot.t }, w);
     } else if (st2.msg) {
-      h += `<g class="sd-work${animate ? " pop" : ""}" transform="translate(${A.x},${A.y - SD_WORK})">${sdTag(st2.msg, 0)}</g>`;
+      const half = sdTagBox(st2.msg, 0).w / 2 + 4, x = half * 2 > SD_W ? SD_W / 2 : Math.max(half, Math.min(SD_W - half, A.x));
+      h += `<g class="sd-work${animate ? " pop" : ""}" transform="translate(${x},${A.y - SD_WORK})">${sdTag(st2.msg, 0)}</g>`;
     }
   }
   h += `</svg>`;
