@@ -85,8 +85,8 @@ function stPaint(g, n, ring){
 /* do a name and another part's name or note meet at this distance? Then the two parts move apart a little: true if any did */
 const ST_X = (o=> (x, y)=> { const p = ST_F.at(x, y); return [p.x - o.x, p.y - o.y]; })(ST_F.at(0, 0)), ST_A = ST_X(1, 0), ST_B = ST_X(0, 1), ST_D = ST_A[0]*ST_B[1] - ST_A[1]*ST_B[0];
 function stApart(s, tight, slim){
-  const N = st.sc.nodes, W = N.map(n=>{ const p = ST_F.at(n.x, n.y), x = p.x*s, y = p.y*s, w = n.label.length*3.7 + 2, foot = y + .42*ST_K*s, B = [[x - w, x + w, foot + 2, foot + 20]];
-    if(n.tag && !tight){ const v = n.tag.length*3.55 + 13, top = n.low ? foot + 25 : y - .98*ST_K*s - 22; B.push([x - v, x + v, top - (n.state==='over' && !n.low ? 16 : 0), top + 20]); } return B; });
+  const N = st.sc.nodes, W = N.map(n=>{ const p = ST_F.at(n.x, n.y), x = p.x*s, y = p.y*s, w = n.label.length*3.7 + 5, foot = y + .42*ST_K*s, B = [[x - w, x + w, foot, foot + 22]];
+    if(n.tag && !tight){ const v = n.tag.length*3.55 + 16, top = n.low ? foot + 25 : y - .98*ST_K*s - 22; B.push([x - v, x + v, top - (n.state==='over' && !n.low ? 16 : 0), top + 20]); } return B; });
   let any = false; const move = (n, dx, dy)=>{ n.x += (dx*ST_B[1] - dy*ST_B[0])/ST_D/s; n.y += (dy*ST_A[0] - dx*ST_A[1])/ST_D/s; };
   for(let i = 0; i < N.length; i++) for(let j = i + 1; j < N.length; j++){
     let up = 0, side = 0; W[i].forEach(a=> W[j].forEach(b=>{ const x = Math.min(a[1], b[1]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[2], b[2]); if(x > 1 && y > 1){ up = Math.max(up, y); side = Math.max(side, x); } }));

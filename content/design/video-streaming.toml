@@ -101,6 +101,26 @@ note = "Object storage for the transcoded segments and manifests. The CDN fetche
 # data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
 
 [[sim]]
+id = "live"
+title = "Video streaming, live"
+live = "video-streaming"
+intro = "Lea uploads a film, and a million people want to see it on phones, trains and large screens. There are two problems here: getting the film ready, and getting it to them. Both have the same answer."
+outro = "Cut it into pieces. Machines share the pieces, players choose among them, and cities keep them. Now operate it."
+step = [
+  {from = "creator", to = "raw", msg = "A short clip", kind = "how it works", t = "One machine makes four qualities", say = "Lea uploads a clip of five minutes. A machine works through it once for each of **four qualities**, from a small picture for a weak line to a sharp one. After twenty minutes people can watch.", idea = "One film goes in, several come out, so that everyone finds one that fits.", set = {min = 5}, panel = "one"},
+  {from = "creator", to = "raw", msg = "A film", kind = "problem", t = "An hour of film takes four hours", say = "Now she uploads a film of an hour. The machine needs an hour for each quality. Her film can be seen after **four hours**. More machines would hardly help, because there are only four jobs.", idea = "A job that cannot be shared is as slow as one machine.", set = {min = 60}, panel = "cut"},
+  {from = "creator", to = "raw", msg = "Cut it", kind = "solution", t = "Cut the film into pieces", say = "Cut it into pieces of **ten seconds**. That makes 1,440 small jobs, and a hundred machines take one after the other. At the end the pieces are put in order. The film is ready in about three minutes.", idea = "Make the work small enough to share, and time shrinks with every machine.", set = {split = 1, wk = 100}, panel = "cut"},
+  {from = "creator", to = "raw", msg = "One dies", kind = "insight", t = "A broken machine costs ten seconds", say = "A machine dies while it works. Its piece goes back into the line and the next free machine takes it. A few seconds of work are lost. With a whole film it would have been the better part of an hour.", idea = "Small pieces also make failures small.", set = {crash = 1}, panel = "crash"},
+  {from = "creator", to = "raw", msg = "On a train", kind = "problem", t = "The picture stands still", say = "Sam watches on a train and gets **one file** in the best quality. In a tunnel his line drops to a third of what the film needs. The player has shown all it had, and the picture freezes.", idea = "A line changes all the time. A fixed quality fits only one moment.", set = {crash = 0, play = "one", train = 1, rps = 100}, panel = "play"},
+  {from = "creator", to = "raw", msg = "Pieces that fit", kind = "solution", t = "The player chooses, piece by piece", say = "The pieces are there anyway, in four qualities. Before each one the player asks: how fast was the last one? In the tunnel it takes **smaller** ones and goes on playing. After the tunnel it is sharp again.", idea = "Let the one who feels the line decide.", set = {play = "adapt"}, panel = "play"},
+  {from = "creator", to = "raw", msg = "How long?", kind = "trade-off", t = "Short or long pieces", say = "With pieces of 2 seconds the film starts at once and the player reacts quickly, but it asks all the time. With 20 seconds it asks rarely, and is **too slow** when the tunnel comes. Six seconds are a good middle.", idea = "Small pieces react faster and cost more questions. That is always so.", panel = "seg"},
+  {from = "creator", to = "raw", msg = "A million", kind = "problem", t = "A million people watch", say = "The film is a success, and **a million** people watch it at the same moment. Together they need a few terabits every second. The line of your storage carries four hundred gigabits.", idea = "You are not short of machines. You are short of road.", set = {train = 0, rps = 1000000}, panel = "net"},
+  {from = "creator", to = "raw", msg = "Close by", kind = "solution", t = "Keep the pieces in every city", say = "A **CDN** keeps pieces in two hundred cities. Nearly all viewers find theirs there, and only a few pieces are fetched from you. Pieces are ordinary small files, so any CDN can do it.", idea = "They all want the same thing. So put it where they are.", set = {cdn = 1}, panel = "net"},
+  {from = "creator", to = "raw", msg = "Eight o’clock", kind = "insight", t = "A new episode at eight", say = "At eight o'clock the new episode starts, and no city has it yet. Everybody asks at once. In each city the **first** question fetches the piece, and the others wait a moment for that answer.", idea = "When everyone asks at once, ask once for everyone.", panel = "wave"},
+  {from = "creator", to = "raw", msg = "All together", kind = "complete design", t = "The complete design", say = "An upload is cut, a hundred machines make the pieces, storage keeps them, cities hold them, and players choose. If a machine dies or a tunnel comes, nobody notices.", idea = "Pieces are the whole idea: shared, chosen, kept and replaced one by one.", panel = "sum"},
+]
+
+[[sim]]
 id = "upload"
 title = "Upload a video"
 intro = "A creator uploads a 4 GB video. Watch how it goes straight to storage in parts."
