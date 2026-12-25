@@ -8,7 +8,6 @@
    - the traffic starts at the previous stage's ceiling, so each stage opens on the load that broke the one before;
    - the "break it" switches change the design (a dead server, a lost zone, an empty cache) and solve it again.
    Stages are written in JS like the concept labs, so the model, the pictures and the text stay in one place. */
-import { sdPath } from './07f-sd-path.js';
 import { $, esc, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
 import { renderDesign, sd, sdFmt, sdStop } from './12-design.js';
@@ -238,8 +237,6 @@ export function evOpen(){
   root.className = 'sd view-list view-evo';
   const k = Math.max(0, Math.min(EVO_STAGES.length - 1, +(store.get('lr.sd.evo') || 0) || 0));
   root.innerHTML = `<div class="pset-in evo-page" id="evo">
-    <button type="button" class="link-btn evo-back" id="evo-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>System design</button>
-    ${sdPath('sd', 'evo')}
     <div class="pset-top"><div><h1>From one server to millions of users</h1>
       <p class="pset-sub">One design, grown in ${EVO_STAGES.length} steps. Each step fixes what broke the one before it. Every number is the live model's answer: push the traffic and see where this stage gives out.</p></div></div>
     <div class="evo-steps" id="evo-steps"></div>
@@ -262,7 +259,6 @@ export function evOpen(){
       <aside class="op-guide evo-guide" aria-label="This step" id="evo-guide"></aside>
     </div>
   </div>`;
-  $('#evo-back').onclick = ()=>{ evStop(); sd.view = 'list'; sd.cat = 'concepts'; renderDesign(); };
   evo.bar = lrSteps($('#evo-steps'), {id:'evo',
     restart(){ evHalt(); evGo(0); }, back(){ evHalt(); evGo(evo.k - 1); }, next(){ evHalt(); evGo(evo.k + 1); },
     play(){ if(evo.play){ evHalt(); return evSync(); }
@@ -336,6 +332,6 @@ export function evGuide(){
     <div class="evo-sec evo-ceil" id="evo-ceil"><h2>How far it goes</h2><p>${ceilTxt}${gain}${pile}</p></div>
     <div class="evo-sec"><h2>What breaks next</h2><p>${sdFmt(S.next)}</p></div>
     ${links ? `<div class="evo-sec"><h2>Learn the idea</h2><div class="evo-links">${links}</div></div>` : ''}
-    ${i===EVO_STAGES.length - 1 ? `<div class="evo-sec"><button type="button" class="btn primary" id="evo-on" data-sdgo="#/system-design/problems">Next step: Design whole products →</button></div>` : ''}`;
+    ${i===EVO_STAGES.length - 1 ? `<div class="evo-sec"><button type="button" class="btn primary" id="evo-on" data-abgo="#/system-design/problems">Next step: Design products →</button></div>` : ''}`;
 }
 window.LR_EVO = {go: i=>{ evHalt(); evGo(i); }, concepts: ()=> Object.keys(SD_CONCEPTS), stages: EVO_STAGES, ceiling: evCeiling, design: evDesign, solve: evSolve, cost: evCost};

@@ -70,7 +70,6 @@ import { $ as $8, RM as RM5, esc as esc8 } from "lr-shell";
 import { lrSteps as lrSteps3 } from "lr-shell";
 
 // src/js/12-design.js
-import { sdPath as sdPath2 } from "lr-shell";
 import { LR_META as LR_META2 } from "lr-shell";
 import { $ as $7, RM as RM4, esc as esc7, lrAdv, lrEmit, lrMark, store as store7 } from "lr-shell";
 import { lrSteps as lrSteps2 } from "lr-shell";
@@ -350,7 +349,6 @@ function sdJourneyBind(body) {
 }
 
 // src/js/12d-evolution.js
-import { sdPath } from "lr-shell";
 import { $ as $3, esc as esc4, store as store4 } from "lr-shell";
 import { lrSteps } from "lr-shell";
 import { routeSync } from "lr-shell";
@@ -737,8 +735,6 @@ function evOpen() {
   root.className = "sd view-list view-evo";
   const k = Math.max(0, Math.min(EVO_STAGES.length - 1, +(store4.get("lr.sd.evo") || 0) || 0));
   root.innerHTML = `<div class="pset-in evo-page" id="evo">
-    <button type="button" class="link-btn evo-back" id="evo-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>System design</button>
-    ${sdPath("sd", "evo")}
     <div class="pset-top"><div><h1>From one server to millions of users</h1>
       <p class="pset-sub">One design, grown in ${EVO_STAGES.length} steps. Each step fixes what broke the one before it. Every number is the live model's answer: push the traffic and see where this stage gives out.</p></div></div>
     <div class="evo-steps" id="evo-steps"></div>
@@ -761,12 +757,6 @@ function evOpen() {
       <aside class="op-guide evo-guide" aria-label="This step" id="evo-guide"></aside>
     </div>
   </div>`;
-  $3("#evo-back").onclick = () => {
-    evStop();
-    sd.view = "list";
-    sd.cat = "concepts";
-    renderDesign();
-  };
   evo.bar = lrSteps($3("#evo-steps"), {
     id: "evo",
     restart() {
@@ -894,7 +884,7 @@ function evGuide() {
     <div class="evo-sec evo-ceil" id="evo-ceil"><h2>How far it goes</h2><p>${ceilTxt}${gain}${pile}</p></div>
     <div class="evo-sec"><h2>What breaks next</h2><p>${sdFmt(S.next)}</p></div>
     ${links ? `<div class="evo-sec"><h2>Learn the idea</h2><div class="evo-links">${links}</div></div>` : ""}
-    ${i === EVO_STAGES.length - 1 ? `<div class="evo-sec"><button type="button" class="btn primary" id="evo-on" data-sdgo="#/system-design/problems">Next step: Design whole products →</button></div>` : ""}`;
+    ${i === EVO_STAGES.length - 1 ? `<div class="evo-sec"><button type="button" class="btn primary" id="evo-on" data-abgo="#/system-design/problems">Next step: Design products →</button></div>` : ""}`;
 }
 window.LR_EVO = { go: (i) => {
   evHalt();
@@ -2917,15 +2907,11 @@ function designDraw() {
   sd.view = "list";
   root.className = "sd view-list" + (sd.deck === "ai" ? " sd-deck-ai" : "");
   const D = sdD(), ai = sd.deck === "ai";
-  const here = sdIsC() ? "concepts" : "problems", cc = D.cc.filter((c) => SD_CONCEPTS[c.id]), pc = D.pc.filter((c) => SD_PROBLEMS[c.id]), evK = +(store7.get("lr.sd.evo") || 0);
-  const nums = { concepts: [cc.filter((c) => sdDone(c.id)).length, cc.length], problems: [pc.filter((c) => sdDone(c.id)).length, pc.length] };
-  if (!ai) nums.evo = [evK ? evK + 1 : 0, EVO_STAGES.length];
   const arrow = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>', way = (id, t, s) => `<button type="button" class="pset-algo" id="${id}"><span><b>${t}</b><span>${s}</span></span>${arrow}</button>`;
   const ways = ai ? way("sd-tosd", "New to servers and databases?", "Take System Design first: the load balancers, caches and queues every AI system is built on") : way("sd-drills", "Quick check: Architecture challenge", "Choose designs, estimate capacity, find the bottleneck. About 10 minutes") + (AI_CONCEPT_CATALOG.length ? way("sd-toai", "After this: AI System Design", "The same ideas for AI products: model calls, GPU servers, batching and cost") : "");
   root.innerHTML = `<div class="pset-in"><div class="pset-top"><div><h1>${esc7(D.title.charAt(0).toUpperCase() + D.title.slice(1))}</h1>
-    <p class="pset-sub">${ai ? "How AI products run at scale. Follow the steps in order, or jump to the one you need." : "From what a server is to a design you can defend in an interview. Follow the steps in order, or jump to the one you need."}</p></div></div>
-    ${sdPath2(ai ? "ai" : "sd", here, nums)}` + sdNextCard() + (sdIsC() ? sdConceptList() : sdProblemList()) + `<div class="pset-ways">${ways}</div></div>`;
-  root.querySelectorAll("[data-cat]:not([data-sdgo])").forEach((b) => b.onclick = () => {
+    <p class="pset-sub">${ai ? "How AI products run at scale. Follow the steps in order, or jump to the one you need." : "From what a server is to a design you can defend in an interview. Follow the steps in order, or jump to the one you need."}</p></div></div>` + sdNextCard() + (sdIsC() ? sdConceptList() : sdProblemList()) + `<div class="pset-ways">${ways}</div></div>`;
+  root.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
     sd.cat = b.dataset.cat;
     store7.set("lr.sd.cat", sd.cat);
     renderDesign();
@@ -3310,7 +3296,7 @@ function sdNextUp() {
   if (!sdIsC()) return sd.sim < P.sim.length - 1 ? `<button type="button" class="btn sd-nextup" id="sd-nextup" data-ch="${sd.sim + 1}">Next scenario: ${esc7(P.sim[sd.sim + 1].title)} →</button>` : `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-arch="1">Final step: Overall architecture &amp; flow →</button>`;
   if (sd.sim < P.sim.length - 1) return `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-ch="${sd.sim + 1}">Next chapter: ${esc7(P.sim[sd.sim + 1].title)} →</button>`;
   const ready = sdD().cc.filter((c) => SD_CONCEPTS[c.id]), nx = ready[ready.findIndex((c) => c.id === sd.id) + 1], op2 = document.querySelector('#sd .sd-mode [data-mode="op"]'), run = document.querySelector('#sd .sd-mode [data-mode="play"]'), on = op2 || run;
-  return `<div class="sd-nextrow">${on ? `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-mode-go="${op2 ? "op" : "play"}">${op2 ? "Now operate it yourself" : "Now run it yourself"} →</button>` : `<button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>`}` + (nx ? `<button type="button" class="btn${on ? "" : " primary"}" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc7(nx.title)} →</button>` : `<button type="button" class="btn${on ? "" : " primary"}" data-sdgo="${sd.deck === "ai" ? "#/ai-system-design/problems" : "#/system-design/evolution"}">Next step: ${sd.deck === "ai" ? "Design AI products" : "Grow one system"} →</button>`) + `</div>${chLessonCta("concept", sd.id)}`;
+  return `<div class="sd-nextrow">${on ? `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-mode-go="${op2 ? "op" : "play"}">${op2 ? "Now operate it yourself" : "Now run it yourself"} →</button>` : `<button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>`}` + (nx ? `<button type="button" class="btn${on ? "" : " primary"}" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc7(nx.title)} →</button>` : `<button type="button" class="btn${on ? "" : " primary"}" data-abgo="${sd.deck === "ai" ? "#/ai-system-design/problems" : "#/system-design/evolution"}">Next step: ${sd.deck === "ai" ? "Design AI products" : "Grow one system"} →</button>`) + `</div>${chLessonCta("concept", sd.id)}`;
 }
 function sdFacts(S, st) {
   const t = sdTime(st), tot = sdTotal(S, sd.k), box = st.to && st.from !== st.to ? st.to : st.from, tools = sdToolsFor(box);
@@ -3608,6 +3594,10 @@ function sdLblBB(el) {
   const s = parseFloat(getComputedStyle(el).strokeWidth) || 0;
   return { x: b.x - s, y: b.y - s, w: b.w + 2 * s, h: b.h + 2 * s };
 }
+function sdPartBB(g) {
+  const n = g && sdProb().node.find((x) => x.id === g.dataset.node), K = SD_F && SD_F.K;
+  return n && sdUnion([{ x: n.x - 0.66 * K, y: n.y - SD_TOP, w: 1.32 * K, h: SD_TOP + SD_F.foot }, sdLblBB(g.querySelector(".sd-lbl"))]);
+}
 var sdUnion = (bs) => {
   bs = bs.filter(Boolean);
   if (!bs.length) return null;
@@ -3623,10 +3613,7 @@ function sdCamera(c, S, st, fly) {
   let cam = full;
   if (!sd.full) {
     const s0 = st || S.step[0], ids = s0 ? [...new Set([s0.from, s0.to].filter(Boolean))] : [];
-    const part = (id) => {
-      const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector(".sd-top"), l = g && g.querySelector(".sd-lbl");
-      return g && sdUnion([t && sdBB(t), sdLblBB(l)]);
-    };
+    const part = (id) => sdPartBB(svg.querySelector(`[data-node="${id}"]`));
     const held = (id) => {
       const d = svg.querySelector(`.sd-data[data-of="${id}"]`);
       return d && sdBB(d);
@@ -3641,6 +3628,7 @@ function sdCamera(c, S, st, fly) {
       found: for (const withHeld of [true, false]) for (const t of [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]) {
         const at = fly.at(t), cb = { x: own.x + at.x, y: own.y + at.y, w: own.width, h: own.height };
         if (nb && sdOverlap(cb, nb) > 0) continue;
+        if (cb.x < 2 || cb.x + cb.w > SD_W - 2 || cb.y < SD_Y0 + 2) continue;
         const U = pad(sdUnion([part(dest), withHeld && held(dest), cb]));
         if (fits(U)) {
           T = U;
@@ -3648,6 +3636,16 @@ function sdCamera(c, S, st, fly) {
           chip.dataset.rest = `translate(${at.x},${at.y})`;
           if (!svg.querySelector("#sd-pkt")) chip.setAttribute("transform", chip.dataset.rest);
           break found;
+        }
+      }
+      const b = part(dest);
+      if (!fits(T) && b) {
+        const x = Math.max(4, Math.min(SD_W - own.width - 4, b.x + b.w / 2 - own.width / 2)), y = Math.max(SD_Y0 + 2, b.y - own.height - 6), U = pad(sdUnion([b, { x, y, w: own.width, h: own.height }]));
+        if (fits(U)) {
+          T = U;
+          fly.restAt = { x: x - own.x, y: y - own.y };
+          chip.dataset.rest = `translate(${(x - own.x).toFixed(1)},${(y - own.y).toFixed(1)})`;
+          if (!svg.querySelector("#sd-pkt")) chip.setAttribute("transform", chip.dataset.rest);
         }
       }
     }
@@ -3674,7 +3672,7 @@ function sdCamera(c, S, st, fly) {
   const inside = (b) => b && b.x >= cam.x - 1 && b.y >= cam.y - 1 && b.x + b.w <= cam.x + cam.w + 1 && b.y + b.h <= cam.y + cam.h + 1;
   const off = /* @__PURE__ */ new Set();
   svg.querySelectorAll("[data-node]").forEach((g) => {
-    const top = g.querySelector(".sd-top"), b = sdUnion([top && sdBB(top), sdLblBB(g.querySelector(".sd-lbl"))]);
+    const b = sdPartBB(g);
     const out = !sd.full && !inside(b);
     g.classList.toggle("sd-off", out);
     if (out) off.add(g.dataset.node);
@@ -3860,7 +3858,7 @@ function sdFly(w) {
     g.setAttribute("cx", at.x);
     g.setAttribute("cy", at.y);
     if (chip) {
-      const c = w.at(Math.min(e * 2, 1) * (w.rest || 0.5));
+      const q = Math.min(e * 2, 1), p = w.at(q * (w.rest || 0.5)), c = w.restAt ? { x: p.x + (w.restAt.x - p.x) * q, y: p.y + (w.restAt.y - p.y) * q } : p;
       chip.setAttribute("transform", `translate(${c.x},${c.y})`);
     }
     if (k < 1) sd.anim = requestAnimationFrame(tick);
@@ -4758,6 +4756,7 @@ export {
   sdFitBoard,
   sdBB,
   sdLblBB,
+  sdPartBB,
   sdUnion,
   sdCamera,
   sdStatsHtml,

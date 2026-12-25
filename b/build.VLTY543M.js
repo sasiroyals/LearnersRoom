@@ -1,6 +1,6 @@
 import {
   sdOpen
-} from "./c.FCDZL3O3.js";
+} from "./c.MFDPSGPO.js";
 import {
   CH_DATA
 } from "./c.M2X5NQPP.js";
@@ -13,17 +13,17 @@ import {
 import "./c.DFV54LCO.js";
 
 // src/js/24-build.js
-import { $ as $5, esc as esc5, store as store4 } from "lr-shell";
+import { $ as $6, esc as esc6, store as store4 } from "lr-shell";
 import { PAGES, setMode as setMode3 } from "lr-shell";
 import { toast as toast5 } from "lr-shell";
-import { RIG_DWH_SCAN, RIG_GEO_CELLS as RIG_GEO_CELLS2, RIG_GLYPH as RIG_GLYPH3, RIG_KINDS as RIG_KINDS5, RIG_SEM_HIT, Rig as Rig4, RigModel as RigModel3, rigFmt as rigFmt6, rigState } from "lr-shell";
+import { RIG_DWH_SCAN, RIG_GEO_CELLS as RIG_GEO_CELLS2, RIG_GLYPH as RIG_GLYPH3, RIG_KINDS as RIG_KINDS6, RIG_SEM_HIT, Rig as Rig5, RigModel as RigModel3, rigFmt as rigFmt7, rigState } from "lr-shell";
 import { s3Floor } from "lr-shell";
 
 // src/js/24a-build-edit.js
-import { $ as $2, esc as esc2 } from "lr-shell";
+import { $ as $3, esc as esc3 } from "lr-shell";
 import { mode } from "lr-shell";
 import { toast as toast2 } from "lr-shell";
-import { RIG_GLYPH as RIG_GLYPH2, RIG_KINDS as RIG_KINDS2, RIG_SVG as RIG_SVG2, Rig as Rig2, rigFmt as rigFmt2 } from "lr-shell";
+import { RIG_GLYPH as RIG_GLYPH2, RIG_KINDS as RIG_KINDS3, RIG_SVG as RIG_SVG2, Rig as Rig3, rigFmt as rigFmt3 } from "lr-shell";
 
 // src/js/24b-build-tools.js
 import { $, esc, store } from "lr-shell";
@@ -32,8 +32,8 @@ import { RIG_GEO_CELLS, RIG_GLYPH, RIG_KINDS, RIG_SVG, Rig, rigFmt } from "lr-sh
 var BD_SAVED_KEY = "lr.build.saved";
 var BD_SAVED_MAX = 40;
 function bdToolButtons() {
-  return `<button type="button" class="btn sm" id="bd-tidy" title="Arrange parts in columns, users on the left">Tidy</button>
-    <button type="button" class="btn sm" id="bd-designs" aria-haspopup="dialog">Designs</button>
+  return `<button type="button" class="btn sm" id="bd-tidy" title="Arrange parts in columns, users on the left">Tidy up</button>
+    <button type="button" class="btn sm" id="bd-designs" aria-haspopup="dialog" title="Save this design, or open one you saved">Save</button>
     <button type="button" class="btn sm" id="bd-export" aria-haspopup="menu">Export</button>
     <button type="button" class="btn sm" id="bd-reset" title="Start again with only the users (undo brings it back)">Reset</button>`;
 }
@@ -192,8 +192,7 @@ function bdDuplicateMany(ids) {
     const c = bdClean(n);
     c.id = bdNewId(n.kind);
     delete c.label;
-    c.x = Math.min(BD_W - 40, n.x + 40);
-    c.y = Math.min(BD_H - 70, n.y + 40);
+    Object.assign(c, bdRoom(n.x + 40, n.y + 100));
     map[n.id] = c.id;
     B.nodes.push(c);
   });
@@ -280,10 +279,10 @@ function bdTidy() {
       n._k = ps.length ? ps.reduce((s, p) => s + p.y, 0) / ps.length : n.y;
     });
     col.sort((a, b) => a._k - b._k || a.y - b.y);
-    const c = col.length, gap = Math.min(150, (BD_H - 150) / Math.max(1, c)), mid = (BD_H - 30) / 2;
+    const c = col.length, gap = Math.min(150, (BD_H - 110) / Math.max(1, c - 1)), mid = (BD_H - 30) / 2;
     col.forEach((n, j) => {
       n.x = xs(i);
-      n.y = Math.round(Math.max(50, Math.min(BD_H - 80, mid + (j - (c - 1) / 2) * gap)));
+      n.y = Math.round(Math.max(40, Math.min(BD_H - 70, mid + (j - (c - 1) / 2) * gap)));
       delete n._k;
     });
   });
@@ -328,6 +327,7 @@ function bdBottleneck(M) {
       top = n;
     }
   });
+  bd.busy = top && !bd.link ? top.id : null;
   if (!top || bd.link) {
     g.innerHTML = "";
     return;
@@ -607,6 +607,191 @@ function bdExportPng() {
 }
 window.LR_BUILD = Object.assign(window.LR_BUILD || {}, { selectMany: bdSelectMany, removeMany: bdRemoveMany, duplicateMany: bdDuplicateMany, align: bdAlign, tidy: bdTidy, reset: bdReset, saveAs: bdSaveAs, saved: bdSaved, open: bdOpenDesign, check: bdCheckDesign, svg: bdSvgString });
 
+// src/js/24f-build-servers.js
+import { $ as $2, esc as esc2 } from "lr-shell";
+import { RIG_KINDS as RIG_KINDS2, Rig as Rig2, rigFmt as rigFmt2 } from "lr-shell";
+var bdHasServers = (n) => !!n && !["client", "breaker", "ext"].includes(n.kind);
+var bdOne = (n) => n.kind === "gpu" ? "GPU server" : n.kind === "worker" ? "worker" : n.kind === "search" ? "copy" : "server";
+function bdDeadList(n) {
+  const all = n.n || 1, down = Math.min(all, n.down || 0), L = (n._dead || []).filter((i) => i < all);
+  while (L.length > down) L.pop();
+  for (let i = all - 1; i >= 0 && L.length < down; i--) if (!L.includes(i)) L.push(i);
+  n._dead = L;
+  return L;
+}
+function bdChanged(n, say) {
+  bdTick();
+  bdSide();
+  bdBarPlace();
+  bdAnnounce(say);
+}
+function bdKill(n, i) {
+  const L = bdDeadList(n), all = n.n || 1;
+  if (L.length >= all) return;
+  if (i == null) {
+    i = all - 1;
+    while (L.includes(i)) i--;
+  }
+  L.push(i);
+  n.down = L.length;
+  bdChanged(n, `${bdName(n)}: ${all - n.down} of ${all} running`);
+}
+function bdHeal(n, i) {
+  if (i == null) n._dead = [];
+  else n._dead = bdDeadList(n).filter((x) => x !== i);
+  n.down = n._dead.length;
+  bdChanged(n, `${bdName(n)}: ${(n.n || 1) - n.down} of ${n.n || 1} running`);
+}
+function bdGrow(n, by) {
+  const v = Math.max(1, Math.min(BD_MAX_N, (n.n || 1) + by));
+  if (v === (n.n || 1)) return;
+  const L = bdDeadList(n);
+  bdCommit();
+  n.n = v;
+  n._dead = L.filter((i) => i < v);
+  n.down = n._dead.length;
+  bdSave();
+  bdRedraw();
+  bdChanged(n, `${bdName(n)}: ${v} ${v === 1 ? bdOne(n) : bdMany(n)}`);
+}
+var bdMany = (n) => n.kind === "search" ? "copies" : bdOne(n) + "s";
+var BD_TILES = 23;
+function bdTiles(n) {
+  const all = n.n || 1, dead = bdDeadList(n), one = bdOne(n), show = all > BD_TILES ? BD_TILES - 1 : all;
+  const face = '<svg viewBox="0 0 20 22" aria-hidden="true"><rect x="3" y="1.5" width="14" height="19" rx="2.5"/><path d="M6.5 6.5h3M6.5 11h3M6.5 15.5h3M13 6.5h.1M13 11h.1M13 15.5h.1"/></svg>';
+  return Array.from({ length: show }, (_, i) => {
+    const x = dead.includes(i);
+    return `<button type="button" class="${x ? "x" : ""}" data-srv="${i}" aria-pressed="${!x}" aria-label="${esc2(one)} ${i + 1}, ${x ? "down" : "running"}" title="${x ? "Bring it back" : "Kill it"}">${face}<span>${x ? "down" : i + 1}</span></button>`;
+  }).join("") + (all > show ? `<span class="bd-more">+${all - show}</span>` : "") + `<button type="button" class="add" id="bd-tile-add" aria-label="Add a ${esc2(one)}" title="Add a ${esc2(one)}"${all >= BD_MAX_N ? " disabled" : ""}>+</button>`;
+}
+function bdServers(n) {
+  if (n.kind === "ext") return `<div class="bd-act"><button type="button" class="btn sm bd-del" id="bd-kill">${n.down ? "Bring it back" : "Provider outage"}</button></div>`;
+  if (!bdHasServers(n)) return "";
+  const all = n.n || 1, one = bdOne(n);
+  return `<div class="bd-srv" role="group" aria-label="Its ${esc2(bdMany(n))}" id="bd-srv">${bdTiles(n)}</div><p class="bd-muted">Click one to kill it or bring it back</p>
+    <div class="bd-many"><label for="bd-n">How many</label><div class="bd-step"><button type="button" id="bd-less" aria-label="One fewer">−</button><b id="bd-v-n">${all}</b><button type="button" id="bd-one-more" aria-label="One more">+</button></div>
+      <input type="range" id="bd-n" data-set="n" min="1" max="${BD_MAX_N}" value="${all}"></div>
+    <div class="bd-act bd-act2"><button type="button" class="btn sm bd-pri" id="bd-add1">Add a ${esc2(one)}</button><button type="button" class="btn sm bd-kill" id="bd-kill">Kill one</button><button type="button" class="btn sm bd-heal" id="bd-heal"></button></div>`;
+}
+function bdServersBind(n) {
+  const on = (id, f) => {
+    const b = $2(id);
+    if (b) b.onclick = f;
+  };
+  on("#bd-kill", () => n.kind === "ext" && n.down ? bdHeal(n) : bdKill(n));
+  on("#bd-heal", () => bdHeal(n));
+  on("#bd-add1", () => bdGrow(n, 1));
+  on("#bd-one-more", () => bdGrow(n, 1));
+  on("#bd-less", () => bdGrow(n, -1));
+  const box = $2("#bd-srv");
+  if (!box) return;
+  box._key = bdServersKey(n);
+  box.onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "bd-tile-add") {
+      bdGrow(n, 1);
+      const a2 = $2("#bd-tile-add");
+      if (a2) a2.focus({ preventScroll: true });
+      return;
+    }
+    const i = +b.dataset.srv;
+    bdDeadList(n).includes(i) ? bdHeal(n, i) : bdKill(n, i);
+    const a = $2(`#bd-srv [data-srv="${i}"]`);
+    if (a) a.focus({ preventScroll: true });
+  };
+}
+var bdServersKey = (n) => (n.n || 1) + ":" + bdDeadList(n).join(".");
+function bdServersLive(M) {
+  const n = bd.sel && bd.B.nodes.find((x) => x.id === bd.sel), s = $2("#bd-state");
+  if (!n || !s) return;
+  const all = n.n || 1, down = bdHasServers(n) ? bdDeadList(n).length : n.down || 0, r = M.node[n.id] || {}, busy = Math.round(Math.min(999, (r.util || 0) * 100));
+  const t = n.kind === "client" ? `${rigFmt2.rps(bd.B.rps)} requests a second` : (bdHasServers(n) ? `${all - down} of ${all} running · ` : n.kind === "ext" && down ? "Down · " : "") + `${busy}% busy`;
+  if (s.textContent !== t) s.textContent = t;
+  s.classList.toggle("bad", n.kind !== "client" && ((r.util || 0) > 1 || down >= all && r.offered > 0.5));
+  const box = $2("#bd-srv");
+  if (!box) return;
+  const k = bdServersKey(n);
+  if (box._key !== k) {
+    box._key = k;
+    box.innerHTML = bdTiles(n);
+    const v = $2("#bd-v-n");
+    if (v) v.textContent = all;
+    const rg = $2("#bd-n");
+    if (rg && +rg.value !== all) rg.value = all;
+  }
+  const h = $2("#bd-heal"), kb = $2("#bd-kill");
+  h.hidden = !down;
+  h.textContent = down > 1 ? `Bring all ${down} back` : "Bring it back";
+  kb.disabled = down >= all;
+  $2("#bd-less").disabled = all <= 1;
+}
+function bdBarBind() {
+  const host = $2("#bd-rig"), old = $2("#bd-bar");
+  if (!host) return;
+  if (old) old.remove();
+  host.insertAdjacentHTML("beforeend", '<div class="bd-bar3" id="bd-bar" role="toolbar" aria-label="The selected part" hidden><button type="button" class="a" data-bar="add">+ Add</button><button type="button" class="k" data-bar="kill">Kill one</button><button type="button" data-bar="heal">Bring back</button></div>');
+  $2("#bd-bar").onclick = (e) => {
+    const b = e.target.closest("[data-bar]"), n = bd.B.nodes.find((x) => x.id === bd.sel);
+    if (!b || !n) return;
+    ({ add: () => bdGrow(n, 1), kill: () => bdKill(n), heal: () => bdHeal(n) })[b.dataset.bar]();
+  };
+  bdBarPlace();
+}
+function bdBarPlace() {
+  const bar = $2("#bd-bar"), R = bd.R;
+  if (!bar || !R || !R.F) return;
+  const n = bd.sel && bd.multi.length < 2 && bd.B.nodes.find((x2) => x2.id === bd.sel);
+  if (!bdHasServers(n) || bd.link || bd.chPlay || bd.drag && bd.drag.moved) {
+    bar.hidden = true;
+    return;
+  }
+  const all = n.n || 1, down = bdDeadList(n).length, [a, k, h] = bar.children;
+  a.disabled = all >= BD_MAX_N;
+  k.disabled = down >= all;
+  h.hidden = !down;
+  bar.hidden = false;
+  const p = Rig2.at(R, n), s = R.svg.getBoundingClientRect(), o = $2("#bd-rig").getBoundingClientRect(), z = s.width / R.view.w;
+  const x = s.left - o.left + (p.x - R.view.x) * z, top = s.top - o.top + (p.y - R.view.y - R.F.top) * z - (bd.busy === n.id ? 30 * z : 6) - bar.offsetHeight, w = bar.offsetWidth / 2 + 6;
+  const y = top >= 4 ? top : s.top - o.top + (p.y - R.view.y + R.F.foot) * z + 40 * z;
+  bar.style.left = Math.max(w, Math.min(o.width - w, x)).toFixed(1) + "px";
+  bar.style.top = y.toFixed(1) + "px";
+}
+function bdVerdict(M) {
+  const B = bd.B, U = B.nodes.find((n) => n.kind === "client"), k = rigFmt2.rps, of = (n) => M.node[n.id] || {}, nm = (n) => esc2(bdName(n));
+  if (!B.edges.some((e) => e[0] === U.id)) return ["", "<b>Nothing is connected yet.</b> Drag from a dot on Users to the first part."];
+  const P = B.nodes.filter((n) => n.kind !== "client" && n.kind !== "monitor"), dead = P.find((n) => (n.down || 0) >= (n.n || 1) && of(n).offered > 0.5);
+  if (dead) return ["bad", `<b>${nm(dead)} is down.</b> ${k(of(dead).offered)} requests a second reach it and nobody answers.`];
+  const lost = P.find((n) => (of(n).lost || 0) > 0.5);
+  if (lost) return ["bad", `<b>${nm(lost)} has nothing behind it.</b> Connect it to the part that does the work.`];
+  const top = P.reduce((a, n) => !a || (of(n).util || 0) > (of(a).util || 0) ? n : a, null);
+  if (!top) return ["", ""];
+  const u = of(top).util || 0;
+  if (u > 1) return ["bad", `<b>${nm(top)} is the bottleneck.</b> ${k(of(top).offered)} a second arrive and it can take ${k(of(top).offered / u)}.`];
+  if (M.errPct >= 1) return ["bad", `<b>${rigFmt2.pct(M.errPct)} of requests fail.</b> Press Review below to see why.`];
+  if (u > 0.85) return ["warn", `<b>${nm(top)} is near its limit.</b> It is ${Math.round(u * 100)}% busy, so waiting time is climbing.`];
+  return ["good", `<b>All calm.</b> The busiest part, ${nm(top)}, is at ${Math.round(u * 100)}%. Push the traffic up.`];
+}
+function bdScore(M) {
+  const el = $2("#bd-score");
+  if (!el) return;
+  if (!el.firstChild) el.innerHTML = `<div class="bd-sc">${["Requests answered", "p95 latency", "Busiest part", "Cost a month"].map((t) => `<div><span>${t}</span><b></b></div>`).join("")}</div><p class="bd-say"></p>`;
+  const slow = bd.B.nodes.some((n) => n.kind === "gpu") ? 4e3 : 500, max = Math.max(0, ...bd.B.nodes.filter((n) => n.kind !== "client").map((n) => (M.node[n.id] || {}).util || 0));
+  const [st, say] = bdVerdict(M), on = Math.max(0, 100 - M.errPct);
+  const V = [[(M.errPct >= 0.05 && M.errPct < 99.95 ? on.toFixed(1) : Math.round(on)) + "%", M.errPct >= 1 ? "bad" : "good"], [rigFmt2.ms(M.p95), M.p95 > slow ? "bad" : ""], [Math.round(Math.min(9.99, max) * 100) + "%", max > 1 ? "bad" : ""], [rigFmt2.usd(M.cost), ""]];
+  el.querySelectorAll(".bd-sc>div").forEach((d, i) => {
+    const b = d.lastChild;
+    if (b.textContent !== V[i][0]) b.textContent = V[i][0];
+    d.className = V[i][1];
+  });
+  const p = el.lastChild;
+  if (p._say !== say) {
+    p._say = say;
+    p.innerHTML = say;
+    p.className = "bd-say " + st;
+  }
+}
+
 // src/js/24a-build-edit.js
 function bdPorts() {
   const F = bd.R.F, h = 0.72 * F.K;
@@ -623,7 +808,7 @@ function bdNewId(kind) {
 }
 function bdName(id) {
   const n = typeof id === "string" ? bd.B.nodes.find((x) => x.id === id) : id;
-  return n ? n.label || RIG_KINDS2[n.kind].name : String(id);
+  return n ? n.label || RIG_KINDS3[n.kind].name : String(id);
 }
 function bdSends(n) {
   return !["monitor", "search", "ext", "blob", "geo", "dwh", "registry", "gpu", "vector", "embed", "guard"].includes(n.kind);
@@ -710,12 +895,12 @@ function bdRedo() {
   return true;
 }
 function bdHistUI() {
-  const u = $2("#bd-undo"), r = $2("#bd-redo");
+  const u = $3("#bd-undo"), r = $3("#bd-redo");
   if (u) u.disabled = !bd.undo.length;
   if (r) r.disabled = !bd.redo.length;
 }
 function bdAnnounce(t) {
-  const el = $2("#bd-live");
+  const el = $3("#bd-live");
   if (el) {
     el.textContent = "";
     setTimeout(() => el.textContent = t, 30);
@@ -775,8 +960,7 @@ function bdDuplicate(id) {
   const c = bdClean(n);
   c.id = bdNewId(n.kind);
   delete c.label;
-  c.x = Math.min(BD_W - 40, n.x + 36);
-  c.y = Math.min(BD_H - 70, n.y + 36);
+  Object.assign(c, bdRoom(n.x + 36, n.y + 100));
   B.nodes.push(c);
   bd.sel = c.id;
   bd.esel = null;
@@ -825,7 +1009,7 @@ function bdDecorate() {
       if (e.button !== 0) return;
       e.stopPropagation();
       e.preventDefault();
-      Rig2.tipHide(R);
+      Rig3.tipHide(R);
       bdMenuClose();
       bdLinkStart({ fixed: n.id, src: true, x0: e.clientX, y0: e.clientY, port: p.dataset.side });
     }));
@@ -866,13 +1050,13 @@ function bdEdgeMark() {
 }
 function bdEdgeSide(box) {
   const [a, b] = bd.esel.split(">"), M = bd.M, e = M && M.edge[bd.esel] || { rate: 0, fail: 0 }, na = bd.B.nodes.find((x) => x.id === a), nb = bd.B.nodes.find((x) => x.id === b);
-  box.innerHTML = `<h2>Wire</h2><p class="bd-edge-h"><b>${esc2(bdName(na))}</b><svg class="ico" viewBox="0 0 24 24" aria-label="sends requests to"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b>${esc2(bdName(nb))}</b></p>
-    <dl class="bd-facts bd-facts2"><div><dt>Carrying now</dt><dd>${rigFmt2.rps(e.rate)}/s</dd></div><div><dt>Failing at ${esc2(bdName(nb))}</dt><dd>${rigFmt2.rps(e.fail)}/s</dd></div></dl>
-    <p class="bd-help">${esc2(bdEdgeRule(na, nb))}</p>
+  box.innerHTML = `<h2>Wire</h2><p class="bd-edge-h"><b>${esc3(bdName(na))}</b><svg class="ico" viewBox="0 0 24 24" aria-label="sends requests to"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b>${esc3(bdName(nb))}</b></p>
+    <dl class="bd-facts bd-facts2"><div><dt>Carrying now</dt><dd>${rigFmt3.rps(e.rate)}/s</dd></div><div><dt>Failing at ${esc3(bdName(nb))}</dt><dd>${rigFmt3.rps(e.fail)}/s</dd></div></dl>
+    <p class="bd-help">${esc3(bdEdgeRule(na, nb))}</p>
     <div class="bd-act"><button type="button" class="btn sm" id="bd-rev-w">Reverse direction</button><button type="button" class="btn sm bd-del" id="bd-del-w">Delete wire</button></div>
     <p class="bd-muted">Drag either end handle onto another part to move that end.</p>`;
-  $2("#bd-rev-w").onclick = () => bdReverse(bd.esel);
-  $2("#bd-del-w").onclick = () => bdUnlink(bd.esel);
+  $3("#bd-rev-w").onclick = () => bdReverse(bd.esel);
+  $3("#bd-del-w").onclick = () => bdUnlink(bd.esel);
 }
 function bdEdgeRule(na, nb) {
   const k = na.kind, t = nb.kind, sibs = bd.B.edges.filter((e) => e[0] === na.id && bd.B.nodes.find((x) => x.id === e[1]).kind !== "monitor").length;
@@ -901,7 +1085,7 @@ function bdEdgeRule(na, nb) {
   return sibs > 1 ? `Requests are split evenly over the ${sibs} wires leaving ${bdName(na)}.` : `Everything ${bdName(na)} serves goes down this wire.`;
 }
 function bdAnchor(n, side) {
-  const p = bdPorts().find((x) => x[0] === side), q = Rig2.at(bd.R, n);
+  const p = bdPorts().find((x) => x[0] === side), q = Rig3.at(bd.R, n);
   return p ? { x: q.x + p[1], y: q.y + p[2] } : q;
 }
 function bdLinkStart(L) {
@@ -930,14 +1114,14 @@ function bdLinkStart(L) {
       g.classList.toggle("bd-no", !L.ok[id]);
     }
   });
-  $2("#bd-rig").classList.add("linking");
+  $3("#bd-rig").classList.add("linking");
   bdHint();
 }
 function bdLinkMove(cx, cy) {
   const L = bd.link, R = bd.R;
   if (!L) return;
   if (!L.moved && Math.abs(cx - L.x0) + Math.abs(cy - L.y0) > 6) L.moved = true;
-  const p = Rig2.toFlat(R, cx, cy), F = bd.B.nodes.find((n) => n.id === L.fixed);
+  const p = Rig3.toFlat(R, cx, cy), F = bd.B.nodes.find((n) => n.id === L.fixed);
   let tid = null;
   const el = document.elementFromPoint(cx, cy), g = el && el.closest && el.closest("#bd-rig .rig-n");
   if (g && g.dataset.id !== L.fixed) tid = g.dataset.id;
@@ -956,9 +1140,9 @@ function bdLinkMove(cx, cy) {
   const T = tid && bd.B.nodes.find((n) => n.id === tid);
   const pv = R.svg.querySelector(".bd-prev");
   let d;
-  if (T && L.ok[tid]) d = L.src ? Rig2.path(F, T, R) : Rig2.path(T, F, R);
+  if (T && L.ok[tid]) d = L.src ? Rig3.path(F, T, R) : Rig3.path(T, F, R);
   else {
-    const A = L.port ? bdAnchor(F, L.port) : Rig2.at(R, F), q = Rig2.toSvg(R, cx, cy);
+    const A = L.port ? bdAnchor(F, L.port) : Rig3.at(R, F), q = Rig3.toSvg(R, cx, cy);
     d = L.src ? bdFree(A, q) : bdFree(q, A);
   }
   pv.setAttribute("d", d);
@@ -966,7 +1150,7 @@ function bdLinkMove(cx, cy) {
   pv.classList.toggle("snap", !!(T && L.ok[tid]));
   pv.classList.toggle("bad", !!(T && !L.ok[tid]));
   pv.setAttribute("marker-end", "url(#bd-arrow-on)");
-  const why = $2("#bd-why"), sb = $2("#bd-rig").getBoundingClientRect();
+  const why = $3("#bd-why"), sb = $3("#bd-rig").getBoundingClientRect();
   if (T && !L.ok[tid]) {
     why.textContent = L.why[tid];
     why.hidden = false;
@@ -986,7 +1170,7 @@ function bdLinkTarget(tid) {
 function bdLinkEnd(cx, cy) {
   const L = bd.link;
   if (!L) return;
-  const tid = L.target, p = cx == null ? null : Rig2.toFlat(bd.R, cx, cy);
+  const tid = L.target, p = cx == null ? null : Rig3.toFlat(bd.R, cx, cy);
   bdLinkClear();
   if (tid && L.ok[tid]) {
     if (L.rewire) {
@@ -1020,9 +1204,9 @@ function bdLinkClear() {
   }
   R.gN.querySelectorAll(".rig-n").forEach((g) => g.classList.remove("bd-ok", "bd-no", "bd-snap", "bd-from"));
   R.gW.querySelectorAll(".bd-ghost").forEach((g) => g.classList.remove("bd-ghost"));
-  const why = $2("#bd-why");
+  const why = $3("#bd-why");
   if (why) why.hidden = true;
-  const rig = $2("#bd-rig");
+  const rig = $3("#bd-rig");
   if (rig) rig.classList.remove("linking");
   bdHint();
 }
@@ -1033,10 +1217,10 @@ function bdLinkCancel() {
   bdAnnounce("Connection cancelled");
 }
 function bdHint() {
-  const h = $2("#bd-hint");
+  const h = $3("#bd-hint");
   if (!h) return;
   const L = bd.link;
-  h.textContent = L ? L.rewire ? "Drop the end on the part it should connect to. Esc cancels." : L.kbd ? `Connecting from ${bdName(L.fixed)}: arrow keys choose a part, Enter connects, Esc cancels.` : L.src ? `Drop on a highlighted part to send ${bdName(L.fixed)}'s requests there, or on empty canvas to add a new part. Esc cancels.` : "Drop on the part that should send requests here." : "Drag from a dot on a part to another part to connect them. Right-click for more.";
+  h.textContent = L ? L.rewire ? "Drop the end on the part it should connect to. Esc cancels." : L.kbd ? `Connecting from ${bdName(L.fixed)}: arrow keys choose a part, Enter connects, Esc cancels.` : L.src ? `Drop on a highlighted part to send ${bdName(L.fixed)}'s requests there, or on empty canvas to add a new part. Esc cancels.` : "Drop on the part that should send requests here." : "Click a part to change it. Drag from one of its dots to connect it. Right-click for more.";
 }
 function bdLinkKeys() {
   const id = bd.sel;
@@ -1061,14 +1245,14 @@ function bdLinkKbdShow() {
   const L = bd.link, id = L.list[L.i], F = bd.B.nodes.find((n) => n.id === L.fixed), T = bd.B.nodes.find((n) => n.id === id);
   bdLinkTarget(id);
   const pv = bd.R.svg.querySelector(".bd-prev");
-  pv.setAttribute("d", Rig2.path(F, T, bd.R));
+  pv.setAttribute("d", Rig3.path(F, T, bd.R));
   pv.removeAttribute("hidden");
   pv.classList.add("snap");
   pv.setAttribute("marker-end", "url(#bd-arrow-on)");
   bdAnnounce(`${bdName(T)}. Enter to connect.`);
 }
 function bdMenuClose() {
-  const m = $2("#bd-menu");
+  const m = $3("#bd-menu");
   if (m) {
     m.remove();
     if (bd.menuFrom && document.contains(bd.menuFrom)) bd.menuFrom.focus({ preventScroll: true });
@@ -1082,7 +1266,7 @@ function bdMenu(cx, cy, items, head) {
   m.id = "bd-menu";
   m.className = "bd-menu";
   m.setAttribute("role", "menu");
-  m.innerHTML = (head ? `<p class="bd-menu-h">${esc2(head)}</p>` : "") + items.map((it, i) => it === "-" ? "<hr>" : `<button type="button" role="menuitem" data-i="${i}" ${it.off ? "disabled" : ""}><span>${esc2(it.label)}</span>${it.key ? `<kbd>${esc2(it.key)}</kbd>` : ""}</button>`).join("");
+  m.innerHTML = (head ? `<p class="bd-menu-h">${esc3(head)}</p>` : "") + items.map((it, i) => it === "-" ? "<hr>" : `<button type="button" role="menuitem" data-i="${i}" ${it.off ? "disabled" : ""}><span>${esc3(it.label)}</span>${it.key ? `<kbd>${esc3(it.key)}</kbd>` : ""}</button>`).join("");
   document.body.append(m);
   bdMenuPlace(m, cx, cy);
   m.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => {
@@ -1126,7 +1310,7 @@ function bdPartMenu(cx, cy, at) {
   m.className = "bd-menu bd-pick";
   m.setAttribute("role", "dialog");
   m.setAttribute("aria-label", "Add a part");
-  m.innerHTML = `<p class="bd-menu-h">${from ? `Add a part that ${esc2(bdName(from))} sends to` : "Add a part here"}</p><input type="search" class="bd-menu-q" placeholder="Search parts" aria-label="Search parts"><div class="bd-menu-l" role="listbox" aria-label="Parts"></div>`;
+  m.innerHTML = `<p class="bd-menu-h">${from ? `Add a part that ${esc3(bdName(from))} sends to` : "Add a part here"}</p><input type="search" class="bd-menu-q" placeholder="Search parts" aria-label="Search parts"><div class="bd-menu-l" role="listbox" aria-label="Parts"></div>`;
   document.body.append(m);
   const q = m.querySelector("input"), list = m.querySelector(".bd-menu-l");
   const okFor = (k) => !from || bdKindOk(from, k);
@@ -1135,11 +1319,11 @@ function bdPartMenu(cx, cy, at) {
     const has = (txt) => (" " + txt.toLowerCase()).includes(" " + t);
     const score = (k) => {
       if (!t) return 1;
-      const K = RIG_KINDS2[k];
+      const K = RIG_KINDS3[k];
       return has(K.name + " " + K.short) ? 3 : has(bdCat(k)) ? 2 : has(K.help.replace(/[^a-z ]/gi, " ")) ? 1 : 0;
     };
     const ks = BD_PALETTE.filter((k) => okFor(k) && score(k) > 0).sort((a, b) => score(b) - score(a));
-    list.innerHTML = ks.length ? ks.map((k, i) => `<button type="button" role="option" data-k="${k}" aria-selected="${i === 0}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS2[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH2[k]}</svg><span>${esc2(RIG_KINDS2[k].name)}</span></button>`).join("") : `<p class="bd-muted">No part matches “${esc2(q.value)}”.</p>`;
+    list.innerHTML = ks.length ? ks.map((k, i) => `<button type="button" role="option" data-k="${k}" aria-selected="${i === 0}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS3[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH2[k]}</svg><span>${esc3(RIG_KINDS3[k].name)}</span></button>`).join("") : `<p class="bd-muted">No part matches “${esc3(q.value)}”.</p>`;
     list.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => pick(b.dataset.k));
   };
   const pick = (k) => {
@@ -1156,7 +1340,7 @@ function bdPartMenu(cx, cy, at) {
         bdRedraw();
         bdSide();
         bdTick();
-        bdAnnounce(`Added ${RIG_KINDS2[k].name}, connected from ${bdName(from)}`);
+        bdAnnounce(`Added ${RIG_KINDS3[k].name}, connected from ${bdName(from)}`);
       }
     } else if (!id) bd.sel = keep;
   };
@@ -1233,11 +1417,9 @@ function bdNodeMenu(id, cx, cy) {
     "-",
     { label: "Duplicate", key: "Ctrl D", off: user, run: () => bdDuplicate(id) },
     { label: "Select everything connected", run: () => bdSelectConnected(id) },
-    { label: dead ? "Bring it back" : "Kill one instance", off: user, run: () => {
-      n.down = dead ? 0 : (n.down || 0) + 1;
-      bdTick();
-      bdSide();
-    } },
+    { label: `Add a ${bdOne(n)}`, off: !bdHasServers(n), run: () => bdGrow(n, 1) },
+    { label: n.kind === "ext" ? dead ? "Bring it back" : "Provider outage" : `Kill one ${bdOne(n)}`, off: user || n.kind === "breaker" || dead && n.kind !== "ext", run: () => dead ? bdHeal(n) : bdKill(n) },
+    { label: "Bring all back", off: !n.down, run: () => bdHeal(n) },
     { label: "Remove", key: "Del", off: user, run: () => bdRemove(id) }
   ], bdName(n));
 }
@@ -1253,7 +1435,7 @@ function bdEdgeMenu(key, cx, cy) {
   ], `${bdName(a)} → ${bdName(b)}`);
 }
 function bdCanvasMenu(cx, cy) {
-  const p = Rig2.toSvg(bd.R, cx, cy);
+  const p = Rig3.toFlat(bd.R, cx, cy);
   bdMenu(cx, cy, [
     { label: "Add a part here…", run: () => bdPartMenu(cx, cy, { x: p.x, y: p.y }) },
     { label: "Select all", key: "Ctrl A", run: () => bdSelectMany(bd.B.nodes.map((n) => n.id)) },
@@ -1262,13 +1444,13 @@ function bdCanvasMenu(cx, cy) {
     { label: "Undo", key: "Ctrl Z", off: !bd.undo.length, run: bdUndo },
     { label: "Redo", key: "Ctrl Shift Z", off: !bd.redo.length, run: bdRedo },
     "-",
-    { label: "Fit to view", key: "0", run: () => Rig2.setView(bd.R, bd.R.base) }
+    { label: "Fit to view", key: "0", run: () => Rig3.setView(bd.R, bd.R.base) }
   ]);
 }
 function bdEditBind() {
-  const R = bd.R, rig = $2("#bd-rig");
-  $2("#bd-undo").onclick = bdUndo;
-  $2("#bd-redo").onclick = bdRedo;
+  const R = bd.R, rig = $3("#bd-rig");
+  $3("#bd-undo").onclick = bdUndo;
+  $3("#bd-redo").onclick = bdRedo;
   bdHistUI();
   bdHint();
   rig.insertAdjacentHTML("beforeend", '<div class="bd-why" id="bd-why" role="status" hidden></div><p class="sr-only" id="bd-live" aria-live="polite"></p>');
@@ -1298,7 +1480,7 @@ function bdEditBind() {
     }
     const g = e.target.closest(".rig-n"), w = e.target.closest(".rig-w");
     e.preventDefault();
-    Rig2.tipHide(R);
+    Rig3.tipHide(R);
     if (g) bdNodeMenu(g.dataset.id, e.clientX, e.clientY);
     else if (w) bdEdgeMenu(w.dataset.e, e.clientX, e.clientY);
     else bdCanvasMenu(e.clientX, e.clientY);
@@ -1318,7 +1500,7 @@ window.addEventListener("pointerup", (e) => {
   bdLinkEnd(e.clientX, e.clientY);
 });
 window.addEventListener("pointerdown", (e) => {
-  const m = $2("#bd-menu");
+  const m = $3("#bd-menu");
   if (m && !m.contains(e.target)) bdMenuClose();
 }, true);
 window.addEventListener("blur", () => {
@@ -1334,7 +1516,7 @@ document.addEventListener("keydown", (e) => {
   if (mode !== "build" || !bd.R) return;
   const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-  if ($2("#bd-menu") || $2("#ws-keysbox")) return;
+  if ($3("#bd-menu") || $3("#ws-keysbox")) return;
   if (bd.link && bd.link.kbd) {
     const L = bd.link;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
@@ -1409,22 +1591,22 @@ document.addEventListener("keydown", (e) => {
 });
 
 // src/js/24c-challenge-engine.js
-import { RIG_KINDS as RIG_KINDS3, RIG_TIMEOUT, RigModel, rigFmt as rigFmt3, rigTopo } from "lr-shell";
+import { RIG_KINDS as RIG_KINDS4, RIG_TIMEOUT, RigModel, rigFmt as rigFmt4, rigTopo } from "lr-shell";
 var CH_COMPUTE = ["web", "app", "worker"];
 var CH_STORE = ["sql", "nosql", "blob"];
 var CH_MANAGED = ["dns", "cdn", "blob", "ext"];
 var CH_SLOW = ["sql", "nosql", "blob", "search", "ext"];
 var CH_SCEN = {
-  normal: { name: "Normal traffic", secs: 10, line: (T) => `${rigFmt3.rps(T.rps)} requests a second, steady.`, at(t, D, T) {
+  normal: { name: "Normal traffic", secs: 10, line: (T) => `${rigFmt4.rps(T.rps)} requests a second, steady.`, at(t, D, T) {
     D.rps = T.rps;
   } },
-  peak: { name: "Peak traffic", secs: 10, line: (T) => `The daily peak: ${rigFmt3.rps(T.peak)} requests a second, steady.`, at(t, D, T) {
+  peak: { name: "Peak traffic", secs: 10, line: (T) => `The daily peak: ${rigFmt4.rps(T.peak)} requests a second, steady.`, at(t, D, T) {
     D.rps = T.peak;
   } },
   spike: {
     name: "Sudden spike",
     secs: 60,
-    line: (T) => `Traffic jumps from ${rigFmt3.rps(T.rps)} to ${rigFmt3.rps(T.spike)} a second in 5 seconds, holds for 30, then falls back.`,
+    line: (T) => `Traffic jumps from ${rigFmt4.rps(T.rps)} to ${rigFmt4.rps(T.spike)} a second in 5 seconds, holds for 30, then falls back.`,
     at(t, D, T) {
       D.rps = t < 5 ? T.rps : t < 10 ? T.rps + (T.spike - T.rps) * (t - 5) / 5 : t < 40 ? T.spike : T.rps;
     }
@@ -1432,7 +1614,7 @@ var CH_SCEN = {
   cold: {
     name: "Cold cache",
     secs: 40,
-    line: (T) => `Every cache and CDN restarts empty at ${rigFmt3.rps(T.rps)} a second; hit rates climb back as keys return.`,
+    line: (T) => `Every cache and CDN restarts empty at ${rigFmt4.rps(T.rps)} a second; hit rates climb back as keys return.`,
     at(t, D, T) {
       D.rps = T.rps;
       D.nodes.forEach((n) => {
@@ -1446,7 +1628,7 @@ var CH_SCEN = {
   appfail: {
     name: "App server failure",
     secs: 20,
-    line: (T) => `One instance of every web, app and worker group dies at ${rigFmt3.rps(T.rps)} a second. A group of one is gone entirely.`,
+    line: (T) => `One instance of every web, app and worker group dies at ${rigFmt4.rps(T.rps)} a second. A group of one is gone entirely.`,
     at(t, D, T) {
       D.rps = T.rps;
       D.nodes.forEach((n) => {
@@ -1503,20 +1685,20 @@ var CH_SCEN = {
   backlog: {
     name: "Queue backlog",
     secs: 90,
-    line: (T) => `For 30 seconds every queue consumer runs at half speed (a slow downstream API), at ${rigFmt3.rps(T.rps)} a second. Then it recovers.`,
+    line: (T) => `For 30 seconds every queue consumer runs at half speed (a slow downstream API), at ${rigFmt4.rps(T.rps)} a second. Then it recovers.`,
     at(t, D, T) {
       D.rps = T.rps;
       if (t < 5 || t >= 35) return;
       const cons = new Set(D.edges.filter(([a]) => D.nodes.some((n) => n.id === a && (n.kind === "queue" || n.kind === "kafka"))).map((e) => e[1]));
       D.nodes.forEach((n) => {
-        if (cons.has(n.id)) n.cap = (n._cap0 || RIG_KINDS3[n.kind].cap) * 0.5;
+        if (cons.has(n.id)) n.cap = (n._cap0 || RIG_KINDS4[n.kind].cap) * 0.5;
       });
     }
   },
   viral: {
     name: "Viral moment",
     secs: 40,
-    line: (T) => `At 5 s one item goes viral: for 30 seconds ${Math.round((T.viral || 0) * 100)}% of all traffic to sharded stores and cache clusters is for that one key (normally ${Math.round((T.hot || 0) * 100)}%), at ${rigFmt3.rps(T.rps)} a second.`,
+    line: (T) => `At 5 s one item goes viral: for 30 seconds ${Math.round((T.viral || 0) * 100)}% of all traffic to sharded stores and cache clusters is for that one key (normally ${Math.round((T.hot || 0) * 100)}%), at ${rigFmt4.rps(T.rps)} a second.`,
     at(t, D, T) {
       D.rps = T.rps;
       D.hot = t >= 5 && t < 35 ? T.viral || 0 : T.hot || 0;
@@ -1525,7 +1707,7 @@ var CH_SCEN = {
   authfail: {
     name: "Auth service outage",
     secs: 40,
-    line: (T) => `Every auth service is down from 5 s to 25 s, at ${rigFmt3.rps(T.rps)} a second. Requests that must be checked there fail; requests carrying a signed token do not need it.`,
+    line: (T) => `Every auth service is down from 5 s to 25 s, at ${rigFmt4.rps(T.rps)} a second. Requests that must be checked there fail; requests carrying a signed token do not need it.`,
     at(t, D, T) {
       D.rps = T.rps;
       D.nodes.forEach((n) => {
@@ -1536,7 +1718,7 @@ var CH_SCEN = {
   extfail: {
     name: "Outside API outage",
     secs: 40,
-    line: (T) => `Every outside API stops answering from 5 s to 25 s, at ${rigFmt3.rps(T.rps)} a second: calls to it hang until the 2 s timeout unless a circuit breaker answers first.`,
+    line: (T) => `Every outside API stops answering from 5 s to 25 s, at ${rigFmt4.rps(T.rps)} a second: calls to it hang until the 2 s timeout unless a circuit breaker answers first.`,
     at(t, D, T) {
       D.rps = T.rps;
       D.nodes.forEach((n) => {
@@ -1547,7 +1729,7 @@ var CH_SCEN = {
   indexfail: {
     name: "Search index outage",
     secs: 60,
-    line: (T) => `Every search index is down from 5 s to 25 s, at ${rigFmt3.rps(T.rps)} a second. Then it comes back and must catch up.`,
+    line: (T) => `Every search index is down from 5 s to 25 s, at ${rigFmt4.rps(T.rps)} a second. Then it comes back and must catch up.`,
     at(t, D, T) {
       D.rps = T.rps;
       D.nodes.forEach((n) => {
@@ -1558,11 +1740,11 @@ var CH_SCEN = {
   slowdep: {
     name: "Slow downstream dependency",
     secs: 20,
-    line: (T) => `Every database, search index, object store and outside API takes five times longer per request, at ${rigFmt3.rps(T.rps)} a second.`,
+    line: (T) => `Every database, search index, object store and outside API takes five times longer per request, at ${rigFmt4.rps(T.rps)} a second.`,
     at(t, D, T) {
       D.rps = T.rps;
       D.nodes.forEach((n) => {
-        if (CH_SLOW.includes(n.kind)) n.ms = RIG_KINDS3[n.kind].ms * 5;
+        if (CH_SLOW.includes(n.kind)) n.ms = RIG_KINDS4[n.kind].ms * 5;
       });
     }
   }
@@ -1570,7 +1752,7 @@ var CH_SCEN = {
 CH_SCEN.flow = {
   name: "Does it work?",
   secs: 3,
-  line: (T) => `A light load first, ${rigFmt3.rps(chLight(T))} requests a second: every request must reach your design, get an answer, and do the jobs this challenge needs, before speed, availability, busy-ness or cost are judged.`,
+  line: (T) => `A light load first, ${rigFmt4.rps(chLight(T))} requests a second: every request must reach your design, get an answer, and do the jobs this challenge needs, before speed, availability, busy-ness or cost are judged.`,
   at(t, D, T) {
     D.rps = chLight(T);
   }
@@ -1685,7 +1867,7 @@ function chRun(design, T, scen) {
     let depth = 0, drain = 0;
     D.nodes.filter((n) => n.kind === "queue" || n.kind === "kafka").forEach((qn) => {
       const r = M.node[qn.id];
-      const cap = D.edges.filter((e) => e[0] === qn.id).map((e) => D.nodes.find((n) => n.id === e[1])).filter(Boolean).reduce((s, c) => s + (chPaused(D, c) ? 0 : (c.cap || RIG_KINDS3[c.kind].cap) * Math.max(0, (c.n || 1) - (c.down || 0))), 0);
+      const cap = D.edges.filter((e) => e[0] === qn.id).map((e) => D.nodes.find((n) => n.id === e[1])).filter(Boolean).reduce((s, c) => s + (chPaused(D, c) ? 0 : (c.cap || RIG_KINDS4[c.kind].cap) * Math.max(0, (c.n || 1) - (c.down || 0))), 0);
       q[qn.id] = r.held || 0;
       depth += q[qn.id];
       drain += Math.max(0, cap - r.served);
@@ -1776,11 +1958,11 @@ function chMetric(res, flows, metric) {
   if (metric in flows) return flows[metric];
   return res[metric];
 }
-var CH_UNITS = { flow_in: (v) => rigFmt3.rps(v) + "/s", flow_unanswered: (v) => v < 0.01 ? "none" : rigFmt3.rps(v) + "/s unanswered", reach_keep: (v) => rigFmt3.rps(v) + "/s", avail: (v) => v >= 99.995 ? "100%" : Math.floor(v * 100) / 100 + "%", p95: (v) => rigFmt3.ms(v), p99: (v) => rigFmt3.ms(v), err: (v) => rigFmt3.pct(v), cost: (v) => rigFmt3.usd(v) + "/mo", depth_max: (v) => Math.round(v).toLocaleString("en-US") + " jobs", drain_s: (v) => v === Infinity ? "never" : Math.round(v) + " s", stream_lag: (v) => Math.round(v) + " s" };
+var CH_UNITS = { flow_in: (v) => rigFmt4.rps(v) + "/s", flow_unanswered: (v) => v < 0.01 ? "none" : rigFmt4.rps(v) + "/s unanswered", reach_keep: (v) => rigFmt4.rps(v) + "/s", avail: (v) => v >= 99.995 ? "100%" : Math.floor(v * 100) / 100 + "%", p95: (v) => rigFmt4.ms(v), p99: (v) => rigFmt4.ms(v), err: (v) => rigFmt4.pct(v), cost: (v) => rigFmt4.usd(v) + "/mo", depth_max: (v) => Math.round(v).toLocaleString("en-US") + " jobs", drain_s: (v) => v === Infinity ? "never" : Math.round(v) + " s", stream_lag: (v) => Math.round(v) + " s" };
 function chFmt(metric, v) {
   if (CH_UNITS[metric]) return CH_UNITS[metric](v);
   if (metric.startsWith("util:")) return v >= 9 ? "down" : Math.round(v * 100) + "%";
-  if (metric.startsWith("reach:")) return rigFmt3.rps(v) + "/s";
+  if (metric.startsWith("reach:")) return rigFmt4.rps(v) + "/s";
   return Math.round(v * 1e3) / 10 + "%";
 }
 function chFmtTarget(c) {
@@ -1853,25 +2035,24 @@ function chBlame(run) {
 window.LR_CH_ENGINE = { deadEnds: chDeadEnds, data: CH_DATA, checks: chChecks, run: chRun, scens: chScens, evaluate: chEvaluate, flows: chFlows, scen: CH_SCEN, fmt: chFmt, target: chFmtTarget };
 
 // src/js/24d-challenges.js
-import { sdPath } from "lr-shell";
-import { $ as $4, RM as RM2, esc as esc4, store as store3 } from "lr-shell";
+import { $ as $5, RM as RM2, esc as esc5, store as store3 } from "lr-shell";
 import { lrSteps } from "lr-shell";
 import { lrHas as lrHas2, lrWith as lrWith2 } from "lr-shell";
-import { mode as mode3, setMode as setMode2 } from "lr-shell";
+import { lrTabOf, mode as mode3, setMode as setMode2 } from "lr-shell";
 import { pd as pd2, toast as toast4 } from "lr-shell";
 import { tnAskAbout } from "lr-shell";
 import { CH_LEVELS, chJSON as chJSON2, chKey as chKey2, chLevelName, chP as chP2 } from "lr-shell";
 import { routeSync as routeSync2 } from "lr-shell";
-import { RIG_KINDS as RIG_KINDS4, Rig as Rig3, RigModel as RigModel2, rigFmt as rigFmt5 } from "lr-shell";
+import { RIG_KINDS as RIG_KINDS5, Rig as Rig4, RigModel as RigModel2, rigFmt as rigFmt6 } from "lr-shell";
 
 // src/js/24e-challenge-modes.js
-import { $ as $3, RM, esc as esc3, store as store2 } from "lr-shell";
+import { $ as $4, RM, esc as esc4, store as store2 } from "lr-shell";
 import { lrHas, lrWith } from "lr-shell";
 import { mode as mode2, setMode } from "lr-shell";
 import { pd, toast as toast3 } from "lr-shell";
 import { CH_DAILY_D, CH_DAILY_KEY, CH_IVLOG, chDailyLog, chJSON, chKey, chP } from "lr-shell";
 import { routeSync } from "lr-shell";
-import { rigFmt as rigFmt4 } from "lr-shell";
+import { rigFmt as rigFmt5 } from "lr-shell";
 var CH_IV_RUNS = 3;
 function chDKey() {
   if (bd.daily) return CH_DAILY_D;
@@ -1925,7 +2106,7 @@ function chIvStart() {
   renderBuild();
 }
 function chIvTick() {
-  const C = bd.ch, iv = C && chP(C.id).iv, el = $3("#ch-clock");
+  const C = bd.ch, iv = C && chP(C.id).iv, el = $4("#ch-clock");
   if (!iv || bd.chMode !== "interview") {
     clearInterval(bd.chIvT);
     bd.chIvT = 0;
@@ -1975,7 +2156,7 @@ async function chIvFinish(timeUp) {
   bd.chRes = { E, sig, D };
   bd.chIvRep = rep;
   renderBuild();
-  const tt = $3("#ch-tests");
+  const tt = $4("#ch-tests");
   if (tt) tt.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "start" });
 }
 function chIvAbandon() {
@@ -2005,11 +2186,11 @@ function chModeBar() {
 }
 function chModeBind() {
   document.querySelectorAll("#build [data-chm]").forEach((b) => b.onclick = () => chSetMode(b.dataset.chm));
-  const g = $3("#ch-ivgo");
+  const g = $4("#ch-ivgo");
   if (g) g.onclick = chIvStart;
-  const d = $3("#ch-ivdone");
+  const d = $4("#ch-ivdone");
   if (d) d.onclick = () => chIvFinish(false);
-  const q = $3("#ch-ivquit");
+  const q = $4("#ch-ivquit");
   if (q) q.onclick = () => {
     if (!q.dataset.sure) {
       q.dataset.sure = "1";
@@ -2030,7 +2211,7 @@ function chIvReport() {
   if (!r) return "";
   return `<div class="ch-ivrep ${r.ok ? "ok" : "no"}"><h4>Interview result</h4><dl class="ch-nums">
     <div><dt>Tests passed</dt><dd class="tnum">${r.passed} of ${r.total}</dd></div><div><dt>Time used</dt><dd class="tnum">${chClock(r.secs)} of ${chClock(r.limit)}${r.timeUp ? " (time ran out)" : ""}</dd></div>
-    <div><dt>Test runs before the end</dt><dd class="tnum">${r.runs} of ${CH_IV_RUNS}</dd></div><div><dt>Monthly cost</dt><dd class="tnum">${rigFmt4.usd(r.cost)}</dd></div></dl>
+    <div><dt>Test runs before the end</dt><dd class="tnum">${r.runs} of ${CH_IV_RUNS}</dd></div><div><dt>Monthly cost</dt><dd class="tnum">${rigFmt5.usd(r.cost)}</dd></div></dl>
     <p>${r.ok ? "Your final design meets every requirement the simulator checks, without hints or the reference." : "The tests below show what your final design missed. Switch to Guided to keep working on it with hints, or start another interview."}</p>
     <button type="button" class="btn sm" id="ch-ivkeep">Continue this design in Guided</button></div>`;
 }
@@ -2049,15 +2230,15 @@ function chPath(C, E) {
     return { s, n: chChecks(C).filter((c2) => c2.scen === s).length, ok: cs.filter((c2) => c2.pass).length, run: !!E };
   });
   const cur = E ? st.findIndex((x) => x.ok < x.n) : 0;
-  const steps = `<ol class="ch-path">${st.map((x, i) => `<li class="${x.run ? x.ok === x.n ? "p-ok" : "p-no" : ""}${i === cur ? " p-cur" : ""}"><span class="ch-pi">${x.run && x.ok === x.n ? CH_TICK : i + 1}</span><span>${esc3(CH_SCEN[x.s].name)}<em class="tnum">${x.run ? `${x.ok}/${x.n}` : `${x.n} test${x.n > 1 ? "s" : ""}`}</em></span></li>`).join("")}</ol>`;
-  if (!E) return `<div class="ch-guide">${steps}<p><b>Start with “${esc3(CH_SCEN[scens[0]].name)}”</b> ${esc3(CH_SCEN[scens[0]].line(C.traffic))} Build until you think it holds, then run the tests.</p></div>`;
+  const steps = `<ol class="ch-path">${st.map((x, i) => `<li class="${x.run ? x.ok === x.n ? "p-ok" : "p-no" : ""}${i === cur ? " p-cur" : ""}"><span class="ch-pi">${x.run && x.ok === x.n ? CH_TICK : i + 1}</span><span>${esc4(CH_SCEN[x.s].name)}<em class="tnum">${x.run ? `${x.ok}/${x.n}` : `${x.n} test${x.n > 1 ? "s" : ""}`}</em></span></li>`).join("")}</ol>`;
+  if (!E) return `<div class="ch-guide">${steps}<p><b>Start with “${esc4(CH_SCEN[scens[0]].name)}”</b> ${esc4(CH_SCEN[scens[0]].line(C.traffic))} Build until you think it holds, then run the tests.</p></div>`;
   if (cur < 0) return `<div class="ch-guide">${steps}<p><b>Every scenario passes.</b> Compare with the reference to see another way, or try it in Interview mode.</p></div>`;
   const c = E.checks.find((x) => x.scen === st[cur].s && !x.pass), k = chP(C.id).hints || 0;
-  return `<div class="ch-guide">${steps}<p><b>Next: ${esc3(chSent(CH_SCEN[c.scen].name))}</b> “${esc3(c.label)}” measured <span class="tnum">${esc3(chFmt(c.metric, c.measured))}</span> and needs ${esc3(chFmtTarget(c))}. ${esc3(c.fix)}</p>
+  return `<div class="ch-guide">${steps}<p><b>Next: ${esc4(chSent(CH_SCEN[c.scen].name))}</b> “${esc4(c.label)}” measured <span class="tnum">${esc4(chFmt(c.metric, c.measured))}</span> and needs ${esc4(chFmtTarget(c))}. ${esc4(c.fix)}</p>
     <span class="ch-tlb"><button type="button" class="ch-tl-b" data-play="${c.scen}">Watch this run on your canvas</button>${k < C.hints.length ? `<button type="button" class="ch-tl-b" id="ch-ghint">Still stuck? Hint ${k + 1} of ${C.hints.length}</button>` : ""}</span></div>`;
 }
 function chGuideBind() {
-  const h = $3("#ch-ghint");
+  const h = $4("#ch-ghint");
   if (!h) return;
   h.onclick = () => {
     const C = bd.ch;
@@ -2066,7 +2247,7 @@ function chGuideBind() {
     });
     bd.chTab = "hints";
     document.querySelectorAll("#build [data-bt]").forEach((x) => x.setAttribute("aria-selected", x.dataset.bt === "hints"));
-    $3("#ch-bp").innerHTML = chBrief("hints");
+    $4("#ch-bp").innerHTML = chBrief("hints");
     const t = document.querySelector('#build [data-bt="hints"] .tnum');
     if (t) t.textContent = `${chP(C.id).hints}/${C.hints.length}`;
     chBriefBind();
@@ -2130,7 +2311,7 @@ function chDailyBanner() {
   const D = bd.daily;
   if (!D) return "";
   const C = bd.ch, r = chDailyLog()[D.date] || {}, bad = C.bad[D.bad];
-  return `<div class="ch-daily-b${r.solved ? " ok" : ""}"><p><b>${r.solved ? "Fixed." : "Someone built this, and it breaks."}</b> ${r.solved ? `Every test passes after ${r.runs} run${r.runs === 1 ? "" : "s"}. A new broken design arrives tomorrow.` : `The design on the canvas is “${esc3(bad.name)}”. Run the tests to see what fails, watch the failing run on your canvas, then change the design until every test passes.`}</p>
+  return `<div class="ch-daily-b${r.solved ? " ok" : ""}"><p><b>${r.solved ? "Fixed." : "Someone built this, and it breaks."}</b> ${r.solved ? `Every test passes after ${r.runs} run${r.runs === 1 ? "" : "s"}. A new broken design arrives tomorrow.` : `The design on the canvas is “${esc4(bad.name)}”. Run the tests to see what fails, watch the failing run on your canvas, then change the design until every test passes.`}</p>
     ${chDailyStreak() ? `<span class="tnum">${chDailyStreak()} day${chDailyStreak() === 1 ? "" : "s"} in a row</span>` : ""}</div>`;
 }
 function chDailyRecord(E) {
@@ -2149,8 +2330,8 @@ function chDailyRecord(E) {
 function chDailyCard() {
   const T = pd.today(), P = chDailyPick(T), C = CH_BY[P.id], r = chDailyLog()[T] || {}, s = chDailyStreak();
   if (!C) return "";
-  return `<section class="ch-daily" aria-label="Daily fix"><div><p class="al-eye">Daily fix · ${esc3(pd.fmt(T))}</p><h2>${esc3(C.title)}</h2>
-    <p>${r.solved ? `Fixed in ${r.runs} run${r.runs === 1 ? "" : "s"}. Come back tomorrow for another broken design.` : `A broken design is waiting: “${esc3(C.bad[P.bad].name)}”. Find what fails under the challenge's tests and fix it.`}</p></div>
+  return `<section class="ch-daily" aria-label="Daily fix"><div><p class="al-eye">Daily fix · ${esc4(pd.fmt(T))}</p><h2>${esc4(C.title)}</h2>
+    <p>${r.solved ? `Fixed in ${r.runs} run${r.runs === 1 ? "" : "s"}. Come back tomorrow for another broken design.` : `A broken design is waiting: “${esc4(C.bad[P.bad].name)}”. Find what fails under the challenge's tests and fix it.`}</p></div>
     <div class="ch-daily-r"><span class="tnum">${s ? `${s} day${s === 1 ? "" : "s"} in a row` : "No streak yet"}</span><button type="button" class="${r.solved ? "btn" : "btn-ink"}" id="ch-dgo">${r.solved ? "Open it again" : r.runs ? "Keep fixing" : "Fix it"}</button></div></section>`;
 }
 window.LR_CH = Object.assign(window.LR_CH || {}, { daily: chDailyOpen, dailyPick: chDailyPick, dailyLog: chDailyLog, dailyStreak: chDailyStreak, dailyPool: CH_DAILY_POOL, setMode: chSetMode, ivStart: chIvStart, ivFinish: chIvFinish, ivRuns: CH_IV_RUNS });
@@ -2181,8 +2362,8 @@ function chOrigin(C) {
   const R = C.reported || [];
   if (!R.length) return `<p class="ch-orig"><b>General interview practice.</b> Written for Learners Room and not linked to any company.</p>`;
   const conf = { high: "High confidence", medium: "Medium confidence", low: "Low confidence: a related question, not this exact one" };
-  return `<div class="ch-orig"><b>Reported in interviews by candidates</b><ul>${R.map((r) => `<li><span class="ch-co">${esc4(r.company)}</span> ${esc4(r.asked)} <span class="ch-own">(in our words)</span> · <a href="${esc4(r.url)}" target="_blank" rel="noopener">${esc4(r.source)}</a>${r.date ? `, ${esc4(r.date)}` : ""} · ${esc4(conf[r.confidence] || r.confidence)}</li>`).join("")}</ul>
-    <p>These are candidates' own accounts, collected by the source named and checked by us on ${esc4(R[0].verified || "")}. They are not questions confirmed or published by the company, and the company did not write, review or endorse this challenge. The brief, numbers, tests and reference here are written independently for Learners Room.</p>
+  return `<div class="ch-orig"><b>Reported in interviews by candidates</b><ul>${R.map((r) => `<li><span class="ch-co">${esc5(r.company)}</span> ${esc5(r.asked)} <span class="ch-own">(in our words)</span> · <a href="${esc5(r.url)}" target="_blank" rel="noopener">${esc5(r.source)}</a>${r.date ? `, ${esc5(r.date)}` : ""} · ${esc5(conf[r.confidence] || r.confidence)}</li>`).join("")}</ul>
+    <p>These are candidates' own accounts, collected by the source named and checked by us on ${esc5(R[0].verified || "")}. They are not questions confirmed or published by the company, and the company did not write, review or endorse this challenge. The brief, numbers, tests and reference here are written independently for Learners Room.</p>
     <p class="ch-tm">${CH_TM}</p></div>`;
 }
 function chLessons(C) {
@@ -2202,16 +2383,6 @@ function chForLesson(kind, id) {
   const key = kind + ":" + id, all = CH_DATA.filter((C) => (C.lessons || []).includes(key));
   const pick = (L) => L.find((C) => C.source === "lesson") || L[0];
   return pick(all.filter((C) => C.lessons[0] === key)) || pick(all);
-}
-function chTabs(active) {
-  const done = CH_DATA.filter((C) => chP2(C.id).solved).length;
-  return `${sdPath("sd", "build", { build: [done, CH_DATA.length] })}<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active === "free"}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active === "lib"}">Interview challenges <span class="tnum">${done ? done + "/" : ""}${CH_DATA.length}</span></button></div>`;
-}
-function chTabsBind() {
-  document.querySelectorAll("#build [data-chv]").forEach((b) => b.onclick = () => {
-    if (b.getAttribute("aria-selected") === "true" && !bd.ch) return;
-    chLeave(b.dataset.chv);
-  });
 }
 function chReset() {
   bd.undo = [];
@@ -2264,7 +2435,7 @@ function chLeave(view) {
     chReset();
     bd.ch = null;
     bd.daily = null;
-    bd.B = bdLoad() || bdPreset("starter");
+    bd.B = bdLoad() || bdFirst();
     bd.B.rpsBase = bd.B.rps;
   }
   bd.view = view === "lib" ? "lib" : "free";
@@ -2282,19 +2453,26 @@ function chRoute(sub) {
     chDailyOpen();
     return;
   }
-  const v = sub === "challenges" ? "lib" : "free";
-  if (bd.ch || bd.view !== v) {
+  const v = sub === "challenges" ? "lib" : "free", ai = sub === "ai", other = v === "free" && !!bd.ai !== ai;
+  if (other) {
+    bdStop();
+    chReset();
+    bd.ai = ai;
+    if (!bd.ch) bd.B = null;
+  }
+  if (bd.ch || bd.view !== v || other) {
     bdStop();
     if (bd.ch) {
       chReset();
       bd.ch = null;
       bd.daily = null;
-      bd.B = bdLoad() || bdPreset("starter");
+      bd.B = bdLoad() || bdFirst();
       bd.B.rpsBase = bd.B.rps;
     }
     bd.view = v;
     renderBuild();
   }
+  lrTabOf("build");
 }
 function chRows() {
   const q = chf.q.trim().toLowerCase(), tm = CH_TIMES.find((t) => t[0] === chf.time);
@@ -2315,7 +2493,7 @@ function chMoreCount() {
 }
 function chRow(C, meta) {
   const p = chP2(C.id), ln = chLevelName(C.level);
-  return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc4(C.title)}${C.source === "lesson" ? '<span class="ix-tag">after a lesson</span>' : ""}</span><span class="ch-rm">${meta}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ""}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`;
+  return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc5(C.title)}${C.source === "lesson" ? '<span class="ix-tag">after a lesson</span>' : ""}</span><span class="ch-rm">${meta}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ""}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`;
 }
 function chProgLine(ps) {
   const d = ps.filter((C) => chStatus(C.id) === "done").length, st = ps.filter((C) => chStatus(C.id) === "started").length;
@@ -2327,7 +2505,7 @@ function chLibByLevel(rows) {
   return CH_LEVELS.map(([lv, ln]) => {
     const ps = rows.filter((C) => C.level === lv);
     if (!ps.length) return "";
-    return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter((C) => chP2(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map((C) => chRow(C, `${chCompanies(C).length ? `<span class="ch-rep">Reported: ${esc4(chCompanies(C).join(", "))}</span> · ` : ""}${esc4((C.topics || []).join(" · "))}`)).join("")}</ol></section>`;
+    return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter((C) => chP2(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map((C) => chRow(C, `${chCompanies(C).length ? `<span class="ch-rep">Reported: ${esc5(chCompanies(C).join(", "))}</span> · ` : ""}${esc5((C.topics || []).join(" · "))}`)).join("")}</ol></section>`;
   }).join("");
 }
 function chLibByCompany(rows) {
@@ -2335,15 +2513,15 @@ function chLibByCompany(rows) {
   const part = (key, name, ps, sub, meta) => {
     if (!ps.length) return "";
     const P = chProgLine(ps);
-    return `<section class="ix-group ch-co-g" data-co="${esc4(key)}"><h2>${esc4(name)}${P.html}</h2><p class="ch-co-sub">${sub}</p>
+    return `<section class="ix-group ch-co-g" data-co="${esc5(key)}"><h2>${esc5(name)}${P.html}</h2><p class="ch-co-sub">${sub}</p>
       <div class="ds-bar ch-co-bar" role="img" aria-label="${P.d} of ${ps.length} passed"><i style="width:${Math.round(100 * P.d / ps.length)}%"></i></div>
       <ol class="ix-rows ch-rows">${ps.map((C) => chRow(C, meta(C))).join("")}</ol></section>`;
   };
   const out = cos.map(([co]) => {
     const ps = rows.filter((C) => chCompanies(C).includes(co));
-    return part(co, co, ps, `${ps.length} ${ps.length === 1 ? "question" : "questions"} that candidates say they were asked at ${esc4(co)}, in our words. Each one names its source; none is confirmed by ${esc4(co)}.`, (C) => {
+    return part(co, co, ps, `${ps.length} ${ps.length === 1 ? "question" : "questions"} that candidates say they were asked at ${esc5(co)}, in our words. Each one names its source; none is confirmed by ${esc5(co)}.`, (C) => {
       const r = (C.reported || []).filter((x) => x.company === co);
-      return r.map((x) => `<span class="ch-asked">${esc4(x.asked)}</span> <span class="ch-conf c-${esc4(x.confidence)}">${esc4(CH_CONF[x.confidence] || x.confidence)}</span>`).join(" · ");
+      return r.map((x) => `<span class="ch-asked">${esc5(x.asked)}</span> <span class="ch-conf c-${esc5(x.confidence)}">${esc5(CH_CONF[x.confidence] || x.confidence)}</span>`).join(" · ");
     });
   }).join("");
   const gen = chf.co === "all" || chf.co === "general" ? part(
@@ -2351,23 +2529,23 @@ function chLibByCompany(rows) {
     "General practice",
     rows.filter((C) => !chCompanies(C).length),
     "Written for Learners Room. No report links these to a particular company.",
-    (C) => esc4((C.topics || []).join(" · "))
+    (C) => esc5((C.topics || []).join(" · "))
   ) : "";
   return out + gen;
 }
 function chRenderLib(box) {
   const done = CH_DATA.filter((C) => chP2(C.id).solved).length, rows = chRows();
   const seg = (key, opts, label) => `<div class="seg" role="radiogroup" aria-label="${label}" style="grid-template-columns:repeat(${opts.length},auto)">${opts.map(([v, l]) => `<button type="button" role="radio" data-f="${key}" data-v="${v}" aria-checked="${chf[key] === v}">${l}</button>`).join("")}</div>`;
-  const chips = (key, opts, label) => `<div class="ch-fg" role="group" aria-label="${label}"><span class="ch-fl">${label}</span><span class="ch-fo">${opts.map(([v, l, n]) => `<button type="button" class="chip" data-fc="${key}" data-v="${esc4(v)}" aria-pressed="${key === "cc" ? chf.cc.includes(v) : chf[key] === v}">${esc4(l)}${n != null ? ` <span class="tnum">${n}</span>` : ""}</button>`).join("")}</span></div>`;
+  const chips = (key, opts, label) => `<div class="ch-fg" role="group" aria-label="${label}"><span class="ch-fl">${label}</span><span class="ch-fo">${opts.map(([v, l, n]) => `<button type="button" class="chip" data-fc="${key}" data-v="${esc5(v)}" aria-pressed="${key === "cc" ? chf.cc.includes(v) : chf[key] === v}">${esc5(l)}${n != null ? ` <span class="tnum">${n}</span>` : ""}</button>`).join("")}</span></div>`;
   const cos = chCoList(), more = chMoreCount(), cnt = rows.length;
   const levels = CH_LEVELS.filter(([l]) => CH_DATA.some((C) => C.level === l));
-  box.innerHTML = `<div class="bd-in ch-lib">${chTabs("lib")}
+  box.innerHTML = `<div class="bd-in ch-lib">
     <header class="bd-head"><div><p class="al-eye">System design</p><h1>Interview challenges</h1>
       <p class="bd-lede">Each challenge gives you a brief, real numbers and an empty canvas. Build the system, then run the tests: your design is sent through normal traffic, peaks, spikes and failures, and every requirement is measured. Any architecture that meets the numbers passes.</p></div></header>
     <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${done}</b> of ${CH_DATA.length} passed<span>· results come from running your own design, step by step</span></div><div class="ds-bar"><i style="width:${Math.round(100 * done / CH_DATA.length)}%"></i></div></div>
     ${chDailyCard()}
     <div class="ch-view">${seg("view", [["all", "By difficulty"], ["co", "By company"]], "Group challenges")}</div>
-    <div class="ix-filters ch-filters"><div class="ix-frow"><label class="ds-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="ch-q" placeholder="Find a challenge or topic" value="${esc4(chf.q)}" autocomplete="off" aria-label="Find a challenge"></label>
+    <div class="ix-filters ch-filters"><div class="ix-frow"><label class="ds-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="ch-q" placeholder="Find a challenge or topic" value="${esc5(chf.q)}" autocomplete="off" aria-label="Find a challenge"></label>
       ${levels.length > 1 ? seg("lvl", [["all", "All levels"], ...levels], "Difficulty") : ""}${seg("st", [["all", "Any status"], ["new", "Not started"], ["started", "Started"], ["done", "Passed"]], "Status")}
       <button type="button" class="chip ch-more" id="ch-more" aria-expanded="${chf.more}" aria-controls="ch-morep">More filters${more ? ` <span class="tnum">${more}</span>` : ""}</button></div>
       ${chf.more ? `<div class="ch-morep" id="ch-morep">
@@ -2380,9 +2558,8 @@ function chRenderLib(box) {
       <p class="ch-count" aria-live="polite"><span class="tnum">${cnt}</span> of ${CH_DATA.length} challenges${more || chf.lvl !== "all" || chf.st !== "all" || chf.q.trim() ? ' <button type="button" class="ch-clear" id="ch-clear">Clear filters</button>' : ""}</p></div>
     ${rows.length ? chf.view === "co" ? chLibByCompany(rows) : chLibByLevel(rows) : '<p class="ds-note">No challenge matches. Try another word, or clear a filter.</p>'}
     <p class="ch-note">${chf.view === "co" ? "A company name means candidates reported being asked a similar question there, in the source named on the challenge; confidence says how closely their account matches this brief. It does not mean the company wrote, confirmed or endorses it. " : "Company names mark questions candidates reported being asked there; each challenge names its source. "}Briefs, numbers and tests are written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems. ${CH_TM}</p></div>`;
-  chTabsBind();
   box.querySelectorAll("[data-ch]").forEach((b) => b.onclick = () => chOpen(b.dataset.ch));
-  const dg = $4("#ch-dgo");
+  const dg = $5("#ch-dgo");
   if (dg) dg.onclick = chDailyOpen;
   box.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => {
     chf[b.dataset.f] = b.dataset.v;
@@ -2396,22 +2573,22 @@ function chRenderLib(box) {
     const f = box.querySelector(`[data-fc="${k}"][data-v="${CSS.escape(v)}"]`);
     if (f) f.focus();
   });
-  $4("#ch-more").onclick = () => {
+  $5("#ch-more").onclick = () => {
     chf.more = !chf.more;
     chRenderLib(box);
-    $4("#ch-more").focus();
+    $5("#ch-more").focus();
   };
-  const cl = $4("#ch-clear");
+  const cl = $5("#ch-clear");
   if (cl) cl.onclick = () => {
     Object.assign(chf, { lvl: "all", st: "all", src: "all", q: "", co: "all", time: "all", exp: "all", cc: [] });
     chRenderLib(box);
   };
-  const qi = $4("#ch-q");
+  const qi = $5("#ch-q");
   qi.oninput = () => {
     chf.q = qi.value;
     const pos = qi.selectionStart;
     chRenderLib(box);
-    const n = $4("#ch-q");
+    const n = $5("#ch-q");
     n.focus();
     n.setSelectionRange(pos, pos);
   };
@@ -2420,9 +2597,9 @@ var CH_BTABS = [["problem", "Problem"], ["req", "Requirements"], ["nums", "Numbe
 function chHead() {
   const C = bd.ch, ls = chLessons(C);
   const iv = bd.chMode === "interview", ivOn = iv && !!chP2(C.id).iv, runs = ivOn ? CH_IV_RUNS - (chP2(C.id).iv.runs || 0) : 1;
-  return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button>${chTabs("lib")}</div>
-    <header class="bd-head ch-head"><div><p class="al-eye">${bd.daily ? `Daily fix · ${esc4(pd2.fmt(bd.daily.date))}` : "Interview challenge"} · ${chLevelName(C.level)} · about ${C.minutes} min${chCompanies(C).length ? ` · reported at ${esc4(chListWords(chCompanies(C)))}` : ""}</p><h1>${esc4(C.title)}</h1>
-      ${ls.length ? `<p class="ch-ls">Background: ${ls.map((L) => `<button type="button" class="ch-l" data-lesson="${esc4(L.id)}">${esc4(L.title)}</button>`).join(", ")}</p>` : ""}</div>
+  return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button></div>
+    <header class="bd-head ch-head"><div><p class="al-eye">${bd.daily ? `Daily fix · ${esc5(pd2.fmt(bd.daily.date))}` : "Interview challenge"} · ${chLevelName(C.level)} · about ${C.minutes} min${chCompanies(C).length ? ` · reported at ${esc5(chListWords(chCompanies(C)))}` : ""}</p><h1>${esc5(C.title)}</h1>
+      ${ls.length ? `<p class="ch-ls">Background: ${ls.map((L) => `<button type="button" class="ch-l" data-lesson="${esc5(L.id)}">${esc5(L.title)}</button>`).join(", ")}</p>` : ""}</div>
       <div class="ch-hact">${iv ? "" : '<button type="button" class="lr-pn-b cx-askbtn" id="ch-coach" aria-label="Ask Tony" title="Ask Tony about this design: Tony reads its parts and the simulator&#39;s test results"><span class="sig" aria-hidden="true"></span><span>Ask Tony</span></button>'}<button type="button" class="btn-ink" id="ch-run"${iv && !ivOn ? " hidden" : ""}>Run the tests</button></div></header>
     ${chModeBar()}${chDailyBanner()}
     <section class="ch-brief" aria-label="The brief"><div class="seg-tabs sm" role="tablist" aria-label="Brief">${CH_BTABS.map(([k, l]) => `<button type="button" role="tab" data-bt="${k}" aria-selected="${bd.chTab === k}">${l}${k === "hints" ? iv ? ' <span class="tnum">closed</span>' : ` <span class="tnum">${chP2(C.id).hints || 0}/${C.hints.length}</span>` : ""}</button>`).join("")}</div>
@@ -2437,46 +2614,46 @@ function chShape(T) {
 }
 function chBrief(tab) {
   const C = bd.ch, T = C.traffic;
-  if (tab === "req") return `<div class="ch-cols"><div><h3>Functional</h3><ul>${C.functional.map((t) => `<li>${esc4(t)}</li>`).join("")}</ul></div><div><h3>Non-functional</h3><ul>${C.nonfunctional.map((t) => `<li>${esc4(t)}</li>`).join("")}</ul></div></div>`;
+  if (tab === "req") return `<div class="ch-cols"><div><h3>Functional</h3><ul>${C.functional.map((t) => `<li>${esc5(t)}</li>`).join("")}</ul></div><div><h3>Non-functional</h3><ul>${C.nonfunctional.map((t) => `<li>${esc5(t)}</li>`).join("")}</ul></div></div>`;
   if (tab === "nums") {
-    const row = (k, v) => `<div><dt>${esc4(k)}</dt><dd>${v}</dd></div>`;
-    return `<dl class="ch-nums">${row("Normal traffic", rigFmt5.rps(T.rps) + " requests/s")}${row("Daily peak", rigFmt5.rps(T.peak) + " requests/s")}${row("Spike", rigFmt5.rps(T.spike) + " requests/s")}
-      ${row("Reads : writes", `${Math.round(T.reads * 100)} : ${Math.round((1 - T.reads) * 100)}`)}${row("Latency target", `p95 ≤ ${rigFmt5.ms(T.p95)}, p99 ≤ ${rigFmt5.ms(T.p99)}`)}${row("Availability", esc4(T.availability))}${row("Budget", rigFmt5.usd(T.budget) + " a month")}</dl>
-      <p class="ch-store"><b>Storage.</b> ${esc4(T.storage)}</p>${chShape(T)}`;
+    const row = (k, v) => `<div><dt>${esc5(k)}</dt><dd>${v}</dd></div>`;
+    return `<dl class="ch-nums">${row("Normal traffic", rigFmt6.rps(T.rps) + " requests/s")}${row("Daily peak", rigFmt6.rps(T.peak) + " requests/s")}${row("Spike", rigFmt6.rps(T.spike) + " requests/s")}
+      ${row("Reads : writes", `${Math.round(T.reads * 100)} : ${Math.round((1 - T.reads) * 100)}`)}${row("Latency target", `p95 ≤ ${rigFmt6.ms(T.p95)}, p99 ≤ ${rigFmt6.ms(T.p99)}`)}${row("Availability", esc5(T.availability))}${row("Budget", rigFmt6.usd(T.budget) + " a month")}</dl>
+      <p class="ch-store"><b>Storage.</b> ${esc5(T.storage)}</p>${chShape(T)}`;
   }
   if (tab === "tests") {
     const by = chScens(C).map((s) => ({ s, S: CH_SCEN[s], cs: chChecks(C).filter((c) => c.scen === s) }));
     return `<p class="bd-muted">Your design is run through ${by.length} scenario${by.length > 1 ? "s" : ""}, one second at a time. Each test reads a number from that run and compares it with the target.</p>
-      <ol class="ch-scl">${by.map((g) => `<li><b>${esc4(g.S.name)}</b><span>${esc4(g.S.line(T))}</span><ul>${g.cs.map((c) => `<li>${esc4(c.label)} <em class="tnum">${esc4(chFmtTarget(c))}</em></li>`).join("")}</ul></li>`).join("")}</ol>
-      <p class="ch-lim"><b>What the simulator leaves out.</b> ${esc4(C.limits)} ${esc4(CH_UNSUPPORTED.region)}</p>`;
+      <ol class="ch-scl">${by.map((g) => `<li><b>${esc5(g.S.name)}</b><span>${esc5(g.S.line(T))}</span><ul>${g.cs.map((c) => `<li>${esc5(c.label)} <em class="tnum">${esc5(chFmtTarget(c))}</em></li>`).join("")}</ul></li>`).join("")}</ol>
+      <p class="ch-lim"><b>What the simulator leaves out.</b> ${esc5(C.limits)} ${esc5(CH_UNSUPPORTED.region)}</p>`;
   }
   if (tab === "hints" && bd.chMode === "interview") return '<p class="bd-muted">Hints are closed in Interview mode, as they would be in the room. Switch to Guided to use them; your interview canvas is kept.</p>';
   if (tab === "hints") {
     const k = Math.min(chP2(C.id).hints || 0, C.hints.length);
     return `<p class="bd-muted">Each hint goes one step further. Interviewers notice how much help you needed, so try the next step on the canvas before opening another.</p>
-      ${k ? `<ol class="ch-hl">${C.hints.slice(0, k).map((h) => `<li>${esc4(h)}</li>`).join("")}</ol>` : ""}
+      ${k ? `<ol class="ch-hl">${C.hints.slice(0, k).map((h) => `<li>${esc5(h)}</li>`).join("")}</ol>` : ""}
       ${k < C.hints.length ? `<button type="button" class="btn sm" id="ch-hint">Show hint ${k + 1} of ${C.hints.length}</button>` : '<p class="bd-muted">That was the last hint. The reference design, under the tests, shows a full answer.</p>'}`;
   }
-  return `<p class="ch-bt">${esc4(C.brief)}</p>${chOrigin(C)}<p class="bd-muted">${bd.daily ? "The canvas starts with the broken design. Change, resize, add or remove parts and wires, and run the tests as often as you like." : bd.chMode === "interview" ? `Start from Users: drag parts in from the left, connect them and size them. You can run the tests ${CH_IV_RUNS} times before you finish, so say to yourself what you expect before each run.` : "Start from Users: drag parts in from the left, connect them, size them, and press Run the tests when you think the design meets the brief. You can run as often as you like."}</p>`;
+  return `<p class="ch-bt">${esc5(C.brief)}</p>${chOrigin(C)}<p class="bd-muted">${bd.daily ? "The canvas starts with the broken design. Change, resize, add or remove parts and wires, and run the tests as often as you like." : bd.chMode === "interview" ? `Start from Users: drag parts in from the left, connect them and size them. You can run the tests ${CH_IV_RUNS} times before you finish, so say to yourself what you expect before each run.` : "Start from Users: drag parts in from the left, connect them, size them, and press Run the tests when you think the design meets the brief. You can run as often as you like."}</p>`;
 }
 function chBriefBind() {
   const C = bd.ch;
   document.querySelectorAll("#build [data-bt]").forEach((b) => b.onclick = () => {
     bd.chTab = b.dataset.bt;
     document.querySelectorAll("#build [data-bt]").forEach((x) => x.setAttribute("aria-selected", x === b));
-    $4("#ch-bp").innerHTML = chBrief(bd.chTab);
+    $5("#ch-bp").innerHTML = chBrief(bd.chTab);
     chBriefBind();
   });
-  const h = $4("#ch-hint");
+  const h = $5("#ch-hint");
   if (h) h.onclick = () => {
     chSetP(C.id, (p) => {
       p.hints = Math.min(C.hints.length, (p.hints || 0) + 1);
     });
-    $4("#ch-bp").innerHTML = chBrief("hints");
+    $5("#ch-bp").innerHTML = chBrief("hints");
     const t = document.querySelector('#build [data-bt="hints"] .tnum');
     if (t) t.textContent = `${chP2(C.id).hints}/${C.hints.length}`;
     chBriefBind();
-    const n = $4("#ch-hint") || $4("#ch-bp");
+    const n = $5("#ch-hint") || $5("#ch-bp");
     n.focus && n.focus();
   };
 }
@@ -2508,7 +2685,7 @@ async function chRunTests() {
   if (bd.daily) {
     chDailyRecord(E);
     renderBuild();
-    const t = $4("#ch-tests");
+    const t = $5("#ch-tests");
     if (t) t.scrollIntoView({ behavior: RM2 ? "auto" : "smooth", block: "start" });
     return;
   }
@@ -2517,7 +2694,7 @@ async function chRunTests() {
       if (p.iv) p.iv.runs = (p.iv.runs || 0) + 1;
     });
     renderBuild();
-    const t = $4("#ch-tests");
+    const t = $5("#ch-tests");
     if (t) t.scrollIntoView({ behavior: RM2 ? "auto" : "smooth", block: "start" });
     return;
   }
@@ -2531,11 +2708,11 @@ async function chRunTests() {
     }
   });
   chPaintRes();
-  const tt = $4("#ch-tests");
+  const tt = $5("#ch-tests");
   if (tt) tt.scrollIntoView({ behavior: RM2 ? "auto" : "smooth", block: "start" });
 }
 function chStale() {
-  const el = $4("#ch-stale");
+  const el = $5("#ch-stale");
   if (el && bd.chRes) el.hidden = chSig(chDesign()) === bd.chRes.sig;
 }
 function chTestsPanel() {
@@ -2545,37 +2722,37 @@ function chResHtml() {
   const C = bd.ch, p = chP2(C.id), R = bd.chRes;
   if (bd.chBusy) {
     const b = bd.chBusy;
-    return `<div class="ch-busy"><b>Running ${esc4(b.name)}</b><span class="tnum">scenario ${b.i + 1} of ${b.n}</span><i style="--w:${Math.round(100 * b.i / b.n)}%"></i></div>`;
+    return `<div class="ch-busy"><b>Running ${esc5(b.name)}</b><span class="tnum">scenario ${b.i + 1} of ${b.n}</span><i style="--w:${Math.round(100 * b.i / b.n)}%"></i></div>`;
   }
   const guide = bd.chMode !== "interview" ? chPath(C, R && R.E) : "";
   if (bd.chMode === "interview" && !chP2(C.id).iv && !bd.chIvRep) return `<p class="bd-muted">Start the clock above to begin. ${chChecks(C).length} tests in ${chScens(C).length} scenarios will run on your final design.</p>`;
   if (!R) return `${guide}<p class="bd-muted">${chChecks(C).length} tests in ${chScens(C).length} scenarios. Open “How it is tested” in the brief to see each one.${p.runs ? ` Your best so far: ${p.best} of ${p.total} tests${p.solved ? ", all passing" : ""}.` : ""}</p>
-    <ul class="ch-cl">${chChecks(C).map((c) => `<li class="c-wait"><span class="ch-ci" aria-hidden="true"></span><span class="ch-cb"><b>${esc4(c.label)}</b><em>${esc4(CH_SCEN[c.scen].name)} · needs ${esc4(chFmtTarget(c))}</em></span></li>`).join("")}</ul>${chHow()}`;
+    <ul class="ch-cl">${chChecks(C).map((c) => `<li class="c-wait"><span class="ch-ci" aria-hidden="true"></span><span class="ch-cb"><b>${esc5(c.label)}</b><em>${esc5(CH_SCEN[c.scen].name)} · needs ${esc5(chFmtTarget(c))}</em></span></li>`).join("")}</ul>${chHow()}`;
   const E = R.E;
   return `${chIvReport()}${guide}<p class="ch-sum ${E.ok ? "ok" : "no"}"><b class="tnum">${E.passed} of ${E.total}</b> tests pass${E.ok ? ". Your design meets every requirement the simulator checks." : E.broken ? ". Your design does not work yet at light traffic, so speed, availability and cost are not judged. Fix the first failing test." : "."}</p>
     <p class="ch-stale" id="ch-stale" hidden>Your design has changed since this run. Run the tests again to check it.</p>
-    <ul class="ch-cl">${E.checks.map((c, i) => `<li class="${c.pass ? "c-ok" : c.blocked ? "c-wait" : "c-no"}"><span class="ch-ci"${c.blocked ? ' aria-hidden="true"' : ""}>${c.pass ? CH_TICK : c.blocked ? "" : CH_CROSS}</span><span class="ch-cb"><b>${esc4(c.label)}</b><em>${esc4(CH_SCEN[c.scen].name)} · ${c.blocked ? `not judged yet: your design must work first (needs ${esc4(chFmtTarget(c))})` : `measured <span class="tnum">${esc4(chFmt(c.metric, c.measured))}</span>, needs ${esc4(chFmtTarget(c))}`}</em>${c.pass || c.blocked ? "" : `<span class="ch-fix">${esc4(c.fix)}</span>`}
+    <ul class="ch-cl">${E.checks.map((c, i) => `<li class="${c.pass ? "c-ok" : c.blocked ? "c-wait" : "c-no"}"><span class="ch-ci"${c.blocked ? ' aria-hidden="true"' : ""}>${c.pass ? CH_TICK : c.blocked ? "" : CH_CROSS}</span><span class="ch-cb"><b>${esc5(c.label)}</b><em>${esc5(CH_SCEN[c.scen].name)} · ${c.blocked ? `not judged yet: your design must work first (needs ${esc5(chFmtTarget(c))})` : `measured <span class="tnum">${esc5(chFmt(c.metric, c.measured))}</span>, needs ${esc5(chFmtTarget(c))}`}</em>${c.pass || c.blocked ? "" : `<span class="ch-fix">${esc5(c.fix)}</span>`}
       <span class="ch-tlb"><button type="button" class="ch-tl-b" data-play="${c.scen}">Watch it on your canvas</button><button type="button" class="ch-tl-b" data-tl="${i}" aria-expanded="false">Show the chart</button></span><span class="ch-tl" id="ch-tl-${i}" hidden></span></span></li>`).join("")}</ul>
     <div class="ch-assess"><h4>Assessment</h4><ul>${chAssess(C, E, R.D).map((t) => `<li>${t}</li>`).join("")}</ul></div>${chHow()}`;
 }
 function chHow() {
   return `<p class="ch-disc">These are educational estimates from a simple, stated model, meant for comparing designs. They are not measurements of real systems.</p>
-    <details class="op-model"><summary>How tests are run</summary><p>Time moves in one-second steps. Each step sets the traffic and any failure for that second, sends the requests along your wires with the same model as the playground (capacity per instance, waiting time that grows as 1 ÷ (1 − utilisation), latency percentiles from 2,000 sampled requests, a 2-second timeout), and carries queue backlogs into the next second. A request that stops at a part which only passes traffic on (Users, DNS, a load balancer, a gateway, a firewall or a rate limiter with nothing behind it) never gets an answer, so it counts as failed and timed out. Availability is requests answered ÷ requests sent over the whole scenario; latency and failure checks use the worst second. Cost is the monthly list price the model assumes for every instance. The same design always gets the same result.</p><p>Some hard challenges add a traffic shape, listed under Numbers. <b>Hottest key</b>: keys are hashed to shards (or to nodes of a NoSQL or Redis cluster), so the one holding the hot key gets that share plus its even part of the rest, and fills first; usable capacity is total ÷ (units × hot share + 1 − hot share). Read replicas multiply it and a CDN is not affected. <b>Fan-out</b>: every write a server sends to a database or cache becomes that many writes; writes put on a queue are copied by the worker that takes them. <b>Scatter reads</b>: every read asks every shard, so read capacity does not grow with shards and a read waits for the slowest one.</p><p>${esc4(CH_UNSUPPORTED.region)}</p></details>`;
+    <details class="op-model"><summary>How tests are run</summary><p>Time moves in one-second steps. Each step sets the traffic and any failure for that second, sends the requests along your wires with the same model as the playground (capacity per instance, waiting time that grows as 1 ÷ (1 − utilisation), latency percentiles from 2,000 sampled requests, a 2-second timeout), and carries queue backlogs into the next second. A request that stops at a part which only passes traffic on (Users, DNS, a load balancer, a gateway, a firewall or a rate limiter with nothing behind it) never gets an answer, so it counts as failed and timed out. Availability is requests answered ÷ requests sent over the whole scenario; latency and failure checks use the worst second. Cost is the monthly list price the model assumes for every instance. The same design always gets the same result.</p><p>Some hard challenges add a traffic shape, listed under Numbers. <b>Hottest key</b>: keys are hashed to shards (or to nodes of a NoSQL or Redis cluster), so the one holding the hot key gets that share plus its even part of the rest, and fills first; usable capacity is total ÷ (units × hot share + 1 − hot share). Read replicas multiply it and a CDN is not affected. <b>Fan-out</b>: every write a server sends to a database or cache becomes that many writes; writes put on a queue are copied by the worker that takes them. <b>Scatter reads</b>: every read asks every shard, so read capacity does not grow with shards and a read waits for the slowest one.</p><p>${esc5(CH_UNSUPPORTED.region)}</p></details>`;
 }
 function chAssess(C, E, D) {
-  const out = [], T = C.traffic, nm = (n) => esc4(n.label || RIG_KINDS4[n.kind].name) + ((n.n || 1) > 1 ? ` ×${n.n}` : "");
+  const out = [], T = C.traffic, nm = (n) => esc5(n.label || RIG_KINDS5[n.kind].name) + ((n.n || 1) > 1 ? ` ×${n.n}` : "");
   const failS = [...new Set(E.checks.filter((c) => !c.pass).map((c) => c.scen))];
   failS.forEach((s) => {
     const run = E.runs[s], bl = chBlame(run), S = CH_SCEN[s];
     if (!bl.length) {
-      out.push(`<b>${esc4(S.name)}:</b> no part was overloaded or down at the end, so the failing test is about the shape of the design. Read its hint above.`);
+      out.push(`<b>${esc5(S.name)}:</b> no part was overloaded or down at the end, so the failing test is about the shape of the design. Read its hint above.`);
       return;
     }
-    out.push(`<b>${esc4(S.name)}:</b> ` + bl.map((x) => x.lost ? `${x.n.kind === "client" ? "Users are not connected to anything, so" : nm(x.n) + " has nothing behind it, so"} about ${rigFmt5.rps(x.lost)} requests a second get no answer` : x.u >= 9 ? `${nm(x.n)} was down` : `${nm(x.n)} reached ${Math.round(x.u * 100)}% busy${x.failed > 0.5 ? ` and dropped about ${rigFmt5.rps(x.failed)} requests a second` : ""}`).join("; ") + ".");
+    out.push(`<b>${esc5(S.name)}:</b> ` + bl.map((x) => x.lost ? `${x.n.kind === "client" ? "Users are not connected to anything, so" : nm(x.n) + " has nothing behind it, so"} about ${rigFmt6.rps(x.lost)} requests a second get no answer` : x.u >= 9 ? `${nm(x.n)} was down` : `${nm(x.n)} reached ${Math.round(x.u * 100)}% busy${x.failed > 0.5 ? ` and dropped about ${rigFmt6.rps(x.failed)} requests a second` : ""}`).join("; ") + ".");
   });
   const base = E.runs.normal || E.runs[Object.keys(E.runs)[0]], fl = chFlows(base.D, T, base.M);
   const has = (k) => D.nodes.some((n) => n.kind === k);
-  if (has("cache") || has("cdn")) out.push(`Caches and CDNs answer ${Math.round(fl.reads_cached * 100)}% of reads, so ${rigFmt5.rps(base.M.rps * T.reads * (1 - fl.reads_cached))} reads a second go further in.`);
+  if (has("cache") || has("cdn")) out.push(`Caches and CDNs answer ${Math.round(fl.reads_cached * 100)}% of reads, so ${rigFmt6.rps(base.M.rps * T.reads * (1 - fl.reads_cached))} reads a second go further in.`);
   else if (T.reads >= 0.9) out.push(`Nothing caches reads, and ${Math.round(T.reads * 100)}% of traffic is reads: every one reaches a database or store.`);
   out.push(`${Math.round(fl.writes_stored * 100)}% of writes reach durable storage${fl.writes_queued > 0.01 ? `, ${Math.round(fl.writes_queued * 100)}% through a queue or log` : ""}.`);
   if (has("ratelimit")) out.push(`${Math.round(fl.guarded * 100)}% of the traffic reaching web and app servers has passed a rate limiter.`);
@@ -2584,7 +2761,7 @@ function chAssess(C, E, D) {
     const top = D.nodes.filter((n) => n.kind !== "client" && n.kind !== "monitor").map((n) => [n, pk.peakU[n.id] || 0]).sort((a, b) => b[1] - a[1])[0];
     if (top && top[1] >= 0.01) out.push(`Busiest part at the peak: ${nm(top[0])} at ${top[1] >= 9 ? "down" : Math.round(top[1] * 100) + "%"}.`);
   }
-  out.push(`Cost: ${rigFmt5.usd(base.cost)} a month, ${Math.round(100 * base.cost / T.budget)}% of the ${rigFmt5.usd(T.budget)} budget.`);
+  out.push(`Cost: ${rigFmt6.usd(base.cost)} a month, ${Math.round(100 * base.cost / T.budget)}% of the ${rigFmt6.usd(T.budget)} budget.`);
   return out;
 }
 function chTimeline(run, c) {
@@ -2592,16 +2769,16 @@ function chTimeline(run, c) {
   const maxR = Math.max(...L.map((l) => l.rps), 1), maxP = Math.max(300, ...L.map((l) => Math.min(3e3, l.p95)));
   const path = (f, max) => L.map((l, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + (H - 16 - Math.min(1, f(l) / max) * (H - 26)).toFixed(1)).join("");
   const lim = c.metric === "p95" || c.metric === "p99" ? `<line class="ch-lim-l" x1="26" x2="${W - 10}" y1="${(H - 16 - Math.min(1, c.value / maxP) * (H - 26)).toFixed(1)}" y2="${(H - 16 - Math.min(1, c.value / maxP) * (H - 26)).toFixed(1)}"/>` : "";
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc4(CH_SCEN[run.scen].name)}, second by second"><path class="bd-c-rps" d="${path((l) => l.rps, maxR)}"/><path class="bd-c-p95" d="${path((l) => Math.min(3e3, l.p95), maxP)}"/><path class="bd-c-err" d="${path((l) => l.err, 100)}"/>${lim}<line class="bd-c-ax" x1="26" x2="${W - 10}" y1="${H - 16}" y2="${H - 16}"/></svg>
-    <span class="bd-leg"><span class="rps"></span>traffic (up to ${rigFmt5.rps(maxR)}/s) <span class="p95"></span>p95 (up to ${rigFmt5.ms(maxP)}) <span class="err"></span>failed (0–100%) · ${n} s</span>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc5(CH_SCEN[run.scen].name)}, second by second"><path class="bd-c-rps" d="${path((l) => l.rps, maxR)}"/><path class="bd-c-p95" d="${path((l) => Math.min(3e3, l.p95), maxP)}"/><path class="bd-c-err" d="${path((l) => l.err, 100)}"/>${lim}<line class="bd-c-ax" x1="26" x2="${W - 10}" y1="${H - 16}" y2="${H - 16}"/></svg>
+    <span class="bd-leg"><span class="rps"></span>traffic (up to ${rigFmt6.rps(maxR)}/s) <span class="p95"></span>p95 (up to ${rigFmt6.ms(maxP)}) <span class="err"></span>failed (0–100%) · ${n} s</span>`;
 }
 function chPaintRes() {
-  const el = $4("#ch-res");
+  const el = $5("#ch-res");
   if (!el) return;
   el.innerHTML = chResHtml();
   const iv = bd.chMode === "interview" ? chP2(bd.ch.id).iv : null, left = iv ? CH_IV_RUNS - (iv.runs || 0) : 1, ivOff = bd.chMode === "interview" && !iv;
   ["#ch-run", "#ch-run2"].forEach((s) => {
-    const b = $4(s);
+    const b = $5(s);
     if (b) {
       b.hidden = ivOff;
       b.disabled = !!bd.chBusy || left <= 0;
@@ -2609,14 +2786,14 @@ function chPaintRes() {
     }
   });
   el.querySelectorAll("[data-tl]").forEach((b) => b.onclick = () => {
-    const i = +b.dataset.tl, box = $4("#ch-tl-" + i), c = bd.chRes.E.checks[i], open = box.hidden;
+    const i = +b.dataset.tl, box = $5("#ch-tl-" + i), c = bd.chRes.E.checks[i], open = box.hidden;
     if (open && !box.innerHTML) box.innerHTML = chTimeline(bd.chRes.E.runs[c.scen], c);
     box.hidden = !open;
     b.setAttribute("aria-expanded", open);
     b.textContent = open ? "Hide the chart" : "Show the chart";
   });
   el.querySelectorAll("[data-play]").forEach((b) => b.onclick = () => chPlay(b.dataset.play));
-  const k = $4("#ch-ivkeep");
+  const k = $5("#ch-ivkeep");
   if (k) k.onclick = chIvKeep;
   chGuideBind();
   chStale();
@@ -2629,15 +2806,15 @@ function chRefHtml() {
     <p class="bd-muted">A worked answer with its reasoning, its own test results next to yours, and a step-by-step request flow. It stays hidden until you ask, so try the hints first.</p>`;
   const R = C.reference;
   return `<div class="bd-rh"><h3>Reference design</h3><button type="button" class="btn sm" id="ch-ref-hide">Hide the reference</button></div>
-    <p>${esc4(R.summary)}</p>
+    <p>${esc5(R.summary)}</p>
     <div class="ch-ref-rig" id="ch-ref-rig"></div>
     <div class="ch-flow" id="ch-flow"></div>
     <div id="ch-cmp"></div>
-    <div class="ch-cols"><div><h3>Why it is built this way</h3><ul>${R.decisions.map((t) => `<li>${esc4(t)}</li>`).join("")}</ul></div><div><h3>Trade-offs to discuss</h3><ul>${R.tradeoffs.map((t) => `<li>${esc4(t)}</li>`).join("")}</ul></div></div>
+    <div class="ch-cols"><div><h3>Why it is built this way</h3><ul>${R.decisions.map((t) => `<li>${esc5(t)}</li>`).join("")}</ul></div><div><h3>Trade-offs to discuss</h3><ul>${R.tradeoffs.map((t) => `<li>${esc5(t)}</li>`).join("")}</ul></div></div>
     <p class="bd-muted">This is one good answer, not the only one. Your design passes on its own numbers, whatever shape it takes.</p>`;
 }
 function chRefBind() {
-  const s = $4("#ch-ref-show");
+  const s = $5("#ch-ref-show");
   if (s) s.onclick = () => {
     if (!s.dataset.sure) {
       s.dataset.sure = "1";
@@ -2650,28 +2827,28 @@ function chRefBind() {
     });
     bd.chRef = true;
     bd.chStep = 0;
-    $4("#ch-ref").innerHTML = chRefHtml();
+    $5("#ch-ref").innerHTML = chRefHtml();
     chRefBind();
     chMountRef();
     chPaintRef();
   };
-  const h = $4("#ch-ref-hide");
+  const h = $5("#ch-ref-hide");
   if (h) h.onclick = () => {
     chStopRef();
     bd.chRef = false;
-    $4("#ch-ref").innerHTML = chRefHtml();
+    $5("#ch-ref").innerHTML = chRefHtml();
     chRefBind();
   };
 }
 function chStopRef() {
   chFlowStop();
   if (bd.chR) {
-    Rig3.stop(bd.chR);
+    Rig4.stop(bd.chR);
     bd.chR = null;
   }
 }
 function chMountRef() {
-  const C = bd.ch, R = C.reference, host = $4("#ch-ref-rig");
+  const C = bd.ch, R = C.reference, host = $5("#ch-ref-rig");
   if (!host) return;
   chStopRef();
   const nodes = R.nodes.map((n) => Object.assign({}, n)), edges = R.edges.map((e) => [...e]);
@@ -2681,14 +2858,14 @@ function chMountRef() {
     n.y = n.y - y0 + 70;
   });
   const w = Math.max(600, Math.max(...nodes.map((n) => n.x)) + 80), h = Math.max(260, Math.max(...nodes.map((n) => n.y)) + 90);
-  bd.chR = Rig3.mount(host, { id: "chref", solid: true, w, h, label: "Reference design for " + C.title, nodes, edges, onNode: (id) => {
+  bd.chR = Rig4.mount(host, { id: "chref", solid: true, w, h, label: "Reference design for " + C.title, nodes, edges, onNode: (id) => {
     const i = R.flow.findIndex((f) => f.node === id);
     if (i >= 0) {
       bd.chStep = i;
       chPaintFlow();
     }
   } });
-  Rig3.paint(bd.chR, RigModel2.solve(chSpec({ nodes, edges, rps: C.traffic.rps, reads: C.traffic.reads }, C.traffic)));
+  Rig4.paint(bd.chR, RigModel2.solve(chSpec({ nodes, edges, rps: C.traffic.rps, reads: C.traffic.reads }, C.traffic)));
   if (!bd.chRefE) bd.chRefE = chEvaluate(C, { nodes, edges });
 }
 function chPaintRef() {
@@ -2702,7 +2879,7 @@ function chFlowStop() {
   }
 }
 function chPaintFlow() {
-  const el = $4("#ch-flow"), C = bd.ch;
+  const el = $5("#ch-flow"), C = bd.ch;
   if (!el || !bd.chR) {
     chFlowStop();
     return;
@@ -2736,9 +2913,9 @@ function chPaintFlow() {
         }
         if (bd.chStep >= bd.ch.reference.flow.length - 1) bd.chStep = -1;
         const tick = () => {
-          if (!$4("#ch-flow") || bd.chStep >= bd.ch.reference.flow.length - 1) {
+          if (!$5("#ch-flow") || bd.chStep >= bd.ch.reference.flow.length - 1) {
             chFlowStop();
-            if ($4("#ch-flow")) chPaintFlow();
+            if ($5("#ch-flow")) chPaintFlow();
             return;
           }
           bd.chStep++;
@@ -2754,21 +2931,21 @@ function chPaintFlow() {
       },
       name(k) {
         const g = bd.ch.reference.flow[k - 1], M = g && bd.ch.reference.nodes.find((n) => n.id === g.node);
-        return M ? M.label || RIG_KINDS4[M.kind].name : "";
+        return M ? M.label || RIG_KINDS5[M.kind].name : "";
       }
     });
   }
-  el.querySelector("p").innerHTML = `<b>${esc4(N ? N.label || RIG_KINDS4[N.kind].name : f.node)}</b>${esc4(f.say)}`;
-  bd.chBar.sync({ k: i + 1, n: F.length, playing: !!bd.chPlay, title: esc4(N ? N.label || RIG_KINDS4[N.kind].name : f.node) });
+  el.querySelector("p").innerHTML = `<b>${esc5(N ? N.label || RIG_KINDS5[N.kind].name : f.node)}</b>${esc5(f.say)}`;
+  bd.chBar.sync({ k: i + 1, n: F.length, playing: !!bd.chPlay, title: esc5(N ? N.label || RIG_KINDS5[N.kind].name : f.node) });
 }
 function chPaintCmp() {
-  const el = $4("#ch-cmp"), C = bd.ch, RE = bd.chRefE;
+  const el = $5("#ch-cmp"), C = bd.ch, RE = bd.chRefE;
   if (!el || !RE) return;
   const Y = bd.chRes && bd.chRes.E, cost = (E) => (E.runs.normal || E.runs[Object.keys(E.runs)[0]]).cost;
-  const cell = (c) => c ? `<span class="${c.pass ? "ok" : "no"}">${c.pass ? CH_TICK : CH_CROSS}<span class="tnum">${esc4(chFmt(c.metric, c.measured))}</span></span>` : '<span class="bd-muted">not run</span>';
+  const cell = (c) => c ? `<span class="${c.pass ? "ok" : "no"}">${c.pass ? CH_TICK : CH_CROSS}<span class="tnum">${esc5(chFmt(c.metric, c.measured))}</span></span>` : '<span class="bd-muted">not run</span>';
   el.innerHTML = `<table class="ch-cmp"><caption>Your last run next to the reference, on the same tests</caption><thead><tr><th scope="col">Test</th><th scope="col">Yours</th><th scope="col">Reference</th></tr></thead><tbody>
-    ${RE.checks.map((c, i) => `<tr><th scope="row">${esc4(c.label)}</th><td>${cell(Y && Y.checks[i])}</td><td>${cell(c)}</td></tr>`).join("")}
-    <tr class="ch-cmp-t"><th scope="row">Tests passed · monthly cost</th><td class="tnum">${Y ? `${Y.passed}/${Y.total} · ${rigFmt5.usd(cost(Y))}` : "–"}</td><td class="tnum">${RE.passed}/${RE.total} · ${rigFmt5.usd(cost(RE))}</td></tr></tbody></table>`;
+    ${RE.checks.map((c, i) => `<tr><th scope="row">${esc5(c.label)}</th><td>${cell(Y && Y.checks[i])}</td><td>${cell(c)}</td></tr>`).join("")}
+    <tr class="ch-cmp-t"><th scope="row">Tests passed · monthly cost</th><td class="tnum">${Y ? `${Y.passed}/${Y.total} · ${rigFmt6.usd(cost(Y))}` : "–"}</td><td class="tnum">${RE.passed}/${RE.total} · ${rigFmt6.usd(cost(RE))}</td></tr></tbody></table>`;
 }
 function chPlay(scen) {
   const C = bd.ch, S = CH_SCEN[scen];
@@ -2786,7 +2963,7 @@ function chPlay(scen) {
   bd.R.o.edges = D.edges;
   bdControls();
   chPlayTick();
-  const st = $4("#bd-rig");
+  const st = $5("#bd-rig");
   if (st) st.scrollIntoView({ behavior: RM2 ? "auto" : "smooth", block: "center" });
 }
 function chPlayTick() {
@@ -2810,7 +2987,7 @@ function chPlayTick() {
     }
   });
   bd.M = M;
-  Rig3.paint(bd.R, M);
+  Rig4.paint(bd.R, M);
   chMarkLost(bd.R, M);
   bd.hist.push({ t: P.t, rps: M.rps, err: M.errPct, p95: M.p95 });
   D.nodes.filter((n) => n.kind === "sql" || n.kind === "nosql").forEach((d) => {
@@ -2828,10 +3005,10 @@ function chPlayTick() {
     [bd.B.nodes, bd.B.rps] = keep;
   }
   bdChart();
-  const el = $4("#bd-scenbar");
+  const el = $5("#bd-scenbar");
   if (el) {
     el.hidden = false;
-    el.innerHTML = `<b>Test: ${esc4(P.S.name)}</b><span>${esc4(P.S.line(T))}</span><i style="--w:${Math.min(100, (P.t + 1) / P.S.secs * 100).toFixed(1)}%"></i><em>${P.t + 1} s of ${P.S.secs} s · ${rigFmt5.rps(M.rps)}/s · ${rigFmt5.pct(M.errPct)} failed</em>`;
+    el.innerHTML = `<b>Test: ${esc5(P.S.name)}</b><span>${esc5(P.S.line(T))}</span><i style="--w:${Math.min(100, (P.t + 1) / P.S.secs * 100).toFixed(1)}%"></i><em>${P.t + 1} s of ${P.S.secs} s · ${rigFmt6.rps(M.rps)}/s · ${rigFmt6.pct(M.errPct)} failed</em>`;
   }
   P.t++;
   if (P.t >= P.S.secs) {
@@ -2853,18 +3030,17 @@ function chPlayStop(quiet) {
 }
 function chBind() {
   const C = bd.ch;
-  chTabsBind();
   chBriefBind();
   chRefBind();
   chModeBind();
-  $4("#ch-back").onclick = () => chLeave("lib");
+  $5("#ch-back").onclick = () => chLeave("lib");
   document.querySelectorAll("#build [data-lesson]").forEach((b) => b.onclick = () => {
     setMode2("design");
     sdOpen(b.dataset.lesson);
   });
-  $4("#ch-run").onclick = () => chRunTests();
-  $4("#ch-run2").onclick = () => chRunTests();
-  const ask = $4("#ch-coach");
+  $5("#ch-run").onclick = () => chRunTests();
+  $5("#ch-run2").onclick = () => chRunTests();
+  const ask = $5("#ch-coach");
   if (ask) ask.onclick = () => tnAskAbout("build", C.id);
   chPaintRes();
   if (bd.chRef) {
@@ -2904,7 +3080,7 @@ function cxDesignText(id) {
     if (n.replicas) a.push(n.replicas + " read replicas");
     if ((n.shards || 1) > 1) a.push(n.shards + " shards");
     if (n.cap) a.push("allows " + n.cap + " requests/s");
-    return `- ${n.id}: ${RIG_KINDS4[n.kind].name}${n.label ? ' "' + n.label + '"' : ""}${a.length ? " (" + a.join(", ") + ")" : ""}`;
+    return `- ${n.id}: ${RIG_KINDS5[n.kind].name}${n.label ? ' "' + n.label + '"' : ""}${a.length ? " (" + a.join(", ") + ")" : ""}`;
   };
   const strip = (h) => h.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   const res = !E ? "The learner has not built anything yet beyond Users." : `Test results (${E.passed} of ${E.total} pass), from the site's simulator:
@@ -2957,10 +3133,10 @@ var BD_PRESETS = {
     name: "Three tiers",
     note: "Users, a load balancer, app servers and one database.",
     nodes: [
-      { id: "users", kind: "client", x: 80, y: 280, label: "Users" },
-      { id: "lb", kind: "lb", x: 270, y: 280 },
-      { id: "app", kind: "app", x: 470, y: 280, n: 3 },
-      { id: "db", kind: "sql", x: 700, y: 280 }
+      { id: "users", kind: "client", x: 110, y: 270, label: "Users" },
+      { id: "lb", kind: "lb", x: 350, y: 270 },
+      { id: "app", kind: "app", x: 610, y: 270, n: 3 },
+      { id: "db", kind: "sql", x: 870, y: 270 }
     ],
     edges: [["users", "lb"], ["lb", "app"], ["app", "db"]],
     rps: 2e3
@@ -2969,12 +3145,12 @@ var BD_PRESETS = {
     name: "Read-heavy with a cache",
     note: "A CDN for static files, Redis in front of Postgres, two read replicas.",
     nodes: [
-      { id: "users", kind: "client", x: 70, y: 280, label: "Users" },
-      { id: "cdn", kind: "cdn", x: 220, y: 280, hit: 0.6 },
-      { id: "lb", kind: "lb", x: 370, y: 280 },
-      { id: "app", kind: "app", x: 540, y: 280, n: 6 },
-      { id: "cache", kind: "cache", x: 720, y: 160, hit: 0.9 },
-      { id: "db", kind: "sql", x: 870, y: 330, replicas: 2 }
+      { id: "users", kind: "client", x: 60, y: 250, label: "Users" },
+      { id: "cdn", kind: "cdn", x: 240, y: 250, hit: 0.6 },
+      { id: "lb", kind: "lb", x: 420, y: 250 },
+      { id: "app", kind: "app", x: 610, y: 250, n: 6 },
+      { id: "cache", kind: "cache", x: 725, y: 80, hit: 0.9 },
+      { id: "db", kind: "sql", x: 925, y: 200, replicas: 2 }
     ],
     edges: [["users", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"]],
     rps: 8e3
@@ -2983,30 +3159,49 @@ var BD_PRESETS = {
     name: "Async jobs",
     note: "Writes become jobs on a queue; workers drain it at their own pace.",
     nodes: [
-      { id: "users", kind: "client", x: 70, y: 280, label: "Users" },
-      { id: "gw", kind: "gateway", x: 230, y: 280 },
-      { id: "app", kind: "app", x: 400, y: 280, n: 4 },
-      { id: "q", kind: "queue", x: 590, y: 170 },
-      { id: "wk", kind: "worker", x: 770, y: 170, n: 4 },
-      { id: "db", kind: "sql", x: 770, y: 390 }
+      { id: "users", kind: "client", x: 60, y: 250, label: "Users" },
+      { id: "gw", kind: "gateway", x: 260, y: 250 },
+      { id: "app", kind: "app", x: 470, y: 250, n: 4 },
+      { id: "q", kind: "queue", x: 690, y: 90 },
+      { id: "wk", kind: "worker", x: 920, y: 90, n: 4 },
+      { id: "db", kind: "sql", x: 850, y: 370 }
     ],
     edges: [["users", "gw"], ["gw", "app"], ["app", "q"], ["q", "wk"], ["wk", "db"], ["app", "db"]],
     rps: 3e3,
     reads: 0.5
   },
+  /* the AI playground's own start (#/build/ai) */
+  assistant: {
+    name: "AI assistant",
+    ai: true,
+    note: "A chat product: the app looks up notes in a vector store, then a model on GPU servers writes the answer.",
+    nodes: [
+      { id: "users", kind: "client", x: 80, y: 260, label: "Users" },
+      { id: "gw", kind: "gateway", x: 310, y: 260 },
+      { id: "app", kind: "app", x: 550, y: 260, n: 3 },
+      { id: "vec", kind: "vector", x: 800, y: 90 },
+      { id: "gpu", kind: "gpu", x: 860, y: 370, n: 3 }
+    ],
+    edges: [["users", "gw"], ["gw", "app"], ["app", "vec"], ["app", "gpu"]],
+    rps: 20
+  },
   blank: { name: "Empty", note: "Just the users. Add parts from the left.", nodes: [{ id: "users", kind: "client", x: 90, y: 280, label: "Users" }], edges: [], rps: 1e3 }
 };
+var bdPresetKeys = () => bd.ai ? ["assistant", "starter", "blank"] : ["starter", "cached", "async", "blank"];
 var BD_SCENARIOS = {
   flash: {
     name: "Flash sale",
+    short: "Flash sale",
+    aiLine: "Traffic climbs from 5 to 250 requests a second over 40 seconds, holds for 20, then falls back.",
     line: "Traffic climbs from 1k to 50k requests a second over 40 seconds, holds for 20, then falls back.",
     secs: 70,
     at(t, B) {
-      B.rps = t < 5 ? 1e3 : t < 45 ? 1e3 * Math.pow(50, (t - 5) / 40) : t < 65 ? 5e4 : 5e4 - (t - 65) / 5 * 49e3;
+      B.rps = (bd.ai && !bd.ch ? 5e-3 : 1) * (t < 5 ? 1e3 : t < 45 ? 1e3 * Math.pow(50, (t - 5) / 40) : t < 65 ? 5e4 : 5e4 - (t - 65) / 5 * 49e3);
     }
   },
   cold: {
     name: "Cold cache",
+    short: "Cold cache",
     line: "Every cache restarts empty. The hit rate climbs back as hot keys are stored again.",
     secs: 40,
     at(t, B) {
@@ -3028,6 +3223,7 @@ var BD_SCENARIOS = {
   },
   dbdown: {
     name: "Database primary fails",
+    short: "Kill database",
     line: "The primary dies at 5 s. With a replica, it is promoted after 15 s; without one, it stays down until 35 s.",
     secs: 45,
     at(t, B) {
@@ -3056,6 +3252,7 @@ var BD_SCENARIOS = {
   },
   zone: {
     name: "Lose a zone",
+    short: "Lose a zone",
     line: "At 5 s, a third of every server group goes down for 25 seconds. Parts with a single instance are lost entirely if they were in that zone.",
     secs: 40,
     at(t, B) {
@@ -3071,9 +3268,11 @@ var BD_SCENARIOS = {
   }
 };
 var bd = { clock: 0, R: null, sel: null, esel: null, multi: [], link: null, undo: [], redo: [], B: null, M: null, timer: 0, t: 0, scen: null, hist: [], drag: null, speed: 1 };
+var bdKey = () => bd.ai ? "lr.build.ai" : "lr.build";
+var bdFirst = () => bdPreset(bdPresetKeys()[0]);
 function bdLoad() {
   try {
-    const s = JSON.parse(store4.get("lr.build") || "null");
+    const s = JSON.parse(store4.get(bdKey()) || "null");
     if (s && s.nodes && s.nodes.some((n) => n.kind === "client") && s.nodes.every((n) => n && /^[A-Za-z0-9_-]{1,40}$/.test(n.id))) return s;
   } catch (e) {
   }
@@ -3087,6 +3286,7 @@ function bdClean(n) {
   const c = Object.assign({}, n);
   delete c.depth;
   delete c.down;
+  delete c._dead;
   delete c._hit;
   delete c._promoted;
   delete c._r0;
@@ -3101,16 +3301,18 @@ function bdSave() {
     chSaveB(B);
     return;
   }
-  store4.set("lr.build", JSON.stringify({ nodes: B.nodes.map(bdClean), edges: B.edges, rps: B.rpsBase || B.rps, reads: B.reads }));
+  store4.set(bdKey(), JSON.stringify({ nodes: B.nodes.map(bdClean), edges: B.edges, rps: B.rpsBase || B.rps, reads: B.reads }));
+  bdPresetMark();
 }
 function bdStop() {
   clearInterval(bd.timer);
   bd.timer = 0;
   bd.chPlay = null;
-  if (bd.R) Rig4.stop(bd.R);
+  bdSizeWatch.disconnect();
+  if (bd.R) Rig5.stop(bd.R);
   bd.R = null;
   if (bd.chR) {
-    Rig4.stop(bd.chR);
+    Rig5.stop(bd.chR);
     bd.chR = null;
   }
 }
@@ -3132,7 +3334,7 @@ function bdSolve() {
   const M = chDeadEnds(B, RigModel3.solve(bd.ch ? chSpec(B, bd.ch.traffic) : { nodes: B.nodes, edges: B.edges, rps: B.rps, reads: B.reads, t: bd.clock }));
   B.nodes.filter((n) => n.kind === "queue" || n.kind === "kafka").forEach((q) => {
     const inflow = M.node[q.id].offered, cons = B.edges.filter((e) => e[0] === q.id).map((e) => B.nodes.find((n) => n.id === e[1])).filter(Boolean);
-    const cap = cons.reduce((s, c) => s + (c.cap || RIG_KINDS5[c.kind].cap) * Math.max(0, (c.n || 1) - (c.down || 0)), 0);
+    const cap = cons.reduce((s, c) => s + (c.cap || RIG_KINDS6[c.kind].cap) * Math.max(0, (c.n || 1) - (c.down || 0)), 0);
     q.depth = Math.max(0, (q.depth || 0) + (inflow - cap) * 0.25);
     M.node[q.id].depth = q.depth;
     M.node[q.id].drain = cap;
@@ -3168,10 +3370,13 @@ function bdTick() {
   bd.hist.push({ t: bd.t, rps: B.rps, err: M.errPct, p95: M.p95 });
   if (bd.hist.length > 400) bd.hist.shift();
   if (bd.R) {
-    Rig4.paint(bd.R, M);
+    Rig5.paint(bd.R, M);
     chMarkLost(bd.R, M);
   }
   bdNums(M);
+  bdScore(M);
+  bdServersLive(M);
+  bdBarPlace();
   bdChart();
   bdNodeBars(M);
   bdBottleneck(M);
@@ -3179,7 +3384,7 @@ function bdTick() {
   if (bd.scen) bdScenBar();
 }
 function renderBuild() {
-  const box = $5("#build");
+  const box = $6("#build");
   if (!box) return;
   bdStop();
   if (bd.view === "lib") {
@@ -3187,21 +3392,25 @@ function renderBuild() {
     return;
   }
   if (!bd.B) {
-    bd.B = bdLoad() || bdPreset("starter");
+    bd.B = bdLoad() || bdFirst();
     if (bd.B.reads == null) bd.B.reads = 0.9;
   }
   bd.B.rpsBase = bd.B.rpsBase || bd.B.rps;
-  box.innerHTML = `<div class="bd-in${bd.ch ? " ch-on" : ""}">${bd.ch ? chHead() : `${chTabs("free")}<header class="bd-head"><div><p class="al-eye">System design</p><h1>Architecture playground</h1>
-      <p class="bd-lede">Build a system, then send it traffic. Drag from the dots on a part to another part to route its requests there. Click a part to size it, then run a scenario to see what breaks.</p></div>
-      <div class="bd-presets"><label for="bd-preset">Start from</label><select id="bd-preset">${Object.entries(BD_PRESETS).map(([k, P]) => `<option value="${k}">${esc5(P.name)}</option>`).join("")}</select><button type="button" class="btn sm" id="bd-load">Load</button></div></header>`}
+  box.innerHTML = `<div class="bd-in${bd.ch ? " ch-on" : ""}">${bd.ch ? chHead() : ""}
     <div class="bd-grid">
-      <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><input type="search" id="bd-pal-q" class="bd-pal-q" placeholder="Search parts" aria-label="Search parts" autocomplete="off"><div class="bd-pal-in" id="bd-pal-in">${BD_CATS.map(([c, ks]) => `<div class="bd-pal-g" data-cat="${esc5(c)}"><h3>${esc5(c)}</h3>${ks.map((k) => `<button type="button" class="bd-part" data-add="${k}" draggable="true" title="${esc5(RIG_KINDS5[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS5[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH3[k]}</svg><span>${esc5(RIG_KINDS5[k].name)}</span></button>`).join("")}</div>`).join("")}<p class="bd-muted" id="bd-pal-none" hidden></p></div></aside>
+      <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><p class="bd-pal-s">Drag it onto the floor, or click it</p><input type="search" id="bd-pal-q" class="bd-pal-q" placeholder="Search ${BD_PALETTE.length} parts" aria-label="Search parts" autocomplete="off"><div class="bd-pal-in" id="bd-pal-in">${bdCats().map(([c, ks]) => `<div class="bd-pal-g" data-cat="${esc6(c)}"><h3>${esc6(c)}</h3><div class="bd-pal-r">${ks.map((k) => `<button type="button" class="bd-part" data-add="${k}" draggable="true" aria-label="${esc6(bdTileSay(k))}" title="${esc6(RIG_KINDS6[k].name + ": " + RIG_KINDS6[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS6[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH3[k]}</svg><span>${esc6(BD_TILE[k] || RIG_KINDS6[k].short || RIG_KINDS6[k].name)}</span></button>`).join("")}</div></div>`).join("")}<p class="bd-muted" id="bd-pal-none" hidden></p></div></aside>
       <section class="bd-stage" aria-label="Your design">
-        <div class="bd-tool"><div class="bd-ur" role="group" aria-label="History"><button type="button" class="bd-ib" id="bd-undo" aria-label="Undo" title="Undo (Ctrl Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button><button type="button" class="bd-ib" id="bd-redo" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button></div><span class="bd-hint" id="bd-hint"></span><div class="bd-tr" role="group" aria-label="Design">${bdToolButtons()}</div></div>
+        <div class="bd-top"><div class="bd-top-t">${bd.ch ? "" : "<h1>Playground</h1>"}<p class="bd-hint" id="bd-hint"></p></div>
+          <div class="bd-tool"><div class="bd-ur" role="group" aria-label="History"><button type="button" class="bd-ib" id="bd-undo" aria-label="Undo" title="Undo (Ctrl Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button><button type="button" class="bd-ib" id="bd-redo" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button></div><div class="bd-tr" role="group" aria-label="Design">${bdToolButtons()}</div></div>
+          ${bd.ch ? "" : `<div class="bd-presets seg-tabs" role="group" aria-label="Start from">${bdPresetKeys().map((k) => `<button type="button" data-preset="${k}" title="${esc6(BD_PRESETS[k].note)}">${esc6(BD_PRESETS[k].name)}</button>`).join("")}</div>`}</div>
         <div class="bd-rig" id="bd-rig"></div>
         <div class="bd-traffic" id="bd-traffic"></div>
       </section>
-      <aside class="bd-side" id="bd-side" aria-label="Selected part"></aside>
+      <div class="bd-right">
+        <section class="bd-card bd-score" id="bd-score" aria-label="How it is doing"></section>
+        <aside class="bd-side" id="bd-side" aria-label="Selected part"></aside>
+        <section class="bd-card bd-break" id="bd-break" aria-label="Try to break it"></section>
+      </div>
     </div>
     <section class="bd-out" aria-label="Results">
       <div class="bd-nums" id="bd-nums"></div>
@@ -3214,11 +3423,9 @@ function renderBuild() {
   bdSide();
   bdTick();
   if (bd.ch) chBind();
-  else chTabsBind();
-  if (!bd.ch) $5("#bd-load").onclick = () => {
-    const k = $5("#bd-preset").value;
+  box.querySelectorAll("[data-preset]").forEach((b) => b.onclick = () => {
     bdCommit();
-    const P = bdPreset(k);
+    const P = bdPreset(b.dataset.preset);
     bd.B.nodes = P.nodes;
     bd.B.edges = P.edges;
     bd.B.rps = P.rps;
@@ -3226,14 +3433,19 @@ function renderBuild() {
     bd.B.rpsBase = P.rps;
     bd.esel = null;
     bd.sel = null;
+    bd.multi = [];
     bd.scen = null;
     bd.hist = [];
     bdSave();
     renderBuild();
-  };
+    const x = box.querySelector(`[data-preset="${b.dataset.preset}"]`);
+    if (x) x.focus({ preventScroll: true });
+  });
+  bdPresetMark();
   bdEditBind();
   bdToolsBind();
-  $5("#bd-review").onclick = () => bdReview();
+  bdBarBind();
+  $6("#bd-review").onclick = () => bdReview();
   box.querySelectorAll("[data-add]").forEach((b) => {
     b.onclick = () => bdAdd(b.dataset.add);
     b.ondragstart = (e) => {
@@ -3243,7 +3455,7 @@ function renderBuild() {
       }
     };
   });
-  const rig = $5("#bd-rig");
+  const rig = $6("#bd-rig");
   rig.ondragover = (e) => e.preventDefault();
   rig.ondrop = (e) => {
     e.preventDefault();
@@ -3253,40 +3465,73 @@ function renderBuild() {
     } catch (x) {
     }
     if (d.startsWith("add:")) {
-      const p = Rig4.toFlat(bd.R, e.clientX, e.clientY);
+      const p = Rig5.toFlat(bd.R, e.clientX, e.clientY);
       bdAdd(d.slice(4), Math.max(40, Math.min(BD_W - 40, p.x)), Math.max(40, Math.min(BD_H - 70, p.y)));
     }
   };
+  bdSizeWatch.disconnect();
+  bdSizeWatch.observe(rig);
   bd.timer = setInterval(bdTick, 250);
 }
-function bdFloor(h) {
-  const F = s3Floor(80, 0.3, 0.86, 1.3, 0, 0), a = F.at(40, 40), b = F.at(BD_W - 40, BD_H - 70), l = F.at(40, BD_H - 70), r = F.at(BD_W - 40, 40);
-  return s3Floor(80, 0.3, 0.86, 1.3, BD_W / 2 - (l.x + r.x) / 2, h / 2 + 14 - (a.y + b.y) / 2);
+var bdCats = () => bd.ai ? [...BD_CATS].sort((a, b) => (b[0] === "AI") - (a[0] === "AI")) : BD_CATS;
+var BD_TILE = { lb: "Balancer", registry: "Registry", ws: "WebSocket", ratelimit: "Rate limit", semcache: "Answers" };
+var bdTileSay = (k) => {
+  const s = BD_TILE[k] || RIG_KINDS6[k].short, N = RIG_KINDS6[k].name;
+  return !s || N.toLowerCase().includes(s.toLowerCase()) ? N : s + ", " + N;
+};
+function bdPresetMark() {
+  const shape = (D) => JSON.stringify([D.nodes.map((n) => {
+    const c = bdClean(n);
+    delete c.x;
+    delete c.y;
+    return c;
+  }), D.edges]), now = shape(bd.B);
+  document.querySelectorAll("#build [data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(shape(BD_PRESETS[b.dataset.preset]) === now)));
+}
+function bdFloor(w, h) {
+  const at = (ox, oy) => s3Floor(90, 0.2, 0.95, 1.3, ox, oy), F = at(0, 0), a = F.at(40, 40), b = F.at(BD_W - 40, BD_H - 70), l = F.at(40, BD_H - 70), r = F.at(BD_W - 40, 40);
+  return at(w / 2 - (l.x + r.x) / 2, h / 2 + 14 - (a.y + b.y) / 2);
 }
 function bdMount() {
   const B = bd.B;
-  if (bd.R) Rig4.stop(bd.R);
-  const host = $5("#bd-rig"), h = Math.round(Math.max(BD_H, Math.min(900, host.clientWidth ? BD_W * host.clientHeight / host.clientWidth : 0)));
-  bd.R = Rig4.mount(host, { id: "bd", solid: true, floor: bdFloor(h), w: BD_W, h, label: "Your design", nodes: B.nodes, edges: B.edges, editing: true, fullEl: $5("#build .bd-grid"), onNode: (id, e) => bdPick(id, e) });
+  if (bd.R) Rig5.stop(bd.R);
+  const host = $6("#bd-rig"), k = host.clientWidth && host.clientHeight ? host.clientWidth / host.clientHeight : BD_W / BD_H;
+  const w = Math.round(Math.max(BD_W, BD_H * k)), h = Math.round(w / k);
+  bd.size = host.clientWidth + "x" + host.clientHeight;
+  bd.R = Rig5.mount(host, { id: "bd", solid: true, floor: bdFloor(w, h), w, h, label: "Your design", nodes: B.nodes, edges: B.edges, editing: true, fullEl: $6("#build .bd-grid"), onNode: (id, e) => bdPick(id, e) });
   bdDecorate();
   bdDragBind();
   bdMarkSel();
-  if (bd.M) Rig4.paint(bd.R, bd.M);
+  if (bd.M) Rig5.paint(bd.R, bd.M);
 }
+var bdSizeT = 0;
+var bdSizeWatch = new ResizeObserver(() => {
+  clearTimeout(bdSizeT);
+  bdSizeT = setTimeout(() => {
+    const h = $6("#bd-rig");
+    if (!h || !bd.R || bd.drag || bd.link || !h.clientHeight || bd.size === h.clientWidth + "x" + h.clientHeight) return;
+    bdMount();
+    bdEditBind();
+    bdToolsBind();
+    bdBarBind();
+    bdTick();
+  }, 150);
+});
 function bdRedraw() {
   const R = bd.R;
   if (!R) return;
   if (bd.chPlay) chPlayStop();
   R.o.nodes = bd.B.nodes;
   R.o.edges = bd.B.edges;
-  if (R.hover && !bd.B.nodes.some((n) => n.id === R.hover)) Rig4.tipHide(R);
-  Rig4.draw(R);
+  if (R.hover && !bd.B.nodes.some((n) => n.id === R.hover)) Rig5.tipHide(R);
+  Rig5.draw(R);
   bdDecorate();
   bdDragBind();
   bdMarkSel();
 }
 function bdMarkSel() {
   if (!bd.R) return;
+  bdBarPlace();
   bd.R.gN.querySelectorAll(".rig-n").forEach((g) => g.classList.toggle("bd-sel", g.dataset.id === bd.sel || bd.multi.includes(g.dataset.id)));
   bdEdgeMark();
 }
@@ -3295,7 +3540,7 @@ function bdDragBind() {
   R.gN.querySelectorAll(".rig-n").forEach((g) => {
     g.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      const n = bd.B.nodes.find((x) => x.id === g.dataset.id), p = Rig4.toFlat(R, e.clientX, e.clientY);
+      const n = bd.B.nodes.find((x) => x.id === g.dataset.id), p = Rig5.toFlat(R, e.clientX, e.clientY);
       const grp = bd.multi.length > 1 && bd.multi.includes(n.id) ? bd.B.nodes.filter((x) => bd.multi.includes(x.id)).map((x) => ({ n: x, ox: x.x - n.x, oy: x.y - n.y })) : null;
       bd.drag = { n, g, grp, dx: p.x - n.x, dy: p.y - n.y, x0: e.clientX, y0: e.clientY, moved: false };
       g.setPointerCapture && g.setPointerCapture(e.pointerId);
@@ -3306,9 +3551,9 @@ function bdDragBind() {
       if (!D.moved && Math.abs(e.clientX - D.x0) + Math.abs(e.clientY - D.y0) < 5) return;
       if (!D.moved) bdCommit();
       D.moved = true;
-      Rig4.tipHide(R);
+      Rig5.tipHide(R);
       bdMenuClose();
-      const p = Rig4.toFlat(R, e.clientX, e.clientY);
+      const p = Rig5.toFlat(R, e.clientX, e.clientY);
       const cl = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
       const moving = D.grp || [{ n: D.n, ox: 0, oy: 0 }];
       const minOx = Math.min(...moving.map((m) => m.ox)), maxOx = Math.max(...moving.map((m) => m.ox)), minOy = Math.min(...moving.map((m) => m.oy)), maxOy = Math.max(...moving.map((m) => m.oy));
@@ -3320,14 +3565,14 @@ function bdDragBind() {
         ids.add(m.n.id);
         const mg = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(m.n.id)}"]`);
         if (mg) {
-          const q = Rig4.at(R, m.n);
+          const q = Rig5.at(R, m.n);
           mg.setAttribute("transform", `translate(${q.x.toFixed(1)},${q.y.toFixed(1)})`);
         }
       });
       Object.entries(R.wires).forEach(([k, w]) => {
         const [a, b] = k.split(">");
         if (ids.has(a) || ids.has(b)) {
-          const d = Rig4.path(R.byId[a], R.byId[b], R);
+          const d = Rig5.path(R.byId[a], R.byId[b], R);
           w.querySelectorAll("path").forEach((pp) => pp.setAttribute("d", d));
         }
       });
@@ -3336,6 +3581,7 @@ function bdDragBind() {
       const D = bd.drag;
       bd.drag = null;
       if (D && D.moved) {
+        if (!D.grp) Object.assign(D.n, bdRoom(D.n.x, D.n.y, [D.n.id]));
         R.moved = true;
         setTimeout(() => R.moved = false, 0);
         bdSave();
@@ -3397,22 +3643,28 @@ function bdLink(a, b) {
   bdTick();
   return true;
 }
+function bdRoom(x, y, skip = []) {
+  const N = bd.B.nodes.filter((n) => !skip.includes(n.id)), X = (v) => Math.round(Math.max(40, Math.min(BD_W - 40, v))), Y = (v) => Math.round(Math.max(40, Math.min(BD_H - 70, v)));
+  const free = (a, b) => !N.some((n) => Math.abs(n.x - a) < 118 && Math.abs(n.y - b) < 98);
+  x = X(x);
+  y = Y(y);
+  if (free(x, y)) return { x, y };
+  let best = null;
+  for (let a = 40; a <= BD_W - 40; a += 10) for (let b = 40; b <= BD_H - 70; b += 10) {
+    const d = (a - x) ** 2 + (b - y) ** 2 * 1.6;
+    if ((!best || d < best.d) && free(a, b)) best = { x: a, y: b, d };
+  }
+  return best || { x, y };
+}
 function bdAdd(kind, x, y, link) {
   const B = bd.B, id = bdNewId(kind);
   bdCommit();
   if (x == null) {
-    outer: for (let gx = 120; gx < BD_W - 40; gx += 150) for (let gy = 100; gy < BD_H - 60; gy += 130) {
-      if (!B.nodes.some((n2) => Math.abs(n2.x - gx) < 90 && Math.abs(n2.y - gy) < 90)) {
-        x = gx;
-        y = gy;
-        break outer;
-      }
-    }
-    if (x == null) {
-      x = BD_W / 2;
-      y = BD_H / 2;
-    }
+    const at = bd.sel && B.nodes.find((n2) => n2.id === bd.sel);
+    x = at ? at.x + 170 : BD_W / 2;
+    y = at ? at.y : (BD_H - 30) / 2;
   }
+  ({ x, y } = bdRoom(x, y));
   const n = { id, kind, x: Math.round(x), y: Math.round(y) };
   if (kind === "app" || kind === "web" || kind === "worker") n.n = 2;
   B.nodes.push(n);
@@ -3444,44 +3696,46 @@ function bdRemove(id) {
   bdTick();
 }
 function bdSide() {
-  const box = $5("#bd-side"), B = bd.B;
+  const box = $6("#bd-side"), B = bd.B;
   if (!box) return;
   bd.R.o.nodes = B.nodes;
   bd.R.o.edges = B.edges;
   const n = bd.sel && B.nodes.find((x) => x.id === bd.sel);
   if (bd.multi.length > 1) {
+    box.classList.remove("none");
     bdMultiSide(box);
     return;
   }
   if (!n && bd.esel) {
+    box.classList.remove("none");
     bdEdgeSide(box);
     return;
   }
+  box.classList.toggle("none", !n);
   if (!n) {
-    box.innerHTML = `<h2>Nothing selected</h2><p class="bd-muted">Click a part to size it, or click a wire to see what it carries.</p><p class="bd-muted">To connect two parts, hover one and drag from any of its dots onto the part its requests should go to. Every request starts at <b>Users</b>; a part with no wire into it gets no traffic.</p><p class="bd-muted">Right-click a part, a wire or the empty canvas for more actions. Press <kbd>?</kbd> for keyboard shortcuts.</p>`;
+    box.innerHTML = `<h2>How to build</h2><ul class="bd-tips"><li>Click a part to change it, add servers to it or kill them.</li><li>Drag from a dot on a part to another part to connect them. Every request starts at <b>Users</b>.</li><li>Right-click anything for more. Press <kbd>?</kbd> for the keys.</li></ul>`;
     return;
   }
-  const K = RIG_KINDS5[n.kind], outs = B.edges.filter((e) => e[0] === n.id), ins = B.edges.filter((e) => e[1] === n.id), nm = (id) => {
+  const K = RIG_KINDS6[n.kind], outs = B.edges.filter((e) => e[0] === n.id), ins = B.edges.filter((e) => e[1] === n.id), nm = (id) => {
     const x = B.nodes.find((y) => y.id === id);
-    return x ? x.label || RIG_KINDS5[x.kind].name : id;
+    return x ? x.label || RIG_KINDS6[x.kind].name : id;
   };
-  const range = (k2, label, min, max, val, fmt) => `<label class="bd-f"><span>${esc5(label)}<b id="bd-v-${k2}">${esc5(fmt(val))}</b></span><input type="range" data-set="${k2}" min="${min}" max="${max}" value="${val}"></label>`;
+  const range = (k, label, min, max, val, fmt) => `<label class="bd-f"><span>${esc6(label)}<b id="bd-v-${k}">${esc6(fmt(val))}</b></span><input type="range" data-set="${k}" min="${min}" max="${max}" value="${val}"></label>`;
   let f = "";
   if (n.kind !== "client") {
-    if (n.kind !== "ext" && n.kind !== "breaker") f += range("n", n.kind === "search" ? "Copies of each shard" : "Instances", 1, BD_MAX_N, n.n || 1, (v) => String(v));
     if (n.kind === "cache" || n.kind === "cdn") f += range("hit", "Hit rate for reads", 0, 99, Math.round((n.hit == null ? n.kind === "cdn" ? 0.8 : 0.9 : n.hit) * 100), (v) => v + "%");
     if (n.kind === "sql") f += range("replicas", "Read replicas", 0, 6, n.replicas || 0, (v) => String(v));
     if (n.kind === "sql" || n.kind === "nosql" || n.kind === "search") f += range("shards", "Shards", 1, 16, n.shards || 1, (v) => String(v));
-    const CT = bd.ch ? bd.ch.traffic : {}, fixed = (label, val) => `<div class="bd-f"><span>${esc5(label)}</span><b class="ch-fixed">${esc5(val)} <em>set by the challenge</em></b></div>`;
-    if (n.kind === "ext") f += CT.quota ? fixed("Your quota", rigFmt6.rps(CT.quota) + " calls a second") : range("cap", "Your quota (calls a second)", 1, 200, Math.round((n.cap || K.cap) / 100), (v) => rigFmt6.rps(v * 100));
+    const CT = bd.ch ? bd.ch.traffic : {}, fixed = (label, val) => `<div class="bd-f"><span>${esc6(label)}</span><b class="ch-fixed">${esc6(val)} <em>set by the challenge</em></b></div>`;
+    if (n.kind === "ext") f += CT.quota ? fixed("Your quota", rigFmt7.rps(CT.quota) + " calls a second") : range("cap", "Your quota (calls a second)", 1, 200, Math.round((n.cap || K.cap) / 100), (v) => rigFmt7.rps(v * 100));
     if (n.kind === "ws") f += CT.poll ? fixed("Users would otherwise poll every", CT.poll + " s") : range("poll", "Users would otherwise poll every", 1, 60, n.poll || 5, (v) => v + " s");
     if (n.kind === "stream") {
       f += range("win", "Window", 1, 60, n.win || 10, (v) => v + " s");
-      f += CT.keys ? fixed("Distinct keys counted", rigFmt6.rps(CT.keys)) : range("keys", "Distinct keys counted", 0, BD_KEYS.length - 1, Math.max(0, BD_KEYS.indexOf(n.keys || 1e3)), (v) => rigFmt6.rps(BD_KEYS[v]));
+      f += CT.keys ? fixed("Distinct keys counted", rigFmt7.rps(CT.keys)) : range("keys", "Distinct keys counted", 0, BD_KEYS.length - 1, Math.max(0, BD_KEYS.indexOf(n.keys || 1e3)), (v) => rigFmt7.rps(BD_KEYS[v]));
     }
-    const seg = (key, label, opts, cur) => `<div class="bd-f"><span id="bd-sg-${key}">${esc5(label)}</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-sg-${key}">${opts.map(([v, l]) => `<button type="button" role="radio" data-seg="${key}" data-v="${v}" aria-checked="${String(cur) === String(v)}" aria-selected="${String(cur) === String(v)}">${esc5(l)}</button>`).join("")}</div></div>`;
+    const seg = (key, label, opts, cur) => `<div class="bd-f"><span id="bd-sg-${key}">${esc6(label)}</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-sg-${key}">${opts.map(([v, l]) => `<button type="button" role="radio" data-seg="${key}" data-v="${v}" aria-checked="${String(cur) === String(v)}" aria-selected="${String(cur) === String(v)}">${esc6(l)}</button>`).join("")}</div></div>`;
     if (n.kind === "cron") {
-      f += CT.jobs ? fixed("Jobs", rigFmt6.rps(CT.jobs) + " a minute") : range("jobs", "Jobs a minute", 0, BD_JOBS.length - 1, Math.max(0, BD_JOBS.indexOf(n.jobs || 6e3)), (v) => rigFmt6.rps(BD_JOBS[v]));
+      f += CT.jobs ? fixed("Jobs", rigFmt7.rps(CT.jobs) + " a minute") : range("jobs", "Jobs a minute", 0, BD_JOBS.length - 1, Math.max(0, BD_JOBS.indexOf(n.jobs || 6e3)), (v) => rigFmt7.rps(BD_JOBS[v]));
       f += seg("spread", "When they start", [["", "All at :00"], ["1", "Spread over the minute"]], n.spread ? "1" : "");
     }
     if (n.kind === "breaker") f += seg("fallback", "When open", [["", "Fail fast"], ["1", "Answer with a fallback"]], n.fallback ? "1" : "");
@@ -3489,56 +3743,67 @@ function bdSide() {
     if (n.kind === "geo") {
       f += range("cell", "Cell size", 0, RIG_GEO_CELLS2.length - 1, n.cell == null ? 2 : n.cell, (v) => bdCellLabel(v));
       f += CT.radius ? fixed("Search radius", CT.radius + " km") : range("radius", "Search radius", 1, 20, n.radius || 2, (v) => v + " km");
-      f += CT.density ? fixed("Points per km²", rigFmt6.rps(CT.density)) : range("density", "Points per km²", 0, BD_DENS.length - 1, Math.max(0, BD_DENS.indexOf(n.density || 100)), (v) => rigFmt6.rps(BD_DENS[v]));
+      f += CT.density ? fixed("Points per km²", rigFmt7.rps(CT.density)) : range("density", "Points per km²", 0, BD_DENS.length - 1, Math.max(0, BD_DENS.indexOf(n.density || 100)), (v) => rigFmt7.rps(BD_DENS[v]));
     }
     if (n.kind === "dwh") {
       f += seg("part", "Data split by day", [["", "No"], ["1", "Yes (partitioned)"]], n.part ? "1" : "");
       f += CT.olap != null ? fixed("Reads that are reports", CT.olap * 100 + "%") : range("olap", "Reads that are reports", 0, BD_OLAP.length - 1, Math.max(0, BD_OLAP.indexOf(n.olap == null ? 0.01 : n.olap)), (v) => BD_OLAP[v] * 100 + "%");
     }
     if (n.kind === "auth") f += `<div class="bd-f"><span id="bd-am-l">How requests are checked</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-am-l">${[["session", "Session lookup"], ["token", "Signed tokens"]].map(([m, l]) => `<button type="button" role="radio" data-amode="${m}" aria-checked="${(n.mode || "session") === m}" aria-selected="${(n.mode || "session") === m}">${l}</button>`).join("")}</div></div>`;
-    const pick = (key, label, field) => `<div class="bd-f"><span id="bd-pk-${key}">${esc5(label)}</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-pk-${key}">${BD_AI[key].map(([v, l]) => {
+    const pick = (key, label, field) => `<div class="bd-f"><span id="bd-pk-${key}">${esc6(label)}</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-pk-${key}">${BD_AI[key].map(([v, l]) => {
       const cur = n[field || key] == null ? BD_AI_DEF[key] : n[field || key];
-      return `<button type="button" role="radio" data-pick="${key}" data-field="${field || key}" data-v="${v}" aria-checked="${String(cur) === String(v)}" aria-selected="${String(cur) === String(v)}">${esc5(l)}</button>`;
+      return `<button type="button" role="radio" data-pick="${key}" data-field="${field || key}" data-v="${v}" aria-checked="${String(cur) === String(v)}" aria-selected="${String(cur) === String(v)}">${esc6(l)}</button>`;
     }).join("")}</div></div>`;
-    const tok = (v) => rigFmt6.rps(v) + " tokens";
+    const tok = (v) => rigFmt7.rps(v) + " tokens";
     if (n.kind === "gpu") {
       f += (CT.model ? fixed("Model", CT.model.toUpperCase()) : pick("model", "Model")) + pick("gpu", "GPU") + pick("tp", "GPUs per copy (tensor parallel)") + pick("bits", "Weights stored in");
       f += CT.prompt ? fixed("Each prompt", tok(CT.prompt)) : pick("prompt", "Prompt tokens");
       f += CT.output ? fixed("Each answer", tok(CT.output)) : pick("output", "Answer tokens");
     }
     if (n.kind === "vector") {
-      f += CT.vectors ? fixed("Vectors stored", rigFmt6.rps(CT.vectors)) : pick("vectors", "Vectors stored");
+      f += CT.vectors ? fixed("Vectors stored", rigFmt7.rps(CT.vectors)) : pick("vectors", "Vectors stored");
       f += pick("dims", "Numbers per vector") + pick("vbits", "Each number stored in", "bits");
     }
     if (n.kind === "embed") f += pick("enc", "Encoder", "model");
     if (n.kind === "guard") f += CT.tokens ? fixed("Text checked per request", tok(CT.tokens)) : pick("tokens", "Text checked per request");
     if (n.kind === "semcache") f += CT.repeat != null ? fixed("Questions it answers", Math.round(CT.repeat * 100) + "%") : range("hit", "Questions it answers", 0, 99, Math.round((n.hit == null ? RIG_SEM_HIT : n.hit) * 100), (v) => v + "%");
-    if (n.kind === "ratelimit") f += range("cap", "Allowed per instance (requests a second)", 1, 200, Math.round((n.cap || K.cap) / 250), (v) => rigFmt6.rps(v * 250));
+    if (n.kind === "ratelimit") f += range("cap", "Allowed per instance (requests a second)", 1, 200, Math.round((n.cap || K.cap) / 250), (v) => rigFmt7.rps(v * 250));
   }
   const P = K.prep && n.kind !== "client" ? K.prep(bd.ch ? chAiFacts(n, bd.ch.traffic) : n) : null;
-  box.innerHTML = `<div class="bd-sh"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${K.tint}" class="bd-glyph rig-n">${RIG_GLYPH3[n.kind]}</svg><div><h2>${esc5(n.label || K.name)}</h2><span>${esc5(K.name)}</span></div></div>
-    <p class="bd-help">${esc5(K.help)}</p>
-    ${n.kind !== "client" ? `<dl class="bd-facts"><div>${{ cron: "<dt>Instances</dt><dd>one fires, the rest stand by</dd>", breaker: "<dt>Adds</dt><dd>0.1 ms a call</dd>", dwh: `<dt>Each node</dt><dd>scans ${RIG_DWH_SCAN} GB/s</dd>`, geo: `<dt>Each instance</dt><dd>${rigFmt6.rps(K.cap)} units/s: 1 a cell, 1 per 100 points</dd>` }[n.kind] || `<dt>${n.kind === "ext" ? "Quota" : n.kind === "search" ? "Each machine" : "Each instance"}</dt><dd>${rigFmt6.rps(n.cap || (P ? P.cap : K.cap))}/s${K.conns ? `, ${rigFmt6.rps(K.conns)} connections` : ""}${K.wcap ? ` queries, ${rigFmt6.rps(K.wcap)}/s indexing` : ""}</dd>`}</div><div><dt>${P && n.kind === "gpu" ? "First token" : "Time inside"}</dt><dd>${rigFmt6.ms(P ? P.ms : K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt6.usd(P ? P.cost : K.cost)}/mo each</dd></div>${P && P.facts ? P.facts.map(([a, b]) => `<div><dt>${esc5(a)}</dt><dd>${esc5(b)}</dd></div>`).join("") : ""}</dl>` : ""}
+  box.innerHTML = `<div class="bd-sh"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${K.tint}" class="bd-glyph rig-n">${RIG_GLYPH3[n.kind]}</svg><div><h2>${esc6(n.label || K.name)}</h2><span id="bd-state"></span></div><button type="button" class="bd-ib bd-close" id="bd-close" aria-label="Close" title="Close (Esc)"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    ${bdServers(n)}
+    <p class="bd-help">${esc6(K.help)}</p>
+    ${n.kind !== "client" ? `<dl class="bd-facts"><div>${{ cron: "<dt>Instances</dt><dd>one fires, the rest stand by</dd>", breaker: "<dt>Adds</dt><dd>0.1 ms a call</dd>", dwh: `<dt>Each node</dt><dd>scans ${RIG_DWH_SCAN} GB/s</dd>`, geo: `<dt>Each instance</dt><dd>${rigFmt7.rps(K.cap)} units/s: 1 a cell, 1 per 100 points</dd>` }[n.kind] || `<dt>${n.kind === "ext" ? "Quota" : n.kind === "search" ? "Each machine" : "Each instance"}</dt><dd>${rigFmt7.rps(n.cap || (P ? P.cap : K.cap))}/s${K.conns ? `, ${rigFmt7.rps(K.conns)} connections` : ""}${K.wcap ? ` queries, ${rigFmt7.rps(K.wcap)}/s indexing` : ""}</dd>`}</div><div><dt>${P && n.kind === "gpu" ? "First token" : "Time inside"}</dt><dd>${rigFmt7.ms(P ? P.ms : K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt7.usd(P ? P.cost : K.cost)}/mo each</dd></div>${P && P.facts ? P.facts.map(([a, b]) => `<div><dt>${esc6(a)}</dt><dd>${esc6(b)}</dd></div>`).join("") : ""}</dl>` : ""}
     ${f}
-    <div class="bd-wires">${bdSends(n) || outs.length ? `<h3>Sends requests to</h3>` : ""}${outs.length ? `<ul>${outs.map(([a, b]) => `<li>${esc5(nm(b))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc5(nm(b))}">×</button></li>`).join("")}</ul>` : bdSends(n) ? '<p class="bd-muted">Nothing yet. Drag from one of its dots to the part its requests go to.</p>' : ""}
-      ${bdSends(n) ? `<label class="bd-f"><span>Connect to</span><select id="bd-to"><option value="">Choose a part…</option>${B.nodes.filter((x) => x.id !== n.id && x.kind !== "client" && bdCanLink(n.id, x.id).ok).map((x) => `<option value="${x.id}">${esc5(x.label || RIG_KINDS5[x.kind].name)}</option>`).join("")}</select></label>` : `<p class="bd-muted">${esc5(bdSendsWhy(n))}</p>`}
-      ${n.kind === "client" ? "" : `<h3>Gets requests from</h3>${ins.length ? `<ul>${ins.map(([a, b]) => `<li>${esc5(nm(a))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc5(nm(a))}">×</button></li>`).join("")}</ul>` : '<p class="bd-warn">Nothing sends requests here yet.</p>'}
-      <label class="bd-f"><span>Receive from</span><select id="bd-from"><option value="">Choose a part…</option>${B.nodes.filter((x) => x.id !== n.id && bdCanLink(x.id, n.id).ok).map((x) => `<option value="${x.id}">${esc5(x.label || RIG_KINDS5[x.kind].name)}</option>`).join("")}</select></label>`}</div>
-    ${n.kind !== "client" && n.kind !== "breaker" ? `<div class="bd-act"><button type="button" class="btn sm" id="bd-kill">${(n.down || 0) >= (n.n || 1) ? "Bring it back" : n.kind === "ext" ? "Provider outage" : "Kill one instance"}</button><button type="button" class="btn sm" id="bd-dup">Duplicate</button><button type="button" class="btn sm bd-del" id="bd-del">Remove</button></div>` : ""}`;
+    <div class="bd-wires">${bdSends(n) || outs.length ? `<h3>Sends requests to</h3>` : ""}${outs.length ? `<ul>${outs.map(([a, b]) => `<li>${esc6(nm(b))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc6(nm(b))}">×</button></li>`).join("")}</ul>` : bdSends(n) ? '<p class="bd-muted">Nothing yet. Drag from one of its dots to the part its requests go to.</p>' : ""}
+      ${bdSends(n) ? `<label class="bd-f"><span>Connect to</span><select id="bd-to"><option value="">Choose a part…</option>${B.nodes.filter((x) => x.id !== n.id && x.kind !== "client" && bdCanLink(n.id, x.id).ok).map((x) => `<option value="${x.id}">${esc6(x.label || RIG_KINDS6[x.kind].name)}</option>`).join("")}</select></label>` : `<p class="bd-muted">${esc6(bdSendsWhy(n))}</p>`}
+      ${n.kind === "client" ? "" : `<h3>Gets requests from</h3>${ins.length ? `<ul>${ins.map(([a, b]) => `<li>${esc6(nm(a))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc6(nm(a))}">×</button></li>`).join("")}</ul>` : '<p class="bd-warn">Nothing sends requests here yet.</p>'}
+      <label class="bd-f"><span>Receive from</span><select id="bd-from"><option value="">Choose a part…</option>${B.nodes.filter((x) => x.id !== n.id && bdCanLink(x.id, n.id).ok).map((x) => `<option value="${x.id}">${esc6(x.label || RIG_KINDS6[x.kind].name)}</option>`).join("")}</select></label>`}</div>
+    ${n.kind !== "client" ? `<div class="bd-act bd-act2"><button type="button" class="btn sm" id="bd-dup">Duplicate</button><button type="button" class="btn sm bd-del" id="bd-del">Remove part</button></div>` : ""}`;
+  bdServersBind(n);
+  if (bd.M) bdServersLive(bd.M);
+  $6("#bd-close").onclick = () => {
+    bd.sel = null;
+    bdMarkSel();
+    bdSide();
+  };
   box.querySelectorAll("[data-set]").forEach((r) => r.oninput = () => {
-    const k2 = r.dataset.set, v = +r.value;
+    const k = r.dataset.set, v = +r.value;
     if (!r._armed) {
       bdCommit();
       r._armed = true;
     }
     const capStep = n.kind === "ext" ? 100 : 250;
     const LIST = { keys: BD_KEYS, jobs: BD_JOBS, olap: BD_OLAP, density: BD_DENS };
-    if (k2 === "hit") n.hit = v / 100;
-    else if (k2 === "cap") n.cap = v * capStep;
-    else if (LIST[k2]) n[k2] = LIST[k2][v];
-    else n[k2] = v;
-    if (k2 === "n") bdRedrawSoon();
-    $5("#bd-v-" + k2).textContent = k2 === "hit" ? v + "%" : k2 === "cap" ? rigFmt6.rps(v * capStep) : k2 === "olap" ? BD_OLAP[v] * 100 + "%" : LIST[k2] ? rigFmt6.rps(LIST[k2][v]) : k2 === "cell" ? bdCellLabel(v) : k2 === "radius" ? v + " km" : ["poll", "win", "ttl"].includes(k2) ? v + " s" : String(v);
+    if (k === "hit") n.hit = v / 100;
+    else if (k === "cap") n.cap = v * capStep;
+    else if (LIST[k]) n[k] = LIST[k][v];
+    else n[k] = v;
+    if (k === "n") {
+      n.down = Math.min(n.down || 0, v);
+      bdRedrawSoon();
+    }
+    $6("#bd-v-" + k).textContent = k === "hit" ? v + "%" : k === "cap" ? rigFmt7.rps(v * capStep) : k === "olap" ? BD_OLAP[v] * 100 + "%" : LIST[k] ? rigFmt7.rps(LIST[k][v]) : k === "cell" ? bdCellLabel(v) : k === "radius" ? v + " km" : ["poll", "win", "ttl"].includes(k) ? v + " s" : String(v);
     bdSave();
     bdTick();
   });
@@ -3547,11 +3812,11 @@ function bdSide() {
   });
   box.querySelectorAll("[data-unlink]").forEach((b) => b.onclick = () => bdUnlink(b.dataset.unlink));
   box.querySelectorAll("[data-seg]").forEach((b) => b.onclick = () => {
-    const k2 = b.dataset.seg, v = !!b.dataset.v;
-    if (!!n[k2] === v) return;
+    const k = b.dataset.seg, v = !!b.dataset.v;
+    if (!!n[k] === v) return;
     bdCommit();
-    if (v) n[k2] = true;
-    else delete n[k2];
+    if (v) n[k] = true;
+    else delete n[k];
     bdSave();
     bdTick();
     bdSide();
@@ -3575,23 +3840,17 @@ function bdSide() {
     bdTick();
     bdSide();
   });
-  const to = $5("#bd-to");
+  const to = $6("#bd-to");
   if (to) to.onchange = () => {
     if (to.value) bdLink(n.id, to.value);
   };
-  const fr = $5("#bd-from");
+  const fr = $6("#bd-from");
   if (fr) fr.onchange = () => {
     if (fr.value) bdLink(fr.value, n.id);
   };
-  const k = $5("#bd-kill");
-  if (k) k.onclick = () => {
-    n.down = (n.down || 0) >= (n.n || 1) ? 0 : (n.down || 0) + 1;
-    bdTick();
-    bdSide();
-  };
-  const d = $5("#bd-del");
+  const d = $6("#bd-del");
   if (d) d.onclick = () => bdRemove(n.id);
-  const du = $5("#bd-dup");
+  const du = $6("#bd-dup");
   if (du) du.onclick = () => bdDuplicate(n.id);
 }
 var bdRT = 0;
@@ -3604,17 +3863,18 @@ function bdRedrawSoon() {
   }, 120);
 }
 function bdControls() {
-  const box = $5("#bd-traffic"), B = bd.B;
+  const box = $6("#bd-traffic"), B = bd.B;
   if (!box) return;
-  const lg = (v) => Math.round(Math.log10(v) * 100), un = (x) => Math.round(Math.pow(10, x / 100) / 100) * 100;
+  const ai = bd.ai && !bd.ch, lo = ai ? 1 : 100, hi = ai ? 1e3 : 2e5, lg = (v) => Math.round(Math.log10(v) * 100), un = (x) => Math.round(Math.pow(10, x / 100) / lo) * lo;
   if (bd.ch) B.reads = bd.ch.traffic.reads;
-  box.innerHTML = `<label class="bd-f bd-rps"><span>Traffic<b id="bd-rps-v">${rigFmt6.rps(B.rps)}/s</b></span><input type="range" id="bd-rps" min="${lg(100)}" max="${lg(2e5)}" value="${lg(B.rps)}" ${bd.scen || bd.chPlay ? "disabled" : ""}></label>
-    ${bd.ch ? `<div class="bd-f"><span id="ch-tr-l">Challenge traffic</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="ch-tr-l">${[["rps", "Normal"], ["peak", "Peak"], ["spike", "Spike"]].map(([k, l]) => `<button type="button" role="radio" data-chrps="${bd.ch.traffic[k]}" aria-checked="${B.rps === bd.ch.traffic[k]}" aria-selected="${B.rps === bd.ch.traffic[k]}">${l} ${rigFmt6.rps(bd.ch.traffic[k])}</button>`).join("")}</div></div><div class="bd-f"><span>Reads</span><b class="ch-fixed">${Math.round(B.reads * 100)}% <em>set by the challenge</em></b></div>` : `<div class="bd-f"><span id="bd-rd-l">Reads</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-rd-l">${[[0.5, "50%"], [0.9, "90%"], [0.99, "99%"]].map(([v, l]) => `<button type="button" role="radio" data-reads="${v}" aria-checked="${B.reads === v}" aria-selected="${B.reads === v}">${l}</button>`).join("")}</div></div>`}
-    <div class="bd-scen"><span>Scenario</span>${Object.entries(BD_SCENARIOS).map(([k, S]) => `<button type="button" class="btn sm${bd.scen === k ? " on" : ""}" data-scen="${k}" title="${esc5(S.line)}">${esc5(S.name)}</button>`).join("")}${bd.scen || bd.chPlay ? '<button type="button" class="btn sm" id="bd-stop">Stop</button>' : ""}</div>
-    <div class="bd-scenbar" id="bd-scenbar" ${bd.scen || bd.chPlay ? "" : "hidden"}></div>`;
-  $5("#bd-rps").oninput = (e) => {
-    B.rps = B.rpsBase = Math.max(100, un(+e.target.value));
-    $5("#bd-rps-v").textContent = rigFmt6.rps(B.rps) + "/s";
+  box.innerHTML = `<label class="bd-f bd-rps"><span>Traffic<b id="bd-rps-v">${rigFmt7.rps(B.rps)}/s</b></span><input type="range" id="bd-rps" min="${lg(lo)}" max="${lg(hi)}" value="${lg(B.rps)}" ${bd.scen || bd.chPlay ? "disabled" : ""}></label>
+    ${bd.ch ? `<div class="bd-f"><span id="ch-tr-l">Challenge traffic</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="ch-tr-l">${[["rps", "Normal"], ["peak", "Peak"], ["spike", "Spike"]].map(([k, l]) => `<button type="button" role="radio" data-chrps="${bd.ch.traffic[k]}" aria-checked="${B.rps === bd.ch.traffic[k]}" aria-selected="${B.rps === bd.ch.traffic[k]}">${l} ${rigFmt7.rps(bd.ch.traffic[k])}</button>`).join("")}</div></div><div class="bd-f"><span>Reads</span><b class="ch-fixed">${Math.round(B.reads * 100)}% <em>set by the challenge</em></b></div>` : `<div class="bd-f"><span id="bd-rd-l">Reads</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-rd-l">${[[0.5, "50%"], [0.9, "90%"], [0.99, "99%"]].map(([v, l]) => `<button type="button" role="radio" data-reads="${v}" aria-checked="${B.reads === v}" aria-selected="${B.reads === v}">${l}</button>`).join("")}</div></div>`}`;
+  const brk = $6("#bd-break"), run = !!(bd.scen || bd.chPlay);
+  brk.innerHTML = `<h2>Try to break it</h2><div class="bd-brk">${Object.entries(BD_SCENARIOS).map(([k, S]) => `<button type="button" class="btn${bd.scen === k ? " on" : ""}" data-scen="${k}" aria-pressed="${bd.scen === k}" title="${esc6(bdScenLine(S))}">${esc6(S.short)}</button>`).join("")}</div>${run ? '<div class="bd-scenbar" id="bd-scenbar"></div><button type="button" class="btn sm" id="bd-stop">Stop</button>' : ""}`;
+  brk.classList.toggle("run", run);
+  $6("#bd-rps").oninput = (e) => {
+    B.rps = B.rpsBase = Math.max(lo, un(+e.target.value));
+    $6("#bd-rps-v").textContent = rigFmt7.rps(B.rps) + "/s";
     bdSave();
   };
   box.querySelectorAll("[data-reads]").forEach((b) => b.onclick = () => {
@@ -3622,7 +3882,7 @@ function bdControls() {
     bdSave();
     bdControls();
   });
-  box.querySelectorAll("[data-scen]").forEach((b) => b.onclick = () => {
+  brk.querySelectorAll("[data-scen]").forEach((b) => b.onclick = () => {
     if (bd.chPlay) chPlayStop(true);
     const S0 = bd.scen && BD_SCENARIOS[bd.scen];
     if (S0 && S0.end) S0.end(B);
@@ -3639,7 +3899,7 @@ function bdControls() {
     bdSave();
     bdControls();
   });
-  const st = $5("#bd-stop");
+  const st = $6("#bd-stop");
   if (st && bd.chPlay) {
     st.onclick = () => {
       chPlayStop();
@@ -3656,24 +3916,27 @@ function bdControls() {
   };
   if (bd.scen) bdScenBar();
 }
+var bdScenLine = (S) => bd.ai && !bd.ch && S.aiLine || S.line;
 function bdScenBar() {
-  const el = $5("#bd-scenbar"), S = BD_SCENARIOS[bd.scen];
+  const el = $6("#bd-scenbar"), S = BD_SCENARIOS[bd.scen];
   if (!el || !S) return;
-  el.hidden = false;
-  el.innerHTML = `<b>${esc5(S.name)}</b><span>${esc5(S.line)}</span><i style="--w:${Math.min(100, bd.t / S.secs * 100).toFixed(1)}%"></i><em>${Math.floor(bd.t)} s of ${S.secs} s · ${rigFmt6.rps(bd.B.rps)}/s</em>`;
+  const v = $6("#bd-rps-v"), sl = $6("#bd-rps");
+  if (v) v.textContent = rigFmt7.rps(bd.B.rps) + "/s";
+  if (sl) sl.value = Math.round(Math.log10(Math.max(1, bd.B.rps)) * 100);
+  el.innerHTML = `<b>${esc6(S.name)}</b><span>${esc6(bdScenLine(S))}</span><i style="--w:${Math.min(100, bd.t / S.secs * 100).toFixed(1)}%"></i><em>${Math.floor(bd.t)} s of ${S.secs} s · ${rigFmt7.rps(bd.B.rps)}/s</em>`;
 }
 function bdNums(M) {
-  const el = $5("#bd-nums");
+  const el = $6("#bd-nums");
   if (!el) return;
   const B = bd.B, caches = B.nodes.filter((n) => n.kind === "cache" || n.kind === "cdn"), dbs = B.nodes.filter((n) => n.kind === "sql" || n.kind === "nosql"), qs = B.nodes.filter((n) => n.kind === "queue" || n.kind === "kafka");
   const hits = caches.reduce((s, n) => s + (M.node[n.id].hits || 0), 0), reads = B.rps * B.reads;
   const conns = dbs.reduce((s, n) => s + (M.node[n.id].conns || 0), 0), pool = dbs.reduce((s, n) => s + (M.node[n.id].pool || 0), 0);
   const depth = qs.reduce((s, n) => s + (n.depth || 0), 0);
-  const cell = (k, v, c = "") => `<div class="bd-num ${c}"><span>${esc5(k)}</span><b>${v}</b></div>`;
-  el.innerHTML = cell("Served", rigFmt6.rps(M.ok) + "/s") + cell("Failed", rigFmt6.pct(M.errPct), M.errPct >= 1 ? "bad" : M.errPct > 0 ? "warn" : "") + cell("p50", rigFmt6.ms(M.p50)) + cell("p95", rigFmt6.ms(M.p95), M.p95 > 500 ? "bad" : M.p95 > 200 ? "warn" : "") + cell("p99", rigFmt6.ms(M.p99), M.p99 > 1e3 ? "bad" : M.p99 > 400 ? "warn" : "") + cell("Cache hits", caches.length ? rigFmt6.pct(reads ? Math.min(100, hits / reads * 100) : 0) : "no cache") + cell("DB connections", dbs.length ? `${Math.round(conns)} / ${pool}` : "no database", dbs.length && conns > pool ? "bad" : dbs.length && conns > pool * 0.8 ? "warn" : "") + cell("Queue depth", qs.length ? Math.round(depth).toLocaleString("en-US") : "no queue", depth > 1e4 ? "bad" : depth > 1e3 ? "warn" : "") + cell("Cost", rigFmt6.usd(M.cost) + "/mo");
+  const cell = (k, v, c = "") => `<div class="bd-num ${c}"><span>${esc6(k)}</span><b>${v}</b></div>`;
+  el.innerHTML = cell("Served", rigFmt7.rps(M.ok) + "/s") + cell("Failed", rigFmt7.pct(M.errPct), M.errPct >= 1 ? "bad" : M.errPct > 0 ? "warn" : "") + cell("p50", rigFmt7.ms(M.p50)) + cell("p95", rigFmt7.ms(M.p95), M.p95 > 500 ? "bad" : M.p95 > 200 ? "warn" : "") + cell("p99", rigFmt7.ms(M.p99), M.p99 > 1e3 ? "bad" : M.p99 > 400 ? "warn" : "") + cell("Cache hits", caches.length ? rigFmt7.pct(reads ? Math.min(100, hits / reads * 100) : 0) : "no cache") + cell("DB connections", dbs.length ? `${Math.round(conns)} / ${pool}` : "no database", dbs.length && conns > pool ? "bad" : dbs.length && conns > pool * 0.8 ? "warn" : "") + cell("Queue depth", qs.length ? Math.round(depth).toLocaleString("en-US") : "no queue", depth > 1e4 ? "bad" : depth > 1e3 ? "warn" : "") + cell("Cost", rigFmt7.usd(M.cost) + "/mo");
 }
 function bdChart() {
-  const el = $5("#bd-chart");
+  const el = $6("#bd-chart");
   if (!el) return;
   const H = bd.hist.slice(-160);
   if (H.length < 2) {
@@ -3686,15 +3949,15 @@ function bdChart() {
   el.innerHTML = `<svg viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Traffic, p95 and failures over time">
     <path class="bd-c-rps" d="${line((h) => h.rps, maxR)}"/><path class="bd-c-p95" d="${line((h) => Math.min(3e3, h.p95), maxP)}"/><path class="bd-c-err" d="${line((h) => h.err, 100)}"/>
     <line class="bd-c-ax" x1="30" x2="${W - 10}" y1="${Ht - 18}" y2="${Ht - 18}"/></svg>
-    <p class="bd-leg"><span class="rps"></span>traffic (up to ${rigFmt6.rps(maxR)}/s) <span class="p95"></span>p95 (up to ${rigFmt6.ms(maxP)}) <span class="err"></span>failed (0–100%)</p>`;
+    <p class="bd-leg"><span class="rps"></span>traffic (up to ${rigFmt7.rps(maxR)}/s) <span class="p95"></span>p95 (up to ${rigFmt7.ms(maxP)}) <span class="err"></span>failed (0–100%)</p>`;
 }
 function bdNodeBars(M) {
-  const el = $5("#bd-bars");
+  const el = $6("#bd-bars");
   if (!el) return;
   const nodes = bd.B.nodes.filter((n) => n.kind !== "client");
   const row = (n) => {
     const r = M.node[n.id], u = r.util || 0;
-    return { st: rigState(u, (n.n || 1) - (n.down || 0) <= 0), name: (n.label || RIG_KINDS5[n.kind].name) + ((n.n || 1) > 1 ? ` ×${n.n}` : ""), w: Math.min(100, u * 100).toFixed(1) + "%", v: (n.down || 0) >= (n.n || 1) ? "down" : rigFmt6.pct(Math.min(999, u * 100)) };
+    return { st: rigState(u, (n.n || 1) - (n.down || 0) <= 0), name: (n.label || RIG_KINDS6[n.kind].name) + ((n.n || 1) > 1 ? ` ×${n.n}` : ""), w: Math.min(100, u * 100).toFixed(1) + "%", v: (n.down || 0) >= (n.n || 1) ? "down" : rigFmt7.pct(Math.min(999, u * 100)) };
   };
   const have = [...el.querySelectorAll("[data-pick]")];
   if (nodes.length && have.length === nodes.length && have.every((b, i) => b.dataset.pick === nodes[i].id)) {
@@ -3709,7 +3972,7 @@ function bdNodeBars(M) {
   }
   el.innerHTML = nodes.map((n) => {
     const R = row(n);
-    return `<button type="button" class="bd-bar s-${R.st}" data-pick="${esc5(n.id)}"><span>${esc5(R.name)}</span><i style="--w:${R.w}"></i><b>${R.v}</b></button>`;
+    return `<button type="button" class="bd-bar s-${R.st}" data-pick="${esc6(n.id)}"><span>${esc6(R.name)}</span><i style="--w:${R.w}"></i><b>${R.v}</b></button>`;
   }).join("") || '<p class="bd-muted">Add parts to see how busy each one is.</p>';
   el.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
     bd.sel = b.dataset.pick;
@@ -3737,18 +4000,18 @@ function bdOverAdvice(n, B) {
   return "Add instances, or put a cache or CDN in front so less reaches it.";
 }
 function bdReview() {
-  const B = bd.B, M = bdSolve(), out = [], nm = (n) => n.label || RIG_KINDS5[n.kind].name;
+  const B = bd.B, M = bdSolve(), out = [], nm = (n) => n.label || RIG_KINDS6[n.kind].name;
   const fed = new Set(B.edges.map((e) => e[1]));
   B.nodes.filter((n) => n.kind !== "client" && n.kind !== "cron" && !fed.has(n.id)).forEach((n) => out.push(["warn", `${nm(n)} gets no traffic`, "Nothing sends requests to it, so it costs money and does nothing. Connect it or remove it."]));
   const users = B.nodes.find((n) => n.kind === "client");
   if (!B.edges.some((e) => e[0] === users.id)) out.push(["bad", "Users are not connected", "Connect Users to the first part requests reach, such as a CDN, load balancer or API gateway."]);
-  B.nodes.filter((n) => n.kind !== "client" && (M.node[n.id].lost || 0) > 0.5).forEach((n) => out.push(["bad", `${nm(n)} has nothing behind it`, `A ${RIG_KINDS5[n.kind].name.toLowerCase()} only passes requests on. About ${rigFmt6.rps(M.node[n.id].lost)} a second stop here and nobody answers them. Wire it to the part that does the work.`]));
+  B.nodes.filter((n) => n.kind !== "client" && (M.node[n.id].lost || 0) > 0.5).forEach((n) => out.push(["bad", `${nm(n)} has nothing behind it`, `A ${RIG_KINDS6[n.kind].name.toLowerCase()} only passes requests on. About ${rigFmt7.rps(M.node[n.id].lost)} a second stop here and nobody answers them. Wire it to the part that does the work.`]));
   B.nodes.filter((n) => n.kind !== "client" && n.kind !== "dns" && n.kind !== "blob" && n.kind !== "monitor" && n.kind !== "ext" && n.kind !== "breaker" && (fed.has(n.id) || n.kind === "cron") && (n.n || 1) === 1 && !(n.kind === "sql" && n.replicas)).forEach((n) => out.push(["warn", `${nm(n)} is a single point of failure`, n.kind === "sql" ? "One database with no replica: if it dies, every write and read fails until it is restored. Add a read replica so one can be promoted." : `Only one instance. If it dies, everything behind it is cut off. Run at least two${n.kind === "lb" ? " (managed load balancers do this for you)" : ""}.`]));
   B.nodes.filter((n) => n.kind !== "client").forEach((n) => {
     const u = M.node[n.id].util || 0;
-    if (u > 1) out.push(["bad", `${nm(n)} is overloaded (${Math.round(u * 100)}%)`, `It gets ${rigFmt6.rps(M.node[n.id].offered)}/s and can serve ${rigFmt6.rps(M.node[n.id].offered / u)}/s, so it drops the rest. ${bdOverAdvice(n, B)}`]);
+    if (u > 1) out.push(["bad", `${nm(n)} is overloaded (${Math.round(u * 100)}%)`, `It gets ${rigFmt7.rps(M.node[n.id].offered)}/s and can serve ${rigFmt7.rps(M.node[n.id].offered / u)}/s, so it drops the rest. ${bdOverAdvice(n, B)}`]);
     else if (u > 0.85) out.push(["warn", `${nm(n)} is near its limit (${Math.round(u * 100)}%)`, "Waiting time grows fast near 100%: at 90% a request waits about ten times its work. Leave headroom for spikes."]);
-    else if (u < 0.15 && (n.n || 1) > 2 && M.rps > 0) out.push(["info", `${nm(n)} is mostly idle (${Math.round(u * 100)}%)`, `${n.n} instances for this traffic. Fewer would cost ${rigFmt6.usd(RIG_KINDS5[n.kind].cost * ((n.n || 1) - Math.max(2, Math.ceil((n.n || 1) * u / 0.6))))} a month less, if you keep two for safety.`]);
+    else if (u < 0.15 && (n.n || 1) > 2 && M.rps > 0) out.push(["info", `${nm(n)} is mostly idle (${Math.round(u * 100)}%)`, `${n.n} instances for this traffic. Fewer would cost ${rigFmt7.usd(RIG_KINDS6[n.kind].cost * ((n.n || 1) - Math.max(2, Math.ceil((n.n || 1) * u / 0.6))))} a month less, if you keep two for safety.`]);
   });
   const dbs = B.nodes.filter((n) => (n.kind === "sql" || n.kind === "nosql") && fed.has(n.id));
   if (dbs.length && B.reads >= 0.9 && !B.nodes.some((n) => n.kind === "cache") && M.rps > 3e3) out.push(["warn", "No cache for a read-heavy load", `${Math.round(B.reads * 100)}% of requests are reads, and every one reaches the database. A cache in front usually answers most of them in under a millisecond.`]);
@@ -3758,29 +4021,31 @@ function bdReview() {
   });
   B.edges.forEach(([a, b]) => {
     const na = B.nodes.find((x) => x.id === a), nb = B.nodes.find((x) => x.id === b);
-    if (na && nb && nb.kind === "ext" && (na.kind === "app" || na.kind === "web") && (M.node[b].util || 0) <= 1) out.push(["info", `Users wait on ${nm(nb)}`, `${nm(na)} calls it while the user waits, so every write takes about ${rigFmt6.ms(RIG_KINDS5.ext.ms)} longer, and a surge above the quota fails. A queue and workers in front let the user get an answer at once.`]);
+    if (na && nb && nb.kind === "ext" && (na.kind === "app" || na.kind === "web") && (M.node[b].util || 0) <= 1) out.push(["info", `Users wait on ${nm(nb)}`, `${nm(na)} calls it while the user waits, so every write takes about ${rigFmt7.ms(RIG_KINDS6.ext.ms)} longer, and a surge above the quota fails. A queue and workers in front let the user get an answer at once.`]);
   });
   B.nodes.filter((n) => n.kind === "queue" || n.kind === "kafka").forEach((q) => {
     const r = M.node[q.id];
     if (!B.edges.some((e) => e[0] === q.id)) out.push(["bad", `${nm(q)} has no consumers`, "Jobs go in and nothing takes them out. Connect workers to it."]);
-    else if (r.offered > (r.drain || 0)) out.push(["warn", `${nm(q)} is growing`, `${rigFmt6.rps(r.offered)} jobs a second arrive and the consumers take ${rigFmt6.rps(r.drain || 0)}. The backlog grows without limit. Add workers.`]);
+    else if (r.offered > (r.drain || 0)) out.push(["warn", `${nm(q)} is growing`, `${rigFmt7.rps(r.offered)} jobs a second arrive and the consumers take ${rigFmt7.rps(r.drain || 0)}. The backlog grows without limit. Add workers.`]);
   });
-  if (M.p95 > 500) out.push(["bad", `p95 is ${rigFmt6.ms(M.p95)}`, "One request in twenty takes this long or longer. Look for the busiest part on the path: queueing there is usually the cause."]);
-  else if (M.p95 > 200) out.push(["warn", `p95 is ${rigFmt6.ms(M.p95)}`, "Fine for many pages, slow for an API that other calls wait on."]);
-  if (M.errPct >= 1) out.push(["bad", `${rigFmt6.pct(M.errPct)} of requests fail`, "See the overloaded or down parts above."]);
-  if (!out.some((x) => x[0] === "bad" || x[0] === "warn")) out.unshift(["good", "This design holds at the current traffic", `Nothing is overloaded, p95 is ${rigFmt6.ms(M.p95)}, and every part has a backup. Try the flash sale scenario next.`]);
-  $5("#bd-rev").innerHTML = `<p class="bd-muted">At ${rigFmt6.rps(B.rps)} requests a second, ${Math.round(B.reads * 100)}% reads, costing about ${rigFmt6.usd(M.cost)} a month.</p><ul class="bd-revl">${out.map(([k, h, w]) => `<li class="r-${k}"><b>${esc5(h)}</b><span>${esc5(w)}</span></li>`).join("")}</ul>`;
+  if (M.p95 > 500) out.push(["bad", `p95 is ${rigFmt7.ms(M.p95)}`, "One request in twenty takes this long or longer. Look for the busiest part on the path: queueing there is usually the cause."]);
+  else if (M.p95 > 200) out.push(["warn", `p95 is ${rigFmt7.ms(M.p95)}`, "Fine for many pages, slow for an API that other calls wait on."]);
+  if (M.errPct >= 1) out.push(["bad", `${rigFmt7.pct(M.errPct)} of requests fail`, "See the overloaded or down parts above."]);
+  if (!out.some((x) => x[0] === "bad" || x[0] === "warn")) out.unshift(["good", "This design holds at the current traffic", `Nothing is overloaded, p95 is ${rigFmt7.ms(M.p95)}, and every part has a backup. Try the flash sale scenario next.`]);
+  $6("#bd-rev").innerHTML = `<p class="bd-muted">At ${rigFmt7.rps(B.rps)} requests a second, ${Math.round(B.reads * 100)}% reads, costing about ${rigFmt7.usd(M.cost)} a month.</p><ul class="bd-revl">${out.map(([k, h, w]) => `<li class="r-${k}"><b>${esc6(h)}</b><span>${esc6(w)}</span></li>`).join("")}</ul>`;
 }
 PAGES.build = {
   el: "#build",
-  tab: "design",
+  get tab() {
+    return bd.ai && !bd.ch && bd.view !== "lib" ? "ai" : "design";
+  },
   render: renderBuild,
   stop: bdStop,
   home() {
     renderBuild();
   },
   route() {
-    return bd.view === "lib" ? "/challenges" : bd.daily ? "/daily" : bd.ch ? "/c/" + bd.ch.id : "";
+    return bd.view === "lib" ? "/challenges" : bd.daily ? "/daily" : bd.ch ? "/c/" + bd.ch.id : bd.ai ? "/ai" : "";
   },
   open(sub) {
     chRoute(sub);
@@ -3811,6 +4076,8 @@ export {
   BD_SCENARIOS,
   BD_STORE,
   BD_STREAM_TO,
+  BD_TILE,
+  BD_TILES,
   BD_W,
   CH_BTABS,
   CH_BY,
@@ -3839,16 +4106,21 @@ export {
   bdAlign,
   bdAnchor,
   bdAnnounce,
+  bdBarBind,
+  bdBarPlace,
   bdBottleneck,
   bdCanLink,
   bdCanvasMenu,
   bdCat,
+  bdCats,
   bdCellLabel,
+  bdChanged,
   bdChart,
   bdCheckDesign,
   bdClean,
   bdCommit,
   bdControls,
+  bdDeadList,
   bdDecorate,
   bdDesignNow,
   bdDesigns,
@@ -3866,10 +4138,16 @@ export {
   bdExportPng,
   bdExportSvg,
   bdFileName,
+  bdFirst,
   bdFloor,
   bdFree,
+  bdGrow,
+  bdHasServers,
+  bdHeal,
   bdHint,
   bdHistUI,
+  bdKey,
+  bdKill,
   bdKindOk,
   bdLink,
   bdLinkCancel,
@@ -3881,6 +4159,7 @@ export {
   bdLinkStart,
   bdLinkTarget,
   bdLoad,
+  bdMany,
   bdMarkSel,
   bdMenu,
   bdMenuClose,
@@ -3893,6 +4172,7 @@ export {
   bdNodeBars,
   bdNodeMenu,
   bdNums,
+  bdOne,
   bdOpenDesign,
   bdOverAdvice,
   bdOverlay,
@@ -3901,6 +4181,8 @@ export {
   bdPick,
   bdPorts,
   bdPreset,
+  bdPresetKeys,
+  bdPresetMark,
   bdRT,
   bdReach,
   bdRedo,
@@ -3913,26 +4195,38 @@ export {
   bdReverse,
   bdReview,
   bdRewire,
+  bdRoom,
   bdSave,
   bdSaveAs,
   bdSaved,
   bdScenBar,
+  bdScenLine,
+  bdScore,
   bdSelectConnected,
   bdSelectMany,
   bdSends,
   bdSendsWhy,
+  bdServers,
+  bdServersBind,
+  bdServersKey,
+  bdServersLive,
   bdSide,
+  bdSizeT,
+  bdSizeWatch,
   bdSnap,
   bdSolve,
   bdStop,
   bdSvgString,
   bdTick,
   bdTidy,
+  bdTileSay,
+  bdTiles,
   bdToggleMulti,
   bdToolButtons,
   bdToolsBind,
   bdUndo,
   bdUnlink,
+  bdVerdict,
   chAiFacts,
   chAssess,
   chBind,
@@ -4020,8 +4314,6 @@ export {
   chStart,
   chStatus,
   chStopRef,
-  chTabs,
-  chTabsBind,
   chTestsPanel,
   chTimeline,
   chf,

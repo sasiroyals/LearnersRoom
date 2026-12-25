@@ -1252,7 +1252,11 @@ def meta_value(ps: list[tuple[str, str]]) -> dict:
     meta = {
         "course": course,
         "sd": {"concepts": {k: c["title"] for k, c in V["SD_CONCEPTS"].items()}, "problems": {k: c["title"] for k, c in V["SD_PROBLEMS"].items()},
-               "focus": {k: c.get("focus", "") for k, c in {**V["SD_CONCEPTS"], **V["SD_PROBLEMS"]}.items() if c.get("focus")}},
+               "focus": {k: c.get("focus", "") for k, c in {**V["SD_CONCEPTS"], **V["SD_PROBLEMS"]}.items() if c.get("focus")},
+               # the bar under the header (07f-sd-path.js): each deck's lessons in order, and the steps of "Grow one system"
+               "deck": {d: [[c["id"] for c in V[k] if c["id"] in V[of]] for k, of in ((cc, "SD_CONCEPTS"), (pc, "SD_PROBLEMS"))]
+                        for d, cc, pc in (("sd", "SD_CONCEPT_CATALOG", "SD_CATALOG"), ("ai", "AI_CONCEPT_CATALOG", "AI_CATALOG"))},
+               "evo": len(re.findall(r"\bbuys:'", (SRC / "js" / "12d-evolution.js").read_text(encoding="utf-8")))},
         # search (19-search.js): every Python practice problem as [id, title, level, the lesson it reviews, its story's start]
         "pyprob": [[p["id"], p["title"], p["level"], review_title(p["review"]), p.get("story", "")[:160]] for _t, ps_ in sorted(V["PROBLEMS"].items()) for p in ps_],
         "dsa": {L["id"]: L["title"] for L in V["DSA_LESSONS"]},

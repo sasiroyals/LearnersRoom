@@ -13,8 +13,9 @@ import { $, esc } from './00-core.js';
 import { mode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
 import { RIG_GLYPH, RIG_KINDS, RIG_SVG, Rig, rigFmt } from './17-rig.js';
-import { BD_H, BD_PALETTE, BD_W, bd, bdAdd, bdClean, bdLink, bdMarkSel, bdRedraw, bdRemove, bdSave, bdSide, bdTick } from './24-build.js';
+import { BD_H, BD_PALETTE, BD_W, bd, bdAdd, bdClean, bdLink, bdMarkSel, bdRedraw, bdRoom, bdRemove, bdSave, bdSide, bdTick } from './24-build.js';
 import { bdAlign, bdDuplicateMany, bdRemoveMany, bdSelectConnected, bdSelectMany, bdTidy } from './24b-build-tools.js';
+import { bdGrow, bdHasServers, bdHeal, bdKill, bdOne } from './24f-build-servers.js';
 
 /* the four dots of a part: on the edges of its plate, along the floor */
 export function bdPorts(){ const F = bd.R.F, h = .72*F.K; return [['r', h, 0], ['l', -h, 0], ['t', 0, -h], ['b', 0, h]].map(([s, a, b])=> [s, +(a*F.ex[0] + b*F.ey[0]).toFixed(1), +(a*F.ex[1] + b*F.ey[1]).toFixed(1)]); }
@@ -99,7 +100,7 @@ export function bdDuplicate(id){
   const B = bd.B, n = B.nodes.find(x=> x.id===id); if(!n || n.kind==='client') return null;
   bdCommit();
   const c = bdClean(n); c.id = bdNewId(n.kind); delete c.label;
-  c.x = Math.min(BD_W - 40, n.x + 36); c.y = Math.min(BD_H - 70, n.y + 36);
+  Object.assign(c, bdRoom(n.x + 36, n.y + 100));
   B.nodes.push(c); bd.sel = c.id; bd.esel = null; bdSave(); bdRedraw(); bdSide(); bdTick();
   bdAnnounce(`Added a copy of ${bdName(n)}`); return c.id;
 }
@@ -253,7 +254,7 @@ export function bdHint(){
   const h = $('#bd-hint'); if(!h) return;
   const L = bd.link;
   h.textContent = L ? (L.rewire ? 'Drop the end on the part it should connect to. Esc cancels.' : L.kbd ? `Connecting from ${bdName(L.fixed)}: arrow keys choose a part, Enter connects, Esc cancels.` : L.src ? `Drop on a highlighted part to send ${bdName(L.fixed)}'s requests there, or on empty canvas to add a new part. Esc cancels.` : 'Drop on the part that should send requests here.')
-    : 'Drag from a dot on a part to another part to connect them. Right-click for more.';
+    : 'Click a part to change it. Drag from one of its dots to connect it. Right-click for more.';
 }
 /* keyboard connecting: C on a selected part, arrows choose among the parts that can take the wire */
 export function bdLinkKeys(){
@@ -349,7 +350,9 @@ export function bdNodeMenu(id, cx, cy){
     '-',
     {label:'Duplicate', key:'Ctrl D', off:user, run:()=> bdDuplicate(id)},
     {label:'Select everything connected', run:()=> bdSelectConnected(id)},
-    {label:dead ? 'Bring it back' : 'Kill one instance', off:user, run:()=>{ n.down = dead ? 0 : (n.down || 0) + 1; bdTick(); bdSide(); }},
+    {label:`Add a ${bdOne(n)}`, off:!bdHasServers(n), run:()=> bdGrow(n, 1)},
+    {label:n.kind==='ext' ? (dead ? 'Bring it back' : 'Provider outage') : `Kill one ${bdOne(n)}`, off:user || n.kind==='breaker' || (dead && n.kind!=='ext'), run:()=> dead ? bdHeal(n) : bdKill(n)},
+    {label:'Bring all back', off:!n.down, run:()=> bdHeal(n)},
     {label:'Remove', key:'Del', off:user, run:()=> bdRemove(id)},
   ], bdName(n));
 }
@@ -361,7 +364,7 @@ export function bdEdgeMenu(key, cx, cy){
   ], `${bdName(a)} → ${bdName(b)}`);
 }
 export function bdCanvasMenu(cx, cy){
-  const p = Rig.toSvg(bd.R, cx, cy);
+  const p = Rig.toFlat(bd.R, cx, cy);
   bdMenu(cx, cy, [
     {label:'Add a part here…', run:()=> bdPartMenu(cx, cy, {x:p.x, y:p.y})},
     {label:'Select all', key:'Ctrl A', run:()=> bdSelectMany(bd.B.nodes.map(n=> n.id))},

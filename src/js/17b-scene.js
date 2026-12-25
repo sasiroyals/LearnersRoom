@@ -56,7 +56,7 @@ function s3Shapes(v){
    embed:(x, y, k)=> {isoBox(v, x, y, .46, .4, 0, .34, k); [.3, .55, .4, .7].forEach((h, i)=> isoBox(v, x-.3+i*.2, y, .06, .06, .34, .34+h*.6, [255, 214, 150]))},
    guard:(x, y, k)=> {isoCyl(v, x, y, .4, 0, .12, isoMix(k, NIGHT, .4)); const q = isoP(v, x, y, .6), R = .36*v.K; c.fillStyle = isoRgb(isoMix(k, WHITE, .15)); c.strokeStyle = '#fff'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(q[0], q[1]-R*1.1); c.lineTo(q[0]+R*.9, q[1]-R*.7); c.quadraticCurveTo(q[0]+R*.9, q[1]+R*.7, q[0], q[1]+R*1.2); c.quadraticCurveTo(q[0]-R*.9, q[1]+R*.7, q[0]-R*.9, q[1]-R*.7); c.closePath(); c.fill(); c.stroke(); c.lineWidth = 3; c.beginPath(); c.moveTo(q[0]-R*.4, q[1]); c.lineTo(q[0]-R*.05, q[1]+R*.35); c.lineTo(q[0]+R*.45, q[1]-R*.35); c.stroke()}};
   M.semcache = M.cache;
-  const app = (n, k)=> {const N = Math.min(12, n.n||1), dead = N===(n.n||1)?n.down||0:Math.min(N, Math.ceil(N*(n.down||0)/n.n)), cols = N<2?1:N<5?2:N<7?3:4, r = Math.ceil(N/cols), g = N<2?0:N<5?.52:N<7?.42:.36, s = N<2?.36:N<5?.21:N<7?.17:.145, h = N<2?.95:N<5?.86:.74; for(let i = 0; i<N; i++)rack((i%cols-(cols-1)/2)*g, (Math.floor(i/cols)-(r-1)/2)*g, s, h, k, i>=N-dead, i)};
+  const app = (n, k)=> {const N = Math.min(12, n.n||1), dead = N===(n.n||1)?n.down||0:Math.min(N, Math.ceil(N*(n.down||0)/n.n)), cols = N<2?1:N<5?2:N<7?3:4, r = Math.ceil(N/cols), g = N<2?0:N<5?.52:N<7?.42:.36, s = N<2?.36:N<5?.21:N<7?.17:.145, h = N<2?.95:N<5?.86:.74; for(let i = 0; i<N; i++)rack((i%cols-(cols-1)/2)*g, (Math.floor(i/cols)-(r-1)/2)*g, s, h, k, n.dead && n.dead.length ? n.dead.includes(i) : i>=N-dead, i)};
   return {shape: M, servers: app};
 }
 /* a part with copies: app servers show up to twelve racks, dead ones dark; other machines show one more behind */
@@ -75,9 +75,9 @@ function s3Canvas(key, draw){
 }
 /* the picture of a part. o: {n, down, bad, yaw}; tint: its colour; bad paints it red (it gets more than it can serve) */
 export function s3Picture(kind, tint, o){
-  const n = Math.min(kind==='app' ? 250 : 2, o.n || 1), down = kind==='app' ? Math.min(n, o.down || 0) : 0, racks = Math.min(12, n);
-  return s3Canvas([kind, tint, racks, down ? n + '-' + down : 0, o.bad ? 1 : 0, o.yaw].join('|'), v=>{ v.yaw = o.yaw;
-    let k = isoMix(isoHex(tint), WHITE, .06); if(o.bad) k = isoMix(k, [229, 52, 60], .85); s3Paint(v, kind, {n, down}, k); });
+  const n = Math.min(kind==='app' ? 250 : 2, o.n || 1), down = kind==='app' ? Math.min(n, o.down || 0) : 0, racks = Math.min(12, n), dead = down && n <= 12 && o.dead && o.dead.length===down ? o.dead : null;   /* dead: which ones, when that is known */
+  return s3Canvas([kind, tint, racks, down ? n + '-' + (dead ? dead.join('.') : down) : 0, o.bad ? 1 : 0, o.yaw].join('|'), v=>{ v.yaw = o.yaw;
+    let k = isoMix(isoHex(tint), WHITE, .06); if(o.bad) k = isoMix(k, [229, 52, 60], .85); s3Paint(v, kind, {n, down, dead}, k); });
 }
 /* the light a part throws on the floor */
 export function s3Light(tint){

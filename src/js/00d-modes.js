@@ -28,10 +28,11 @@ export function setMode(m){
   lrEmit('mode', m);
   return r;
 }
+/* the header tab a page belongs to */
+export function lrTabOf(m){ const tab = PAGES[m] && PAGES[m].tab || m; document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tab); t.tabIndex = t.dataset.mode===tab ? 0 : -1; }); }
 export function modeDraw(m, was){
   mode = m;
-  const tabOf = PAGES[m] && PAGES[m].tab || m;
-  document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tabOf); t.tabIndex = t.dataset.mode===tabOf?0:-1; });
+  lrTabOf(m);
   $('#main').hidden = true; $('#course').hidden = m!=='lesson'; $('#practice').hidden = m!=='practice'; $('#home').hidden = m!=='home'; $('#auth').hidden = m!=='auth'; $('#sd').hidden = m!=='design';
   Object.entries(PAGES).forEach(([k, P])=>{ const el = $(P.el); if(el) el.hidden = k!==m; if(k!==m && was===k && P.stop) P.stop(); });
   document.body.dataset.mode = m;

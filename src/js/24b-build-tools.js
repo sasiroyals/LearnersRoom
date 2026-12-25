@@ -10,7 +10,7 @@
 import { $, esc, store } from './00-core.js';
 import { toast } from './00e-ui.js';
 import { RIG_GEO_CELLS, RIG_GLYPH, RIG_KINDS, RIG_SVG, Rig, rigFmt } from './17-rig.js';
-import { BD_AI, BD_DENS, BD_H, BD_JOBS, BD_KEYS, BD_MAX_N, BD_OLAP, BD_W, bd, bdAdd, bdClean, bdMarkSel, bdRedraw, bdSave, bdSide, bdTick, renderBuild } from './24-build.js';
+import { BD_AI, BD_DENS, BD_H, BD_JOBS, BD_KEYS, BD_MAX_N, BD_OLAP, BD_W, bd, bdAdd, bdClean, bdMarkSel, bdRedraw, bdRoom, bdSave, bdSide, bdTick, renderBuild } from './24-build.js';
 import { bdAnnounce, bdCanLink, bdCommit, bdDecorate, bdMenu, bdMenuClose, bdMenuPlace, bdName, bdNewId } from './24a-build-edit.js';
 
 export const BD_SAVED_KEY = 'lr.build.saved';
@@ -18,8 +18,8 @@ export const BD_SAVED_MAX = 40;
 
 /* ---------- toolbar ---------- */
 export function bdToolButtons(){
-  return `<button type="button" class="btn sm" id="bd-tidy" title="Arrange parts in columns, users on the left">Tidy</button>
-    <button type="button" class="btn sm" id="bd-designs" aria-haspopup="dialog">Designs</button>
+  return `<button type="button" class="btn sm" id="bd-tidy" title="Arrange parts in columns, users on the left">Tidy up</button>
+    <button type="button" class="btn sm" id="bd-designs" aria-haspopup="dialog" title="Save this design, or open one you saved">Save</button>
     <button type="button" class="btn sm" id="bd-export" aria-haspopup="menu">Export</button>
     <button type="button" class="btn sm" id="bd-reset" title="Start again with only the users (undo brings it back)">Reset</button>`;
 }
@@ -103,7 +103,7 @@ export function bdDuplicateMany(ids){
   const B = bd.B, src = B.nodes.filter(n=> ids.includes(n.id) && n.kind!=='client'); if(!src.length) return [];
   bdCommit();
   const map = {};
-  src.forEach(n=>{ const c = bdClean(n); c.id = bdNewId(n.kind); delete c.label; c.x = Math.min(BD_W - 40, n.x + 40); c.y = Math.min(BD_H - 70, n.y + 40); map[n.id] = c.id; B.nodes.push(c); });
+  src.forEach(n=>{ const c = bdClean(n); c.id = bdNewId(n.kind); delete c.label; Object.assign(c, bdRoom(n.x + 40, n.y + 100)); map[n.id] = c.id; B.nodes.push(c); });
   B.edges.filter(([a, b])=> map[a] && map[b]).forEach(([a, b])=> B.edges.push([map[a], map[b]]));
   bdSave(); bdRedraw(); bdSelectMany(Object.values(map)); bdTick();
   bdAnnounce(`Duplicated ${src.length} parts`); return Object.values(map);
@@ -155,8 +155,8 @@ export function bdTidy(){
   cols.forEach((col, i)=>{
     col.forEach(n=>{ const ps = parents(n.id); n._k = ps.length ? ps.reduce((s, p)=> s + p.y, 0)/ps.length : n.y; });
     col.sort((a, b)=> a._k - b._k || a.y - b.y);
-    const c = col.length, gap = Math.min(150, (BD_H - 150)/Math.max(1, c)), mid = (BD_H - 30)/2;
-    col.forEach((n, j)=>{ n.x = xs(i); n.y = Math.round(Math.max(50, Math.min(BD_H - 80, mid + (j - (c - 1)/2)*gap))); delete n._k; });
+    const c = col.length, gap = Math.min(150, (BD_H - 110)/Math.max(1, c - 1)), mid = (BD_H - 30)/2;
+    col.forEach((n, j)=>{ n.x = xs(i); n.y = Math.round(Math.max(40, Math.min(BD_H - 70, mid + (j - (c - 1)/2)*gap))); delete n._k; });
   });
   bdSave(); bdRedraw(); bdAnnounce('Layout tidied');
 }
@@ -177,6 +177,7 @@ export function bdBottleneck(M){
   bd.B.nodes.forEach(n=>{ if(n.kind==='client' || n.kind==='monitor') return; const r = M.node[n.id]; if(!r) return;
     const dead = (n.down || 0) >= (n.n || 1) && r.offered > 0.5, u = dead ? 99 : (r.util || 0);
     if(u >= .85 && u > tu){ tu = u; top = n; } });
+  bd.busy = top && !bd.link ? top.id : null;
   if(!top || bd.link){ g.innerHTML = ''; return; }
   const dead = tu===99, txt = dead ? 'Down: requests fail here' : `Bottleneck · ${Math.round(tu*100)}% busy`, w = txt.length*6.3 + 18;
   const at = Rig.at(bd.R, top);

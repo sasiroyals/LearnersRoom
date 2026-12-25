@@ -265,6 +265,7 @@ import {
   sdOpenSt,
   sdOverlap,
   sdP,
+  sdPartBB,
   sdPause,
   sdPlay,
   sdPort,
@@ -316,7 +317,7 @@ import {
   sdWireFocus,
   sdWords,
   sdWrap
-} from "./c.FCDZL3O3.js";
+} from "./c.MFDPSGPO.js";
 import "./c.EZ2ZXQAE.js";
 import {
   SD_CONCEPTS
@@ -595,6 +596,7 @@ export {
   sdOpenSt,
   sdOverlap,
   sdP,
+  sdPartBB,
   sdPause,
   sdPlay,
   sdPort,

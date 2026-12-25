@@ -8,7 +8,7 @@
      #/ai-system-design          AI concepts list          #/ai-system-design/problems, #/ai-system-design/<id>
    #/login and #/signup stay with 10-auth.js. The router listens to the page events (00-core.js), so nothing else needs to know about it. */
 import { LR_META } from './gen/meta.js';
-import { lrOn } from './00-core.js';
+import { lrEmit, lrOn } from './00-core.js';
 import { lrMaybe, lrMod, lrPreloadItem, lrRouteBundle, lrWith } from './00c-loader.js';
 import { LR_ROUTES, PAGES, mode, setMode } from './00d-modes.js';
 import { metaLesson, metaSd } from './07d-meta.js';
@@ -123,6 +123,7 @@ export function lrTitle(){
   const t = parts.filter(Boolean).concat('Learners Room').join(' · ') + (h==='#/' ? ' · Learn to code by watching it run' : '');
   if(document.title!==t) document.title = t;
   const m = document.querySelector('meta[name="description"]'); if(m && m.content!==desc) m.content = desc;
+  lrEmit('route', h);   /* the bar under the header follows (07f-sd-path.js) */
 }
 ['mode', 'render:course', 'render:practice', 'render:design'].forEach(ev=> lrOn(ev, ()=> setTimeout(lrTitle)));
 window.addEventListener('popstate', ()=> setTimeout(lrTitle));

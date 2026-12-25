@@ -2,7 +2,6 @@
    and Design problems (a live step-through simulation of requests moving through the architecture, next to an
    interview walkthrough). Both are data: content/design/*.toml become SD_CATALOG and SD_PROBLEMS, and
    content/design/concepts/*.toml become SD_STAGES, SD_CONCEPT_CATALOG and SD_CONCEPTS (injected by build.py). */
-import { sdPath } from './07f-sd-path.js';
 import { LR_META } from './gen/meta.js';
 import { $, RM, esc, lrAdv, lrEmit, lrMark, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
@@ -13,7 +12,7 @@ import { SD_KIND, SD_RIG } from './12-parts.js';
 import { ar, arDraw, arOpen, arReset, arSeq, arShow, arStop } from './12a-arch.js';
 import { sdDrawerHtml, sdTopics, sdUI, sdWireFocus } from './12b-focus.js';
 import { SD_JOURNEY, sdJourney, sdJourneyBind } from './12c-journey.js';
-import { EVO_STAGES, evOpen, evStop } from './12d-evolution.js';
+import { evOpen, evStop } from './12d-evolution.js';
 import { chCtaBind, chLessonCta, chTopBtn } from './12y-sd-build-cta.js';
 import { sdNextDeck } from './12z-sd-start.js';
 import { plStart, plStop } from './13-play.js';
@@ -206,16 +205,12 @@ export function designDraw(){
   sd.view = 'list';
   root.className = 'sd view-list' + (sd.deck==='ai' ? ' sd-deck-ai' : '');
   const D = sdD(), ai = sd.deck==='ai';
-  const here = sdIsC() ? 'concepts' : 'problems', cc = D.cc.filter(c=> SD_CONCEPTS[c.id]), pc = D.pc.filter(c=> SD_PROBLEMS[c.id]), evK = +(store.get('lr.sd.evo') || 0);
-  const nums = {concepts:[cc.filter(c=> sdDone(c.id)).length, cc.length], problems:[pc.filter(c=> sdDone(c.id)).length, pc.length]};
-  if(!ai) nums.evo = [evK ? evK + 1 : 0, EVO_STAGES.length];
   const arrow = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>', way = (id, t, s)=> `<button type="button" class="pset-algo" id="${id}"><span><b>${t}</b><span>${s}</span></span>${arrow}</button>`;
   const ways = ai ? way('sd-tosd', 'New to servers and databases?', 'Take System Design first: the load balancers, caches and queues every AI system is built on')
     : way('sd-drills', 'Quick check: Architecture challenge', 'Choose designs, estimate capacity, find the bottleneck. About 10 minutes') + (AI_CONCEPT_CATALOG.length ? way('sd-toai', 'After this: AI System Design', 'The same ideas for AI products: model calls, GPU servers, batching and cost') : '');
   root.innerHTML = `<div class="pset-in"><div class="pset-top"><div><h1>${esc(D.title.charAt(0).toUpperCase() + D.title.slice(1))}</h1>
-    <p class="pset-sub">${ai ? 'How AI products run at scale. Follow the steps in order, or jump to the one you need.' : 'From what a server is to a design you can defend in an interview. Follow the steps in order, or jump to the one you need.'}</p></div></div>
-    ${sdPath(ai ? 'ai' : 'sd', here, nums)}` + sdNextCard() + (sdIsC() ? sdConceptList() : sdProblemList()) + `<div class="pset-ways">${ways}</div></div>`;
-  root.querySelectorAll('[data-cat]:not([data-sdgo])').forEach(b=> b.onclick = ()=>{ sd.cat = b.dataset.cat; store.set('lr.sd.cat', sd.cat); renderDesign(); });
+    <p class="pset-sub">${ai ? 'How AI products run at scale. Follow the steps in order, or jump to the one you need.' : 'From what a server is to a design you can defend in an interview. Follow the steps in order, or jump to the one you need.'}</p></div></div>` + sdNextCard() + (sdIsC() ? sdConceptList() : sdProblemList()) + `<div class="pset-ways">${ways}</div></div>`;
+  root.querySelectorAll('[data-cat]').forEach(b=> b.onclick = ()=>{ sd.cat = b.dataset.cat; store.set('lr.sd.cat', sd.cat); renderDesign(); });
   root.querySelectorAll('[data-sd]').forEach(b=> b.onclick = ()=> sdOpen(b.dataset.sd));
   root.querySelectorAll('.sd-st').forEach(d=> d.ontoggle = ()=>{ sdOpenSt[d.dataset.st] = d.open; });
   if($('#sd-drills')) $('#sd-drills').onclick = ()=> drStart('arch');
@@ -459,7 +454,7 @@ export function sdNextUp(){
      concept the next step of the route */
   const ready = sdD().cc.filter(c=>SD_CONCEPTS[c.id]), nx = ready[ready.findIndex(c=>c.id===sd.id) + 1], op = document.querySelector('#sd .sd-mode [data-mode="op"]'), run = document.querySelector('#sd .sd-mode [data-mode="play"]'), on = op || run;
   return `<div class="sd-nextrow">${on ? `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-mode-go="${op ? 'op' : 'play'}">${op ? 'Now operate it yourself' : 'Now run it yourself'} →</button>` : `<button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>`}`
-    + (nx ? `<button type="button" class="btn${on ? '' : ' primary'}" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc(nx.title)} →</button>` : `<button type="button" class="btn${on ? '' : ' primary'}" data-sdgo="${sd.deck==='ai' ? '#/ai-system-design/problems' : '#/system-design/evolution'}">Next step: ${sd.deck==='ai' ? 'Design AI products' : 'Grow one system'} →</button>`) + `</div>${chLessonCta('concept', sd.id)}`;
+    + (nx ? `<button type="button" class="btn${on ? '' : ' primary'}" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc(nx.title)} →</button>` : `<button type="button" class="btn${on ? '' : ' primary'}" data-abgo="${sd.deck==='ai' ? '#/ai-system-design/problems' : '#/system-design/evolution'}">Next step: ${sd.deck==='ai' ? 'Design AI products' : 'Grow one system'} →</button>`) + `</div>${chLessonCta('concept', sd.id)}`;
 }
 /* Two facts under every step: how long it takes, and which real products do this job. */
 export function sdFacts(S, st){
@@ -689,6 +684,8 @@ export function sdBB(el){
 /* a part's name as painted: its glyphs plus the halo stroke round them, with a little room (getBBox leaves the stroke out; Firefox's
    own box of the text includes it, so a frame that fits only the glyphs cuts the halo there) */
 export function sdLblBB(el){ const b = el && sdBB(el); if(!b) return null; const s = parseFloat(getComputedStyle(el).strokeWidth) || 0; return {x:b.x - s, y:b.y - s, w:b.w + 2*s, h:b.h + 2*s}; }
+/* a part as it is seen: its solid (the picture has empty room round it) and its name */
+export function sdPartBB(g){ const n = g && sdProb().node.find(x=> x.id===g.dataset.node), K = SD_F && SD_F.K; return n && sdUnion([{x:n.x - .66*K, y:n.y - SD_TOP, w:1.32*K, h:SD_TOP + SD_F.foot}, sdLblBB(g.querySelector('.sd-lbl'))]); }
 export const sdUnion = bs=> { bs = bs.filter(Boolean); if(!bs.length) return null; const x = Math.min(...bs.map(b=>b.x)), y = Math.min(...bs.map(b=>b.y));
   return {x, y, w:Math.max(...bs.map(b=>b.x+b.w)) - x, h:Math.max(...bs.map(b=>b.y+b.h)) - y}; };
 export function sdCamera(c, S, st, fly){
@@ -700,7 +697,7 @@ export function sdCamera(c, S, st, fly){
     /* the step on screen, or before Start the first step's parts */
     const s0 = st || S.step[0], ids = s0 ? [...new Set([s0.from, s0.to].filter(Boolean))] : [];
     /* a part as drawn: its picture and its name (not the wider invisible area that takes clicks) */
-    const part = id=> { const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector('.sd-top'), l = g && g.querySelector('.sd-lbl'); return g && sdUnion([t && sdBB(t), sdLblBB(l)]); };
+    const part = id=> sdPartBB(svg.querySelector(`[data-node="${id}"]`));
     const held = id=> { const d = svg.querySelector(`.sd-data[data-of="${id}"]`); return d && sdBB(d); };
     const chip = st ? svg.querySelector('#sd-chip') || svg.querySelector('.sd-work') : null;
     const pad = b=> b && {x:b.x - 8, y:b.y - 8, w:b.w + 16, h:b.h + 16};
@@ -716,9 +713,14 @@ export function sdCamera(c, S, st, fly){
       found: for(const withHeld of [true, false]) for(const t of [.5, .55, .6, .65, .7, .75, .8, .85, .9]){
         const at = fly.at(t), cb = {x:own.x + at.x, y:own.y + at.y, w:own.width, h:own.height};
         if(nb && sdOverlap(cb, nb) > 0) continue;
+        if(cb.x < 2 || cb.x + cb.w > SD_W - 2 || cb.y < SD_Y0 + 2) continue;   /* the frame never leaves the board, so neither may the message */
         const U = pad(sdUnion([part(dest), withHeld && held(dest), cb]));
         if(fits(U)){ T = U; fly.rest = t; chip.dataset.rest = `translate(${at.x},${at.y})`; if(!svg.querySelector('#sd-pkt')) chip.setAttribute('transform', chip.dataset.rest); break found; }
       }
+      /* a long name beside a wide message leaves no such spot: the message then rests right above the part */
+      const b = part(dest);
+      if(!fits(T) && b){ const x = Math.max(4, Math.min(SD_W - own.width - 4, b.x + b.w/2 - own.width/2)), y = Math.max(SD_Y0 + 2, b.y - own.height - 6), U = pad(sdUnion([b, {x, y, w:own.width, h:own.height}]));
+        if(fits(U)){ T = U; fly.restAt = {x:x - own.x, y:y - own.y}; chip.dataset.rest = `translate(${(x - own.x).toFixed(1)},${(y - own.y).toFixed(1)})`; if(!svg.querySelector('#sd-pkt')) chip.setAttribute('transform', chip.dataset.rest); } }
     }
     if(!fits(T)) T = [pad(sdUnion([part(dest), held(dest), chip && sdBB(chip)])), pad(sdUnion([part(dest), chip && sdBB(chip)])), pad(part(dest))].find(fits) || pad(part(dest));
     if(T){
@@ -746,7 +748,7 @@ export function sdCamera(c, S, st, fly){
   /* a part, or what it holds, that the frame would cut is left out; so are wires to parts that are left out */
   const inside = b=> b && b.x >= cam.x - 1 && b.y >= cam.y - 1 && b.x + b.w <= cam.x + cam.w + 1 && b.y + b.h <= cam.y + cam.h + 1;
   const off = new Set();
-  svg.querySelectorAll('[data-node]').forEach(g=>{ const top = g.querySelector('.sd-top'), b = sdUnion([top && sdBB(top), sdLblBB(g.querySelector('.sd-lbl'))]); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
+  svg.querySelectorAll('[data-node]').forEach(g=>{ const b = sdPartBB(g); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
   svg.querySelectorAll('.sd-data').forEach(d=> d.classList.toggle('sd-off', !sd.full && (off.has(d.dataset.of) || !inside(sdBB(d)))));
   svg.querySelectorAll('[data-a]').forEach(e=> e.classList.toggle('sd-off', off.has(e.dataset.a) || off.has(e.dataset.b)));
   /* the map: every part as a dot, the parts in this step lit, the camera's frame drawn on it */
@@ -901,7 +903,7 @@ export function sdFly(w){
   const t0 = performance.now(), D = 1100;
   const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
     g.setAttribute('cx', at.x); g.setAttribute('cy', at.y);
-    if(chip){ const c = w.at(Math.min(e*2, 1)*(w.rest || .5)); chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
+    if(chip){ const q = Math.min(e*2, 1), p = w.at(q*(w.rest || .5)), c = w.restAt ? {x:p.x + (w.restAt.x - p.x)*q, y:p.y + (w.restAt.y - p.y)*q} : p; chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
     if(k<1) sd.anim = requestAnimationFrame(tick); else { sd.anim = null; g.classList.add('gone'); } };
   sd.anim = requestAnimationFrame(tick);
 }

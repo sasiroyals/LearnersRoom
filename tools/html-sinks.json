@@ -60,6 +60,21 @@
    "done": 1,
    "rows.map(prHubCard)": 1
   },
+  "07f-sd-path.js": {
+   "NODES": 1,
+   "P.back[0]": 1,
+   "P.play": 1,
+   "TICK": 1,
+   "all": 2,
+   "c": 1,
+   "d": 2,
+   "go": 1,
+   "i": 1,
+   "x.go": 1,
+   "x.id": 1,
+   "x.k": 1,
+   "x.unit": 1
+  },
   "08-trace-lessons.js": {
    "Array.from({length:tlTotal()},(_,i)=>`<button class=\"dot${i<k?' seen':''}${i===k?' now':''}\" aria-label=\"Step ${i+1}\" data-i=\"${i}\"></button>`)": 1,
    "f": 2,
@@ -151,7 +166,6 @@
    "sdMsFmt(sdTotal(S, sd.k))": 1,
    "sdNextCard()": 1,
    "sdNextUp()": 1,
-   "sdPath(ai ? 'ai' : 'sd', here, nums)": 1,
    "sdProblemList()": 1,
    "sdStatsHtml(most, null)": 1,
    "sdStatsHtml(stats, st, sdStatsMost(S))": 1,
@@ -185,8 +199,7 @@
    "pos(evo.rps)": 1,
    "sdFmt(S.change)": 1,
    "sdFmt(S.next)": 1,
-   "sdFmt(S.why)": 1,
-   "sdPath('sd', 'evo')": 1
+   "sdFmt(S.why)": 1
   },
   "13-play.js": {
    "S.cost": 1,
@@ -246,12 +259,14 @@
   "17-rig.js": {
    "Array.from({length:7}, (_, i)=>`<rect class=\"${i<k?'k':'sc'}\" x=\"${-24+i*6.4}\" y=\"-8\" width=\"5\" height=\"16\" rx=\"1.2\"/>`)": 1,
    "H": 2,
+   "Rig.nodeSolid(n, R)": 1,
    "Rig.nodeSvg(n, o)": 1,
-   "Rig.path(A,B)": 2,
+   "Rig.path(A,B,R)": 3,
    "W": 2,
    "a": 1,
    "b": 1,
-   "opts.id": 2
+   "opts.id": 2,
+   "s3Grid(R.F, id)": 1
   },
   "18-home.js": {
    "P.why": 1,
@@ -379,6 +394,7 @@
    "a": 2,
    "b": 2,
    "bd.ch.traffic[k]": 1,
+   "bdServers(n)": 1,
    "bdToolButtons()": 1,
    "cell('Cache hits', caches.length ? rigFmt.pct(reads ? Math.min(100, hits/reads*100) : 0) : 'no cache')": 1,
    "cell('Cost', rigFmt.usd(M.cost) + '/mo')": 1,
@@ -390,14 +406,13 @@
    "cell('p95', rigFmt.ms(M.p95), M.p95 > 500 ? 'bad' : M.p95 > 200 ? 'warn' : '')": 1,
    "cell('p99', rigFmt.ms(M.p99), M.p99 > 1000 ? 'bad' : M.p99 > 400 ? 'warn' : '')": 1,
    "chHead()": 1,
-   "chTabs('free')": 1,
    "chTestsPanel()": 1,
    "f": 1,
    "k": 4,
    "l": 2,
-   "lg(100)": 1,
-   "lg(200000)": 1,
    "lg(B.rps)": 1,
+   "lg(hi)": 1,
+   "lg(lo)": 1,
    "line(h=> Math.min(3000, h.p95), maxP)": 1,
    "line(h=> h.err, 100)": 1,
    "line(h=> h.rps, maxR)": 1,
@@ -429,12 +444,12 @@
   "24b-build-tools.js": {
    "RIG_GLYPH[n.kind]": 1,
    "RIG_KINDS[n.kind].tint": 1,
+   "at.x": 1,
    "bg": 1,
    "h": 1,
    "i": 2,
    "n.n": 1,
    "rigFmt.usd(cost)": 1,
-   "top.x": 1,
    "w": 2,
    "x0": 1,
    "y0": 1
@@ -456,7 +471,6 @@
    "chLibByLevel(rows)": 1,
    "chRefHtml()": 2,
    "chResHtml()": 1,
-   "chTabs('lib')": 1,
    "chTimeline(bd.chRes.E.runs[c.scen], c)": 1,
    "chf.more": 1,
    "chips('cc', chConceptList().map(([c, n])=> [c, c, n]), 'Concepts')": 1,
@@ -476,6 +490,11 @@
   },
   "24e-challenge-modes.js": {
    "chBrief('hints')": 1
+  },
+  "24f-build-servers.js": {
+   "bdTiles(n)": 1,
+   "say": 1,
+   "t": 1
   },
   "25-workspace.js": {
    "g": 1,

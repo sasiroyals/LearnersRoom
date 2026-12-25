@@ -571,8 +571,10 @@ export const Rig = {
     R.gN.innerHTML = order.map(n=> o.solid ? Rig.nodeSolid(n, R) : Rig.nodeSvg(n, o)).join('');
     /* fx (home hero): parts and wires that were not there before grow in, so adding Redis reads as a change, not a cut */
     R.seen = new Set(o.nodes.map(n=>n.id));
-    R.gW.querySelectorAll('.rig-w').forEach(g=>{ const p = g.querySelector('.rig-w-base'), L = p.getTotalLength(), m = p.getPointAtLength(L*(o.solid ? .5 : .6));
-      const t = g.querySelector('.rig-w-t'); t.setAttribute('x', m.x); t.setAttribute('y', m.y - (o.solid ? R.fs : 7)); if(o.solid) t.style.fontSize = R.fs*.86 + 'px'; g._p = p; g._L = L; });
+    const taken = o.solid ? Rig.boxes(R) : null;
+    R.gW.querySelectorAll('.rig-w').forEach(g=>{ const p = g.querySelector('.rig-w-base'), L = p.getTotalLength(); g._p = p; g._L = L;
+      if(o.solid){ Rig.numberAt(R, g, taken); return; }
+      const m = p.getPointAtLength(L*.6), t = g.querySelector('.rig-w-t'); t.setAttribute('x', m.x); t.setAttribute('y', m.y - 7); });
     R.wires = {}; R.gW.querySelectorAll('.rig-w').forEach(g=> R.wires[g.dataset.e] = g);
     if(o.fx && had && !RM){
       R.gN.querySelectorAll('.rig-n').forEach(g=>{ if(!had.has(g.dataset.id)) g.classList.add('rig-in'); });
@@ -587,6 +589,17 @@ export const Rig = {
       g.addEventListener('keydown', e=>{ if((e.key==='Enter' || e.key===' ') && o.onNode){ e.preventDefault(); o.onNode(g.dataset.id, e); } });
     });
     if(R.M) Rig.paint(R, R.M);
+  },
+  /* what a wire's number must not cover on a floor: every part's solid and its words, as [left, top, right, bottom] */
+  boxes(R){ const F = R.F, fs = R.fs, B = []; R.o.nodes.forEach(n=>{ const p = Rig.at(R, n), w = ((n.label || RIG_KINDS[n.kind].name).length + ((n.n || 1) > 1 ? 4 : 0))*fs*.27; B.push([p.x - F.side*.8, p.y - F.top*.9, p.x + F.side*.8, p.y + F.foot], [p.x - w, p.y + F.foot, p.x + w, p.y + F.foot + fs*2.4]); }); return B; },
+  /* the number of a wire stands beside its middle, or as near to it as there is room; with no room it shows on hover */
+  numberAt(R, g, taken){
+    const fs = R.fs, t = g.querySelector('.rig-w-t'), w = fs*1.6; let best = null; t.style.fontSize = fs*.86 + 'px';
+    for(const k of [.5, .42, .58, .34, .66]) for(const dy of [-fs, fs*1.7]){ if(best) break; const m = g._p.getPointAtLength(g._L*k), y = m.y + dy, b = [m.x - w, y - fs*.8, m.x + w, y + fs*.2];
+      if(!taken.some(q=> b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) best = {x:m.x, y, b}; }
+    g.classList.toggle('rig-tight', !best);
+    if(best) taken.push(best.b); else { const m = g._p.getPointAtLength(g._L*.5); best = {x:m.x, y:m.y - fs}; }
+    t.setAttribute('x', best.x); t.setAttribute('y', best.y);
   },
   /* where a part stands on the board */
   at(R, n){ return R && R.F ? R.F.at(n.x, n.y) : n; },
@@ -632,7 +645,7 @@ export const Rig = {
     return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(label)}" style="--k:${K.tint}">
       ${s3Image(F, s3Light(K.tint), 's3-light')}<path class="rig-halo" d="${s3Plate(F)}"/>
       <rect class="rig-hit" x="${-wide}" y="${-F.top}" width="${2*wide}" height="${F.top + y + fs*1.3}"/>
-      <g class="rig-g">${s3Image(F, s3Picture(n.kind, K.tint, {n:n.n, down:n.down, bad:busy > 1, yaw:F.yaw}), 's3-pic')}</g>
+      <g class="rig-g">${s3Image(F, s3Picture(n.kind, K.tint, {n:n.n, down:n.down, dead:n._dead, bad:busy > 1, yaw:F.yaw}), 's3-pic')}</g>
       <g class="rig-x" aria-hidden="true"><path d="M-10 -10l20 20M10 -10l-20 20"/></g>
       <text class="rig-lbl" y="${y}" text-anchor="middle" style="font-size:${fs}px">${esc(label)}${(n.n||1)>1 ? ` <tspan class="rig-cnt" style="font-size:${fs*.92}px">×${n.n}</tspan>` : ''}</text>
       <text class="rig-pct" y="${y + fs*1.12}" text-anchor="middle" style="font-size:${fs*.86}px"></text>
@@ -643,7 +656,7 @@ export const Rig = {
     const K = RIG_KINDS[n.kind], down = n.down || 0, u = r.util || 0;
     const t = n.kind==='client' ? (r.offered ? rigFmt.rps(r.offered) + '/s' : '') : dead ? 'down' : (down ? down + ' down · ' : '') + rigFmt.pct(Math.min(999, 100*u)) + ' busy';
     const e = g.querySelector('.rig-pct'); if(e.textContent!==t) e.textContent = t;
-    const pic = g.querySelector('.s3-pic'), key = [n.n || 1, down, st==='over' ? 1 : 0].join(); if(pic._key!==key){ pic._key = key; pic.setAttribute('href', s3Picture(n.kind, K.tint, {n:n.n, down, bad:st==='over', yaw:R.F.yaw})); }
+    const pic = g.querySelector('.s3-pic'), key = [n.n || 1, down, n._dead, st==='over' ? 1 : 0].join(); if(pic._key!==key){ pic._key = key; pic.setAttribute('href', s3Picture(n.kind, K.tint, {n:n.n, down, dead:n._dead, bad:st==='over', yaw:R.F.yaw})); }
   },
   /* apply a solved model: states, meters, wire thickness and the numbers on the wires */
   paint(R, M){

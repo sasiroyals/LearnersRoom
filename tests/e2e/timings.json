@@ -75,5 +75,6 @@
  "check_two_learners.cjs": 30,
  "check_under.cjs": 45,
  "check_workspace.cjs": 33,
- "check_xss.cjs": 20
+ "check_xss.cjs": 20,
+ "check_build_servers.cjs": 30
 }
