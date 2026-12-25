@@ -1058,7 +1058,7 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
 ] + [(f"{deck}-{n}", rf"\.{var}{'\\+' if added else ''}\.heavy\.{n}$", (HEAVY_FAMILY[deck],)) for (var, added), deck in HEAVY_BUNDLE.items() for n in range(HEAVY_SLOTS)] + [
     ("dsa", r"^(21-|26|27-|28)", ("kit",)),
     ("i150", r"^29", ("dsa", "pyrun")),
-    ("sd", r"^(12|13[-st]|20-|70-)", ("kit",)),
+    ("sd", r"^(12|13[-su]|20-|70-)", ("kit",)),
     ("sdlabs", r"^15", ("sd", "kit")),
     ("build", r"^24", ("sd",)),
     ("drills", r"^22", ("course",)),
@@ -1093,6 +1093,12 @@ _BUNDLE_RES: list = []
 def bundle_of(name: str) -> str:
     if not _BUNDLE_RES:   # compiled once: there are over a thousand patterns, more than re's own cache holds
         _BUNDLE_RES.extend((b, re.compile(pattern)) for b, pattern, _deps in BUNDLES)
+    live = re.match(r"14-([\w-]+?)(?:\.js)?$", name)   # a live chapter's model travels with its lesson (13s-story.js)
+    if live:
+        for b, item in HEAVY_ITEMS.items():
+            if item == f"sd:{live[1]}":
+                return b
+        raise SystemExit(f"build.py: {name}: no System Design lesson has the id {live[1]}")
     for b, rx in _BUNDLE_RES:
         if rx.search(name):
             return b

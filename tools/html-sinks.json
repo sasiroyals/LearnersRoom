@@ -238,11 +238,14 @@
    "x.cls": 1
   },
   "13s-story.js": {
-   "S.n": 1,
+   "(s=> s >= 1 ? `Shown ${s} times slower than real life` : `Shown ${Math.round(1/s)} times faster than real life`)(L.slow || ST_SLOW)": 1,
+   "N": 3,
    "ST_PLATE": 2,
-   "ST_SLOW": 1,
+   "S[g.k]": 1,
+   "c": 1,
    "c.k": 1,
    "done.size": 1,
+   "g.k": 4,
    "h": 1,
    "i": 1,
    "lg(S.rps)": 1,

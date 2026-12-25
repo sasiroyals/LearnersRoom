@@ -1,7 +1,7 @@
 /* 13s-story.js: live chapters. A live chapter is one board that never resets: each step changes the settings of a
    running model, and the parts, the traffic, the numbers and the picture beside them follow from the model.
 
-   A chapter registers in SD_LIVE (13t-latency.js is the first) with:
+   A chapter registers in SD_LIVE in its own file, 14-<chapter>.js, which arrives with the lesson, with:
      base            the settings before the first step; a step's `set` in the lesson file changes some of them
      solve(c)        the numbers of a setting (stuck: more arrives than can leave)
      scene(c)        the parts and wires it needs, and where they stand
@@ -12,7 +12,7 @@
 import { $, RM, esc, store } from './00-core.js';
 import { sdFmt } from './12-design.js';
 import { SD_RIG } from './12-parts.js';
-import { LAT_BASE, LAT_PANELS, LAT_PLACES, latDiff, latDots, latMs, latRun, latScene, latSolve } from './13t-latency.js';
+import { kMs } from './13u-live-kit.js';
 import { RIG_KINDS } from './17-rig.js';
 import { s3Floor, s3Grid, s3Image, s3Light, s3Picture, s3Plate, s3Road } from './17b-scene.js';
 
@@ -31,7 +31,7 @@ export function stMount(host, L, label){
   host.innerHTML = `<div class="st-stage" id="st-stage"><svg class="sd-svg st-svg" id="st-svg" role="img" aria-label="${esc(label)}"><defs>${s3Grid(ST_F, 'st-fl')}</defs><g class="st-world"><rect class="s3-floor" x="-4000" y="-4000" width="8000" height="8000" fill="url(#st-fl)"/><g class="st-wires"></g><g class="st-nodes"></g><g class="st-dots"></g></g></svg>
     <dl class="st-cards" id="st-cards" aria-live="off"></dl>
     <div class="st-tools"><button type="button" class="ghost" id="st-replay"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg>Replay</button><button type="button" class="ghost" id="st-pause" aria-pressed="false">Pause</button></div>
-    <p class="st-legend" aria-label="What the dots are"><span class="req">request</span><span class="res">answer</span><span class="wait">waiting</span><i>Shown ${ST_SLOW} times slower than real life</i></p>
+    <p class="st-legend" aria-label="What the dots are"><span class="req">request</span><span class="res">answer</span><span class="wait">waiting</span>${(L.legend || []).map(([c, w])=> `<span class="${c}">${esc(w)}</span>`).join('')}<i>${(s=> s >= 1 ? `Shown ${s} times slower than real life` : `Shown ${Math.round(1/s)} times faster than real life`)(L.slow || ST_SLOW)}</i></p>
     <div class="st-panel" id="st-panel" hidden></div></div>`;
   Object.assign(st, {host, L, svg:$('#st-svg'), world:host.querySelector('.st-world'), nodes:new Map(), wires:new Map(), cam:null, dots:[], paused:false, c:null, q:null, t:0, shown:{}});
   st.gW = host.querySelector('.st-wires'); st.gN = host.querySelector('.st-nodes'); st.gD = host.querySelector('.st-dots');
@@ -58,7 +58,7 @@ export function stSet(c, o = {}){
   [...st.wires].forEach(([k, w])=>{ if(!keys.has(k)){ st.wires.delete(k); w.el.remove(); } });
   st.sc.edges.forEach(([a, b])=>{ const k = a + '|' + b; if(st.wires.has(k)) return; const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('class', 'st-wire' + (go ? ' grow' : '')); el.setAttribute('pathLength', 1); if(go) el.style.setProperty('--at', (late*130 + 260) + 'ms'); st.gW.append(el); st.wires.set(k, {a, b, el}); });
   /* new traffic for the new setting. A full system starts in its everyday state; one that cannot keep up starts empty, so the line is seen growing */
-  st.q = L.run(c, 4000, 1 + (st.runs = (st.runs || 0) + 1)); st.t = st.M.stuck ? c.rtt/2 : 900 + c.rtt; st.hold = go && late ? now + 650 : 0;
+  st.q = L.run(c, 4000, 1 + (st.runs = (st.runs || 0) + 1)); st.t = stFrom(); st.hold = go && late ? now + 650 : 0;
   stCards(go && was); stPanel(); stFrame(go);
   if(!st.raf) st.raf = requestAnimationFrame(stTick);
   if(RM){ stPlace(now); stLive(); }
@@ -123,14 +123,16 @@ function stTick(now){
   const dt = Math.min(60, now - (st.last || now)); st.last = now;
   if(now - st.camT < 900) stCam(now);
   stPlace(now); stCount(now);
-  if(!document.hidden && !RM && !st.paused && now > st.hold) st.t += dt/ST_SLOW;
+  if(!document.hidden && !RM && !st.paused && now > st.hold) st.t += dt/(st.L.slow || ST_SLOW);
   if(!RM) stLive();
   st.raf = requestAnimationFrame(stTick);
 }
+/* the moment of the run the board starts at (L.warm: how long the design takes to settle, simulated ms) */
+const stFrom = ()=> st.M.stuck ? (st.c.rtt || 40)/2 : st.L.warm ? st.L.warm(st.c) : 900 + (st.c.rtt || 40);
 function stLive(){
   if(!st.cam) return;   /* the board is not on screen yet */
   const q = st.q, L = st.L; if(!q) return; if(RM) stPlace(performance.now());
-  if(st.t > q[q.length - 1].t0 - 50 || st.M.stuck && st.t > 12000){ q.lo = 0; st.t = st.M.stuck ? st.c.rtt/2 : 900 + st.c.rtt; }
+  if(st.t > q[q.length - 1].t0 - 50 || st.M.stuck && st.t > 12000){ q.lo = 0; st.t = stFrom(); }
   let i = 0; const dot = (x, y, cls, r)=>{ let d = st.dots[i]; if(!d){ d = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); st.gD.append(d); st.dots.push(d); } i++; if(d._c!==cls){ d._c = cls; d.setAttribute('class', 'st-dot ' + cls); } d.setAttribute('cx', x.toFixed(1)); d.setAttribute('cy', y.toFixed(1)); d.setAttribute('r', (r || 4.5)/st.cam.s); };
   const quiet = performance.now() < st.hold, slow = new Set(), pips = {};
   const wire = (a, b)=> st.wires.get(a + '|' + b);
@@ -143,7 +145,7 @@ function stLive(){
   for(let j = i; j < st.dots.length; j++) if(st.dots[j]._c!=='off'){ st.dots[j]._c = 'off'; st.dots[j].setAttribute('class', 'st-dot off'); }
   st.nodes.forEach((g, id)=>{ if(g.badge && !asked.has(id)) stBadge(g, ''); if(g.n.pips){ const n = pips[id] || 0; if(g.lit!==n){ g.lit = n; g.el.querySelectorAll('.st-pips circle').forEach((c, j)=> c.classList.toggle('on', j < n)); } } const s = slow.has(id); if(g.slow!==s){ g.slow = s; g.el.classList.toggle('st-slow', s); } });
   st.seen = seen; const e = st.host.querySelector('[data-live=now]');
-  if(performance.now() - (st.said || 0) > 250){ st.said = performance.now(); if(e) e.textContent = seen.now; if(st.M.stuck){ const c = $('#st-cards [data-c="p99"] dd'); const wait = 1000*(seen.queue + seen.rows)/st.M.out; if(c) c.textContent = latMs(wait) + ' ↑'; } }
+  if(performance.now() - (st.said || 0) > 250){ st.said = performance.now(); if(e) e.textContent = seen.now; if(st.M.stuck){ const c = $('#st-cards [data-c="p99"] dd'); const wait = 1000*(seen.queue + seen.rows)/st.M.out; if(c) c.textContent = kMs(wait) + ' ↑'; } }
 }
 function stBadge(g, t){ if(g.badge===t) return; g.badge = t; let b = g.el.querySelector('.st-badge'); if(!t){ if(b) b.remove(); return; }
   if(!b){ b = document.createElementNS('http://www.w3.org/2000/svg', 'g'); b.setAttribute('class', 'st-badge'); g.el.querySelector('.st-tag').after(b); b.outerHTML = `<g class="st-px st-badge" transform="translate(0,${(g.n.low ? .42 : -.98)*ST_K})"><g><text text-anchor="middle" y="${g.n.low ? 62 : g.n.tag ? -28 : -8}"></text></g></g>`; b = g.el.querySelector('.st-badge'); }
@@ -182,58 +184,22 @@ export function stOperate(id){
   let S = Object.assign({}, L.base, O.start), panel = O.panels[0][0];
   root.innerHTML = `<div class="st-op"><div class="st-board"><div id="st-host"></div><div class="st-why" id="st-why" aria-live="polite"></div></div><aside class="st-side"><div class="st-goals" id="st-goals"></div><div class="st-ctl" id="st-ctl"></div></aside></div>`;
   stMount($('#st-host'), L, 'The live system');
-  const apply = go=>{ stSet(L.fix(S), {animate:go, panel}); $('#st-why').innerHTML = `<h3>Why it behaves like this</h3><p>${sdFmt(O.why(st.c, st.M))}</p>`; let hit = null;
+  const apply = go=>{ stSet(L.fix ? L.fix(S) : Object.assign({}, S), {animate:go, panel}); $('#st-why').innerHTML = `<h3>Why it behaves like this</h3><p>${sdFmt(O.why(st.c, st.M))}</p>`; let hit = null;
     O.goals.forEach((g, i)=>{ if(!done.has(i) && g.test(st.c, st.M)){ done.add(i); hit = i; } }); if(hit!=null) store.set(key, JSON.stringify([...done])); goals(hit); };
   const goals = hit=>{ const all = $('#st-goals details'), open = !!all && all.open, next = O.goals.findIndex((g, i)=> !done.has(i)); $('#st-goals').innerHTML = `<h3>Try this <span>${done.size} of ${O.goals.length} done</span></h3>${hit!=null ? `<p class="st-won"><b>Done.</b> ${sdFmt(O.goals[hit].win)}</p>` : ''}${next >= 0 ? `<p class="st-next">${sdFmt(O.goals[next].text)}</p>` : '<p class="st-next">All done. Keep changing things and see what breaks first.</p>'}<details${open ? ' open' : ''}><summary>All ${O.goals.length} goals</summary><ol>${O.goals.map((g, i)=> `<li class="${done.has(i) ? 'done' : i===next ? 'on' : ''}${i===hit ? ' just' : ''}"><span class="st-gn">${done.has(i) ? '✓' : i + 1}</span><div>${sdFmt(g.text)}${done.has(i) ? `<p>${sdFmt(g.win)}</p>` : ''}</div></li>`).join('')}</ol></details>`; };
   const seg = (k, label, opts)=> `<div class="lab-grp"><span class="lab-grp-h">${esc(label)}</span><div class="seg-tabs" role="group" aria-label="${esc(label)}">${opts.map(([v, t])=> `<button type="button" data-k="${k}" data-v="${esc(JSON.stringify(v))}" aria-pressed="${JSON.stringify(k==='panel' ? panel : S[k])===JSON.stringify(v)}">${esc(t)}</button>`).join('')}</div></div>`;
+  const counts = O.counts || [];
   const ctl = ()=>{
-    const el = $('#st-ctl'), lg = v=> Math.round(1000*Math.log(v/O.rps[0])/Math.log(O.rps[1]/O.rps[0]));
-    el.innerHTML = `<label class="lab-grp st-range"><span class="lab-grp-h">Traffic <output id="st-rps-o">${S.rps.toLocaleString('en')} a second</output></span><input type="range" id="st-rps" min="0" max="1000" value="${lg(S.rps)}" aria-label="Requests a second"></label>
-      <div class="st-srv"><span class="lab-grp-h">App servers</span><div class="st-srv-b"><button type="button" class="btn" data-act="less" aria-label="Remove a server" ${S.n < 2 ? 'disabled' : ''}>−</button><b>${S.n}</b><button type="button" class="btn" data-act="more" aria-label="Add a server" ${S.n >= O.most ? 'disabled' : ''}>+</button></div><button type="button" class="btn st-kill" data-act="kill" ${S.n - S.down < 1 ? 'disabled' : ''}>Kill a server</button><button type="button" class="btn" data-act="heal" ${S.down ? '' : 'disabled'}>Bring it back</button></div>
+    const el = $('#st-ctl'), lg = v=> !O.rps ? 0 : Math.round(1000*Math.log(v/O.rps[0])/Math.log(O.rps[1]/O.rps[0]));
+    el.innerHTML = `${O.rps ? `<label class="lab-grp st-range"><span class="lab-grp-h">${esc(O.rate || 'Traffic')} <output id="st-rps-o">${S.rps.toLocaleString('en')} a second</output></span><input type="range" id="st-rps" min="0" max="1000" value="${lg(S.rps)}" aria-label="Requests a second"></label>` : ''}
+      ${counts.filter(g=> !g.when || g.when(S)).map(g=>{ const N = g.unit || 'server', least = g.least || 1; return `<div class="st-srv"><span class="lab-grp-h">${esc(g.t)}</span><div class="st-srv-b"><button type="button" class="btn" data-act="less" data-of="${g.k}" aria-label="Remove a ${N}" ${S[g.k] <= least ? 'disabled' : ''}>−</button><b>${S[g.k]}</b><button type="button" class="btn" data-act="more" data-of="${g.k}" aria-label="Add a ${N}" ${S[g.k] >= g.most ? 'disabled' : ''}>+</button></div>${g.down ? `<button type="button" class="btn st-kill" data-act="kill" data-of="${g.k}" ${S[g.k] - (S[g.down] || 0) < 1 ? 'disabled' : ''}>Kill a ${N}</button><button type="button" class="btn" data-act="heal" data-of="${g.k}" ${S[g.down] ? '' : 'disabled'}>Bring it back</button>` : ''}</div>`; }).join('')}
       ${O.segs.filter(g=> !g.when || g.when(S)).map(g=> seg(g.k, g.t, g.o)).join('')}${seg('panel', 'Picture on the board', O.panels)}
       <button type="button" class="ghost st-reset" data-act="reset">Start again</button>`;
-    $('#st-rps').oninput = e=>{ const v = O.rps[0]*Math.pow(O.rps[1]/O.rps[0], e.target.value/1000); S.rps = v < 100 ? Math.round(v/5)*5 : Math.round(v/10)*10; $('#st-rps-o').textContent = S.rps.toLocaleString('en') + ' a second'; clearTimeout(st.wait); st.wait = setTimeout(()=>{ if($('#st-host')) apply(true); }, 60); };
+    if(O.rps) $('#st-rps').oninput = e=>{ const v = O.rps[0]*Math.pow(O.rps[1]/O.rps[0], e.target.value/1000); S.rps = v < 100 ? Math.round(v/5)*5 : Math.round(v/10)*10; $('#st-rps-o').textContent = S.rps.toLocaleString('en') + ' a second'; clearTimeout(st.wait); st.wait = setTimeout(()=>{ if($('#st-host')) apply(true); }, 60); };
     el.querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ const v = JSON.parse(b.dataset.v); if(b.dataset.k==='panel') panel = v; else S[b.dataset.k] = v; ctl(); apply(true); const same = [...el.querySelectorAll('[data-k]')].find(x=> x.dataset.k===b.dataset.k && x.dataset.v===b.dataset.v); if(same) same.focus(); });
-    el.querySelectorAll('[data-act]').forEach(b=> b.onclick = ()=>{ const a = b.dataset.act; if(a==='more') S.n++; if(a==='less'){ S.n--; S.down = Math.min(S.down, S.n - 1); } if(a==='kill') S.down++; if(a==='heal') S.down--; if(a==='reset'){ S = Object.assign({}, L.base, O.start); panel = O.panels[0][0]; } ctl(); apply(true); const same = el.querySelector(`[data-act="${a}"]:not([disabled])`); if(same) same.focus(); });
+    el.querySelectorAll('[data-act]').forEach(b=> b.onclick = ()=>{ const a = b.dataset.act, g = counts.find(x=> x.k===b.dataset.of); if(a==='more') S[g.k]++; if(a==='less'){ S[g.k]--; if(g.down) S[g.down] = Math.min(S[g.down] || 0, S[g.k]); } if(a==='kill') S[g.down] = (S[g.down] || 0) + 1; if(a==='heal') S[g.down]--; if(a==='reset'){ S = Object.assign({}, L.base, O.start); panel = O.panels[0][0]; } ctl(); apply(true); const same = el.querySelector(`[data-act="${a}"]${g ? `[data-of="${g.k}"]` : ''}:not([disabled])`); if(same) same.focus(); });
   };
   st.replay = ()=> stSet(st.c, {panel}); ctl(); apply(false);
 }
 
-/* ---------- Latency and throughput ---------- */
-const stPct = v=> isFinite(v) ? Math.round(v*100) + '%' : 'none left', stN = v=> Math.round(v).toLocaleString('en');
-SD_LIVE.latency = {
-  base:LAT_BASE, solve:latSolve, scene:latScene, run:latRun, dots:latDots, diff:latDiff, panels:LAT_PANELS,
-  fix:c=> Object.assign({}, c, {rtt:c.near ? LAT_PLACES.London.rtt : LAT_PLACES[c.place].rtt, rows:c.save==='batch' ? 20 : 1, hold:c.save==='batch' ? 25 : 0, db:c.save && c.save!=='off' ? 1 : 0}),
-  cards:(c, M)=> [
-    {k:'p50', t:'Half answered in', v:M.stuck ? NaN : M.p50, fmt:v=> isFinite(v) ? latMs(v) : 'no limit', tone:M.stuck ? 'bad' : ''},
-    {k:'p99', t:M.stuck ? 'A new request waits' : 'Slowest 1% over', v:M.stuck ? NaN : M.p99, fmt:v=> isFinite(v) ? latMs(v) : '…', tone:M.stuck ? 'bad' : M.p99 > 4*(c.rtt + c.S) ? 'warm' : ''},
-    {k:'out', t:'Answered', v:M.out, fmt:v=> stN(v) + '/s', tone:M.stuck ? 'bad' : ''},
-    {k:'busy', t:'Servers busy', v:M.busy, fmt:stPct, tone:M.busy >= .9 ? 'bad' : M.busy >= .7 ? 'warm' : 'good'}],
-  operate:{
-    start:{rps:120, n:1, near:0, save:'off'}, rps:[10, 1200], most:6,
-    segs:[{k:'S', t:'Work per request', o:[[10, '10 ms'], [20, '20 ms'], [40, '40 ms']]},
-      {k:'place', t:'Users are in', o:[['London', 'London'], ['York', 'New York'], ['Sydney', 'Sydney']]},
-      {k:'near', t:'Our servers are', when:S=> S.place!=='London', o:[[0, 'Only in London'], [1, 'Near the users too']]},
-      {k:'fan', t:'Search parts asked per page', o:[[0, 'None'], [2, '2'], [6, '6']]},
-      {k:'save', t:'Save every order', o:[['off', 'No'], ['one', 'One by one'], ['batch', 'In batches']]}],
-    panels:[['curve', 'Busy or not'], ['tail', 'Slow ones'], ['little', "Little's law"], ['road', 'Time']],
-    why(c, M){
-      const up = c.n - c.down;
-      if(!up) return 'No server is left, so nothing is answered. Bring one back.';
-      if(M.stuck && M.at==='db') return `The database can save **${stN(M.dbCap)}** orders a second and **${stN(c.rps)}** arrive. The app servers are fine; the line is now at the database. Save orders in batches.`;
-      if(M.stuck) return `${up} server${up > 1 ? 's' : ''} can answer **${stN(M.cap)}** a second and **${stN(c.rps)}** arrive. The extra ${stN(c.rps - M.cap)} a second join a line that never gets shorter.`;
-      if(M.busy >= .9) return `The workers are free only ${Math.max(1, Math.round(100 - M.busy*100))}% of the time, so a small burst has nowhere to go. That is why the slowest 1% take **${latMs(M.p99)}** while half take ${latMs(M.p50)}.`;
-      if(c.rtt > 60) return `The servers are only ${Math.round(M.busy*100)}% busy. **${latMs(c.rtt)}** of every request is the road there and back, and no faster server can shorten it.`;
-      if(c.fan) return `A page waits for the slowest of ${c.fan} search parts. **${(M.slowPages*100).toFixed(1)}%** of pages met a slow part, although each part is slow only 1% of the time.`;
-      if(c.rows > 1) return `Up to ${c.rows} orders share one commit, so the disk can save ${stN(M.dbCap)} a second. Each order waits up to ${c.hold} ms for company.`;
-      return `At ${Math.round(M.busy*100)}% busy a request almost always finds a free worker, so it takes little more than the road (${c.rtt} ms) and the work (${c.S} ms).`;
-    },
-    goals:[
-      {text:'Raise the traffic until the line **never gets shorter**.', test:(c, M)=> M.stuck && M.at==='app', win:'Past 100% busy, more arrives than leaves. Latency has no limit.'},
-      {text:'Serve **500** a second with the slowest 1% under **170 ms**, using at most **4** servers.', test:(c, M)=> c.rps >= 500 && c.n <= 4 && c.S===20 && !M.stuck && M.p99 < 170, win:'Adding servers did not make the work faster. It removed the waiting.'},
-      {text:'Keep 500 a second, then **kill a server** and stay under **90%** busy.', test:(c, M)=> c.rps >= 500 && c.down > 0 && !M.stuck && M.busy < .9, win:'Spare servers are what you pay so that one failure is not an outage.'},
-      {text:'Users are in **Sydney**. Get half of the answers under **100 ms**.', test:(c, M)=> c.place==='Sydney' && !M.stuck && M.p50 < 100, win:'More servers in London cannot do this. Only a shorter road can.'},
-      {text:'**Save every order** at **400** a second or more without a line at the database.', test:(c, M)=> !!c.db && c.rps >= 400 && !M.stuck, win:'Batches trade a few milliseconds for many times the throughput.'}],
-  },
-};
-window.LR_LIVE = {state:()=> ({c:st.c, M:st.M, t:st.t, seen:st.seen, paused:st.paused, nodes:[...st.nodes.keys()], at:st.camTo}), chapters:()=> Object.keys(SD_LIVE), solve:(id, c)=> SD_LIVE[id].solve(c), cfg:stCfg, run:latRun};
+window.LR_LIVE = {state:()=> ({c:st.c, M:st.M, t:st.t, seen:st.seen, paused:st.paused, nodes:[...st.nodes.keys()], at:st.camTo}), chapters:()=> Object.keys(SD_LIVE), solve:(id, c)=> SD_LIVE[id].solve(c), cfg:stCfg, range:id=> SD_LIVE[id].operate.rps, run:(id, ...a)=> SD_LIVE[id].run(...a)};

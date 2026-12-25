@@ -50,7 +50,7 @@ export function abDraw(){
   nav.hidden = !P; document.body.classList.toggle('has-ab', !!P); sdPlaysClose();
   if(!P){ nav.innerHTML = ''; return; }
   nav.setAttribute('aria-label', `The route through ${P.name}`);
-  nav.innerHTML = `${P.back ? `<button type="button" class="ab-back" data-abgo="${P.back[0]}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>${esc(P.back[1])}</span></button>` : ''}<ol>${P.steps.map((x, i)=>{
+  nav.innerHTML = `${P.back ? `<button type="button" class="ab-back" data-abgo="${P.back[0]}" aria-label="Back to ${esc(P.back[1])}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>${esc(P.back[1])}</span></button>` : ''}<ol>${P.steps.map((x, i)=>{
     const [d, all] = x.n(), on = x.k===at[1], full = d > 0 && d >= all;
     return `<li><button type="button" class="ab-t${on ? ' on' : ''}${full ? ' full' : ''}"${x.id ? ` id="${x.id}"` : ''} data-abgo="${x.go}" data-step="${x.k}"${x.k==='concepts' || x.k==='problems' ? ` data-cat="${x.k}"` : ''}${on ? ' aria-current="step"' : ''}><i>${full && !on ? TICK : i + 1}</i><span><b>${esc(x.t)}</b><span class="ab-n">${d ? `${d} of ${all}` : all} ${x.unit}</span></span></button></li>`; }).join('')}</ol>
     <button type="button" class="ab-p${at[1]==='play' ? ' on' : ''}" id="ab-play" ${P.play ? `data-abgo="${P.play}"${at[1]==='play' ? ' aria-current="page"' : ''}` : 'aria-haspopup="true" aria-expanded="false" aria-controls="ab-plays"'}>${NODES}<span>Playground</span></button>`;

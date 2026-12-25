@@ -53,9 +53,18 @@ def check_concept(path, cat, problem_ids, kinds=CONCEPT_KINDS):
         assert a in nodes and b in nodes, (a, b)
         edges.add(frozenset((a, b)))
     sims = {s["id"] for s in d["sim"]}
-    assert len(sims) == len(d["sim"]) and len(sims) >= 2, "at least two chapters, with unique ids"
+    live = [s for s in d["sim"] if "live" in s]   # a live chapter (13s-story.js): one board, a running model, no static steps
+    assert len(sims) == len(d["sim"]) and (live or len(sims) >= 2), "at least two chapters, with unique ids"
+    for s in live:
+        assert s["live"] == d["id"] and s is d["sim"][0] and (ROOT / f"src/js/14-{d['id']}.js").exists(), "a live chapter comes first and has its own model"
+        assert s["title"] and s["intro"] and s["outro"] and len(s["step"]) >= 8, "the story: scenario, how it works, problem, impact, solution, trade-off, complete design"
+        assert all(st.get(k) for st in s["step"] for k in ("msg", "kind", "t", "say", "idea")), "every live step has a name, a title, words and an idea to keep"
+        assert {"how it works", "problem", "solution", "complete design"} <= {st["kind"] for st in s["step"]}
+        assert all("set" in st or "panel" in st for st in s["step"]), "every live step changes the model or shows a picture of it"
     asks = 0
     for s in d["sim"]:
+        if "live" in s:
+            continue
         assert s["title"] and s.get("intro") and s.get("outro") and s["step"], s["id"]
         for box in s.get("data", {}):
             assert box in nodes, f"{s['id']}: data for unknown box {box}"
@@ -81,7 +90,7 @@ def check_concept(path, cat, problem_ids, kinds=CONCEPT_KINDS):
             for box, v in st.get("data", {}).items():
                 if nodes[box]["x"] <= 90 or nodes[box]["x"] >= 820:
                     assert len(v) <= 22, f"{s['id']}: data chip on {box} is too long to fit: {v!r}"
-    assert asks >= 4, "at least four guess questions across the chapters"
+    assert live or asks >= 4, "at least four guess questions across the chapters"
     assert "play" in d, "every concept needs live traffic in Run it yourself: a [play] playground"
     assert "lab" not in d or d["lab"] in LABS, "unknown lab"
     if "play" in d:

@@ -62,7 +62,7 @@ x = 610
 y = 460
 note = "A round trip from London to Sydney is about **250 to 300 ms**, set by the speed of light in fibre."
 
-# ---------- the live chapter (src/js/13s-story.js; every number comes from the model in 13t-latency.js) ----------
+# ---------- the live chapter (src/js/13s-story.js; every number comes from the model in 14-latency.js) ----------
 [[sim]]
 id = "live"
 title = "Latency and throughput, live"
@@ -178,6 +178,7 @@ numbers = [
 ]
 how_intro = "The three chapters on the left, explained, plus how to estimate size."
 how = [
+  {title = "Queues push latency and throughput apart", text = ["Requests arrive at random, so a line can form long before a server is full. Past 70% busy the slowest requests get much slower, and past 100% the line never gets shorter.", "More servers remove the waiting. Only a shorter road removes distance, and only batches make one disk save more."], sim = "live"},
   {title = "Know the ladder", text = ["Memory, network in a data centre, database, object storage, another continent: each rung about ten times slower. When asked `is this fast enough?`, place each hop on the ladder."], sim = "ladder"},
   {title = "Add up the hops", text = ["Sequential calls add. Write the hops down with rough numbers and add them: you will see at once which one to attack.", "The network to the user is usually the biggest piece; inside the data centre, the slowest store is."], sim = "budget"},
   {title = "Run independent calls in parallel", text = ["If calls do not depend on each other, send them together and wait for the slowest. A page that makes ten 20 ms calls goes from 200 ms to about 20 ms.", "The cost is a little more complexity, and more load arriving at the same instant."], sim = "parallel"},

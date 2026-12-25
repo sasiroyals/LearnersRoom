@@ -4,6 +4,7 @@
 //   - Next, Back, Replay, Pause; two modes only; every goal of Operate It can be reached with its own controls, and none is met at the start.
 const { chromium } = require('playwright');
 const { serve, context } = require('./lib/site.cjs');
+const CHAPTERS = require('./lib/live-chapters.cjs');
 const bad = [], want = (ok, m) => { if (!ok) bad.push(m); };
 const near = (a, b, tol) => Math.abs(a - b) <= tol * b;
 
@@ -12,9 +13,23 @@ function mmc(rate, S, c) { const a = rate * S, rho = a / c; let t = 1, sum = 1; 
   const tail = x => (1 - pw) * Math.exp(-mu * x) + pw * (r * Math.exp(-mu * x) - mu * Math.exp(-r * x)) / (r - mu); const at = p => { let lo = 0, hi = 100 * S; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (tail(m) > 1 - p) lo = m; else hi = m; } return hi; };
   return { wait: pw / r, p50: at(.5), p99: at(.99) }; }
 
+/* runs in the page: what is wrong with the board as it stands */
+function layout() {
+  const o = [], R = e => e.getBoundingClientRect(), box = document.querySelector('#st-stage'); if (!box) return ['no board'];
+  const s = R(box), hit = (a, b, d) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > d && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > d;
+  const names = [...document.querySelectorAll('.st-node:not(.st-gone)')].flatMap(g => [...g.querySelectorAll('.sd-lbl,.st-tag text')].filter(t => t.textContent && t.getClientRects().length).map(t => ({ id: g.dataset.node, t: t.textContent, r: R(t) })));
+  if (!names.length) o.push('no parts');
+  names.forEach((a, i) => { if (a.r.left < s.left - 1 || a.r.right > s.right + 1 || a.r.top < s.top - 1 || a.r.bottom > s.bottom + 1) o.push(`"${a.t}" leaves the board`);
+    names.slice(i + 1).forEach(b => { if (a.id !== b.id && hit(a.r, b.r, 3)) o.push(`"${a.t}" (${a.id}) on "${b.t}" (${b.id})`); });
+    document.querySelectorAll('.st-cards:not([hidden])>div,.st-tools button,.st-stage #st-panel:not([hidden])').forEach(e => { if (hit(a.r, R(e), 2)) o.push(`"${a.t}" under ${e.className || e.id || 'the numbers'}`); }); });
+  const said = [...document.querySelectorAll('#st-cards, #st-panel, .st-diff, .st-tag text')].map(e => e.textContent).join(' '); if (/NaN|undefined|Infinity|\[object/.test(said)) o.push('says ' + said.match(/.{0,20}(NaN|undefined|Infinity|\[object).{0,12}/)[0]);
+  if (document.documentElement.scrollWidth > innerWidth + 1) o.push('the page scrolls sideways');
+  return o;
+}
+
 (async () => {
   const site = await serve(), browser = await chromium.launch();
-  const open = async (w, h, o) => { const c = await context(browser, Object.assign({ viewport: { width: w, height: h } }, o)), p = await c.newPage(); p.on('pageerror', e => bad.push(w + ': ' + e.message)); await p.goto(site.base + '/#/system-design/latency'); await p.waitForSelector('#st-stage'); return p; };
+  const open = async (w, h, o) => { const c = await context(browser, Object.assign({ viewport: { width: w, height: h } }, o)), p = await c.newPage(); p.on('pageerror', e => bad.push(w + ': ' + e.message)); await p.goto(site.base + '/#/' + ((o && o.deck) || 'system-design') + '/' + ((o && o.id) || 'latency')); await p.waitForSelector('#st-stage'); return p; };
   const model = async () => {
     const p = await open(1288, 800);
     for (const [rps, n, S] of [[80, 1, 20], [140, 1, 20], [170, 1, 20], [240, 3, 20], [500, 3, 20], [300, 4, 40]]) {
@@ -23,7 +38,7 @@ function mmc(rate, S, c) { const a = rate * S, rho = a / c; let t = 1, sum = 1; 
       want(near(M.flight, rps * (X.wait + S / 1000), .06), `model ${rps}/s on ${n}: in flight ${M.flight}`);
     }
     /* overload: the line really grows by what cannot leave; Little's law on the run itself */
-    const g = await p.evaluate(() => { const c = { rps: 240, n: 1, down: 0, S: 20, rtt: 0, fan: 0, db: 0, rows: 1, hold: 0 }, q = window.LR_LIVE.run(c, 24000, 5), last = q[q.length - 1], M = window.LR_LIVE.solve('latency', Object.assign({ place: 'London' }, c)); return { wait: last.ts - last.t1, said: M.grow * last.t0 }; });
+    const g = await p.evaluate(() => { const c = { rps: 240, n: 1, down: 0, S: 20, rtt: 0, fan: 0, db: 0, rows: 1, hold: 0 }, q = window.LR_LIVE.run('latency', c, 24000, 5), last = q[q.length - 1], M = window.LR_LIVE.solve('latency', Object.assign({ place: 'London' }, c)); return { wait: last.ts - last.t1, said: M.grow * last.t0 }; });
     want(near(g.wait, g.said, .08), `overload: the wait after 100 s is ${g.wait}, the board says ${g.said}`);
     await p.context().close();
   };
@@ -70,7 +85,41 @@ function mmc(rate, S, c) { const a = rate * S, rho = a / c; let t = 1, sum = 1; 
     await p.click('[data-guide="1"]'); await p.waitForSelector('#op-ctl'); await p.click('[data-guide="0"]'); await p.waitForSelector('#st-rps');
     await p.context().close();
   };
-  await Promise.all([model(), watch(1288, 800), watch(1920, 1080), watch(390, 844), watch(320, 568), watch(768, 1024), operate()]);
+  /* every other live chapter: tests/e2e/lib/live-chapters.cjs says what its story claims, what its model must agree with
+     exactly and how each goal is reached; the layout is checked with every part at rest, at every step and size */
+  const chapter = async (id, T) => {
+    const p = await open(1288, 800, { deck: T.deck, id }), say = m => bad.push(`${id}: ${m}`);
+    const S = await p.evaluate(id => { const s = window.LR_SD.prob().sim[0]; return s.step.map((x, i) => { const c = window.LR_LIVE.cfg(s, i + 1), t = performance.now(), M = window.LR_LIVE.solve(id, c); return Object.assign({}, M, { c, ms: performance.now() - t }); }); }, id);
+    (T.claims || []).forEach(([m, f]) => { let ok = false; try { ok = f(S, k => S[k - 1]); } catch (e) { m += ' (' + e.message + ')'; } if (!ok) say('the story says: ' + m); });
+    if (T.exact) await T.exact((c, base) => p.evaluate(([id, c, base]) => { const s = window.LR_SD.prob().sim[0]; return window.LR_LIVE.solve(id, Object.assign(base ? window.LR_LIVE.cfg(s, base) : window.LR_LIVE.cfg(s, 1), c)); }, [id, c, base]), (ok, m) => { if (!ok) say(m); }, near, mmc);
+    want((await p.$$eval('.sd-mode [data-mode]', b => b.map(x => x.dataset.mode).join())) === 'watch,op', `${id}: two modes`);
+    for (const [w, h] of [[1288, 800], [1920, 1080], [768, 1024], [390, 844], [320, 568]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.evaluate(([d, id]) => { window.LR_SD.open(id); }, [T.deck, id]); await p.waitForTimeout(150);
+      const n = S.length;
+      for (let k = 1; k <= n; k++) { (await p.evaluate(k => { window.LR_SD.go(k); return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))); }, k)); (await p.evaluate(layout)).forEach(m => say(`${w}x${h} step ${k}: ${m}`)); }
+    }
+    await p.setViewportSize({ width: 1288, height: 800 }); await p.evaluate(id => window.LR_SD.open(id), id); await p.waitForTimeout(100);
+    await p.click('[data-mode=op]'); await p.waitForSelector('.st-goals h3 span'); await p.waitForTimeout(150);
+    const count = () => p.$eval('.st-goals h3 span', e => parseInt(e.textContent)); let got = await count(); want(got === 0, `${id}: ${got} goals done before anything was touched`);
+    const total = await p.$eval('.st-goals h3 span', e => +e.textContent.match(/of (\d+)/)[1]); want(total >= 3 && total === T.goals.length, `${id}: ${total} goals, ${T.goals.length} ways to reach them`);
+    for (const [i, way] of T.goals.entries()) {
+      for (const [kind, a, b] of way) {
+        if (kind === 'rps') await p.$eval('#st-rps', (e, [v, lo, hi]) => { e.value = Math.round(1000 * Math.log(v / lo) / Math.log(hi / lo)); e.dispatchEvent(new Event('input')); }, [a, ...await p.evaluate(id => window.LR_LIVE.range(id), id)]);
+        else if (kind === 'seg') await p.click(`[data-k="${a}"][data-v='${JSON.stringify(b)}']`, { timeout: 4000 }).catch(() => say(`goal ${i + 1}: no control ${a} = ${b}`));
+        else await p.click(`[data-act="${kind}"]${a ? `[data-of="${a}"]` : ''}`, { timeout: 4000 }).catch(() => say(`goal ${i + 1}: no button ${kind}`));
+        await p.waitForTimeout(kind === 'rps' ? 260 : 130);
+      }
+      const g = await count(); if (g < i + 1) say(`goal ${i + 1} is not reached by its own controls (${g} done)`);
+      (await p.evaluate(layout)).forEach(m => say(`Operate, goal ${i + 1}: ${m}`));
+    }
+    const why = await p.$eval('#st-why', e => e.innerText); want(why.length > 60 && !/NaN|undefined|Infinity|\[object/.test(why), `${id}: the explanation reads "${why.slice(0, 80)}"`);
+    await p.context().close();
+  };
+  const only = process.env.LIVE_ONLY ? process.env.LIVE_ONLY.split(',') : null, jobs = [];
+  if (!only || only.includes('latency')) jobs.push(model, () => watch(1288, 800), () => watch(1920, 1080), () => watch(390, 844), () => watch(320, 568), () => watch(768, 1024), operate);
+  Object.entries(CHAPTERS).forEach(([id, T]) => { if (!only || only.includes(id)) jobs.push(() => chapter(id, T).catch(e => bad.push(`${id}: ${e.message.split('\n')[0]}`))); });
+  if (!only) { const have = require('fs').readdirSync(require('path').join(__dirname, '../../src/js')).filter(f => /^14-/.test(f)).map(f => f.slice(3, -3)).filter(id => id !== 'latency'); want(have.sort().join() === Object.keys(CHAPTERS).sort().join(), `every live chapter is in lib/live-chapters.cjs (${have.filter(x => !CHAPTERS[x])})`); }
+  await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (jobs.length) await jobs.shift()(); }));
   await browser.close(); site.close();
-  bad.forEach(b => console.log('FAIL ' + b)); console.log(bad.length ? `check_sd_live: ${bad.length} problems` : 'check_sd_live: ok'); process.exit(bad.length ? 1 : 0);
+  bad.forEach(b => console.log('FAIL ' + b)); console.log(bad.length ? `check_sd_live: ${bad.length} problems` : `check_sd_live: ok (${Object.keys(CHAPTERS).length + 1} chapters)`); process.exit(bad.length ? 1 : 0);
 })();

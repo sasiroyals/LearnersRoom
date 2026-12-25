@@ -20,8 +20,8 @@ import {
   ivWords,
   tkTokens
 } from "./c.FVECSCLZ.js";
-import "./c.DFV54LCO.js";
 import "./c.RWPEW3MO.js";
+import "./c.DFV54LCO.js";
 import "./c.XGWUEWUH.js";
 import "./c.HKVRWBOD.js";
 import "./c.EDXXGOLB.js";

@@ -630,7 +630,7 @@ export const Rig = {
     const K = RIG_KINDS[n.kind], label = n.label || K.name;
     const stack = Math.min(3, (n.n||1)) - 1;
     const backs = Array.from({length:stack}, (_, i)=>`<g class="rig-back" transform="translate(${(stack-i)*6},${-(stack-i)*6}) scale(${RIG_GS})">${RIG_GLYPH[n.kind]}</g>`).join('');
-    return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})" tabindex="0" role="button" aria-label="${esc(label)}" style="--k:${K.tint}">
+    return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})" tabindex="0" role="button" style="--k:${K.tint}">
       <ellipse class="rig-halo" cx="0" cy="4" rx="44" ry="36"/>
       ${o.fx ? `<ellipse class="rig-ground" cx="${stack*3}" cy="${n.kind==='client' ? 18 : 28}" rx="${30+stack*3}" ry="4"/>` : ''}${backs}<g class="rig-g"><g transform="scale(${RIG_GS})">${RIG_GLYPH[n.kind]}</g></g>
       <g class="rig-x" aria-hidden="true"><path d="M-10 -10l20 20M10 -10l-20 20"/></g>
@@ -642,7 +642,7 @@ export const Rig = {
   /* the same part standing on the floor: its light, its plate, its picture, its name and how busy it is */
   nodeSolid(n, R){
     const K = RIG_KINDS[n.kind], label = n.label || K.name, F = R.F, fs = R.fs, p = Rig.at(R, n), y = F.foot + fs, wide = Math.max(F.side, label.length*fs*.28), busy = ((R.M && R.M.node[n.id]) || {}).util || 0;
-    return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(label)}" style="--k:${K.tint}">
+    return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})" tabindex="0" role="button" style="--k:${K.tint}">
       ${s3Image(F, s3Light(K.tint), 's3-light')}<path class="rig-halo" d="${s3Plate(F)}"/>
       <rect class="rig-hit" x="${-wide}" y="${-F.top}" width="${2*wide}" height="${F.top + y + fs*1.3}"/>
       <g class="rig-g">${s3Image(F, s3Picture(n.kind, K.tint, {n:n.n, down:n.down, dead:n._dead, bad:busy > 1, yaw:F.yaw}), 's3-pic')}</g>
