@@ -63,43 +63,22 @@ y = 430
 note = "Another host. Any image can run on either."
 
 [[sim]]
-id = "image"
-title = "Build once, run anywhere"
-intro = "The app needs Python 3.12, specific library versions and an image-processing system library. Production servers had Python 3.10 and a different library version, and \"it works on my machine\" kept happening."
-outro = "The image carries the exact runtime and libraries, so the thing tested in CI is byte-for-byte the thing that runs in production. Images are built once per commit, tagged and stored, never patched by hand on a server. Rolling back means running the previous tag."
-data = {reg = "app:7f3a1c"}
-stats = {"Environments that differ" = "3"}
+id = "live"
+title = "Containers, live"
+live = "containers"
+intro = "Six small programs, six machines, and nearly all of them idle. You will move the programs together, and then stop them from hurting each other."
+outro = "Its own files, its own limit, and no more than it needs. Now six quarrelling programs are waiting for you."
 step = [
-  {from = "dev", to = "ci", msg = "git push", talk = "Here's my change.", say = "A developer pushes code with a Dockerfile: FROM python:3.12-slim, install dependencies, copy the app."},
-  {from = "ci", to = "ci", msg = "docker build + test", talk = "Build the image, run tests inside it.", say = "CI builds the image and runs the tests inside it."},
-  {from = "ci", to = "reg", msg = "push app:7f3a1c", talk = "Store it, tagged by commit.", say = "The image is pushed to the registry, tagged with the commit.", ask = {q = "Production needs the same app. What does it run?", options = ["It rebuilds from source", "The exact image CI tested, pulled from the registry"], answer = 1, why = "Build once, promote the same artefact: no drift between environments."}},
-  {from = "reg", to = "h1", msg = "pull app:7f3a1c", talk = "Running it.", say = "Production pulls and runs that image.", stats = {"Environments that differ" = "0"}},
-]
-
-[[sim]]
-id = "vmvsctr"
-title = "Containers versus virtual machines"
-intro = "50 small services each need half a CPU. Option one: a small VM each. Option two: containers on shared 8-CPU machines."
-outro = "A VM carries a whole operating system and takes about a minute to boot; the smallest that fits was mostly idle. Containers share one kernel, start in a second or two, and pack densely: 50 services on 4 machines instead of 50. The isolation is weaker than a VM's, which is why untrusted multi-tenant code often runs in micro-VMs such as Firecracker."
-data = {h1 = "VM each: 50 machines"}
-stats = {"Machines" = "50"}
-step = [
-  {from = "reg", to = "h1", msg = "50 VMs × 2 vCPU", talk = "One service per VM.", say = "One small VM per service: 100 vCPUs paid for, about 25 used.", ask = {q = "Why do containers start in seconds while VMs take a minute?", options = ["Containers are smaller files", "A container shares the host's running kernel; a VM boots a whole operating system", "VMs are older technology"], answer = 1, why = "There's no OS to boot, just a process started with isolation."}},
-  {from = "reg", to = "h2", msg = "50 containers, 4 hosts", talk = "Pack them in.", say = "As containers on 8-vCPU hosts, packed to 80%: 4 machines.", data = {h1 = "12-13 containers each"}, stats = {"Machines" = "4"}},
-  {from = "lb", to = "h1", msg = "route to containers", talk = "Service A is on host 1 and 2.", say = "The load balancer sends each service's traffic to wherever its containers run.", ask = {q = "Two containers of the same service land on one machine. What risk does that create?", options = ["None", "That machine failing takes both copies at once", "They share memory"], answer = 1, why = "Placement matters: copies should be spread across machines and zones, another orchestrator job."}},
-]
-
-[[sim]]
-id = "crash"
-title = "Who restarts a dead container?"
-intro = "Machine 2 fails at night. Its 12 containers die with it."
-outro = "Docker on one machine can restart a crashed container, but nothing on machine 1 knows that machine 2's containers should now run there. Placing containers, keeping the right number running, replacing them when hosts die and telling the load balancer where they are is orchestration: Kubernetes, Amazon ECS or Nomad."
-data = {h2 = "12 containers"}
-stats = {"Containers running" = "24 of 24"}
-step = [
-  {from = "lb", to = "h2", msg = "health checks fail", talk = "Host 2?", say = "Machine 2 dies.", down = ["h2"], stats = {"Containers running" = "12 of 24"}},
-  {from = "lb", to = "h1", msg = "all traffic to host 1", talk = "You'll have to do.", say = "Traffic shifts to machine 1, which now runs half the copies.", ask = {q = "Without an orchestrator, who starts replacements on another machine?", options = ["Docker does it automatically", "Someone, manually, at night", "The load balancer"], answer = 1, why = "Docker manages containers on one host. Across hosts you need an orchestrator."}},
-  {from = "reg", to = "h1", msg = "(orchestrator) reschedule 12", talk = "Run them elsewhere.", say = "An orchestrator would notice and start the 12 elsewhere within a minute or so.", stats = {"Containers running" = "24 of 24"}},
+  {from = "dev", to = "ci", msg = "A machine each", kind = "how it works", t = "Six programs, six bills", say = "Shop, search, cart, photos, mails and reports each have a machine to themselves. Nothing can go wrong between them. But the machines are mostly idle, and you pay for each of them.", idea = "A machine for each is safe and wasteful.", panel = "full"},
+  {from = "dev", to = "ci", msg = "Move together", kind = "problem", t = "Photos does not start", say = "All six could fit on two machines. But Photos needs an old version of a library, and the shop needs the new one. Only one can be installed, so one request in ten fails.", idea = "Programs quarrel over what they share.", set = {how = "bare"}, panel = "lib"},
+  {from = "dev", to = "ci", msg = "A box for each", kind = "solution", t = "It brings its own files", say = "Each program is packed together with everything it needs: libraries, settings, the right versions. That is a **container**. Photos has its old library inside, and nobody else sees it. The same box runs on your computer, too.", idea = "Pack the program with its world.", set = {how = "box"}, panel = "lib"},
+  {from = "dev", to = "ci", msg = "Lighter than a machine", kind = "insight", t = "Why not virtual machines?", say = "A virtual machine brings a whole operating system. That needs memory and about a minute to start. Containers share the system of the machine, so three times as many small ones fit, and they start in a second.", idea = "Share the system, not the files.", panel = "fit"},
+  {from = "dev", to = "ci", msg = "One gets greedy", kind = "problem", t = "Reports eats the memory", say = "Reports has a mistake and takes more and more memory. In the end the machine has none left, and everything on it crashes. The box keeps the files apart, but nobody said how much it may take.", idea = "A box without a lid.", set = {leak = 1}, panel = "mem"},
+  {from = "dev", to = "ci", msg = "A limit", kind = "solution", t = "Up to here", say = "Each container gets a limit. When Reports goes over it, only Reports is stopped and started again. Its neighbours do not even notice.", idea = "Say how much each one may have.", set = {lim = 1}, panel = "mem"},
+  {from = "dev", to = "ci", msg = "To be safe", kind = "trade-off", t = "“Give me three times as much”", say = "The mistake is mended. But everybody was frightened, and now each program asks for three times what it needs. The machines look full, and nearly nothing happens on them. You pay for fear.", idea = "Reserved is not used.", set = {leak = 0, wide = 1}, panel = "ask"},
+  {from = "dev", to = "ci", msg = "Ask for what you need", kind = "improvement", t = "Pack them well", say = "You measure what each program really uses and ask for that, plus a little. Now the same six fit on two machines, like boxes in a well-packed car.", idea = "Measure first, then ask.", set = {wide = 0}, panel = "ask"},
+  {from = "dev", to = "ci", msg = "The wall", kind = "trade-off", t = "It is thinner", say = "All containers on a machine share one operating system. A hole in it reaches all of them. For your own programs that is fine. Programs from strangers get a virtual machine.", idea = "Thin walls are for friends.", panel = "wall"},
+  {from = "dev", to = "ci", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Pack each program with all it needs, build it once and run it anywhere. Give each one a limit, and ask for what it really uses.", idea = "Many boxes, few machines.", panel = "sum"},
 ]
 
 [play]
@@ -143,18 +122,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Build once, run anywhere", text = ["The image carries its runtime, so CI and production match.", "Deploy and roll back by image tag."], sim = "image"},
-  {title = "Containers versus VMs", text = ["Shared kernel: fast start, dense packing, weaker isolation."], sim = "vmvsctr"},
-  {title = "Why orchestration", text = ["Across many machines, something must place and replace containers."], sim = "crash"},
+  {title = "Build once, run anywhere", text = ["The image carries its runtime, so CI and production match.", "Deploy and roll back by image tag."], sim = "live"},
+  {title = "Containers versus VMs", text = ["Shared kernel: fast start, dense packing, weaker isolation."], sim = "live"},
+  {title = "Why orchestration", text = ["Across many machines, something must place and replace containers."], sim = "live"},
 ]
 choose = [
   {q = "A team keeps hitting \"works on my machine\" bugs between laptops, CI and servers. What helps most?", option = [
-    {name = "A wiki page listing the versions to install", grade = "Weak", text = "Drifts the moment someone upgrades.", sim = "image"},
-    {name = "A container image built in CI and run unchanged everywhere", grade = "Strong", text = "One artefact, identical environments.", sim = "image"},
+    {name = "A wiki page listing the versions to install", grade = "Weak", text = "Drifts the moment someone upgrades.", sim = "live"},
+    {name = "A container image built in CI and run unchanged everywhere", grade = "Strong", text = "One artefact, identical environments.", sim = "live"},
   ]},
   {q = "An app writes uploaded files to /data inside its container. What happens on the next deploy?", option = [
-    {name = "Nothing, files persist", grade = "Weak", text = "The new container starts from the image: the uploads are gone.", sim = "crash"},
-    {name = "Store uploads in object storage (or a mounted volume) instead", grade = "Strong", text = "Containers stay disposable; data survives them.", sim = "image"},
+    {name = "Nothing, files persist", grade = "Weak", text = "The new container starts from the image: the uploads are gone.", sim = "live"},
+    {name = "Store uploads in object storage (or a mounted volume) instead", grade = "Strong", text = "Containers stay disposable; data survives them.", sim = "live"},
   ]},
 ]
 tradeoffs = [

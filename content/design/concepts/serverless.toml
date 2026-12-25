@@ -64,45 +64,22 @@ y = 200
 note = "Must cope with however many function instances the platform starts."
 
 [[sim]]
-id = "cold"
-title = "Scale from zero, and cold starts"
-intro = "An internal API gets a few hundred requests a day. Nothing is running between them."
-outro = "Paying nothing while idle is the big win. The cost is the cold start: the first request after a quiet spell waited for an instance to be created and the code initialised, hundreds of milliseconds or more depending on runtime and package size. Busy functions stay warm; latency-critical ones can keep instances provisioned (paying for them), or use smaller packages and lighter runtimes."
-data = {fn = "0 instances"}
-stats = {"Latency" = "-"}
+id = "live"
+title = "Serverless, live"
+live = "serverless"
+intro = "A small program makes invoices, once in ten minutes. Must a server wait for it all day? You will let it run only when it is needed, and find out when that is a bad idea."
+outro = "Pay only for work, keep the program small, and share the connections. Now a crowd comes out of nowhere."
 step = [
-  {from = "client", to = "gw", msg = "GET /report", talk = "Morning report, please.", say = "The first request in an hour arrives."},
-  {from = "gw", to = "fn", msg = "invoke (no warm instance)", talk = "Anyone there?", say = "No instance is running, so the platform creates one: download code, start the runtime, run initialisation.", ms = 400, took = "a cold start", data = {fn = "1 instance"}, stats = {"Latency" = "about 450 ms"}},
-  {from = "fn", to = "db", msg = "query", talk = "The numbers, please.", say = "Then the handler runs as usual.", ask = {q = "Where should a function keep its database connection?", options = ["Open a new one per request", "Create it during initialisation, outside the handler, so warm invocations reuse it", "In a file"], answer = 1, why = "Work done at initialisation is reused by every warm invocation."}},
-  {from = "client", to = "gw", msg = "GET /report (again)", talk = "Refresh.", say = "A second request a moment later…"},
-  {from = "gw", to = "fn", msg = "invoke (warm)", talk = "Still here.", say = "…reuses the warm instance: no start-up.", stats = {"Latency" = "about 50 ms"}, ask = {q = "After about ten minutes of no traffic, what happens to the instance?", options = ["It stays forever", "The platform typically recycles it, so the next request is cold again", "It's billed hourly"], answer = 1, why = "Idle instances are reclaimed; that's how you pay nothing when idle."}},
-]
-
-[[sim]]
-id = "burst"
-title = "A burst: a thousand instances, and the database"
-intro = "A marketing email goes out; 1,000 requests arrive in the same second. Each function instance handles one request at a time."
-outro = "The platform scaled out in seconds, far faster than servers could. But every new instance opened its own database connection: a thousand connections hit a database that allows a few hundred. Serverless moves the bottleneck to whatever it calls. A connection pooler (RDS Proxy, PgBouncer), a database built for many connections (DynamoDB), a concurrency limit on the function, or a queue in between keeps the burst from flattening what's behind it."
-data = {fn = "5 instances", db = "connections: 5"}
-stats = {"Database connections" = "5"}
-step = [
-  {from = "client", to = "gw", msg = "1,000 requests/s", talk = "Everyone clicked the email!", say = "A burst of 1,000 requests in one second."},
-  {from = "gw", to = "fn", msg = "scale to ~1,000 instances", talk = "Starting instances!", say = "The platform starts instances until each request has one.", data = {fn = "~1,000 instances"}},
-  {from = "fn", to = "db", msg = "1,000 new connections", talk = "Connect! Connect! Connect!", say = "Each instance opens its own database connection.", data = {db = "connections: 1,000"}, stats = {"Database connections" = "1,000 (limit 500)"}, ask = {q = "What protects the database?", options = ["More function memory", "A connection pooler, a function concurrency limit, or a queue in front", "Nothing is needed"], answer = 1, why = "Functions scale faster than most databases can accept connections."}},
-  {from = "fn", to = "proxy", msg = "via RDS Proxy", talk = "Share connections.", say = "With a pooler, instances borrow from a small shared set of connections."},
-  {from = "proxy", to = "db", msg = "50 pooled connections", talk = "Fifty is plenty.", say = "The database sees 50 connections.", data = {db = "connections: 50"}, stats = {"Database connections" = "50"}},
-]
-
-[[sim]]
-id = "price"
-title = "When pay-per-request stops being cheaper"
-intro = "The same handler (100 ms, 512 MB) as Lambda, or on two always-on Fargate containers (0.5 vCPU, 1 GB each), at us-east-1 list prices checked 2026-12-08."
-outro = "At a million requests a month, Lambda cost about a dollar against about 36 for two idle-most-of-the-time containers. At a billion a month, about 380 requests every second, the always-on containers were kept busy and cost around $72 against about $1,033 for Lambda. The crossover depends on traffic shape: spiky and low favours functions, steady and high favours containers or servers. Engineering and operations time count too."
-data = {fn = "100 ms, 512 MB"}
-stats = {"Cheaper" = "-"}
-step = [
-  {from = "queue", to = "fn", msg = "1M requests/month", talk = "A million a month.", say = "Lambda: 1M × $0.20/M + 1M × 0.1 s × 0.5 GB × $0.0000166667 ≈ **$1.03** (before the free tier). Two containers: 2 × 730 h × (0.5 × $0.04048 + 1 × $0.004445) ≈ **$36**.", stats = {"Cheaper" = "functions"}},
-  {from = "queue", to = "fn", msg = "1B requests/month", talk = "A billion a month.", say = "Lambda: ≈ **$1,033**. Containers: about 380 a second needs 4 tasks ≈ **$72**.", stats = {"Cheaper" = "containers"}, ask = {q = "What drives the crossover?", options = ["The programming language", "How steadily the capacity is used: idle time favours functions, constant load favours always-on", "The region only"], answer = 1, why = "Functions charge per use; containers charge per hour whether used or not."}},
+  {from = "client", to = "gw", msg = "Only when called", kind = "how it works", t = "Nothing runs in between", say = "Every ten minutes somebody needs an invoice. A **function** starts, works for a tenth of a second, and is gone. You pay for that moment and look after no server.", idea = "No call, no cost.", panel = "idle"},
+  {from = "client", to = "gw", msg = "The first call", kind = "problem", t = "It has to start first", say = "If nobody calls for five minutes, the copy is thrown away. The next call waits until a new one is ready: find a machine, load the program, start it. This is a **cold start**.", idea = "Who comes after a pause has to wait.", panel = "cold"},
+  {from = "client", to = "gw", msg = "How often?", kind = "insight", t = "It depends on the pauses", say = "With one call in ten minutes, more than half start cold. With one a minute hardly any do, and with one a second none. So those with few calls feel it most.", idea = "The busier it is, the warmer it stays.", panel = "often"},
+  {from = "client", to = "gw", msg = "Keep one ready", kind = "solution", t = "And pay a little for it", say = "One copy is kept warm, even if nobody calls. Now nobody waits. It costs a few dollars a month. Making the program smaller helps as well, because it then starts quicker.", idea = "Buy back the wait where it matters.", set = {warm = 1}, panel = "often"},
+  {from = "client", to = "gw", msg = "A crowd", kind = "improvement", t = "From nothing to 100 a second", say = "Every morning a shop sends its newsletter, and for ten minutes a hundred calls come each second. Ninety copies appear within a second. You did not plan for it, and nothing fell over. But most of the first calls wait for a cold start.", idea = "It grows by itself, and it shrinks by itself.", set = {warm = 0, rps = 100, spike = 1}, panel = "spike"},
+  {from = "client", to = "gw", msg = "The database", kind = "problem", t = "It does not grow", say = "Now the crowd is five times larger. Each copy opens its own connection, and the database allows only a hundred. For the others there is none left, and their calls fail.", idea = "What grows without limit meets something that does not.", set = {rps = 500}, panel = "db"},
+  {from = "client", to = "gw", msg = "Share them", kind = "solution", t = "One pool for all", say = "A small helper in between keeps a hundred connections and lends them out. The copies borrow one for a moment and give it back. No call fails any more.", idea = "Put a gate before what cannot grow.", set = {pool = 1}, panel = "db"},
+  {from = "client", to = "gw", msg = "All day long", kind = "trade-off", t = "Now it is dear", say = "It is no longer a crowd, but normal business: 500 a second, day and night. You pay for every single call, and that adds up. Servers that are always busy would cost much less.", idea = "A taxi is good for a trip, not for every day.", set = {spike = 0}, panel = "price"},
+  {from = "client", to = "gw", msg = "Servers", kind = "solution", t = "For steady work", say = "The steady part moves to servers. They wait for nobody, and they cost the same, busy or not. For the rare jobs and the sudden crowds the function stays.", idea = "Steady work on servers, the rest on functions.", set = {how = "srv", pool = 0}, panel = "price"},
+  {from = "client", to = "gw", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Rare or sudden work goes into functions. Keep one ready if the first call must be quick, and guard the database. When work comes all day, count again.", idea = "Pay for work, or pay for waiting. Choose.", panel = "sum"},
 ]
 
 [play]
@@ -144,18 +121,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Scale to zero, and cold starts", text = ["Nothing runs when idle; the next request pays to start an instance."], sim = "cold"},
-  {title = "Bursts and the database", text = ["Functions scale faster than databases accept connections.", "Pool connections, cap concurrency, or queue."], sim = "burst"},
-  {title = "The price crossover", text = ["Cheap at low or spiky volume; always-on wins at steady high volume."], sim = "price"},
+  {title = "Scale to zero, and cold starts", text = ["Nothing runs when idle; the next request pays to start an instance."], sim = "live"},
+  {title = "Bursts and the database", text = ["Functions scale faster than databases accept connections.", "Pool connections, cap concurrency, or queue."], sim = "live"},
+  {title = "The price crossover", text = ["Cheap at low or spiky volume; always-on wins at steady high volume."], sim = "live"},
 ]
 choose = [
   {q = "A webhook receiver gets a few thousand calls a day, in bursts. How do you run it?", option = [
-    {name = "Two always-on servers", grade = "Weak", text = "Paying for idle machines most of the day.", sim = "price"},
-    {name = "A function behind a queue, so bursts are absorbed", grade = "Strong", text = "Pennies a month, scales with bursts, nothing to patch.", sim = "burst"},
+    {name = "Two always-on servers", grade = "Weak", text = "Paying for idle machines most of the day.", sim = "live"},
+    {name = "A function behind a queue, so bursts are absorbed", grade = "Strong", text = "Pennies a month, scales with bursts, nothing to patch.", sim = "live"},
   ]},
   {q = "A core API serves a steady 2,000 requests a second with a p99 target of 50 ms. Functions?", option = [
-    {name = "Yes, functions for everything", grade = "Weak", text = "Expensive at steady volume and cold starts threaten the p99.", sim = "price"},
-    {name = "Containers or servers, autoscaled; functions for the event-driven edges", grade = "Strong", text = "Cheaper and steadier for constant load.", sim = "price"},
+    {name = "Yes, functions for everything", grade = "Weak", text = "Expensive at steady volume and cold starts threaten the p99.", sim = "live"},
+    {name = "Containers or servers, autoscaled; functions for the event-driven edges", grade = "Strong", text = "Cheaper and steadier for constant load.", sim = "live"},
   ]},
 ]
 tradeoffs = [

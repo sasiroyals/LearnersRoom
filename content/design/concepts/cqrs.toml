@@ -64,49 +64,23 @@ optional = true
 note = "A store built for one kind of query (search, a feed, a page cache), fed by events. Scales on its own; lags writes slightly."
 
 [[sim]]
-id = "joins"
-title = "One model: every page view joins four tables"
-intro = "A product page shows the product, its current price, stock and review summary. With one normalised model, every view joins four tables."
-outro = "The write model was right for writes and wrong for this read. At 20,000 page views a second, 3 ms of database CPU each needs 60 cores' worth of work: far beyond the 8 the database has. Caching would help, but the deeper fix is to stop computing the same join for every visitor."
-data = {db = "CPU 20%"}
-stats = {"Page views a second" = "1,000"}
+id = "live"
+title = "CQRS, live"
+live = "cqrs"
+intro = "Most people only look, and a few buy. But looking is so much work for the database that buying gets stuck. You will give each of them a place of its own."
+outro = "Tidy tables for orders, ready pages for looking, and a copier between them. Now the evening rush is here. Separate them yourself."
 step = [
-  {from = "client", to = "api", msg = "GET /product/42", talk = "Show me product 42.", say = "A shopper opens a product page."},
-  {from = "api", to = "db", msg = "JOIN 4 tables", talk = "Product, price, stock, reviews… join them.", say = "The service joins products, prices, stock and an aggregate over reviews.", ms = 12, took = "a four-table join, 3 ms of CPU"},
-  {from = "db", to = "api", msg = "page data", talk = "Here you go.", say = "12 ms later the page data comes back. Fine for one visitor.", ask = {q = "Writes to product 42 happen a few times a day. How often is the same join computed?", options = ["A few times a day", "Once per page view: thousands of times between changes"], answer = 1, why = "The result only changes when a write happens, yet it is recomputed for every read."}},
-  {from = "client", to = "api", msg = "20,000 views/s", talk = "A sale starts!", say = "A sale is announced: 20,000 views a second.", stats = {"Page views a second" = "20,000"}},
-  {from = "api", to = "db", msg = "20,000 joins/s", talk = "That's 60 cores of joins.", say = "20,000 × 3 ms of CPU = 60 seconds of CPU every second, on 8 cores.", data = {db = "CPU 750%: saturated"}, ask = {q = "The join's result for product 42 is the same for every visitor until something changes. What does that suggest?", options = ["Add more indexes", "Compute it once when the data changes, and read that", "Use a faster language"], answer = 1, why = "That is the core of CQRS: precompute the read shape on write, since writes are rare and reads are many."}},
-]
-
-[[sim]]
-id = "view"
-title = "A read model in the same database"
-intro = "Now each write also updates a denormalised product_page row, in the same transaction. Reads fetch that one row."
-outro = "Writes became a little more expensive (they update the view too), but they are 100 times rarer than reads. Each read became a single-row lookup at 0.2 ms of CPU, and because the view is updated in the write's transaction, a reader can never see a stale page. This is CQRS without new infrastructure, and often all that is needed."
-data = {view = "product_page: ready", db = "CPU 60%"}
-stats = {"Stale reads" = "none"}
-step = [
-  {from = "client", to = "api", msg = "POST new review (5★)", talk = "Five stars!", say = "A shopper leaves a review: a **command**."},
-  {from = "api", to = "db", msg = "BEGIN; INSERT review", talk = "Store the review.", say = "The service inserts the review into the normalised tables…"},
-  {from = "api", to = "view", msg = "UPDATE product_page; COMMIT", talk = "And update the page row: 4.6★, 1,204 reviews.", say = "…and, in the same transaction, updates product 42's page row with the new average and count.", data = {view = "42: 4.6★ (1,204)"}},
-  {from = "client", to = "api", msg = "GET /product/42", talk = "Show me product 42.", say = "A **query** arrives."},
-  {from = "api", to = "view", msg = "SELECT 1 row", talk = "One row, already joined.", say = "One indexed row: about 1 ms, 0.2 ms of CPU.", ms = 1, took = "a single-row lookup", ask = {q = "Can this reader see the page without the new review?", options = ["Yes, the view lags", "No: the view changed in the same transaction as the review"], answer = 1, why = "Same database, same transaction: the read model is always consistent with the write model."}},
-]
-
-[[sim]]
-id = "separate"
-title = "A separate read store, fed by events"
-intro = "Search and filtering need a search engine, not SQL. Committed changes are published as events, and a separate read store is built from them."
-outro = "The read store scaled independently and supported queries the main database couldn't, such as full-text search with facets, at zero cost to the database. The price: it lags writes (here about 200 ms), so a shopper can briefly see old data, and the pipeline has to be run, monitored and rebuildable. Use it when the query needs a different engine or a different scale, not by default."
-data = {store = "price: £20"}
-stats = {"Read store behind by" = "0 ms"}
-step = [
-  {from = "client", to = "api", msg = "change price → £18", talk = "Price drop!", say = "The seller lowers the price: a command."},
-  {from = "api", to = "db", msg = "UPDATE price + outbox", talk = "Price is £18. Outbox row added.", say = "The write model is updated, with an outbox row in the same transaction."},
-  {from = "client", to = "api", msg = "search \"blue kettle\"", talk = "Searching…", say = "Meanwhile a shopper searches.", stats = {"Read store behind by" = "about 200 ms"}},
-  {from = "api", to = "store", msg = "query read store", talk = "Kettle, £20.", say = "The read store has not yet received the change: the shopper sees **£20**.", ask = {q = "Is this a bug?", options = ["Yes, always", "It's the stated cost of a separate read store: eventual consistency, so checkout must re-read the price from the write model", "No, the price is £20"], answer = 1, why = "Read models fed by events lag. Anything that must be exact, like the price charged, is read from the write side."}},
-  {from = "db", to = "relay", msg = "PriceChanged(42, £18)", talk = "Price changed!", say = "The relay publishes the change."},
-  {from = "relay", to = "store", msg = "apply event", talk = "Updating the index.", say = "The read store applies it, about 200 ms after the commit.", data = {store = "price: £18"}, stats = {"Read store behind by" = "0 ms"}},
+  {from = "client", to = "api", msg = "One set of tables", kind = "how it works", t = "Tidy, and enough for now", say = "Prices, stock and stars each have their own table, so every fact is written down once. An order changes a few rows. A page is put together from all four tables, each time anew.", idea = "Good for writing. Work for reading.", panel = "join"},
+  {from = "client", to = "api", msg = "The evening", kind = "problem", t = "Six times as many", say = "Now 600 requests come each second. Putting pages together needs more than the database has. It falls behind, and nobody gets an answer.", idea = "A page is asked for much more often than it changes.", set = {rps = 600}, panel = "join"},
+  {from = "client", to = "api", msg = "Orders wait, too", kind = "impact", t = "In the same line", say = "An order itself is hardly any work. But it stands in one line with all the pages. The few who want to pay wait for the many who only look.", idea = "Reading can stop the selling.", panel = "who"},
+  {from = "client", to = "api", msg = "A ready page", kind = "solution", t = "Put together once", say = "The database now keeps a second table with finished pages. An order changes it in the same step. A page is then a single row, and most of the work is gone.", idea = "Do the work when something changes, not when somebody looks.", set = {way = "table"}, panel = "write"},
+  {from = "client", to = "api", msg = "More kinds of pages", kind = "problem", t = "Each order pays for all", say = "Now there are six: search, bestsellers, the seller’s list and so on. Every order has to change all six before it is done, and takes much longer.", idea = "Each ready page makes writing slower.", set = {views = 6}, panel = "write"},
+  {from = "client", to = "api", msg = "A store of its own", kind = "solution", t = "The order does not wait", say = "Ready pages move to a store that is made for reading. An order writes only itself. A copier carries the changes over, twice a second. Separate ways for writing and reading are called **CQRS**.", idea = "Two jobs, two places.", set = {way = "store"}, panel = "most"},
+  {from = "client", to = "api", msg = "A little behind", kind = "trade-off", t = "“Where is my order?”", say = "A buyer orders and looks at the list a moment later. The copier has not been there yet, so for most of them the order is missing. Some will order again.", idea = "What is copied is always a little old.", panel = "old"},
+  {from = "client", to = "api", msg = "See your own", kind = "solution", t = "Read it at the source", say = "Who has just ordered gets their list from the orders themselves. That is a short list, so it costs little. Everybody else can live with half a second.", idea = "Be exact for the one who notices.", set = {own = 1}, panel = "old"},
+  {from = "client", to = "api", msg = "Grow one side", kind = "improvement", t = "5,000 a second", say = "Many more people look. We add a second read store and leave the orders alone. Each side now grows by itself.", idea = "Buy more only of what is short.", set = {rps = 5000, copies = 2}, panel = "most"},
+  {from = "client", to = "api", msg = "The price", kind = "trade-off", t = "Not for every site", say = "There are two stores to run, and a copier that must never stop. In return, a new kind of page can be built from the orders at any time. A small site does not need any of this.", idea = "Use it where reading hurts, and only there.", set = {rps = 600, copies = 1}, panel = "cost"},
+  {from = "client", to = "api", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Write to tidy tables. Read from pages that are ready. Carry changes over a moment later, and show people their own changes at once.", idea = "Shape each side for its job.", panel = "sum"},
 ]
 
 [play]
@@ -148,18 +122,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "When one model hurts", text = ["The write model is normalised: right for writes, expensive to read at scale.", "Every page view recomputes the same join."], sim = "joins"},
-  {title = "A read model in the same transaction", text = ["Update a denormalised row whenever the data changes; reads fetch one row.", "No staleness, no new system: often all that is needed."], sim = "view"},
-  {title = "A separate read store", text = ["Feed a search engine or cache with events from the write side.", "Scales independently, supports new query types, and lags slightly."], sim = "separate"},
+  {title = "When one model hurts", text = ["The write model is normalised: right for writes, expensive to read at scale.", "Every page view recomputes the same join."], sim = "live"},
+  {title = "A read model in the same transaction", text = ["Update a denormalised row whenever the data changes; reads fetch one row.", "No staleness, no new system: often all that is needed."], sim = "live"},
+  {title = "A separate read store", text = ["Feed a search engine or cache with events from the write side.", "Scales independently, supports new query types, and lags slightly."], sim = "live"},
 ]
 choose = [
   {q = "A product page joins four tables and the database is saturated by reads. Writes are rare. What do you do first?", option = [
-    {name = "Split into microservices with separate databases", grade = "Weak", text = "Much more complexity, and the join still has to happen somewhere.", sim = "joins"},
-    {name = "Add a read model table updated in the write's transaction", grade = "Strong", text = "Reads become one-row lookups, with no staleness and no new systems.", sim = "view"},
+    {name = "Split into microservices with separate databases", grade = "Weak", text = "Much more complexity, and the join still has to happen somewhere.", sim = "live"},
+    {name = "Add a read model table updated in the write's transaction", grade = "Strong", text = "Reads become one-row lookups, with no staleness and no new systems.", sim = "live"},
   ]},
   {q = "Shoppers need full-text search with filters over 10 million products. Where do queries go?", option = [
-    {name = "SQL LIKE queries on the write database", grade = "Weak", text = "Slow, no relevance ranking, and heavy load on the write side.", sim = "joins"},
-    {name = "A search engine read model fed by change events", grade = "Strong", text = "The right engine for the query, with a short, stated lag.", sim = "separate"},
+    {name = "SQL LIKE queries on the write database", grade = "Weak", text = "Slow, no relevance ranking, and heavy load on the write side.", sim = "live"},
+    {name = "A search engine read model fed by change events", grade = "Strong", text = "The right engine for the query, with a short, stated lag.", sim = "live"},
   ]},
 ]
 tradeoffs = [

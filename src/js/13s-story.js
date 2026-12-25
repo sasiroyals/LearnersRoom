@@ -7,7 +7,7 @@
      scene(c)        the parts and wires it needs, and where they stand
      run(c, n)       n simulated requests; dots(...) where each is at a moment, so the traffic is the model itself
      diff, panels, cards, words for what changed, the picture for a step and the four numbers on top
-     operate         the controls, goals and explanations of Operate It
+     operate         the controls, goals and explanations of Operate It; its fix(settings) drops what does not go together
    Everything on the board stays in the page from step to step: parts drop in, slide or leave, never redraw. */
 import { $, RM, esc, store } from './00-core.js';
 import { sdFmt } from './12-design.js';
@@ -33,7 +33,7 @@ export function stMount(host, L, label){
     <div class="st-tools"><button type="button" class="ghost" id="st-replay"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg>Replay</button><button type="button" class="ghost" id="st-pause" aria-pressed="false">Pause</button></div>
     <p class="st-legend" aria-label="What the dots are"><span class="req">request</span><span class="res">answer</span><span class="wait">waiting</span>${(L.legend || []).map(([c, w])=> `<span class="${c}">${esc(w)}</span>`).join('')}<i id="st-speed"></i></p>
     <div class="st-panel" id="st-panel" hidden></div></div>`;
-  Object.assign(st, {host, L, svg:$('#st-svg'), world:host.querySelector('.st-world'), nodes:new Map(), wires:new Map(), cam:null, dots:[], paused:false, c:null, q:null, t:0, shown:{}});
+  Object.assign(st, {host, L, svg:$('#st-svg'), world:host.querySelector('.st-world'), nodes:new Map(), wires:new Map(), cam:null, dots:[], paused:false, c:null, q:null, t:0, runs:0, shown:{}});
   st.gW = host.querySelector('.st-wires'); st.gN = host.querySelector('.st-nodes'); st.gD = host.querySelector('.st-dots');
   /* a phone's board is too small for it: the picture stands under the words (under the board in Operate It), so Next never moves */
   if(innerWidth <= 640){ const old = document.querySelector('.st-under'); if(old) old.remove(); const p = $('#st-panel'), cap = $('#sd-cap'); (cap && host.id==='sd-canvas' ? cap : $('#st-stage')).after(p); p.classList.add('st-under'); }
@@ -60,7 +60,7 @@ export function stSet(c, o = {}){
   [...st.wires].forEach(([k, w])=>{ if(!keys.has(k)){ st.wires.delete(k); w.el.remove(); } });
   st.sc.edges.forEach(([a, b])=>{ const k = a + '|' + b; if(st.wires.has(k)) return; const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('class', 'st-wire' + (go ? ' grow' : '')); el.setAttribute('pathLength', 1); if(go) el.style.setProperty('--at', (late*130 + 260) + 'ms'); st.gW.append(el); st.wires.set(k, {a, b, el}); });
   /* new traffic for the new setting. A full system starts in its everyday state; one that cannot keep up starts empty, so the line is seen growing */
-  st.q = L.run(c, 4000, 1 + (st.runs = (st.runs || 0) + 1)); st.t = stFrom(); st.hold = go && late ? now + 650 : 0;
+  st.q = L.run(c, 4000, 1 + ++st.runs); st.t = stFrom(); st.hold = go && late ? now + 650 : 0;
   stCards(go && was); stPanel(); stFrame(go);
   if(!st.raf) st.raf = requestAnimationFrame(stTick);
   if(RM){ stPlace(now); stLive(); }
@@ -148,7 +148,7 @@ function stLive(){
   for(let j = i; j < st.dots.length; j++) if(st.dots[j]._c!=='off'){ st.dots[j]._c = 'off'; st.dots[j].setAttribute('class', 'st-dot off'); }
   st.nodes.forEach((g, id)=>{ if(g.badge && !asked.has(id)) stBadge(g, ''); if(g.n.pips){ const n = pips[id] || 0; if(g.lit!==n){ g.lit = n; g.el.querySelectorAll('.st-pips circle').forEach((c, j)=> c.classList.toggle('on', j < n)); } } const s = slow.has(id); if(g.slow!==s){ g.slow = s; g.el.classList.toggle('st-slow', s); } });
   st.seen = seen; const e = st.host.querySelector('[data-live=now]');
-  if(performance.now() - (st.said || 0) > 250){ st.said = performance.now(); if(e) e.textContent = seen.now; if(st.M.stuck){ const c = $('#st-cards [data-c="p99"] dd'); const wait = 1000*(seen.queue + seen.rows)/st.M.out; if(c) c.textContent = kMs(wait) + ' ↑'; } }
+  if(RM || performance.now() - (st.said || 0) > 250){ st.said = performance.now(); if(e) e.textContent = seen.now; if(st.M.stuck && !RM){ const c = $('#st-cards [data-c="p99"] dd'); const wait = 1000*(seen.queue + seen.rows)/st.M.out; if(c) c.textContent = kMs(wait) + ' ↑'; } }
 }
 function stBadge(g, t){ if(g.badge===t) return; g.badge = t; let b = g.el.querySelector('.st-badge'); if(!t){ if(b) b.remove(); return; }
   if(!b){ b = document.createElementNS('http://www.w3.org/2000/svg', 'g'); b.setAttribute('class', 'st-badge'); g.el.querySelector('.st-tag').after(b); b.outerHTML = `<g class="st-px st-badge" transform="translate(0,${(g.n.low ? .42 : -.98)*ST_K})"><g><text text-anchor="middle" y="${g.n.low ? 62 : g.n.tag ? -28 : -8}"></text></g></g>`; b = g.el.querySelector('.st-badge'); }
@@ -187,7 +187,7 @@ export function stOperate(id){
   let S = Object.assign({}, L.base, O.start), panel = O.panels[0][0];
   root.innerHTML = `<div class="st-op"><div class="st-board"><div id="st-host"></div><div class="st-why" id="st-why" aria-live="polite"></div></div><aside class="st-side"><div class="st-goals" id="st-goals"></div><div class="st-ctl" id="st-ctl"></div></aside></div>`;
   stMount($('#st-host'), L, 'The live system');
-  const apply = go=>{ stSet(L.fix ? L.fix(S) : Object.assign({}, S), {animate:go, panel}); $('#st-why').innerHTML = `<h3>Why it behaves like this</h3><p>${sdFmt(O.why(st.c, st.M))}</p>`; let hit = null;
+  const apply = go=>{ stSet(O.fix ? O.fix(Object.assign({}, S)) : L.fix ? L.fix(S) : Object.assign({}, S), {animate:go, panel}); $('#st-why').innerHTML = `<h3>Why it behaves like this</h3><p>${sdFmt(O.why(st.c, st.M))}</p>`; let hit = null;
     O.goals.forEach((g, i)=>{ if(!done.has(i) && g.test(st.c, st.M)){ done.add(i); hit = i; } }); if(hit!=null) store.set(key, JSON.stringify([...done])); goals(hit); };
   const goals = hit=>{ const all = $('#st-goals details'), open = !!all && all.open, next = O.goals.findIndex((g, i)=> !done.has(i)); $('#st-goals').innerHTML = `<h3>Try this <span>${done.size} of ${O.goals.length} done</span></h3>${hit!=null ? `<p class="st-won"><b>Done.</b> ${sdFmt(O.goals[hit].win)}</p>` : ''}${next >= 0 ? `<p class="st-next">${sdFmt(O.goals[next].text)}</p>` : '<p class="st-next">All done. Keep changing things and see what breaks first.</p>'}<details${open ? ' open' : ''}><summary>All ${O.goals.length} goals</summary><ol>${O.goals.map((g, i)=> `<li class="${done.has(i) ? 'done' : i===next ? 'on' : ''}${i===hit ? ' just' : ''}"><span class="st-gn">${done.has(i) ? '✓' : i + 1}</span><div>${sdFmt(g.text)}${done.has(i) ? `<p>${sdFmt(g.win)}</p>` : ''}</div></li>`).join('')}</ol></details>`; };
   const seg = (k, label, opts)=> `<div class="lab-grp"><span class="lab-grp-h">${esc(label)}</span><div class="seg-tabs" role="group" aria-label="${esc(label)}">${opts.map(([v, t])=> `<button type="button" data-k="${k}" data-v="${esc(JSON.stringify(v))}" aria-pressed="${JSON.stringify(k==='panel' ? panel : S[k])===JSON.stringify(v)}">${esc(t)}</button>`).join('')}</div></div>`;

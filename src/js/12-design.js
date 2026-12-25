@@ -108,11 +108,12 @@ export function sdUseScale(P, tagw){
 }
 /* a part's data tag hangs under its name, or over its picture when the board ends first */
 /* What a part holds (up to three lines) in a dashed tag under its name. The text is 14 units (mono, 8.5 units a
-   character), so it stays at least 10 px on every screen the board is drawn on. */
+   character), so it stays at least 10 px on every screen the board is drawn on. Its length is set, so it fits the tag
+   in whatever font a machine draws it. */
 export function sdDataTag(n, text, fresh){
   const lines = String(text).split('\n').slice(0,3), w = Math.min(600, Math.max(...lines.map(l=>l.length))*8.5+16), hgt = lines.length*19+8, y = sdDataY(n, hgt);
   const x = Math.max(4, Math.min(SD_W - w - 4, n.x - w/2)), cx = x + w/2;
-  return {box:{x, y, w, h:hgt}, svg:`<g class="sd-data${fresh?' fresh':''}" data-of="${n.id}"><rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${cx}" y="${y+18+i*19}">${esc(l)}</text>`).join('')}</g>`};
+  return {box:{x, y, w, h:hgt}, svg:`<g class="sd-data${fresh?' fresh':''}" data-of="${n.id}"><rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${cx}" y="${y+18+i*19}"${l ? ` textLength="${Math.min(w - 12, l.length*8.4).toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(l)}</text>`).join('')}</g>`};
 }
 export function sdDataY(n, hgt){ const y = n.y + SD_DATA; return y + hgt > SD_Y0 + SD_VH - 4 ? n.y - SD_TOP - hgt - 6 : y; }
 export function sdViewBox(){ return `0 ${SD_Y0} ${SD_W} ${SD_VH}`; }
@@ -447,7 +448,7 @@ export function sdGo(k, animate){
     const asks = S.step.map((s,i)=>s.ask ? sd.answers[sdAkey(i+1)] : undefined).filter(v=>v!==undefined);
     const right = S.step.filter((s,i)=>s.ask && sd.answers[sdAkey(i+1)]===s.ask.answer).length;
     sdWatched(sd.id, sd.sim, P.sim.length); const chip = document.querySelector(`#sd .sd-chapters [data-scen="${sd.sim}"]`); if(chip) chip.classList.add('done');
-    if(S.live) cap.innerHTML += `<div class="sd-done"><p>${sdFmt(S.outro)}</p></div><button type="button" class="btn primary sd-nextup" id="sd-nextup" data-mode-go="op">Now operate it yourself</button>`;
+    if(S.live) cap.innerHTML += `<div class="sd-done"><p>${sdFmt(S.outro)}</p></div>${sdNextUp()}`;
     else cap.innerHTML += (sdIsC() ? `<p class="sd-whole-note">The diagram now shows <b>every part of this concept</b>: the lit links are the path you just followed, the faint ones are used by the other chapters.</p>` : `<p class="sd-whole-note">The diagram now shows the <b>whole architecture</b>: the lit links are the path you just followed, the faint ones are used by the other scenarios.</p>`) + `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>` + sdNextUp() + sdBudget(S);
     const nc = $('#sd-nextc'); if(nc) nc.onclick = ()=> sdOpen(nc.dataset.go);
     chCtaBind(cap);

@@ -72,46 +72,23 @@ y = 460
 note = "Another node."
 
 [[sim]]
-id = "declare"
-title = "Declare it, and controllers make it so"
-intro = "An engineer applies a Deployment: image shop:1.4, 3 replicas, each requesting 0.5 CPU and 512 MB, spread across nodes."
-outro = "Nobody told Kubernetes which node to use or what to do when a pod died. The desired state said \"3 replicas\", and controllers kept making it true: the scheduler placed pods where resources and spread rules allowed, and the ReplicaSet controller replaced the one that crashed within seconds."
-data = {cp = "want 3, have 0"}
-stats = {"Pods ready" = "0 of 3"}
+id = "live"
+title = "Kubernetes, live"
+live = "kubernetes"
+intro = "A machine dies at three in the morning. You sleep on, and in the morning all is well. This is how a small loop does your work at night."
+outro = "Say what you want, ask if they are ready, and leave some room. Now a machine has just died. Help the loop."
 step = [
-  {from = "dev", to = "cp", msg = "apply Deployment (3)", talk = "I want 3 of these.", say = "The engineer applies the desired state; the API server stores it in etcd."},
-  {from = "cp", to = "n1", msg = "schedule pod 1", talk = "Node 1 has room.", say = "The scheduler picks nodes with enough free CPU and memory, spreading replicas across nodes.", stats = {"Pods ready" = "1 of 3"}},
-  {from = "cp", to = "n2", msg = "schedule pod 2", talk = "Node 2.", say = "A second replica on another node.", stats = {"Pods ready" = "2 of 3"}},
-  {from = "cp", to = "n3", msg = "schedule pod 3", talk = "Node 3.", say = "And a third.", data = {cp = "want 3, have 3"}, stats = {"Pods ready" = "3 of 3"}},
-  {from = "n2", to = "cp", msg = "pod 2 crashed", talk = "Out of memory, exited.", say = "Later, pod 2 exceeds its memory limit and is killed.", data = {cp = "want 3, have 2"}, stats = {"Pods ready" = "2 of 3"}, ask = {q = "What happens next, with nobody awake?", options = ["It stays at 2 until someone notices", "The controller sees 2 ≠ 3 and starts a replacement", "Kubernetes restarts the node"], answer = 1, why = "Controllers loop forever, comparing desired and actual state."}},
-  {from = "cp", to = "n2", msg = "replace pod 2", talk = "Back to 3.", say = "A replacement starts within seconds.", data = {cp = "want 3, have 3"}, stats = {"Pods ready" = "3 of 3"}},
-]
-
-[[sim]]
-id = "probes"
-title = "Readiness: send traffic only when ready"
-intro = "A rolling update replaces pods one by one with version 1.5. Each new pod takes about 20 seconds to load its caches before it can serve."
-outro = "Without a readiness probe, the Service sent requests to each new pod the instant it started, and they failed for 20 seconds per pod. With a probe on /ready, Kubernetes added each pod to the Service only once it said it was ready, and removed an old pod only after a new one was ready, so the rollout was invisible to users. Liveness probes are different: they restart a pod that is stuck."
-data = {svc = "3 ready pods"}
-stats = {"Failed requests" = "0"}
-step = [
-  {from = "cp", to = "n1", msg = "start shop:1.5", talk = "New version on node 1.", say = "The rolling update starts a new pod."},
-  {from = "svc", to = "n1", msg = "traffic → new pod (no probe)", talk = "You're running, here's traffic.", say = "Without a readiness probe, it's considered ready as soon as the container starts.", stats = {"Failed requests" = "a third, for 20 s"}, ask = {q = "What should decide when the pod gets traffic?", options = ["The container starting", "A readiness probe that passes once the app can actually serve", "A fixed 60-second wait"], answer = 1, why = "Only the app knows when it has finished warming up."}},
-  {from = "svc", to = "n1", msg = "GET /ready → 200", talk = "Now I'm ready.", say = "With a readiness probe, the pod joins the Service only when /ready succeeds.", stats = {"Failed requests" = "0"}},
-  {from = "cp", to = "n2", msg = "then replace the next", talk = "One ready, next one.", say = "The old pod is removed only after the new one is ready, one at a time (maxUnavailable 0, maxSurge 1).", ask = {q = "What does a liveness probe do that a readiness probe doesn't?", options = ["Nothing", "Restarts a pod that is stuck", "Sends traffic"], answer = 1, why = "Readiness gates traffic; liveness restarts a container that stopped responding."}},
-]
-
-[[sim]]
-id = "node"
-title = "A node dies"
-intro = "Node 1 loses power. It held one of the three replicas."
-outro = "The two replicas on other nodes kept serving because the Service only routes to ready pods, and the spread rule had kept replicas apart. Kubernetes marked the node NotReady after about 40 seconds and, after the default five-minute toleration, rescheduled its pod elsewhere. Had all three replicas been on node 1, the service would have been down for those minutes: spread replicas across nodes and zones, and size the cluster so the rest can absorb a lost node."
-data = {n1 = "1 pod"}
-stats = {"Replicas serving" = "3"}
-step = [
-  {from = "cp", to = "n1", msg = "no heartbeat", talk = "Node 1?", say = "Node 1 stops reporting.", down = ["n1"], stats = {"Replicas serving" = "2"}},
-  {from = "svc", to = "n2", msg = "route to ready pods", talk = "Only you two now.", say = "The Service sends traffic only to the remaining ready pods.", ask = {q = "Why did the spread rule matter?", options = ["It didn't", "Replicas on different nodes means one node failing can't take them all", "It makes pods faster"], answer = 1, why = "Three replicas on one node fail together."}},
-  {from = "cp", to = "n3", msg = "reschedule after 5 min", talk = "Node 1 is gone, run it on node 3.", say = "After the NotReady timeout and the default toleration, the pod is recreated on node 3.", stats = {"Replicas serving" = "3"}},
+  {from = "user", to = "svc", msg = "Say what you want", kind = "how it works", t = "Four copies, please", say = "You do not start programs yourself any more. You write down “four copies of the shop”, and **Kubernetes** finds machines with room for them. A loop compares what you want with what is running, again and again.", idea = "You say what. It finds out how.", panel = "want"},
+  {from = "user", to = "svc", msg = "A machine dies", kind = "problem", t = "The first seconds", say = "Machine 2 stops without a word. Its copies are gone, but nobody knows yet. One in four requests still goes there and fails.", idea = "A dead machine does not say goodbye.", set = {dead = 1, when = 0}, panel = "want"},
+  {from = "user", to = "svc", msg = "It is noticed", kind = "how it works", t = "Go around it", say = "Every machine reports every few seconds. After 40 seconds without a word, this one counts as lost. Requests now go only to the copies that are left. They have more to do, but nobody gets an error.", idea = "Silence is a message, too.", set = {when = 1}, panel = "time"},
+  {from = "user", to = "svc", msg = "It heals", kind = "solution", t = "Wanted four, running three", say = "Wanted and running are not the same, so the loop starts a new copy on a machine with room. After about six minutes all is as you wrote it. You did nothing.", idea = "It does not repair. It compares, and fills the gap.", set = {when = 2}, panel = "want"},
+  {from = "user", to = "svc", msg = "Without the loop", kind = "insight", t = "Three in the morning", say = "Before, somebody had to see it, get up, find a free machine and start the program there. The loop does exactly that, only it never sleeps.", idea = "Do not write down steps. Write down the goal.", panel = "hand"},
+  {from = "user", to = "svc", msg = "A bad version", kind = "problem", t = "And it replaces all of them", say = "You roll out a new version. The loop swaps the copies one after the other. The new ones start, but they do not work, and nobody asked them. Soon every copy is broken.", idea = "Started is not the same as ready.", set = {dead = 0, when = 0, ver = 1, probe = 0}, panel = "roll"},
+  {from = "user", to = "svc", msg = "“Are you ready?”", kind = "solution", t = "Ask first", say = "Each new copy is now asked if it is ready. This one never says yes, so it gets no requests, and no further copy is swapped. The old ones just go on. This is a **readiness probe**.", idea = "Let it prove itself before it counts.", set = {probe = 1}, panel = "roll"},
+  {from = "user", to = "svc", msg = "No room", kind = "problem", t = "More copies than places", say = "It is a busy evening, and you want six copies. Then a machine dies again. The loop wants to start new ones, but the other two machines are full. The four that are left cannot do it all.", idea = "It can fill a gap only where there is room.", set = {ver = 0, rps = 440, want = 6, dead = 1, when = 2}, panel = "room"},
+  {from = "user", to = "svc", msg = "One machine more", kind = "solution", t = "Room to heal", say = "With a fourth machine there is room for the lost copies. Six run again, and buyers notice nothing. On normal days this machine is spare, and that is its job.", idea = "Always leave room for one to fall.", set = {m = 4}, panel = "room"},
+  {from = "user", to = "svc", msg = "Do you need it?", kind = "trade-off", t = "Not for two programs", say = "There is a lot to learn, and the loop needs machines of its own. For two programs a simple service is better. For fifty that change every day, nobody wants to do it by hand.", idea = "It pays when there is much to look after.", set = {dead = 0, when = 0}, panel = "cost"},
+  {from = "user", to = "svc", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Write down what you want. Let the loop make it so. Send requests only to copies that say they are ready, and keep room for one lost machine.", idea = "Wanted, running, compare, repeat.", panel = "sum"},
 ]
 
 [play]
@@ -156,18 +133,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Desired state and controllers", text = ["Declare what should run; controllers keep making it true."], sim = "declare"},
-  {title = "Probes and rolling updates", text = ["Readiness gates traffic; rollouts replace pods one at a time."], sim = "probes"},
-  {title = "Losing a node", text = ["Spread replicas so one node can't take them all; they are rescheduled after a timeout."], sim = "node"},
+  {title = "Desired state and controllers", text = ["Declare what should run; controllers keep making it true."], sim = "live"},
+  {title = "Probes and rolling updates", text = ["Readiness gates traffic; rollouts replace pods one at a time."], sim = "live"},
+  {title = "Losing a node", text = ["Spread replicas so one node can't take them all; they are rescheduled after a timeout."], sim = "live"},
 ]
 choose = [
   {q = "A startup has three services and two engineers. Kubernetes?", option = [
-    {name = "Yes, self-managed Kubernetes on VMs", grade = "Weak", text = "A lot of operational work for three services.", sim = "declare"},
-    {name = "A managed container platform (ECS, Cloud Run) or managed Kubernetes if the team knows it", grade = "Strong", text = "The same benefits with far less to run.", sim = "declare"},
+    {name = "Yes, self-managed Kubernetes on VMs", grade = "Weak", text = "A lot of operational work for three services.", sim = "live"},
+    {name = "A managed container platform (ECS, Cloud Run) or managed Kubernetes if the team knows it", grade = "Strong", text = "The same benefits with far less to run.", sim = "live"},
   ]},
   {q = "Rolling updates cause a burst of errors each time. What's most likely missing?", option = [
-    {name = "More replicas", grade = "Weak", text = "More pods still get traffic before they're ready.", sim = "probes"},
-    {name = "A readiness probe, and maxUnavailable 0", grade = "Strong", text = "Traffic reaches pods only once they can serve, and capacity never dips.", sim = "probes"},
+    {name = "More replicas", grade = "Weak", text = "More pods still get traffic before they're ready.", sim = "live"},
+    {name = "A readiness probe, and maxUnavailable 0", grade = "Strong", text = "Traffic reaches pods only once they can serve, and capacity never dips.", sim = "live"},
   ]},
 ]
 tradeoffs = [

@@ -23,7 +23,8 @@ const path = require('path');
   await page.waitForSelector('#bd-rig svg');
   const bad = [];
   const S = () => page.evaluate(() => { const B = window.LR_BUILD.state.B; return { nodes: B.nodes.map(n => n.id + ':' + n.kind), edges: B.edges.map(e => e.join('>')) }; });
-  const center = async sel => { const b = await (await page.$(sel)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  /* a part that is just being redrawn has no place yet: look again */
+  const center = async sel => { let b; for (let i = 0; i < 40 && !b; i++) { const e = await page.$(sel); b = e && await e.boundingBox(); if (!b) await page.waitForTimeout(50); } return [b.x + b.width / 2, b.y + b.height / 2]; };
   const hover = async id => { const [x, y] = await center(`#bd-rig .rig-n[data-id="${id}"] .rig-g`); await page.mouse.move(x, y); await page.waitForTimeout(80); };
   const port = async (id, side) => { await hover(id); return center(`#bd-rig .rig-n[data-id="${id}"] .rig-port[data-side="${side}"] .bd-port`); };
   const drag = async (from, to, mid) => { await page.mouse.move(...from); await page.mouse.down(); if (mid) await mid(); await page.mouse.move(to[0], to[1], { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(120); };

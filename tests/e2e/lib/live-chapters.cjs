@@ -464,4 +464,81 @@ module.exports = {
     async exact(solve, want, near) { const M = await solve({ rps: 100, flood: 2000, from: 5000 }); /* 500 of 2,100 get a server */ want(near(M.bad, 1 - 500 / 2100, .06), `failed ${M.bad}`); const L = await solve({ rps: 100, flood: 2000, lim: 1 }); want(near(L.busy, (100 + 50 * 5) / 500, .001), `busy ${L.busy}`); },
     goals: [[['seg', 'lim', 1]], [['seg', 'from', 5000], ['seg', 'edge', 'mild']], [['seg', 'priv', 1], ['seg', 'seg', 1]]],
   },
+  microservices: {
+    deck: 'system-design',
+    claims: [
+      ['all works', (_, S) => S(1).orders < .01], ['one part takes all', (_, S) => S(2).pages === 1], ['apart: pages work', (_, S) => S(3).pages < .01 && S(3).orders === 1], ['later: orders, too', (_, S) => S(4).orders < .01], ['twenty trips', (_, S) => S(5).order > S(4).order * 1.8], ['ask once', (_, S) => S(6).order < S(1).order], ['the chain', (_, S) => S(7).orders > 2.9 * S(1).orders], ['the door costs little', (_, S) => S(8).order - S(7).order < 12]],
+    async exact(solve, want, near) { const M = await solve({ rps: 50, split: 1 }); /* there and back, its own work, three trips, the products, payment, the mail */ want(near(M.order, 40 + 15 + 3 * 4 + 10 + 30 + 30, .06), `an order ${M.order}`); want(near(M.orders, 1 - .999 ** 4, .001), `fails ${M.orders}`); want(near(1 - M.out / 50, .9 * .001 + .1 * M.orders, 1), `failed in the run ${1 - M.out / 50}`); },
+    goals: [[['seg', 'split', 1]], [['seg', 'later', 1]], [['seg', 'chat', 0]]],
+  },
+  cqrs: {
+    deck: 'system-design',
+    claims: [
+      ['enough', (_, S) => S(1).busy < .3], ['too many', (_, S) => S(2).stuck && S(2).busy > 1.1], ['ready: little work', (_, S) => S(4).busy < .2 && !S(4).stuck], ['six pages slow the order', (_, S) => S(5).w > S(4).w * 1.5], ['own store', (_, S) => S(6).w < 60], ['order is missing for most', (_, S) => S(7).old > .5], ['read your own', (_, S) => S(8).old === 0 && S(8).busy < .1], ['5,000 with two', (_, S) => !S(9).stuck]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100 }); /* 10 orders of 10 ms, 10 lists of 5, 80 pages of 40, on 16 cores */ want(near(M.busy, (10 * 10 + 10 * 5 + 80 * 40) / 1000 / 16, .001), `busy ${M.busy}`); want(near(M.r, 44 + 40, .05), `a page ${M.r}`); const V = await solve({ rps: 100, way: 'table', views: 6 }); want(near(V.w, 44 + 10 + 6 * 8, .06), `an order ${V.w}`); },
+    goals: [[['seg', 'way', 'table']], [['seg', 'way', 'store'], ['seg', 'views', 6]], [['seg', 'own', 1]]],
+  },
+  'event-sourcing': {
+    deck: 'system-design',
+    claims: [
+      ['one row', (_, S) => S(1).adds === 0], ['a list', (_, S) => S(3).adds === 100 && S(3).busy < .1], ['ten thousand', (_, S) => S(4).stuck], ['a snapshot', (_, S) => S(5).adds < 100 && S(5).busy < .05]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100, log: 1, len: 1000 }); want(near(M.busy, 100 * (2 + 20) / 8000, .001), `busy ${M.busy}`); want(near(M.avg, 42 + 22, .06), `takes ${M.avg}`); const S = await solve({ rps: 100, log: 1, len: 10000, snap: 1000 }); want(near(S.avg, 44 + 2 + 499.5 * .02, .03), `with snapshots ${S.avg}`); },
+    goals: [[['seg', 'snap', 1000]], [['seg', 'snap', 100], ['rps', 920]], [['seg', 'len', 100], ['seg', 'snap', 0]]],
+  },
+  'multi-tenancy': {
+    deck: 'system-design',
+    claims: [
+      ['almost nothing to do', (_, S) => S(1).busy < .05 && S(1).n === 50], ['less than a tenth', (_, S) => S(2).price < S(1).price / 10], ['a leak', (_, S) => S(3).leak > 0], ['guarded', (_, S) => S(4).leak === 0], ['a loud one', (_, S) => S(5).stuck], ['a limit', (_, S) => !S(6).stuck && S(6).no > .8], ['apart', (_, S) => S(8).no === 0 && !S(8).stuck && S(8).price < 2000]],
+    async exact(solve, want, near) { const M = await solve({ rps: 200, way: 'pool' }); /* two workers a server, each server by itself: 20 ms and the wait, 20·ρ²/(1−ρ²) */ want(near(M.avg, 40 + 20 / (1 - .25), .04), `takes ${M.avg}`); const L = await solve({ rps: 200, way: 'pool', big: 600, lim: 1 }); want(near(L.no, 550 / 600, .001) && near(L.busy, 250 / 400, .001), `refused ${L.no}, busy ${L.busy}`); },
+    goals: [[['seg', 'lim', 1]], [['seg', 'way', 'apart']], [['seg', 'filt', 'db']]],
+  },
+  containers: {
+    deck: 'system-design',
+    claims: [
+      ['six machines, idle', (_, S) => S(1).n === 6 && S(1).busy < .25], ['one in ten fails', (_, S) => S(2).bad > .09 && S(2).n === 2], ['a box each', (_, S) => S(3).bad === 0], ['neighbours crash', (_, S) => S(5).bad > .05], ['only the greedy one', (_, S) => Math.abs(S(6).bad - .02) < 1e-9], ['asked too much', (_, S) => S(7).n >= 5 && S(7).busy < .25], ['two again', (_, S) => S(8).n === 2]],
+    async exact(solve, want, near) { const M = await solve({ rps: 200 }); /* 80 a second of 30 ms, 40 of 50, 40 of 20, 20 of 100, 16 of 20, 4 of 200, on 48 cores */ want(near(M.busy, (2.4 + 2 + .8 + 2 + .32 + .8) / 48, .001), `busy ${M.busy}`); want(near(M.avg, 40 + 41.6, .05), `takes ${M.avg}`); },
+    goals: [[['seg', 'how', 'box']], [['seg', 'lim', 1]], [['seg', 'wide', 0]]],
+  },
+  kubernetes: {
+    deck: 'system-design',
+    claims: [
+      ['four run', (_, S) => S(1).runs === 4], ['one in four fails', (_, S) => Math.abs(S(2).bad - .25) < 1e-9 && S(2).runs === 3], ['around it', (_, S) => S(3).bad === 0 && S(3).busy > S(1).busy], ['four again', (_, S) => S(4).runs === 4], ['broken everywhere', (_, S) => S(6).bad === 1], ['stopped', (_, S) => S(7).bad === 0], ['no room', (_, S) => S(8).stuck && S(8).wait === 2], ['room to heal', (_, S) => S(9).runs === 6 && !S(9).stuck]],
+    async exact(solve, want, near) { const M = await solve({ rps: 240, dead: 1, when: 0 }); want(near(M.busy, 240 * .75 / 300, .001), `busy ${M.busy}`); want(near(M.out / 240, .75, .04), `answered ${M.out}`); },
+    goals: [[['seg', 'when', 1]], [['seg', 'when', 2], ['more', 'm']], [['seg', 'dead', 0], ['seg', 'ver', 1], ['seg', 'probe', 1]]],
+  },
+  serverless: {
+    deck: 'system-design',
+    claims: [
+      ['cents', (_, S) => S(1).price < .1], ['more than half cold', (_, S) => S(2).cold > .5], ['one ready', (_, S) => S(4).cold === 0 && S(4).price < 10], ['a crowd', (_, S) => S(5).copies === 90 && S(5).bad === 0], ['no connection left', (_, S) => S(6).bad > .5], ['shared', (_, S) => S(7).bad === 0], ['dear', (_, S) => S(8).price > 1000], ['servers', (_, S) => S(9).price < S(8).price / 3]],
+    async exact(solve, want, near) { const M = await solve({ rps: 1 / 600 }); want(near(M.cold, Math.exp(-.5), .05), `cold ${M.cold}`); const P = await solve({ rps: 20 }); /* 51.84 million calls of 0.1 s with half a GB */ want(near(P.price, 51.84 * (.2 + .05 * 16.6667), .001), `a month ${P.price}`); },
+    goals: [[['seg', 'pool', 1]], [['seg', 'slim', 1]], [['seg', 'spike', 0], ['seg', 'how', 'srv']]],
+  },
+  deployments: {
+    deck: 'system-design',
+    claims: [
+      ['closed', (_, S) => S(1).bad === 1], ['nobody notices', (_, S) => S(2).bad === 0 && S(2).fresh === .4], ['everyone', (_, S) => S(3).fresh === 1 && S(3).bad > .2], ['twenty servers', (_, S) => S(4).n === 20], ['one in twenty', (_, S) => S(5).hurt < S(4).hurt / 15], ['by itself', (_, S) => S(6).hurt < S(5).hurt / 8], ['95 in 100', (_, S) => Math.abs(S(7).bad - .95) < 1e-9], ['both fit', (_, S) => S(8).bad === 0], ['switched off', (_, S) => S(9).bad === 0]],
+    async exact(solve, want, near) { const M = await solve({ rps: 300, how: 'roll', bug: 1, at: 1 }); /* five minutes in, five at full, five out: ten minutes' worth */ want(near(M.hurt, 300 * .3 * 600, .001), `errors ${M.hurt}`); want(near(1 - M.out / 300, .3, .06), `failing ${1 - M.out / 300}`); const C = await solve({ rps: 300, how: 'can', bug: 1, at: 1, auto: 1 }); want(near(C.hurt, 300 * .05 * .3 * 65, .001), `errors ${C.hurt}`); },
+    goals: [[['seg', 'how', 'can']], [['seg', 'auto', 1]], [['seg', 'db', 'both']]],
+  },
+  'regions-zones': {
+    deck: 'system-design',
+    claims: [
+      ['works', (_, S) => S(1).bad === 0], ['all gone', (_, S) => S(2).bad === 1], ['two zones', (_, S) => S(3).busy < .8], ['the rest cannot', (_, S) => S(4).stuck], ['each alone', (_, S) => S(5).busy < .8 && S(5).servers === 8], ['six do it', (_, S) => S(6).busy === S(5).busy && S(6).servers === 6], ['paid for crossing', (_, S) => S(8).price > 4 * S(9).price], ['nothing crosses', (_, S) => S(9).gb === 0 && S(9).p50 < S(8).p50]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100, z: 3, n: 4, copy: 1, chat: 1 }); /* 40 there and back, 40 of work, ten questions of 5 ms and their way */ want(near(M.avg, 40 + 40 + 10 * (5 + 2 / 3 * 1.5 + 1 / 3 * .5), .03), `takes ${M.avg}`); want(near(M.gb, 100 * 10 * 20 * 2 / 3 * 2.592, .001), `moved ${M.gb}`); },
+    goals: [[['seg', 'copy', 1]], [['more', 'n'], ['more', 'n']], [['seg', 'z', 3], ['less', 'n'], ['less', 'n']]],
+  },
+  'multi-region': {
+    deck: 'system-design',
+    claims: [
+      ['the sea', (_, S) => S(1).er > 3 * S(1).ar], ['read next door', (_, S) => S(2).er < 70], ['writes cross', (_, S) => S(3).ew > 2.5 * S(3).aw], ['quick', (_, S) => S(4).ew < 70], ['but lost', (_, S) => S(5).day > 1000], ['a home', (_, S) => S(6).ew < 70 && S(6).day === 0], ['Europe carries on', (_, S) => S(7).bad === 0 && S(7).ar > 150]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100 }); want(near(M.er, 2 * 90 + 15, .02) && near(M.ar, 2 * 20 + 15, .03), `reads ${M.er}, ${M.ar}`); const T = await solve({ rps: 100, two: 1 }); want(near(T.ew, 40 + 15 + 90 + 15, .03), `a European write ${T.ew}`); },
+    goals: [[['seg', 'two', 1]], [['seg', 'wr', 'home']], [['seg', 'dead', 1]]],
+  },
+  cost: {
+    deck: 'system-design',
+    claims: [
+      ['data going out leads', (_, S) => S(1).B.out > .6 * S(1).price], ['smaller', (_, S) => S(3).price < S(1).price / 2], ['logs', (_, S) => S(4).price < S(3).price - 3000], ['follow', (_, S) => S(5).price < S(4).price - 500 && !S(5).stuck], ['far shelf', (_, S) => S(6).B.store < S(5).B.store / 3], ['cheaper still', (_, S) => S(7).price < S(6).price], ['too few', (_, S) => S(8).stuck], ['a fifth', (_, S) => S(9).price < S(1).price / 5]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100, n: 4 }); /* 40 a second on average, 103.68 million a month, 400 KB each */ want(near(M.B.out, 103.68e6 * 400 / 1e6 * .09, .001), `going out ${M.B.out}`); want(near(M.B.log, 103.68e6 * 20 / 1e6 * .5, .001), `logs ${M.B.log}`); want(near(M.busy, .25, .001), `busy ${M.busy}`); },
+    goals: [[['seg', 'kb', 80]], [['seg', 'log', 1], ['seg', 'auto', 1], ['seg', 'cold', 1]], [['seg', 'plan', 1], ['seg', 'spot', 1]]],
+  },
 };

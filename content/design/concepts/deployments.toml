@@ -72,47 +72,22 @@ y = 70
 note = "Compares the new version's error rate and latency with the old one's."
 
 [[sim]]
-id = "canary"
-title = "A canary catches a bad release"
-intro = "Version 1.5 has a bug that fails every checkout it serves. The pipeline sends 5% of traffic to it first."
-outro = "Only 5% of traffic met the bug, for about six minutes: around 3,000 failed requests instead of the 150,000 an all-at-once deploy would have caused. The pipeline compared the canary's error rate with the current version's and rolled back automatically. Canaries work when you watch the right metrics, give them enough traffic and time, and automate the decision."
-data = {lb = "blue 95% · green 5%"}
-stats = {"Failed requests" = "0"}
+id = "live"
+title = "Deployment strategies, live"
+live = "deployments"
+intro = "Ten servers run your shop, and today a new version is ready. It has a mistake, but nobody knows that yet. How you bring it in decides how many people find out."
+outro = "A few first, watched by the system, and always a way back. Now a bad version is coming. Let hardly anybody notice."
 step = [
-  {from = "ci", to = "green", msg = "deploy 1.5", talk = "New version, starting.", say = "The pipeline starts version 1.5 next to 1.4."},
-  {from = "lb", to = "green", msg = "5% of traffic", talk = "A few of you go to green.", say = "The router sends 5% of requests to the canary."},
-  {from = "green", to = "db", msg = "checkout fails", talk = "Error!", say = "Every checkout on 1.5 fails.", stats = {"Failed requests" = "500 a minute"}},
-  {from = "mon", to = "lb", msg = "canary errors 100% vs 0.1%", talk = "Green is far worse than blue.", say = "Five minutes in, the canary's error rate is compared with blue's and the alarm fires.", ask = {q = "What should happen next?", options = ["Widen to 50% to be sure", "Roll back: send the 5% back to blue", "Wait an hour"], answer = 1, why = "The comparison is clear; every minute costs more failures."}},
-  {from = "ci", to = "mon", msg = "auto rollback", talk = "Rolling back.", say = "The pipeline routes all traffic back to blue within a minute.", data = {lb = "blue 100%"}, stats = {"Failed requests" = "about 3,000 in total"}},
-]
-
-[[sim]]
-id = "bluegreen"
-title = "Blue-green: switch, and switch back"
-intro = "Version 1.5 is started as a full second copy (green) next to blue, tested, then traffic switches in one step."
-outro = "No downtime and an instant rollback: blue stayed running until green had proven itself. The price is double capacity during the deploy, and a bug still reaches every user before anyone notices, because the switch is all-or-nothing. Many teams combine the two: green receives a canary share first, then the rest."
-data = {lb = "blue 100%"}
-stats = {"Downtime" = "0"}
-step = [
-  {from = "ci", to = "green", msg = "deploy 1.5 (full size)", talk = "A complete second copy.", say = "Green is started at full size and smoke-tested with no user traffic."},
-  {from = "lb", to = "green", msg = "switch: green 100%", talk = "Everyone, to green.", say = "One switch moves all traffic.", data = {lb = "green 100%"}},
-  {from = "mon", to = "lb", msg = "latency up 40%", talk = "Green is slower.", say = "A performance regression shows up under real load.", ask = {q = "How long does rolling back take?", options = ["A full redeploy of 1.4", "One switch, because blue is still running"], answer = 1, why = "Keeping the old environment alive is what makes the rollback instant."}},
-  {from = "lb", to = "blue", msg = "switch back: blue 100%", talk = "Back to blue.", say = "Traffic returns to blue in seconds.", data = {lb = "blue 100%"}},
-]
-
-[[sim]]
-id = "schema"
-title = "Database changes: expand, then contract"
-intro = "Version 1.5 renames the column name to full_name. During any rolling, canary or blue-green deploy, 1.4 and 1.5 run at the same time against one database."
-outro = "Renaming in one step would have broken whichever version didn't expect it. Expand-contract splits it: add the new column and write both (expand), deploy code that reads the new one, backfill, and only once no running version uses the old column, drop it (contract). Every step is backward compatible, so every step can be rolled back."
-data = {db = "column: name"}
-stats = {"Versions running" = "1.4 only"}
-step = [
-  {from = "ci", to = "green", msg = "migration: rename column", talk = "RENAME name → full_name.", say = "The naive plan: rename the column as part of 1.5's deploy.", ask = {q = "What breaks?", options = ["Nothing", "Version 1.4, still serving during the rollout, queries a column that no longer exists"], answer = 1, why = "During any gradual deploy, old and new code share the database."}},
-  {from = "green", to = "db", msg = "1. add full_name, write both", talk = "Expand.", say = "Instead: add full_name; the new code writes both columns.", data = {db = "name + full_name"}, stats = {"Versions running" = "1.4 and 1.5"}},
-  {from = "blue", to = "db", msg = "1.4 still uses name", talk = "Works for me.", say = "1.4 keeps working on the old column.", ask = {q = "When is it safe to drop the old column?", options = ["Straight away", "Once no running version reads or writes it", "Never"], answer = 1, why = "Contract only after every running version has moved on."}},
-  {from = "green", to = "db", msg = "2. backfill, read full_name", talk = "Copy old rows.", say = "Backfill old rows; the next version reads only full_name."},
-  {from = "green", to = "db", msg = "3. drop name (later)", talk = "Contract.", say = "Once no running version uses name, a later release drops it.", data = {db = "full_name"}, stats = {"Versions running" = "1.6 only"}},
+  {from = "users", to = "lb", msg = "All at once", kind = "how it works", t = "The shop is closed", say = "You stop all ten servers, copy the new version and start them again. That takes half a minute, and during that time nobody can buy anything.", idea = "The simplest way closes the door.", set = {at = -1}, panel = "how"},
+  {from = "users", to = "lb", msg = "Two by two", kind = "solution", t = "Nobody notices", say = "Now two servers at a time are swapped while eight go on working. After five minutes all are new. In between, old and new run side by side. This is a **rolling** deployment.", idea = "Change the wheels while the car is moving.", set = {how = "roll", at = 0.4}, panel = "how"},
+  {from = "users", to = "lb", msg = "A mistake", kind = "problem", t = "It reaches everyone", say = "The new version has a mistake: three in ten answers are errors. After five minutes everybody is on it. After ten somebody notices, and going back takes five more.", idea = "A smooth way in is smooth for mistakes, too.", set = {at = 1, bug = 1}, panel = "hurt"},
+  {from = "users", to = "lb", msg = "A second set", kind = "improvement", t = "A way back in seconds", say = "You set up ten more servers with the new version and switch everybody over in one go. If something is wrong, you switch back in seconds. This is **blue-green**. For that time you pay for twenty servers.", idea = "Keep the old one until the new one is proven.", set = {how = "blue"}, panel = "hurt"},
+  {from = "users", to = "lb", msg = "A few first", kind = "solution", t = "Five people in a hundred", say = "Still, everybody met the mistake until it was seen. So only one person in twenty gets the new version at first. If it is bad, few are hurt. If it is good, more follow. This is a **canary**.", idea = "Let a few find it, not all.", set = {how = "can"}, panel = "hurt"},
+  {from = "users", to = "lb", msg = "Watch the numbers", kind = "improvement", t = "It goes back by itself", say = "The system compares old and new all the time. After one minute it is plain that the new one is worse, and it switches back without asking anybody. Ten minutes become one.", idea = "How soon you see it counts as much as how many see it.", set = {auto = 1}, panel = "watch"},
+  {from = "users", to = "lb", msg = "The database", kind = "problem", t = "It cannot go back", say = "The new version renames a column. In that moment the old version no longer finds it, and 95 in 100 people are still on the old one. And there is no way back.", idea = "Programs are swapped. Data stays.", set = {bug = 0, db = "cut"}, panel = "db"},
+  {from = "users", to = "lb", msg = "First add, then remove", kind = "solution", t = "Room for both", say = "The new column is added, and the old one stays. Both versions work, and you can go back at any time. Only when nobody uses the old column any more is it removed.", idea = "Every change must fit the version before it.", set = {db = "both"}, panel = "db"},
+  {from = "users", to = "lb", msg = "A switch", kind = "improvement", t = "Without any deployment", say = "The new part gets a switch. You bring the program in with the part turned off and turn it on later. If it goes wrong, one click turns it off again within a second. This is a **feature flag**.", idea = "Bringing it in and turning it on are two things.", set = {db = "", bug = 1, flag = "off"}, panel = "flag"},
+  {from = "users", to = "lb", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Give it to a few, compare, and go back by yourself if it is worse. Keep the database fit for both versions, and give risky parts a switch.", idea = "Most breakdowns come from changes. Make each one small.", set = {flag = 0, bug = 0}, panel = "sum"},
 ]
 
 [play]
@@ -156,18 +131,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Canary", text = ["Expose a few users, compare with the old version, roll back automatically."], sim = "canary"},
-  {title = "Blue-green", text = ["A full second copy; one switch forward, one switch back."], sim = "bluegreen"},
-  {title = "Schema changes", text = ["Old and new code share the database: expand, migrate, contract."], sim = "schema"},
+  {title = "Canary", text = ["Expose a few users, compare with the old version, roll back automatically."], sim = "live"},
+  {title = "Blue-green", text = ["A full second copy; one switch forward, one switch back."], sim = "live"},
+  {title = "Schema changes", text = ["Old and new code share the database: expand, migrate, contract."], sim = "live"},
 ]
 choose = [
   {q = "A payments service deploys several times a day. Which strategy?", option = [
-    {name = "All at once at night", grade = "Weak", text = "Downtime, and a bad release hits everyone.", sim = "canary"},
-    {name = "Canary with automated metric comparison and rollback", grade = "Strong", text = "Bad releases reach few users and are undone automatically.", sim = "canary"},
+    {name = "All at once at night", grade = "Weak", text = "Downtime, and a bad release hits everyone.", sim = "live"},
+    {name = "Canary with automated metric comparison and rollback", grade = "Strong", text = "Bad releases reach few users and are undone automatically.", sim = "live"},
   ]},
   {q = "A release must drop a column the old version reads. How?", option = [
-    {name = "Drop it in the same release", grade = "Weak", text = "Breaks the old version during the rollout.", sim = "schema"},
-    {name = "Stop reading it first; drop it in a later release", grade = "Strong", text = "Every step stays backward compatible.", sim = "schema"},
+    {name = "Drop it in the same release", grade = "Weak", text = "Breaks the old version during the rollout.", sim = "live"},
+    {name = "Stop reading it first; drop it in a later release", grade = "Strong", text = "Every step stays backward compatible.", sim = "live"},
   ]},
 ]
 tradeoffs = [

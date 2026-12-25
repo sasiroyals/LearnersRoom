@@ -128,7 +128,7 @@ export const kGrow = (rps, out)=> { const g = out ? (rps - out)/out : Infinity; 
 /* the four numbers most chapters show; more: other cards to put after the first two */
 export const kCards = (M, more)=> [
   {k:'p50', t:'Half answered in', v:M.stuck ? NaN : M.p50, fmt:v=> isFinite(v) ? kMs(v) : M.stuck ? 'no limit' : '–', tone:M.stuck ? 'bad' : ''},
-  {k:'p99', t:M.stuck ? 'A new request waits' : 'Slowest 1% over', v:M.stuck ? NaN : M.p99, fmt:v=> isFinite(v) ? kMs(v) : M.stuck ? '…' : '–', tone:M.stuck ? 'bad' : ''}, ...more];
+  {k:'p99', t:M.stuck ? 'A new request waits' : 'Slowest 1% over', v:M.stuck ? NaN : M.p99, fmt:v=> isFinite(v) ? kMs(v) : M.stuck ? 'no limit' : '–', tone:M.stuck ? 'bad' : ''}, ...more];
 export const kBusyCard = (v, t = 'Servers busy')=> ({k:'busy', t, v, fmt:kPct, tone:v >= .9 ? 'bad' : v >= .7 ? 'warm' : 'good'});
 export const kFailCard = v=> ({k:'bad', t:'Failed', v, fmt:kPct, tone:v > .001 ? 'bad' : 'good'});
 /* what differs between two settings, and what it did to the numbers: `set` [key, name, words], `out` [name, value of a result, words, is less better] */

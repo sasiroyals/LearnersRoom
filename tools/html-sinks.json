@@ -166,7 +166,7 @@
    "sdHeldLine(st)": 1,
    "sdMsFmt(sdTotal(S, sd.k))": 1,
    "sdNextCard()": 1,
-   "sdNextUp()": 1,
+   "sdNextUp()": 2,
    "sdProblemList()": 1,
    "sdStatsHtml(most, null)": 1,
    "sdStatsHtml(stats, st, sdStatsMost(S))": 1,
