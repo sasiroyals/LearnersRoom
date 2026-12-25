@@ -14,15 +14,15 @@ const quiet = lease=> Math.exp(-Math.pow(lease/.5, .55));
 const load = c=>{ const need = c.rps*JOB, has = (c.workers - (c.wdead ? 1 : 0))*HANDS, use = need/has, hung = Math.min(HANDS, HANDS*Math.min(1, use)), dup = twice({look:c.look - (c.dead ? 1 : 0), one:c.one});
   const top = c.hour ? c.rps*60*.5 : 0, over = c.spread || 1, peak = c.hour ? top/over + c.rps*.5 : c.rps, spare = has/JOB, late = peak <= spare ? 0 : (peak - spare)*over/Math.max(1, spare - c.rps*.5);
   return {need, has, use, hung, dup, dups:c.rps*86400*dup, missed:c.dead && c.look < 2 ? c.rps*3600*NIGHT : 0, lost:c.lease ? 0 : DIES*c.workers*hung, peak, late, top, falses:c.lease ? c.workers*86400/10*quiet(c.lease)*.001 : 0}; };
-const thin = c=> Math.max(1, Math.round(c.rps/50));
+const thin = c=> Math.max(1, Math.round(c.rps/20));
 function run(c, n, seed, keep = true){
   const z = keep ? thin(c) : 1, off = c.dead && c.look < 2; let S;
-  return kPlay({n, rate:c.rps/z, seed, keep, look:80, even:1,
-    setup(s){ S = s.st('wrk', Math.max(1, Math.round((c.workers - (c.wdead ? 1 : 0))*HANDS/(keep ? z : 1)))); if(!keep) return; const g = ()=>{ if(!s.on()) return; if(!off) s.side(function*(){ yield ['go', 'clk', 'tab', 130, 'ask']; yield ['back', 'clk', 'tab', 130, 'ask']; }); s.at(s.t + 700, g); }; g(); if(c.lease){ const h = ()=>{ if(!s.on()) return; s.side(function*(){ yield ['go', 'wrk', c.line ? 'q' : 'clk', 140, 'cdc']; }); s.at(s.t + 480, h); }; h(); } },
+  return kPlay({n, rate:c.rps/z, seed, keep, look:600, even:1,
+    setup(s){ S = s.st('wrk', Math.max(1, Math.round((c.workers - (c.wdead ? 1 : 0))*HANDS/(keep ? z : 1)))); if(!keep) return; const g = ()=>{ if(!s.on()) return; if(!off) s.side(function*(){ yield ['go', 'clk', 'tab', 130, 'ask']; yield ['back', 'clk', 'tab', 130, 'ask']; }); s.at(s.t + 1000, g); }; g(); if(c.lease){ const h = ()=>{ if(!s.on()) return; s.side(function*(){ yield ['go', 'wrk', c.line ? 'q' : 'clk', 140, 'cdc']; }); s.at(s.t + 1500, h); }; h(); } },
     *make(r, s){
       yield ['go', 'u', 'tab', 60]; if(off){ yield 5; r.bad = 1; return; } yield s.exp(40); yield ['go', 'tab', 'clk', 60, 'up'];
       if(c.line){ yield ['go', 'clk', 'q', 60, 'up']; yield ['go', 'q', 'wrk', 60, 'up']; } else yield ['go', 'clk', 'wrk', 70, 'up'];
-      yield ['in', S, JOB*1000*(keep ? .12 : 1), c.line ? 'q' : 'clk', 'up']; const gone = keep && c.wdead && s.R() < .1; if(gone && !c.lease){ r.bad = 1; return; }
+      yield ['in', S, JOB*1000, c.line ? 'q' : 'clk', 'up']; const gone = keep && c.wdead && s.R() < .1; if(gone && !c.lease){ r.bad = 1; return; }
       yield ['back', c.line ? 'q' : 'clk', 'wrk', 60, 'res']; if(c.line) yield ['back', 'clk', 'q', 60, 'res']; yield ['back', 'tab', 'clk', 60, 'res'];
     }});
 }
@@ -47,7 +47,7 @@ const PANELS = {
   sum:(c, M)=> ['The whole design', kRow('Due', kN(c.rps) + '/s') + kRow('Run twice by clocks', M.dup ? kPct(M.dup) : 'none', M.dup ? 'bad' : 'good') + kRow('Never done', few(M.lost + M.missed), M.lost ? 'bad' : 'good') + kRow('Worker dies', `again after ${c.lease} s`, 'good') + kRow('Workers', kPct(M.use) + ' busy', 'good') + kRow('Twice does harm', c.once ? 'no' : 'yes', c.once ? 'good' : 'bad')],
 };
 SD_LIVE['job-scheduler'] = {
-  base, solve, run, scene, dots:kDots, panels:PANELS, slow:7, thin, legend:[['ask', 'what is due?'], ['up', 'a job'], ['cdc', 'I am alive']], warm:()=> 900,
+  base, solve, run, scene, dots:kDots, panels:PANELS, slow:1, thin, legend:[['ask', 'what is due?'], ['up', 'a job'], ['cdc', 'I am alive']], warm:()=> 5000,
   cards:(c, M)=> [{k:'rps', t:'Jobs due', v:M.peak, fmt:v=> kN(v) + '/s', tone:''}, {k:'miss', t:'Never done', v:M.lost + M.missed, fmt:v=> v < .5 ? 'none' : kN(v) + ' a day', tone:M.lost + M.missed > .5 ? 'bad' : 'good'}, {k:'dup', t:'Taken twice', v:M.dups, fmt:v=> v < .5 ? 'none' : kN(v) + ' a day', tone:M.dups ? 'bad' : 'good'}, {k:'busy', t:'Workers', v:M.use, fmt:v=> kPct(v) + ' busy', tone:M.use >= 1 ? 'bad' : M.use > .85 ? 'warm' : 'good'}],
   diff:(a, A, b, B)=> kDiff(a, A, b, B, [['rps', 'Jobs due', v=> kN(v) + '/s'], ['look', 'Clocks', kN], ['one', 'A job is taken', v=> v ? 'only if it is free' : 'by who sees it'], ['line', 'Between them', v=> v ? 'a line' : 'nothing'], ['workers', 'Workers', kN], ['dead', 'One clock', v=> v ? 'is gone' : 'works'], ['wdead', 'One worker', v=> v ? 'is dead' : 'works'], ['lease', 'Silent for', v=> v ? v + ' s: job goes on' : 'ever: nothing'], ['once', 'Done twice', v=> v ? 'does no harm' : 'does harm'], ['hour', 'Most are due', v=> v ? 'at the full hour' : 'any time'], ['spread', 'Spread over', v=> v ? v + ' s' : 'nothing']], [['Never done', M=> M.lost + M.missed, v=> v < .5 ? 'none' : kN(v) + ' a day', true], ['Taken twice', M=> M.dups, v=> v < .5 ? 'none' : kN(v) + ' a day', true], ['Workers', M=> M.use, v=> kPct(v) + ' busy', true], ['The last one is late', M=> M.late, v=> v < 1 ? 'no' : secs(v), true]]),
   operate:{

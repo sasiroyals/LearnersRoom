@@ -18,11 +18,11 @@ const load = c=>{ const T = time(c.seats), big = c.rps*(c.small ? 1 - EASY : 1),
 const thin = c=> Math.max(1, Math.round(c.rps/7));
 function run(c, n, seed, keep = true){
   const z = keep ? thin(c) : 1, M = load(c); let S;
-  return kPlay({n, rate:c.rps/z*6, seed, keep, look:60, even:c.rps < 100 ? 0 : 1,
+  return kPlay({n, rate:c.rps/z, seed, keep, look:600, even:c.rps < 100 ? 0 : 1,
     setup(s){ S = s.st('gpu', Math.max(1, Math.round(M.running/Math.max(.01, M.use)/z))); },
     *make(r, s){
       yield ['go', 'u', 'rt', 60]; yield 5; if(s.R() < M.no){ yield ['back', 'u', 'rt', 60, 'fail']; r.bad = 1; return; } if(c.small && s.R() < EASY){ yield ['go', 'rt', 'sm', 70, 'ask']; for(let i = 0; i < 3; i++){ yield 40; yield ['back', 'rt', 'sm', 70, 'res']; } yield ['back', 'u', 'rt', 60]; return; }
-      yield ['go', 'rt', 'gpu', 70, 'up']; yield ['take', S, 'rt', 'up']; const k = 4; for(let i = 0; i < k; i++){ yield s.exp(M.T*1000/6/k*.55); yield ['back', 'rt', 'gpu', 60, 'res']; if(i===0 || i===k - 1) yield ['back', 'u', 'rt', 60, 'res']; } s.free(S);
+      yield ['go', 'rt', 'gpu', 70, 'up']; yield ['take', S, 'rt', 'up']; const k = 4; for(let i = 0; i < k; i++){ yield s.exp(M.T*1000/k); yield ['back', 'rt', 'gpu', 60, 'res']; if(i===0 || i===k - 1) yield ['back', 'u', 'rt', 60, 'res']; } s.free(S);
     }});
 }
 const solve = kKeep(c=>{ const L = load(c), o = Object.assign(L, {busy:L.use, bad:L.no}); if(L.use >= 1) return Object.assign(o, {stuck:true, come:c.rps, out:c.rps/L.raw}); const W = wait({use:L.use, seats:c.seats, n:Math.min(20, c.n - (c.dead ? 1 : 0)), way:c.way}); return Object.assign(o, {mid:W.mid + FIRST, worst:W.worst + FIRST, some:W.some}); });
@@ -45,7 +45,7 @@ const PANELS = {
   sum:(c, M)=> ['The whole design', kRow('Questions', per(c.rps)) + kRow('First word', 'in ' + sec(M.mid), 'good') + kRow('Slowest 1%', sec(M.worst), 'good') + kRow('Large servers', kPct(M.use) + ' busy', 'good') + kRow('In a month', usd(M.cost), 'good') + kRow('Cut off', M.cut ? 'yes' : 'none', 'good')],
 };
 SD_LIVE['inference-router'] = {
-  base, solve, run, scene, dots:kDots, panels:PANELS, slow:6, thin, legend:[['up', 'to a large one'], ['ask', 'to a small one'], ['res', 'words'], ['fail', 'later, please']], warm:()=> 1200,
+  base, solve, run, scene, dots:kDots, panels:PANELS, slow:1, thin, legend:[['up', 'to a large one'], ['ask', 'to a small one'], ['res', 'words'], ['fail', 'later, please']], warm:()=> 9000,
   cards:(c, M)=> [{k:'rps', t:'Questions', v:c.rps, fmt:per, tone:''}, {k:'tail', t:'First word, slowest 1%', v:M.stuck ? NaN : M.worst, fmt:v=> isNaN(v) ? 'never' : sec(v), tone:M.stuck || M.worst > 3 ? 'bad' : M.worst > 1 ? 'warm' : 'good'}, {k:'busy', t:c.small ? 'Large servers' : 'Servers', v:M.use, fmt:v=> kPct(v) + ' busy', tone:M.use >= 1 ? 'bad' : 'good'}, {k:'cost', t:'In a month', v:M.cost, fmt:usd, tone:''}],
   diff:(a, A, b, B)=> kDiff(a, A, b, B, [['rps', 'Questions', per], ['seats', 'Answers at once', kN], ['n', 'Large servers', kN], ['way', 'The router', v=> v==='turn' ? 'takes turns' : 'asks who has room'], ['small', 'Easy questions', v=> v ? 'go to a small model' : 'go to a large one'], ['limit', 'When it is full', v=> v ? 'some hear “later”' : 'all wait'], ['dead', 'One server', v=> v ? 'is dead' : 'works'], ['go', 'A broken answer', v=> v ? 'is written on' : 'is cut off']], [['First word, slowest 1%', M=> M.stuck ? null : M.worst, sec, true], ['Servers busy', M=> M.raw, kPct, true], ['In a month', M=> M.cost, usd, true], ['Hear “later”', M=> M.no, v=> v ? pc(v) : 'nobody', true], ['Cut off', M=> M.cut, v=> v ? kN(v) : 'none', true]]),
   operate:{

@@ -31,10 +31,10 @@ lrHeavy(SD_PROBLEMS, { "inference-router": { "walk": { "req": { "intro": "AI inf
     let S;
     return kPlay({
       n,
-      rate: c.rps / z * 6,
+      rate: c.rps / z,
       seed,
       keep,
-      look: 60,
+      look: 600,
       even: c.rps < 100 ? 0 : 1,
       setup(s) {
         S = s.st("gpu", Math.max(1, Math.round(M.running / Math.max(0.01, M.use) / z)));
@@ -60,7 +60,7 @@ lrHeavy(SD_PROBLEMS, { "inference-router": { "walk": { "req": { "intro": "AI inf
         yield ["take", S, "rt", "up"];
         const k = 4;
         for (let i = 0; i < k; i++) {
-          yield s.exp(M.T * 1e3 / 6 / k * 0.55);
+          yield s.exp(M.T * 1e3 / k);
           yield ["back", "rt", "gpu", 60, "res"];
           if (i === 0 || i === k - 1) yield ["back", "u", "rt", 60, "res"];
         }
@@ -152,10 +152,10 @@ lrHeavy(SD_PROBLEMS, { "inference-router": { "walk": { "req": { "intro": "AI inf
     scene,
     dots: kDots,
     panels: PANELS,
-    slow: 6,
+    slow: 1,
     thin,
     legend: [["up", "to a large one"], ["ask", "to a small one"], ["res", "words"], ["fail", "later, please"]],
-    warm: () => 1200,
+    warm: () => 9e3,
     cards: (c, M) => [{ k: "rps", t: "Questions", v: c.rps, fmt: per, tone: "" }, { k: "tail", t: "First word, slowest 1%", v: M.stuck ? NaN : M.worst, fmt: (v) => isNaN(v) ? "never" : sec(v), tone: M.stuck || M.worst > 3 ? "bad" : M.worst > 1 ? "warm" : "good" }, { k: "busy", t: c.small ? "Large servers" : "Servers", v: M.use, fmt: (v) => kPct(v) + " busy", tone: M.use >= 1 ? "bad" : "good" }, { k: "cost", t: "In a month", v: M.cost, fmt: usd, tone: "" }],
     diff: (a, A, b, B) => kDiff(a, A, b, B, [["rps", "Questions", per], ["seats", "Answers at once", kN], ["n", "Large servers", kN], ["way", "The router", (v) => v === "turn" ? "takes turns" : "asks who has room"], ["small", "Easy questions", (v) => v ? "go to a small model" : "go to a large one"], ["limit", "When it is full", (v) => v ? "some hear “later”" : "all wait"], ["dead", "One server", (v) => v ? "is dead" : "works"], ["go", "A broken answer", (v) => v ? "is written on" : "is cut off"]], [["First word, slowest 1%", (M) => M.stuck ? null : M.worst, sec, true], ["Servers busy", (M) => M.raw, kPct, true], ["In a month", (M) => M.cost, usd, true], ["Hear “later”", (M) => M.no, (v) => v ? pc(v) : "nobody", true], ["Cut off", (M) => M.cut, (v) => v ? kN(v) : "none", true]]),
     operate: {

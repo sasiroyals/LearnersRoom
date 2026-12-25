@@ -34,7 +34,7 @@ lrHeavy(SD_PROBLEMS, { "job-scheduler": { "walk": { "req": { "intro": "Think cro
       rate: c.rps / z,
       seed,
       keep,
-      look: 80,
+      look: 600,
       even: 1,
       setup(s) {
         S = s.st("wrk", Math.max(1, Math.round((c.workers - (c.wdead ? 1 : 0)) * HANDS / (keep ? z : 1))));
@@ -45,7 +45,7 @@ lrHeavy(SD_PROBLEMS, { "job-scheduler": { "walk": { "req": { "intro": "Think cro
             yield ["go", "clk", "tab", 130, "ask"];
             yield ["back", "clk", "tab", 130, "ask"];
           });
-          s.at(s.t + 700, g);
+          s.at(s.t + 1e3, g);
         };
         g();
         if (c.lease) {
@@ -54,7 +54,7 @@ lrHeavy(SD_PROBLEMS, { "job-scheduler": { "walk": { "req": { "intro": "Think cro
             s.side(function* () {
               yield ["go", "wrk", c.line ? "q" : "clk", 140, "cdc"];
             });
-            s.at(s.t + 480, h);
+            s.at(s.t + 1500, h);
           };
           h();
         }
@@ -72,7 +72,7 @@ lrHeavy(SD_PROBLEMS, { "job-scheduler": { "walk": { "req": { "intro": "Think cro
           yield ["go", "clk", "q", 60, "up"];
           yield ["go", "q", "wrk", 60, "up"];
         } else yield ["go", "clk", "wrk", 70, "up"];
-        yield ["in", S, JOB * 1e3 * (keep ? 0.12 : 1), c.line ? "q" : "clk", "up"];
+        yield ["in", S, JOB * 1e3, c.line ? "q" : "clk", "up"];
         const gone = keep && c.wdead && s.R() < 0.1;
         if (gone && !c.lease) {
           r.bad = 1;
@@ -115,7 +115,7 @@ lrHeavy(SD_PROBLEMS, { "job-scheduler": { "walk": { "req": { "intro": "Think cro
     const top = c.hour ? c.rps * 60 * 0.5 : 0, over = c.spread || 1, peak = c.hour ? top / over + c.rps * 0.5 : c.rps, spare = has / JOB, late = peak <= spare ? 0 : (peak - spare) * over / Math.max(1, spare - c.rps * 0.5);
     return { need, has, use, hung, dup, dups: c.rps * 86400 * dup, missed: c.dead && c.look < 2 ? c.rps * 3600 * NIGHT : 0, lost: c.lease ? 0 : DIES * c.workers * hung, peak, late, top, falses: c.lease ? c.workers * 86400 / 10 * quiet(c.lease) * 1e-3 : 0 };
   };
-  const thin = (c) => Math.max(1, Math.round(c.rps / 50));
+  const thin = (c) => Math.max(1, Math.round(c.rps / 20));
   const solve = kKeep((c) => {
     const L = load(c), o = Object.assign(L, { busy: L.use, bad: L.missed ? 1 : 0 });
     if (L.use >= 1) return Object.assign(o, { stuck: true, come: c.rps, out: L.has / JOB });
@@ -140,10 +140,10 @@ lrHeavy(SD_PROBLEMS, { "job-scheduler": { "walk": { "req": { "intro": "Think cro
     scene,
     dots: kDots,
     panels: PANELS,
-    slow: 7,
+    slow: 1,
     thin,
     legend: [["ask", "what is due?"], ["up", "a job"], ["cdc", "I am alive"]],
-    warm: () => 900,
+    warm: () => 5e3,
     cards: (c, M) => [{ k: "rps", t: "Jobs due", v: M.peak, fmt: (v) => kN(v) + "/s", tone: "" }, { k: "miss", t: "Never done", v: M.lost + M.missed, fmt: (v) => v < 0.5 ? "none" : kN(v) + " a day", tone: M.lost + M.missed > 0.5 ? "bad" : "good" }, { k: "dup", t: "Taken twice", v: M.dups, fmt: (v) => v < 0.5 ? "none" : kN(v) + " a day", tone: M.dups ? "bad" : "good" }, { k: "busy", t: "Workers", v: M.use, fmt: (v) => kPct(v) + " busy", tone: M.use >= 1 ? "bad" : M.use > 0.85 ? "warm" : "good" }],
     diff: (a, A, b, B) => kDiff(a, A, b, B, [["rps", "Jobs due", (v) => kN(v) + "/s"], ["look", "Clocks", kN], ["one", "A job is taken", (v) => v ? "only if it is free" : "by who sees it"], ["line", "Between them", (v) => v ? "a line" : "nothing"], ["workers", "Workers", kN], ["dead", "One clock", (v) => v ? "is gone" : "works"], ["wdead", "One worker", (v) => v ? "is dead" : "works"], ["lease", "Silent for", (v) => v ? v + " s: job goes on" : "ever: nothing"], ["once", "Done twice", (v) => v ? "does no harm" : "does harm"], ["hour", "Most are due", (v) => v ? "at the full hour" : "any time"], ["spread", "Spread over", (v) => v ? v + " s" : "nothing"]], [["Never done", (M) => M.lost + M.missed, (v) => v < 0.5 ? "none" : kN(v) + " a day", true], ["Taken twice", (M) => M.dups, (v) => v < 0.5 ? "none" : kN(v) + " a day", true], ["Workers", (M) => M.use, (v) => kPct(v) + " busy", true], ["The last one is late", (M) => M.late, (v) => v < 1 ? "no" : secs(v), true]]),
     operate: {
