@@ -359,4 +359,67 @@ module.exports = {
     async exact(solve, want, near) { const M = await solve({ rps: 60, mail: 0, par: 0, cache: 0, hang: 0, fail: 0 }), all = 60 + 4 + 18 + 26 + 22 + 220 + 12 + 140 + 14; /* and a millisecond each way for seven calls */ want(near(M.avg, all, .01), `average ${M.avg}, bill ${all}`); },
     goals: [[['seg', 'limit', 1]], [['seg', 'mail', 1]], [['seg', 'par', 1], ['seg', 'cache', 1]]],
   },
+  cap: {
+    deck: 'system-design',
+    claims: [
+      ['both agree, across the sea', (_, S) => S(1).p50 > 100 && S(1).twice === 0], ['cut: nobody can sell', (_, S) => S(2).bad === 1], ['open, and sold twice', (_, S) => S(3).bad === 0 && S(3).twice > .05], ['two of three go on, one refuses', (_, S) => S(5).twice === 0 && S(5).bad > .4 && S(5).bad < .6], ['sent over: nobody is refused', (_, S) => S(6).bad === 0 && S(6).eu > S(6).us], ['asking costs time every day', (_, S) => S(1).p50 > 2 * S(7).p50 && S(7).twice > 0], ['likes cannot collide', (_, S) => S(8).twice === 0 && S(8).bad === 0]],
+    async exact(solve, want, near) { const M = await solve({ rps: 40, split: 1, how: 'go' }); /* 100 sales on each side for 500 seats: 100 * 100 / 500 pairs among 200 sales */ want(near(M.twice, .1, .08), `twice ${M.twice}`); const W = await solve({ rps: 40 }); want(near(W.p50, 2 * 20 + 2 * 40 + 4, .001), `p50 ${W.p50}`); },
+    goals: [[['seg', 'vote', 1]], [['seg', 'alt', 1]], [['seg', 'how', 'go'], ['seg', 'what', 'like']]],
+  },
+  'consistency-models': {
+    deck: 'system-design',
+    claims: [
+      ['near and nearly new', (_, S) => S(1).avg < 20 && S(1).back < .01], ['one is behind: backwards', (_, S) => S(2).back > .4], ['own comment missing', (_, S) => S(3).gone > .5], ['own changes seen, others still backwards', (_, S) => S(4).gone === 0 && S(4).back > .3], ['never backwards, still old', (_, S) => S(5).back === 0 && S(5).gone === 0 && S(5).old > .1], ['always newest: right and slow', (_, S) => S(6).old === 0 && S(6).avg > 8 * S(5).avg], ['and it does not grow', (_, S) => S(7).stuck], ['newest where it matters', (_, S) => !S(8).stuck && S(8).lead < .3 && S(8).back === 0]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100, lag: 3000, how: 'any' }); /* three looks at two copies: only 4 of the 8 ways never go from the new to the old one */ want(near(M.back, .5, .06), `backwards ${M.back}`); const N = await solve({ rps: 100, lag: 20, how: 'new' }); want(near(N.lead, (300 + 10) * 4 / 2000, .001), `main copy ${N.lead}`); },
+    goals: [[['seg', 'how', 'fwd']], [], [['seg', 'how', 'new'], ['rps', 300]]],
+  },
+  raft: {
+    deck: 'system-design',
+    claims: [
+      ['two dead ones do not matter', (_, S) => S(1).bad === 0 && Math.abs(S(2).p50 - S(1).p50) < 1], ['no leader, no writes', (_, S) => S(3).bad === 1], ['a new one', (_, S) => S(4).bad === 0 && S(4).L > 0], ['equal patience needs many rounds', (_, S) => S(5).rounds > 3 && S(5).gone > 1000], ['different patience', (_, S) => S(6).rounds < 1.2 && S(6).gone < 500], ['two leaders, one saves', (_, S) => S(7).L > 1 && S(7).bad > .3 && S(7).bad < .5], ['three dead: it stops', (_, S) => S(8).bad === 1], ['two may die', (_, S) => S(9).spare === 2]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100, n: 5, rand: 1 }); /* the way there and back, two times saving, and the second fastest follower: 3 ms away */ want(near(M.p50, 20 + 1 + 1 + 2 * 3, .01), `p50 ${M.p50}`); /* the first of four random waits between 300 and 600 ms, and a round of votes */ want(near(M.gone, 300 + 300 / 5 + 10, .02), `new leader after ${M.gone}`); },
+    goals: [[['seg', 'dead', 1], ['seg', 'rand', 1]], [['seg', 'n', 7], ['seg', 'down', 2]], [['seg', 'dead', 0], ['seg', 'down', 0], ['seg', 'cut', 1]]],
+  },
+  'distributed-locks': {
+    deck: 'system-design',
+    claims: [
+      ['no lock: written over', (_, S) => S(1).lost > .2], ['a lock stops it', (_, S) => S(2).lost === 0], ['a dead holder stops everything', (_, S) => S(3).bad > .9], ['it opens by itself', (_, S) => S(4).bad < .01 && S(4).lost === 0], ['sleepers write too late', (_, S) => S(5).lost > .005], ['longer: fewer, and slower', (_, S) => S(6).lost < S(5).lost && S(6).p99 > 3 * S(5).p99], ['the number stops all', (_, S) => S(7).lost === 0 && S(7).no > 0], ['one lock is not enough', (_, S) => S(8).stuck], ['one each', (_, S) => !S(9).stuck && S(9).lost === 0]],
+    async exact(solve, want, near) { const M = await solve({ rps: 4, lock: 0 }); /* somebody else writes in the 74 ms between reading and writing */ want(near(M.lost, 1 - Math.exp(-4 * .074), .06), `lost ${M.lost}`); },
+    goals: [[['seg', 'lock', 1], ['seg', 'ttl', 1000]], [['seg', 'token', 1]], [['rps', 32], ['seg', 'keys', 50]]],
+  },
+  'distributed-transactions': {
+    deck: 'system-design',
+    claims: [
+      ['nobody dies: right', (_, S) => S(1).half === 0 && S(1).bad === 0], ['half orders', (_, S) => S(2).half > .003], ['asked first: none', (_, S) => S(3).half === 0 && S(3).bad === 0], ['locked by a dead one', (_, S) => S(4).half === 0 && S(4).bad > .1], ['somebody finishes it', (_, S) => S(5).half === 0 && S(5).bad < .01], ['far away: locked too long', (_, S) => S(6).stuck], ['one database', (_, S) => !S(7).stuck && S(7).half === 0 && S(7).held < 15]],
+    async exact(solve, want, near) { const M = await solve({ rps: 40, how: '2pc', far: 1 }); let h = 0; for (let i = 1; i <= 20; i++) h += 1 / i; /* the top one of twenty products gets 1/h of the orders; it is locked for a way there and back, and a little */ want(near(M.busy, 40 / h * .129, .001), `busy ${M.busy}`); const D = await solve({ rps: 40, how: 'each', die: 1 }); want(near(D.half, .95 / 200, .25), `half ${D.half}`); },
+    goals: [[['seg', 'how', '2pc']], [['seg', 'rec', 500]], [['rps', 100]]],
+  },
+  saga: {
+    deck: 'system-design',
+    claims: [
+      ['all works', (_, S) => S(1).left === 0], ['a no leaves the rest', (_, S) => S(2).left > .08], ['undone, but not always', (_, S) => S(3).left < .04 && S(3).left > 0], ['until it works', (_, S) => S(5).left === 0], ['it dies and forgets', (_, S) => S(6).left > 0], ['written down', (_, S) => S(7).left === 0], ['payment first: few undos', (_, S) => S(8).undone < S(7).undone / 3]],
+    async exact(solve, want, near) { const M = await solve({ rps: 40, no: 1, undo: 1, again: 1 }); want(near(M.no, 1 - .98 * .92, .08), `refused ${M.no}`); /* a refused car undoes two steps, a refused card three, and one undo in ten is done again */ want(near(M.undone, (.02 * 2 + .98 * .08 * 3) / .9, .08), `undos ${M.undone}`); },
+    goals: [[['seg', 'undo', 1], ['seg', 'again', 1]], [['seg', 'save', 1]], [['seg', 'first', 1]]],
+  },
+  'service-discovery': {
+    deck: 'system-design',
+    claims: [
+      ['a list is fine', (_, S) => S(1).bad === 0], ['until one moves', (_, S) => S(2).bad > .2], ['a registry notices, late', (_, S) => S(3).bad < S(2).bad / 2 && S(3).bad > .04], ['sooner', (_, S) => S(4).bad < S(3).bad / 3], ['another one', (_, S) => S(5).bad < .001], ['the registry is dead', (_, S) => S(6).bad === 1], ['the last list', (_, S) => S(7).bad < .01], ['goodbye', (_, S) => S(8).miss < .005]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100, move: 1 }); want(near(M.bad, .25, .05), `failed ${M.bad}`); const R = await solve({ rps: 100, move: 1, reg: 1, beat: 10000 }); /* a dead one is a fifth of the list for 25 of 60 seconds */ want(near(R.bad, 25 / 60 / 5, .2), `failed ${R.bad}, exact ${25 / 300}`); },
+    goals: [[['seg', 'reg', 1], ['seg', 'beat', 1000]], [['seg', 'bye', 1], ['seg', 'retry', 1]], [['seg', 'keep', 1], ['seg', 'down', 1]]],
+  },
+  idempotency: {
+    deck: 'system-design',
+    claims: [
+      ['all fine', (_, S) => S(1).twice === 0 && S(1).unknown === 0], ['the answer is lost', (_, S) => S(2).unknown > .02 && S(2).twice === 0], ['tried again: paid again', (_, S) => S(3).unknown < .001 && S(3).twice > .02], ['a number', (_, S) => S(4).twice === 0], ['too quick', (_, S) => S(5).twice > .1], ['written first', (_, S) => S(6).twice === 0], ['the shop dies', (_, S) => S(7).twice > 0 && S(7).twice < .01], ['the bank knows', (_, S) => S(8).twice === 0]],
+    async exact(solve, want, near) { const M = await solve({ rps: 40, lossy: 1, tries: 1 }); want(near(M.unknown, .03, .15), `unknown ${M.unknown}`); const T = await solve({ rps: 40, lossy: 1, tries: 4, wait: 3000 }); want(near(T.twice, .03, .15), `twice ${T.twice}`); },
+    goals: [[['seg', 'tries', 4]], [['seg', 'key', 1]], [['seg', 'claim', 1], ['seg', 'pass', 1]]],
+  },
+  'fault-tolerance': {
+    deck: 'system-design',
+    claims: [
+      ['their errors are yours', (_, S) => S(2).bad > .07 && S(2).bad < .13], ['ask again', (_, S) => S(3).bad < .004], ['slow: the shop stands still', (_, S) => S(4).stuck], ['a limit frees it', (_, S) => !S(5).stuck && S(5).full < 1 && S(5).bad > .9], ['asking again fills it again', (_, S) => S(6).full > 1 && S(6).load > 2.5 * S(5).load], ['a breaker', (_, S) => S(7).load < 1 && S(7).full < .2], ['without reviews', (_, S) => S(8).bad === 0 && S(8).less > .9 && S(8).p50 < 100]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100, rev: 'flaky', tries: 3 }); want(near(M.asks, 1 + .1 + .01, .01), `calls for a page ${M.asks}`); },
+    goals: [[['seg', 'tmo', 1]], [['seg', 'fall', 1]], [['seg', 'brk', 1]]],
+  },
 };

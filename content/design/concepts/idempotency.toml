@@ -46,51 +46,22 @@ note = "Actually moves the money. About 300 to 800 ms per charge."
 
 # ---------- chapters ----------
 [[sim]]
-id = "lost"
-title = "The reply is lost, the retry charges again"
-intro = "The app sends a payment. The server charges the card, but the reply is lost in a tunnel. The app waits, then retries."
-outro = "The card was charged twice. The first request worked; only the reply was lost. A timeout tells the client nothing about whether the server acted. Retrying a non-idempotent request like this is how double charges happen."
-data = {psp = "charges: none"}
-stats = {"Charges" = "0", "App shows" = "-"}
+id = "live"
+title = "Idempotency, live"
+live = "idempotency"
+intro = "You press “pay”, and nothing happens. Did it work? Do you press again? Every payment system has to answer this question, and it does so with one small number."
+outro = "The number went from the phone to the shop and all the way to the bank. Now lose some answers yourself, and let nobody pay twice."
 step = [
-  {from = "client", to = "api", msg = "POST /payments $40", talk = "Charge $40 for order 881.", say = "The first try.", ms = 30, took = "half a round trip on mobile"},
-  {from = "api", to = "psp", msg = "charge $40", talk = "Charge this card $40.", say = "The money moves.", ms = 500, took = "a call to the payment provider", data = {psp = "charge #1 $40"}, stats = {"Charges" = "1"}},
-  {from = "api", to = "client", msg = "200 charged (LOST)", talk = "Done, it's paid!", say = "The reply never arrives: the train entered a tunnel.", ms = 30, took = "half a round trip, lost on the way", cut = [["client", "api"]]},
-  {from = "client", to = "client", msg = "timeout after 5 s", talk = "No answer. Did it fail?", say = "The app cannot tell the difference between `failed` and `reply lost`.", wait = "5 seconds", heal = [["client", "api"]], ask = {q = "What does the timeout tell the app?", options = ["The payment failed", "Nothing certain: it might have worked"], answer = 1, why = "A timeout only means no reply arrived."}},
-  {from = "client", to = "api", msg = "POST /payments $40 (retry)", talk = "Let me try that again.", say = "A retry, identical to the first request.", ms = 30, took = "half a round trip on mobile"},
-  {from = "api", to = "psp", msg = "charge $40", talk = "Charge this card $40.", say = "The server cannot tell this is a repeat.", ms = 500, took = "a call to the payment provider", ask = {q = "Will the provider charge the card a second time?", options = ["No, it knows it is the same order", "Yes, nothing marks this as a repeat"], answer = 1, why = "Without a key, two identical requests look like two purchases."}, data = {psp = "charges #1, #2"}, stats = {"Charges" = "2"}},
-  {from = "api", to = "client", msg = "200 charged", talk = "Done!", say = "The shopper paid $80 for a $40 order.", ms = 30, took = "half a round trip", stats = {"App shows" = "paid (twice)"}},
-]
-
-[[sim]]
-id = "key"
-title = "An idempotency key makes the retry safe"
-intro = "Now the app creates one random key per order, `ord-881`, and sends it with every try in an `Idempotency-Key` header."
-outro = "The first try charged the card and saved the result under the key. The retry found the key and got the saved result back: one charge, and the app finally knows it succeeded. The same key also stops a double-click from paying twice."
-data = {keys = "empty", psp = "charges: none"}
-stats = {"Charges" = "0"}
-step = [
-  {from = "client", to = "api", msg = "POST /payments, Idempotency-Key: ord-881", talk = "Charge $40. This is order 881.", say = "The key is made once per order on the client, not per try.", ms = 30, took = "half a round trip on mobile"},
-  {from = "api", to = "keys", msg = "INSERT key ord-881 (in progress)", talk = "Have I seen ord-881? No: claim it.", say = "Insert with a **unique** key: if two tries race, only one wins the claim.", ms = 2, took = "an indexed insert", data = {keys = "ord-881: working"}},
-  {from = "api", to = "psp", msg = "charge $40 (key ord-881)", talk = "Charge $40. Same key, in case I repeat myself.", say = "Pass the key to the provider too, so the whole chain is idempotent.", ms = 500, took = "a call to the payment provider", data = {psp = "charge #1 $40"}, stats = {"Charges" = "1"}},
-  {from = "api", to = "keys", msg = "save result for ord-881", talk = "ord-881: done, 200 charged.", say = "The response is stored with the key.", ms = 2, took = "an indexed update", data = {keys = "ord-881: done, 200"}},
-  {from = "client", to = "api", msg = "retry, Idempotency-Key: ord-881", talk = "Charge $40, order 881 (again).", say = "The reply was lost, so the app retries with the **same** key.", ms = 30, took = "half a round trip on mobile", ask = {q = "What should the server do?", options = ["Charge again", "Return the saved result for ord-881"], answer = 1, why = "Same key means the same request. The saved answer is replayed."}},
-  {from = "api", to = "keys", msg = "lookup ord-881", talk = "Seen it: done, 200.", say = "Found.", ms = 1, took = "an indexed read"},
-  {from = "api", to = "client", msg = "200 charged (replayed)", talk = "Already done: here's the result.", say = "One charge. The app shows success.", ms = 30, took = "half a round trip", stats = {"Charges" = "1"}},
-]
-
-[[sim]]
-id = "natural"
-title = "Idempotent by design"
-intro = "Some operations can be made safe to repeat without any key, just by how they are written."
-outro = "`Set` instead of `add`, `PUT the whole thing` instead of `POST a new one`, and unique constraints on natural keys make repeats harmless. Use them where you can, and idempotency keys where you cannot (payments, emails, orders)."
-data = {keys = "balance: 100"}
-stats = {"Safe to retry" = "-"}
-step = [
-  {from = "client", to = "api", msg = "PUT /profile {name: Sam}", talk = "My name is Sam.", say = "Setting a value to X twice leaves it at X.", ms = 30, took = "half a round trip on mobile", stats = {"Safe to retry" = "yes"}},
-  {from = "api", to = "keys", msg = "SET name = 'Sam'", talk = "Name is Sam.", say = "Run it once or ten times: the same result.", ms = 2, took = "an indexed update"},
-  {from = "client", to = "api", msg = "POST /points/add 10", talk = "Add 10 points.", say = "`Add 10` twice adds 20.", ms = 30, took = "half a round trip on mobile", stats = {"Safe to retry" = "no"}, ask = {q = "How could `add 10 points for order 881` be made safe?", options = ["Record that order 881 already earned its points, with a unique constraint", "Retry less often"], answer = 0, why = "Tie the effect to a natural unique key, so a repeat is rejected by the database."}},
-  {from = "api", to = "keys", msg = "INSERT points (order 881) UNIQUE", talk = "Points for order 881, once.", say = "A second insert for order 881 fails on the unique constraint, so the points are added only once.", ms = 2, took = "an indexed insert", stats = {"Safe to retry" = "yes, with a unique key"}},
+  {from = "client", to = "api", msg = "Pay once", kind = "how it works", t = "The phone, the shop, the bank", say = "The phone asks the shop, the shop asks the bank, and the answer comes back the same way. Everybody knows what happened.", idea = "A question, and an answer.", panel = "pay"},
+  {from = "client", to = "api", msg = "The answer is lost", kind = "problem", t = "Did I pay?", say = "Three answers in a hundred get lost on the way back, in a tunnel perhaps. The bank has taken the money. The phone shows nothing, and the buyer does not know.", idea = "No answer does not mean no payment.", set = {lossy = 1}, panel = "pay"},
+  {from = "client", to = "api", msg = "Try again", kind = "impact", t = "Now they pay twice", say = "The phone waits three seconds and tries again, so in the end everybody gets an answer. But for the shop the second try is a new payment. The card is charged twice.", idea = "Trying again repeats everything, the money too.", set = {tries = 4}, panel = "twice"},
+  {from = "client", to = "api", msg = "A number", kind = "solution", t = "I know this one", say = "The phone makes up one number for each payment and sends the same one with every try. The shop writes down what it has done. If the number comes again, it gives the same answer and does nothing. This is an **idempotency key**.", idea = "Doing it twice is the same as doing it once.", set = {key = 1}, panel = "key"},
+  {from = "client", to = "api", msg = "Too quick", kind = "problem", t = "Two tries at the same moment", say = "Somebody makes the phone impatient: it tries again after 0.2 seconds. The first try is often still at the bank then. The number is not written down yet, so the second one goes to the bank as well.", idea = "Not yet written down looks like never seen.", set = {wait = 200}, panel = "race"},
+  {from = "client", to = "api", msg = "Write it first", kind = "solution", t = "This one is being worked on", say = "Now the shop writes the number down before it asks the bank. The second try finds it, sees that somebody is working on it, and waits for that answer.", idea = "First claim it, then do it.", set = {claim = 1}, panel = "race"},
+  {from = "client", to = "api", msg = "The shop dies", kind = "problem", t = "The bank knows more than the shop", say = "Now and then the shop dies right after the bank took the money. It could not write that down. When the phone tries again, the shop asks the bank once more.", idea = "There is always one last gap.", set = {wait = 3000, die = 1}, panel = "bank"},
+  {from = "client", to = "api", msg = "Pass it on", kind = "solution", t = "The bank gets the number, too", say = "The shop sends the same number to the bank. The bank has already seen it, so it takes nothing and says “done”. Payment companies offer exactly this.", idea = "The number must reach the one who does the work.", set = {pass = 1}, panel = "bank"},
+  {from = "client", to = "api", msg = "What is harmless?", kind = "insight", t = "Not everything needs a number", say = "Setting a price to 40 dollars twice changes nothing. Adding 40 dollars twice does. Things of the first kind are harmless by nature. The second kind needs a number.", idea = "Say what it should be, not what to add.", panel = "kinds"},
+  {from = "client", to = "api", msg = "The whole design", kind = "complete design", t = "What to remember", say = "One number for each payment, made by the phone. The shop writes it down first, and the bank gets it too. Then everybody may try as often as they like.", idea = "Try again without fear.", panel = "sum"},
 ]
 
 [play]
@@ -140,20 +111,20 @@ numbers = [
 ]
 how_intro = "The three chapters, plus how to retry politely."
 how = [
-  {title = "Timeouts are ambiguous", text = ["A lost reply looks exactly like a failed request. Blind retries of non-idempotent actions double them."], sim = "lost"},
-  {title = "Idempotency keys", text = ["One key per intended action, made by the client. The server claims it atomically, stores the result, and replays it for repeats. Pass the key to downstream services that support it."], sim = "key"},
-  {title = "Idempotent by design", text = ["Prefer set over add, PUT over POST where it fits, and unique constraints on natural keys (one points award per order). Then duplicates are harmless."], sim = "natural"},
+  {title = "Timeouts are ambiguous", text = ["A lost reply looks exactly like a failed request. Blind retries of non-idempotent actions double them."], sim = "live"},
+  {title = "Idempotency keys", text = ["One key per intended action, made by the client. The server claims it atomically, stores the result, and replays it for repeats. Pass the key to downstream services that support it."], sim = "live"},
+  {title = "Idempotent by design", text = ["Prefer set over add, PUT over POST where it fits, and unique constraints on natural keys (one points award per order). Then duplicates are harmless."], sim = "live"},
   {title = "Retry politely", text = ["Retry only errors that may be temporary (timeouts, 503, 429). Use exponential backoff with jitter and a cap on attempts, or a retry storm can keep a struggling service down."]},
 ]
 choose = [
   {q = "A worker reads `send welcome email` jobs from a queue with at-least-once delivery. Some users get two emails. Fix?", option = [
     {name = "Switch to a queue that promises exactly-once", grade = "Weak", text = "Exactly-once end to end is very hard; duplicates still sneak in on crashes between sending and acking."},
-    {name = "Record `welcome sent for user 77` with a unique constraint before sending, and skip if it exists", grade = "Strong", text = "The handler is now idempotent, so duplicate deliveries do nothing.", sim = "natural"},
+    {name = "Record `welcome sent for user 77` with a unique constraint before sending, and skip if it exists", grade = "Strong", text = "The handler is now idempotent, so duplicate deliveries do nothing.", sim = "live"},
     {name = "Stop retrying failed jobs", grade = "Weak", text = "Then some users never get the email."},
   ]},
   {q = "Where should the idempotency key for `pay for order 881` come from?", option = [
     {name = "A new random key on each retry", grade = "Weak", text = "Each retry looks like a new payment; the key protects nothing."},
-    {name = "Made once by the client for that order, reused on every retry", grade = "Strong", text = "Every try of the same intended action carries the same key.", sim = "key"},
+    {name = "Made once by the client for that order, reused on every retry", grade = "Strong", text = "Every try of the same intended action carries the same key.", sim = "live"},
   ]},
 ]
 tradeoffs = [

@@ -81,52 +81,22 @@ y = 270
 note = "Used by choreography: services publish what they did, and others react."
 
 [[sim]]
-id = "orch-ok"
-title = "Orchestrated: each step a local transaction"
-intro = "The orchestrator runs five steps in order. Each step is a local transaction in one service, committed on its own. Irreversible steps (the email) go last."
-outro = "Five independent local commits, driven by one orchestrator that recorded progress after each. No locks were held across services and no service waited on another's database. The price: between steps, the system was visibly half-way (stock reserved, card not yet charged)."
-data = {orch = "saga 501: started"}
-stats = {"Steps done" = "0 of 5"}
+id = "live"
+title = "Sagas, live"
+live = "saga"
+intro = "A trip is a flight, a hotel, a car and a payment. Four companies, four systems, and none of them will wait for the others. So what do you do when the last one says no?"
+outro = "Do the steps, undo them if one fails, and write everything down. Now clean up after a no yourself."
 step = [
-  {from = "client", to = "orch", msg = "place order", talk = "One lamp, please.", say = "The shopper places an order; the orchestrator starts saga 501 and stores its state."},
-  {from = "orch", to = "ord", msg = "1. create order (pending)", talk = "Orders, create order 501 as pending.", say = "Step 1 commits in the orders database.", stats = {"Steps done" = "1 of 5"}},
-  {from = "orch", to = "stock", msg = "2. reserve 1 lamp", talk = "Stock, reserve one lamp for 501.", say = "Step 2 commits in the stock database. Other shoppers now see one fewer lamp.", stats = {"Steps done" = "2 of 5"}},
-  {from = "orch", to = "pay", msg = "3. charge $40", talk = "Payments, charge 40 dollars, key saga-501-pay.", say = "Step 3. The idempotency key makes a retried step safe.", stats = {"Steps done" = "3 of 5"}, ask = {q = "The orchestrator crashes right after this step. What happens when it restarts?", options = ["The saga is lost", "It reads its stored state and continues with step 4; retries are safe thanks to the keys", "It starts again from step 1 and charges twice"], answer = 1, why = "A saga's progress is persisted after each step, and steps are idempotent, so it can resume."}},
-  {from = "orch", to = "courier", msg = "4. book pickup", talk = "Courier, book a pickup for 501.", say = "Step 4 calls an outside system.", stats = {"Steps done" = "4 of 5"}},
-  {from = "orch", to = "mail", msg = "5. send confirmation", talk = "Email: your lamp is on its way.", say = "Step 5, the only step that cannot be undone, runs last, once nothing else can fail.", stats = {"Steps done" = "5 of 5"}},
-  {from = "orch", to = "ord", msg = "confirm order", talk = "Orders, mark 501 confirmed.", say = "The saga ends.", data = {orch = "saga 501: done"}},
-]
-
-[[sim]]
-id = "compensate"
-title = "A step fails: compensate in reverse"
-intro = "Same saga, but the courier has no slots. Three steps have already committed in three databases."
-outro = "Committed steps cannot be rolled back, so the saga ran compensations, new transactions that undo each step's effect, in reverse order. Every service ended consistent. For a few seconds, though, another shopper could have seen the lamp as unavailable: sagas give atomicity eventually, not isolation."
-data = {orch = "saga 502: running"}
-stats = {"Compensations run" = "0"}
-step = [
-  {from = "orch", to = "ord", msg = "1. create order", talk = "Create order 502.", say = "Step 1 commits."},
-  {from = "orch", to = "stock", msg = "2. reserve lamp", talk = "Reserve one lamp.", say = "Step 2 commits.", data = {stock = "lamps: 4 (1 held)"}},
-  {from = "orch", to = "pay", msg = "3. charge $40", talk = "Charge 40 dollars.", say = "Step 3 commits: the card is charged."},
-  {from = "orch", to = "courier", msg = "4. book pickup", talk = "Book a pickup.", say = "The courier has no slots this week. Step 4 fails.", down = ["courier"], ask = {q = "Steps 1 to 3 are already committed in three databases. What now?", options = ["Roll back all three transactions", "Run compensations for steps 3, 2 and 1, in that order", "Leave them; the shopper will call"], answer = 1, why = "Committed transactions cannot be rolled back. Compensations are new actions that undo their effects, newest first."}},
-  {from = "orch", to = "pay", msg = "undo 3: refund $40", talk = "Refund the 40 dollars.", say = "Compensation for step 3: a **refund**, recorded as a new ledger entry.", stats = {"Compensations run" = "1"}},
-  {from = "orch", to = "stock", msg = "undo 2: release lamp", talk = "Release the lamp.", say = "Compensation for step 2.", data = {stock = "lamps: 5"}, stats = {"Compensations run" = "2"}},
-  {from = "orch", to = "ord", msg = "undo 1: cancel order", talk = "Cancel order 502: no courier.", say = "Compensation for step 1. The email step never ran, so there is nothing to apologise for.", data = {orch = "saga 502: compensated"}, stats = {"Compensations run" = "3"}},
-  {from = "orch", to = "client", msg = "sorry, cannot deliver", talk = "Sorry, we can't deliver this week. You have not been charged.", say = "The shopper sees a clear outcome."},
-]
-
-[[sim]]
-id = "choreo"
-title = "Choreography: services react to events"
-intro = "No orchestrator this time. Each service listens for the event before it and publishes its own."
-outro = "Nobody told anyone what to do: each service reacted to an event and published its own. It is loosely coupled and has no central component, but the flow exists only as a chain of subscriptions, which gets hard to follow and change as steps are added. Many teams use choreography for short flows and an orchestrator for long ones."
-step = [
-  {from = "ord", to = "bus", msg = "OrderCreated 503", talk = "Order 503 created, pending.", say = "The orders service commits the order and publishes an event (through its outbox)."},
-  {from = "stock", to = "bus", msg = "StockReserved 503", talk = "I reserved a lamp for 503.", say = "Stock was listening for OrderCreated; it reserves and announces it."},
-  {from = "pay", to = "bus", msg = "PaymentFailed 503", talk = "Card declined for 503.", say = "Payments reacts to StockReserved, but the card is declined.", ask = {q = "With no orchestrator, how does the lamp get released?", options = ["It never is", "The stock service listens for PaymentFailed and releases it itself", "The shopper releases it"], answer = 1, why = "In choreography, each service subscribes to the failure events that require it to compensate."}},
-  {from = "stock", to = "bus", msg = "StockReleased 503", talk = "Released the lamp for 503.", say = "Stock compensates on its own."},
-  {from = "ord", to = "bus", msg = "OrderCancelled 503", talk = "Order 503 cancelled.", say = "Orders reacts too, and cancels.", ask = {q = "Where can you read the whole flow of this choreographed saga?", options = ["In one orchestrator", "Nowhere in one place: it is spread across each service's subscriptions", "In the event bus configuration"], answer = 1, why = "Choreography has no central owner of the flow. That is its strength for short flows and its weakness for long ones."}},
-  {from = "bus", to = "mail", msg = "OrderCancelled 503", talk = "Tell the shopper.", say = "Email listens for the final outcome and tells the shopper their card was declined."},
+  {from = "client", to = "orch", msg = "Step by step", kind = "how it works", t = "Four companies, one trip", say = "The trip service books the flight, then the hotel, then the car, and takes the money at the end. Each company does its step at once and knows nothing of the others.", idea = "No common database, so no common transaction.", panel = "steps"},
+  {from = "client", to = "orch", msg = "The card says no", kind = "problem", t = "And the rest stays booked", say = "Eight cards in a hundred are refused. The flight, the hotel and the car were booked before. The traveller does not go, but three companies expect them.", idea = "A no at the end comes too late.", set = {no = 1}, panel = "left"},
+  {from = "client", to = "orch", msg = "Backwards", kind = "solution", t = "Undo what was done", say = "Every step gets a partner that undoes it. After a no, the service goes back: return the car, cancel the hotel, cancel the flight. This way of working is called a **saga**.", idea = "Not everything at once, but all of it or nothing in the end.", set = {undo = 1}, panel = "undo"},
+  {from = "client", to = "orch", msg = "The undo fails", kind = "problem", t = "A no to the no", say = "Cancelling is a call too, and one in ten fails. If the service forgets about it, a room stays booked for nobody.", idea = "Undoing can go wrong as well.", panel = "undo"},
+  {from = "client", to = "orch", msg = "Try until it works", kind = "solution", t = "It must not give up", say = "An undo is tried until it works. For that it must be harmless to do it twice: cancelling a cancelled room changes nothing.", idea = "A step may fail. An undo may not.", set = {again = 1}, panel = "undo"},
+  {from = "client", to = "orch", msg = "The service dies", kind = "problem", t = "It forgets where it was", say = "One trip in 200, the service itself dies in the middle. What it had booked was only in its memory. Nobody goes on, and nobody undoes anything.", idea = "Who cleans up after the cleaner?", set = {die = 1}, panel = "die"},
+  {from = "client", to = "orch", msg = "Write it down", kind = "solution", t = "Read on after the restart", say = "Before and after each step, the service writes a line into its database. When it is back, it reads the last line and goes on from there, forwards or backwards.", idea = "The notes live longer than the service.", set = {save = 1}, panel = "die"},
+  {from = "client", to = "orch", msg = "Payment first", kind = "improvement", t = "Ask the difficult one early", say = "Most trips fail at the payment. So the service checks the card first. If it says no, there is nothing to undo.", idea = "What often fails goes first.", set = {first = 1}, panel = "first"},
+  {from = "client", to = "orch", msg = "Others can look in", kind = "trade-off", t = "A room that is taken for a moment", say = "Between booking and undoing, the last room looks taken, and somebody else goes away. In a single database nobody would have seen that. A saga does not hide what is going on inside.", idea = "In the end it is right. On the way, not always.", panel = "seen"},
+  {from = "client", to = "orch", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Give every step an undo, try undos until they work, write every step down, and put the step that often fails first. If you can keep everything in one database, do that instead.", idea = "All of it, or none of it, just not at once.", panel = "sum"},
 ]
 
 [play]
@@ -174,19 +144,19 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Local transactions in sequence", text = ["Each step commits in one service. The orchestrator persists the saga's progress after each step so a crash can resume it.", "Steps carry idempotency keys so a resumed or retried step does not repeat its effect."], sim = "orch-ok"},
-  {title = "Compensations", text = ["If a step fails, the saga runs the compensations of the completed steps, newest first.", "Put steps that can fail early and steps that cannot be undone last, so failures need only reversible compensations."], sim = "compensate"},
-  {title = "Orchestration or choreography", text = ["Choreography: each service subscribes to the events it must react to, including failures. Loosely coupled, but the flow is spread across services.", "Orchestration: one component owns the flow, which is easier to see, test and change, at the cost of a central piece to run."], sim = "choreo"},
+  {title = "Local transactions in sequence", text = ["Each step commits in one service. The orchestrator persists the saga's progress after each step so a crash can resume it.", "Steps carry idempotency keys so a resumed or retried step does not repeat its effect."], sim = "live"},
+  {title = "Compensations", text = ["If a step fails, the saga runs the compensations of the completed steps, newest first.", "Put steps that can fail early and steps that cannot be undone last, so failures need only reversible compensations."], sim = "live"},
+  {title = "Orchestration or choreography", text = ["Choreography: each service subscribes to the events it must react to, including failures. Loosely coupled, but the flow is spread across services.", "Orchestration: one component owns the flow, which is easier to see, test and change, at the cost of a central piece to run."], sim = "live"},
 ]
 choose = [
   {q = "A booking flow has seven steps and changes often. How do you coordinate it?", option = [
-    {name = "Choreography: each service reacts to events", grade = "Good", text = "No central component, but seven steps of subscriptions spread over services are hard to follow and change.", sim = "choreo"},
-    {name = "An orchestrator (a workflow engine or a state machine)", grade = "Strong", text = "The whole flow, including compensations and timeouts, lives in one place you can read and test.", sim = "orch-ok"},
+    {name = "Choreography: each service reacts to events", grade = "Good", text = "No central component, but seven steps of subscriptions spread over services are hard to follow and change.", sim = "live"},
+    {name = "An orchestrator (a workflow engine or a state machine)", grade = "Strong", text = "The whole flow, including compensations and timeouts, lives in one place you can read and test.", sim = "live"},
     {name = "Two-phase commit across the services", grade = "Weak", text = "Locks across services and blocking on coordinator failure; many services' stores cannot take part."},
   ]},
   {q = "The saga sends a confirmation email and later steps can still fail. What do you change?", option = [
     {name = "Add a compensation that sends an apology", grade = "Good", text = "Honest, but customers get \"confirmed\" then \"cancelled\"."},
-    {name = "Move the email after the last step that can fail", grade = "Strong", text = "Irreversible actions go after the pivot, so they only happen once success is certain.", sim = "compensate"},
+    {name = "Move the email after the last step that can fail", grade = "Strong", text = "Irreversible actions go after the pivot, so they only happen once success is certain.", sim = "live"},
   ]},
 ]
 tradeoffs = [

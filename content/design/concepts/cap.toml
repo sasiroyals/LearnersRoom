@@ -55,49 +55,21 @@ note = "A third vote, placed with London. A side needs 2 of 3 votes (a **majorit
 
 # ---------- chapters ----------
 [[sim]]
-id = "normal"
-title = "Normal day: copies stay in step"
-intro = "100 tickets left. A buyer in London buys one. The system is set up to be consistent: a write counts only once a majority has it."
-outro = "Both copies agree, and anyone anywhere reads 99. The price was one transatlantic round trip (about 75 ms) on the write. Even without failures, strong consistency across regions costs latency."
-data = {lon = "100 left", nyc = "100 left"}
-stats = {"Copies agree" = "yes", "Write time" = "-"}
+id = "live"
+title = "Consistency and CAP, live"
+live = "cap"
+intro = "Concert seats are sold in London and in New York. Both cities keep a copy of who sits where. Then the line between them is cut, and each city has to decide alone."
+outro = "You saw both choices: refuse, or answer and maybe be wrong. Now cut the line yourself, and choose for seats and for likes."
 step = [
-  {from = "client", to = "lon", msg = "buy 1 ticket", talk = "One ticket, please.", say = "A buyer in Europe.", ms = 10, took = "half a round trip"},
-  {from = "lon", to = "vote", msg = "vote: 99?", talk = "I propose 99. Agree?", say = "The write needs a **majority**: London plus one more.", ms = 1, took = "a hop in the same city"},
-  {from = "lon", to = "nyc", msg = "replicate 99", talk = "New York, it's 99 now.", say = "The change crosses the Atlantic.", ms = 75, took = "a round trip London to New York", data = {lon = "99 left", nyc = "99 left"}, ask = {q = "Why not answer the buyer before New York has it?", options = ["Then a read in New York right now could say 100", "It would be slower"], answer = 0, why = "Waiting is what makes every read, everywhere, see the latest value."}},
-  {from = "lon", to = "client", msg = "bought", talk = "It's yours.", say = "About 85 ms in total.", ms = 10, took = "half a round trip", stats = {"Write time" = "about 85 ms"}},
-  {from = "nyc_user", to = "nyc", msg = "how many left?", talk = "How many are left?", say = "A reader in America.", ms = 10, took = "half a round trip"},
-  {from = "nyc", to = "nyc_user", msg = "99", talk = "99.", say = "Up to date.", ms = 10, took = "half a round trip"},
-]
-
-[[sim]]
-id = "cp"
-title = "The link breaks: choose consistency"
-intro = "A cable fault cuts London off from New York. This system is **CP**: it would rather refuse than be wrong."
-outro = "London has the majority vote, so it keeps working. New York cannot prove it has the latest value, so it refuses reads and writes. Nobody ever sees a wrong count, but American buyers get errors until the link is back."
-data = {lon = "99 left", nyc = "99 left"}
-stats = {"Copies agree" = "yes", "New York" = "serving"}
-step = [
-  {from = "lon", to = "nyc", msg = "link cut", talk = "New York? Hello?", say = "A **network partition**: both sides are up, but cannot talk.", ms = 0, took = "instant", cut = [["lon", "nyc"]], stats = {"New York" = "cut off"}},
-  {from = "client", to = "lon", msg = "buy 1 ticket", talk = "One, please.", say = "London has 2 of 3 votes (itself and the tie-breaker).", ms = 10, took = "half a round trip"},
-  {from = "lon", to = "vote", msg = "vote: 98?", talk = "98, agreed?", say = "A majority, so the write succeeds.", ms = 1, took = "a hop in the same city", data = {lon = "98 left"}},
-  {from = "nyc_user", to = "nyc", msg = "buy 1 ticket", talk = "One, please.", say = "New York has 1 vote of 3.", ms = 10, took = "half a round trip", ask = {q = "What should New York do in a CP system?", options = ["Sell from its copy", "Refuse: it cannot reach a majority"], answer = 1, why = "Selling would risk selling a ticket London already sold."}},
-  {from = "nyc", to = "nyc_user", msg = "503 try later", talk = "Sorry, I can't confirm right now.", say = "**Consistent, not available** on the cut-off side.", ms = 10, took = "half a round trip", stats = {"New York" = "refusing"}},
-]
-
-[[sim]]
-id = "ap"
-title = "The link breaks: choose availability"
-intro = "Same cable fault, but this system is **AP**: every copy keeps answering from what it has. It is a shopping cart, not a ticket counter."
-outro = "Both sides kept working and nobody saw an error. Meanwhile their data drifted apart, and when the link returned the changes had to be merged. For carts, likes or view counts that is fine; for the last ticket it means selling it twice."
-data = {lon = "cart: lamp", nyc = "cart: lamp"}
-stats = {"Copies agree" = "yes", "Errors" = "0"}
-step = [
-  {from = "lon", to = "nyc", msg = "link cut", talk = "New York? Hello?", say = "The same partition.", ms = 0, took = "instant", cut = [["lon", "nyc"]]},
-  {from = "client", to = "lon", msg = "add shoes to cart", talk = "Add shoes.", say = "London accepts it.", ms = 10, took = "half a round trip", ask = {q = "London cannot reach New York. Should it refuse the change?", options = ["Not in AP: every side keeps accepting writes", "Yes, it must always refuse"], answer = 0, why = "AP gives up the majority rule so that every side stays available, and sorts out differences later."}, data = {lon = "cart: lamp, shoes"}},
-  {from = "nyc_user", to = "nyc", msg = "add a hat (same user, other device)", talk = "Add a hat.", say = "New York accepts it too.", ms = 10, took = "half a round trip", data = {nyc = "cart: lamp, hat"}, stats = {"Copies agree" = "no"}},
-  {from = "nyc", to = "nyc_user", msg = "cart: lamp, hat", talk = "Here's your cart.", say = "**Available, not consistent**: this view misses the shoes.", ms = 10, took = "half a round trip", ask = {q = "When the link comes back, what is the right cart?", options = ["Whichever was written last", "Merge both: lamp, shoes, hat"], answer = 1, why = "For a cart, merging keeps everything the user added. Last write wins would silently drop the shoes."}},
-  {from = "lon", to = "nyc", msg = "link back: merge", talk = "Let's compare notes.", say = "The copies exchange changes and merge them. This is **eventual consistency**.", ms = 75, took = "a round trip London to New York", heal = [["lon", "nyc"]], data = {lon = "lamp, shoes, hat", nyc = "lamp, shoes, hat"}, stats = {"Copies agree" = "yes, eventually"}},
+  {from = "client", to = "lon", msg = "Ask first", kind = "how it works", t = "Two cities, one list", say = "Before a city sells a seat, it asks the other one. Only when both agree is the seat sold. That takes one trip across the ocean and back for every sale.", idea = "Both always know the same.", panel = "agree"},
+  {from = "client", to = "lon", msg = "The line is cut", kind = "problem", t = "Now nobody can ask", say = "The cable between the cities is broken. London asks and hears nothing. Is New York gone, or is it selling right now? London cannot tell, and New York cannot either. So both stop.", idea = "No answer can mean two things.", set = {split = 1}, panel = "agree"},
+  {from = "client", to = "lon", msg = "Go on anyway", kind = "solution", t = "Stay open", say = "First idea: each city simply sells from its own copy. Everybody can buy again, and quickly. This choice is called **available**.", idea = "Always an answer, not always a true one.", set = {how = "go"}, panel = "twice"},
+  {from = "client", to = "lon", msg = "Two owners", kind = "impact", t = "The same seat, sold twice", say = "London does not know what New York sells. When the line is back, some seats have two owners. Somebody will stand in front of a taken chair tonight.", idea = "You see the price only later.", panel = "twice"},
+  {from = "client", to = "lon", msg = "A third vote", kind = "solution", t = "The bigger half goes on", say = "Now a small third site near New York gets a vote, and two of three must agree. New York and the third site are two. London is alone, so it refuses. This choice is called **consistent**.", idea = "There can be only one bigger half.", set = {how = "wait", vote = 1}, panel = "agree"},
+  {from = "client", to = "lon", msg = "Send them over", kind = "improvement", t = "London is closed, not its buyers", say = "Europeans can still reach New York themselves. Their orders are sent there while London may not sell. It is slower for them, but they get a real seat.", idea = "Refusing in one place need not mean refusing.", set = {alt = 1}, panel = "who"},
+  {from = "client", to = "lon", msg = "A normal day", kind = "trade-off", t = "What asking costs", say = "The line is back. It is cut maybe one hour a year. But asking first costs time on every sale of every day. Selling at once is much quicker, and a few seats still collide.", idea = "You pay for certainty all year, not only when the line is cut.", set = {split = 0, how = "go"}, panel = "price"},
+  {from = "client", to = "lon", msg = "Likes", kind = "insight", t = "Some things cannot collide", say = "The line is cut again, but this time people press “like”. Both cities count for themselves and add the numbers up later. Nobody notices, nobody is refused, and nothing is wrong afterwards.", idea = "Ask what happens if both say yes.", set = {split = 1, what = "like"}, panel = "likes"},
+  {from = "client", to = "lon", msg = "The whole design", kind = "complete design", t = "Choose for each kind of data", say = "Seats and money: ask first, and let the bigger half go on. Likes and views: answer at once and add up later. The **CAP theorem** says only this: when the line is cut, you cannot have both.", idea = "Not one choice for the company. One for each kind of data.", set = {what = "seat", how = "wait"}, panel = "sum"},
 ]
 
 [play]
@@ -149,20 +121,20 @@ numbers = [
 ]
 how_intro = "The three chapters, plus how real databases choose."
 how = [
-  {title = "Normal operation", text = ["With the network fine, a consistent system confirms a write only after a majority of copies have it. Reads anywhere see it. The cost is the round trip to the other copies."], sim = "normal"},
-  {title = "CP: refuse rather than be wrong", text = ["During a partition, only the side with a majority keeps accepting writes. The other side returns errors. Use for money, inventory, bookings and anything with a uniqueness rule."], sim = "cp"},
-  {title = "AP: answer, then merge", text = ["Every side keeps working and records its changes. When the link returns, changes are merged: union for carts, sum for counters, last write wins when losing one is acceptable."], sim = "ap"},
+  {title = "Normal operation", text = ["With the network fine, a consistent system confirms a write only after a majority of copies have it. Reads anywhere see it. The cost is the round trip to the other copies."], sim = "live"},
+  {title = "CP: refuse rather than be wrong", text = ["During a partition, only the side with a majority keeps accepting writes. The other side returns errors. Use for money, inventory, bookings and anything with a uniqueness rule."], sim = "live"},
+  {title = "AP: answer, then merge", text = ["Every side keeps working and records its changes. When the link returns, changes are merged: union for carts, sum for counters, last write wins when losing one is acceptable."], sim = "live"},
   {title = "Real systems", text = ["Spanner, CockroachDB, etcd and ZooKeeper lean CP. Cassandra and DynamoDB lean AP by default but let you ask for quorum reads and writes per request. Many apps mix: a CP database for orders, an AP store for sessions and feeds."]},
 ]
 choose = [
   {q = "A concert ticket site runs in two regions. A partition cuts them apart during a big sale. Which behaviour do you want?", option = [
     {name = "Both regions keep selling from their own copy", grade = "Weak", text = "The same seat can be sold in both regions. Refunds and angry fans follow."},
-    {name = "Only the region with the majority sells; the other shows `try again`", grade = "Strong", text = "A seat can never be sold twice. Some buyers wait a few minutes, which beats a double sale.", sim = "cp"},
+    {name = "Only the region with the majority sells; the other shows `try again`", grade = "Strong", text = "A seat can never be sold twice. Some buyers wait a few minutes, which beats a double sale.", sim = "live"},
     {name = "Stop selling everywhere", grade = "Weak", text = "Safe but needlessly unavailable: the majority side could keep selling correctly."},
   ]},
   {q = "A social app's like counter is replicated in three regions. What do you choose?", option = [
     {name = "Strong consistency: every like waits for a majority across regions", grade = "Weak", text = "Every tap pays 100+ ms and fails during partitions, for a number nobody needs to be exact."},
-    {name = "AP with counters that merge by adding up", grade = "Strong", text = "Likes are accepted locally and summed later. A count that is briefly off by a few is fine.", sim = "ap"},
+    {name = "AP with counters that merge by adding up", grade = "Strong", text = "Likes are accepted locally and summed later. A count that is briefly off by a few is fine.", sim = "live"},
   ]},
 ]
 tradeoffs = [
