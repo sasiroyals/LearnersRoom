@@ -99,6 +99,25 @@ note = "See a candidate only after the gate."
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "Forty teams, one yes or no, live"
+live = "eval-platform"
+intro = "Forty teams in your company build something with AI, and each changes something every day. Is it better now? Each team has its own way to find out, and most of them just try it a bit. So you build one place that tells all of them."
+outro = "Keep what has not changed, a few questions now and all at night, and always the same marker. Now 400 changes come in a day."
+step = [
+  {from = "dev", to = "api", msg = "One change", kind = "how it works", t = "5,000 questions, asked and marked", say = "A team has changed its prompt. The platform asks **5,000 old questions**, once of the old version and once of the new one. A second model gives marks. After some eight minutes the team knows what has got better, and what has not.", idea = "An exam that writes and marks itself.", panel = "one"},
+  {from = "dev", to = "api", msg = "Four hundred", kind = "problem", t = "All of them before lunch", say = "Then all forty teams find out how good that is. Now there are **400 changes a day**. That is four million questions, all during the day, and it would take 16 GPUs. You have two. The line only gets longer, and the teams go back to guessing.", idea = "A test nobody can wait for is no test.", set = {rps = 400}, panel = "many"},
+  {from = "dev", to = "api", msg = "Known already", kind = "solution", t = "The old version has not changed", say = "Look what they do: each time, **the old version** answers the same questions again. It gives the same answers as yesterday. So they are kept, and only the new version is asked. That is half the work, and eight GPUs can do it.", idea = "Do not ask twice what you have written down.", set = {keep = 1, n = 8}, panel = "keep"},
+  {from = "dev", to = "api", msg = "A few now", kind = "improvement", t = "500 at once, the rest at night", say = "And now you split it. **500 questions at once**: after a good minute the team knows whether something is badly wrong. All 5,000 run at night, on GPUs that serve your customers by day. In the morning the result is there.", idea = "A quick look now, a proper one while you sleep.", set = {split = 1}, panel = "split"},
+  {from = "dev", to = "api", msg = "How sure?", kind = "insight", t = "What 500 can see, and what not", say = "With 500 questions there are only **a hundred of each kind**. Ten points up or down can be luck. That is enough to see a disaster. For a small step back you need the 5,000. So the quick test may say no, but never yes.", idea = "A quick look finds the hole in the roof, not the one in the pipe.", panel = "sure"},
+  {from = "dev", to = "api", msg = "Tuesday", kind = "problem", t = "All teams have got better", say = "On Tuesday **all teams are five points better**, overnight. Nobody has done anything. Somebody has given the marker a new prompt, and it is kinder now. A version that is really two points worse now looks three points better. And it goes out.", idea = "If everybody grows, look at the ruler.", set = {mark = "new"}, panel = "mark"},
+  {from = "dev", to = "api", msg = "Like with like", kind = "solution", t = "Each result knows its marker", say = "Now **each result says who marked it**, and with which questions. Only results with the same marker are compared. If there is a new one, it marks the old answers again, too. The two points are back in sight, and the gate says no.", idea = "Compare only what was measured with the same ruler.", set = {pin = 1}, panel = "mark"},
+  {from = "dev", to = "api", msg = "Is it any good?", kind = "how it works", t = "People have done some before", say = "Whether a new marker is better **is not for the marker to say**. People have marked some hundred answers by hand. The new one gets the same ones: if it agrees with the people more often than the old one, it takes over, for all teams on the same day.", idea = "Somebody has to mark the marker.", panel = "test"},
+  {from = "dev", to = "api", msg = "By heart", kind = "trade-off", t = "A test that everybody knows", say = "A team sees what went wrong, and mends **exactly that**. After ten rounds it has passed, and real people notice nothing of it. So some questions stay secret, and new ones come from real life each week. That is work, and it never ends.", idea = "Learn for life, not for the exam.", panel = "heart"},
+  {from = "dev", to = "api", msg = "All together", kind = "complete design", t = "The complete design", say = "Forty teams, 400 changes a day, **an answer after a good minute**, and the whole truth in the morning. It takes one GPU by day, and eight borrowed ones at night. For each change that is a bit over a dollar.", idea = "Now nobody has to say: I think it is better.", set = {mark = "same"}, panel = "sum"},
+]
+
+[[sim]]
 id = "run"
 title = "One evaluation run"
 intro = "The support team changes its prompt and opens a pull request. CI asks the platform to evaluate it. Throughputs come from this module's GPU model."

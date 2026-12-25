@@ -63,6 +63,26 @@ note = "Acceptance rate and latency by language, model and version."
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "Faster than the next key, live"
+live = "code-assistant"
+intro = "Sam is writing a program. While he stops to think, the rest of the line should appear in grey: press Tab, and it is there. That sounds like any other chat with a model. But here you have a fifth of a second, and then Sam types on."
+outro = "Wait for a real stop, a small model, the file kept, always the same server, and take back what is out of date. Now 20,000 people type."
+step = [
+  {from = "ide", to = "gw", msg = "At each key", kind = "problem", t = "The answer comes after the next key", say = "At first the editor asks **at every key**. A large model reads the lines around the cursor and writes a suggestion. That takes four tenths of a second. But Sam types five keys a second. So each suggestion is meant for a text that is not there any more.", idea = "Right, and too late.", panel = "key"},
+  {from = "ide", to = "gw", msg = "Twenty thousand", kind = "impact", t = "Each key costs the same", say = "Now **20,000 people** are typing. Each key is a request, so 50,000 come every second. It would take thousands of GPUs, and nobody would see a single suggestion in time. You would be paying for wastepaper.", idea = "The more people type, the less they get.", set = {rps = 20000}, panel = "many"},
+  {from = "ide", to = "gw", msg = "A pause", kind = "solution", t = "Ask when he stops", say = "The editor waits until **no key has come for 150 milliseconds**. Then Sam has really stopped. Now there are only 6,700 requests a second, and he sees what he gets. And the waiting costs nothing at all.", idea = "Do not interrupt someone who is typing.", set = {wait = 150}, panel = "pause"},
+  {from = "ide", to = "gw", msg = "A small one", kind = "solution", t = "Eight tenths of a second, or one", say = "A large model needs **over 800 milliseconds** for a suggestion on a full GPU. A small one does it in about 120. It is taken a little less often, 30 times in 100 instead of 35. But it is there, and a GPU does several times as many.", idea = "For the end of a line you need no professor.", set = {model = "1b", n = 70}, panel = "size"},
+  {from = "ide", to = "gw", msg = "The same file", kind = "how it works", t = "He has changed three words", say = "Between two requests Sam has typed **three words**. Of 1,500 tokens, 1,100 are the same as before. The server could keep what it has worked out for them. But the next request goes to any of the 70 servers, and only one of them has it.", idea = "What you know does not help if they ask your neighbour.", set = {keep = 1}, panel = "keep"},
+  {from = "ide", to = "gw", msg = "The same server", kind = "solution", t = "Sam always goes to the same place", say = "So the gateway **always sends Sam to the same server**. It still has his file and reads only what is new. One GPU now does about 390 a second instead of 129. 25 GPUs are enough where it took 70.", idea = "Go to the doctor who knows you.", set = {stick = 1, n = 25}, panel = "keep"},
+  {from = "ide", to = "gw", msg = "Overtaken", kind = "problem", t = "It writes on for nobody", say = "Sam stops, the editor asks, and **Sam types on**. The suggestion does not fit any more, but the server does not know that and writes to the end. About one in eight goes that way.", idea = "He has long been on the next line.", panel = "stop"},
+  {from = "ide", to = "gw", msg = "Never mind", kind = "solution", t = "Take it back", say = "So at the next key the editor **takes its request back**. The server stops in the middle of the word, and its seat is free for somebody else. And a suggestion for an old text never comes up on the screen.", idea = "It is not much, but on a busy day it is just enough.", set = {stop = 1}, panel = "stop"},
+  {from = "ide", to = "gw", msg = "The time", kind = "insight", t = "Most of it is waiting on purpose", say = "Look where the time goes: 150 milliseconds **the editor waits on purpose**, 40 are the way there and back, and the model needs the rest. A quicker model would hardly help any more. Nearly nine out of ten suggestions come while Sam still wants them.", idea = "Now the person sets the pace.", panel = "time"},
+  {from = "ide", to = "gw", msg = "See more?", kind = "trade-off", t = "More files, better, slower", say = "It would be better if the model saw **other files**, too. But each token has to be read, and time is short. So the editor picks three short pieces that fit. Passwords never leave it. And a real question in words goes to the large model, where a second does not matter.", idea = "Give it what it needs, not what you have.", panel = "more"},
+  {from = "ide", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "Wait for a pause, a **small model**, the file kept on the same server, and overtaken requests taken back. 25 GPUs for 20,000 people who type, about a dollar a month for each developer.", idea = "A good suggestion is one you nearly missed, because it was already there.", panel = "sum"},
+]
+
+[[sim]]
 id = "suggest"
 title = "A suggestion in a pause"
 intro = "Sam types `def total_price(items):` and pauses. Times come from this module's GPU model for a 1B model on an H100 with batches of 16."

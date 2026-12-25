@@ -99,6 +99,26 @@ note = "Replace a document's chunks by document id, carrying its access groups o
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "Ask your company, live"
+live = "rag-chat"
+intro = "Your company has 200,000 papers, and nobody finds anything in them. So you build a chat: ask a question, get an answer, with the page it came from. The first question works at once. Then come the second question, a changed rule, and nine o'clock in the morning."
+outro = "Write the second question anew, copy a change at once, and have enough machines at nine. Now the whole company asks."
+step = [
+  {from = "user", to = "api", msg = "London", kind = "how it works", t = "One question, five pages, one answer", say = "Ann asks: **how much may I spend on a hotel in London?** The service finds fifty near pages, a close reader picks the best five, and the model writes the answer from them. It says £180, and names the page.", idea = "Like a colleague who knows where everything is written.", panel = "way"},
+  {from = "user", to = "api", msg = "And in Paris?", kind = "problem", t = "Three words, and nothing to find", say = "Ann goes on: **and in Paris?** You would know at once what is meant. The search does not. It looks for \"and in Paris?\" and finds the address of the Paris office. The answer is about something else.", idea = "People leave out what they have already said.", set = {go = "bare"}, panel = "bare"},
+  {from = "user", to = "api", msg = "Everything", kind = "improvement", t = "Take the whole talk along", say = "So you search **with the whole talk**, and give all of it to the model, too. It works sometimes. But the talk was also about trains and lunch, so pages about trains and lunch come back. And there is more than half as much again to read.", idea = "If you ask for everything, you get a bit of everything.", set = {go = "all"}, panel = "all"},
+  {from = "user", to = "api", msg = "Written anew", kind = "solution", t = "One short question that stands alone", say = "A quick call to the model **writes the question anew** first: \"hotel limit in Paris\". That is searched. It takes a third of a second more, and the right page is there nine times out of ten.", idea = "Repeat what they mean, then go and look.", set = {go = "re"}, panel = "re"},
+  {from = "user", to = "api", msg = "£200", kind = "problem", t = "The rule changed at ten", say = "At ten o'clock somebody changes the travel rules: now it is £200. But your pages are **copied every night**. All day long the chat says £180, and names its page. That makes it look even more certain.", idea = "An old map, very neatly drawn.", set = {new = 1}, panel = "stale"},
+  {from = "user", to = "api", msg = "A note", kind = "solution", t = "Each change is copied at once", say = "Now the paper system **sends a note** for each change. Only that one paper is cut up anew, and its old pieces are taken out. 2,000 papers change each day, and one small GPU does that in a minute or so. The new rule is there after a minute.", idea = "Copy what has changed, when it changes.", set = {fresh = "soon"}, panel = "soon"},
+  {from = "user", to = "api", msg = "Ben", kind = "insight", t = "No paper changed, only Ben", say = "Ben moves from Personnel to Sales. From now on he **must not find any pay slips**. No paper has changed for that. So who he is gets asked with every question, and who may read a page is written on each piece of it.", idea = "What you may see is part of the search.", panel = "who"},
+  {from = "user", to = "api", msg = "Nine o'clock", kind = "problem", t = "Everybody asks at once", say = "Now it is Monday, nine o'clock, and **25 questions** come each second. What gets too much? Not the search through all your pages, that takes a millisecond. It is the close reader, which can do six, and the model, which can do twelve.", idea = "The slowest is seldom where you were worried.", set = {rps = 25}, panel = "load"},
+  {from = "user", to = "api", msg = "Enough of each", kind = "solution", t = "Five readers, four GPU servers", say = "Each part gets **as many machines as it needs**: five close readers and four GPU servers. Now the first token is there in well under a second, even at nine. The search still has one machine.", idea = "Count each part for itself.", set = {rs = 5, n = 4}, panel = "load"},
+  {from = "user", to = "api", msg = "At night", kind = "trade-off", t = "Nobody asks, and it still costs", say = "All that stands there at night, too, and **costs the same**. People are at work for 50 of the 168 hours in a week. So switch the GPUs off after work, and on again a little before eight. The bill falls to a third.", idea = "An empty office needs no light.", set = {sleep = 1}, panel = "night"},
+  {from = "user", to = "api", msg = "All together", kind = "complete design", t = "The complete design", say = "The second question is **written anew**, only pages you may read are found, a change is there after a minute, and each part has enough machines at nine.", idea = "Now people believe it, because they can look it up.", panel = "sum"},
+]
+
+[[sim]]
 id = "ask"
 title = "A question with a cited answer"
 intro = "Priya asks: \"How much can I spend on a hotel in London?\" Follow her question to a streamed, cited answer. Times come from this module's GPU, vector and reranker models."
