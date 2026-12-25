@@ -73,52 +73,22 @@ note = "Where `shop.example.com` points after the change. Traffic moves here gra
 
 # ---------- chapters ----------
 [[sim]]
-id = "cold"
-title = "Ask the chain"
-intro = "Nobody on this network has visited `shop.example.com` today, so the resolver has no saved answer. Watch it walk down the tree, one level at a time."
-outro = "Four questions and about 100 ms for a name nobody had asked for. But the resolver saved every answer on the way, so the next lookup is almost free."
-stats = {"Servers asked" = "0", "Answer" = "unknown"}
+id = "live"
+title = "DNS, live"
+live = "dns"
+intro = "Skylark Coffee sells beans at skylark.example. Computers cannot call a name. They need a number, the address. Follow the search for that number, see it remembered, and then watch the shop move house. Everything on the board is a running model."
+outro = "You followed a name down the chain, let it be remembered, moved a shop without losing anyone, and gave the name a second keeper. Now move the shop yourself."
 step = [
-  {from = "client", to = "resolver", msg = "A shop.example.com?", talk = "What is the address of shop.example.com?", say = "The laptop asks its **resolver** for the **A record** (the IPv4 address) of the name.", ms = 10, took = "a short trip to a nearby resolver"},
-  {from = "resolver", to = "root", msg = "who runs .com?", talk = "Root, I need shop.example.com. Where do I start?", say = "The resolver starts at the top of the tree. It reads names from right to left: `.com`, then `example`, then `shop`.", ms = 15, took = "a trip to the nearest copy of a root server", ask = {q = "Does the root server know the address of shop.example.com?", options = ["Yes, it knows every website", "No, it only knows who runs .com, .org and the other endings"], answer = 1, why = "The root only points down one level. Nobody holds the whole internet's address book."}, stats = {"Servers asked" = "1 (root)"}},
-  {from = "root", to = "resolver", msg = "ask a.gtld-servers.net", talk = "I don't know that name, but these servers run .com.", say = "A **referral**: not the answer, but where to ask next.", ms = 15, took = "the reply coming back"},
-  {from = "resolver", to = "tld", msg = "who runs example.com?", talk = ".com server, who is in charge of example.com?", say = "One level down.", ms = 15, took = "a trip to the .com servers", stats = {"Servers asked" = "2 (+ .com)"}},
-  {from = "tld", to = "resolver", msg = "ask ns1.example.net", talk = "example.com uses these name servers.", say = "Another referral, this time to our own **authoritative** servers.", ms = 15, took = "the reply coming back"},
-  {from = "resolver", to = "auth", msg = "A shop.example.com?", talk = "You run example.com. What is shop.example.com?", say = "Finally, the server that holds our records.", ms = 15, took = "a trip to our DNS provider", stats = {"Servers asked" = "3 (+ ours)"}},
-  {from = "auth", to = "resolver", msg = "203.0.113.10, TTL 300", talk = "shop.example.com is 203.0.113.10. Keep it for 300 seconds.", say = "The real answer, with the **TTL** we chose when we set up the record.", ms = 15, took = "the answer coming back", data = {resolver = "shop → 203.0.113.10 (300 s)"}, stats = {"Answer" = "203.0.113.10", "Cached for" = "300 s"}},
-  {from = "resolver", to = "client", msg = "203.0.113.10", talk = "Here you go: 203.0.113.10.", say = "The resolver passes the answer on, and the laptop saves its own copy too.", ms = 10, took = "back to the laptop", data = {client = "shop → .10 (300 s)"}, ask = {q = "Which of these saved the answer?", options = ["Only the laptop", "Only the resolver", "Both the resolver and the laptop"], answer = 2, why = "Every level caches. The resolver's copy helps everyone else on the network; the laptop's copy helps only itself."}},
-]
-
-[[sim]]
-id = "warm"
-title = "Answer from memory"
-intro = "Two minutes later, Ben, on the same office network, opens the same shop. The resolver has the answer saved from Asha's lookup."
-outro = "One short trip instead of four. This is the normal case: busy names are answered from the resolver's cache almost every time."
-data = {resolver = "shop → 203.0.113.10 (180 s left)"}
-stats = {"Servers asked" = "0", "Cache left" = "180 s"}
-step = [
-  {from = "client", to = "resolver", msg = "A shop.example.com?", talk = "What is shop.example.com?", say = "Ben's laptop has no saved answer of its own, so it asks the resolver.", ms = 10, took = "a short trip to a nearby resolver", ask = {q = "What will the resolver do?", options = ["Walk the whole chain again", "Answer from its cache, which still has 180 seconds left"], answer = 1, why = "The saved answer is still within its TTL, so the resolver can reuse it without asking anyone."}},
-  {from = "resolver", to = "resolver", msg = "found in cache", talk = "I looked this up two minutes ago. Still fresh.", say = "A cache hit in the resolver. No root, no .com, no authoritative server.", ms = 1, took = "reading the resolver's memory", stats = {"Resolver cache" = "hit"}},
-  {from = "resolver", to = "client", msg = "203.0.113.10 (TTL 180)", talk = "203.0.113.10. It is good for another 180 seconds.", say = "The resolver passes on the **remaining** TTL, so every cache expires at the same moment.", ms = 10, took = "back to the laptop", data = {client = "shop → .10 (180 s)"}, stats = {"Time saved" = "about 90 ms"}},
-]
-
-[[sim]]
-id = "move"
-title = "Move to a new server"
-intro = "We are moving the shop to a new server with a new address. We change one record. Watch who sees the change, and when."
-outro = "Nothing was broken, but for up to five minutes some users still went to the old server. That is why you keep the old server running for a while, and why you lower the TTL before a planned move."
-data = {client = "shop → .10 (300 s)", auth = "shop → 203.0.113.10"}
-stats = {"Record says" = ".10 (old)", "Laptop uses" = ".10 (old)"}
-step = [
-  {from = "auth", to = "auth", msg = "change the A record", talk = "From now on, shop.example.com is 198.51.100.7.", say = "We edit the record at our DNS provider. The authoritative server knows at once, but nobody else does yet.", ms = 0, took = "an edit at the DNS provider", data = {auth = "shop → 198.51.100.7"}, stats = {"Record says" = ".7 (new)"}},
-  {from = "client", to = "old", msg = "GET / (to .10)", talk = "Off to 203.0.113.10, as I remember.", say = "The laptop still has the old answer saved, so it goes to the old server.", ask = {q = "The record has changed. Where does the laptop go?", options = ["To the new server, straight away", "To the old server, until its saved answer expires"], answer = 1, why = "The laptop does not ask DNS while its saved answer is fresh. Changes spread only as caches expire."}},
-  {from = "old", to = "client", msg = "200 OK (old server)", talk = "Still here, still serving. Please do not switch me off yet.", say = "The old server keeps working, which is why you run both during a move."},
-  {from = "client", to = "client", msg = "TTL runs out", wait = "up to 5 minutes", talk = "My note about shop.example.com has expired. Time to ask again.", say = "After the TTL, the saved answers in the laptop and the resolver are thrown away.", data = {client = "DNS cache: empty"}, stats = {"Laptop uses" = "nothing cached"}},
-  {from = "client", to = "resolver", msg = "A shop.example.com?", talk = "What is shop.example.com now?", say = "A fresh question.", ms = 10, took = "a short trip to the resolver"},
-  {from = "resolver", to = "auth", msg = "A shop.example.com?", talk = "My copy expired. What is it now?", say = "The resolver's copy expired too, so it asks the authoritative server again (it remembers where .com and example.com live, so it skips the root).", ms = 15, took = "a trip to our DNS provider"},
-  {from = "auth", to = "resolver", msg = "198.51.100.7, TTL 300", talk = "It is 198.51.100.7 now.", say = "The new answer.", ms = 15, took = "the answer coming back"},
-  {from = "resolver", to = "client", msg = "198.51.100.7", talk = "Here is the new address.", say = "The laptop saves the new answer.", ms = 10, took = "back to the laptop", data = {client = "shop → 198.51.100.7"}, stats = {"Laptop uses" = ".7 (new)"}},
-  {from = "client", to = "new", msg = "GET / (to .7)", talk = "Hello, new server.", say = "Traffic has moved. Across the world, it moves gradually, cache by cache."},
+  {from = "client", to = "resolver", msg = "Nobody knows", kind = "how it works", t = "Ask one, who asks the others", say = "Your computer asks a **resolver** nearby. It knows nothing yet, so it asks the root, which points to the keepers of .example, who point to the shop's own name server. That one knows the address.", idea = "Nobody knows every name. Each one knows who to ask next.", set = {rps = 12}, panel = "walk"},
+  {from = "client", to = "resolver", msg = "Remember", kind = "solution", t = "Write it down", say = "The resolver keeps the answer for an hour. The next visitor hears it in 10 ms, without any walk. Look how rarely anyone still climbs the chain.", idea = "The memory near you answers nearly every question.", set = {cold = 0, rps = 40}, panel = "walk"},
+  {from = "client", to = "resolver", msg = "How long?", kind = "insight", t = "Kept for as long as the owner says", say = "Each answer carries a time to live, or **TTL**. With an hour, the shop's name server is asked a few hundred times instead of 144,000. A shorter time means more questions for it.", idea = "The owner of a name decides how long others may remember it.", panel = "keep"},
+  {from = "client", to = "resolver", msg = "The shop moves", kind = "problem", t = "The shop moves house", say = "Skylark gets a new server, changes the address and switches the old one off. Ten minutes later most visitors still see an error. Their resolvers remember the **old** number and have no reason to ask again.", idea = "You can change the answer. You cannot make others forget the old one.", set = {moved = 10, dark = 1}, panel = "move"},
+  {from = "client", to = "resolver", msg = "Keep both", kind = "solution", t = "Leave the old one running", say = "The old server keeps answering while the new address spreads. Visitors arrive at one or the other and notice nothing. After an hour nobody comes to the old one any more.", idea = "Move first, switch off later.", set = {dark = 0}, panel = "move"},
+  {from = "client", to = "resolver", msg = "Prepare", kind = "solution", t = "Shorten the memory before you move", say = "Next time, the shop lowers the time to one minute a day **before** the move. Now ten minutes after the move everybody has the new address, and the old server can go.", idea = "Lower the time first, wait until the old time has passed, then change.", set = {ttl = 60, dark = 1}, panel = "move"},
+  {from = "client", to = "resolver", msg = "The price", kind = "trade-off", t = "Short memory costs questions", say = "Why not keep it at a minute for ever? Because resolvers now ask again and again. The shop's name server is asked many times more, and more visitors have to wait for the walk.", idea = "Short memory changes fast. Long memory is quick and quiet.", set = {moved = 0, dark = 0}, panel = "keep"},
+  {from = "client", to = "resolver", msg = "Its names go down", kind = "problem", t = "The shop works, and nobody finds it", say = "The shop's name server breaks for ten minutes. With a memory of one minute, everyone has forgotten the address by then. The shop is open, and its street has no sign.", idea = "If a name cannot be looked up, everything behind it is gone.", set = {nsdown = 1}, panel = "gone"},
+  {from = "client", to = "resolver", msg = "Two keepers", kind = "solution", t = "A second keeper of the name", say = "A second name server at another company knows the same answers. One may break, and resolvers simply ask the other.", idea = "Give a name at least two keepers that do not fail together.", set = {ns = 2}, panel = "gone"},
+  {from = "client", to = "resolver", msg = "The whole design", kind = "complete design", t = "The design for a name", say = "Two name servers, one of them replaced. Answers are kept for an hour on normal days, and for a minute around a move. Nearly every visitor hears the address from around the corner.", idea = "Remember long, forget quickly when you plan a change, and never have one keeper.", set = {nsdown = 0, ttl = 3600}, panel = "sum"},
 ]
 
 [play]
@@ -172,15 +142,15 @@ numbers = [
 ]
 how_intro = "The three chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "The tree is walked from the top", text = ["A resolver with nothing cached asks the root, then the top-level domain, then the authoritative server. Each step is a referral, until the last one gives the answer.", "In practice resolvers cache the root and `.com` referrals for days, so even a cold lookup usually starts lower down."], sim = "cold"},
-  {title = "Caching makes DNS fast", text = ["Every answer has a TTL, and every level keeps a copy for that long. A resolver shared by thousands of people answers popular names from memory almost every time.", "The remaining TTL is passed along, so all the copies expire together."], sim = "warm"},
-  {title = "Changes spread as caches expire", text = ["When you change a record, people who already have the old answer keep using it until their TTL runs out. So a change takes up to one TTL to reach everyone.", "Before a planned move, lower the TTL (for example to 60 seconds) a day ahead, keep the old server running during the move, and raise the TTL again afterwards."], sim = "move"},
+  {title = "The tree is walked from the top", text = ["A resolver with nothing cached asks the root, then the top-level domain, then the authoritative server. Each step is a referral, until the last one gives the answer.", "In practice resolvers cache the root and `.com` referrals for days, so even a cold lookup usually starts lower down."], sim = "live"},
+  {title = "Caching makes DNS fast", text = ["Every answer has a TTL, and every level keeps a copy for that long. A resolver shared by thousands of people answers popular names from memory almost every time.", "The remaining TTL is passed along, so all the copies expire together."], sim = "live"},
+  {title = "Changes spread as caches expire", text = ["When you change a record, people who already have the old answer keep using it until their TTL runs out. So a change takes up to one TTL to reach everyone.", "Before a planned move, lower the TTL (for example to 60 seconds) a day ahead, keep the old server running during the move, and raise the TTL again afterwards."], sim = "live"},
   {title = "DNS can also steer traffic", text = ["A name can return several addresses, and the client picks one: a simple way to spread load. Managed DNS can answer differently by location (send Europeans to the European servers) or drop an address whose health check fails.", "It is coarse, because cached answers keep sending people to the old place for up to one TTL. That is why a load balancer sits behind the address for fast decisions."]},
 ]
 choose = [
   {q = "Tomorrow you move the whole site to new servers. The A record has a TTL of one day. What do you do?", option = [
     {name = "Change the record tomorrow and switch the old servers off", grade = "Weak", text = "People with the old answer cached will keep going to the old servers for up to a day, and find them switched off."},
-    {name = "Lower the TTL to 60 seconds a day ahead, then move and keep the old servers running for a while", grade = "Strong", text = "After a day every cache has picked up the short TTL, so the move spreads within a minute. Keeping the old servers up covers anyone still late.", sim = "move"},
+    {name = "Lower the TTL to 60 seconds a day ahead, then move and keep the old servers running for a while", grade = "Strong", text = "After a day every cache has picked up the short TTL, so the move spreads within a minute. Keeping the old servers up covers anyone still late.", sim = "live"},
     {name = "Set the TTL to 0 for ever", grade = "Weak", text = "Every visit would need a fresh lookup. That adds latency for every user and a lot of load on the DNS servers, for a move that happens once."},
   ]},
   {q = "Users in Asia and Europe should each reach the nearest data centre. How do you route them?", option = [

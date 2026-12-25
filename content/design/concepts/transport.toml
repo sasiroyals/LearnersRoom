@@ -46,48 +46,21 @@ note = "Live audio and games send small packets many times a second over UDP. A 
 
 # ---------- chapters ----------
 [[sim]]
-id = "tcp"
-title = "TCP: shake hands, then talk"
-intro = "Before any data, TCP sets up the connection with a three-way handshake. Then TLS sets up encryption. Count the round trips before the request even leaves."
-outro = "With TLS 1.3, two round trips passed before the first byte of the request: one for TCP, one for TLS. At 80 ms a round trip, that is 160 ms of setup. Reusing the connection skips all of it next time."
-data = {edge = "certificate: shop.example"}
-stats = {"Round trips" = "0", "Encrypted" = "no"}
+id = "live"
+title = "TCP, UDP and QUIC, live"
+live = "transport"
+intro = "Four cameras watch a harbour and share one line to the office. Packets can get lost on that line. TCP, UDP and QUIC are three sets of rules for what happens then. Every dot is a packet of a running model."
+outro = "You saw one loss stop four cameras, gave each its own line, let live sound skip what is old, and taught a sender to slow down. Now try the rules yourself."
 step = [
-  {from = "client", to = "edge", msg = "SYN", talk = "Hello, can we talk? My first number is 1000.", say = "TCP starts with a **SYN**: a request to connect, with a starting sequence number.", ms = 40, took = "half a round trip"},
-  {from = "edge", to = "client", msg = "SYN-ACK", talk = "Yes. Mine is 5000; I got your 1000.", say = "The server agrees and sends its own starting number.", ms = 40, took = "half a round trip", stats = {"Round trips" = "1"}},
-  {from = "client", to = "edge", msg = "ACK + TLS ClientHello", talk = "Great. Now, let's encrypt: here are the ciphers I support and my key share.", say = "The client finishes the handshake and immediately starts **TLS 1.3**, sending its key share.", ms = 40, took = "half a round trip"},
-  {from = "edge", to = "client", msg = "ServerHello + certificate", talk = "Here is my key share and my certificate, signed by a trusted authority.", say = "The server proves it really is shop.example with its **certificate**. Both sides now derive the same secret keys.", ms = 40, took = "half a round trip", stats = {"Round trips" = "2", "Encrypted" = "yes"}, ask = {q = "What does the certificate prove?", options = ["That the server is fast", "That whoever holds the matching private key is shop.example, as vouched for by a certificate authority", "That the data is compressed"], answer = 1, why = "The browser checks the signature chain up to an authority it trusts and that the name matches. Without that, anyone in the middle could pretend to be the shop."}},
-  {from = "client", to = "edge", msg = "GET /cart (encrypted)", talk = "Now my actual request, encrypted.", say = "Only now does the HTTP request travel, encrypted. Anyone on the path sees addresses and sizes but not the content.", ms = 40, took = "half a round trip"},
-  {from = "edge", to = "app", msg = "GET /cart (inside)", talk = "App server, a request for you.", say = "The load balancer decrypts and forwards it over the private network."},
-]
-
-[[sim]]
-id = "loss"
-title = "A lost packet holds up the rest"
-intro = "TCP promises bytes in order. What happens to the packets behind a lost one?"
-outro = "Packets 5 to 8 had arrived, but the app could not have them until 4 was resent. That is **head-of-line blocking**: ordering is a promise TCP keeps by waiting."
-data = {client = "got 1-3"}
-stats = {"Delivered to the app" = "3", "Waiting in the buffer" = "0"}
-step = [
-  {from = "edge", to = "client", msg = "packet 4 lost", talk = "Packet 4 on its way… gone.", say = "Packet 4 is dropped somewhere on the way."},
-  {from = "edge", to = "client", msg = "packets 5-8", talk = "Five, six, seven, eight.", say = "Packets 5 to 8 arrive fine.", data = {client = "4 missing; 5-8 held"}, stats = {"Waiting in the buffer" = "4"}, ask = {q = "Can the app read packets 5 to 8 now?", options = ["Yes, they arrived", "No, TCP holds them until 4 arrives, to keep the bytes in order"], answer = 1, why = "TCP delivers a single ordered stream. A gap stops everything after it."}},
-  {from = "client", to = "edge", msg = "ACK 3, ACK 3, ACK 3", talk = "I still only have up to 3!", say = "The client keeps acknowledging 3. Three duplicate acknowledgements tell the sender packet 4 is lost."},
-  {from = "edge", to = "client", msg = "packet 4 again", talk = "Resending 4.", say = "Fast retransmit: about one round trip after the loss.", ms = 80, took = "one round trip of waiting", ask = {q = "How did the server learn packet 4 was lost without a timeout?", options = ["The router told it", "Three duplicate acknowledgements of packet 3", "The client sent an error page"], answer = 1, why = "Repeated ACKs for the same point mean later packets are arriving while one is missing. TCP resends right away instead of waiting for a timer."}},
-  {from = "client", to = "client", msg = "deliver 4-8", talk = "Now I can pass 4, 5, 6, 7, 8 up together.", say = "Everything is released at once, one round trip late.", ms = 0, took = "inside the phone", stats = {"Delivered to the app" = "8", "Waiting in the buffer" = "0"}},
-]
-
-[[sim]]
-id = "udp"
-title = "UDP and QUIC: no waiting in line"
-intro = "A voice call sends a packet every 20 ms. A web page over HTTP/3 loads many files at once. Neither wants one lost packet to stall everything."
-outro = "UDP simply let a lost voice packet go; the next one was 20 ms behind. QUIC, built on UDP, resent only what was lost and only stalled the stream it belonged to."
-stats = {"Voice packets lost" = "0", "Streams stalled" = "0"}
-step = [
-  {from = "client", to = "voice", msg = "voice #101", talk = "Twenty milliseconds of 'hello'.", say = "Each UDP packet is independent: no handshake, no acknowledgements."},
-  {from = "client", to = "voice", msg = "voice #102 lost", talk = "Next bit… lost.", say = "Packet 102 is dropped.", stats = {"Voice packets lost" = "1"}, ask = {q = "Should the phone resend packet 102?", options = ["Yes, always resend", "No: by the time it arrived it would be too late to play, so the codec smooths over the gap"], answer = 1, why = "For live media, late is the same as lost. UDP lets the application make that choice."}},
-  {from = "client", to = "voice", msg = "voice #103", talk = "…and the rest of the word.", say = "Packet 103 plays on time. The listener hears a tiny blip at most."},
-  {from = "client", to = "edge", msg = "QUIC: 3 streams", talk = "Image, script and style, each on its own stream.", say = "**QUIC** runs over UDP but adds reliability per stream and has TLS 1.3 built in: one round trip to set up, zero when resuming."},
-  {from = "edge", to = "client", msg = "image packet lost", talk = "One of the image's packets went missing.", say = "Only the image stream waits for its resend; the script and style carry on.", stats = {"Streams stalled" = "1 of 3"}},
+  {from = "client", to = "edge", msg = "TCP", kind = "how it works", t = "Numbers, and a promise", say = "TCP numbers every packet and promises: all of them arrive, in the right order. On a quiet line that costs nothing. Half a trip, and each picture is there.", idea = "TCP turns an unsure line into a sure one.", set = {rps = 200}, panel = "rules"},
+  {from = "client", to = "edge", msg = "A loss", kind = "problem", t = "One is lost, and everybody waits", say = "Now one packet in fifty is lost. It is sent again, which takes about 80 ms. Until it is there, TCP holds back **everything** behind it, of all four cameras, although it has arrived.", idea = "In one numbered line, the whole line waits for the missing one.", set = {loss = 0.02}, panel = "held"},
+  {from = "client", to = "edge", msg = "A small loss", kind = "insight", t = "A little loss holds up a lot", say = "Look at how it grows. During the 80 ms of one repeat about sixteen other packets arrive, and all of them wait. So even one loss in a hundred holds up far more than one in a hundred.", idea = "What a loss costs is not the packet. It is everything behind it.", panel = "loss"},
+  {from = "client", to = "edge", msg = "QUIC", kind = "solution", t = "A line for each camera", say = "QUIC numbers each camera by itself. If a packet of camera 2 is lost, camera 2 waits, and the other three go on. Everything still arrives, in order.", idea = "Things that do not depend on each other should not wait for each other.", set = {how = "quic"}, panel = "held"},
+  {from = "client", to = "edge", msg = "People talk", kind = "problem", t = "Now two people want to talk", say = "The same line now carries live voices. A word that comes 100 ms late is useless, because the talk has moved on. Waiting for a lost one only makes the next words late too.", idea = "For live things, late is the same as lost.", set = {live = 1}, panel = "live"},
+  {from = "client", to = "edge", msg = "UDP", kind = "solution", t = "Let it go", say = "UDP has no numbers and sends nothing again. Two in a hundred little bits of sound are missing, which the ear hardly hears. Nothing ever waits.", idea = "Sometimes a small gap is better than a pause.", set = {how = "udp"}, panel = "live"},
+  {from = "client", to = "edge", msg = "Too much", kind = "problem", t = "Nobody slows down", say = "The cameras switch to high quality and send 800 packets a second into a line that carries 400. Half are thrown away. With UDP alone the senders never learn of it, and keep pushing.", idea = "Without someone listening, a full line stays full.", set = {rps = 800, loss = 0, live = 0}, panel = "pace"},
+  {from = "client", to = "edge", msg = "Slow down", kind = "solution", t = "A loss is a signal", say = "Now the sender listens. When something is lost it slows down, and when all goes well it speeds up a little. It finds the width of the line by itself. TCP and QUIC do this always.", idea = "This is congestion control. It keeps the shared line usable for everybody.", set = {pace = 1, how = "quic"}, panel = "pace"},
+  {from = "client", to = "edge", msg = "The whole design", kind = "complete design", t = "Choose the rules by what you send", say = "Pictures go over QUIC: a line for each camera, lost packets sent again, and a sender that listens. Live voice would go over UDP. A single file is well served by TCP.", idea = "Ask two questions: may it have gaps, and may it be late?", set = {rps = 200, pace = 0, loss = 0.01}, panel = "sum"},
 ]
 
 [play]
@@ -140,19 +113,19 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Handshakes cost round trips", text = ["TCP agrees starting numbers in one round trip; TLS 1.3 agrees keys and proves the server's identity in one more. Only then does the request travel.", "Keep connections open and reuse them (HTTP keep-alive, connection pools), and end TLS close to the user, at a CDN or regional load balancer."], sim = "tcp"},
-  {title = "Reliability means waiting", text = ["TCP resends a lost packet and holds everything after it, so the application always sees bytes in order. On a lossy link this shows up as stalls.", "This matters most when many independent things share one TCP connection, like the files of a page over HTTP/2."], sim = "loss"},
-  {title = "UDP and QUIC", text = ["UDP leaves loss to the application, which is right for live media: a late voice packet is useless. QUIC rebuilds reliability per stream on top of UDP, so one loss stalls only its own stream.", "QUIC's connection ID lets a phone keep the connection when its IP address changes from Wi-Fi to mobile."], sim = "udp"},
+  {title = "Handshakes cost round trips", text = ["TCP agrees starting numbers in one round trip; TLS 1.3 agrees keys and proves the server's identity in one more. Only then does the request travel.", "Keep connections open and reuse them (HTTP keep-alive, connection pools), and end TLS close to the user, at a CDN or regional load balancer."], sim = "live"},
+  {title = "Reliability means waiting", text = ["TCP resends a lost packet and holds everything after it, so the application always sees bytes in order. On a lossy link this shows up as stalls.", "This matters most when many independent things share one TCP connection, like the files of a page over HTTP/2."], sim = "live"},
+  {title = "UDP and QUIC", text = ["UDP leaves loss to the application, which is right for live media: a late voice packet is useless. QUIC rebuilds reliability per stream on top of UDP, so one loss stalls only its own stream.", "QUIC's connection ID lets a phone keep the connection when its IP address changes from Wi-Fi to mobile."], sim = "live"},
 ]
 choose = [
   {q = "A multiplayer game sends player positions 30 times a second. Which transport?", option = [
     {name = "TCP, so nothing is lost", grade = "Weak", text = "A lost position is resent after a round trip and holds up newer positions behind it. Players see stutter."},
-    {name = "UDP, sending the latest state each time; old updates are simply replaced", grade = "Strong", text = "The next packet carries a newer position anyway. Important events (a purchase) can go over a reliable channel.", sim = "udp"},
+    {name = "UDP, sending the latest state each time; old updates are simply replaced", grade = "Strong", text = "The next packet carries a newer position anyway. Important events (a purchase) can go over a reliable channel.", sim = "live"},
     {name = "Email-style store and forward", grade = "Weak", text = "Far too slow for live state."},
   ]},
   {q = "Users far away see slow first page loads. Most of the time is before the first byte. What helps most?", option = [
     {name = "A faster database", grade = "Weak", text = "The time is in handshakes across a long link, not in the database."},
-    {name = "End TLS at a CDN or edge near users, use TLS 1.3 or HTTP/3, and reuse connections", grade = "Strong", text = "Each saves whole round trips on the long link, the biggest cost here.", sim = "tcp"},
+    {name = "End TLS at a CDN or edge near users, use TLS 1.3 or HTTP/3, and reuse connections", grade = "Strong", text = "Each saves whole round trips on the long link, the biggest cost here.", sim = "live"},
     {name = "Turn off encryption", grade = "Weak", text = "Saves a round trip and exposes every user's data. Never."},
   ]},
 ]

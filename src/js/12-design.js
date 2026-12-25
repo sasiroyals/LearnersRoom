@@ -256,7 +256,7 @@ export function sdProblemList(){
 export function sdConceptList(){
   const D = sdD(), L = D.cc.filter(c=> SD_CONCEPTS[c.id]);
   return sdStageList(D.st, L, (c, next)=>{ const C = SD_CONCEPTS[c.id], kind = C.icon || (C.node && C.node[1] ? C.node[1].kind : 'service');
-    return `<li><button class="pset-row sd-row sd-crow${next ? ' sd-next' : ''}" data-sd="${c.id}"><span class="sd-i" aria-hidden="true">${D.cc.indexOf(c) + 1}</span><span class="sd-cico k-${esc(kind)}" aria-hidden="true">${sdIcon(kind)}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span>${sdRowEnd(c.id, `<span class="lvl">${C.chapters} chapters</span>`, next)}</button></li>`; }, 'concept');
+    return `<li><button class="pset-row sd-row sd-crow${next ? ' sd-next' : ''}" data-sd="${c.id}"><span class="sd-i" aria-hidden="true">${D.cc.indexOf(c) + 1}</span><span class="sd-cico k-${esc(kind)}" aria-hidden="true">${sdIcon(kind)}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span>${sdRowEnd(c.id, `<span class="lvl">${C.chapters < 2 ? 'Live' : C.chapters + ' chapters'}</span>`, next)}</button></li>`; }, 'concept');
 }
 
 export function sdOpen(id, sim=0, cat){ const r = sdOpenNow(id, sim, cat); lrEmit('sd:open', id); return r; }
@@ -279,10 +279,10 @@ export function sdRenderProb(){
   const ri = ready.findIndex(c=>c.id===sd.id), num = sdCatalog().findIndex(c=>c.id===sd.id)+1;
   const stage = isC ? sdD().st.find(s=>s.id===P.stage) : null;
   const chips = isC
-    ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s,j)=>`<li><button role="tab" class="${sdP(sd.id).c.includes(j)?'done':''}" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}"><span class="sd-ch-n">${j+1}</span><span class="sd-ch-t">${esc(s.title)}</span></button></li>`).join('')}</ol>`
+    ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters"${P.sim.length < 2 ? ' hidden' : ''}>${P.sim.map((s,j)=>`<li><button role="tab" class="${sdP(sd.id).c.includes(j)?'done':''}" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}"><span class="sd-ch-n">${j+1}</span><span class="sd-ch-t">${esc(s.title)}</span></button></li>`).join('')}</ol>`
     : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s,j)=>`<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j===sd.sim && !ar.on}" aria-selected="${j===sd.sim && !ar.on}">${esc(s.title)}</button>`).join('')}<button role="tab" class="chip sd-arch-chip" id="sd-arch-chip" aria-pressed="${ar.on}" aria-selected="${ar.on}" title="The final step: the whole design and how every request flows through it"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg>Overall architecture &amp; flow</button></div>`;
   const crumb = (sd.deck==='ai' ? 'AI · ' : '') + (isC ? `Concept ${num} of ${sdD().cc.length} · ${esc(stage ? stage.title : '')}` : `Design problem ${num} of ${sdD().pc.length}`);
-  const facts = isC ? `<span>${P.sim.length} chapters</span>` : `<span class="sd-lv sd-lv-${esc((P.level||'').toLowerCase())}">${esc(P.level)}</span><span>${esc(P.focus)}</span>`;
+  const facts = isC ? `<span>${P.sim.length < 2 ? `A running model in ${P.sim[0].step.length} steps` : P.sim.length + ' chapters'}</span>` : `<span class="sd-lv sd-lv-${esc((P.level||'').toLowerCase())}">${esc(P.level)}</span><span>${esc(P.focus)}</span>`;
   root.innerHTML = `
   <div class="lr-subbar sd-sub">
     <button type="button" class="lr-back" id="sd-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span class="sd-wide">All ${isC?'concepts':'problems'}</span></button>

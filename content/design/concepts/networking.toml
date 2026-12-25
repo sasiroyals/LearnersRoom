@@ -64,48 +64,22 @@ note = "Another program on another port. Inside a data centre, private addresses
 
 # ---------- chapters ----------
 [[sim]]
-id = "address"
-title = "An address and a port"
-intro = "The laptop wants to talk to the web server at `198.51.100.4`, to the program on port **443** (HTTPS). Watch what each packet carries and who rewrites it."
-outro = "Two numbers at each end identify the conversation: (laptop address, port 51,234) and (server address, port 443). That pair of sockets is how both sides keep thousands of conversations apart."
-data = {laptop = "192.168.1.23", home = "public: 203.0.113.7", srv = "198.51.100.4:443"}
-stats = {"Hops so far" = "0"}
+id = "live"
+title = "Networks, live"
+live = "networking"
+intro = "A traveller sends a holiday picture to a photo album on the other side of the country. Nothing carries a whole picture. It is cut up, sent in pieces, and put together again. Every dot on the board is one of those pieces."
+outro = "You wrote an address on a packet, cut up a picture, lost pieces and got them back, and watched the network walk around a broken router. Now send some yourself."
 step = [
-  {from = "laptop", to = "home", msg = "to 198.51.100.4:443", talk = "From 192.168.1.23 port 51,234, to 198.51.100.4 port 443.", say = "The laptop's operating system picks a free **source port**, 51,234, and puts both addresses and both ports in the packet's headers.", stats = {"Hops so far" = "1"}},
-  {from = "home", to = "isp", msg = "from 203.0.113.7:40,001", talk = "I'll send it as my own address and remember it is yours.", say = "The home router has one public address for the whole house. It rewrites the source to `203.0.113.7` port 40,001 and notes the mapping: **NAT**.", data = {home = "40001 → .23:51234"}, stats = {"Hops so far" = "2"}, ask = {q = "Why does the home router rewrite the address?", options = ["To encrypt it", "Private addresses like 192.168.x.x cannot be used on the internet, so the house shares one public address", "To make it faster"], answer = 1, why = "There are not enough IPv4 addresses for every device. NAT lets one public address stand for many private ones."}},
-  {from = "isp", to = "router", msg = "next hop", talk = "Somewhere over there, towards 198.51.x.x.", say = "Each router looks at the destination address only and forwards the packet one hop closer.", ms = 20, took = "a dozen router hops", stats = {"Hops so far" = "12"}},
-  {from = "router", to = "srv", msg = "arrives on port 443", talk = "Here you are, port 443.", say = "The server's operating system sees port 443 and hands the data to the program listening there."},
-  {from = "srv", to = "router", msg = "reply to 203.0.113.7:40,001", talk = "Answer goes back to whoever sent it.", say = "The reply swaps source and destination. The server only ever sees the home router's public address."},
-  {from = "home", to = "laptop", msg = "to .23:51,234", talk = "This belongs to the laptop, port 51,234.", say = "The home router looks up its NAT table and passes the reply to the right device and port."},
-]
-
-[[sim]]
-id = "packets"
-title = "Cut into packets, one goes missing"
-intro = "A 50 KB page cannot travel in one piece. It is cut into **packets** of at most about 1,500 bytes, each sent on its own."
-outro = "35 packets left, 34 arrived first time, one was sent again. TCP (next concept) did that repair work so the program only ever saw a complete, ordered stream of bytes."
-data = {srv = "page: 50 KB"}
-stats = {"Packets sent" = "0", "Lost" = "0"}
-step = [
-  {from = "srv", to = "router", msg = "packets 1-35", talk = "Thirty-five pieces, numbered.", say = "50,000 bytes ÷ 1,460 bytes of data per packet = **35 packets**, each with about 40 bytes of IP and TCP headers.", stats = {"Packets sent" = "35"}},
-  {from = "router", to = "isp", msg = "packet 17 dropped", talk = "My queue is full. Packet 17, sorry.", say = "A busy router drops packet 17. Nobody is told; it just never arrives.", stats = {"Lost" = "1"}, ask = {q = "What happens to packet 17?", options = ["The laptop shows a broken page", "The receiver notices the gap and the sender resends it", "The router resends it later"], answer = 1, why = "Routers do not keep copies. The receiver acknowledges what it got, the sender sees 17 missing and sends it again."}},
-  {from = "isp", to = "home", msg = "34 of 35", talk = "Here's what made it.", say = "Packets 18 onward arrive, maybe even before 16 because they took a different path."},
-  {from = "home", to = "laptop", msg = "gap at 17", talk = "I have 1-16 and 18-35. Where is 17?", say = "The laptop acknowledges up to 16 repeatedly, which tells the sender exactly what is missing."},
-  {from = "srv", to = "router", msg = "packet 17 again", talk = "Resending 17.", say = "The server resends packet 17. The page arrives complete, about one round trip later than it would have.", ms = 40, took = "one extra round trip"},
-]
-
-[[sim]]
-id = "sockets"
-title = "Thousands of connections, one machine"
-intro = "Inside the data centre, the web server talks to the database. Every connection is a different socket. What happens when there are tens of thousands of them?"
-outro = "A machine has about 28,000 source ports to reach any one address and port. Connection pools, keep-alive and more source addresses keep you well below that."
-data = {srv = "10.0.1.5", db = "10.0.3.17:5432"}
-stats = {"Open connections" = "0", "Free ports" = "28,232"}
-step = [
-  {from = "srv", to = "db", msg = "connect from :41,000", talk = "New connection, from port 41,000.", say = "Each new connection from the web server to the database uses a new local port: (10.0.1.5:41000 → 10.0.3.17:5432).", stats = {"Open connections" = "1", "Free ports" = "28,231"}},
-  {from = "srv", to = "db", msg = "connect × 28,000", talk = "And another, and another…", say = "A burst of traffic, and the code opens a fresh connection for every request without reusing any.", stats = {"Open connections" = "28,232", "Free ports" = "0"}, ask = {q = "The next connection attempt fails. Why?", options = ["The database is down", "Every local port towards this one database address and port is in use", "The network is full"], answer = 1, why = "A socket pair must be unique. With one source address and one destination, the source port is the only thing left to vary."}},
-  {from = "srv", to = "db", msg = "EADDRNOTAVAIL", talk = "Cannot assign requested address!", say = "Linux refuses: no free port. Closed connections also linger for up to a minute in TIME_WAIT, so even closing them does not free ports at once."},
-  {from = "srv", to = "db", msg = "reuse 50 pooled connections", talk = "Let's keep 50 open and share them.", say = "A **connection pool** keeps a few long-lived connections and reuses them for every request.", stats = {"Open connections" = "50", "Free ports" = "28,182"}, ask = {q = "How many local ports do 50 pooled connections use, however many requests they serve?", options = ["50", "One per request", "28,232"], answer = 0, why = "A pooled connection keeps its socket pair, so the same 50 ports carry every request."}},
+  {from = "laptop", to = "home", msg = "An address", kind = "how it works", t = "One message, one address", say = "The phone writes the **address** of the album on a small packet, and a **port**: 443, the number of the program that shall get it. A router reads the address and passes it on.", idea = "The address finds the machine. The port finds the program on it.", panel = "letter"},
+  {from = "laptop", to = "home", msg = "A picture", kind = "problem", t = "A picture does not fit", say = "A packet carries about 1,500 bytes, and even a small picture has 18,000. So the phone cuts it into twelve packets and sends them one after another.", idea = "Everything on a network travels in small packets.", set = {cut = 12, rps = 40}, panel = "letter"},
+  {from = "laptop", to = "home", msg = "Two ways", kind = "problem", t = "They do not arrive in order", say = "There are two ways through, and each packet takes whichever the router chooses. The long way takes longer, so later packets overtake earlier ones. Put together as they come, the picture is nonsense.", idea = "Packets travel alone. Nobody promises an order.", set = {two = 1}, panel = "order"},
+  {from = "laptop", to = "home", msg = "Numbers", kind = "solution", t = "Write a number on each", say = "Now every packet carries its number. The album waits until it has them all and sorts them. How they travelled no longer matters.", idea = "Order is made at the end, not on the way.", set = {num = 1}, panel = "order"},
+  {from = "laptop", to = "home", msg = "A busy cable", kind = "problem", t = "Some never arrive", say = "Today the cables are busy, and one packet in twenty is thrown away by a full router. That sounds harmless. But a picture needs **all twelve**, so nearly half of the pictures have a gap.", idea = "A small loss for packets is a large loss for pictures.", set = {loss = 0.05}, panel = "loss"},
+  {from = "laptop", to = "home", msg = "Send again", kind = "solution", t = "Ask for the one that is missing", say = "The album looks at the numbers and says: seven is missing. The phone sends only seven again. It costs one more trip, and every picture is complete.", idea = "Number, check, and send again: that makes a reliable line from an unreliable one.", set = {again = 1}, panel = "loss"},
+  {from = "laptop", to = "home", msg = "Wide or near?", kind = "insight", t = "Two reasons why things take time", say = "The way takes the same time for a letter and a film. Pushing the bytes into the cable does not. For a small picture the way counts. For a film the width of the cable counts.", idea = "Small things are slow because of distance, large things because of width.", panel = "size"},
+  {from = "laptop", to = "home", msg = "A router dies", kind = "problem", t = "The short way breaks", say = "A router loses power. The first router does not know that yet and still sends packets there. They vanish, are missed, and are sent again. Pictures still arrive, but late.", idea = "Sending again hides a broken way, and makes it slow.", set = {dead = 1}, panel = "loss"},
+  {from = "laptop", to = "home", msg = "Around it", kind = "solution", t = "The network finds another way", say = "Routers tell their neighbours what they can reach. After a short while the first one knows and sends everything along the long way. A little slower, and nothing is lost there.", idea = "Many ways through: that is why a network survives.", set = {round = 1}, panel = "order"},
+  {from = "laptop", to = "home", msg = "The whole design", kind = "complete design", t = "What carries every website", say = "An address and a port, small packets with numbers, missing ones sent again, and routers that go around trouble. Your program sees none of this. It just gets the picture.", idea = "Packets, addresses, order, repair. Everything in the next chapters stands on this.", set = {dead = 0, round = 0, loss = 0.01}, panel = "sum"},
 ]
 
 [play]
@@ -160,18 +134,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Addresses, ports and NAT", text = ["The IP address gets the packet to the right machine; the port gets it to the right program. The client's operating system picks a temporary port for its end.", "At home and in the cloud, private addresses sit behind NAT. Inbound connections only work where something forwards them, which is a security feature as much as an addressing trick."], sim = "address"},
-  {title = "Packets get lost and reordered", text = ["Big messages are cut into numbered packets. Routers may drop or reorder them. The receiver acknowledges what arrived; the sender resends what did not.", "Every loss costs at least one round trip of waiting, which is why lossy mobile networks feel slow even with plenty of bandwidth."], sim = "packets"},
-  {title = "Sockets are a finite resource", text = ["Every connection from one machine to one database address and port needs its own local port, and only about 28,000 exist. Closed connections also stay in TIME_WAIT for up to a minute.", "Reuse connections (pools, keep-alive), or spread over more addresses, rather than opening one per request."], sim = "sockets"},
+  {title = "Addresses, ports and NAT", text = ["The IP address gets the packet to the right machine; the port gets it to the right program. The client's operating system picks a temporary port for its end.", "At home and in the cloud, private addresses sit behind NAT. Inbound connections only work where something forwards them, which is a security feature as much as an addressing trick."], sim = "live"},
+  {title = "Packets get lost and reordered", text = ["Big messages are cut into numbered packets. Routers may drop or reorder them. The receiver acknowledges what arrived; the sender resends what did not.", "Every loss costs at least one round trip of waiting, which is why lossy mobile networks feel slow even with plenty of bandwidth."], sim = "live"},
+  {title = "Sockets are a finite resource", text = ["Every connection from one machine to one database address and port needs its own local port, and only about 28,000 exist. Closed connections also stay in TIME_WAIT for up to a minute.", "Reuse connections (pools, keep-alive), or spread over more addresses, rather than opening one per request."], sim = "live"},
 ]
 choose = [
   {q = "Where should the database live on the network?", option = [
     {name = "On a public IP so developers can reach it", grade = "Weak", text = "Anything on the internet can now try to connect and guess passwords."},
-    {name = "On a private address, reachable only from the app servers' network", grade = "Strong", text = "Nothing outside can even open a connection. Developers use a bastion or VPN.", sim = "address"},
+    {name = "On a private address, reachable only from the app servers' network", grade = "Strong", text = "Nothing outside can even open a connection. Developers use a bastion or VPN.", sim = "live"},
     {name = "On a public IP with a strong password", grade = "Weak", text = "Better than nothing, but one leaked password or unpatched bug is enough."},
   ]},
   {q = "A proxy opens a new connection to the backend for every request and starts failing at high load with \"cannot assign requested address\". Fix?", option = [
-    {name = "Reuse connections with keep-alive or a pool", grade = "Strong", text = "A few hundred long-lived connections carry all the traffic, and ports stop running out.", sim = "sockets"},
+    {name = "Reuse connections with keep-alive or a pool", grade = "Strong", text = "A few hundred long-lived connections carry all the traffic, and ports stop running out.", sim = "live"},
     {name = "Restart the proxy every hour", grade = "Weak", text = "It hides the symptom until the next burst."},
     {name = "Add more source IP addresses", grade = "Good", text = "Each address brings another 28,000 ports. Useful at huge scale, but reuse is the real fix."},
   ]},

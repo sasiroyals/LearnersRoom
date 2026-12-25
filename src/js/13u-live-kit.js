@@ -13,8 +13,9 @@
 export function kRand(seed){ let a = seed >>> 0; return ()=>{ a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const GO = 0, WAIT = 1, WORK = 2;
 /* look: a hop shorter than this many ms is still drawn that long, so the eye can follow it (its time in the numbers is the real one) */
-export function kPlay({n, rate, seed, make, setup, keep, look = 0}){
-  const R = kRand(seed || 7), H = [], out = []; let seq = 0, left = n;
+/* even: requests come at a steady beat instead of at random, for a story about one request */
+export function kPlay({n, rate, seed, make, setup, keep, look = 0, even}){
+  const R = kRand(seed || 7), gap = m=> even ? m*(.8 + .4*R()) : -Math.log(1 - R())*m, H = [], out = []; let seq = 0, left = n;
   const less = (a, b)=> a.t < b.t || a.t===b.t && a.i < b.i;
   const push = (t, f)=>{ const e = {t, i:seq++, f}; let k = H.length; H.push(e); while(k){ const p = k - 1 >> 1; if(!less(e, H[p])) break; H[k] = H[p]; k = p; } H[k] = e; };
   const pop = ()=>{ const top = H[0], e = H.pop(); if(H.length){ let k = 0; for(;;){ let c = 2*k + 1; if(c >= H.length) break; if(c + 1 < H.length && less(H[c + 1], H[c])) c++; if(!less(H[c], e)) break; H[k] = H[c]; k = c; } H[k] = e; } return top; };
@@ -42,9 +43,9 @@ export function kPlay({n, rate, seed, make, setup, keep, look = 0}){
       if(S.busy < S.c && !S.q.length){ S.busy++; go(); } else S.q.push({go, r});
     }
   }
-  const arrive = ()=>{ const r = {t0:s.t, t3:Infinity, leg:[], i:n - left}; out.push(r); left--; step(r, make(r, s), null); if(left > 0) push(s.t + s.exp(1000/(typeof rate==='function' ? rate(s.t) : rate)), arrive); };
+  const arrive = ()=>{ const r = {t0:s.t, t3:Infinity, leg:[], i:n - left}; out.push(r); left--; step(r, make(r, s), null); if(left > 0) push(s.t + gap(1000/(typeof rate==='function' ? rate(s.t) : rate)), arrive); };
   if(setup) setup(s);
-  push(s.exp(1000/(typeof rate==='function' ? rate(0) : rate)), arrive);
+  push(gap(1000/(typeof rate==='function' ? rate(0) : rate)), arrive);
   while(H.length){ const e = pop(); s.t = e.t; e.f(); }
   if(keep) out.sort((a, b)=> a.t0 - b.t0);
   if(keep) out.forEach(r=>{ r.show = Math.max(r.t3, ...r.leg.map(l=> l[4])); });
@@ -113,7 +114,7 @@ export const kPart = (id, kind, label, x, y, o)=> Object.assign({id, kind, label
 export const kLoad = b=> ({state:b >= 1 ? 'over' : b >= .9 ? 'hot' : b >= .7 ? 'warm' : 'ok', tag:b >= 1 ? 'Overloaded' : Math.round(b*100) + '% busy'});
 export const kN = v=> v==null || !isFinite(v) ? '–' : Math.abs(v) >= 1e6 ? (v/1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : Math.round(v).toLocaleString('en');
 export const kMs = v=> v==null || !isFinite(v) ? '–' : v >= 10000 ? Math.round(v/1000) + ' s' : v >= 1000 ? (v/1000).toFixed(1) + ' s' : v < 9.95 && v % 1 ? v.toFixed(1) + ' ms' : Math.round(v) + ' ms';
-export const kPct = v=> !isFinite(v) ? '–' : v > 0 && v < .0095 ? (v*100).toFixed(1) + '%' : Math.round(v*100) + '%';
+export const kPct = v=> !isFinite(v) ? '–' : v > 0 && v < .0095 ? (v*100).toFixed(1) + '%' : v > .99 && v < 1 ? Math.min(99.9, v*100).toFixed(1) + '%' : Math.round(v*100) + '%';
 export const kRow = (a, b, c)=> `<div class="st-row${c ? ' ' + c : ''}"><span>${a}</span><b>${b}</b></div>`;
 /* bars to compare: [name, value, words, tone, chosen] */
 export function kBars(rows){ const m = Math.max(...rows.map(r=> r[1]).filter(isFinite), 1e-9); return `<div class="st-bars">${rows.map(([t, v, w, tone, me])=> `<div class="${tone || ''}${me ? ' me' : ''}"><span>${t}</span><i><u style="width:${(100*Math.min(1, (isFinite(v) ? v : m)/m)).toFixed(1)}%"></u></i><b>${w}</b></div>`).join('')}</div>`; }
@@ -138,3 +139,6 @@ export const kP99 = ['Slowest 1%', M=> M.stuck ? Infinity : M.p99, v=> v===Infin
 /* n things asked for unequally, like pages or songs: the k-th most popular is asked for 1/k^a as often as the first */
 export function kPopular(n, a = 1){ const c = new Float64Array(n); let s = 0; for(let i = 0; i < n; i++) c[i] = s += 1/Math.pow(i + 1, a); const p = i=> (c[i] - (i ? c[i - 1] : 0))/s;
   return {p, pick(u){ let lo = 0, hi = n - 1; u *= s; while(lo < hi){ const m = lo + hi >> 1; if(c[m] < u) lo = m + 1; else hi = m; } return lo; }}; }
+/* where the time of one request goes, piece after piece: [name, ms, tone]; tone 'wait' for the way, '' for work */
+export function kWater(rows, end){ const all = rows.reduce((s, r)=> s + r[1], 0), top = end || all || 1; let at = 0;
+  return `<div class="st-water">${rows.map(([t, ms, tone])=>{ const a = at; at += ms; return `<div class="${tone || ''}"><span>${t}</span><i><u style="margin-left:${(100*a/top).toFixed(1)}%;width:${Math.max(1.5, 100*ms/top).toFixed(1)}%"></u></i><b>${ms ? kMs(ms) : '–'}</b></div>`; }).join('')}</div>`; }
