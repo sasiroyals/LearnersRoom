@@ -541,4 +541,52 @@ module.exports = {
     async exact(solve, want, near) { const M = await solve({ rps: 100, n: 4 }); /* 40 a second on average, 103.68 million a month, 400 KB each */ want(near(M.B.out, 103.68e6 * 400 / 1e6 * .09, .001), `going out ${M.B.out}`); want(near(M.B.log, 103.68e6 * 20 / 1e6 * .5, .001), `logs ${M.B.log}`); want(near(M.busy, .25, .001), `busy ${M.busy}`); },
     goals: [[['seg', 'kb', 80]], [['seg', 'log', 1], ['seg', 'auto', 1], ['seg', 'cold', 1]], [['seg', 'plan', 1], ['seg', 'spot', 1]]],
   },
+  'url-shortener': {
+    deck: 'system-design',
+    claims: [
+      ['one server cannot take the radio, six can but the table cannot', (_, S) => S(3).stuck && S(3).at === 'app' && S(4).stuck && S(4).at === 'db' && S(4).app < .75], ['a cache makes the table bored', (_, S) => !S(5).stuck && S(5).db < .6],
+      ['a fifth of the links answers nearly nine in ten', (_, S) => S(6).hit > .86 && S(6).hit < .9], ['one guess in 26 is taken, a counter never', (_, S) => Math.round(1 / S(7).taken) === 26 && S(8).tries === 1],
+      ['301 saves almost a third', (_, S) => S(9).come < .71 * S(8).come], ['without the cache it stops, with a second it does not', (_, S) => S(10).stuck && S(10).at === 'db' && !S(11).stuck && S(11).ask < 2750]],
+    async exact(solve, want, near) {
+      /* the k most popular of n links get H(k)/H(n) of the clicks when the i-th is clicked 1/i as often as the first */
+      const H = n => Math.log(n) + .5772157 + 1 / (2 * n), M = await solve({ rps: 21000, n: 6, cache: 1, size: .05 });
+      want(near(M.hit, H(10000) / H(200000), .001) && near(M.ask, 21000 * (1 - M.hit), .001), `found ${M.hit.toFixed(4)}, exact ${(H(10000) / H(200000)).toFixed(4)}`);
+    },
+    goals: [[['rps', 20100], ['more', 'n'], ['more', 'n'], ['more', 'n'], ['more', 'n'], ['more', 'n'], ['more', 'n'], ['seg', 'cache', 1]], [['more', 'cn'], ['kill', 'cn']], [['seg', 'code', 'count']]],
+  },
+  'rate-limiter': {
+    deck: 'system-design',
+    claims: [
+      ['the script drowns the API, a bucket saves it', (_, S) => S(2).stuck && !S(3).stuck && S(3).pass < 105], ['ten gateways give it ten times the limit', (_, S) => S(4).pass > 990 && S(4).pass < 1010],
+      ['reading then writing lets far too much through, one move does not', (_, S) => S(5).pass > 2000 && !S(5).stuck && S(7).pass < 105], ['a million is too much for one store', (_, S) => S(8).stuck && S(8).at === 'st'],
+      ['sixteen shards are fine but for the one of the script', (_, S) => S(9).stuck && S(9).hot >= 1 && S(9).cold < .7 && !S(10).stuck], ['without counters the API still carries everybody', (_, S) => !S(11).stuck && S(11).good === 1000000 && S(11).pass === 40000]],
+    async exact(solve, want, near) {
+      /* a bucket gives what it fills up by, times the number of buckets */
+      for (const n of [3, 7]) { const M = await solve({ bot: 1, way: 'own', n }); want(near(M.pass, n * 100, .01), `${n} gateways let ${M.pass} through, exact ${n * 100}`); }
+    },
+    goals: [[['seg', 'way', 'atom'], ['more', 'k'], ['more', 'k'], ['more', 'k'], ['more', 'k'], ['more', 'k'], ['more', 'k']], [['rps', 900000], ['more', 'k'], ['more', 'k'], ['more', 'k'], ['more', 'k'], ['more', 'k'], ['seg', 'pre', 1]], [['seg', 'dead', 1]]],
+  },
+  'distributed-cache': {
+    deck: 'system-design',
+    claims: [
+      ['one server is too small when it gets busy', (_, S) => !S(1).stuck && S(2).stuck && S(2).hit > .6 && S(2).hit < .67], ['four hold half of everything and the database rests', (_, S) => S(3).kept === .5 && S(3).db < .5],
+      ['dividing moves four in five, a ring about a fifth', (_, S) => S(4).stuck && Math.abs(S(4).moved - .8) < .01 && S(5).moved < .24 && !S(5).stuck], ['a lost server drowns the database, a copy does not', (_, S) => S(6).stuck && !S(7).stuck && S(7).hit > .89],
+      ['one key is too much for one server until it is kept close', (_, S) => S(9).stuck && S(9).at === 'n' && !S(10).stuck], ['the whole design has room', (_, S) => S(11).busy < .7]],
+    async exact(solve, want, near) {
+      /* from n - 1 to n servers by the rest of a division, a key stays when both rests agree: 1 in n */
+      for (const n of [4, 7]) { const M = await solve({ n, grew: 1, place: 'mod' }); want(near(M.moved, 1 - 1 / n, .01), `${M.moved} moved to ${n}, exact ${1 - 1 / n}`); }
+    },
+    goals: [[['seg', 'place', 'ring'], ['more', 'n'], ['more', 'n'], ['more', 'n'], ['seg', 'grew', 1]], [['seg', 'grew', 0], ['seg', 'dead', 1], ['seg', 'rep', 1]], [['rps', 300000], ['seg', 'hot', 1], ['seg', 'near', 1]]],
+  },
+  'id-generator': {
+    deck: 'system-design',
+    claims: [
+      ['one row cannot count that fast', (_, S) => !S(1).stuck && S(2).stuck], ['chance is twice as long', (_, S) => S(3).bits === 128 && S(4).bits === 64], ['two servers with one number make nearly a quarter double', (_, S) => S(5).twice > .22 && S(5).twice < .25 && S(4).twice === 0 && S(6).twice === 0],
+      ['a clock that goes back makes doubles, the guard none', (_, S) => S(7).twice > .05 && S(8).twice === 0 && !S(8).stuck], ['four in a zone are too few, six are enough', (_, S) => S(9).stuck && !S(10).stuck], ['ten at a time is a tenth of the calls', (_, S) => S(11).calls === S(10).calls / 10]],
+    async exact(solve, want, near) {
+      /* two of n servers with the same number: in every full millisecond the one that made fewer made only doubles, close to 1/n of all */
+      const M = await solve({ rps: 200000, how: 'time', n: 8, reg: 0 }); want(near(M.twice, 1 / 8, .05), `doubles ${M.twice}, exact about ${1 / 8}`);
+    },
+    goals: [[['seg', 'reg', 1]], [['seg', 'clock', 1], ['more', 'n'], ['seg', 'guard', 1]], [['seg', 'z', 2], ['seg', 'dead', 1], ['more', 'n'], ['more', 'n']]],
+  },
 };

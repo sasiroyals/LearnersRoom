@@ -71,6 +71,26 @@ note = "The real source of truth. The cache only holds copies, so anything evict
 
 # ---------- simulations ----------
 [[sim]]
+id = "live"
+title = "Distributed cache, live"
+live = "distributed-cache"
+intro = "A shop asks its database the same questions all day. You build the memory that stands in front of it: first one server, then many that act as one. The model places 100,000 real keys, so you see exactly what moves."
+outro = "Many small memories that act as one big one: a ring to find things, a copy for each server, and a closer place for what everybody wants. Now operate it."
+step = [
+  {from = "app", to = "n1", msg = "One memory", kind = "how it works", t = "Ask the memory first", say = "App servers need 40,000 things a second. They ask a **cache** first. What is there comes back in about a millisecond. What is missing is read from the database, and the cache keeps it for the next one.", idea = "Memory in front, truth behind. Most questions never get past the front.", set = {rps = 40000}, panel = "one"},
+  {from = "app", to = "n1", msg = "It is full", kind = "problem", t = "One memory is too small", say = "The shop is busy: 90,000 reads a second. One server has room for an eighth of the things. Popular ones stay and others are thrown out, but more than a third of the reads still miss. The database is asked more than it can answer.", idea = "A cache only helps with what fits in it.", set = {rps = 90000}, panel = "grow"},
+  {from = "app", to = "n1", msg = "Four servers", kind = "solution", t = "Four memories that act as one", say = "Each thing gets one home: take its number, divide by four, and the rest says which server. Every app server works that out by itself, so nobody has to be asked. Together the four hold half of everything.", idea = "If everybody can calculate where a thing is, nobody has to look for it.", set = {n = 4}, panel = "room"},
+  {from = "app", to = "n1", msg = "One more", kind = "problem", t = "Add one, and nearly everything moves", say = "You add a fifth server. Now you divide by **five**, and the rest is different for four things in five. The servers are full of things nobody looks for there any more, and the database gets it all.", idea = "A rule that depends on the number of servers breaks when that number changes.", set = {n = 5, grew = 1}, panel = "move"},
+  {from = "app", to = "n1", msg = "A ring", kind = "solution", t = "Only its own share moves", say = "Put servers and things on a **ring**. A thing belongs to the next server along the way. A new server takes a piece from its neighbours, about a fifth, and everything else stays where it is.", idea = "When something joins or leaves, only its own share should move.", set = {place = "ring"}, panel = "move"},
+  {from = "app", to = "n1", msg = "One dies", kind = "problem", t = "A fifth of the memory is gone", say = "The day gets busy: 150,000 reads a second on five filled servers. Then one of them breaks. Its things are missing at once, and all those reads fall on the database, which gives in.", idea = "Losing part of a cache does not lose data. It loses the shield.", set = {grew = 0, rps = 150000, dead = 1}, panel = "lost"},
+  {from = "app", to = "n1", msg = "A copy of each", kind = "solution", t = "Every server has a twin", say = "Each server sends what it is told to a **copy** on another machine. If one breaks, its copy answers within seconds. The database hardly notices.", idea = "A shield you cannot do without needs a second one behind it.", set = {rep = 1}, panel = "lost"},
+  {from = "app", to = "n1", msg = "What it costs", kind = "trade-off", t = "Quick, or quite safe?", say = "The copy is told a moment **later**, so that nobody has to wait. If a server dies, the last millisecond of changes is gone. You could wait for the copy each time, and pay with slower writes.", idea = "For a cache you choose speed. The truth is in the database anyway.", panel = "late"},
+  {from = "app", to = "n1", msg = "Everybody wants it", kind = "problem", t = "One thing, wanted by everyone", say = "A star shows a pair of shoes. Suddenly **30%** of 300,000 reads ask for that one thing. It lives on one server, and that server cannot answer them all. The others have time.", idea = "Many servers help with many keys. They do not help with one.", set = {dead = 0, hot = 1, rps = 300000}, panel = "hot"},
+  {from = "app", to = "n1", msg = "Closer", kind = "solution", t = "Keep it where it is asked", say = "Each app server now keeps such a thing in its own memory for a second. It asks the cache once a second instead of thousands of times. The busy server is just like the others again.", idea = "The hottest things should be closest to those who ask.", set = {near = 1}, panel = "hot"},
+  {from = "app", to = "n1", msg = "All together", kind = "complete design", t = "The complete design", say = "Six servers on a ring share the keys, each with a copy. A new one takes only its share, a broken one is replaced by its twin, and the hottest things never leave the app servers. The database sees a fraction.", idea = "Everybody can find everything, and nothing is needed twice.", set = {hot = 0, near = 0, n = 6}, panel = "sum"},
+]
+
+[[sim]]
 id = "get"
 title = "Read a key"
 intro = "The app needs `user:42`. It must find the right node without a central lookup."

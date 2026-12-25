@@ -82,6 +82,9 @@ export function kStats(q, rate){
   const avg = T.reduce((s, v)=> s + v, 0)/(T.length || 1), top = (at(.99) || 1)*1.25, bins = new Array(24).fill(0); T.forEach(v=>{ bins[Math.min(23, Math.floor(v/top*24))]++; });
   return {p50:at(.5), p95:at(.95), p99:at(.99), avg, top, bins, bad:1 - ok.length/(b.length || 1), out:rate*ok.length/(b.length || 1), wait:ok.reduce((s, r)=> s + (r.wait || 0), 0)/(ok.length || 1), flight:rate*avg/1000};
 }
+/* heavy traffic: only one request in `every` keeps its dots, so the board stays readable. All of them still count in
+   the lines, because the run is the same (the chapter says so in its `thin`) */
+export const kThin = (q, every)=>{ if(every > 1) q.forEach((r, i)=>{ if(!r.bg && i % every) r.leg = r.leg.filter(l=> l[0]===WAIT); }); return q; };
 /* a gate: requests wait at it (yield ['take', gate, from]) until open(gate) lets all of them through */
 export const kGate = (s, id)=> s.st(id, 0);
 export const kOpen = (s, G)=>{ G.c = 1e9; s.wake(G); };

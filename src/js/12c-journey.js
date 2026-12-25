@@ -27,7 +27,7 @@ export function sdJGoals(P, pick){
   const G = ((P.play || {}).goal || []).map((g,i)=>({g, i})).filter(({g})=> pick(g));
   if(!G.length) return '';
   return `<ol class="sd-jgoals">${G.map(({g})=>`<li>${sdFmt(g.text)}${g.win ? `<span class="sd-mini">${sdFmt(g.win)}</span>` : ''}</li>`).join('')}</ol>`
-    + `<button type="button" class="btn sd-jrun" data-jrun="1">Open Run it yourself</button>`;
+    + `<button type="button" class="btn sd-jrun" data-jrun="1">${P.sim.some(s=> s.live) ? 'Open it in Operate It' : 'Open Run it yourself'}</button>`;
 }
 /* scenarios whose steps break something (a part goes down or a link is cut) */
 export function sdJFailSims(P){ return P.sim.map((s,j)=>({s, j})).filter(({s})=> (s.down || []).length || (s.cut || []).length || s.step.some(st=> (st.down || []).length || (st.cut || []).length)); }
@@ -108,7 +108,7 @@ export function sdJourney(P, W, key){
 /* wire the journey's own buttons (called after the walkthrough is drawn) */
 export function sdJourneyBind(body){
   body.querySelectorAll('[data-jnext]').forEach(b=> b.onclick = ()=>{ sd.sec = +b.dataset.jnext; sdRenderWalk(); });
-  body.querySelectorAll('[data-jrun]').forEach(b=> b.onclick = ()=>{ sd.mode = 'play'; sd.run = 'live'; sdStop(); sdRenderProb(); const p = $('#sd-playground'); if(p) p.scrollIntoView({block:'nearest', behavior:RM?'auto':'smooth'}); });
+  body.querySelectorAll('[data-jrun]').forEach(b=> b.onclick = ()=>{ if(sdProb().sim.some(s=> s.live)){ sd.mode = 'op'; sd.guide = 2; } else sd.mode = 'play'; sd.run = 'live'; sdStop(); sdRenderProb(); const p = $('#sd-playground'); if(p) p.scrollIntoView({block:'nearest', behavior:RM?'auto':'smooth'}); });
   body.querySelectorAll('[data-jarch]').forEach(b=> b.onclick = ()=>{ if(sd.mode!=='watch'){ sd.mode = 'watch'; sdStop(); sdRenderProb(); } arOpen(); });
   body.querySelectorAll('[data-jdef]').forEach(b=> b.onchange = ()=>{ const D = sdJDefended(sd.id); D[b.dataset.jdef] = b.checked; store.set(sdJKey(sd.id), JSON.stringify(D)); const n = $('#sd-jdef-n'); if(n) n.textContent = `${Object.values(D).filter(Boolean).length} of ${(sdProb().walk.req.nfr||[]).length} ready.`; });
 }
