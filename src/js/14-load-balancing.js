@@ -2,7 +2,7 @@
    set; each server has its own four workers and its own line, so a bad pick is a real wait. */
 import { SD_LIVE } from './13s-story.js';
 import { kBars, kBusyCard, kBusyOut, kCards, kDiff, kDots, kFail, kFailCard, kGrow, kKeep, kLoad, kMs, kN, kP99, kPart, kPct, kPlay, kRow, kStats } from './13u-live-kit.js';
-
+{   /* its own names */
 const RTT = 40, WORKERS = 4, QUICK = 20, UPLOAD = 400, UP_SHARE = .05, LOGIN = 1;
 const RULES = [['rand', 'At random'], ['rr', 'In turn'], ['two', 'Better of two'], ['least', 'Least busy']], RULE = Object.fromEntries(RULES);
 /* rps traffic, n servers, down of them broken, seen: the balancer knows it, pol the rule, up: some requests are photo
@@ -87,3 +87,4 @@ SD_LIVE['load-balancing'] = {
       {text:'Keep the server dead and get back to **0% failed** at under **80%** busy.', test:(c, M)=> c.down > 0 && !M.stuck && M.bad < .001 && M.busy < .8 && c.rps >= 300, win:'Health checks find the dead one. Spare servers carry its share.'}],
   },
 };
+}

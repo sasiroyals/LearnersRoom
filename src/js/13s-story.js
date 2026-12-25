@@ -72,10 +72,11 @@ function stNode(g, n, go, at){
 function stPaint(g, n, ring){
   const el = g.el, tint = RIG_KINDS[SD_RIG[n.kind] || n.kind].tint;
   el.querySelector('.rig-g').innerHTML = s3Image(ST_F, s3Picture(n.kind, tint, {n:n.n, down:n.down, bad:n.state==='over', yaw:ST_YAW}), 's3-pic');
+  el.querySelector('.rig-g').setAttribute('transform', n.zoom ? `scale(${n.zoom})` : '');   /* a bigger machine is drawn bigger */
   el.querySelector('.sd-lbl').textContent = n.label; el.dataset.state = n.state || '';
   const w = n.tag ? n.tag.length*7.1 + 26 : 0; el.querySelector('.st-tag').setAttribute('transform', `translate(0,${(n.low ? .42 : -.98)*ST_K})`);
   el.querySelector('.st-tag').innerHTML = n.tag ? `<g><g transform="translate(0,${n.low ? 47 : 0})"><rect x="${-w/2}" y="-22" width="${w}" height="20" rx="10"/><circle cx="${-w/2 + 11}" cy="-12" r="3.5"/><text x="${7}" y="-8" text-anchor="middle">${esc(n.tag)}</text></g></g>` : '';
-  el.querySelector('.st-pips').innerHTML = n.pips ? [0, 1, 2, 3].map(i=> `<circle cx="${(i - 1.5)*11}" cy="27" r="3.6"/>`).join('') : '';
+  el.querySelector('.st-pips').innerHTML = n.pips ? Array.from({length:n.pips > 1 ? n.pips : 4}, (_, i)=> `<circle cx="${(i - ((n.pips > 1 ? n.pips : 4) - 1)/2)*11}" cy="27" r="3.6"/>`).join('') : '';
   if(ring){ const r = el.querySelector('.sd-ring'), c = r.cloneNode(); c.style.setProperty('--at', '0ms'); r.replaceWith(c); }
 }
 

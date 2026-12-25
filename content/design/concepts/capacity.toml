@@ -46,45 +46,24 @@ note = "Has its own capacity. A system's throughput is capped by its most satura
 
 # ---------- chapters ----------
 [[sim]]
-id = "little"
-title = "Little's law: rate × time = in progress"
-intro = "The service finishes 100 requests a second and each takes 50 ms. How many are in progress at any moment?"
-outro = "100 a second × 0.05 s = 5 in progress on average. Little's law works for any stable system, and it is how you size thread pools, connection pools and worker counts."
-data = {w = "busy: 0 of 8"}
-stats = {"Throughput" = "100 /s", "Time each" = "50 ms", "In progress" = "?"}
+id = "live"
+title = "Capacity, live"
+live = "capacity"
+intro = "Harborline sells ferry tickets. Every booking keeps one worker busy until it is done. Follow the desk from a slow Tuesday to the first weekend of summer, and work out how many servers it needs. Everything on the board is a running model."
+outro = "You counted the workers with one multiplication, met the point where waiting explodes, and turned it into a number of servers. Now plan it yourself."
 step = [
-  {from = "client", to = "lb", msg = "100 requests a second", talk = "Here we come, about one every 10 ms.", say = "Requests arrive at about 100 a second, at random moments."},
-  {from = "lb", to = "w", msg = "to a free worker", talk = "Worker 3 is free, go.", say = "Each takes 50 ms. A new one arrives every 10 ms on average, so several overlap.", data = {w = "busy: about 5 of 8"}, ask = {q = "On average, how many requests are in progress?", options = ["1", "5", "100"], answer = 1, why = "Little's law: 100 per second × 0.05 seconds = 5."}},
-  {from = "w", to = "db", msg = "queries", talk = "Database, a quick read.", say = "The same law applies at every layer: the database sees 100 queries a second at 5 ms, so about 0.5 in progress.", ms = 5, took = "an indexed read"},
-  {from = "lb", to = "client", msg = "replies", talk = "Done.", say = "5 of 8 workers busy on average: **62% utilisation**.", stats = {"In progress" = "5"}},
-]
-
-[[sim]]
-id = "knee"
-title = "The knee: from 60% to 95% busy"
-intro = "Traffic grows from 100 to 150 a second, 94% of what 8 workers can do. Watch the queue. The numbers come from the standard M/M/c queue model (random arrivals, 50 ms average work, 8 workers), the same model the lab uses."
-outro = "Traffic rose 50%, but the average wait in the queue went from about 3 ms to about 80 ms and the p95 more than doubled, because at 94% busy a burst often finds every worker taken and the queue takes a long time to drain. This is why systems are run well below 100%."
-data = {lb = "queue: 0", w = "busy: 5 of 8"}
-stats = {"Utilisation" = "62%", "p95" = "about 150 ms"}
-step = [
-  {from = "client", to = "lb", msg = "now 150 a second", talk = "A busy hour.", say = "Arrivals rise to 150 a second. Work per request is unchanged.", stats = {"Utilisation" = "94%"}},
-  {from = "lb", to = "w", msg = "all 8 busy", talk = "No free worker. Wait here.", say = "More and more often, a request arrives when all 8 are busy and must queue.", data = {lb = "queue: 12", w = "busy: 8 of 8"}, ask = {q = "Utilisation went from 62% to 94%. Roughly what happens to the time spent waiting in the queue?", options = ["Rises about 50%, like the traffic", "Rises many times over", "Stays the same"], answer = 1, why = "Waiting time grows roughly like 1 ÷ (1 − utilisation), so the last stretch towards 100% costs far more than the first."}},
-  {from = "lb", to = "client", msg = "slow replies", talk = "Sorry for the wait.", say = "The average wait in the queue is now about 80 ms, up from 3 ms, and the p95 is about 350 ms. The extra time is queueing, not work.", stats = {"p95" = "about 350 ms", "Average queue wait" = "about 80 ms"}},
-  {from = "client", to = "lb", msg = "170 a second", talk = "Even more of us!", say = "Now arrivals exceed what 8 workers can ever finish (160 a second).", stats = {"Utilisation" = "over 100%"}},
-  {from = "lb", to = "client", msg = "timeouts", talk = "The queue never empties.", say = "Past 100%, the queue grows without limit until requests time out. That is **saturation**: throughput stays at 160, only waiting grows.", data = {lb = "queue: growing"}, ask = {q = "Arrivals stay above 160 a second. Does a bigger queue help?", options = ["Yes, nobody gets rejected", "No: it only makes everyone wait longer. Add capacity or shed load", "Yes, it raises throughput"], answer = 1, why = "Throughput is capped at 8 ÷ 0.05 s = 160 a second. A longer queue just stores more people who will time out."}},
-]
-
-[[sim]]
-id = "plan"
-title = "Capacity planning: headroom on purpose"
-intro = "Peak traffic next month is forecast at 300 a second. How many workers, and why not just 300 × 0.05 = 15?"
-outro = "15 workers would be 100% busy at peak: saturated. 20 to 22 workers keep the p95 near the work time and leave room for a failed machine or a burst. Capacity planning is that choice, made before the peak arrives."
-stats = {"Needed at 100%" = "15", "Planned" = "-"}
-step = [
-  {from = "client", to = "lb", msg = "forecast: 300/s at peak", talk = "Black Friday is coming.", say = "Start from the forecast peak, not the average."},
-  {from = "lb", to = "w", msg = "300 × 0.05 = 15", talk = "Fifteen workers' worth of work.", say = "Little's law gives the work: 15 workers would be busy 100% of the time.", ask = {q = "How many workers do you plan for?", options = ["15", "About 20 to 22 (70 to 75% busy), plus room to lose a machine", "300"], answer = 1, why = "At 70 to 75% the queue stays short and a failed machine or a surprise burst does not push you over the edge."}},
-  {from = "w", to = "db", msg = "check the database too", talk = "Database, can you take 300 a second?", say = "The plan covers every resource on the path: database, connection pools, queues, downstream services. The tightest one sets the real capacity."},
-  {from = "lb", to = "client", msg = "p95 about 150 ms", talk = "Fast, even at peak.", say = "With 22 workers at 68% busy, the average wait is under 1 ms: the p95 of about 150 ms is the work itself.", stats = {"Planned" = "22 workers", "p95" = "about 150 ms"}},
+  {from = "client", to = "lb", msg = "Ten a second", kind = "how it works", t = "How many workers are busy?", say = "Ten bookings arrive each second and each takes 0.2 seconds. Multiply: 10 × 0.2 = **2** workers busy, on average. Count the lights under the server, they agree.", idea = "Busy workers = arrivals a second × seconds each. This is Little's law.", set = {rps = 10}, panel = "little"},
+  {from = "client", to = "lb", msg = "A busier day", kind = "insight", t = "Twice the traffic, twice the workers", say = "Twenty a second now arrive, so four of the eight workers are busy. You did not have to measure anything. The multiplication told you before it happened.", idea = "Two of the three numbers always give you the third.", set = {rps = 20}, panel = "little"},
+  {from = "client", to = "lb", msg = "A slow partner", kind = "problem", t = "Same traffic, slower work", say = "The payment partner has a bad day and each booking takes 0.5 seconds instead of 0.2. Nobody new came, yet 20 × 0.5 = **10** workers are needed and there are eight. The line starts to grow.", idea = "Slow work fills a system exactly like more traffic does.", set = {S = 500}, panel = "grow"},
+  {from = "client", to = "lb", msg = "Near the top", kind = "problem", t = "90% busy feels nothing like 60%", say = "The partner is fast again and 36 bookings a second arrive. The workers are 90% busy. That sounds efficient, but a free worker is now rare, so almost every burst becomes a line.", idea = "Waiting does not rise steadily. It bends upward near the top: the **knee**.", set = {S = 200, rps = 36}, panel = "knee"},
+  {from = "client", to = "lb", msg = "The last percent", kind = "impact", t = "Two more a second", say = "Only two more bookings a second, 5% more traffic. Look at how much the slowest wait grew. This is why a system that was fine last week falls apart on a normal Friday.", idea = "Past the knee, small growth has a big price.", set = {rps = 38}, panel = "tail"},
+  {from = "client", to = "lb", msg = "A second server", kind = "solution", t = "Add room, lose the line", say = "A second server doubles the workers. The same 38 a second now keep under half of them busy, and the wait almost vanishes. The bookings still take 0.2 seconds each.", idea = "You buy capacity to remove waiting, not to make work faster.", set = {n = 2}, panel = "knee"},
+  {from = "client", to = "lb", msg = "Two lines", kind = "problem", t = "Free workers, waiting people", say = "Summer starts: 72 a second. Bookings are dealt to the two servers blindly, so each has **its own line**. Someone waits at Server 1 while a worker at Server 2 does nothing.", idea = "Total capacity is not enough. It has to be reachable.", set = {rps = 72, split = 1}, panel = "lines"},
+  {from = "client", to = "lb", msg = "One line", kind = "solution", t = "One shared line for everyone", say = "Now everyone stands in **one** line and the next free worker, anywhere, takes the next booking. Same servers, same traffic, less waiting. Airports queue this way for the same reason.", idea = "One big pool beats several small ones of the same total size.", set = {split = 0}, panel = "lines"},
+  {from = "client", to = "lb", msg = "Equal work", kind = "insight", t = "Mixed work makes longer lines", say = "Suppose every booking took exactly 0.2 seconds. The servers would be just as busy, but the line would be shorter. Part of every line comes from a few long jobs that hold the others up.", idea = "Split long jobs up, or give them their own workers.", set = {even = 1}, panel = "even"},
+  {from = "client", to = "lb", msg = "The peak", kind = "solution", t = "Turn it into a number", say = "The first summer weekend will bring 150 a second. The plan takes three lines: how many workers are busy, how many keep them at 70%, and how many servers that is. Then one more, for the day one breaks.", idea = "Plan for the peak, not the average, and stay below the knee.", set = {even = 0, rps = 150, n = 7}, panel = "plan"},
+  {from = "client", to = "lb", msg = "What it costs", kind = "trade-off", t = "Pay a little or wait a lot", say = "Could **four** servers do it? They can, but only just: 94% busy, and the line is back. A fifth costs $90 a month and the wait almost disappears. A sixth buys nothing you can feel.", idea = "Before the knee, a server buys a lot. After it, almost nothing.", set = {n = 4}, panel = "price"},
+  {from = "client", to = "lb", msg = "The whole plan", kind = "complete design", t = "The plan meets the weekend", say = "The weekend came and a server broke. Six of seven carry it, still below the knee, and nobody at the harbour noticed. Every number here came from two others: the rate and the time.", idea = "Rate × time gives the workers. The knee gives the margin. One spare gives the sleep.", set = {n = 7, down = 1}, panel = "sum"},
 ]
 
 [play]
@@ -136,19 +115,19 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Little's law", text = ["Concurrency equals rate times time. It needs no assumptions about the traffic, only a stable system, so it works for threads, connections, queue depth and even people in a shop.", "Use it backwards too: if a pool of 50 connections is always full and queries take 10 ms, you are doing about 5,000 queries a second."], sim = "little"},
-  {title = "Why the curve bends", text = ["Random arrivals bunch up. At low utilisation a bunch finds free workers; near 100% it finds them all busy, and the backlog takes a long time to clear.", "This is why a service that was fine at 70% falls over at 95% with only a modest traffic increase."], sim = "knee"},
-  {title = "Planning headroom", text = ["Size for the forecast peak at 60 to 75% utilisation, check every resource on the path, and add one machine so a failure does not push you onto the cliff.", "Autoscaling helps with gradual growth; headroom covers the minutes before new capacity arrives."], sim = "plan"},
+  {title = "Little's law", text = ["Concurrency equals rate times time. It needs no assumptions about the traffic, only a stable system, so it works for threads, connections, queue depth and even people in a shop.", "Use it backwards too: if a pool of 50 connections is always full and queries take 10 ms, you are doing about 5,000 queries a second."], sim = "live"},
+  {title = "Why the curve bends", text = ["Random arrivals bunch up. At low utilisation a bunch finds free workers; near 100% it finds them all busy, and the backlog takes a long time to clear.", "This is why a service that was fine at 70% falls over at 95% with only a modest traffic increase."], sim = "live"},
+  {title = "Planning headroom", text = ["Size for the forecast peak at 60 to 75% utilisation, check every resource on the path, and add one machine so a failure does not push you onto the cliff.", "Autoscaling helps with gradual growth; headroom covers the minutes before new capacity arrives."], sim = "live"},
 ]
 choose = [
   {q = "A service runs at 92% CPU at peak and its p99 is terrible, though average latency looks acceptable. Best next step?", option = [
-    {name = "Add capacity to bring peak utilisation to about 70%", grade = "Strong", text = "Near saturation, queueing dominates the tail. A little headroom cuts it dramatically.", sim = "knee"},
+    {name = "Add capacity to bring peak utilisation to about 70%", grade = "Strong", text = "Near saturation, queueing dominates the tail. A little headroom cuts it dramatically.", sim = "live"},
     {name = "Optimise the code by 5%", grade = "Good", text = "Helps a little; at 92% even small improvements matter, but not enough on their own."},
     {name = "Nothing: the average is fine", grade = "Weak", text = "Averages hide the queue. Users in the tail are the ones who leave."},
   ]},
   {q = "Traffic: 4,000 requests a second, 25 ms each, on servers with 16 threads each. How many servers at minimum, before headroom?", option = [
     {name = "1", grade = "Weak", text = "4,000 × 0.025 = 100 in progress, far more than 16 threads."},
-    {name = "7, then about 9 to 10 with headroom", grade = "Strong", text = "100 ÷ 16 = 6.25, so 7 at 100%. At 70% that is 9, plus one spare.", sim = "plan"},
+    {name = "7, then about 9 to 10 with headroom", grade = "Strong", text = "100 ÷ 16 = 6.25, so 7 at 100%. At 70% that is 9, plus one spare.", sim = "live"},
     {name = "250", grade = "Weak", text = "That treats each request as needing its own server."},
   ]},
 ]
