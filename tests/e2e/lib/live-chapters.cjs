@@ -209,4 +209,63 @@ module.exports = {
     async exact(solve, want, near) { const M = await solve({ also: 3, way: 'seq', rps: 10 }); want(near(M.p50, 40 + 10 + 60 + 300, .01) && near(M.cap, 24000 / 370, .01), `${M.p50} ms, ${M.cap}/s`); },
     goals: [[['seg', 'way', 'queue']], [['seg', 'mail', 'down']], [['seg', 'mail', 'slow'], ['seg', 'crew', 48]], [['seg', 'later', 1]]],
   },
+  databases: {
+    deck: 'system-design',
+    claims: [
+      ['all in one is too much', (_, S) => !S(2).stuck && S(3).stuck], ['documents take the pages', (_, S) => !S(4).stuck && S(4).sql < .25 && S(4).p50 < S(2).p50], ['positions fill it again', (_, S) => S(6).stuck && S(6).at === 'sql'], ['wide-column and key-value', (_, S) => S(7).sql < .25 && S(8).sql < S(7).sql * .4], ['money comes apart', (_, S) => S(9).half === .005 && S(10).half === 0]],
+    async exact(solve, want, near) { const M = await solve({ rps: 500, page: 'sql', sess: 'sql', pay: 'sql', track: 0 }); want(near(M.busy, 500 * (6 + 1 + .4) / 8000, .001), `busy ${M.busy}, by hand ${500 * 7.4 / 8000}`); },
+    goals: [[['seg', 'track', 'wide'], ['rps', 2000]], [['seg', 'pay', 'doc']], [['seg', 'pay', 'sql']], [['seg', 'sess', 'kv'], ['rps', 4000]]],
+  },
+  indexing: {
+    deck: 'system-design',
+    claims: [
+      ['a million books overload it', (_, S) => !S(1).stuck && S(2).stuck && S(2).pages === 10000], ['four pages', (_, S) => S(3).pages === 4 && S(3).busy < .02], ['one more for a hundred times as many', (_, S) => S(4).pages === 5], ['the wrong order is no help', (_, S) => S(5).pages === 10000 && S(6).pages < 30], ['covering', (_, S) => S(7).pages === 3], ['eight indexes overload it', (_, S) => S(8).stuck && S(8).wBusy > 1 && !S(9).stuck]],
+    async exact(solve, want, near) { const M = await solve({ rows: 1e6, ix: 'title', rps: 100, w: 1000, extra: 3 }); want(near(M.busy, (100 * .4 + 1000 * (.2 + 4 * .2)) / 8000, .001), `busy ${M.busy}`); want(M.pages === Math.ceil(Math.log(1e6) / Math.log(300)) + 1, `pages ${M.pages}`); },
+    goals: [[['seg', 'ix', 'title']], [['rps', 2000]], [['seg', 'q', 'lent']], [['seg', 'q', 'title'], ['seg', 'extra', 7], ['seg', 'w', 5000]]],
+  },
+  transactions: {
+    deck: 'system-design',
+    claims: [
+      ['paid without a seat', (_, S) => S(1).half === 0 && S(2).half > .015 && S(3).half === 0], ['sold twice', (_, S) => S(3).twice === 0 && S(4).twice > .02], ['a lock stops it', (_, S) => S(5).twice === 0], ['a slow decision makes everybody wait', (_, S) => S(6).p99 > 1000 && S(6).wait > 50], ['one statement does not', (_, S) => S(7).p99 < 460 && S(7).twice === 0 && S(7).wait < 1], ['a circle, and no circle', (_, S) => S(8).dead > .004 && S(9).dead === 0], ['the design', (_, S) => S(10).twice === 0 && S(10).half === 0]],
+    async exact(solve, want, near) { const M = await solve({ rps: 40, tx: 0, crash: 1, hot: 0 }); /* of those whose card is good, two in a hundred stop half-way */ want(near(M.half, .02, .15), `half done ${M.half}, exact .02`); want(near(M.p50, 40 + 4 + 4 + 4 + 20, .01), `p50 ${M.p50}`); },
+    goals: [[['seg', 'how', 'lock']], [['seg', 'think', 400]], [['seg', 'how', 'once']], [['seg', 'how', 'lock'], ['seg', 'two', 1]]],
+  },
+  replication: {
+    deck: 'system-design',
+    claims: [
+      ['one is not enough, three are', (_, S) => S(2).stuck && !S(3).stuck && S(3).cap > 1900], ['behind: own comment missing', (_, S) => S(3).miss === 0 && S(4).miss > .7], ['read from the leader', (_, S) => S(5).miss === 0], ['nobody can write', (_, S) => S(6).bad > .09 && S(6).bad < .11], ['a follower takes over, some are lost', (_, S) => S(7).bad === 0 && S(7).lost > 0], ['waiting for one costs time', (_, S) => S(8).wt > S(7).wt + 10], ['writes do not spread', (_, S) => S(9).stuck && S(9).at === 'leader']],
+    async exact(solve, want, near) { const M = await solve({ rps: 1000, n: 2, w: .1 }); want(near(M.fol, (900 / 2.5 * 10 + 100 * 5) / 8000, .001) && near(M.lead, (900 / 5 * 10 + 100 * 10) / 8000, .001), `followers ${M.fol}, leader ${M.lead}`); },
+    goals: [[['seg', 'own', 1]], [['more', 'n'], ['more', 'n'], ['rps', 3000]], [['rps', 1000], ['seg', 'sync', 1], ['seg', 'dead', 1], ['seg', 'up', 1]], [['seg', 'dead', 0], ['seg', 'w', .5], ['rps', 3000]]],
+  },
+  sharding: {
+    deck: 'system-design',
+    claims: [
+      ['one database is enough at first', (_, S) => !S(1).stuck && S(1).disk < .5],
+      ['a year later it is too much, and too big', (_, S) => S(2).stuck && S(2).disk > 1],
+      ['by country one shard is overloaded and one half asleep', (_, S) => S(4).stuck && S(4).least < .35],
+      ['by day the disks are equal, the work is not', (_, S) => S(5).stuck && S(5).disk < .4 && S(5).busy > 5*S(5).least],
+      ['by user all are nearly equal', (_, S) => !S(6).stuck && S(6).busy - S(6).least < .1],
+      ['one famous diary overloads its shard', (_, S) => S(7).stuck],
+      ['spreading it helps', (_, S) => !S(8).stuck],
+      ['a question for all is slower and costs work', (_, S) => S(9).every > 1.5*S(9).one && S(9).busy > 1.2*S(8).busy],
+      ['the whole design holds', (_, S) => !S(10).stuck && S(10).bad===0],
+    ],
+    async exact(solve, want, near) { const M = await solve({ rps: 500, n: 1 }); want(near(M.busy, 500 * 10 / 1000 / 8, .001), `busy ${M.busy}`); },
+    goals: [[['seg', 'key', 'user']], [['rps', 4000], ['more', 'n'], ['more', 'n']], [['seg', 'star', 1]], [['seg', 'cut', 1]]],
+  },
+  'consistent-hashing': {
+    deck: 'system-design',
+    claims: [
+      ['four caches are even, and the database is calm', (_, S) => S(1).busy - S(1).least < .05 && S(1).db < .2],
+      ['with a remainder four keys in five move, and the database is overloaded', (_, S) => S(2).moved > .75 && S(2).moved < .85 && S(2).db >= 1],
+      ['on the ring far fewer move', (_, S) => S(3).moved < .3 && !S(3).stuck],
+      ['with one point each the shares are not equal', (_, S) => S(5).busy > 2*S(5).least],
+      ['with a hundred points they nearly are', (_, S) => S(6).busy < 1.5*S(6).least],
+      ['when a cache dies the others share its keys', (_, S) => S(7).extra < .1 && !S(7).stuck],
+      ['one hot key overloads its cache', (_, S) => S(8).busy >= 1],
+      ['three copies carry it', (_, S) => S(9).busy < .7],
+    ],
+    async exact(solve, want, near) { const M = await solve({ n: 5, was: 4, how: 'mod' }); /* the same remainder by 4 and by 5 only for 4 numbers in 20 */ want(near(M.moved, .8, .02), `moved ${M.moved}, exact .8`); },
+    goals: [[['seg', 'how', 'ring']], [['seg', 'v', 100]], [['seg', 'gone', 1]], [['seg', 'hot', 1], ['seg', 'copies', 3]]],
+  },
 };

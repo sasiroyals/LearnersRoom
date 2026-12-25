@@ -110,6 +110,8 @@ export function kDots(c, sc, q, t, put, wait, work){
 /* ---------- parts, words and pictures ---------- */
 /* where n equal parts stand: one row across, or two staggered rows when there are more than four ([x, y] round 0) */
 export function kSpots(n){ const m = n > 4 ? Math.ceil(n/2) : n; return Array.from({length:n}, (_, i)=>{ const b = i >= m, k = b ? i - m : i, w = b ? n - m : m, y = (k - (w - 1)/2)*2.3; return [(b ? 3.1 : 0) + y*.3, y + (b && w===m ? 1.15 : 0)]; }); }
+/* a place on the board, given as steps to the right and down on the screen */
+export const kAt = (X, Y)=> [.921*X - .695*Y, .389*X + 1.645*Y];
 export const kPart = (id, kind, label, x, y, o)=> Object.assign({id, kind, label, x, y}, o);
 export const kLoad = b=> ({state:b >= 1 ? 'over' : b >= .9 ? 'hot' : b >= .7 ? 'warm' : 'ok', tag:b >= 1 ? 'Overloaded' : Math.round(b*100) + '% busy'});
 export const kN = v=> v==null || !isFinite(v) ? '–' : Math.abs(v) >= 1e6 ? (v/1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : Math.round(v).toLocaleString('en');

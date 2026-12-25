@@ -55,49 +55,22 @@ note = "The last third."
 
 # ---------- chapters ----------
 [[sim]]
-id = "route"
-title = "Every request goes to one shard"
-intro = "Users are split across three shards by a hash of their user ID. User 4711 opens their profile, then posts."
-outro = "The router turned the user ID into a shard number and both requests touched only that shard. Each shard has a third of the data and a third of the load, and a fourth shard would add capacity."
-data = {s1 = "1.3 TB", s2 = "1.3 TB", s3 = "1.3 TB"}
-stats = {"Shards touched" = "-", "Writes per shard" = "13,000 / s"}
+id = "live"
+title = "Sharding, live"
+live = "sharding"
+intro = "A diary app keeps every entry in one database with a 2,000 GB disk. People write as much as they read, so copies for reading will not save it. The data itself has to be split, and one question decides everything: split by what?"
+outro = "You split by country, by day and by user, spread a famous diary over several shards, and saw what a question for all of them costs. Now split the diaries yourself."
 step = [
-  {from = "client", to = "router", msg = "GET profile user 4711", talk = "Profile for user 4711.", say = "The query includes the **shard key**: user_id.", ms = 1, took = "one hop in the data centre"},
-  {from = "router", to = "router", msg = "hash(4711) mod 3 = 2", talk = "4711 hashes to shard 2.", say = "A hash scatters IDs evenly, so neighbours like 4710 and 4711 land on different shards.", ms = 0, took = "a quick calculation", ask = {q = "Why hash the ID instead of using ranges like 1 to 1 million on shard 1?", options = ["Hashing spreads new users across all shards", "Hashing is required by SQL"], answer = 0, why = "With ranges, all new users (the most active ones) would land on the last shard."}},
-  {from = "router", to = "s2", msg = "SELECT … user 4711", talk = "Shard 2, user 4711 please.", say = "Only shard 2 is asked.", ms = 3, took = "an indexed read", stats = {"Shards touched" = "1"}},
-  {from = "s2", to = "router", msg = "profile", talk = "Here.", say = "The others never saw it.", ms = 1, took = "one hop back"},
-  {from = "client", to = "router", msg = "INSERT post by 4711", talk = "New post from 4711.", say = "The post is stored with the user, on the same shard.", ms = 1, took = "one hop in the data centre", ask = {q = "Why store a user's posts on the same shard as the user?", options = ["So one shard can answer every question about that user", "To save disk space"], answer = 0, why = "Related data under the same key avoids cross-shard queries and lets one transaction cover both."}},
-  {from = "router", to = "s2", msg = "INSERT post", talk = "Shard 2 again.", say = "Keeping a user's data together means one shard can answer every question about that user, even inside a transaction.", ms = 3, took = "an insert", cat = "disk"},
-]
-
-[[sim]]
-id = "scatter"
-title = "A query without the key asks every shard"
-intro = "A product manager wants `all users in Leeds`. The shard key is user_id, not city."
-outro = "The router had to ask every shard and wait for the slowest. That is fine for a rare report, but a page that does it on every view multiplies load by the number of shards. Choose the shard key from the questions you ask most."
-data = {s1 = "1.3 TB", s2 = "1.3 TB", s3 = "1.3 TB"}
-stats = {"Shards touched" = "-", "Time" = "-"}
-step = [
-  {from = "client", to = "router", msg = "WHERE city = 'Leeds'", talk = "All users in Leeds.", say = "No user_id in the query.", ms = 1, took = "one hop in the data centre", ask = {q = "Which shards hold users from Leeds?", options = ["Shard 1 only", "Any of them: users were spread by ID, not city"], answer = 1, why = "The router cannot know, so it must ask all of them."}},
-  {from = "router", to = "s1", msg = "query", talk = "Shard 1, any Leeds users?", say = "**Scatter**: the same query goes to every shard.", ms = 8, took = "an index read on city"},
-  {from = "router", to = "s2", msg = "query", talk = "Shard 2?", say = "At the same time.", ms = 0, took = "sent in parallel"},
-  {from = "router", to = "s3", msg = "query", talk = "Shard 3?", say = "And the last one. Shard 3 is busy, so it is slow.", ms = 30, took = "the slowest shard decides the time", stats = {"Shards touched" = "3 of 3"}},
-  {from = "router", to = "client", msg = "merged result", talk = "Here, merged and sorted.", say = "**Gather**: the router merges the results. The query is as slow as the slowest shard.", ms = 1, took = "merging", stats = {"Time" = "about 40 ms"}},
-]
-
-[[sim]]
-id = "hot"
-title = "A hot key melts one shard"
-intro = "A pop star with 80 million followers posts. Every like and comment on that post is written to the shard that holds her."
-outro = "Hashing spreads users evenly, but one very hot user still lives on one shard. Fixes: split hot keys across shards (add a suffix like post_id#1 to #8), cache their reads, or buffer their counters in memory and write totals."
-data = {s1 = "13k writes/s", s2 = "13k writes/s", s3 = "13k writes/s"}
-stats = {"Busiest shard" = "33%"}
-step = [
-  {from = "client", to = "router", msg = "like post 9 (star) ×50,000/s", talk = "Everyone is liking her post!", say = "50,000 extra writes a second, all for one key.", ms = 1, took = "one hop in the data centre"},
-  {from = "router", to = "s1", msg = "UPDATE likes …", talk = "Shard 1 holds her, so all of these go there.", say = "One shard gets them all.", ms = 400, took = "waiting in a queue on an overloaded shard", data = {s1 = "63k writes/s!"}, stats = {"Busiest shard" = "480%"}, ask = {q = "Would adding a fourth shard help?", options = ["Yes, more shards mean more capacity", "No: the hot key would still be on one shard"], answer = 1, why = "Adding shards spreads many keys; it cannot split one key."}},
-  {from = "router", to = "s1", msg = "likes#1 … likes#8", talk = "Split her counter into 8 pieces on different shards.", say = "**Key splitting**: writes go to a random piece; reads add the 8 pieces up.", ms = 3, took = "an insert", stats = {"Busiest shard" = "about 60%"}},
-  {from = "router", to = "s2", msg = "likes#2, #5, #8", talk = "Some of the pieces live here.", say = "The load is shared again.", ms = 3, took = "an insert", data = {s1 = "30k writes/s", s2 = "30k writes/s"}},
-  {from = "router", to = "s3", msg = "likes#3, #6", talk = "And here.", say = "Reading the total now means 8 small reads, usually cached.", ms = 3, took = "an insert", data = {s3 = "30k writes/s"}},
+  {from = "client", to = "router", msg = "One database", kind = "how it works", t = "Everything on one disk", say = "500 requests a second, half of them new entries. The database can answer 800, and its disk is less than half full. There is no reason to split anything yet.", idea = "As long as one is enough, one is best.", panel = "full"},
+  {from = "client", to = "router", msg = "It is full", kind = "problem", t = "Two limits at once", say = "A year later there are 2,000 requests a second and 3,000 GB. The requests do not fit, and the data does not even fit on the disk. A bigger machine would only buy a few months.", idea = "Too much to do, and too much to keep.", set = {rps = 2000, gb = 3000}, panel = "full"},
+  {from = "client", to = "router", msg = "Four shards", kind = "how it works", t = "Split the data", say = "Now four databases each hold a **part** of the entries. Such a part is called a **shard**. A router looks at the key of each request and knows which one to ask. This first try splits by country.", idea = "Each entry lives in exactly one shard.", set = {n = 4, key = "land"}, panel = "each"},
+  {from = "client", to = "router", msg = "Not equal", kind = "impact", t = "Countries are not the same size", say = "Shard A holds the biggest country and is overloaded, while shard D is half asleep. The disks fill just as unevenly. Four machines, and the app is as slow as its fullest one.", idea = "A split is only as good as its biggest part.", panel = "each"},
+  {from = "client", to = "router", msg = "By day", kind = "problem", t = "And if we split by day?", say = "Equal amounts of data for each shard, that sounds fair. But everybody writes and reads **today**. So one shard gets nearly everything, and the others only keep memories.", idea = "Equal data does not mean equal work.", set = {key = "day"}, panel = "each"},
+  {from = "client", to = "router", msg = "By user", kind = "solution", t = "A scrambled user number", say = "The router now scrambles the user's number (it takes a **hash**) and picks the shard from that. Big countries and busy days are spread over all four. And all entries of one person are still together.", idea = "Many different values, evenly spread, and known in every request.", set = {key = "user"}, panel = "keys"},
+  {from = "client", to = "router", msg = "A star", kind = "problem", t = "One diary that everybody reads", say = "An actor starts a diary, and a quarter of all requests are for it. One user is one key, and one key lives on one shard. More shards would not change that.", idea = "A key can be hot, however good the split is.", set = {star = 1}, panel = "star"},
+  {from = "client", to = "router", msg = "Spread the star", kind = "solution", t = "A special case, treated specially", say = "The famous diary now lives on all four shards, and each read picks one of them. The app has to know who is famous. For everybody else nothing changes.", idea = "Split the few hot keys once more.", set = {cut = 1}, panel = "star"},
+  {from = "client", to = "router", msg = "Ask them all", kind = "trade-off", t = "“Who wrote about rain?”", say = "This question names no user, so the router must ask **every** shard and wait for the slowest. One question in ten is like this, and each is four times the work. Joins and transactions across shards are just as hard.", idea = "Choose the key so that most questions need one shard.", set = {all = 0.1}, panel = "all"},
+  {from = "client", to = "router", msg = "The whole design", kind = "complete design", t = "What a split needs", say = "Four shards by scrambled user number, famous diaries spread, few questions for all. Each shard also needs a copy, because a lost shard is a lost quarter. And how do you get from four to eight? That is **resharding**.", idea = "Split late, and choose the key with care.", set = {all = 0.02}, panel = "sum"},
 ]
 
 [play]
@@ -151,20 +124,20 @@ numbers = [
 ]
 how_intro = "The three chapters, then how to pick a shard key."
 how = [
-  {title = "Route by the shard key", text = ["The router computes the shard from the key and talks only to that shard. Keep everything a request needs (a user and their posts) under the same key, so it stays on one shard."], sim = "route"},
-  {title = "Queries without the key scatter", text = ["If the query does not include the shard key, every shard must be asked. Fine for rare reports; for frequent queries, add a second copy of the data keyed the other way, or a search index."], sim = "scatter"},
-  {title = "Hot keys", text = ["A celebrity, a viral post or a flash sale item can overload one shard no matter how many there are. Split the hot key into pieces, cache it, or batch its writes."], sim = "hot"},
+  {title = "Route by the shard key", text = ["The router computes the shard from the key and talks only to that shard. Keep everything a request needs (a user and their posts) under the same key, so it stays on one shard."], sim = "live"},
+  {title = "Queries without the key scatter", text = ["If the query does not include the shard key, every shard must be asked. Fine for rare reports; for frequent queries, add a second copy of the data keyed the other way, or a search index."], sim = "live"},
+  {title = "Hot keys", text = ["A celebrity, a viral post or a flash sale item can overload one shard no matter how many there are. Split the hot key into pieces, cache it, or batch its writes."], sim = "live"},
   {title = "Choosing a shard key", text = ["Good keys have many distinct values, spread traffic evenly, and appear in most queries: user_id, tenant_id, chat_id.", "Bad keys: country (few values, very uneven), created date (all new writes hit one shard), status (three values)."]},
 ]
 choose = [
   {q = "A chat app shards messages. The main query is `latest 50 messages in a chat`. Which shard key?", option = [
     {name = "message_id", grade = "Weak", text = "One chat's messages would be spread over every shard, so every chat page becomes a scatter query."},
-    {name = "chat_id", grade = "Strong", text = "All of a chat's messages live together, so the main query hits one shard; chats are many and spread evenly.", sim = "route"},
+    {name = "chat_id", grade = "Strong", text = "All of a chat's messages live together, so the main query hits one shard; chats are many and spread evenly.", sim = "live"},
     {name = "sent date", grade = "Weak", text = "All new messages land on the newest shard, which melts, while old shards sit idle."},
   ]},
   {q = "One tenant in your multi-tenant SaaS is 40% of all traffic and is overloading its shard. What do you do?", option = [
     {name = "Add more shards", grade = "Weak", text = "The tenant's data is still under one key, on one shard."},
-    {name = "Give the big tenant its own shards, split by a second key such as user_id within the tenant", grade = "Strong", text = "Treat the hot key specially: split it further so its load spreads.", sim = "hot"},
+    {name = "Give the big tenant its own shards, split by a second key such as user_id within the tenant", grade = "Strong", text = "Treat the hot key specially: split it further so its load spreads.", sim = "live"},
     {name = "Rate-limit the tenant", grade = "Good", text = "Protects the others, but the paying customer now has a worse product."},
   ]},
 ]

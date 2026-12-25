@@ -421,6 +421,8 @@ export function sdGo(k, animate){
   const st = sd.k ? S.step[sd.k-1] : null;
   if(S.live) stShow(S, sd.k, animate && !RM); else sdDraw(S, st, animate && !RM);
   const cap = $('#sd-cap');
+  /* on a phone the words scroll in their own box: a keyboard has to reach it too */
+  if(innerWidth <= 640) cap.tabIndex = 0; else cap.removeAttribute('tabindex');
   if(S.live){ sdLiveLayout(true); cap.innerHTML = stWords(S, sd.k); cap.scrollTop = 0; }
   else if(st){
     const words = sdWords(S, sd.k);
