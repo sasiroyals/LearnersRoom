@@ -32,6 +32,12 @@ const ok = (cond, what) => { checked++; if (!cond) { bad.push(what); console.log
     ok(await inked(page) > .1, `${where}: the closed stack is drawn`);
     if (!touch || motion === 'reduce') ok(!(await page.locator('.up-lb >> nth=1').isVisible()) , `${where}: the layers' names are hidden while it is closed`);
 
+    // nothing the words say may move the button: a mouse resting on it would fall off and on again
+    const tops = await page.evaluate(() => { const was = [up.open, up.redis, up.hover], g = document.querySelector('#up-go'), out = new Set();
+      for (const [o, r] of [[true, true], [true, false]]) for (const k of [-1, 1, 2, 3, 4]) { up.open = o; up.redis = r; up.hover = k; upSync(); out.add(Math.round(g.getBoundingClientRect().top - up.el.getBoundingClientRect().top)); }
+      [up.open, up.redis, up.hover] = was; upSync(); return [...out]; });
+    ok(tops.length === 1, `${where}: the button moves with the words: ${tops}`);
+
     // a mouse opens it by pointing: no click. Leaving folds it up again. With a finger it opens by itself.
     const st = () => page.evaluate(() => ({ open: up.open, keep: up.keep, redis: up.redis }));
     if (!touch) {

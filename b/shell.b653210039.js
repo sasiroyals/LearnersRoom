@@ -389,10 +389,12 @@ __export(entry_shell_exports, {
   upFocus: () => upFocus,
   upFrame: () => upFrame,
   upHit: () => upHit,
+  upHold: () => upHold,
   upKick: () => upKick,
   upLabels: () => upLabels,
   upModel: () => upModel,
   upPaintSprites: () => upPaintSprites,
+  upReach: () => upReach,
   upRoute: () => upRoute,
   upSetOpen: () => upSetOpen,
   upSheets: () => upSheets,
@@ -4156,6 +4158,7 @@ function upWords() {
   if (!up.redis) return ["Take one layer away.", f === 3 ? `Redis is off, so nothing is remembered. All ${B.app} requests pass straight through.` : f === 4 ? `${B.db} arrive and it can only answer ${B.db - B.err}. The other ${B.err} shoppers get an error.` : f === 1 ? `The CDN still answers ${B.cdn - B.app} of every 100. It cannot help with the rest.` : `Redis had been answering ${hits} of every ${A.cache} that got this far. Now they all fall through to Postgres.`];
   return ["Under it is a machine.", f === 1 ? "Most requests stop at the first layer. A copy of the page is already close by." : f === 2 ? "Some need the shop itself, so your code runs." : f === 3 ? "Has someone just asked this? Then the answer is still in memory." : f === 4 ? "Hardly anything falls this far. That is what the layers are for." : `Each light is one shopper’s request. ${upTouch() ? "Tap" : "Point at"} a layer to follow it down.`];
 }
+var upReach = (on) => on ? "of 100 shoppers reach the database" : `of 100 reach the database, and ${up.F.off.err} get an error`;
 function upSync() {
   const A = up.F.on, B = up.F.off, set = (e, v) => {
     if (e.textContent !== v) e.textContent = v;
@@ -4166,7 +4169,7 @@ function upSync() {
   set($("#up-go-t"), !up.open ? "Look underneath" : up.redis || up.peek ? "Turn Redis off" : "Turn Redis back on");
   $("#up-close").hidden = !up.open || !(up.keep || upTouch());
   $("#up-list").inert = !up.open;
-  set($("#up-num-t"), up.redis ? "of 100 shoppers reach the database" : `of 100 reach the database, and ${B.err} get an error`);
+  set($("#up-num-t"), upReach(up.redis));
   const sub = [
     "100 shoppers open it",
     `answers ${A.cdn - A.app} of them, from a city nearby`,
@@ -4181,6 +4184,30 @@ function upSync() {
   });
   if (RM) upStill();
   else upKick();
+}
+function upHold() {
+  const was = [up.open, up.redis, up.hover], all = [[], [], [true, false].map(upReach)];
+  [[false, true], [true, true], [true, false]].forEach(([o, r]) => [-1, 1, 2, 3, 4].forEach((k) => {
+    up.open = o;
+    up.redis = r;
+    up.hover = k;
+    upWords().forEach((s, i) => all[i].push(s));
+  }));
+  [up.open, up.redis, up.hover] = was;
+  ["#up-h", "#up-p", "#up-num-t"].forEach((q, i) => {
+    const e = $(q), c = e.cloneNode(false);
+    c.removeAttribute("id");
+    c.removeAttribute("aria-live");
+    c.setAttribute("aria-hidden", "true");
+    const cs = getComputedStyle(e);
+    c.style.cssText = `position:absolute;visibility:hidden;min-height:0;margin:0;font:${cs.font};letter-spacing:${cs.letterSpacing};width:${e.clientWidth}px`;
+    e.after(c);
+    e.style.minHeight = Math.max(...[...new Set(all[i])].map((s) => {
+      c.textContent = s;
+      return c.getBoundingClientRect().height;
+    })) + "px";
+    c.remove();
+  });
 }
 function upLabels() {
   set0($("#up-num-n"), String(Math.round(sv("num"))));
@@ -4230,6 +4257,7 @@ function upSize() {
     e._y = null;
     if (up.list) e.style.transform = "";
   });
+  upHold();
   upPaintSprites();
   if (RM) upStill();
   else {
@@ -7693,10 +7721,12 @@ export {
   upFocus,
   upFrame,
   upHit,
+  upHold,
   upKick,
   upLabels,
   upModel,
   upPaintSprites,
+  upReach,
   upRoute,
   upSetOpen,
   upSheets,

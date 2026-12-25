@@ -300,17 +300,28 @@ export function upWords(){
   return ['Under it is a machine.', f===1 ? 'Most requests stop at the first layer. A copy of the page is already close by.' : f===2 ? 'Some need the shop itself, so your code runs.' : f===3 ? 'Has someone just asked this? Then the answer is still in memory.'
     : f===4 ? 'Hardly anything falls this far. That is what the layers are for.' : `Each light is one shopper’s request. ${upTouch() ? 'Tap' : 'Point at'} a layer to follow it down.`];
 }
+export const upReach = on=> on ? 'of 100 shoppers reach the database' : `of 100 reach the database, and ${up.F.off.err} get an error`;
 export function upSync(){
   const A = up.F.on, B = up.F.off, set = (e, v)=>{ if(e.textContent!==v) e.textContent = v; }, [h, p] = upWords(), f = upFocus();
   set($('#up-h'), h); set($('#up-p'), p);
   up.el.classList.toggle('open', up.open);
   set($('#up-go-t'), !up.open ? 'Look underneath' : up.redis || up.peek ? 'Turn Redis off' : 'Turn Redis back on');
   $('#up-close').hidden = !up.open || !(up.keep || upTouch()); $('#up-list').inert = !up.open;
-  set($('#up-num-t'), up.redis ? 'of 100 shoppers reach the database' : `of 100 reach the database, and ${B.err} get an error`);
+  set($('#up-num-t'), upReach(up.redis));
   const sub = ['100 shoppers open it', `answers ${A.cdn - A.app} of them, from a city nearby`, `${A.app} get this far. ${UP_SPEC.servers===9 ? 'Nine' : UP_SPEC.servers} copies share the work`,
     up.redis ? `remembers the answer for ${A.cache - A.db} more` : 'switched off', up.redis ? `only ${A.db} ever reach it` : `${B.db} arrive. ${B.err} get an error`];
   up.el.querySelectorAll('.up-lb').forEach((e, k)=>{ set(e.querySelector('.up-lb-s'), sub[k]); e.classList.toggle('hot', f===k); if(k) e.setAttribute('aria-pressed', up.pin===k); });
   if(RM) upStill(); else upKick();
+}
+/* the heading, the line under it and the words beside the number keep the height of their longest text, so the button below never moves: if it did,
+   resting on it could push it out from under the pointer, which puts the words back, which brings it back, for ever */
+export function upHold(){
+  const was = [up.open, up.redis, up.hover], all = [[], [], [true, false].map(upReach)];
+  [[false, true], [true, true], [true, false]].forEach(([o, r])=> [-1, 1, 2, 3, 4].forEach(k=>{ up.open = o; up.redis = r; up.hover = k; upWords().forEach((s, i)=> all[i].push(s)); }));
+  [up.open, up.redis, up.hover] = was;
+  ['#up-h', '#up-p', '#up-num-t'].forEach((q, i)=>{ const e = $(q), c = e.cloneNode(false); c.removeAttribute('id'); c.removeAttribute('aria-live'); c.setAttribute('aria-hidden', 'true');
+    const cs = getComputedStyle(e); c.style.cssText = `position:absolute;visibility:hidden;min-height:0;margin:0;font:${cs.font};letter-spacing:${cs.letterSpacing};width:${e.clientWidth}px`; e.after(c);
+    e.style.minHeight = Math.max(...[...new Set(all[i])].map(s=>{ c.textContent = s; return c.getBoundingClientRect().height; })) + 'px'; c.remove(); });
 }
 /* the names follow the corners of their sheets */
 export function upLabels(){
@@ -330,7 +341,7 @@ export function upSize(){
   const cv = up.cv; cv.width = Math.round(up.w*D); cv.height = Math.round(up.h*D); cv.style.width = up.w + 'px'; cv.style.height = up.h + 'px'; cv.style.left = (cx - up.w/2) + 'px';
   up.small = [3, 3, 9].map(n=>{ const e = document.createElement('canvas'); e.width = Math.ceil(up.w/n); e.height = Math.ceil(up.h/n); return e; });
   up.lbs = [...up.el.querySelectorAll('.up-lb')]; up.lbs.forEach(e=>{ e._y = null; if(up.list) e.style.transform = ''; });
-  upPaintSprites(); if(RM) upStill(); else { upDraw(); upLabels(); }
+  upHold(); upPaintSprites(); if(RM) upStill(); else { upDraw(); upLabels(); }
 }
 /* which sheet the pointer is over: the nearest one to its height, measured on the sheets at rest so that a sheet
    moving to make room never slides out from under the pointer */
