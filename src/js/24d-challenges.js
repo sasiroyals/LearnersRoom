@@ -349,7 +349,7 @@ export function chMountRef(){
   const x0 = Math.min(...nodes.map(n=> n.x)), y0 = Math.min(...nodes.map(n=> n.y));
   nodes.forEach(n=>{ n.x = n.x - x0 + 80; n.y = n.y - y0 + 70; });
   const w = Math.max(600, Math.max(...nodes.map(n=> n.x)) + 80), h = Math.max(260, Math.max(...nodes.map(n=> n.y)) + 90);
-  bd.chR = Rig.mount(host, {id:'chref', w, h, label:'Reference design for ' + C.title, nodes, edges, onNode:id=>{ const i = R.flow.findIndex(f=> f.node===id); if(i >= 0){ bd.chStep = i; chPaintFlow(); } }});
+  bd.chR = Rig.mount(host, {id:'chref', solid:true, w, h, label:'Reference design for ' + C.title, nodes, edges, onNode:id=>{ const i = R.flow.findIndex(f=> f.node===id); if(i >= 0){ bd.chStep = i; chPaintFlow(); } }});
   Rig.paint(bd.chR, RigModel.solve(chSpec({nodes, edges, rps:C.traffic.rps, reads:C.traffic.reads}, C.traffic)));
   if(!bd.chRefE) bd.chRefE = chEvaluate(C, {nodes, edges});
 }

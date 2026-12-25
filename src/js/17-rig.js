@@ -13,6 +13,7 @@
 /* cap: requests a second one instance can serve. ms: time one request spends inside it when idle.
    cost: assumed monthly price of one instance in US dollars, rounded from typical cloud list prices (2 vCPU class). */
 import { RM, esc } from './00-core.js';
+import { s3Fit, s3Grid, s3Image, s3Light, s3Picture, s3Plate, s3Road } from './17b-scene.js';
 import { lrMaybe, lrMod } from './00c-loader.js';
 export const RIG_KINDS = {
   client:  {name:'Clients',        short:'Users',       cap:Infinity, ms:0,   cost:0,   tint:'#3D6BE0', help:'Browsers and phones sending requests.'},
@@ -526,12 +527,13 @@ if(typeof window!=='undefined'){
   document.addEventListener('fullscreenchange', ()=>{ const R = rigFull; if(!R) return; R.host.classList.toggle('is-full', document.fullscreenElement===R.fullEl); Rig.syncFullBtn(R); if(!document.fullscreenElement) rigFull = null; });
 }
 export const Rig = {
-  /* opts: {nodes:[{id, kind, x, y, label, n}], edges:[[a,b]], w, h, label, onNode(id, el), tools: true|false, compact} */
+  /* opts: {nodes:[{id, kind, x, y, label, n}], edges:[[a,b]], w, h, label, onNode(id, el), tools: true|false, compact,
+     solid: draw the parts in 3D on a floor (17b-scene.js), floor: the floor to use (without one, a floor that fits the parts)} */
   mount(host, opts){
     const R = {host, o:opts, view:null, base:null, raf:0, last:0, pk:[], acc:{}, M:null, visible:true, drag:null, hover:null, packets: !RM};
     const W = opts.w || 1000, H = opts.h || 520;
     R.base = {x:0, y:0, w:W, h:H}; R.view = Object.assign({}, R.base);
-    host.classList.add('rig'); if(opts.fx) host.classList.add('rig-fx');
+    host.classList.add('rig'); host.classList.toggle('rig-solid', !!opts.solid); if(opts.fx) host.classList.add('rig-fx');
     host.innerHTML = `<div class="rig-stage" tabindex="-1">
         <svg class="rig-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label||'Architecture diagram')}">
           <defs><pattern id="rig-grid-${opts.id||'x'}" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" class="rig-gridline"/></pattern></defs>
@@ -560,14 +562,17 @@ export const Rig = {
   draw(R){
     const o = R.o;
     R.byId = {}; o.nodes.forEach(n=> R.byId[n.id] = n);
+    if(o.solid) Rig.floor(R);
     R.gW.innerHTML = o.edges.map(([a,b])=>{ const A = R.byId[a], B = R.byId[b]; if(!A || !B) return '';
-      return `<g class="rig-w" data-e="${a}>${b}"><path class="rig-w-base" d="${Rig.path(A,B)}"/><path class="rig-w-flow" d="${Rig.path(A,B)}"/><text class="rig-w-t" text-anchor="middle"></text></g>`; }).join('');
+      return `<g class="rig-w" data-e="${a}>${b}"><path class="rig-w-base" d="${Rig.path(A,B,R)}"/>${o.solid ? `<path class="rig-w-glow" d="${Rig.path(A,B,R)}"/>` : ''}<path class="rig-w-flow" d="${Rig.path(A,B,R)}"/><text class="rig-w-t" text-anchor="middle"></text></g>`; }).join('');
     const had = R.seen || null;
-    R.gN.innerHTML = o.nodes.map(n=> Rig.nodeSvg(n, o)).join('');
+    /* on a floor the nearest parts are drawn last */
+    const order = o.solid ? [...o.nodes].sort((a, b)=> Rig.at(R, a).y - Rig.at(R, b).y) : o.nodes;
+    R.gN.innerHTML = order.map(n=> o.solid ? Rig.nodeSolid(n, R) : Rig.nodeSvg(n, o)).join('');
     /* fx (home hero): parts and wires that were not there before grow in, so adding Redis reads as a change, not a cut */
     R.seen = new Set(o.nodes.map(n=>n.id));
-    R.gW.querySelectorAll('.rig-w').forEach(g=>{ const p = g.querySelector('.rig-w-base'), L = p.getTotalLength(), m = p.getPointAtLength(L*.6);
-      const t = g.querySelector('.rig-w-t'); t.setAttribute('x', m.x); t.setAttribute('y', m.y - 7); g._p = p; g._L = L; });
+    R.gW.querySelectorAll('.rig-w').forEach(g=>{ const p = g.querySelector('.rig-w-base'), L = p.getTotalLength(), m = p.getPointAtLength(L*(o.solid ? .5 : .6));
+      const t = g.querySelector('.rig-w-t'); t.setAttribute('x', m.x); t.setAttribute('y', m.y - (o.solid ? R.fs : 7)); if(o.solid) t.style.fontSize = R.fs*.86 + 'px'; g._p = p; g._L = L; });
     R.wires = {}; R.gW.querySelectorAll('.rig-w').forEach(g=> R.wires[g.dataset.e] = g);
     if(o.fx && had && !RM){
       R.gN.querySelectorAll('.rig-n').forEach(g=>{ if(!had.has(g.dataset.id)) g.classList.add('rig-in'); });
@@ -583,7 +588,22 @@ export const Rig = {
     });
     if(R.M) Rig.paint(R, R.M);
   },
-  path(A, B){
+  /* where a part stands on the board */
+  at(R, n){ return R && R.F ? R.F.at(n.x, n.y) : n; },
+  /* a point of the page as a place in the layout: the way back from Rig.at */
+  toFlat(R, cx, cy){ const p = Rig.toSvg(R, cx, cy); return R.F ? R.F.inv(p.x, p.y) : p; },
+  /* the floor under the parts. Names are set at about 13 px whatever the size of the picture */
+  floor(R){
+    const o = R.o, W = R.base.w, H = R.base.h, id = 'rig-grid-' + (o.id || 'x');
+    R.fs = Math.max(11, Math.min(20, 13*W/(R.host.clientWidth || W)));
+    const key = o.floor ? 'given' : o.nodes.map(n=> [n.x, n.y, n.label || '', Math.min(2, n.n || 1)].join()).join('|') + R.fs.toFixed(1);
+    if(key!==R.floorKey || o.floor){ R.floorKey = key;
+      R.F = o.floor || s3Fit(o.nodes.map(n=> ({x:n.x, y:n.y, name:((n.label || RIG_KINDS[n.kind].name).length + ((n.n || 1) > 1 ? 4 : 0))*R.fs*.56, foot:R.fs*2.3})), {x:12, y:16, w:W - 24, h:H - 30}, {max:Math.min(110, H*.24), min:Math.min(36, H*.11)});
+      const g = R.svg.querySelector('#' + id); if(g) g.outerHTML = s3Grid(R.F, id); }
+    R.host.classList.toggle('rig-many', o.nodes.length > 7);
+  },
+  path(A, B, R){
+    if(R && R.F){ const p = s3Road(R.F, Rig.at(R, A), Rig.at(R, B)).map(q=> q.map(v=> v.toFixed(1)).join(' ')); return `M${p[0]}C${p[1]} ${p[2]} ${p[3]}`; }
     const dx = B.x - A.x, dy = B.y - A.y;
     const off = 40;
     if(Math.abs(dx) >= Math.abs(dy)*.6){
@@ -606,6 +626,25 @@ export const Rig = {
       ${n.kind==='client' ? '' : `<g class="rig-meter" transform="translate(-22,${o.compact ? 52 : 56})"><rect class="rig-m-bg" width="44" height="3" rx="1.5"/><rect class="rig-m-fg" width="0" height="3" rx="1.5"/></g>`}
     </g>`;
   },
+  /* the same part standing on the floor: its light, its plate, its picture, its name and how busy it is */
+  nodeSolid(n, R){
+    const K = RIG_KINDS[n.kind], label = n.label || K.name, F = R.F, fs = R.fs, p = Rig.at(R, n), y = F.foot + fs, wide = Math.max(F.side, label.length*fs*.28), busy = ((R.M && R.M.node[n.id]) || {}).util || 0;
+    return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(label)}" style="--k:${K.tint}">
+      ${s3Image(F, s3Light(K.tint), 's3-light')}<path class="rig-halo" d="${s3Plate(F)}"/>
+      <rect class="rig-hit" x="${-wide}" y="${-F.top}" width="${2*wide}" height="${F.top + y + fs*1.3}"/>
+      <g class="rig-g">${s3Image(F, s3Picture(n.kind, K.tint, {n:n.n, down:n.down, bad:busy > 1, yaw:F.yaw}), 's3-pic')}</g>
+      <g class="rig-x" aria-hidden="true"><path d="M-10 -10l20 20M10 -10l-20 20"/></g>
+      <text class="rig-lbl" y="${y}" text-anchor="middle" style="font-size:${fs}px">${esc(label)}${(n.n||1)>1 ? ` <tspan class="rig-cnt" style="font-size:${fs*.92}px">×${n.n}</tspan>` : ''}</text>
+      <text class="rig-pct" y="${y + fs*1.12}" text-anchor="middle" style="font-size:${fs*.86}px"></text>
+    </g>`;
+  },
+  /* the words and the picture that follow the model on a floor */
+  paintSolid(R, g, n, r, st, dead){
+    const K = RIG_KINDS[n.kind], down = n.down || 0, u = r.util || 0;
+    const t = n.kind==='client' ? (r.offered ? rigFmt.rps(r.offered) + '/s' : '') : dead ? 'down' : (down ? down + ' down · ' : '') + rigFmt.pct(Math.min(999, 100*u)) + ' busy';
+    const e = g.querySelector('.rig-pct'); if(e.textContent!==t) e.textContent = t;
+    const pic = g.querySelector('.s3-pic'), key = [n.n || 1, down, st==='over' ? 1 : 0].join(); if(pic._key!==key){ pic._key = key; pic.setAttribute('href', s3Picture(n.kind, K.tint, {n:n.n, down, bad:st==='over', yaw:R.F.yaw})); }
+  },
   /* apply a solved model: states, meters, wire thickness and the numbers on the wires */
   paint(R, M){
     R.M = M;
@@ -614,6 +653,7 @@ export const Rig = {
       const r = M.node[n.id] || {}, dead = (n.n||1) - (n.down||0) <= 0;
       const st = n.kind==='client' ? 'calm' : rigState(r.util||0, dead);
       g.dataset.state = st;
+      if(R.o.solid){ Rig.paintSolid(R, g, n, r, st, dead); return; }
       const fg = g.querySelector('.rig-m-fg'); if(fg) fg.setAttribute('width', Math.min(44, 44*Math.min(1, r.util||0)));
       const dr = g.querySelector('.rig-drop-t'); if(dr){ const lost = st==='over' && r.failed >= 1; dr.textContent = lost ? `−${rigFmt.rps(r.failed)}/s lost` : ''; g.classList.toggle('dropping', lost);
         if(lost){ const w = Math.max(64, dr.getComputedTextLength() + 18); const b = g.querySelector('.rig-drop-b'); b.setAttribute('width', w); b.setAttribute('x', -w/2); } }
@@ -624,6 +664,7 @@ export const Rig = {
       const e = M.edge[k] || {rate:0, fail:0};
       const w = e.rate > 0 ? Math.min(6, 1 + Math.log10(e.rate+1)*1.1) : 0;
       const f = g.querySelector('.rig-w-flow'); f.style.strokeWidth = w; f.classList.toggle('bad', e.fail > e.rate*.02 && e.fail > 1);
+      if(R.o.solid){ f.style.strokeWidth = w*.8; const gl = g.querySelector('.rig-w-glow'); gl.style.strokeWidth = w*3.2; gl.classList.toggle('bad', f.classList.contains('bad')); }
       g.querySelector('.rig-w-t').textContent = e.rate >= 1 ? rigFmt.rps(e.rate)+'/s' : '';
       g.classList.toggle('idle', e.rate < .5);
     });
@@ -663,7 +704,7 @@ export const Rig = {
     tip.hidden = false;
     /* place it beside the part, inside the stage */
     const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`); if(!g) return;
-    const sb = R.stage.getBoundingClientRect(), gb = g.getBoundingClientRect();
+    const sb = R.stage.getBoundingClientRect(), gb = (g.querySelector('.rig-hit') || g).getBoundingClientRect();
     const tw = tip.offsetWidth, th = tip.offsetHeight;
     let x = gb.right - sb.left + 8, y = gb.top - sb.top;
     if(x + tw > sb.width - 8) x = gb.left - sb.left - tw - 8;

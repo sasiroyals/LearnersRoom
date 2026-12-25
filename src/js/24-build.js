@@ -8,6 +8,7 @@ import { $, esc, store } from './00-core.js';
 import { PAGES, setMode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
 import { RIG_DWH_SCAN, RIG_GEO_CELLS, RIG_GLYPH, RIG_KINDS, RIG_SEM_HIT, Rig, RigModel, rigFmt, rigState } from './17-rig.js';
+import { s3Floor } from './17b-scene.js';
 import { bdCanLink, bdCommit, bdDecorate, bdDuplicate, bdEdgeMark, bdEdgeSide, bdEditBind, bdMenuClose, bdNewId, bdRedo, bdReverse, bdSends, bdSendsWhy, bdUndo, bdUnlink } from './24a-build-edit.js';
 import { bdBottleneck, bdMultiSide, bdToggleMulti, bdToolButtons, bdToolsBind } from './24b-build-tools.js';
 import { chAiFacts, chDeadEnds, chMarkLost, chSpec } from './24c-challenge-engine.js';
@@ -134,13 +135,18 @@ export function renderBuild(){
   });
   const rig = $('#bd-rig');
   rig.ondragover = e=> e.preventDefault();
-  rig.ondrop = e=>{ e.preventDefault(); let d = ''; try{ d = e.dataTransfer.getData('text/plain'); }catch(x){} if(d.startsWith('add:')){ const p = Rig.toSvg(bd.R, e.clientX, e.clientY); bdAdd(d.slice(4), p.x, p.y); } };
+  rig.ondrop = e=>{ e.preventDefault(); let d = ''; try{ d = e.dataTransfer.getData('text/plain'); }catch(x){} if(d.startsWith('add:')){ const p = Rig.toFlat(bd.R, e.clientX, e.clientY); bdAdd(d.slice(4), Math.max(40, Math.min(BD_W - 40, p.x)), Math.max(40, Math.min(BD_H - 70, p.y))); } };
   bd.timer = setInterval(bdTick, 250);
 }
+/* the playground's floor does not move while you build on it: the whole layout (BD_W by BD_H) always fits, centred in a board
+   as tall as its place on the page */
+export function bdFloor(h){ const F = s3Floor(80, .3, .86, 1.3, 0, 0), a = F.at(40, 40), b = F.at(BD_W - 40, BD_H - 70), l = F.at(40, BD_H - 70), r = F.at(BD_W - 40, 40);
+  return s3Floor(80, .3, .86, 1.3, BD_W/2 - (l.x + r.x)/2, h/2 + 14 - (a.y + b.y)/2); }
 export function bdMount(){
   const B = bd.B;
   if(bd.R) Rig.stop(bd.R);
-  bd.R = Rig.mount($('#bd-rig'), {id:'bd', w:BD_W, h:BD_H, label:'Your design', nodes:B.nodes, edges:B.edges, editing:true, fullEl:$('#build .bd-grid'), onNode:(id, e)=> bdPick(id, e)});
+  const host = $('#bd-rig'), h = Math.round(Math.max(BD_H, Math.min(900, host.clientWidth ? BD_W*host.clientHeight/host.clientWidth : 0)));
+  bd.R = Rig.mount(host, {id:'bd', solid:true, floor:bdFloor(h), w:BD_W, h, label:'Your design', nodes:B.nodes, edges:B.edges, editing:true, fullEl:$('#build .bd-grid'), onNode:(id, e)=> bdPick(id, e)});
   bdDecorate(); bdDragBind(); bdMarkSel();
   if(bd.M) Rig.paint(bd.R, bd.M);
 }
@@ -152,7 +158,7 @@ export function bdDragBind(){
   R.gN.querySelectorAll('.rig-n').forEach(g=>{
     g.addEventListener('pointerdown', e=>{
       if(e.button!==0) return;
-      const n = bd.B.nodes.find(x=> x.id===g.dataset.id), p = Rig.toSvg(R, e.clientX, e.clientY);
+      const n = bd.B.nodes.find(x=> x.id===g.dataset.id), p = Rig.toFlat(R, e.clientX, e.clientY);
       /* dragging a part that is in a multi-selection moves the whole group */
       const grp = bd.multi.length > 1 && bd.multi.includes(n.id) ? bd.B.nodes.filter(x=> bd.multi.includes(x.id)).map(x=> ({n:x, ox:x.x - n.x, oy:x.y - n.y})) : null;
       bd.drag = {n, g, grp, dx:p.x - n.x, dy:p.y - n.y, x0:e.clientX, y0:e.clientY, moved:false};
@@ -163,15 +169,15 @@ export function bdDragBind(){
       if(!D.moved && Math.abs(e.clientX - D.x0) + Math.abs(e.clientY - D.y0) < 5) return;
       if(!D.moved) bdCommit();
       D.moved = true; Rig.tipHide(R); bdMenuClose();
-      const p = Rig.toSvg(R, e.clientX, e.clientY);
+      const p = Rig.toFlat(R, e.clientX, e.clientY);
       const cl = (v, lo, hi)=> Math.round(Math.max(lo, Math.min(hi, v)));
       const moving = D.grp || [{n:D.n, ox:0, oy:0}];
       /* keep the whole group inside the canvas */
       const minOx = Math.min(...moving.map(m=> m.ox)), maxOx = Math.max(...moving.map(m=> m.ox)), minOy = Math.min(...moving.map(m=> m.oy)), maxOy = Math.max(...moving.map(m=> m.oy));
       const ax = cl(p.x - D.dx, 40 - minOx, BD_W - 40 - maxOx), ay = cl(p.y - D.dy, 40 - minOy, BD_H - 70 - maxOy);
       const ids = new Set();
-      moving.forEach(m=>{ m.n.x = ax + m.ox; m.n.y = ay + m.oy; ids.add(m.n.id); const mg = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(m.n.id)}"]`); if(mg) mg.setAttribute('transform', `translate(${m.n.x},${m.n.y})`); });
-      Object.entries(R.wires).forEach(([k, w])=>{ const [a, b] = k.split('>'); if(ids.has(a) || ids.has(b)){ const d = Rig.path(R.byId[a], R.byId[b]); w.querySelectorAll('path').forEach(pp=> pp.setAttribute('d', d)); } });
+      moving.forEach(m=>{ m.n.x = ax + m.ox; m.n.y = ay + m.oy; ids.add(m.n.id); const mg = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(m.n.id)}"]`); if(mg){ const q = Rig.at(R, m.n); mg.setAttribute('transform', `translate(${q.x.toFixed(1)},${q.y.toFixed(1)})`); } });
+      Object.entries(R.wires).forEach(([k, w])=>{ const [a, b] = k.split('>'); if(ids.has(a) || ids.has(b)){ const d = Rig.path(R.byId[a], R.byId[b], R); w.querySelectorAll('path').forEach(pp=> pp.setAttribute('d', d)); } });
     });
     g.addEventListener('pointerup', ()=>{ const D = bd.drag; bd.drag = null; if(D && D.moved){ R.moved = true; setTimeout(()=> R.moved = false, 0); bdSave(); bdRedraw(); } });
     g.addEventListener('keydown', e=>{

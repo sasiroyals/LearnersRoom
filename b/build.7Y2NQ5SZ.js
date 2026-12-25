@@ -1,6 +1,6 @@
 import {
   sdOpen
-} from "./c.VO2G63DG.js";
+} from "./c.FCDZL3O3.js";
 import {
   CH_DATA
 } from "./c.M2X5NQPP.js";
@@ -17,6 +17,7 @@ import { $ as $5, esc as esc5, store as store4 } from "lr-shell";
 import { PAGES, setMode as setMode3 } from "lr-shell";
 import { toast as toast5 } from "lr-shell";
 import { RIG_DWH_SCAN, RIG_GEO_CELLS as RIG_GEO_CELLS2, RIG_GLYPH as RIG_GLYPH3, RIG_KINDS as RIG_KINDS5, RIG_SEM_HIT, Rig as Rig4, RigModel as RigModel3, rigFmt as rigFmt6, rigState } from "lr-shell";
+import { s3Floor } from "lr-shell";
 
 // src/js/24a-build-edit.js
 import { $ as $2, esc as esc2 } from "lr-shell";
@@ -103,7 +104,10 @@ window.addEventListener("pointerup", () => {
   const r = bd.R && bd.R.svg.querySelector(".bd-box");
   if (r) r.remove();
   const x0 = Math.min(M.x0, M.x1), x1 = Math.max(M.x0, M.x1), y0 = Math.min(M.y0, M.y1), y1 = Math.max(M.y0, M.y1);
-  const ids = bd.B.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1).map((n) => n.id);
+  const ids = bd.B.nodes.filter((n) => {
+    const p = Rig.at(bd.R, n);
+    return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+  }).map((n) => n.id);
   setTimeout(() => bd.marquee = null, 0);
   if (ids.length) bdSelectMany(ids);
 });
@@ -329,7 +333,8 @@ function bdBottleneck(M) {
     return;
   }
   const dead = tu === 99, txt = dead ? "Down: requests fail here" : `Bottleneck · ${Math.round(tu * 100)}% busy`, w = txt.length * 6.3 + 18;
-  g.innerHTML = `<g transform="translate(${top.x},${top.y - 54})" class="${dead || tu > 1 ? "bad" : "warn"}"><rect x="${-w / 2}" y="-11" width="${w}" height="22" rx="11"/><text text-anchor="middle" y="4">${esc(txt)}</text></g>`;
+  const at = Rig.at(bd.R, top);
+  g.innerHTML = `<g transform="translate(${at.x},${at.y - bd.R.F.top - 12})" class="${dead || tu > 1 ? "bad" : "warn"}"><rect x="${-w / 2}" y="-11" width="${w}" height="22" rx="11"/><text text-anchor="middle" y="4">${esc(txt)}</text></g>`;
 }
 function bdSaved() {
   try {
@@ -555,7 +560,7 @@ function bdSvgString() {
     el.classList.remove("bd-unsel");
   });
   bdMarkSel();
-  const xs = bd.B.nodes.map((n) => n.x), ys = bd.B.nodes.map((n) => n.y);
+  const at = bd.B.nodes.map((n) => Rig.at(R, n)), xs = at.map((p) => p.x), ys = at.map((p) => p.y);
   const x0 = Math.min(...xs) - 90, y0 = Math.min(...ys) - 80, w = Math.max(...xs) - Math.min(...xs) + 180, h = Math.max(...ys) - Math.min(...ys) + 190;
   const M = bd.M, cap = M ? `${rigFmt.rps(bd.B.rps)} requests a second · ${Math.round(bd.B.reads * 100)}% reads · p95 ${rigFmt.ms(M.p95)} · ${rigFmt.pct(M.errPct)} failed · about ${rigFmt.usd(M.cost)} a month (Learners Room teaching model)` : "";
   clone.setAttribute("viewBox", `${x0} ${y0} ${w} ${h + 28}`);
@@ -603,7 +608,10 @@ function bdExportPng() {
 window.LR_BUILD = Object.assign(window.LR_BUILD || {}, { selectMany: bdSelectMany, removeMany: bdRemoveMany, duplicateMany: bdDuplicateMany, align: bdAlign, tidy: bdTidy, reset: bdReset, saveAs: bdSaveAs, saved: bdSaved, open: bdOpenDesign, check: bdCheckDesign, svg: bdSvgString });
 
 // src/js/24a-build-edit.js
-var BD_PORTS = [["r", 40, 0], ["l", -40, 0], ["t", 0, -34], ["b", 0, 64]];
+function bdPorts() {
+  const F = bd.R.F, h = 0.72 * F.K;
+  return [["r", h, 0], ["l", -h, 0], ["t", 0, -h], ["b", 0, h]].map(([s, a, b]) => [s, +(a * F.ex[0] + b * F.ey[0]).toFixed(1), +(a * F.ex[1] + b * F.ey[1]).toFixed(1)]);
+}
 var BD_STORE = ["sql", "nosql", "blob"];
 var BD_HISTORY = 100;
 function bdNewId(kind) {
@@ -812,7 +820,7 @@ function bdDecorate() {
   R.gN.querySelectorAll(".rig-n").forEach((g) => {
     const n = bd.B.nodes.find((x) => x.id === g.dataset.id);
     if (!n || !bdSends(n)) return;
-    g.insertAdjacentHTML("beforeend", `<g class="bd-ports">${BD_PORTS.map(([s, x, y]) => `<g class="rig-port" data-side="${s}" transform="translate(${x},${y})"><circle class="bd-port-hit" r="13"/><circle class="bd-port" r="5"/></g>`).join("")}</g>`);
+    g.insertAdjacentHTML("beforeend", `<g class="bd-ports">${bdPorts().map(([s, x, y]) => `<g class="rig-port" data-side="${s}" transform="translate(${x},${y})"><circle class="bd-port-hit" r="13"/><circle class="bd-port" r="5"/></g>`).join("")}</g>`);
     g.querySelectorAll(".rig-port").forEach((p) => p.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       e.stopPropagation();
@@ -893,8 +901,8 @@ function bdEdgeRule(na, nb) {
   return sibs > 1 ? `Requests are split evenly over the ${sibs} wires leaving ${bdName(na)}.` : `Everything ${bdName(na)} serves goes down this wire.`;
 }
 function bdAnchor(n, side) {
-  const p = BD_PORTS.find((x) => x[0] === side);
-  return p ? { x: n.x + p[1], y: n.y + p[2] } : { x: n.x, y: n.y };
+  const p = bdPorts().find((x) => x[0] === side), q = Rig2.at(bd.R, n);
+  return p ? { x: q.x + p[1], y: q.y + p[2] } : q;
 }
 function bdLinkStart(L) {
   const R = bd.R;
@@ -929,7 +937,7 @@ function bdLinkMove(cx, cy) {
   const L = bd.link, R = bd.R;
   if (!L) return;
   if (!L.moved && Math.abs(cx - L.x0) + Math.abs(cy - L.y0) > 6) L.moved = true;
-  const p = Rig2.toSvg(R, cx, cy), F = bd.B.nodes.find((n) => n.id === L.fixed);
+  const p = Rig2.toFlat(R, cx, cy), F = bd.B.nodes.find((n) => n.id === L.fixed);
   let tid = null;
   const el = document.elementFromPoint(cx, cy), g = el && el.closest && el.closest("#bd-rig .rig-n");
   if (g && g.dataset.id !== L.fixed) tid = g.dataset.id;
@@ -948,10 +956,10 @@ function bdLinkMove(cx, cy) {
   const T = tid && bd.B.nodes.find((n) => n.id === tid);
   const pv = R.svg.querySelector(".bd-prev");
   let d;
-  if (T && L.ok[tid]) d = L.src ? Rig2.path(F, T) : Rig2.path(T, F);
+  if (T && L.ok[tid]) d = L.src ? Rig2.path(F, T, R) : Rig2.path(T, F, R);
   else {
-    const A = L.port ? bdAnchor(F, L.port) : F;
-    d = L.src ? bdFree(A, p) : bdFree(p, A);
+    const A = L.port ? bdAnchor(F, L.port) : Rig2.at(R, F), q = Rig2.toSvg(R, cx, cy);
+    d = L.src ? bdFree(A, q) : bdFree(q, A);
   }
   pv.setAttribute("d", d);
   pv.removeAttribute("hidden");
@@ -978,7 +986,7 @@ function bdLinkTarget(tid) {
 function bdLinkEnd(cx, cy) {
   const L = bd.link;
   if (!L) return;
-  const tid = L.target, p = cx == null ? null : Rig2.toSvg(bd.R, cx, cy);
+  const tid = L.target, p = cx == null ? null : Rig2.toFlat(bd.R, cx, cy);
   bdLinkClear();
   if (tid && L.ok[tid]) {
     if (L.rewire) {
@@ -1053,7 +1061,7 @@ function bdLinkKbdShow() {
   const L = bd.link, id = L.list[L.i], F = bd.B.nodes.find((n) => n.id === L.fixed), T = bd.B.nodes.find((n) => n.id === id);
   bdLinkTarget(id);
   const pv = bd.R.svg.querySelector(".bd-prev");
-  pv.setAttribute("d", Rig2.path(F, T));
+  pv.setAttribute("d", Rig2.path(F, T, bd.R));
   pv.removeAttribute("hidden");
   pv.classList.add("snap");
   pv.setAttribute("marker-end", "url(#bd-arrow-on)");
@@ -2673,7 +2681,7 @@ function chMountRef() {
     n.y = n.y - y0 + 70;
   });
   const w = Math.max(600, Math.max(...nodes.map((n) => n.x)) + 80), h = Math.max(260, Math.max(...nodes.map((n) => n.y)) + 90);
-  bd.chR = Rig3.mount(host, { id: "chref", w, h, label: "Reference design for " + C.title, nodes, edges, onNode: (id) => {
+  bd.chR = Rig3.mount(host, { id: "chref", solid: true, w, h, label: "Reference design for " + C.title, nodes, edges, onNode: (id) => {
     const i = R.flow.findIndex((f) => f.node === id);
     if (i >= 0) {
       bd.chStep = i;
@@ -3245,16 +3253,21 @@ function renderBuild() {
     } catch (x) {
     }
     if (d.startsWith("add:")) {
-      const p = Rig4.toSvg(bd.R, e.clientX, e.clientY);
-      bdAdd(d.slice(4), p.x, p.y);
+      const p = Rig4.toFlat(bd.R, e.clientX, e.clientY);
+      bdAdd(d.slice(4), Math.max(40, Math.min(BD_W - 40, p.x)), Math.max(40, Math.min(BD_H - 70, p.y)));
     }
   };
   bd.timer = setInterval(bdTick, 250);
 }
+function bdFloor(h) {
+  const F = s3Floor(80, 0.3, 0.86, 1.3, 0, 0), a = F.at(40, 40), b = F.at(BD_W - 40, BD_H - 70), l = F.at(40, BD_H - 70), r = F.at(BD_W - 40, 40);
+  return s3Floor(80, 0.3, 0.86, 1.3, BD_W / 2 - (l.x + r.x) / 2, h / 2 + 14 - (a.y + b.y) / 2);
+}
 function bdMount() {
   const B = bd.B;
   if (bd.R) Rig4.stop(bd.R);
-  bd.R = Rig4.mount($5("#bd-rig"), { id: "bd", w: BD_W, h: BD_H, label: "Your design", nodes: B.nodes, edges: B.edges, editing: true, fullEl: $5("#build .bd-grid"), onNode: (id, e) => bdPick(id, e) });
+  const host = $5("#bd-rig"), h = Math.round(Math.max(BD_H, Math.min(900, host.clientWidth ? BD_W * host.clientHeight / host.clientWidth : 0)));
+  bd.R = Rig4.mount(host, { id: "bd", solid: true, floor: bdFloor(h), w: BD_W, h, label: "Your design", nodes: B.nodes, edges: B.edges, editing: true, fullEl: $5("#build .bd-grid"), onNode: (id, e) => bdPick(id, e) });
   bdDecorate();
   bdDragBind();
   bdMarkSel();
@@ -3282,7 +3295,7 @@ function bdDragBind() {
   R.gN.querySelectorAll(".rig-n").forEach((g) => {
     g.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      const n = bd.B.nodes.find((x) => x.id === g.dataset.id), p = Rig4.toSvg(R, e.clientX, e.clientY);
+      const n = bd.B.nodes.find((x) => x.id === g.dataset.id), p = Rig4.toFlat(R, e.clientX, e.clientY);
       const grp = bd.multi.length > 1 && bd.multi.includes(n.id) ? bd.B.nodes.filter((x) => bd.multi.includes(x.id)).map((x) => ({ n: x, ox: x.x - n.x, oy: x.y - n.y })) : null;
       bd.drag = { n, g, grp, dx: p.x - n.x, dy: p.y - n.y, x0: e.clientX, y0: e.clientY, moved: false };
       g.setPointerCapture && g.setPointerCapture(e.pointerId);
@@ -3295,7 +3308,7 @@ function bdDragBind() {
       D.moved = true;
       Rig4.tipHide(R);
       bdMenuClose();
-      const p = Rig4.toSvg(R, e.clientX, e.clientY);
+      const p = Rig4.toFlat(R, e.clientX, e.clientY);
       const cl = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
       const moving = D.grp || [{ n: D.n, ox: 0, oy: 0 }];
       const minOx = Math.min(...moving.map((m) => m.ox)), maxOx = Math.max(...moving.map((m) => m.ox)), minOy = Math.min(...moving.map((m) => m.oy)), maxOy = Math.max(...moving.map((m) => m.oy));
@@ -3306,12 +3319,15 @@ function bdDragBind() {
         m.n.y = ay + m.oy;
         ids.add(m.n.id);
         const mg = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(m.n.id)}"]`);
-        if (mg) mg.setAttribute("transform", `translate(${m.n.x},${m.n.y})`);
+        if (mg) {
+          const q = Rig4.at(R, m.n);
+          mg.setAttribute("transform", `translate(${q.x.toFixed(1)},${q.y.toFixed(1)})`);
+        }
       });
       Object.entries(R.wires).forEach(([k, w]) => {
         const [a, b] = k.split(">");
         if (ids.has(a) || ids.has(b)) {
-          const d = Rig4.path(R.byId[a], R.byId[b]);
+          const d = Rig4.path(R.byId[a], R.byId[b], R);
           w.querySelectorAll("path").forEach((pp) => pp.setAttribute("d", d));
         }
       });
@@ -3789,7 +3805,6 @@ export {
   BD_MAX_N,
   BD_OLAP,
   BD_PALETTE,
-  BD_PORTS,
   BD_PRESETS,
   BD_SAVED_KEY,
   BD_SAVED_MAX,
@@ -3851,6 +3866,7 @@ export {
   bdExportPng,
   bdExportSvg,
   bdFileName,
+  bdFloor,
   bdFree,
   bdHint,
   bdHistUI,
@@ -3883,6 +3899,7 @@ export {
   bdPalFilter,
   bdPartMenu,
   bdPick,
+  bdPorts,
   bdPreset,
   bdRT,
   bdReach,

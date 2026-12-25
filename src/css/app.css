@@ -1765,7 +1765,7 @@ body.rig-locked{overflow:hidden}
 @keyframes sd-pulse{0%{opacity:0;transform:translateY(-6px)}100%{opacity:1;transform:none}}
 .sd-data{transform-box:fill-box;transform-origin:center}
 .sd-work.pop{animation:sd-pulse .5s var(--ease)}
-.sd-bubble{position:absolute;z-index:3;background:var(--surface);border:1.5px solid var(--ref);border-radius:12px;padding:8px 12px 10px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:0 4px 0 color-mix(in srgb,var(--ref) 30%,transparent),var(--shadow-md);pointer-events:none}
+.sd-bubble{overflow-wrap:anywhere;position:absolute;z-index:3;background:var(--surface);border:1.5px solid var(--ref);border-radius:12px;padding:8px 12px 10px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:0 4px 0 color-mix(in srgb,var(--ref) 30%,transparent),var(--shadow-md);pointer-events:none}
 .sd-bubble b{display:block;font:500 12px var(--f-body);color:var(--ref);margin-bottom:2px}
 .sd-bubble::after{content:"";position:absolute;left:calc(var(--tail,50%) - 7px);bottom:-8px;width:12px;height:12px;background:var(--surface);border-right:1.5px solid var(--ref);border-bottom:1.5px solid var(--ref);transform:rotate(45deg)}
 .sd-bubble[data-side="below"]::after{bottom:auto;top:-8px;transform:rotate(225deg)}
@@ -5365,3 +5365,51 @@ body.lr-fetching{cursor:progress}
   .sd-stage-h{padding:12px;gap:10px}
   .sd-st:not([open]) .sd-st-b{display:none}
 }
+
+/* the System Design boards in 3D (17b-scene.js): solids on plates on a floor. Every part keeps its own colour; the ember
+   colour means traffic, red means more than a part can take */
+.s3-line{fill:none;stroke:var(--s3-line);stroke-width:1}
+.s3-floor{pointer-events:none}
+:root{--s3-line:color-mix(in srgb,var(--ink) 6%,transparent);--s3-plate:14%;--s3-edge:62%;--s3-core:var(--sig)}
+:root[data-theme="dark"]{--s3-line:color-mix(in srgb,var(--ink) 5.500%,transparent);--s3-plate:24%;--s3-edge:78%;--s3-core:#fff}
+.rig image,.sd-svg image{pointer-events:none}
+.rig-solid .rig-hit{fill:transparent}
+.rig-solid .rig-g,.sd-rg .rig-g{filter:none!important}
+.rig-solid .rig-n .rig-halo,.sd-spot .sd-box{fill:color-mix(in srgb,var(--k) var(--s3-plate),var(--canvas));stroke:color-mix(in srgb,var(--k) var(--s3-edge),var(--ink));stroke-width:1.3;stroke-linejoin:round;animation:none;transition:stroke .2s var(--ease),fill .2s var(--ease)}
+.rig-solid .s3-light,.sd-spot .s3-light{opacity:.4}
+:root[data-theme="dark"] .rig-solid .s3-light,:root[data-theme="dark"] .sd-spot .s3-light{opacity:.72}
+.rig-solid .rig-n:hover .rig-halo,.rig-solid .rig-n:focus-visible .rig-halo,.sd-node:hover .sd-spot .sd-box,.sd-node:focus-visible .sd-spot .sd-box{fill:color-mix(in srgb,var(--k) 34%,var(--canvas));stroke:color-mix(in srgb,var(--k) 60%,var(--ink));stroke-width:2.2}
+.rig-solid .rig-n:focus-visible .rig-halo,.sd-node:focus-visible .sd-spot .sd-box{stroke:var(--ref);stroke-width:2.6}
+.rig-solid .rig-n[data-state="over"] .rig-halo,.rig-solid .rig-n[data-state="down"] .rig-halo{fill:color-mix(in srgb,var(--bad) 22%,var(--canvas));stroke:var(--bad)}
+.rig-solid .rig-n.k-app[data-state="down"] .rig-g{opacity:1}.rig-solid .rig-n.k-app[data-state="down"] .rig-x{opacity:0}
+.rig-solid .rig-lbl,.rig-solid .rig-pct,.rig-solid .rig-w-t{paint-order:stroke;stroke:var(--canvas);stroke-width:5px;stroke-linejoin:round;stroke-opacity:.94}
+.rig-solid .rig-pct{font-family:var(--f-mono);fill:var(--muted)}
+.rig-solid .rig-n[data-state="over"] .rig-pct,.rig-solid .rig-n[data-state="down"] .rig-pct{fill:var(--bad)}
+.rig-solid .rig-n[data-state="hot"] .rig-pct{fill:var(--sig)}
+.rig-solid .rig-w-base{stroke:color-mix(in srgb,var(--sig) 26%,var(--line-2));stroke-width:1.4}
+.rig-solid .rig-w.idle .rig-w-base{stroke:var(--line-2)}
+.rig-solid .rig-w-flow{stroke:var(--sig);stroke-opacity:.6}
+.rig-w-glow{fill:none;stroke:var(--sig);stroke-opacity:.13;stroke-linecap:round;transition:stroke-width .3s var(--ease)}
+.rig-solid .rig-w-flow.bad,.rig-w-glow.bad{stroke:var(--bad)}
+.rig-solid .rig-pkt{fill:var(--s3-core);stroke:var(--sig);stroke-width:1.6}
+.rig-solid .rig-pkt.bad{fill:var(--bad);stroke:var(--bad)}
+/* a busy board shows what a wire carries when you point at it, so the names stay easy to read */
+.rig-many .rig-w-t{opacity:0;transition:opacity .15s var(--ease)}.rig-many .rig-w:hover .rig-w-t,.rig-many .rig-w:focus-visible .rig-w-t,.rig-many .rig-w.bd-esel .rig-w-t{opacity:1}
+.bd-rig.rig-solid .rig-n.bd-sel .rig-halo,.bd-rig.rig-solid .rig-n.bd-snap .rig-halo{stroke:var(--ref);stroke-width:2.8;fill:color-mix(in srgb,var(--ref) 20%,var(--canvas))}
+.bd-rig.rig-solid.linking .rig-n.bd-ok .rig-halo{stroke:var(--ref);stroke-width:1.6;stroke-dasharray:5 4}
+.sd-stage{background-image:none}
+.sd-edge{stroke:color-mix(in srgb,var(--ink) 26%,transparent);stroke-width:1.6}.sd-edge.faint{stroke:var(--line-2);stroke-width:1.25}
+.sd-node.hot .sd-spot .sd-box{stroke:var(--ref);stroke-width:2.6;fill:color-mix(in srgb,var(--ref) 14%,var(--canvas));animation:none}
+.sd-node.hot .s3-light{opacity:1}
+.sd-node.sel .sd-spot .sd-box,.sd-node.pl-sel .sd-spot .sd-box{stroke:var(--ref);stroke-width:2.4;stroke-dasharray:5 4}
+.sd-node.ar-new .sd-spot .sd-box{stroke:var(--ref);stroke-width:2.4;fill:var(--ref-soft)}
+.sd-node.pl-warm .sd-spot .sd-box{stroke:var(--warn);stroke-width:2.2;fill:color-mix(in srgb,var(--warn) 18%,var(--canvas))}
+.sd-node.pl-over .sd-spot .sd-box,.sd-node.pl-dead .sd-spot .sd-box,.sd-node.down .sd-spot .sd-box{stroke:var(--bad);stroke-width:2.2;fill:color-mix(in srgb,var(--bad) 20%,var(--canvas))}
+.sd-node.faint{opacity:.42;filter:none}.sd-node.faint .s3-light{opacity:0}
+.sd-node.down .rig-g,.sd-node.pl-dead .rig-g{opacity:.5;filter:grayscale(1)!important}
+.sd-pipe{stroke-width:8}
+.sd-pipe.used{stroke:var(--ink-2);stroke-opacity:.14}.sd-edge.used{stroke:color-mix(in srgb,var(--ink) 34%,transparent);stroke-width:1.8}
+.sd-pipe.on{stroke:var(--sig);stroke-opacity:.2;stroke-width:12}.sd-edge.on{stroke:var(--sig);stroke-opacity:.55;stroke-width:3}
+.sd-flow{stroke:var(--s3-core);stroke-width:2;stroke-dasharray:3 13;stroke-linecap:round}
+.sd-dot.rig-pkt,.pl-dot.rig-pkt{fill:var(--s3-core);stroke:var(--sig);stroke-width:2}
+.pl-dot.rig-pkt.bad{fill:var(--bad);stroke:var(--bad)}

@@ -112,7 +112,7 @@ export function aiOpenDeck(cat){ sdNextDeck('ai'); sd.cat = cat || 'concepts'; s
 export function aiLive(el){
   const nodes = [{id:'users', kind:'client', x:46, y:92, label:'Users'}, {id:'gw', kind:'gateway', x:170, y:92, label:'API gateway'}, {id:'gpu', kind:'gpu', n:3, x:300, y:92, label:'GPU servers'}], edges = [['users', 'gw'], ['gw', 'gpu']];
   el.classList.add('ai-live'); el.innerHTML = '<div class="ai-live-r"></div><p class="ml-live-n tnum"></p>';
-  const R = Rig.mount(el.firstChild, {id:'aihub', w:350, h:184, label:'A model server fleet under live traffic', compact:true, tools:false, nodes, edges});
+  const R = Rig.mount(el.firstChild, {id:'aihub', solid:true, w:350, h:184, label:'A model server fleet under live traffic', compact:true, tools:false, nodes, edges});
   const load = [18, 30, 42, 54, 42, 30]; let i = 0;
   const show = ()=>{ const M = RigModel.solve({nodes, edges, rps:load[i], reads:1}); Rig.paint(R, M);
     el.lastChild.textContent = `${load[i]} prompts a second · GPUs ${Math.round(M.node.gpu.util*100)}% busy`; };

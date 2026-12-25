@@ -356,7 +356,7 @@ import { lrSteps } from "lr-shell";
 import { routeSync } from "lr-shell";
 import { RIG_KINDS, Rig, RigModel, rigFmt } from "lr-shell";
 var EVO_W = 960;
-var EVO_H = 480;
+var EVO_H = 600;
 var EVO_USERS = 144;
 var EVO_OK = (M) => M.errPct < 1 && M.p95 < 800;
 var evN = (id, kind, x, y, label, o) => Object.assign({ id, kind, x, y, label }, o || {});
@@ -364,13 +364,13 @@ var evU = (y) => evN("u", "client", 60, y || 230, "Users");
 var evDB = (x, y, o) => evN("db", "sql", x, y, "Postgres", o);
 function evZoned(o) {
   const sh = o.shards ? { replicas: 2, shards: o.shards } : { replicas: 2 };
-  const gw = o.gw ? [evN("gw", "gateway", 260, 230, "API gateway", { n: 6 })] : [];
+  const gw = o.gw ? [evN("gw", "gateway", 262, 140, "API gateway", { n: 6 })] : [];
   const x0 = o.gw ? 110 : 0;
   const nodes = [
     evU(),
     evN("cdn", "cdn", o.gw ? 150 : 170, 230, "CDN"),
     ...gw,
-    evN("lb", "lb", 290 + x0 * 0.73, 230, "Load balancer", o.lbN ? { n: o.lbN } : {}),
+    evN("lb", "lb", 290 + x0 * 0.73, o.gw ? 250 : 230, "Load balancer", o.lbN ? { n: o.lbN } : {}),
     evN("appa", "app", 440 + x0 * 0.55, 130, "Zone A apps", { n: o.apps }),
     evN("appb", "app", 440 + x0 * 0.55, 330, "Zone B apps", { n: o.apps }),
     evN("cache", "cache", 620 + x0 * 0.36, o.blob ? 60 : 80, "Redis"),
@@ -407,7 +407,7 @@ function evServices(log) {
   const nodes = [
     evU(),
     evN("cdn", "cdn", 150, 230, "CDN"),
-    evN("gw", "gateway", 270, 230, "API gateway", { n: 6 }),
+    evN("gw", "gateway", 280, 230, "API gateway", { n: 6 }),
     evN("acct", "app", 440, 90, "Accounts service", { n: 20 }),
     evN("ord", "app", 440, 230, "Orders service", { n: 20 }),
     evN("feed", "app", 440, 370, "Feed service", { n: 20 }),
@@ -436,10 +436,10 @@ function evRegions() {
     ];
   };
   const nodes = [
-    evU(240),
-    evN("cdn", "cdn", 150, 240, "CDN + geo routing", { n: 2 }),
+    evU(320),
+    evN("cdn", "cdn", 150, 220, "CDN + geo routing", { n: 2 }),
     ...side("a", 130, 40),
-    ...side("b", 350, 420),
+    ...side("b", 350, 480),
     evN("s3", "blob", 470, 240, "Object storage"),
     evN("mon", "monitor", 760, 240, "Metrics and logs", { n: 8 })
   ];
@@ -834,7 +834,7 @@ function evGo(i) {
 function evMount() {
   if (evo.R) Rig.stop(evo.R);
   const d = evDesign(evo.k, evo.broken);
-  evo.R = Rig.mount($3("#evo-rig"), { id: "evo", w: EVO_W, h: EVO_H, label: "Step " + (evo.k + 1) + ": " + EVO_STAGES[evo.k].title, nodes: d.nodes, edges: d.edges, fullEl: $3("#evo-card"), compact: true });
+  evo.R = Rig.mount($3("#evo-rig"), { id: "evo", solid: true, w: EVO_W, h: EVO_H, label: "Step " + (evo.k + 1) + ": " + EVO_STAGES[evo.k].title, nodes: d.nodes, edges: d.edges, fullEl: $3("#evo-card"), compact: true });
 }
 function evControls() {
   const S = EVO_STAGES[evo.k], el = $3("#evo-ctl");
@@ -1065,7 +1065,7 @@ function aiLive(el) {
   const nodes = [{ id: "users", kind: "client", x: 46, y: 92, label: "Users" }, { id: "gw", kind: "gateway", x: 170, y: 92, label: "API gateway" }, { id: "gpu", kind: "gpu", n: 3, x: 300, y: 92, label: "GPU servers" }], edges = [["users", "gw"], ["gw", "gpu"]];
   el.classList.add("ai-live");
   el.innerHTML = '<div class="ai-live-r"></div><p class="ml-live-n tnum"></p>';
-  const R = Rig2.mount(el.firstChild, { id: "aihub", w: 350, h: 184, label: "A model server fleet under live traffic", compact: true, tools: false, nodes, edges });
+  const R = Rig2.mount(el.firstChild, { id: "aihub", solid: true, w: 350, h: 184, label: "A model server fleet under live traffic", compact: true, tools: false, nodes, edges });
   const load = [18, 30, 42, 54, 42, 30];
   let i = 0;
   const show = () => {
@@ -1372,7 +1372,7 @@ function plDrawDiagram() {
 function plDiagram(hint) {
   sdUseScale(sdProb());
   const P = sdProb(), N = plNodes(), inv = new Set(plInvolved());
-  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="Live architecture of ${esc5(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="Live architecture of ${esc5(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>${sdFloor("pl-fl")}`;
   P.edge.forEach(([a, b]) => {
     const w = sdWire(N[a], N[b]), on = inv.has(a) && inv.has(b);
     h += `<path class="sd-pipe ${on ? "used" : ""}" d="${w.d}"/><path class="sd-edge ${on ? "used" : ""}" d="${w.d}"/>`;
@@ -1572,6 +1572,7 @@ window.LR_PLAY = { state: () => pl, model: () => plModel(), cfg: () => plCfg(), 
 
 // src/js/12-design.js
 import { RIG_GLYPH, RIG_KINDS as RIG_KINDS2 } from "lr-shell";
+import { s3Fit, s3Grid, s3Image, s3Light, s3Picture, s3Plate, s3Road } from "lr-shell";
 
 // src/js/20-ops.js
 import { $ as $6, RM as RM3, esc as esc6, store as store6 } from "lr-shell";
@@ -1795,6 +1796,7 @@ function opDraw() {
   if (op.R) Rig3.stop(op.R);
   op.R = Rig3.mount($6("#op-rig"), {
     id: "op",
+    solid: true,
     w: lay.w,
     h: lay.h,
     label: op.L.scene,
@@ -2726,23 +2728,32 @@ var SD_TOP = 48;
 var SD_BOT = 62;
 var SD_Y0 = 0;
 var SD_VH = SD_H;
-function sdScaleOf(P) {
-  if (P._sdScale) return P._sdScale;
+var SD_F = null;
+function sdFloorOf(P) {
+  if (P._floor) return P._floor;
   const ns = P.node || [];
-  let s = 1.62;
-  for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++)
-    if (Math.abs(ns[i].x - ns[j].x) < 120 && Math.abs(ns[i].y - ns[j].y) <= 110) s = 1.4;
-  return P._sdScale = s;
+  ns.forEach((n) => {
+    n.fx = n.x;
+    n.fy = n.y;
+  });
+  const F = s3Fit(ns.map((n) => ({ x: n.fx, y: n.fy, name: Math.min(176, String(n.label || "").length * 8.2), foot: n.optional ? 40 : 24 })), { x: 10, y: 0, w: SD_W - 20, h: ns.length > 6 ? 520 : 470 }, { max: ns.length > 6 ? 84 : 98 });
+  ns.forEach((n) => {
+    const p = F.at(n.fx, n.fy);
+    n.x = Math.round(p.x);
+    n.y = Math.round(p.y);
+  });
+  return P._floor = F;
 }
 function sdUseScale(P, tagw) {
-  const s = SD_SCALE = sdScaleOf(P);
+  const F = SD_F = sdFloorOf(P), K = F.K;
+  SD_SCALE = K / 46;
   SD_TAGW = tagw || 380;
-  SD_LBL = Math.round(30 * s + 14);
-  SD_DATA = Math.round(30 * s + 26);
-  SD_WORK = Math.round(30 * s + 22);
-  SD_HALF = Math.round(34 * s + 10);
-  SD_TOP = Math.round(30 * s + 10);
-  SD_BOT = Math.round(30 * s + 24);
+  SD_LBL = Math.round(F.foot + 16);
+  SD_DATA = SD_LBL + 12;
+  SD_WORK = Math.round(F.top + 8);
+  SD_HALF = Math.round(F.half);
+  SD_TOP = Math.round(F.top);
+  SD_BOT = SD_LBL + 10;
   const ns = P.node || [], ys = ns.map((n) => n.y);
   if (!ns.length) {
     SD_Y0 = 0;
@@ -2830,7 +2841,8 @@ function sdIcon(kind) {
   return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-hidden="true"><g class="rig-n" style="--k:${sdRigTint(kind)}">${sdGlyph(kind)}</g></svg>`;
 }
 function sdFace(n) {
-  return sdShape(n) + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g"><g transform="scale(${SD_SCALE})">${sdGlyph(n.kind)}</g></g></g><text class="sd-lbl" x="${n.x}" y="${n.y + SD_LBL}" text-anchor="middle"><tspan x="${n.x}">${esc7(n.label)}</tspan><title>${esc7(SD_KIND[n.kind] || n.kind)}</title></text>` + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y + SD_LBL + 17}" text-anchor="middle">optional</text>` : "");
+  const kind = SD_RIG[n.kind] || "app", tint = RIG_KINDS2[kind].tint;
+  return sdShape(n) + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${tint}"><g class="rig-g">${s3Image(SD_F, s3Picture(kind, tint, { yaw: SD_F.yaw }), "s3-pic")}</g></g><text class="sd-lbl" x="${n.x}" y="${n.y + SD_LBL}" text-anchor="middle"><tspan x="${n.x}">${esc7(n.label)}</tspan><title>${esc7(SD_KIND[n.kind] || n.kind)}</title></text>` + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y + SD_LBL + 17}" text-anchor="middle">optional</text>` : "");
 }
 function sdFit(root) {
   if (!root) return;
@@ -3419,22 +3431,18 @@ function sdClip(a, b) {
   return { x: a.x + dx * s, y: a.y + dy * s };
 }
 function sdShape(n) {
-  return `<ellipse class="sd-box" cx="${n.x}" cy="${n.y + 6}" rx="${Math.round(40 * SD_SCALE)}" ry="${Math.round(35 * SD_SCALE)}"/>`;
+  const tint = sdRigTint(n.kind);
+  return `<g class="sd-spot" transform="translate(${n.x},${n.y})" style="--k:${tint}">${s3Image(SD_F, s3Light(tint), "s3-light")}<path class="sd-box" d="${s3Plate(SD_F)}"/></g>`;
+}
+function sdFloor(id) {
+  return `<defs>${s3Grid(SD_F, id)}</defs><rect class="s3-floor" x="-1000" y="-1000" width="3000" height="3000" fill="url(#${id})"/>`;
 }
 function sdBlock(n) {
   const hw = Math.round(44 * SD_SCALE + 6);
   return `<rect class="sd-hit" x="${n.x - hw}" y="${n.y - SD_TOP}" width="${hw * 2}" height="${SD_TOP + SD_BOT}"/>`;
 }
 function sdWire(A, B) {
-  const dx = B.x - A.x, dy = B.y - A.y;
-  let P;
-  if (Math.abs(dx) >= Math.abs(dy) * 0.6) {
-    const s = Math.sign(dx) || 1, x1 = A.x + s * SD_HALF, x2 = B.x - s * SD_HALF, mx = (x1 + x2) / 2;
-    P = [[x1, A.y], [mx, A.y], [mx, B.y], [x2, B.y]];
-  } else {
-    const s = Math.sign(dy) || 1, y1 = A.y + (s > 0 ? SD_LBL + 10 : -(SD_TOP - 6)), y2 = B.y + (s > 0 ? -(SD_TOP - 6) : SD_LBL + 10), my = (y1 + y2) / 2;
-    P = [[A.x, y1], [A.x, my], [B.x, my], [B.x, y2]];
-  }
+  const P = s3Road(SD_F, A, B);
   const at = (t) => {
     const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
     return { x: a * P[0][0] + b * P[1][0] + c * P[2][0] + d * P[3][0], y: a * P[0][1] + b * P[1][1] + c * P[2][1] + d * P[3][1] };
@@ -3450,7 +3458,7 @@ function sdDraw(S, st, animate) {
   const activeEdge = st && st.to && st.from !== st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc7(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc7(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>${sdFloor("sd-fl")}`;
   P.edge.forEach(([a, b]) => {
     const both = shown.has(a) && shown.has(b);
     if (!both && !ghost) return;
@@ -3761,11 +3769,11 @@ var sdOverlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(
 function sdChipSpot(w, msg, vert, N, skip, extra) {
   const names = Object.values(N).map((n) => {
     const lw = Math.min(176, String(n.label || "").length * 8.2) + 8;
-    return { x: n.x - lw / 2, y: n.y + SD_LBL - 15, w: lw, h: n.optional ? 38 : 22, k: 4 };
+    return { x: n.x - lw / 2, y: n.y + SD_LBL - 15, w: lw, h: n.optional ? 38 : 22, k: 14 };
   });
   const boxes = Object.values(N).map(sdNodeBox).concat(extra || [], names);
   let best = null;
-  for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
+  for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.45, 0.55, 0.35, 0.65, 0.25, 0.75, 0.15, 0.85]) {
     const m = w.at(t);
     for (const [dir, side] of vert ? [[0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1], [-1, 0], [1, 0]] : [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) {
       const b = sdTagBox(msg, dir, side), r = { x: m.x + b.x, y: m.y + b.y, w: b.w, h: b.h };
@@ -3836,7 +3844,7 @@ function sdBubble(st, N, animate) {
   b.style.setProperty("--tail", Math.max(14, Math.min(bw - 14, cx - left)) + "px");
   b.style.setProperty("--tail-y", Math.max(14, Math.min(bh - 14, cy - top)) + "px");
   b.dataset.side = side;
-  const hit = others.some((o) => o.w >= 40 && Math.min(left + bw, o.r.right - sr.left) - Math.max(left, o.r.left - sr.left) >= 4 && Math.min(top + bh, o.r.bottom - sr.top) - Math.max(top, o.r.top - sr.top) >= 4);
+  const hit = others.some((o) => o.w >= 24 && Math.min(left + bw, o.r.right - sr.left) - Math.max(left, o.r.left - sr.left) >= 4 && Math.min(top + bh, o.r.bottom - sr.top) - Math.max(top, o.r.top - sr.top) >= 4);
   if (hit) {
     b.hidden = true;
     return;
@@ -4239,7 +4247,7 @@ function arDraw(cur, animate) {
   const activeEdge = st && st.to && st.from !== st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="The whole architecture of ${esc8(P.title)}"><defs><marker id="ar-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="ar-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="The whole architecture of ${esc8(P.title)}"><defs><marker id="ar-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="ar-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>${sdFloor("ar-fl")}`;
   P.edge.forEach(([a, b]) => {
     const key = sdKey(a, b), off = have && !(have.has(a) && have.has(b)), w = sdWire(N[a], N[b]);
     const cls = off ? "faint" : state.cut.has(key) ? "cut" : key === activeEdge ? "on" : state.used.has(key) ? "used" : "";
@@ -4673,7 +4681,8 @@ export {
   SD_BOT,
   SD_Y0,
   SD_VH,
-  sdScaleOf,
+  SD_F,
+  sdFloorOf,
   sdUseScale,
   sdDataTag,
   sdDataY,
@@ -4738,6 +4747,7 @@ export {
   sdLabel,
   sdClip,
   sdShape,
+  sdFloor,
   sdBlock,
   sdWire,
   sdDraw,

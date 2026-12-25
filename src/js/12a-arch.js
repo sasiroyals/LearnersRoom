@@ -6,7 +6,7 @@
    is written for this step. Nothing new is added to the diagram. */
 import { $, RM, esc } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
-import { NH, NW, SD_ART_S, SD_GRADE, SD_W, SD_WORK, sd, sdBlock, sdChipSpot, sdDataTag, sdFace, sdFit, sdFmt, sdIcon, sdIsC, sdKey, sdLabel, sdMsFmt, sdPause, sdProb, sdScenario, sdState, sdTag, sdTime, sdTotal, sdTrades, sdUseScale, sdViewBox, sdWire } from './12-design.js';
+import { NH, NW, SD_ART_S, SD_GRADE, SD_W, SD_WORK, sd, sdBlock, sdChipSpot, sdDataTag, sdFace, sdFit, sdFloor, sdFmt, sdIcon, sdIsC, sdKey, sdLabel, sdMsFmt, sdPause, sdProb, sdScenario, sdState, sdTag, sdTime, sdTotal, sdTrades, sdUseScale, sdViewBox, sdWire } from './12-design.js';
 import { SD_KIND } from './12-parts.js';
 import { chCtaBind, chLessonCta } from './12y-sd-build-cta.js';
 export const ar = { on:false, flow:-1, k:0, play:null, anim:null, tab:0, sel:null, evo:null, risk:null };
@@ -124,7 +124,7 @@ export function arDraw(cur, animate){
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="The whole architecture of ${esc(P.title)}"><defs><marker id="ar-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="ar-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="The whole architecture of ${esc(P.title)}"><defs><marker id="ar-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="ar-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>${sdFloor('ar-fl')}`;
   P.edge.forEach(([a,b])=>{
     const key = sdKey(a,b), off = have && !(have.has(a) && have.has(b)), w = sdWire(N[a], N[b]);
     const cls = off ? 'faint' : state.cut.has(key) ? 'cut' : key===activeEdge ? 'on' : state.used.has(key) ? 'used' : '';

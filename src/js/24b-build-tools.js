@@ -56,7 +56,7 @@ window.addEventListener('pointerup', ()=>{
   const M = bd.marquee; if(!M) return;
   const r = bd.R && bd.R.svg.querySelector('.bd-box'); if(r) r.remove();
   const x0 = Math.min(M.x0, M.x1), x1 = Math.max(M.x0, M.x1), y0 = Math.min(M.y0, M.y1), y1 = Math.max(M.y0, M.y1);
-  const ids = bd.B.nodes.filter(n=> n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1).map(n=> n.id);
+  const ids = bd.B.nodes.filter(n=>{ const p = Rig.at(bd.R, n); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; }).map(n=> n.id);
   setTimeout(()=> bd.marquee = null, 0);
   if(ids.length) bdSelectMany(ids);
 });
@@ -179,7 +179,8 @@ export function bdBottleneck(M){
     if(u >= .85 && u > tu){ tu = u; top = n; } });
   if(!top || bd.link){ g.innerHTML = ''; return; }
   const dead = tu===99, txt = dead ? 'Down: requests fail here' : `Bottleneck · ${Math.round(tu*100)}% busy`, w = txt.length*6.3 + 18;
-  g.innerHTML = `<g transform="translate(${top.x},${top.y - 54})" class="${dead || tu > 1 ? 'bad' : 'warn'}"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="11"/><text text-anchor="middle" y="4">${esc(txt)}</text></g>`;
+  const at = Rig.at(bd.R, top);
+  g.innerHTML = `<g transform="translate(${at.x},${at.y - bd.R.F.top - 12})" class="${dead || tu > 1 ? 'bad' : 'warn'}"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="11"/><text text-anchor="middle" y="4">${esc(txt)}</text></g>`;
 }
 
 /* ---------- designs saved in this browser ---------- */
@@ -284,7 +285,7 @@ export function bdSvgString(){
   clone.querySelectorAll('[data-drop]').forEach(x=> x.remove());
   marked.forEach(el=>{ el.classList.remove('bd-unsel'); });
   bdMarkSel();
-  const xs = bd.B.nodes.map(n=> n.x), ys = bd.B.nodes.map(n=> n.y);
+  const at = bd.B.nodes.map(n=> Rig.at(R, n)), xs = at.map(p=> p.x), ys = at.map(p=> p.y);
   const x0 = Math.min(...xs) - 90, y0 = Math.min(...ys) - 80, w = Math.max(...xs) - Math.min(...xs) + 180, h = Math.max(...ys) - Math.min(...ys) + 190;
   const M = bd.M, cap = M ? `${rigFmt.rps(bd.B.rps)} requests a second · ${Math.round(bd.B.reads*100)}% reads · p95 ${rigFmt.ms(M.p95)} · ${rigFmt.pct(M.errPct)} failed · about ${rigFmt.usd(M.cost)} a month (Learners Room teaching model)` : '';
   clone.setAttribute('viewBox', `${x0} ${y0} ${w} ${h + 28}`); clone.setAttribute('width', Math.round(w)); clone.setAttribute('height', Math.round(h + 28));

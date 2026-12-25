@@ -18,6 +18,7 @@ import { chCtaBind, chLessonCta, chTopBtn } from './12y-sd-build-cta.js';
 import { sdNextDeck } from './12z-sd-start.js';
 import { plStart, plStop } from './13-play.js';
 import { RIG_GLYPH, RIG_KINDS } from './17-rig.js';
+import { s3Fit, s3Grid, s3Image, s3Light, s3Picture, s3Plate, s3Road } from './17b-scene.js';
 import { OPS, OP_LABS, opStart, opStop } from './20-ops.js';
 import { SD_GLOSSARY } from './gen/design.SD_GLOSSARY.js';
 import { SD_CATALOG } from './gen/design.SD_CATALOG.js';
@@ -76,24 +77,23 @@ export function sdDeckTab(){
 export const sdCatalog = ()=> sdIsC() ? sdD().cc : sdD().pc;
 export const sdStore = ()=> sdIsC() ? SD_CONCEPTS : SD_PROBLEMS;
 export const SD_W = 1000, SD_H = 536, NW = 160, NH = 70, SD_DEPTH = 9;
-/* How a part is drawn on the board: its picture at SD_SCALE times the icon size, its name under it (SD_LBL), what it
-   holds under that (SD_DATA), the note of a part that is working above it (SD_WORK) and where wires leave it (SD_HALF).
-   Every board (watch, whole design, run it) calls sdUseScale(P) first: a design whose parts have room is drawn at
-   1.5x, one with parts closer than 150 px across and 130 px down at 1.25x, so pictures are as big as the layout allows. */
-export let SD_SCALE = 1.25, SD_LBL = 52, SD_DATA = 64, SD_WORK = 60, SD_HALF = 53, SD_TOP = 48, SD_BOT = 62, SD_Y0 = 0, SD_VH = SD_H;
-export function sdScaleOf(P){
-  if(P._sdScale) return P._sdScale;
-  /* parts are drawn 1.62 times their glyph size; a board with two parts stacked 110 units apart or closer gets a little
-     less, so a picture never runs into the name under the part above it */
-  const ns = P.node || []; let s = 1.62;
-  for(let i = 0; i < ns.length; i++) for(let j = i + 1; j < ns.length; j++)
-    if(Math.abs(ns[i].x - ns[j].x) < 120 && Math.abs(ns[i].y - ns[j].y) <= 110) s = 1.4;
-  return (P._sdScale = s);
+/* How a part is drawn on the board: a solid on a floor (17b-scene.js) with its name under it (SD_LBL), what it holds under
+   that (SD_DATA), the note of a part that is working above it (SD_WORK) and where wires leave it (SD_HALF).
+   Every board (watch, whole design, run it) calls sdUseScale(P) first. It lays the design's flat layout (kept as fx, fy) on
+   a floor whose parts are as large as they can be without covering each other or a name, and puts each part's place on
+   the board in x, y: wires, chips, bubbles and the phone camera all work with those. */
+export let SD_SCALE = 1.25, SD_LBL = 52, SD_DATA = 64, SD_WORK = 60, SD_HALF = 53, SD_TOP = 48, SD_BOT = 62, SD_Y0 = 0, SD_VH = SD_H, SD_F = null;
+export function sdFloorOf(P){
+  if(P._floor) return P._floor;
+  const ns = P.node || []; ns.forEach(n=>{ n.fx = n.x; n.fy = n.y; });
+  const F = s3Fit(ns.map(n=> ({x:n.fx, y:n.fy, name:Math.min(176, String(n.label || '').length*8.2), foot:n.optional ? 40 : 24})), {x:10, y:0, w:SD_W - 20, h:ns.length > 6 ? 520 : 470}, {max:ns.length > 6 ? 84 : 98});
+  ns.forEach(n=>{ const p = F.at(n.fx, n.fy); n.x = Math.round(p.x); n.y = Math.round(p.y); });
+  return (P._floor = F);
 }
 export function sdUseScale(P, tagw){
-  const s = SD_SCALE = sdScaleOf(P); SD_TAGW = tagw || 380;
-  SD_LBL = Math.round(30*s + 14); SD_DATA = Math.round(30*s + 26); SD_WORK = Math.round(30*s + 22);
-  SD_HALF = Math.round(34*s + 10); SD_TOP = Math.round(30*s + 10); SD_BOT = Math.round(30*s + 24);
+  const F = SD_F = sdFloorOf(P), K = F.K; SD_SCALE = K/46; SD_TAGW = tagw || 380;
+  SD_LBL = Math.round(F.foot + 16); SD_DATA = SD_LBL + 12; SD_WORK = Math.round(F.top + 8);
+  SD_HALF = Math.round(F.half); SD_TOP = Math.round(F.top); SD_BOT = SD_LBL + 10;
   /* the board grows past 1000 by 536 only as far as the bigger parts and their names need */
   /* the board is as tall as its parts need, and no taller: room above the top row for a working note, below the
      bottom row for names (what a bottom-row part holds hangs over its picture instead, sdDataY) */
@@ -161,8 +161,9 @@ export function sdGlyph(kind){ const r = SD_RIG[kind] || 'app';
 export function sdIcon(kind){ return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-hidden="true"><g class="rig-n" style="--k:${sdRigTint(kind)}">${sdGlyph(kind)}</g></svg>`; }
 /* What sits at a node's spot: the part and its name. */
 export function sdFace(n){
+  const kind = SD_RIG[n.kind] || 'app', tint = RIG_KINDS[kind].tint;
   return sdShape(n)
-    + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g"><g transform="scale(${SD_SCALE})">${sdGlyph(n.kind)}</g></g></g>`
+    + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${tint}"><g class="rig-g">${s3Image(SD_F, s3Picture(kind, tint, {yaw:SD_F.yaw}), 's3-pic')}</g></g>`
     + `<text class="sd-lbl" x="${n.x}" y="${n.y+SD_LBL}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`
     /* a part many designs leave out (a CDN, a cache): marked so learners know the path works without it */
     + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y+SD_LBL+17}" text-anchor="middle">optional</text>` : '');
@@ -561,18 +562,17 @@ export function sdClip(a, b){
   return {x:a.x+dx*s, y:a.y+dy*s};
 }
 
-/* The node's spot on the floor, under the object: invisible until the node is busy, selected or in trouble,
-   then it lights up in the node's colour. */
-export function sdShape(n){ return `<ellipse class="sd-box" cx="${n.x}" cy="${n.y+6}" rx="${Math.round(40*SD_SCALE)}" ry="${Math.round(35*SD_SCALE)}"/>`; }
-
+/* The node's spot on the floor, under the object: its light and its plate, which brightens when the node is busy,
+   selected or in trouble. */
+export function sdShape(n){ const tint = sdRigTint(n.kind); return `<g class="sd-spot" transform="translate(${n.x},${n.y})" style="--k:${tint}">${s3Image(SD_F, s3Light(tint), 's3-light')}<path class="sd-box" d="${s3Plate(SD_F)}"/></g>`; }
+/* the floor's lines, drawn under everything on a board */
+export function sdFloor(id){ return `<defs>${s3Grid(SD_F, id)}</defs><rect class="s3-floor" x="-1000" y="-1000" width="3000" height="3000" fill="url(#${id})"/>`; }
 /* A soft shadow on the floor under the object, and a clear rectangle over the whole node that keeps it easy to click
    (it stays still while the object lifts or shakes). */
 export function sdBlock(n){ const hw = Math.round(44*SD_SCALE + 6); return `<rect class="sd-hit" x="${n.x-hw}" y="${n.y-SD_TOP}" width="${hw*2}" height="${SD_TOP+SD_BOT}"/>`; }
-/* The wire between two parts: the same curve as the home page's live system. at(t) is a point along it. */
+/* The wire between two parts, laid along the floor. at(t) is a point along it. */
 export function sdWire(A, B){
-  const dx = B.x - A.x, dy = B.y - A.y; let P;
-  if(Math.abs(dx) >= Math.abs(dy)*.6){ const s = Math.sign(dx)||1, x1 = A.x + s*SD_HALF, x2 = B.x - s*SD_HALF, mx = (x1+x2)/2; P = [[x1,A.y],[mx,A.y],[mx,B.y],[x2,B.y]]; }
-  else { const s = Math.sign(dy)||1, y1 = A.y + (s>0 ? SD_LBL+10 : -(SD_TOP-6)), y2 = B.y + (s>0 ? -(SD_TOP-6) : SD_LBL+10), my = (y1+y2)/2; P = [[A.x,y1],[A.x,my],[B.x,my],[B.x,y2]]; }
+  const P = s3Road(SD_F, A, B);
   const at = t=>{ const u = 1-t, a = u*u*u, b = 3*u*u*t, c = 3*u*t*t, d = t*t*t; return {x:a*P[0][0]+b*P[1][0]+c*P[2][0]+d*P[3][0], y:a*P[0][1]+b*P[1][1]+c*P[2][1]+d*P[3][1]}; };
   return {d:`M${P[0]}C${P[1]} ${P[2]} ${P[3]}`, at};
 }
@@ -584,7 +584,7 @@ export function sdDraw(S, st, animate){
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>${sdFloor('sd-fl')}`;
   P.edge.forEach(([a,b])=>{
     const both = shown.has(a) && shown.has(b);
     if(!both && !ghost) return;
@@ -823,11 +823,11 @@ export const sdOverlap = (a, b)=> Math.max(0, Math.min(a.x+a.w, b.x+b.w) - Math.
 /* Where the message chip of a step rests on its wire: the spot (along the wire, above/below or beside it) that covers
    the fewest parts, names and data tags, so the chip never sits on a label. */
 export function sdChipSpot(w, msg, vert, N, skip, extra){
-  /* covering a part's name costs five times as much as covering its picture */
-  const names = Object.values(N).map(n=>{ const lw = Math.min(176, String(n.label||'').length*8.2) + 8; return {x:n.x - lw/2, y:n.y + SD_LBL - 15, w:lw, h:n.optional ? 38 : 22, k:4}; });
+  /* covering a part's name costs fifteen times as much as covering its picture */
+  const names = Object.values(N).map(n=>{ const lw = Math.min(176, String(n.label||'').length*8.2) + 8; return {x:n.x - lw/2, y:n.y + SD_LBL - 15, w:lw, h:n.optional ? 38 : 22, k:14}; });
   const boxes = Object.values(N).map(sdNodeBox).concat(extra || [], names);
   let best = null;
-  for(const t of [.5, .4, .6, .3, .7, .2, .8]){
+  for(const t of [.5, .4, .6, .3, .7, .2, .8, .45, .55, .35, .65, .25, .75, .15, .85]){
     const m = w.at(t);
     for(const [dir, side] of vert ? [[0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1], [-1, 0], [1, 0]] : [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]){
       const b = sdTagBox(msg, dir, side), r = {x:m.x + b.x, y:m.y + b.y, w:b.w, h:b.h};
@@ -889,9 +889,9 @@ export function sdBubble(st, N, animate){
   b.style.setProperty('--tail', Math.max(14, Math.min(bw-14, cx - left)) + 'px');
   b.style.setProperty('--tail-y', Math.max(14, Math.min(bh-14, cy - top)) + 'px');
   b.dataset.side = side;
-  /* no spot leaves a lit part's name, the moving message and fresh data clear: no bubble, the step's words carry what
+  /* no spot leaves every part's name, the moving message and fresh data clear: no bubble, the step's words carry what
      the part says instead (sdGo shows the line in the caption when the bubble is hidden) */
-  const hit = others.some(o=> o.w >= 40 && Math.min(left + bw, o.r.right - sr.left) - Math.max(left, o.r.left - sr.left) >= 4 && Math.min(top + bh, o.r.bottom - sr.top) - Math.max(top, o.r.top - sr.top) >= 4);
+  const hit = others.some(o=> o.w >= 24 && Math.min(left + bw, o.r.right - sr.left) - Math.max(left, o.r.left - sr.left) >= 4 && Math.min(top + bh, o.r.bottom - sr.top) - Math.max(top, o.r.top - sr.top) >= 4);
   if(hit){ b.hidden = true; return; }
   if(animate) b.classList.add('pop');
 }

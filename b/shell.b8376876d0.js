@@ -350,6 +350,14 @@ __export(entry_shell_exports, {
   routeTidy: () => routeTidy,
   routing: () => routing,
   running: () => running,
+  s3Fit: () => s3Fit,
+  s3Floor: () => s3Floor,
+  s3Grid: () => s3Grid,
+  s3Image: () => s3Image,
+  s3Light: () => s3Light,
+  s3Picture: () => s3Picture,
+  s3Plate: () => s3Plate,
+  s3Road: () => s3Road,
   sdOpen: () => sdOpen,
   sdPath: () => sdPath,
   setAuthView: () => setAuthView,
@@ -2174,6 +2182,587 @@ document.addEventListener("click", (e) => {
   window.scrollTo(0, 0);
 });
 
+// src/js/18b-solid.js
+var ISO_UP = 0.46;
+var TAU = Math.PI * 2;
+var WHITE = [255, 255, 255];
+var NIGHT = [8, 10, 18];
+var isoHex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+var isoMix = (a, b, x) => a.map((v, i) => Math.round(v + (b[i] - v) * x));
+var isoRgb = (a, o = 1) => `rgba(${a[0]},${a[1]},${a[2]},${o})`;
+var isoClamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+var isoEase = (x) => {
+  x = isoClamp(x);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+};
+var isoPop = (x) => {
+  x = isoClamp(x);
+  return x >= 1 ? 1 : 1 - Math.pow(1 - x, 3) * Math.cos(x * 5.2);
+};
+var isoLight = (c) => isoMix(c, WHITE, 0.5);
+function isoP(v, x, y, z = 0) {
+  const cs = Math.cos(v.yaw), sn = Math.sin(v.yaw), rx = x * cs - y * sn, ry = x * sn + y * cs;
+  return [v.x + rx * v.K, v.y + ry * v.K * v.up - z * v.K * Math.sqrt(1 - v.up * v.up)];
+}
+var isoNear = (v, x, y) => x * Math.sin(v.yaw) + y * Math.cos(v.yaw);
+function isoPoly(v, pts, fill, stroke, w = 1) {
+  const c = v.c;
+  c.beginPath();
+  pts.forEach((p, i) => {
+    const q = isoP(v, p[0], p[1], p[2]);
+    if (i) c.lineTo(q[0], q[1]);
+    else c.moveTo(q[0], q[1]);
+  });
+  if (fill) {
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  }
+  if (stroke) {
+    c.strokeStyle = stroke;
+    c.lineWidth = w;
+    c.stroke();
+  }
+}
+function isoBox(v, x, y, hx, hy, z0, z1, col, o = {}) {
+  if (z1 - z0 < 4e-3 && !o.flat) return;
+  const c = v.c, a = isoP(v, 0, 0, z0)[1], b = isoP(v, 0, 0, z1)[1], cy = isoP(v, x, y, 0)[1] - v.y;
+  const side = (from, to) => {
+    const g = c.createLinearGradient(0, cy + b, 0, cy + a + 6);
+    g.addColorStop(0, isoRgb(from));
+    g.addColorStop(1, isoRgb(to));
+    return g;
+  };
+  isoPoly(v, [[x - hx, y + hy, z1], [x + hx, y + hy, z1], [x + hx, y + hy, z0], [x - hx, y + hy, z0]], side(isoMix(col, WHITE, 0.1), isoMix(col, NIGHT, 0.35)));
+  isoPoly(v, [[x + hx, y + hy, z1], [x + hx, y - hy, z1], [x + hx, y - hy, z0], [x + hx, y + hy, z0]], side(isoMix(col, NIGHT, 0.25), isoMix(col, NIGHT, 0.6)));
+  const p = isoP(v, x - hx, y - hy, z1), q = isoP(v, x + hx, y + hy, z1), t = c.createLinearGradient(p[0], p[1], q[0], q[1] + 0.1);
+  t.addColorStop(0, isoRgb(isoMix(col, WHITE, o.top || 0.62)));
+  t.addColorStop(1, isoRgb(isoMix(col, WHITE, (o.top || 0.62) * 0.36)));
+  isoPoly(v, [[x - hx, y - hy, z1], [x + hx, y - hy, z1], [x + hx, y + hy, z1], [x - hx, y + hy, z1]], t);
+  isoPoly(v, [[x - hx, y + hy, z1], [x + hx, y + hy, z1], [x + hx, y - hy, z1]], null, "rgba(255,255,255,.5)", 0.8);
+}
+function isoCyl(v, x, y, r, z0, z1, col) {
+  if (z1 - z0 < 4e-3) return;
+  const c = v.c, o = isoP(v, x, y, z0), h = o[1] - isoP(v, x, y, z1)[1], rx = r * v.K, ry = rx * v.up;
+  let g = c.createLinearGradient(o[0] - rx, 0, o[0] + rx, 0);
+  g.addColorStop(0, isoRgb(isoMix(col, WHITE, 0.35)));
+  g.addColorStop(0.3, isoRgb(isoMix(col, WHITE, 0.12)));
+  g.addColorStop(1, isoRgb(isoMix(col, NIGHT, 0.6)));
+  c.beginPath();
+  c.ellipse(o[0], o[1], rx, ry, 0, 0, Math.PI);
+  c.lineTo(o[0] - rx, o[1] - h);
+  c.ellipse(o[0], o[1] - h, rx, ry, 0, Math.PI, 0, true);
+  c.closePath();
+  c.fillStyle = g;
+  c.fill();
+  g = c.createLinearGradient(o[0] - rx, o[1] - h - ry, o[0] + rx, o[1] - h + ry);
+  g.addColorStop(0, isoRgb(isoMix(col, WHITE, 0.7)));
+  g.addColorStop(1, isoRgb(isoMix(col, WHITE, 0.2)));
+  c.beginPath();
+  c.ellipse(o[0], o[1] - h, rx, ry, 0, 0, TAU);
+  c.fillStyle = g;
+  c.fill();
+  c.strokeStyle = "rgba(255,255,255,.55)";
+  c.lineWidth = 0.8;
+  c.stroke();
+}
+function isoBall(v, x, y, z, r, col) {
+  const c = v.c, o = isoP(v, x, y, z), R = r * v.K, g = c.createRadialGradient(o[0] - R * 0.35, o[1] - R * 0.42, R * 0.08, o[0], o[1], R * 1.05);
+  g.addColorStop(0, isoRgb(isoMix(col, WHITE, 0.85)));
+  g.addColorStop(0.35, isoRgb(isoMix(col, WHITE, 0.22)));
+  g.addColorStop(1, isoRgb(isoMix(col, NIGHT, 0.55)));
+  c.beginPath();
+  c.arc(o[0], o[1], R, 0, TAU);
+  c.fillStyle = g;
+  c.fill();
+}
+function isoPool(v, x, y, r, col, a, z = 0) {
+  if (a <= 4e-3) return;
+  const c = v.c, o = isoP(v, x, y, z), R = r * v.K;
+  c.save();
+  c.translate(o[0], o[1]);
+  c.scale(1, v.up);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+  g.addColorStop(0, isoRgb(col, a));
+  g.addColorStop(0.5, isoRgb(col, a * 0.36));
+  g.addColorStop(1, isoRgb(col, 0));
+  c.fillStyle = g;
+  c.fillRect(-R, -R, 2 * R, 2 * R);
+  c.restore();
+}
+function isoDraw(v, pts, part, stroke, w) {
+  if (part <= 0) return;
+  const L = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), all = L.reduce((a, b) => a + b, 0);
+  let left = all * isoClamp(part);
+  const out = [pts[0]];
+  for (let i = 0; i < L.length && left > 0; i++) {
+    const k = Math.min(1, left / L[i]), a = pts[i], b = pts[i + 1];
+    out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] || 0]);
+    left -= L[i];
+  }
+  isoPoly(v, out, null, stroke, w);
+}
+
+// src/js/17b-scene.js
+var S3_UP = 0.56;
+var S3_L = 1.2;
+var S3_T = 1.45;
+var S3_B = 0.8;
+var S3_PX = 150;
+function s3Shapes(v) {
+  const c = v.c;
+  const L = (p, col, w) => isoPoly(v, p, null, col, w), W9 = "rgba(255,255,255,.92)";
+  const fr = (x, y, h, z, x0, x1, col = W9, w = 2) => L([[x + x0, y + h + 4e-3, z], [x + x1, y + h + 4e-3, z]], col, w);
+  const rack = (x, y, s, h, col, dead, q = 0) => {
+    const hh = dead ? h * 0.45 : h;
+    isoBox(v, x, y, s, s, 0, hh, dead ? [84, 88, 98] : col);
+    for (let i = 0; i < (dead ? 1 : 4); i++) {
+      const z = hh - 0.15 - i * 0.19;
+      if (z < 0.06) break;
+      fr(x, y, s, z, -s * 0.72, -s * 0.3, dead ? "#ff5a5f" : (i * 3 + q) % 4 ? "#b8ffd9" : "rgba(255,255,255,.3)", 2);
+      fr(x, y, s, z, s * 0, s * 0.72, "rgba(255,255,255,.28)", 1.8);
+    }
+  };
+  const disc = (x, y, col, r = 0.46) => {
+    isoCyl(v, x, y, r, 0, 0.16, isoMix(col, [20, 26, 40], 0.45));
+    isoCyl(v, x, y, r * 0.84, 0.16, 0.5, col);
+  };
+  const wall = (x, y, hx, z0, z1, fill, off = 0) => isoPoly(v, [[x - hx, y + off, z0], [x + hx, y + off, z0], [x + hx, y + off, z1], [x - hx, y + off, z1]], fill);
+  const ring = (x, y, z, r, col, w, fill) => {
+    const q = isoP(v, x, y, z);
+    c.beginPath();
+    c.arc(q[0], q[1], r * v.K, 0, 7);
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill();
+    }
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.stroke();
+    return q;
+  };
+  const M = {
+    client: (x, y, k) => {
+      isoBox(v, x - 0.12, y - 0.3, 0.5, 0.04, 0.05, 0.74, [54, 60, 78], { top: 0.4 });
+      wall(x - 0.12, y - 0.255, 0.45, 0.12, 0.69, isoRgb(isoMix(k, WHITE, 0.22)));
+      [0.38, 0.58, 0.3].forEach((w, i) => L([[x - 0.48, y - 0.25, 0.58 - i * 0.13], [x - 0.48 + w, y - 0.25, 0.58 - i * 0.13]], "rgba(255,255,255,.85)", 2));
+      isoBox(v, x - 0.12, y + 0.04, 0.5, 0.28, 0, 0.06, [120, 128, 150], { top: 0.55 });
+      isoBox(v, x + 0.52, y + 0.34, 0.13, 0.04, 0, 0.5, [54, 60, 78], { top: 0.4 });
+      wall(x + 0.52, y + 0.385, 0.1, 0.05, 0.45, "#ff8a5c");
+    },
+    dns: (x, y, k) => {
+      isoBox(v, x, y, 0.46, 0.4, 0, 0.2, k);
+      isoBox(v, x, y, 0.42, 0.36, 0.24, 0.44, isoMix(k, WHITE, 0.12));
+      isoBall(v, x, y, 0.78, 0.3, isoMix(k, WHITE, 0.1));
+      const q = isoP(v, x, y, 0.78), R = 0.3 * v.K;
+      c.strokeStyle = "rgba(255,255,255,.6)";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.ellipse(...q, R * 0.45, R, 0, 0, 7);
+      c.moveTo(q[0] - R, q[1]);
+      c.lineTo(q[0] + R, q[1]);
+      c.stroke();
+    },
+    cdn: (x, y, k) => {
+      isoCyl(v, x, y, 0.42, 0, 0.12, isoMix(k, [20, 26, 40], 0.4));
+      isoBall(v, x, y, 0.64, 0.46, k);
+      const q = isoP(v, x, y, 0.64), R = 0.46 * v.K;
+      c.strokeStyle = "rgba(255,255,255,.55)";
+      c.lineWidth = 1.1;
+      [0.35, 0.78].forEach((t) => {
+        c.beginPath();
+        c.ellipse(...q, R * t, R, 0, 0, 7);
+        c.stroke();
+      });
+      [-0.45, 0, 0.45].forEach((t) => {
+        c.beginPath();
+        c.ellipse(q[0], q[1] + R * t, R * Math.sqrt(1 - t * t), R * 0.18, 0, 0, 7);
+        c.stroke();
+      });
+    },
+    firewall: (x, y, k) => {
+      for (let r = 0; r < 4; r++) for (let i = 0; i < 3; i++) {
+        const w = 0.17, X = x - 0.36 + i * 0.36 + (r % 2 ? 0.06 : -0.06);
+        isoBox(v, X, y, w, 0.16, r * 0.22, r * 0.22 + 0.19, isoMix(k, [255, 140, 70], r % 2 ? 0.35 : 0.15));
+      }
+    },
+    lb: (x, y, k) => {
+      disc(x, y, k);
+      const h = 0.505;
+      L([[x - 0.28, y, h], [x + 0, y, h]], "#fff", 2.4);
+      [-0.22, 0, 0.22].forEach((q) => L([[x, y, h], [x + 0.24, y + q, h]], "#fff", 2.4));
+    },
+    gateway: (x, y, k) => {
+      [-0.4, 0.4].forEach((d) => isoBox(v, x + d, y, 0.13, 0.24, 0, 0.66, k));
+      isoBox(v, x, y, 0.56, 0.28, 0.66, 0.88, isoMix(k, WHITE, 0.08));
+      fr(x, y, 0.28, 0.77, -0.4, 0.4, "rgba(255,255,255,.7)", 2.2);
+      isoPoly(v, [[x - 0.25, y + 0.05, 0.02], [x + 0.25, y + 0.05, 0.02], [x + 0.25, y + 0.05, 0.5], [x - 0.25, y + 0.05, 0.5]], "rgba(120,240,255,.16)", "rgba(160,250,255,.6)", 1);
+    },
+    web: (x, y, k) => {
+      rack(x, y, 0.36, 0.8, k);
+      isoBall(v, x, y, 0.93, 0.16, [190, 230, 255]);
+    },
+    worker: (x, y, k) => {
+      isoBox(v, x, y, 0.44, 0.4, 0, 0.42, k);
+      fr(x, y, 0.4, 0.22, -0.3, 0.1);
+      const q = isoP(v, x, y, 0.46), R = 0.3 * v.K;
+      c.save();
+      c.translate(q[0], q[1]);
+      c.scale(1, 0.72);
+      c.fillStyle = isoRgb(isoMix(k, WHITE, 0.72));
+      c.beginPath();
+      for (let i = 0; i < 36; i++) {
+        const a = i / 36 * TAU, r = (i % 4 < 2 ? 1.12 : 0.84) * R;
+        c.lineTo(r * Math.cos(a), r * Math.sin(a));
+      }
+      c.fill();
+      c.fillStyle = isoRgb(isoMix(k, NIGHT, 0.4));
+      c.beginPath();
+      c.arc(0, 0, R * 0.36, 0, 7);
+      c.fill();
+      c.restore();
+    },
+    cache: (x, y, k) => {
+      [0, 1, 2].forEach((i) => isoBox(v, x, y, 0.48, 0.44, i * 0.25, i * 0.25 + 0.18, k));
+      const q = isoP(v, x, y, 0.7), z = v.K / 60;
+      c.save();
+      c.translate(...q);
+      c.scale(0.85 * z, 0.56 * z);
+      c.rotate(0.25);
+      c.fillStyle = "#fff";
+      c.beginPath();
+      [[4, -20], [-13, 4], [-2, 4], [-5, 20], [13, -5], [2, -5]].forEach((p) => c.lineTo(...p));
+      c.fill();
+      c.restore();
+    },
+    sql: (x, y, k) => [0, 1, 2].forEach((i) => isoCyl(v, x, y, 0.5, i * 0.3, i * 0.3 + 0.25, k)),
+    nosql: (x, y, k) => [[-0.24, -0.2], [0.26, -0.12], [-0.02, 0.28]].forEach(([a, b], i) => [0, 1].forEach((j) => isoCyl(v, x + a, y + b, 0.24, j * 0.27, j * 0.27 + 0.22, isoMix(k, WHITE, i * 0.08)))),
+    queue: (x, y, k) => {
+      isoBox(v, x, y, 0.66, 0.26, 0, 0.12, isoMix(k, NIGHT, 0.5));
+      [-0.46, -0.15, 0.16, 0.47].forEach((d, i) => isoBox(v, x + d, y, 0.12, 0.17, 0.12, 0.42, i < 3 ? k : isoMix(k, NIGHT, 0.45)));
+    },
+    kafka: (x, y, k) => [-0.3, 0, 0.3].forEach((d, j) => {
+      for (let i = 0; i < 5; i++) isoBox(v, x - 0.52 + i * 0.26, y + d, 0.11, 0.11, 0, 0.24, isoMix(k, WHITE, i < 4 - j ? 0.12 : 0), { top: i < 4 - j ? 0.62 : 0.25 });
+    }),
+    blob: (x, y, k) => {
+      isoCyl(v, x, y, 0.42, 0, 0.6, k);
+      const q = isoP(v, x, y, 0.6);
+      c.fillStyle = "rgba(20,12,6,.55)";
+      c.beginPath();
+      c.ellipse(q[0], q[1], 0.34 * v.K, 0.34 * v.K * v.up, 0, 0, 7);
+      c.fill();
+      isoBox(v, x - 0.1, y - 0.04, 0.12, 0.1, 0.56, 0.78, [255, 214, 170]);
+      isoBall(v, x + 0.14, y + 0.02, 0.7, 0.13, [255, 160, 90]);
+    },
+    ratelimit: (x, y, k) => {
+      disc(x, y, k);
+      const q = isoP(v, x, y, 0.505), R = 0.27 * v.K;
+      c.strokeStyle = "#fff";
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.ellipse(q[0], q[1] + 3, R, R * 0.62, 0, Math.PI, TAU);
+      c.moveTo(q[0], q[1] + 3);
+      c.lineTo(q[0] + R * 0.6, q[1] - R * 0.32);
+      c.stroke();
+    },
+    monitor: (x, y, k) => {
+      isoBox(v, x, y, 0.52, 0.06, 0.12, 0.86, [46, 54, 74], { top: 0.4 });
+      wall(x, y + 0.065, 0.46, 0.18, 0.8, isoRgb(isoMix(k, NIGHT, 0.55)));
+      L([[x - 0.4, y + 0.07, 0.36], [x - 0.2, y + 0.07, 0.52], [x - 0.05, y + 0.07, 0.4], [x + 0.15, y + 0.07, 0.7], [x + 0.4, y + 0.07, 0.58]], "#8affc8", 2.2);
+      isoBox(v, x, y, 0.26, 0.18, 0, 0.08, [90, 100, 124]);
+    },
+    search: (x, y, k) => {
+      [0, 1].forEach((i) => isoBox(v, x, y, 0.48, 0.4, i * 0.2, i * 0.2 + 0.15, k));
+      const q = ring(x - 0.02, y, 0.74, 0.2, "#fff", 3.4, "rgba(190,170,255,.4)"), R = 0.2 * v.K;
+      c.beginPath();
+      c.moveTo(q[0] + R * 0.72, q[1] + R * 0.72);
+      c.lineTo(q[0] + R * 1.5, q[1] + R * 1.5);
+      c.lineWidth = 4.4;
+      c.lineCap = "round";
+      c.stroke();
+    },
+    ws: (x, y, k) => {
+      isoBox(v, x, y, 0.44, 0.38, 0, 0.44, k);
+      fr(x, y, 0.38, 0.28, -0.3, 0.22);
+      fr(x, y, 0.38, 0.14, -0.18, 0.32, "#ffb27a");
+      [-0.24, 0.24].forEach((d) => {
+        L([[x + d, y, 0.44], [x + d, y, 0.84]], isoRgb(isoMix(k, WHITE, 0.5)), 2.4);
+        isoBall(v, x + d, y, 0.88, 0.09, [255, 170, 220]);
+      });
+    },
+    stream: (x, y, k) => {
+      isoBox(v, x, y, 0.54, 0.36, 0, 0.3, k);
+      for (let j = 0; j < 3; j++) {
+        const p = [];
+        for (let i = 0; i <= 16; i++) p.push([x - 0.46 + i * 0.0575, y - 0.18 + j * 0.18 + 0.05 * Math.sin(i * 0.8 + j), 0.305]);
+        L(p, W9, 1.8);
+      }
+    },
+    ext: (x, y, k) => {
+      [[-0.3, 0.1, 0.26, 0.27], [0.32, 0.1, 0.24, 0.25], [0, -0.02, 0.4, 0.38], [0.02, 0.2, 0.24, 0.28]].forEach(([a, b, z, r]) => isoBall(v, x + a, y + b, z, r, isoMix(k, [235, 242, 255], 0.35)));
+    },
+    auth: (x, y, k) => {
+      isoBox(v, x, y, 0.36, 0.24, 0, 0.52, k);
+      const q = isoP(v, x, y + 0.24, 0.52);
+      c.strokeStyle = isoRgb(isoMix(k, WHITE, 0.6));
+      c.lineWidth = 5;
+      const a = isoP(v, x, y, 0.56), R = 0.21 * v.K;
+      c.beginPath();
+      c.arc(a[0], a[1] - R * 0.5, R, Math.PI, TAU);
+      c.lineTo(a[0] + R, a[1] + 2);
+      c.moveTo(a[0] - R, a[1] - R * 0.5);
+      c.lineTo(a[0] - R, a[1] + 2);
+      c.stroke();
+      const h = isoP(v, x, y + 0.245, 0.3);
+      c.fillStyle = "#fff";
+      c.beginPath();
+      c.arc(h[0], h[1], 0.065 * v.K, 0, 7);
+      c.fill();
+      c.fillRect(h[0] - 1.5, h[1], 3, 0.15 * v.K);
+    },
+    cron: (x, y, k) => {
+      isoCyl(v, x, y, 0.48, 0, 0.3, k);
+      const q = isoP(v, x, y, 0.305), R = 0.36 * v.K;
+      c.fillStyle = "rgba(255,250,240,.92)";
+      c.beginPath();
+      c.ellipse(...q, R, R * v.up, 0, 0, 7);
+      c.fill();
+      c.strokeStyle = "#3a2410";
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(q[0], q[1] - R * 0.4);
+      c.lineTo(...q);
+      c.lineTo(q[0] + R * 0.5, q[1] + 2);
+      c.stroke();
+    },
+    breaker: (x, y, k) => {
+      isoBox(v, x, y, 0.5, 0.3, 0, 0.22, k);
+      [-0.3, 0.3].forEach((d) => isoCyl(v, x + d, y, 0.09, 0.22, 0.36, [255, 225, 210]));
+      L([[x - 0.3, y, 0.4], [x + 0.18, y, 0.72]], "#fff", 3.6);
+    },
+    registry: (x, y, k) => {
+      isoBox(v, x, y, 0.4, 0.06, 0, 0.86, k);
+      wall(x, y + 0.065, 0.33, 0.07, 0.78, "rgba(240,255,246,.9)");
+      [0.64, 0.46, 0.28].forEach((z) => {
+        L([[x - 0.25, y + 0.07, z], [x - 0.19, y + 0.07, z - 0.04], [x - 0.11, y + 0.07, z + 0.06]], "#1c8a4c", 2);
+        L([[x - 0.02, y + 0.07, z], [x + 0.25, y + 0.07, z]], "#4a6658", 2);
+      });
+    },
+    cdc: (x, y, k) => {
+      [0, 1, 2].forEach((i) => isoCyl(v, x - 0.2, y, 0.32, i * 0.24, i * 0.24 + 0.2, k));
+      L([[x + 0.18, y, 0.36], [x + 0.62, y, 0.36]], "#fff", 3);
+      L([[x + 0.48, y - 0.14, 0.36], [x + 0.62, y, 0.36], [x + 0.48, y + 0.14, 0.36]], "#fff", 3);
+    },
+    geo: (x, y, k) => {
+      isoBox(v, x, y, 0.54, 0.46, 0, 0.1, k);
+      [-0.18, 0.18].forEach((d) => {
+        L([[x + d, y - 0.46, 0.105], [x + d, y + 0.46, 0.105]], "rgba(255,255,255,.55)", 1.2);
+        L([[x - 0.54, y + d, 0.105], [x + 0.54, y + d, 0.105]], "rgba(255,255,255,.55)", 1.2);
+      });
+      const q = isoP(v, x, y, 0.12), R = 0.2 * v.K;
+      c.fillStyle = "#ff6a4d";
+      c.beginPath();
+      c.moveTo(...q);
+      c.quadraticCurveTo(q[0] - R * 1.3, q[1] - R * 1.5, q[0] - R, q[1] - R * 2.2);
+      c.arc(q[0], q[1] - R * 2.2, R, Math.PI, TAU);
+      c.quadraticCurveTo(q[0] + R * 1.3, q[1] - R * 1.5, ...q);
+      c.fill();
+      c.fillStyle = "#fff";
+      c.beginPath();
+      c.arc(q[0], q[1] - R * 2.2, R * 0.4, 0, 7);
+      c.fill();
+    },
+    dwh: (x, y, k) => {
+      isoBox(v, x, y, 0.56, 0.4, 0, 0.14, isoMix(k, NIGHT, 0.3));
+      [0.42, 0.72, 0.34, 0.9].forEach((h, i) => isoBox(v, x - 0.39 + i * 0.26, y, 0.1, 0.26, 0.14, h, isoMix(k, WHITE, i * 0.08)));
+    },
+    gpu: (x, y, k) => {
+      isoBox(v, x, y, 0.52, 0.46, 0, 0.16, [44, 50, 66], { top: 0.3 });
+      isoBox(v, x, y, 0.38, 0.34, 0.16, 0.34, k);
+      [-0.24, -0.08, 0.08, 0.24].forEach((d) => isoBox(v, x + d, y, 0.03, 0.3, 0.34, 0.52, isoMix(k, WHITE, 0.3)));
+    },
+    vector: (x, y, k) => {
+      isoCyl(v, x, y, 0.5, 0, 0.28, k);
+      [[-0.2, -0.1, 0.6], [0.15, 0.18, 0.48], [0.2, -0.22, 0.76], [-0.1, 0.2, 0.84]].forEach(([a, b, z], i) => isoBall(v, x + a, y + b, z, 0.085, i % 2 ? [255, 138, 76] : [196, 161, 255]));
+    },
+    embed: (x, y, k) => {
+      isoBox(v, x, y, 0.46, 0.4, 0, 0.34, k);
+      [0.3, 0.55, 0.4, 0.7].forEach((h, i) => isoBox(v, x - 0.3 + i * 0.2, y, 0.06, 0.06, 0.34, 0.34 + h * 0.6, [255, 214, 150]));
+    },
+    guard: (x, y, k) => {
+      isoCyl(v, x, y, 0.4, 0, 0.12, isoMix(k, NIGHT, 0.4));
+      const q = isoP(v, x, y, 0.6), R = 0.36 * v.K;
+      c.fillStyle = isoRgb(isoMix(k, WHITE, 0.15));
+      c.strokeStyle = "#fff";
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(q[0], q[1] - R * 1.1);
+      c.lineTo(q[0] + R * 0.9, q[1] - R * 0.7);
+      c.quadraticCurveTo(q[0] + R * 0.9, q[1] + R * 0.7, q[0], q[1] + R * 1.2);
+      c.quadraticCurveTo(q[0] - R * 0.9, q[1] + R * 0.7, q[0] - R * 0.9, q[1] - R * 0.7);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(q[0] - R * 0.4, q[1]);
+      c.lineTo(q[0] - R * 0.05, q[1] + R * 0.35);
+      c.lineTo(q[0] + R * 0.45, q[1] - R * 0.35);
+      c.stroke();
+    }
+  };
+  M.semcache = M.cache;
+  const app = (n, k) => {
+    const N = Math.min(12, n.n || 1), dead = N === (n.n || 1) ? n.down || 0 : Math.min(N, Math.ceil(N * (n.down || 0) / n.n)), cols = N < 2 ? 1 : N < 5 ? 2 : N < 7 ? 3 : 4, r = Math.ceil(N / cols), g = N < 2 ? 0 : N < 5 ? 0.52 : N < 7 ? 0.42 : 0.36, s = N < 2 ? 0.36 : N < 5 ? 0.21 : N < 7 ? 0.17 : 0.145, h = N < 2 ? 0.95 : N < 5 ? 0.86 : 0.74;
+    for (let i = 0; i < N; i++) rack((i % cols - (cols - 1) / 2) * g, (Math.floor(i / cols) - (r - 1) / 2) * g, s, h, k, i >= N - dead, i);
+  };
+  return { shape: M, servers: app };
+}
+function s3Paint(v, kind, o, k) {
+  const S = s3Shapes(v);
+  v.c.lineCap = "round";
+  if (kind === "app" || !S.shape[kind]) return S.servers(o, k);
+  if (o.n > 1 && (kind === "worker" || kind === "web" || kind === "gpu")) {
+    S.shape[kind](-0.16, -0.22, isoMix(k, NIGHT, 0.2));
+    S.shape[kind](0.1, 0.12, k);
+    return;
+  }
+  S.shape[kind](0, 0, k);
+}
+var s3Kept = /* @__PURE__ */ new Map();
+function s3Canvas(key, draw) {
+  if (s3Kept.has(key)) return s3Kept.get(key);
+  const cv = document.createElement("canvas"), f = S3_PX / 58;
+  cv.width = Math.round(2 * S3_L * S3_PX);
+  cv.height = Math.round((S3_T + S3_B) * S3_PX);
+  const c = cv.getContext("2d");
+  c.scale(f, f);
+  draw({ c, x: S3_L * 58, y: S3_T * 58, K: 58, up: S3_UP, yaw: 0 });
+  const url = cv.toDataURL("image/png");
+  s3Kept.set(key, url);
+  return url;
+}
+function s3Picture(kind, tint, o) {
+  const n = Math.min(kind === "app" ? 250 : 2, o.n || 1), down = kind === "app" ? Math.min(n, o.down || 0) : 0, racks = Math.min(12, n);
+  return s3Canvas([kind, tint, racks, down ? n + "-" + down : 0, o.bad ? 1 : 0, o.yaw].join("|"), (v) => {
+    v.yaw = o.yaw;
+    let k = isoMix(isoHex(tint), WHITE, 0.06);
+    if (o.bad) k = isoMix(k, [229, 52, 60], 0.85);
+    s3Paint(v, kind, { n, down }, k);
+  });
+}
+function s3Light(tint) {
+  return s3Canvas("light|" + tint, (v) => {
+    const c = v.c, R = 1.15 * v.K, k = isoHex(tint);
+    c.translate(v.x, v.y);
+    c.scale(1, S3_UP);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+    g.addColorStop(0, isoRgb(k, 0.62));
+    g.addColorStop(0.5, isoRgb(k, 0.24));
+    g.addColorStop(1, isoRgb(k, 0));
+    c.fillStyle = g;
+    c.fillRect(-R, -R, 2 * R, 2 * R);
+  });
+}
+function s3Image(F, href, cls) {
+  const K = F.K;
+  return `<image class="${cls}" href="${href}" x="${(-S3_L * K).toFixed(1)}" y="${(-S3_T * K).toFixed(1)}" width="${(2 * S3_L * K).toFixed(1)}" height="${((S3_T + S3_B) * K).toFixed(1)}"/>`;
+}
+function s3Floor(K, yaw, gx, gy, ox, oy) {
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), up2 = S3_UP, F = { K, yaw, up: up2, gx, gy, ox, oy, ex: [cs, sn * up2], ey: [-sn, cs * up2] };
+  F.at = (x, y) => ({ x: ox + (x * gx * cs - y * gy * sn), y: oy + (x * gx * sn + y * gy * cs) * up2 });
+  F.inv = (px, py) => {
+    const a = px - ox, b = (py - oy) / up2;
+    return { x: (a * cs + b * sn) / gx, y: (b * cs - a * sn) / gy };
+  };
+  F.flat = (dx, dy) => [dx * cs + dy / up2 * sn, dy / up2 * cs - dx * sn];
+  F.top = 0.95 * K;
+  F.foot = 0.4 * K;
+  F.side = 0.74 * K;
+  F.half = 0.68 * K;
+  return F;
+}
+function s3Plate(F) {
+  const h = 0.62 * F.K, p = (a, b) => `${(a * F.ex[0] + b * F.ey[0]).toFixed(1)} ${(a * F.ex[1] + b * F.ey[1]).toFixed(1)}`;
+  return `M${p(-h, h)}L${p(h, h)}L${p(h, -h)}L${p(-h, -h)}Z`;
+}
+function s3Road(F, A, B) {
+  const [dx, dy] = F.flat(B.x - A.x, B.y - A.y), h = F.half, to = (a, b) => [A.x + a * F.ex[0] + b * F.ey[0], A.y + a * F.ex[1] + b * F.ey[1]];
+  if (Math.abs(dx) >= Math.abs(dy) * 0.6) {
+    const s2 = Math.sign(dx) || 1, m2 = dx / 2;
+    return [to(s2 * h, 0), to(m2, 0), to(m2, dy), to(dx - s2 * h, dy)];
+  }
+  const s = Math.sign(dy) || 1, m = dy / 2;
+  return [to(0, s * h), to(0, m), to(dx, m), to(dx, dy - s * h)];
+}
+function s3Grid(F, id) {
+  const K = F.K.toFixed(1), m = [...F.ex, ...F.ey].map((v) => v.toFixed(4)).join(" ");
+  return `<pattern id="${id}" width="${K}" height="${K}" patternUnits="userSpaceOnUse" patternTransform="matrix(${m} ${F.ox.toFixed(1)} ${F.oy.toFixed(1)})"><path class="s3-line" d="M${K} 0H0V${K}"/></pattern>`;
+}
+function s3Fit(nodes, box2, o = {}) {
+  const yaw = o.yaw == null ? nodes.length > 6 ? 0.17 : 0.3 : o.yaw, cs = Math.cos(yaw), sn = Math.sin(yaw), max = o.max || 100, min = o.min || 44, N = nodes.length;
+  let K = max, gx = 1, gy = 1;
+  const q = nodes.map(() => [0, 0]);
+  const half = (n) => Math.max(0.72 * K, n.name / 2), top = 0.96, low = 0.42;
+  const put = () => {
+    let a = 1e9, b2 = 1e9, c = -1e9, d = -1e9;
+    nodes.forEach((n, i) => {
+      const X = n.x * gx, Y = n.y * gy, p = q[i];
+      p[0] = X * cs - Y * sn;
+      p[1] = (X * sn + Y * cs) * S3_UP;
+      const e = half(n);
+      a = Math.min(a, p[0] - e);
+      c = Math.max(c, p[0] + e);
+      b2 = Math.min(b2, p[1] - top * K);
+      d = Math.max(d, p[1] + low * K + n.foot);
+    });
+    return [a, b2, c, d];
+  };
+  const fits = () => {
+    const b2 = put();
+    return b2[2] - b2[0] <= box2.w && b2[3] - b2[1] <= box2.h;
+  };
+  const cover = () => {
+    let hit = 0, all = 0;
+    put();
+    for (let i = 0; i < N; i++) {
+      const e = half(nodes[i]);
+      all += 2 * e * ((top + low) * K + nodes[i].foot);
+      for (let j = i + 1; j < N; j++) {
+        const f = half(nodes[j]), [ax, ay] = q[i], [bx, by] = q[j];
+        hit += Math.max(0, Math.min(ax + e, bx + f) - Math.max(ax - e, bx - f)) * Math.max(0, Math.min(ay + low * K + nodes[i].foot, by + low * K + nodes[j].foot) - Math.max(ay, by) + top * K);
+      }
+    }
+    return hit / all;
+  };
+  const xs = [...new Set(nodes.map((n) => n.x))].sort((a, b2) => a - b2), gap = xs.length > 1 ? Math.min(...xs.slice(1).map((x, i) => x - xs[i]).filter((d) => d > 30), 400) : 200;
+  let best = null;
+  for (K = max; K >= min; K -= 2) {
+    const far = Math.max(1, (K < max * 0.7 ? 4.2 : 3.4) * K / gap);
+    let own = null;
+    for (gy = 0.5; gy <= far * 1.6; gy *= 1.1) {
+      gx = 0.4;
+      if (!fits()) continue;
+      let lo = 0.4, hi = far;
+      for (let i = 0; i < 11; i++) {
+        gx = (lo + hi) / 2;
+        if (fits()) lo = gx;
+        else hi = gx;
+      }
+      gx = lo;
+      const cost = cover() - 4e-3 * Math.min(gy, 2) - 0.02 * Math.min(gx, 1);
+      if (!own || cost < own.cost) own = { cost, gx, gy };
+    }
+    if (!own) continue;
+    const score = K * (1 - 40 * own.cost);
+    if (!best || score > best.score) best = { score, K, gx: own.gx, gy: own.gy };
+  }
+  if (!best) best = { K: min, gx: 1, gy: 1 };
+  ({ K, gx, gy } = best);
+  const b = put();
+  return s3Floor(K, yaw, gx, gy, box2.x + (box2.w - (b[2] - b[0])) / 2 - b[0], box2.y + (box2.h - (b[3] - b[1])) / 2 - b[1]);
+}
+
 // src/js/17-rig.js
 var RIG_KINDS = {
   client: { name: "Clients", short: "Users", cap: Infinity, ms: 0, cost: 0, tint: "#3D6BE0", help: "Browsers and phones sending requests." },
@@ -2882,13 +3471,15 @@ if (typeof window !== "undefined") {
   });
 }
 var Rig = {
-  /* opts: {nodes:[{id, kind, x, y, label, n}], edges:[[a,b]], w, h, label, onNode(id, el), tools: true|false, compact} */
+  /* opts: {nodes:[{id, kind, x, y, label, n}], edges:[[a,b]], w, h, label, onNode(id, el), tools: true|false, compact,
+     solid: draw the parts in 3D on a floor (17b-scene.js), floor: the floor to use (without one, a floor that fits the parts)} */
   mount(host, opts) {
     const R = { host, o: opts, view: null, base: null, raf: 0, last: 0, pk: [], acc: {}, M: null, visible: true, drag: null, hover: null, packets: !RM };
     const W = opts.w || 1e3, H = opts.h || 520;
     R.base = { x: 0, y: 0, w: W, h: H };
     R.view = Object.assign({}, R.base);
     host.classList.add("rig");
+    host.classList.toggle("rig-solid", !!opts.solid);
     if (opts.fx) host.classList.add("rig-fx");
     host.innerHTML = `<div class="rig-stage" tabindex="-1">
         <svg class="rig-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label || "Architecture diagram")}">
@@ -2926,19 +3517,22 @@ var Rig = {
     const o = R.o;
     R.byId = {};
     o.nodes.forEach((n) => R.byId[n.id] = n);
+    if (o.solid) Rig.floor(R);
     R.gW.innerHTML = o.edges.map(([a, b]) => {
       const A = R.byId[a], B = R.byId[b];
       if (!A || !B) return "";
-      return `<g class="rig-w" data-e="${a}>${b}"><path class="rig-w-base" d="${Rig.path(A, B)}"/><path class="rig-w-flow" d="${Rig.path(A, B)}"/><text class="rig-w-t" text-anchor="middle"></text></g>`;
+      return `<g class="rig-w" data-e="${a}>${b}"><path class="rig-w-base" d="${Rig.path(A, B, R)}"/>${o.solid ? `<path class="rig-w-glow" d="${Rig.path(A, B, R)}"/>` : ""}<path class="rig-w-flow" d="${Rig.path(A, B, R)}"/><text class="rig-w-t" text-anchor="middle"></text></g>`;
     }).join("");
     const had = R.seen || null;
-    R.gN.innerHTML = o.nodes.map((n) => Rig.nodeSvg(n, o)).join("");
+    const order = o.solid ? [...o.nodes].sort((a, b) => Rig.at(R, a).y - Rig.at(R, b).y) : o.nodes;
+    R.gN.innerHTML = order.map((n) => o.solid ? Rig.nodeSolid(n, R) : Rig.nodeSvg(n, o)).join("");
     R.seen = new Set(o.nodes.map((n) => n.id));
     R.gW.querySelectorAll(".rig-w").forEach((g) => {
-      const p = g.querySelector(".rig-w-base"), L = p.getTotalLength(), m = p.getPointAtLength(L * 0.6);
+      const p = g.querySelector(".rig-w-base"), L = p.getTotalLength(), m = p.getPointAtLength(L * (o.solid ? 0.5 : 0.6));
       const t = g.querySelector(".rig-w-t");
       t.setAttribute("x", m.x);
-      t.setAttribute("y", m.y - 7);
+      t.setAttribute("y", m.y - (o.solid ? R.fs : 7));
+      if (o.solid) t.style.fontSize = R.fs * 0.86 + "px";
       g._p = p;
       g._L = L;
     });
@@ -2980,7 +3574,33 @@ var Rig = {
     });
     if (R.M) Rig.paint(R, R.M);
   },
-  path(A, B) {
+  /* where a part stands on the board */
+  at(R, n) {
+    return R && R.F ? R.F.at(n.x, n.y) : n;
+  },
+  /* a point of the page as a place in the layout: the way back from Rig.at */
+  toFlat(R, cx, cy) {
+    const p = Rig.toSvg(R, cx, cy);
+    return R.F ? R.F.inv(p.x, p.y) : p;
+  },
+  /* the floor under the parts. Names are set at about 13 px whatever the size of the picture */
+  floor(R) {
+    const o = R.o, W = R.base.w, H = R.base.h, id = "rig-grid-" + (o.id || "x");
+    R.fs = Math.max(11, Math.min(20, 13 * W / (R.host.clientWidth || W)));
+    const key = o.floor ? "given" : o.nodes.map((n) => [n.x, n.y, n.label || "", Math.min(2, n.n || 1)].join()).join("|") + R.fs.toFixed(1);
+    if (key !== R.floorKey || o.floor) {
+      R.floorKey = key;
+      R.F = o.floor || s3Fit(o.nodes.map((n) => ({ x: n.x, y: n.y, name: ((n.label || RIG_KINDS[n.kind].name).length + ((n.n || 1) > 1 ? 4 : 0)) * R.fs * 0.56, foot: R.fs * 2.3 })), { x: 12, y: 16, w: W - 24, h: H - 30 }, { max: Math.min(110, H * 0.24), min: Math.min(36, H * 0.11) });
+      const g = R.svg.querySelector("#" + id);
+      if (g) g.outerHTML = s3Grid(R.F, id);
+    }
+    R.host.classList.toggle("rig-many", o.nodes.length > 7);
+  },
+  path(A, B, R) {
+    if (R && R.F) {
+      const p = s3Road(R.F, Rig.at(R, A), Rig.at(R, B)).map((q) => q.map((v) => v.toFixed(1)).join(" "));
+      return `M${p[0]}C${p[1]} ${p[2]} ${p[3]}`;
+    }
     const dx = B.x - A.x, dy = B.y - A.y;
     const off = 40;
     if (Math.abs(dx) >= Math.abs(dy) * 0.6) {
@@ -3003,6 +3623,30 @@ var Rig = {
       ${n.kind === "client" ? "" : `<g class="rig-meter" transform="translate(-22,${o.compact ? 52 : 56})"><rect class="rig-m-bg" width="44" height="3" rx="1.5"/><rect class="rig-m-fg" width="0" height="3" rx="1.5"/></g>`}
     </g>`;
   },
+  /* the same part standing on the floor: its light, its plate, its picture, its name and how busy it is */
+  nodeSolid(n, R) {
+    const K = RIG_KINDS[n.kind], label = n.label || K.name, F = R.F, fs = R.fs, p = Rig.at(R, n), y = F.foot + fs, wide = Math.max(F.side, label.length * fs * 0.28), busy = (R.M && R.M.node[n.id] || {}).util || 0;
+    return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(label)}" style="--k:${K.tint}">
+      ${s3Image(F, s3Light(K.tint), "s3-light")}<path class="rig-halo" d="${s3Plate(F)}"/>
+      <rect class="rig-hit" x="${-wide}" y="${-F.top}" width="${2 * wide}" height="${F.top + y + fs * 1.3}"/>
+      <g class="rig-g">${s3Image(F, s3Picture(n.kind, K.tint, { n: n.n, down: n.down, bad: busy > 1, yaw: F.yaw }), "s3-pic")}</g>
+      <g class="rig-x" aria-hidden="true"><path d="M-10 -10l20 20M10 -10l-20 20"/></g>
+      <text class="rig-lbl" y="${y}" text-anchor="middle" style="font-size:${fs}px">${esc(label)}${(n.n || 1) > 1 ? ` <tspan class="rig-cnt" style="font-size:${fs * 0.92}px">×${n.n}</tspan>` : ""}</text>
+      <text class="rig-pct" y="${y + fs * 1.12}" text-anchor="middle" style="font-size:${fs * 0.86}px"></text>
+    </g>`;
+  },
+  /* the words and the picture that follow the model on a floor */
+  paintSolid(R, g, n, r, st, dead) {
+    const K = RIG_KINDS[n.kind], down = n.down || 0, u = r.util || 0;
+    const t = n.kind === "client" ? r.offered ? rigFmt.rps(r.offered) + "/s" : "" : dead ? "down" : (down ? down + " down · " : "") + rigFmt.pct(Math.min(999, 100 * u)) + " busy";
+    const e = g.querySelector(".rig-pct");
+    if (e.textContent !== t) e.textContent = t;
+    const pic = g.querySelector(".s3-pic"), key = [n.n || 1, down, st === "over" ? 1 : 0].join();
+    if (pic._key !== key) {
+      pic._key = key;
+      pic.setAttribute("href", s3Picture(n.kind, K.tint, { n: n.n, down, bad: st === "over", yaw: R.F.yaw }));
+    }
+  },
   /* apply a solved model: states, meters, wire thickness and the numbers on the wires */
   paint(R, M) {
     R.M = M;
@@ -3012,6 +3656,10 @@ var Rig = {
       const r = M.node[n.id] || {}, dead = (n.n || 1) - (n.down || 0) <= 0;
       const st = n.kind === "client" ? "calm" : rigState(r.util || 0, dead);
       g.dataset.state = st;
+      if (R.o.solid) {
+        Rig.paintSolid(R, g, n, r, st, dead);
+        return;
+      }
       const fg = g.querySelector(".rig-m-fg");
       if (fg) fg.setAttribute("width", Math.min(44, 44 * Math.min(1, r.util || 0)));
       const dr = g.querySelector(".rig-drop-t");
@@ -3040,6 +3688,12 @@ var Rig = {
       const f = g.querySelector(".rig-w-flow");
       f.style.strokeWidth = w;
       f.classList.toggle("bad", e.fail > e.rate * 0.02 && e.fail > 1);
+      if (R.o.solid) {
+        f.style.strokeWidth = w * 0.8;
+        const gl = g.querySelector(".rig-w-glow");
+        gl.style.strokeWidth = w * 3.2;
+        gl.classList.toggle("bad", f.classList.contains("bad"));
+      }
       g.querySelector(".rig-w-t").textContent = e.rate >= 1 ? rigFmt.rps(e.rate) + "/s" : "";
       g.classList.toggle("idle", e.rate < 0.5);
     });
@@ -3103,7 +3757,7 @@ var Rig = {
     tip.hidden = false;
     const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`);
     if (!g) return;
-    const sb = R.stage.getBoundingClientRect(), gb = g.getBoundingClientRect();
+    const sb = R.stage.getBoundingClientRect(), gb = (g.querySelector(".rig-hit") || g).getBoundingClientRect();
     const tw = tip.offsetWidth, th = tip.offsetHeight;
     let x = gb.right - sb.left + 8, y = gb.top - sb.top;
     if (x + tw > sb.width - 8) x = gb.left - sb.left - tw - 8;
@@ -3274,127 +3928,6 @@ var Rig = {
   }
 };
 window.LR_RIG = { RigModel, RIG_KINDS };
-
-// src/js/18b-solid.js
-var ISO_UP = 0.46;
-var TAU = Math.PI * 2;
-var WHITE = [255, 255, 255];
-var NIGHT = [8, 10, 18];
-var isoHex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-var isoMix = (a, b, x) => a.map((v, i) => Math.round(v + (b[i] - v) * x));
-var isoRgb = (a, o = 1) => `rgba(${a[0]},${a[1]},${a[2]},${o})`;
-var isoClamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-var isoEase = (x) => {
-  x = isoClamp(x);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-};
-var isoPop = (x) => {
-  x = isoClamp(x);
-  return x >= 1 ? 1 : 1 - Math.pow(1 - x, 3) * Math.cos(x * 5.2);
-};
-var isoLight = (c) => isoMix(c, WHITE, 0.5);
-function isoP(v, x, y, z = 0) {
-  const cs = Math.cos(v.yaw), sn = Math.sin(v.yaw), rx = x * cs - y * sn, ry = x * sn + y * cs;
-  return [v.x + rx * v.K, v.y + ry * v.K * v.up - z * v.K * Math.sqrt(1 - v.up * v.up)];
-}
-var isoNear = (v, x, y) => x * Math.sin(v.yaw) + y * Math.cos(v.yaw);
-function isoPoly(v, pts, fill, stroke, w = 1) {
-  const c = v.c;
-  c.beginPath();
-  pts.forEach((p, i) => {
-    const q = isoP(v, p[0], p[1], p[2]);
-    if (i) c.lineTo(q[0], q[1]);
-    else c.moveTo(q[0], q[1]);
-  });
-  if (fill) {
-    c.closePath();
-    c.fillStyle = fill;
-    c.fill();
-  }
-  if (stroke) {
-    c.strokeStyle = stroke;
-    c.lineWidth = w;
-    c.stroke();
-  }
-}
-function isoBox(v, x, y, hx, hy, z0, z1, col, o = {}) {
-  if (z1 - z0 < 4e-3 && !o.flat) return;
-  const c = v.c, a = isoP(v, 0, 0, z0)[1], b = isoP(v, 0, 0, z1)[1], cy = isoP(v, x, y, 0)[1] - v.y;
-  const side = (from, to) => {
-    const g = c.createLinearGradient(0, cy + b, 0, cy + a + 6);
-    g.addColorStop(0, isoRgb(from));
-    g.addColorStop(1, isoRgb(to));
-    return g;
-  };
-  isoPoly(v, [[x - hx, y + hy, z1], [x + hx, y + hy, z1], [x + hx, y + hy, z0], [x - hx, y + hy, z0]], side(isoMix(col, WHITE, 0.1), isoMix(col, NIGHT, 0.35)));
-  isoPoly(v, [[x + hx, y + hy, z1], [x + hx, y - hy, z1], [x + hx, y - hy, z0], [x + hx, y + hy, z0]], side(isoMix(col, NIGHT, 0.25), isoMix(col, NIGHT, 0.6)));
-  const p = isoP(v, x - hx, y - hy, z1), q = isoP(v, x + hx, y + hy, z1), t = c.createLinearGradient(p[0], p[1], q[0], q[1] + 0.1);
-  t.addColorStop(0, isoRgb(isoMix(col, WHITE, o.top || 0.62)));
-  t.addColorStop(1, isoRgb(isoMix(col, WHITE, (o.top || 0.62) * 0.36)));
-  isoPoly(v, [[x - hx, y - hy, z1], [x + hx, y - hy, z1], [x + hx, y + hy, z1], [x - hx, y + hy, z1]], t);
-  isoPoly(v, [[x - hx, y + hy, z1], [x + hx, y + hy, z1], [x + hx, y - hy, z1]], null, "rgba(255,255,255,.5)", 0.8);
-}
-function isoCyl(v, x, y, r, z0, z1, col) {
-  if (z1 - z0 < 4e-3) return;
-  const c = v.c, o = isoP(v, x, y, z0), h = o[1] - isoP(v, x, y, z1)[1], rx = r * v.K, ry = rx * v.up;
-  let g = c.createLinearGradient(o[0] - rx, 0, o[0] + rx, 0);
-  g.addColorStop(0, isoRgb(isoMix(col, WHITE, 0.35)));
-  g.addColorStop(0.3, isoRgb(isoMix(col, WHITE, 0.12)));
-  g.addColorStop(1, isoRgb(isoMix(col, NIGHT, 0.6)));
-  c.beginPath();
-  c.ellipse(o[0], o[1], rx, ry, 0, 0, Math.PI);
-  c.lineTo(o[0] - rx, o[1] - h);
-  c.ellipse(o[0], o[1] - h, rx, ry, 0, Math.PI, 0, true);
-  c.closePath();
-  c.fillStyle = g;
-  c.fill();
-  g = c.createLinearGradient(o[0] - rx, o[1] - h - ry, o[0] + rx, o[1] - h + ry);
-  g.addColorStop(0, isoRgb(isoMix(col, WHITE, 0.7)));
-  g.addColorStop(1, isoRgb(isoMix(col, WHITE, 0.2)));
-  c.beginPath();
-  c.ellipse(o[0], o[1] - h, rx, ry, 0, 0, TAU);
-  c.fillStyle = g;
-  c.fill();
-  c.strokeStyle = "rgba(255,255,255,.55)";
-  c.lineWidth = 0.8;
-  c.stroke();
-}
-function isoBall(v, x, y, z, r, col) {
-  const c = v.c, o = isoP(v, x, y, z), R = r * v.K, g = c.createRadialGradient(o[0] - R * 0.35, o[1] - R * 0.42, R * 0.08, o[0], o[1], R * 1.05);
-  g.addColorStop(0, isoRgb(isoMix(col, WHITE, 0.85)));
-  g.addColorStop(0.35, isoRgb(isoMix(col, WHITE, 0.22)));
-  g.addColorStop(1, isoRgb(isoMix(col, NIGHT, 0.55)));
-  c.beginPath();
-  c.arc(o[0], o[1], R, 0, TAU);
-  c.fillStyle = g;
-  c.fill();
-}
-function isoPool(v, x, y, r, col, a, z = 0) {
-  if (a <= 4e-3) return;
-  const c = v.c, o = isoP(v, x, y, z), R = r * v.K;
-  c.save();
-  c.translate(o[0], o[1]);
-  c.scale(1, v.up);
-  const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
-  g.addColorStop(0, isoRgb(col, a));
-  g.addColorStop(0.5, isoRgb(col, a * 0.36));
-  g.addColorStop(1, isoRgb(col, 0));
-  c.fillStyle = g;
-  c.fillRect(-R, -R, 2 * R, 2 * R);
-  c.restore();
-}
-function isoDraw(v, pts, part, stroke, w) {
-  if (part <= 0) return;
-  const L = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), all = L.reduce((a, b) => a + b, 0);
-  let left = all * isoClamp(part);
-  const out = [pts[0]];
-  for (let i = 0; i < L.length && left > 0; i++) {
-    const k = Math.min(1, left / L[i]), a = pts[i], b = pts[i + 1];
-    out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] || 0]);
-    left -= L[i];
-  }
-  isoPoly(v, out, null, stroke, w);
-}
 
 // src/js/18a-under.js
 var UP_SPEC = { rps: 3e4, reads: 1, cdn: 0.8, redis: 0.9, servers: 9 };
@@ -7682,6 +8215,14 @@ export {
   routeTidy,
   routing,
   running,
+  s3Fit,
+  s3Floor,
+  s3Grid,
+  s3Image,
+  s3Light,
+  s3Picture,
+  s3Plate,
+  s3Road,
   sdOpen,
   sdPath,
   setAuthView,

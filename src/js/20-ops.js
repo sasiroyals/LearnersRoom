@@ -81,7 +81,7 @@ export function opDraw(){
   if(op.R && key===op.layoutKey){ op.R.o.nodes = lay.nodes; op.R.o.edges = lay.edges; return; }
   op.layoutKey = key;
   if(op.R) Rig.stop(op.R);
-  op.R = Rig.mount($('#op-rig'), {id:'op', w:lay.w, h:lay.h, label: op.L.scene, nodes:lay.nodes, edges:lay.edges, fullEl:$('#op'), compact:true,
+  op.R = Rig.mount($('#op-rig'), {id:'op', solid:true, w:lay.w, h:lay.h, label: op.L.scene, nodes:lay.nodes, edges:lay.edges, fullEl:$('#op'), compact:true,
     onNode: id=>{ if(op.L.onNode && opUnlocked('experiment')){ op.L.onNode(op.S, id); opControls(); opUpdate(); } }});
 }
 export function opUnlocked(k){ const i = OP_BEATS.findIndex(b=>b[0]===k); const sv = opSaved(op.id); return op.beat >= i || (sv.done && true); }

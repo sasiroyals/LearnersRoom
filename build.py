@@ -1031,7 +1031,7 @@ def premium_item(item: str, free: dict) -> bool:
 
 BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
     # name, which parts (regular expression on the part name), the bundles it needs (fetched first)
-    ("shell", r"^(00|07a-|07b-|07c-|07d-|07e-|07f-|10-auth|10b-flow|11-boot|16-router|17-rig|18-home|18a-|18b-solid|18c-city|19-search|31-credits\.|99-start)", ()),
+    ("shell", r"^(00|07a-|07b-|07c-|07d-|07e-|07f-|10-auth|10b-flow|11-boot|16-router|17-rig|17b-scene|18-home|18a-|18b-solid|18c-city|19-search|31-credits\.|99-start)", ()),
     # each track's interview questions: its own Interview tab and the Interview section both show them
     ("iq-sql-prem", r"\.SQL_INTERVIEW_PREM$", ("iq-sql",)),
     ("iq-nosql-prem", r"\.NOSQL_INTERVIEW_PREM$", ("iq-nosql",)),

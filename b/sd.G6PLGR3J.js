@@ -56,6 +56,7 @@ import {
   SD_DATA,
   SD_DECKS,
   SD_DEPTH,
+  SD_F,
   SD_GRADE,
   SD_H,
   SD_HALF,
@@ -228,6 +229,8 @@ import {
   sdFit,
   sdFitBoard,
   sdFitKey,
+  sdFloor,
+  sdFloorOf,
   sdFly,
   sdFmt,
   sdGear,
@@ -275,7 +278,6 @@ import {
   sdReveal,
   sdRigTint,
   sdRx,
-  sdScaleOf,
   sdScenario,
   sdSections,
   sdSetFocus,
@@ -314,7 +316,7 @@ import {
   sdWireFocus,
   sdWords,
   sdWrap
-} from "./c.VO2G63DG.js";
+} from "./c.FCDZL3O3.js";
 import "./c.EZ2ZXQAE.js";
 import {
   SD_CONCEPTS
@@ -383,6 +385,7 @@ export {
   SD_DATA,
   SD_DECKS,
   SD_DEPTH,
+  SD_F,
   SD_GRADE,
   SD_H,
   SD_HALF,
@@ -556,6 +559,8 @@ export {
   sdFit,
   sdFitBoard,
   sdFitKey,
+  sdFloor,
+  sdFloorOf,
   sdFly,
   sdFmt,
   sdGear,
@@ -603,7 +608,6 @@ export {
   sdReveal,
   sdRigTint,
   sdRx,
-  sdScaleOf,
   sdScenario,
   sdSections,
   sdSetFocus,
