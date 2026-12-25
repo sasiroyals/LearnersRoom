@@ -6,7 +6,7 @@
 
 /* the request shape every lab here uses unless it says otherwise: a 1,000-token prompt and a 250-token answer */
 import { esc } from './00-core.js';
-import { aiCos, aiSemCache } from './13u-live-find.js';
+import { AI_DAY, aiCos, aiSemCache } from './13u-live-find.js';
 import { LABS, labSeg } from './15-labs.js';
 import { labBars, labBig, labSheet } from './15a-labs-web.js';
 import { labNote, labPct } from './15f-labs-found.js';
@@ -16,8 +16,6 @@ import { AI_LORA_SLOW, aiGuard, aiLora } from './70-aisd-2-traffic.js';
 export const AI_SHAPE = {prompt:1000, output:250};
 export const aiPer = S=> S.usdHour/3600/S.rps;                               /* GPU cost of one answer at full use */
 
-/* an office-hours day, relative to the busiest hour (assumed shape): busy 08:00 to 18:00, quiet at night */
-export const AI_DAY = [.3,.2,.15,.15,.2,.35,.6,.85,1,1,.95,.95,.9,.95,.95,.9,.85,.8,.75,.7,.65,.6,.5,.4];
 
 Object.assign(LABS, {
 /* ---------- Model routing and cascades ---------- */

@@ -55,44 +55,25 @@ note = "About $0.00008 an answer (1,000 + 250 tokens)."
 
 # ---------- chapters ----------
 [[sim]]
-id = "hit"
-title = "Same meaning, different words"
-intro = "\"How long does delivery take?\" was answered an hour ago. Now someone asks \"How long is delivery?\". Similarities are real cosines between the lab's hand-made vectors."
-outro = "An exact-text cache would have missed: the words differ. The semantic cache found a stored question with similarity 1.000 and answered in about 7 ms, without the GPU."
-stats = {"Model calls" = "1"}
-data = {cache = "1 answer stored"}
+id = "live"
+title = "Asked before, in other words, live"
+live = "semantic-caching"
+intro = "Your support bot gets the same questions all day long. But people do not use the same words. One asks how long delivery takes, another when the parcel will come. The model writes a new answer each time, and it always says the same."
+outro = "Find it by meaning, check the names, never keep what is private, and forget in time. Now you decide what is near enough."
 step = [
-  {from = "users", to = "app", msg = "How long is delivery?", talk = "How long is delivery?", say = "Different words from the stored question."},
-  {from = "app", to = "embed", msg = "embed", talk = "Turn it into a vector.", say = "About **5 ms** on the small encoder.", ms = 5, took = "embed"},
-  {from = "app", to = "cache", msg = "nearest stored question", talk = "Anything close?", say = "Nearest: \"How long does delivery take?\", similarity **1.000** in the lab's vectors. Above the 0.95 threshold: a **hit**.", ms = 2, took = "lookup", ask = {q = "Why does an exact-text cache miss here?", options = ["It is too slow", "The words differ, even though the question is the same", "It was expired"], answer = 1, why = "In the lab, exact text catches 1 question in 17; meaning catches up to 12."}},
-  {from = "cache", to = "app", msg = "stored answer", talk = "3 to 5 working days...", say = "About 7 ms in all. No model call."},
+  {from = "users", to = "app", msg = "Again and again", kind = "how it works", t = "The same answer, written anew", say = "Seventeen questions come one after another. At nine somebody asks: **how long does delivery take?** Four minutes later: how long is delivery? The model writes both answers from the beginning, word by word, and they say the same.", idea = "It does not get bored. It does cost you, though.", panel = "asked"},
+  {from = "users", to = "app", msg = "The same letters?", kind = "problem", t = "Only one is found again", say = "So you keep each answer, and look whether **the same question** comes again. But people hardly ever type the same. Of the seventeen, only one is letter for letter like an earlier one.", idea = "Same thought, other words, and the cache is blind.", set = {how = "exact"}, panel = "exact"},
+  {from = "users", to = "app", msg = "The same meaning", kind = "solution", t = "Near enough counts", say = "Now each question becomes **numbers for its meaning**. If an old one lies near, its answer is sent at once, without the model. That takes 7 milliseconds instead of more than a second. Twelve of the seventeen are found.", idea = "It does not compare letters. It compares what you want.", set = {how = "mean"}, panel = "mean"},
+  {from = "users", to = "app", msg = "Mexico", kind = "problem", t = "A quick and wrong answer", say = "But look at the red ones. Somebody asks: do you ship to **Mexico**? Very near lies: do you ship to Canada? So they hear: yes, in five days. You do not ship to Mexico at all. Four of the seventeen got an answer to another question.", idea = "Nothing is as quick as a wrong answer.", panel = "wrong"},
+  {from = "users", to = "app", msg = "Stricter", kind = "improvement", t = "Fewer mistakes, fewer finds", say = "So you draw **the line higher**. From 0.95 on, seven are found again, and two of those are still wrong. From 0.98 on none is wrong, but only five are left. Canada and Mexico differ in a single word, and the numbers hardly see it.", idea = "One line cannot do it alone.", set = {th = 0.95}, panel = "line"},
+  {from = "users", to = "app", msg = "Look at the names", kind = "solution", t = "Mexico is not Canada", say = "So the service also writes down **which things are named**: countries, products, plans. An old answer is only used if they are the same. Now six are found again with the line at 0.95, and none of them is wrong.", idea = "Near in meaning, and the same in name.", set = {ent = 1}, panel = "name"},
+  {from = "users", to = "app", msg = "My order", kind = "problem", t = "Ben hears where Ann's parcel is", say = "Then three in ten ask: **where is my order?** They all use the same words. Ann's answer is kept, and Ben asks a minute later. He hears about Ann's parcel, with her address in it.", idea = "The same question is not always the same question.", set = {own = 1}, panel = "own"},
+  {from = "users", to = "app", msg = "Never keep it", kind = "solution", t = "What depends on who asks", say = "An answer is only kept if it is **the same for everybody**. What uses the customer's own data goes straight to the model, and nothing of it stays. You find a little less again. That is as it should be.", idea = "When in doubt, do not keep it.", set = {priv = 1}, panel = "own"},
+  {from = "users", to = "app", msg = "Fourteen days", kind = "problem", t = "The answer has gone stale", say = "Yesterday you could return things within 30 days, since today it is 14. **The memory still says 30.** So each kept answer knows which pages it came from. When a page changes, its answers are deleted. And after some hours all are forgotten anyway.", idea = "A good memory also knows how to forget.", panel = "old"},
+  {from = "users", to = "app", msg = "Is it worth it?", kind = "trade-off", t = "It depends on what people ask", say = "A support bot hears the same things all day, and **saves a quarter** or more. In a chat about code, hardly anything comes twice. And one wrong answer can cost more than thousands of right ones save. Look at a day of real questions first.", idea = "Count first, then build.", panel = "worth"},
+  {from = "users", to = "app", msg = "All together", kind = "complete design", t = "The complete design", say = "Near in meaning, **the same in name**, nothing private, and nothing old. Then people get their answer before they have sat back, and the model has time for the questions that are really new.", idea = "Quick is good. Quick and right is what they came for.", panel = "sum"},
 ]
 
-[[sim]]
-id = "wrong"
-title = "Close is not the same"
-intro = "The cache holds the answer to \"Do you ship to Canada?\". Now someone asks \"Do you ship to Mexico?\"."
-outro = "The two questions differ in one word, and the vectors are 0.962 similar: above a 0.95 threshold. Raising the threshold to 0.98 stops it, and also stops good hits. Checking that the named country matches stops it without losing them."
-step = [
-  {from = "users", to = "app", msg = "Do you ship to Mexico?", talk = "Do you ship to Mexico?", say = "A different answer: say we do not ship there."},
-  {from = "app", to = "cache", msg = "nearest stored question", talk = "Anything close?", say = "\"Do you ship to Canada?\": similarity **0.962**. Above 0.95.", ask = {q = "What happens if this counts as a hit?", options = ["A slightly worse answer", "The customer is told the Canada policy: a confidently wrong answer", "Nothing; the model checks it"], answer = 1, why = "A cache hit skips the model entirely; nothing checks it."}},
-  {from = "app", to = "cache", msg = "same named things? Mexico ≠ Canada", talk = "Do both mention the same country?", say = "The service also stores the **named things** (countries, products, plans) of each question. They differ, so this is a miss."},
-  {from = "app", to = "gpu", msg = "ask the model", talk = "Do we ship to Mexico?", say = "The model answers, and the answer is stored for the next Mexico question."},
-]
-
-[[sim]]
-id = "safe"
-title = "What may be cached at all"
-intro = "\"Where is my order?\" is a common question too."
-outro = "Answers that depend on who is asking, on live data, or on private details are never shared through the cache. Cache general answers, partition by anything that changes the answer, and expire them when the facts behind them change."
-step = [
-  {from = "users", to = "app", msg = "Where is my order?", talk = "Where is my order?", say = "Thousands of customers ask this every day, in the same words."},
-  {from = "app", to = "cache", msg = "skip the cache", talk = "Not for this one.", say = "The answer depends on **who asks**: one customer's tracking details must never reach another.", ask = {q = "Which question is safe to cache across customers?", options = ["Where is my order?", "What is your refund policy?", "What is my account balance?"], answer = 1, why = "Only answers that are the same for everyone."}},
-  {from = "app", to = "gpu", msg = "answer with this customer's data", talk = "Look up order 4417 for this customer.", say = "The model, with this customer's own data."},
-  {from = "app", to = "cache", msg = "refund policy changed: clear", talk = "Forget the refund answers.", say = "When a policy changes, its cached answers are deleted, or they are expired after hours anyway.", ask = {q = "How long should cached answers live?", options = ["Forever", "Until the facts behind them change, with a time limit as a backstop", "One second"], answer = 1, why = "Stale policy answers are wrong answers."}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Support chat at its busiest. Every question is embedded and looked up; 35% hit (the lab's rate at 0.95 with named things checked) and skip the model. Capacities come from this module's models. Turn the cache off to see what it was saving."
 rps = 100
@@ -138,17 +119,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Hit", text = ["Different words, same meaning.", "No model call."], sim = "hit"},
-  {title = "False hit", text = ["Similar is not the same.", "Check the named things."], sim = "wrong"},
-  {title = "Safe to cache", text = ["Only answers that are the same for everyone.", "Expire when facts change."], sim = "safe"},
+  {title = "Hit", text = ["Different words, same meaning.", "No model call."], sim = "live"},
+  {title = "False hit", text = ["Similar is not the same.", "Check the named things."], sim = "live"},
+  {title = "Safe to cache", text = ["Only answers that are the same for everyone.", "Expire when facts change."], sim = "live"},
 ]
 choose = [
   {q = "Your semantic cache gave a customer the wrong shipping policy. What do you change?", option = [
-    {name = "Require named things (country, product) to match, keep a high threshold", grade = "Strong", text = "Stops near-identical questions with different answers.", sim = "wrong"},
+    {name = "Require named things (country, product) to match, keep a high threshold", grade = "Strong", text = "Stops near-identical questions with different answers.", sim = "live"},
     {name = "Lower the threshold for more hits", grade = "Weak", text = "More wrong answers."},
   ]},
   {q = "Which answers do you cache?", option = [
-    {name = "General answers that are the same for everyone, expired when their facts change", grade = "Strong", text = "Safe and fresh.", sim = "safe"},
+    {name = "General answers that are the same for everyone, expired when their facts change", grade = "Strong", text = "Safe and fresh.", sim = "live"},
     {name = "Everything, including account questions", grade = "Weak", text = "One customer's details could reach another."},
   ]},
 ]

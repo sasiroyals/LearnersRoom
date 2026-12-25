@@ -97,3 +97,5 @@ export function aiSemCache(mode, th, ent){
   return {rows, hits, wrong, right: hits - wrong, miss: rows.length - hits, n: rows.length};
 }
 
+/* an office-hours day, relative to the busiest hour (assumed shape): busy 08:00 to 18:00, quiet at night */
+export const AI_DAY = [.3,.2,.15,.15,.2,.35,.6,.85,1,1,.95,.95,.9,.95,.95,.9,.85,.8,.75,.7,.65,.6,.5,.4];

@@ -46,42 +46,24 @@ note = "The fixed prefix's keys and values, stored once."
 
 # ---------- chapters ----------
 [[sim]]
-id = "again"
-title = "Reading the same 2,000 tokens again"
-intro = "Every request starts with the same 2,000 tokens of instructions and examples, then 300 tokens of the user's question. Times come from this module's GPU model."
-outro = "Without reuse, every request prefills 2,300 tokens and stores all of them: about 133 ms to the first token, 175 requests per batch, about 12 answers a second per GPU, $0.00016 an answer."
-stats = {"Prefill" = "-", "Per answer" = "-"}
+id = "live"
+title = "Reading the same rules again, live"
+live = "prefix-reuse"
+intro = "Your assistant has rules: be kind, name your source, never promise a refund, and here are ten examples. That is 2,000 tokens. The model remembers nothing between two questions, so the rules go along with every single one of them."
+outro = "Read once, put what is fixed first, and send people back to where they are known. Now it is your prompt."
 step = [
-  {from = "users", to = "app", msg = "why does my loop never end?", talk = "Why does my loop never end?", say = "300 tokens of the user's own question."},
-  {from = "app", to = "gpu", msg = "2,000 fixed + 300 user", talk = "Here are the rules and examples, then the question.", say = "The server reads all **2,300 tokens**: about 133 ms to the first token.", stats = {"Prefill" = "2,300 tokens", "Per answer" = "$0.00016"}, ask = {q = "What does the server redo for every request?", options = ["Nothing", "Prefill and store the same 2,000 tokens that every other request also has", "Load the model"], answer = 1, why = "The fixed block is identical; only the last 300 tokens are new."}},
-  {from = "gpu", to = "kv", msg = "store 2,300 tokens' KV", talk = "Keep this request's keys and values.", say = "Every request holds its own copy of the fixed block's cache: only 175 fit in a batch.", ask = {q = "Why does the batch shrink?", options = ["Prompts are longer", "Each request stores a private copy of 2,000 identical tokens of KV cache", "The GPU is slower"], answer = 1, why = "Memory per request sets how many fit."}},
+  {from = "users", to = "app", msg = "The same rules", kind = "how it works", t = "Two thousand tokens, and then a question", say = "Everybody sends **a short question**, and in front of it stand your rules. The GPU reads all of it, six times a second. Most of what it reads, it has read a moment ago for somebody else.", idea = "A waiter who learns the menu anew for each guest.", panel = "same"},
+  {from = "users", to = "app", msg = "It adds up", kind = "impact", t = "Time, room, and money", say = "It costs you **three times**. Everybody waits until the rules are read. The rules lie in the memory once for each answer, so fewer answers fit. And for more questions you need more GPUs, which read the rules, too.", idea = "Paying for the same page, again and again.", panel = "cost"},
+  {from = "users", to = "app", msg = "Keep it", kind = "solution", t = "Read the rules once", say = "So the server **keeps what it worked out** for the rules. The next prompt begins with the same tokens, and the GPU goes on from there. It only reads the 300 that are new. The answer is exactly the same as before.", idea = "The first act is known. Go on with the second.", set = {keep = 1}, panel = "once"},
+  {from = "users", to = "app", msg = "Five times", kind = "improvement", t = "More answers from the same GPU", say = "Now the rules lie in the memory **only once**, for all. More answers fit side by side, and each needs less work. The same GPU does more than four times as many, and each costs less than a quarter.", idea = "You have not bought anything. You have stopped wasting.", set = {rps = 50}, panel = "gain"},
+  {from = "users", to = "app", msg = "One line", kind = "problem", t = "Somebody writes the time at the top", say = "Then somebody adds one friendly line: **the name and the time**, at the very top. Now each prompt begins differently, from the first token on. Nothing matches any more. The GPU reads everything again, and it cannot keep up.", idea = "One small line, and the whole gain is gone.", set = {top = "day"}, panel = "order"},
+  {from = "users", to = "app", msg = "Fixed first", kind = "solution", t = "What changes comes last", say = "The GPU compares **from the start**, token by token, and stops at the first difference. So all that never changes goes to the top: rules, examples, tools. Name, time and question come at the end.", idea = "The order costs nothing, and decides everything.", set = {top = "fixed"}, panel = "order"},
+  {from = "users", to = "app", msg = "Long talks", kind = "how it works", t = "The talk so far is a start, too", say = "In a chat, the whole talk is sent again each time. And that is **a beginning you know**, too: your own talk up to the last answer. You put up two more servers for it. But now each talk is kept on only one of the three.", idea = "It remembers you. If you find the right one.", set = {talk = 1, n = 3, rps = 50}, panel = "talk"},
+  {from = "users", to = "app", msg = "Back home", kind = "solution", t = "Each talk goes to its own server", say = "Until now, any server got your next question, and two times out of three it did not know you. So the talk is **sent back to where it was**. If that server is full or gone, another one takes over. It has to read more, and that is all that happens.", idea = "The same doctor knows your story.", set = {same = 1}, panel = "home"},
+  {from = "users", to = "app", msg = "What does it need?", kind = "trade-off", t = "Long and shared pays off most", say = "The longer the shared part, **the more it brings**. But kept things take room, so what nobody asks for is thrown away after some minutes. And it must match exactly: one more space, and it is another text.", idea = "Keep what comes back, forget the rest.", panel = "size"},
+  {from = "users", to = "app", msg = "All together", kind = "complete design", t = "The complete design", say = "**What never changes comes first**, and is read once. A talk goes back to its own server. People get their first token at once, and the same GPUs do far more. The model is no quicker than before.", idea = "It only stops reading what it already knows.", panel = "sum"},
 ]
 
-[[sim]]
-id = "reuse"
-title = "Prefix caching"
-intro = "The server turns on prefix caching. The fixed 2,000 tokens are prefilled once and their KV blocks kept."
-outro = "Now each request prefills only its own 300 tokens and stores only those. First token in about 28 ms, a full batch of 256, about 56 answers a second per GPU: about 4.6 times cheaper per answer."
-stats = {"Prefill" = "-", "Per answer" = "-"}
-step = [
-  {from = "app", to = "gpu", msg = "first request", talk = "Rules, examples, then question 1.", say = "The fixed block is prefilled once."},
-  {from = "gpu", to = "kv", msg = "keep the prefix blocks", talk = "Keep these 2,000 tokens for everyone.", say = "Blocks are keyed by their exact tokens, so any prompt starting the same way can reuse them."},
-  {from = "users", to = "app", msg = "how do I read a file?", talk = "How do I read a file?", say = "The next user."},
-  {from = "app", to = "gpu", msg = "same 2,000 + new 300", talk = "Same rules, new question.", say = "The server finds the 2,000-token prefix in its blocks and prefills only **300 tokens**: about **28 ms** to the first token.", stats = {"Prefill" = "300 tokens", "Per answer" = "$0.00003"}, ask = {q = "What breaks the reuse?", options = ["A longer answer", "Anything that changes the start of the prompt: a timestamp, the user's name, a reordered rule", "More users"], answer = 1, why = "Reuse needs exactly the same leading tokens."}},
-]
-
-[[sim]]
-id = "order"
-title = "Order decides everything"
-intro = "A developer adds \"Today is 14 March, the user is Priya\" at the top of the prompt."
-outro = "One changing line at the top made every prompt unique, and the cost went back to $0.00016 an answer. Keep everything fixed at the top, and everything that changes at the bottom."
-step = [
-  {from = "app", to = "gpu", msg = "date + name, then 2,000 fixed", talk = "Today is 14 March, the user is Priya. Rules...", say = "The first tokens now differ for every user and every day."},
-  {from = "gpu", to = "kv", msg = "no match", talk = "I have no block that starts like this.", say = "No shared prefix: every request prefills **2,300 tokens** again.", ask = {q = "Where should the date and the user's name go?", options = ["At the very top", "After the fixed instructions, with the user's question", "Nowhere"], answer = 1, why = "Fixed first, changing last: then the long fixed part is shared."}},
-  {from = "app", to = "gpu", msg = "2,000 fixed, then date + name + question", talk = "Rules, examples, then today's details and the question.", say = "The shared prefix is back."},
-]
-
-# ---------- playground ----------
 [play]
 intro = "The course chat at its busiest, with prefix caching on: each request prefills only its own 300 tokens. Capacities come from this module's GPU model (2,000 shared tokens, 2,300-token prompts, 250-token answers)."
 rps = 200
@@ -125,17 +107,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Again and again", text = ["The fixed block is prefilled every time.", "Private copies shrink the batch."], sim = "again"},
-  {title = "Reuse", text = ["Prefill the prefix once.", "Requests start from their own part."], sim = "reuse"},
-  {title = "Order", text = ["Fixed first, changing last.", "One line at the top breaks it."], sim = "order"},
+  {title = "Again and again", text = ["The fixed block is prefilled every time.", "Private copies shrink the batch."], sim = "live"},
+  {title = "Reuse", text = ["Prefill the prefix once.", "Requests start from their own part."], sim = "live"},
+  {title = "Order", text = ["Fixed first, changing last.", "One line at the top breaks it."], sim = "live"},
 ]
 choose = [
   {q = "Your prompt is 3,000 tokens of fixed instructions plus a short question. How do you cut the cost?", option = [
-    {name = "Fixed instructions first, prefix caching on, changing details last", grade = "Strong", text = "Each request prefills only its own tokens.", sim = "reuse"},
+    {name = "Fixed instructions first, prefix caching on, changing details last", grade = "Strong", text = "Each request prefills only its own tokens.", sim = "live"},
     {name = "A bigger GPU", grade = "Weak", text = "Still reads 3,000 tokens per request."},
   ]},
   {q = "Where does today's date go in the prompt?", option = [
-    {name = "After the fixed part", grade = "Strong", text = "The long prefix stays shared.", sim = "order"},
+    {name = "After the fixed part", grade = "Strong", text = "The long prefix stays shared.", sim = "live"},
     {name = "At the top, so the model sees it first", grade = "Weak", text = "Every prompt becomes unique; no reuse."},
   ]},
 ]
