@@ -430,7 +430,7 @@ export function coEnd(){
     h += `<div class="co-check"><div class="sd-ask-h">Check yourself: new code, same idea</div><pre class="co-check-code">${coHl(C.code.replace(/^\n/,''), lg)}</pre><p class="sd-ask-q">${coFmt(C.q)}</p><div class="sd-ask-opts">${C.options.map((o,j)=>`<button type="button" class="sd-opt-btn${co.check===j ? (j===C.answer?' ok':' no') : ''}" data-check="${j}">${coFmt(o)}</button>`).join('')}</div>${co.check!==null ? `<div class="sd-ask-res ${co.check===C.answer?'ok':'no'}">${coFmt(C.why[co.check])}</div>` : ''}</div>`;
   }
   /* LR2-UX-001: every Python lesson ends with "Now try it": its practice problem, or else its own program in the side
-     editor to change and run. Java waits for the Java runner (code cannot run yet), so Java keeps the check above. */
+     editor to change and run. Java code is not run on the site, so Java keeps the check above. */
   const probs = typeof PROB_BY_REVIEW!=='undefined' && PROB_BY_REVIEW[l.id] || [];
   probs.forEach(p=>{ h += `<div class="tl-prac co-prac"><span>Now try it: <b>${esc(p.title)}</b></span><button type="button" class="btn primary" data-pprob="${esc(p.id)}">Solve it here</button></div>`; });
   if(!probs.length && lg==='py') h += `<div class="tl-prac co-prac"><span>Now try it: <b>change this program and run it</b></span><button type="button" class="btn primary" id="co-tryown">Open it in the editor</button></div>`;

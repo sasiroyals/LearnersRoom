@@ -3248,7 +3248,7 @@ function prSetView(v) {
 function renderList() {
   const box = $7("#pr-list");
   if (lang4 === "java") {
-    box.innerHTML = `<div class="pset-in"><h1>Problems</h1><p class="pset-sub">Java problems arrive with the Java runner. Switch to Python to practice now, or use the <button type="button" class="link-btn inline" id="pset-blank">blank editor</button> to read and edit Java.</p></div>`;
+    box.innerHTML = `<div class="pset-in"><h1>Problems</h1><p class="pset-sub">These problems are in Python, because Python runs right here in your browser. Learners Room does not run Java. To write some, use the <button type="button" class="link-btn inline" id="pset-blank">blank editor</button> and run it on your own computer.</p></div>`;
     $7("#pset-blank").onclick = () => openBlankEditor();
     return;
   }
@@ -3639,7 +3639,7 @@ function practiceDraw() {
     const d = document.createElement("div");
     d.className = "java-note";
     d.id = "pr-javanote";
-    d.innerHTML = "<b>Java runner coming next.</b> You can read and edit Java here now. Running it and stepping through it line by line needs the Java runner, which is being set up.";
+    d.innerHTML = "<b>Java is not run here.</b> You can read and edit it, then copy it and run it on your own computer. The Java lessons show real recorded runs, step by step.";
     $7("#pr-edit").before(d);
   }
   if (!java && note) note.remove();

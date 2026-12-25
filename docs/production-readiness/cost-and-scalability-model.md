@@ -19,7 +19,6 @@ $0.0000133334 per GB-second.
 | DynamoDB writes | 1,000 write units | each save writes several progress items |
 | Signed in (Cognito MAU) | every active learner | upper bound: guests cost nothing |
 | Python and SQL runs | $0 | run in the learner's browser |
-| Java runs | 0 by default | the runner is off; README: about $1 to $1.50 per 10,000 runs, capped near $260 a month |
 
 ## Monthly cost
 

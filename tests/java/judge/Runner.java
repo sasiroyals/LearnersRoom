@@ -14,7 +14,7 @@ import java.util.concurrent.*;
  * and prints one JSON line per case: {"got":...} or {"err":"...","line":N}, with "ms" and anything it printed ("out").
  * Comparing with the expected answer happens in Python, with the same rules the browser uses.
  * -Dlr.limit=<ms> sets the time limit of one case (10 s by default); with -Dlr.stop=true the first case past it ends
- * the run (the Java runner, infra/java-runner, uses both).
+ * the run.
  * A case's line numbers are those of its own file: the runner puts "package ...; import ...;" on the first line.
  */
 public class Runner {

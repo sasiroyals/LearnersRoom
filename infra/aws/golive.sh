@@ -7,7 +7,6 @@
 #   bash infra/aws/golive.sh sign-in  <site>        Sign in with Google and saved progress
 #   bash infra/aws/golive.sh payments <site>        Paddle checkout: test cards on staging, REAL money on production
 #   bash infra/aws/golive.sh premium  <site>        lock the paid lessons on the server ("off" at the end unlocks them)
-#   bash infra/aws/golive.sh java     <site> on|off the Java runner (needs the quota)
 #   bash infra/aws/golive.sh deploy   <site>        put newer backend code live, changing no switch
 #
 # <site> is staging or production. Every step can be run again. Secrets are typed at a hidden prompt and go straight to
@@ -121,7 +120,6 @@ do_quota() {
   if [ "$n" -ge 1000 ] 2>/dev/null; then say "This account may already run $n Lambda functions at once. Nothing to ask for."; return; fi
   aws service-quotas request-service-quota-increase --service-code lambda --quota-code L-B99A9384 --desired-value 1000 >/dev/null
   say "Asked AWS to raise the limit from $n to 1000. It is free; AWS emails you, usually within a day or two."
-  say "Then run: bash infra/aws/golive.sh java production on"
 }
 
 do_staging_site() {
@@ -215,33 +213,22 @@ do_premium() {
   head_ "Done: the paid lessons on $URL open only with Full Access."
 }
 
-do_java() {
-  need_sign_in
-  case "$ARG" in
-    on) [ "$(concurrency)" -ge 100 ] || stop "AWS allows only $(concurrency) Lambda runs at once here. Run: bash infra/aws/golive.sh quota" ;;
-    off) ;;
-    *) stop "say on or off: bash infra/aws/golive.sh java $SITE on" ;;
-  esac
-  set_switch javaRunner "$ARG"; accounts; publish_settings
-  head_ "Done: the Java runner is $ARG on $URL."
-}
-
 do_deploy() { need_sign_in; accounts; hosting; publish_settings; head_ "Done: the newest backend is live for $URL."; }
 
 do_status() {
   local next=""
   head_ "Learners Room on AWS (account $(aws sts get-caller-identity --query Account --output text))"
-  say "  Lambda runs at once allowed: $(concurrency)  (the Java runner needs 100 or more)"
+  say "  Lambda runs at once allowed: $(concurrency)$([ "$(concurrency)" -ge 100 ] || echo "  (ask for more before many learners sign in: golive.sh quota)")"
   for s in staging production; do
     use "$s"; head_ "$URL"
-    local site sign api pay prem java
+    local site sign api pay prem
     site=$(stack_status "$HOSTING"); sign=$(output "$ACCOUNTS" SiteConfig)
     say "  site              ${site:-not made yet}"
     if [ -z "$site" ]; then next=${next:-staging-site}; continue; fi
     if [ -z "$sign" ]; then say "  Sign in with Google  off"; next=${next:-sign-in $s}; continue; fi
     pay=off; [ "$(switch_is payments)" = sandbox ] && pay="on, test cards"; [ "$(switch_is paymentsLive)" = on ] && pay="on, REAL money"
-    prem=$(output "$HOSTING" PremiumProtected); java=off; [[ $sign == *'"java":"on"'* ]] && java=on
-    say "  Sign in with Google  on"; say "  payments          $pay"; say "  paid lessons      $([ "$prem" = yes ] && echo locked || echo open to everyone)"; say "  Java runner       $java"
+    prem=$(output "$HOSTING" PremiumProtected)
+    say "  Sign in with Google  on"; say "  payments          $pay"; say "  paid lessons      $([ "$prem" = yes ] && echo locked || echo open to everyone)"
     [ "$pay" = off ] && next=${next:-payments $s}
     [ "$prem" = yes ] || next=${next:-premium $s}
   done
@@ -254,6 +241,6 @@ case "$STEP" in
   status) do_status ;;
   quota) do_quota ;;
   staging-site) do_staging_site ;;
-  sign-in|payments|premium|java|deploy) use "$SITE"; "do_${STEP//-/_}" ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  sign-in|payments|premium|deploy) use "$SITE"; "do_${STEP//-/_}" ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac

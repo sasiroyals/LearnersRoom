@@ -115,7 +115,7 @@ export function prSetView(v){ pr.view = v; document.body.dataset.prview = v; con
 export function renderList(){
   const box = $('#pr-list');
   if(lang==='java'){
-    box.innerHTML = `<div class="pset-in"><h1>Problems</h1><p class="pset-sub">Java problems arrive with the Java runner. Switch to Python to practice now, or use the <button type="button" class="link-btn inline" id="pset-blank">blank editor</button> to read and edit Java.</p></div>`;
+    box.innerHTML = `<div class="pset-in"><h1>Problems</h1><p class="pset-sub">These problems are in Python, because Python runs right here in your browser. Learners Room does not run Java. To write some, use the <button type="button" class="link-btn inline" id="pset-blank">blank editor</button> and run it on your own computer.</p></div>`;
     $('#pset-blank').onclick = ()=> openBlankEditor();
     return;
   }
@@ -378,7 +378,7 @@ export function practiceDraw(){
   gutter(); setEditing(true); $('#pr-out').textContent='';
   $('#pr-debug').disabled = java; $('#pr-run').disabled = java;
   const note = document.getElementById('pr-javanote');
-  if(java && !note){ const d = document.createElement('div'); d.className='java-note'; d.id='pr-javanote'; d.innerHTML = '<b>Java runner coming next.</b> You can read and edit Java here now. Running it and stepping through it line by line needs the Java runner, which is being set up.'; $('#pr-edit').before(d); }
+  if(java && !note){ const d = document.createElement('div'); d.className='java-note'; d.id='pr-javanote'; d.innerHTML = '<b>Java is not run here.</b> You can read and edit it, then copy it and run it on your own computer. The Java lessons show real recorded runs, step by step.'; $('#pr-edit').before(d); }
   if(!java && note) note.remove();
 }
 $('#pr-code').addEventListener('input', ()=>{ gutter(); pr.code[lang] = $('#pr-code').value; const p = curProblem(), sl = curSel(); if(p) store.set(draftKey(p.id), $('#pr-code').value); else if(sl && sl.kind==='blank') store.set(draftKey('blank'), $('#pr-code').value); if(p || (sl && sl.kind==='blank')) wsSaved(); });

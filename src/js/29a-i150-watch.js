@@ -15,7 +15,7 @@ import { dsHl } from './00e-ui.js';
 import { DS_EASE, DS_ICON, dsCodeHidden, dsMorph, dsReduce } from './20k-kit.js';
 import { alAdd, alCells, alPtr, alTreeSvg } from './20k-scenes.js';
 import { ds } from './27-dsa.js';
-import { iv, ivAsk, ivAskAbout, ivAskName, ivCanSee, ivCompare, ivJ, ivJavaReady, ivJavaTrace, ivJson, ivJudge, ivMine, ivReadForm, ivSplit, ivStop, ivTest } from './29-i150.js';
+import { iv, ivAsk, ivAskAbout, ivAskName, ivCanSee, ivCompare, ivJ, ivJson, ivJudge, ivMine, ivReadForm, ivSplit, ivStop, ivTest } from './29-i150.js';
 export const IW_STEPS_MS = 10000;      // time limit for recording one run
 export const IW_MEASURE_MS = 20000;    // time limit for counting the work on every test
 export const IW_IDX = /^(i|j|k|l|r|lo|hi|low|high|left|right|mid|start|end|slow|fast|read|write|idx|index|pos|head|tail|p|q|p1|p2|i1|i2|a|b|x|y|col|row|top|bottom|first|last|cur|w|best_i)$/;
@@ -333,7 +333,6 @@ export function iwArgs(p){
 export function iwPanel(p, host, src){
   if(iw.pid!==p.id){ iw.pid = p.id; iw.test = 0; iw.custom = null; iw.run = null; iw.form = false; }
   if(iw.src!==src){ iw.src = src; iw.run = null; }
-  iw.lg = src==='mine' && iv.lang==='java' && ivJavaReady() ? 'java' : 'py';   /* the learner's Java runs on our Java runner */
   const fields = p.kind==='design' ? [['calls', 'Calls'], ['args', 'Arguments']] : p.params.map(n=> [n, n]);
   const cur = iwArgs(p), vals = p.kind==='design' ? [cur.args[0], cur.args[1]] : cur.args;
   const R = iv.res[p.id], failed = src==='mine' && R && !R.own && R.lg===iw.lg ? new Set(R.results.filter(x=> !x.ok).map(x=> x.i)) : new Set();
@@ -366,10 +365,10 @@ export async function iwRecord(p, host){
   const {args, expect} = iwArgs(p), key = JSON.stringify([iw.src, lg, code, args]), tok = ++iw.tok;
   if(iw.P){ iw.P.kill(); iw.P = null; }
   if(iw.run && iw.run.key===key){ iwPlay(p, ph, iw.run, code); return; }
-  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${lg==='java' ? 'Compiling your Java and running it line by line on our Java runner…' : ivJ.w ? 'Running the code line by line…' : 'Starting Python in your browser. The first time downloads about 12 MB, then it stays ready.'} <button type="button" class="link-btn inline" id="iw-stop">Stop</button></p>`;
+  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${ivJ.w ? 'Running the code line by line…' : 'Starting Python in your browser. The first time downloads about 12 MB, then it stays ready.'} <button type="button" class="link-btn inline" id="iw-stop">Stop</button></p>`;
   const sb = ph.querySelector('#iw-stop'); if(sb) sb.onclick = ()=> ivStop();
   let R;
-  try{ R = lg==='java' ? await ivJavaTrace(p, code, args, expect) : await ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS); }
+  try{ R = await ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS); }
   catch(e){ ph.innerHTML = `<p class="iw-wait bad">${esc(e.message)}</p>`; return; }
   if(!host.isConnected || tok!==iw.tok) return;
   if(R.cancelled){ ph.innerHTML = `<p class="iw-wait">Stopped. <button type="button" class="link-btn inline" id="iw-again">Run it again</button></p>`; ph.querySelector('#iw-again').onclick = ()=> iwRecord(p, host); return; }
@@ -380,7 +379,7 @@ export async function iwRecord(p, host){
 /* o.compact: stage above code, for two players side by side; o.own: the caller keeps the player (not the page's) */
 export function iwPlay(p, ph, R, code, o={}){
   if(R.limit){ ph.innerHTML = `<p class="iw-wait bad">The code ran for more than ${IW_STEPS_MS/1000} seconds, so it was stopped. Is there a loop that never ends?</p>`; return; }
-  if(R.load){ ph.innerHTML = `<p class="iw-wait bad">${R.lang==='java' ? 'The code did not compile' : 'The code did not load'}: ${esc(R.load)}</p>`; return; }
+  if(R.load){ ph.innerHTML = `<p class="iw-wait bad">${'The code did not load'}: ${esc(R.load)}</p>`; return; }
   const lg = R.lang==='java' ? 'java' : 'py', lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
   if(!S.length){ ph.innerHTML = `<p class="iw-wait bad">${R.err ? esc(R.err) : 'No line of the code ran.'}</p>`; return; }
   const empty = R.src==='mine' && !R.err && (code.trim()===(lg==='java' ? p.start_java : p.start_py).trim() || S.filter(s=> s.e==='line').length <= 1);
@@ -459,7 +458,7 @@ export function iwEnd(p, R, lines){
   const why = mine && !R.ok && R.expect!=null ? iwWhy(p, R, lines) : null;
   const ask = mine && !R.ok && R.expect!=null ? ivAskName() : '';
   return `<p>${res}${chk}</p>${R.print ? `<pre class="iw-print">${esc(R.print)}</pre>` : ''}${tr}${why ? `<div class="iw-why">${why.html}</div>` : ''}
-    ${ask || (mine && R.ok) ? `<div class="ds-links">${ask ? `<button type="button" class="btn sm" data-ask="${esc(why && why.step || '')}">${esc(ask)}</button>` : ''}${mine && R.ok && !ivTest() && R.lang!=='java' ? '<button type="button" class="btn sm" data-cmp>Compare with the optimal solution</button>' : ''}</div>` : ''}`;
+    ${ask || (mine && R.ok) ? `<div class="ds-links">${ask ? `<button type="button" class="btn sm" data-ask="${esc(why && why.step || '')}">${esc(ask)}</button>` : ''}${mine && R.ok && !ivTest() ? '<button type="button" class="btn sm" data-cmp>Compare with the optimal solution</button>' : ''}</div>` : ''}`;
 }
 /* where a wrong answer came from, read off the recorded steps: the line that returned it and the line that last
    changed the returned variable. Only what the trace shows; nothing is guessed. */

@@ -37,7 +37,7 @@ If you teach and want to use Learners Room with a class, write to [{email}](mail
 Tony and the mock interview answer from our own lessons and question bank. They can be wrong or incomplete. Scores and feedback are for practice. They are not an assessment by any employer.
 
 ## 8. Running code, and simulations
-Python and SQL run in your own browser. Java code you run on our server runs in a closed environment with limits on time, memory and the number of runs. Simulations are teaching models. They show how systems and algorithms behave using simplified maths, and do not measure any real product.
+Python and SQL run in your own browser. Java code is not run: you can write it and copy it. Simulations are teaching models. They show how systems and algorithms behave using simplified maths, and do not measure any real product.
 
 ## 9. Ownership
 Learners Room's lessons, problems, explanations, simulations, illustrations, code and design belong to {legal_name} and are protected by copyright. These terms do not transfer any ownership to you. Open-source software and fonts we use keep their own licences, listed on the [credits page](#/credits). Company names and trademarks belong to their owners. Learners Room is independent, and is not affiliated with, sponsored by or endorsed by them.

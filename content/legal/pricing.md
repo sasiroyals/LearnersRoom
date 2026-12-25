@@ -2,7 +2,7 @@
 > One price for everything. Pay once and keep it.
 
 ## Free
-- The whole Python course and the whole Java course, with their practice problems and interview questions.
+- The whole Python course with its practice problems, the whole Java course, and the interview questions of both.
 - The first {preview} lessons of every other module, and the first {preview} of its problems and interview questions.
 - The playgrounds, and progress saved in your browser or to your Google account.
 

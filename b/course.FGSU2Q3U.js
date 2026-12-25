@@ -238,7 +238,7 @@ import {
   wsSetFocus,
   wsSync,
   wsToggleNotes
-} from "./c.NMCTOP6H.js";
+} from "./c.WPQCT276.js";
 import {
   COURSE,
   COURSE_WORDS,

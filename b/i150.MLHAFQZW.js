@@ -1380,7 +1380,6 @@ function iwPanel(p, host, src) {
     iw.src = src;
     iw.run = null;
   }
-  iw.lg = src === "mine" && iv.lang === "java" && ivJavaReady() ? "java" : "py";
   const fields = p.kind === "design" ? [["calls", "Calls"], ["args", "Arguments"]] : p.params.map((n) => [n, n]);
   const cur = iwArgs(p), vals = p.kind === "design" ? [cur.args[0], cur.args[1]] : cur.args;
   const R = iv.res[p.id], failed = src === "mine" && R && !R.own && R.lg === iw.lg ? new Set(R.results.filter((x) => !x.ok).map((x) => x.i)) : /* @__PURE__ */ new Set();
@@ -1451,12 +1450,12 @@ async function iwRecord(p, host) {
     iwPlay(p, ph, iw.run, code);
     return;
   }
-  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${lg === "java" ? "Compiling your Java and running it line by line on our Java runner…" : ivJ.w ? "Running the code line by line…" : "Starting Python in your browser. The first time downloads about 12 MB, then it stays ready."} <button type="button" class="link-btn inline" id="iw-stop">Stop</button></p>`;
+  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${ivJ.w ? "Running the code line by line…" : "Starting Python in your browser. The first time downloads about 12 MB, then it stays ready."} <button type="button" class="link-btn inline" id="iw-stop">Stop</button></p>`;
   const sb = ph.querySelector("#iw-stop");
   if (sb) sb.onclick = () => ivStop();
   let R;
   try {
-    R = lg === "java" ? await ivJavaTrace(p, code, args, expect) : await ivAsk({ type: "trace", code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect === void 0 ? null : expect) }, IW_STEPS_MS);
+    R = await ivAsk({ type: "trace", code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect === void 0 ? null : expect) }, IW_STEPS_MS);
   } catch (e) {
     ph.innerHTML = `<p class="iw-wait bad">${esc(e.message)}</p>`;
     return;
@@ -1486,7 +1485,7 @@ function iwPlay(p, ph, R, code, o = {}) {
     return;
   }
   if (R.load) {
-    ph.innerHTML = `<p class="iw-wait bad">${R.lang === "java" ? "The code did not compile" : "The code did not load"}: ${esc(R.load)}</p>`;
+    ph.innerHTML = `<p class="iw-wait bad">${"The code did not load"}: ${esc(R.load)}</p>`;
     return;
   }
   const lg = R.lang === "java" ? "java" : "py", lines = code.replace(/\n$/, "").split("\n"), S = R.steps;
@@ -1646,7 +1645,7 @@ function iwEnd(p, R, lines) {
   const why = mine && !R.ok && R.expect != null ? iwWhy(p, R, lines) : null;
   const ask = mine && !R.ok && R.expect != null ? ivAskName() : "";
   return `<p>${res}${chk}</p>${R.print ? `<pre class="iw-print">${esc(R.print)}</pre>` : ""}${tr}${why ? `<div class="iw-why">${why.html}</div>` : ""}
-    ${ask || mine && R.ok ? `<div class="ds-links">${ask ? `<button type="button" class="btn sm" data-ask="${esc(why && why.step || "")}">${esc(ask)}</button>` : ""}${mine && R.ok && !ivTest() && R.lang !== "java" ? '<button type="button" class="btn sm" data-cmp>Compare with the optimal solution</button>' : ""}</div>` : ""}`;
+    ${ask || mine && R.ok ? `<div class="ds-links">${ask ? `<button type="button" class="btn sm" data-ask="${esc(why && why.step || "")}">${esc(ask)}</button>` : ""}${mine && R.ok && !ivTest() ? '<button type="button" class="btn sm" data-cmp>Compare with the optimal solution</button>' : ""}</div>` : ""}`;
 }
 function iwWhy(p, R, lines) {
   const S = R.steps, out = [];
@@ -2352,9 +2351,9 @@ function ivFoot(p) {
   const foot = $("#ix-foot");
   if (!foot) return;
   const busy = iv.busy;
-  if (iv.lang === "java" && !ivJavaOn()) {
-    foot.innerHTML = `<p class="ix-java">${esc3(ivJavaWhy())}</p>${ivJavaReady() ? '<button type="button" class="btn-ink sm" id="ix-login">Log in to run Java</button>' : ""}<button type="button" class="btn sm" id="ix-copy">Copy code</button>`;
-    const c = foot.querySelector("#ix-copy"), ta = $("#ix-code"), li = foot.querySelector("#ix-login");
+  if (iv.lang === "java") {
+    foot.innerHTML = `<p class="ix-java">${esc3(IV_JAVA)}</p><button type="button" class="btn sm" id="ix-copy">Copy code</button>`;
+    const c = foot.querySelector("#ix-copy"), ta = $("#ix-code");
     c.onclick = () => {
       const done = () => {
         c.textContent = "Copied";
@@ -2365,13 +2364,6 @@ function ivFoot(p) {
       if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, () => ta.select());
       else ta.select();
     };
-    if (li) li.onclick = () => openAuth("login");
-    if (Auth.ready && !ivJavaSeen) {
-      ivJavaSeen = true;
-      Auth.ready.then(() => {
-        if (iv.lang === "java" && $("#ix-foot")) ivFoot(p);
-      });
-    }
     return;
   }
   foot.innerHTML = `${busy ? `<button type="button" class="btn" id="ix-stop" title="Stop the code that is running">${DS_ICON.close}Stop</button>` : `<button type="button" class="btn" id="ix-run" title="Run the examples (Ctrl+Enter)">Run examples</button><button type="button" class="btn-ink" id="ix-sub" title="Run every test (Ctrl+Shift+Enter)">Submit</button>`}
@@ -2391,42 +2383,7 @@ function ivFoot(p) {
     if (iv.ownOpen) f.querySelector("input").focus();
   });
 }
-var ivJavaSeen = false;
-var ivJavaReady = () => typeof Auth !== "undefined" && Auth.java;
-var ivJavaOn = () => ivJavaReady() && !!Auth.user;
-var ivJavaWhy = () => !ivJavaReady() ? "Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type. Switch to Python 3 to run your answer now; our Java solution is in Understand the solution." : "Java answers are compiled and run on our Java runner, which needs you to be logged in. Your Java code is saved as you type; Python 3 runs in your browser without logging in.";
-async function ivJudgeLang(p, lg, code, tests, onOne) {
-  if (lg === "py") return ivJudge(p, code, tests, onOne);
-  if (!ivJavaOn()) return { fail: ivJavaWhy(), results: [] };
-  return ivJavaJudge(p, code, tests, onOne);
-}
-function ivJavaCall(op, body) {
-  return new Promise((ok) => {
-    let done = false;
-    const end = (v) => {
-      if (done) return;
-      done = true;
-      if (ivJ.cancel === cancel) ivJ.cancel = null;
-      ok(v);
-    };
-    const cancel = () => end({ cancelled: true });
-    ivJ.cancel = cancel;
-    Auth.javaRun(op, body).then(end, (e) => end({ fail: e.limit === "day" ? `You have used today’s ${e.cap} Java runs. They start again at ${new Date(Date.now() + e.wait * 1e3).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Python 3 answers run in your browser with no limit.` : e.limit === "minute" ? `That is ${e.cap} Java runs in one minute. Try again in ${e.wait} seconds.` : e.status === 429 || e.status === 503 ? "The Java runner is busy right now. Try again in a moment." : e.friendly || e.message || "The Java runner could not be reached." }));
-  });
-}
-async function ivJavaJudge(p, code, tests, onOne) {
-  const T = tests.map((t) => typeof t === "string" ? (([args, expect]) => ({ args, expect }))(ivSplit(t)) : t);
-  const out = await ivJavaCall("judge", { code, spec: p.spec, tests: T });
-  if (out.cancelled || out.fail) return Object.assign({ results: [] }, out);
-  (out.results || []).forEach((r) => {
-    if (onOne) onOne(r);
-  });
-  return out;
-}
-async function ivJavaTrace(p, code, args, expect) {
-  const R = await ivJavaCall("trace", { code, spec: p.spec, args, expect: expect === void 0 ? null : expect });
-  return R;
-}
+var IV_JAVA = "Learners Room does not run Java. Write your answer here, copy it and run it on your own computer. Your code is saved as you type. Switch to Python 3 to run and check an answer here; our Java solution is in Understand Optimal.";
 async function ivRun(p, all) {
   if (iv.busy) return;
   const lg = iv.lang, code = $("#ix-code").value, tests = all ? p.tests : p.tests.slice(0, IV_EXAMPLES);
@@ -2436,7 +2393,7 @@ async function ivRun(p, all) {
   ivFoot(p);
   let out;
   try {
-    out = await ivJudgeLang(p, lg, code, tests, (r) => {
+    out = await ivJudge(p, code, tests, (r) => {
       const R2 = iv.res[p.id];
       if (R2) {
         R2.loading = false;
@@ -2464,11 +2421,7 @@ async function ivRun(p, all) {
   }
   R.solved = all && ok;
   ivShowRes(p);
-  if (R.solved && lg === "py" && !ivInTest(p)) ivWaste(p, code);
-  else if (R.solved && lg === "java" && !ivInTest(p)) {
-    const el = $("#ix-waste");
-    if (el) el.innerHTML = '<p class="ds-note">Counting the work on every test is done for Python answers, in your browser. Java answers are checked for the right answer only.</p>';
-  }
+  if (R.solved && !ivInTest(p)) ivWaste(p, code);
 }
 async function ivRunOwn(p, args) {
   if (iv.busy) return;
@@ -2493,7 +2446,7 @@ async function ivRunOwn(p, args) {
       out = { fail: "This input breaks the problem's rules" + (r0 && r0.err ? ` (our solution stops with ${r0.err.replace(/ \(line \d+\)$/, "")})` : "") + ". Check the rules in the problem panel.", results: [] };
     } else {
       want = JSON.parse(r0.got);
-      out = await ivJudgeLang(p, lg, code, [{ args, expect: want }]);
+      out = await ivJudge(p, code, [{ args, expect: want }]);
     }
   } catch (e) {
     out = { fail: e.message, results: [] };
@@ -2508,7 +2461,7 @@ function ivShowRes(p) {
   if (!el) return;
   const R = iv.res[p.id];
   if (!R) {
-    el.innerHTML = `<p class="ix-idle">${iv.lang === "py" || ivJavaOn() ? `Results appear here. <b>Run examples</b> checks the first ${Math.min(IV_EXAMPLES, p.tests.length)} tests; <b>Submit</b> checks all ${p.tests.length}.` : "Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type; switch to Python 3 to run your answer now."}${iv.lang === "java" && ivJavaOn() ? " Java runs on our server, so each run takes a second or two." : ""}</p>`;
+    el.innerHTML = `<p class="ix-idle">${iv.lang === "py" ? `Results appear here. <b>Run examples</b> checks the first ${Math.min(IV_EXAMPLES, p.tests.length)} tests; <b>Submit</b> checks all ${p.tests.length}.` : "Results are for Python answers. Java is not run here."}</p>`;
     return;
   }
   const passed = R.results.filter((x) => x.ok).length, what = R.own ? "your input" : R.all ? "tests" : "examples";
@@ -2525,7 +2478,7 @@ function ivShowRes(p) {
     const a = R.own ? R.args : ivSplit(p.tests[r.i])[0], isFirst = r === first;
     return `<details class="ix-t ${r.ok ? "ok" : "no"}" ${isFirst ? "open" : ""}><summary><span class="ix-mark" aria-hidden="true">${r.ok ? "✓" : "✗"}</span>${R.own ? "Your input" : "Test " + (r.i + 1)}<span class="sr-only">${r.ok ? " passed" : " failed"}</span><span class="spacer"></span><span class="tnum">${r.ms} ms</span></summary>
       <div class="ix-io">${ivInputs(p, a)}<div class="ix-io-r"><span>expected</span><code>${esc3(r.expect)}</code></div>${r.err ? `<div class="ix-io-r bad"><span>error</span><code>${esc3(r.err)}</code></div>` : `<div class="ix-io-r ${r.ok ? "" : "bad"}"><span>yours</span><code>${esc3(r.got)}</code></div>`}${!r.ok && !r.err ? ivFirstDiff(r) : ""}${r.out ? `<div class="ix-io-r"><span>printed</span><pre>${esc3(r.out)}</pre></div>` : ""}</div>
-      ${R.lg === "py" || ivJavaOn() ? `<button type="button" class="link-btn inline ix-wt" data-wt="${R.own ? "own" : r.i}">${DS_ICON.play}Visualize my code on this ${R.own ? "input" : "test"}</button>` : ""}</details>`;
+      ${R.lg === "py" ? `<button type="button" class="link-btn inline ix-wt" data-wt="${R.own ? "own" : r.i}">${DS_ICON.play}Visualize my code on this ${R.own ? "input" : "test"}</button>` : ""}</details>`;
   }).join("");
   const fail = !R.running && !R.solved && !R.cancelled && !(R.own && passed) && (first || R.load || R.limit != null);
   el.innerHTML = `<div class="ix-rh${R.solved ? " win" : ""}"><p>${head}</p></div>${rows}${R.load && R.line ? `<p class="ds-note">The error is on line ${R.line} of your code.</p>` : ""}
@@ -2609,7 +2562,7 @@ function ivDebugBox(p, R, r) {
   return `<section class="ds-card ix-dbg" aria-label="Debugging help"><span class="ds-kick">Find the bug</span>
     ${n ? `<ol class="ix-ladder">${steps.slice(0, n).map((s, i) => `<li class="on"><span class="ds-kick">${i + 1}. ${s.k}</span><p>${s.h}</p></li>`).join("")}</ol>` : "<p>Read the failing test above first. Then take one debugging hint at a time.</p>"}
     <div class="ds-links">${n < steps.length ? `<button type="button" class="btn sm" id="ix-dbg-more">${n ? "Another debugging hint" : "Give me a debugging hint"}</button>` : ""}
-      ${(R.lg === "py" || ivJavaOn()) && (r || R.limit != null) ? `<button type="button" class="btn sm" id="ix-dbg-watch">${DS_ICON.play}Visualize my code on this ${R.own ? "input" : "test"}</button>` : ""}
+      ${R.lg === "py" && (r || R.limit != null) ? `<button type="button" class="btn sm" id="ix-dbg-watch">${DS_ICON.play}Visualize my code on this ${R.own ? "input" : "test"}</button>` : ""}
       ${ask ? `<button type="button" class="btn sm" id="ix-dbg-ask">${esc3(ask)}</button>` : ""}</div></section>`;
 }
 function ivWireDebug(p, R, r) {
@@ -2705,15 +2658,13 @@ function ivMMine(p, el) {
     ihCompare(p, el.querySelector("#ih-host"), ivMine(p, "py"));
     return;
   }
-  if (iv.lang === "java" && !ivJavaOn()) {
-    el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Visualize My Code · Java</span><p>${ivJavaReady() ? "Java code is traced on our Java runner, which needs you to be logged in." : "Java code is traced on our Java runner, which is not switched on for this site yet, so there is no Java trace to show. Nothing is made up in its place."}</p><p class="ds-note">Python 3 code is traced right here in your browser.</p><div class="ds-links">${ivJavaReady() ? '<button type="button" class="btn-ink sm" id="ix-login">Log in to run Java</button>' : ""}<button type="button" class="btn sm" id="ix-topy">Switch to Python 3</button></div></section>`;
+  if (iv.lang === "java") {
+    el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Visualize My Code · Java</span><p>Learners Room does not run Java, so there is no trace of your Java code to show.</p><p class="ds-note">Python 3 code is traced right here in your browser.</p><div class="ds-links"><button type="button" class="btn sm" id="ix-topy">Switch to Python 3</button></div></section>`;
     el.querySelector("#ix-topy").onclick = () => {
       iv.lang = "py";
       store2.set("lr.i150.lang", "py");
       ivMMine(p, el);
     };
-    const li = el.querySelector("#ix-login");
-    if (li) li.onclick = () => openAuth("login");
     return;
   }
   if (ivUntouched(p, iv.lang)) {
@@ -3008,17 +2959,9 @@ export {
   ivInTest,
   ivInputs,
   ivJ,
-  ivJavaCall,
-  ivJavaJudge,
-  ivJavaOn,
-  ivJavaReady,
-  ivJavaSeen,
-  ivJavaTrace,
-  ivJavaWhy,
   ivJson,
   ivJudge,
   ivJudge1,
-  ivJudgeLang,
   ivKill,
   ivLadder,
   ivLeft,

@@ -27,7 +27,7 @@ export function tyEl(){
 export function tryOpen(o){
   const p = o.prob ? PROB_BY_ID[o.prob] : null;
   if(o.prob && !p) return;
-  if(lang==='java' && !p && !o.py){ prOpenCode(o.code || '', o.title || 'Lesson code', o.sel); return; }   /* Java runs in Practice until the Java runner is on */
+  if(lang==='java' && !p && !o.py){ prOpenCode(o.code || '', o.title || 'Lesson code', o.sel); return; }   /* Java is read and edited in Practice, not run */
   ty.from = document.activeElement;
   ty.prob = p; ty.title = p ? p.title : (o.title || 'Try it'); ty.res = null; ty.out = null;
   ty.code = p ? (store.get(draftKey(p.id)) || p.starter) : (o.code || '');

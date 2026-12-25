@@ -66,47 +66,10 @@ def test_learner_data_survives_stack_deletion():
     t.has_resource_properties("AWS::Cognito::UserPool", {"UserPoolTier": "LITE", "DeletionProtection": "ACTIVE"})
 
 
-def test_java_runner_is_off_unless_switched_on():
+def test_no_server_that_bills_by_the_hour_or_runs_learners_code():
     t = template()
     assert not t.find_resources("AWS::Lambda::Function", {"Properties": {"PackageType": "Image"}})
     assert not t.find_resources("AWS::EC2::VPC")
-
-
-def test_java_runner_has_no_way_out_and_only_signed_in_learners_reach_it():
-    t = template(javaRunner="on")
-    fns = t.find_resources("AWS::Lambda::Function", {"Properties": {"PackageType": "Image"}})
-    assert len(fns) == 1
-    fn = next(iter(fns.values()))["Properties"]
-    assert fn["ReservedConcurrentExecutions"] == 3
-    assert fn["Timeout"] == 30 and fn["VpcConfig"]
-    assert not t.find_resources("AWS::EC2::NatGateway") and not t.find_resources("AWS::EC2::InternetGateway")
-    for sg in t.find_resources("AWS::EC2::SecurityGroup").values():
-        assert "SecurityGroupIngress" not in sg["Properties"]
-        assert all(e.get("CidrIp") == "255.255.255.255/32" for e in sg["Properties"].get("SecurityGroupEgress", []))  # CDK's "no egress" rule
-    routes = t.find_resources("AWS::ApiGatewayV2::Route")
-    keys = {r["Properties"]["RouteKey"] for r in routes.values()}
-    assert {"POST /v1/java/judge", "POST /v1/java/trace"} <= keys
-    assert all(r["Properties"]["AuthorizationType"] == "JWT" for r in routes.values() if r["Properties"]["RouteKey"] not in SESSION)
-    # its role may only write logs and attach to its isolated subnets: two AWS managed policies, nothing of ours
-    role = [k for k in t.find_resources("AWS::IAM::Role") if k.startswith("JavaRunnerServiceRole")][0]
-    managed = str(t.find_resources("AWS::IAM::Role")[role]["Properties"]["ManagedPolicyArns"])
-    assert "AWSLambdaBasicExecutionRole" in managed and "AWSLambdaVPCAccessExecutionRole" in managed
-    assert not any(role in str(p["Properties"]["Roles"]) for p in t.find_resources("AWS::IAM::Policy").values())
-
-
-def test_java_runs_are_counted_before_the_runner_is_called():
-    R = template(javaRunner="on").to_json()["Resources"]
-    [(gid, gate)] = [(k, r) for k, r in R.items() if r["Type"] == "AWS::Lambda::Function" and "counts each learner" in r["Properties"].get("Description", "")]
-    env = gate["Properties"]["Environment"]["Variables"]
-    assert env["JAVA_PER_DAY"] == "150" and env["JAVA_PER_MINUTE"] == "10"
-    for r in R.values():
-        if r["Type"] == "AWS::ApiGatewayV2::Route" and "/v1/java/" in r["Properties"]["RouteKey"]:
-            integ = r["Properties"]["Target"]["Fn::Join"][1][1]["Ref"]
-            assert gid in json.dumps(R[integ]["Properties"]["IntegrationUri"]), "Java routes must go through the counter"
-    role = gate["Properties"]["Role"]["Fn::GetAtt"][0]
-    acts = {a for r in R.values() if r["Type"] == "AWS::IAM::Policy" and {"Ref": role} in r["Properties"]["Roles"]
-            for st in r["Properties"]["PolicyDocument"]["Statement"] for a in ([st["Action"]] if isinstance(st["Action"], str) else st["Action"])}
-    assert acts == {"dynamodb:UpdateItem", "lambda:InvokeFunction"}
 
 
 def test_test_card_purchases_count_only_in_test_mode():
