@@ -81,6 +81,25 @@ note = "The latest state of every message, so customers can look up any message 
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "Bulk email delivery, live"
+live = "email-delivery"
+intro = "A shop sends receipts and, once a week, a newsletter to a million people. Writing a mail costs nothing. But the mail servers on the other side decide whether they take it, and they do not like strangers who shout."
+outro = "Their pace, their trust, your clean list, and a separate way for what is urgent. Now operate it."
+step = [
+  {from = "sender", to = "api", msg = "A receipt", kind = "how it works", t = "One mail goes out", say = "Somebody buys a lamp. The shop hands over the receipt, gets an answer at once, and a **sender** knocks at the mail server of the buyer. A moment later the mail is in their mailbox.", idea = "Taking a mail and sending it are two jobs. The first must be quick.", panel = "one"},
+  {from = "sender", to = "api", msg = "A million", kind = "problem", t = "They send most of it back", say = "Now the newsletter: **a million** mails, sent as fast as eight senders can. Mailbird takes 500 a second from you and gets a thousand. It sends back the rest and, because you push, slows you down to a fifth.", idea = "You cannot be faster than the door you knock at.", set = {rps = 1000000}, panel = "who"},
+  {from = "sender", to = "api", msg = "Their pace", kind = "solution", t = "A line for each receiver", say = "Every receiver gets **its own line** and its own pace. Mails for Mailbird leave at 500 a second, and the others do not wait for them. Nothing is sent back, and the newsletter is out in about a quarter of an hour.", idea = "Slower knocking gets you in sooner.", set = {pace = "each"}, panel = "pace"},
+  {from = "sender", to = "api", msg = "A new sender", kind = "problem", t = "Nobody knows you yet", say = "Imagine you start **today**. Receivers have never seen your address, and take only a tiny part of that pace. The same newsletter would take **14 hours**. Those who push now are marked as spam for good.", idea = "Trust is not something you can buy more of on the first day.", set = {day = 1}, panel = "day"},
+  {from = "sender", to = "api", msg = "Every day double", kind = "insight", t = "Trust doubles each day", say = "Send little at first, to people who are **glad** to hear from you. Each day the receivers take twice as many. After a week you may send at full speed, and the newsletter is quick again.", idea = "Start small and be nice. It works for machines too.", set = {day = 7}, panel = "day"},
+  {from = "sender", to = "api", msg = "An old list", kind = "problem", t = "Eight in a hundred do not exist", say = "The shop finds an old list. **8 in 100** addresses are dead. To a receiver that looks like someone who bought addresses, so it takes only a tenth of the pace. The newsletter takes almost three hours again.", idea = "Every dead address costs you a bit of your good name.", set = {list = 0}, panel = "bad"},
+  {from = "sender", to = "api", msg = "Never again", kind = "solution", t = "Remember who not to write to", say = "An address that does not exist, a person who said **stop**, one who pressed \"spam\": each goes on a list that is asked before every mail. The good name comes back, and so does the pace.", idea = "The most important list is the one of people you do not write to.", set = {list = 1}, panel = "bad"},
+  {from = "sender", to = "api", msg = "A receipt waits", kind = "impact", t = "The receipt stands behind the newsletter", say = "While the newsletter goes out, somebody buys a lamp. Their receipt stands **behind half a million** others and waits for minutes. So receipts get their own line, and their own address, whose good name no newsletter can spoil.", idea = "Two kinds of mail, two ways out.", set = {own = 1}, panel = "own"},
+  {from = "sender", to = "api", msg = "A sender dies", kind = "trade-off", t = "Rather twice than never", say = "A sender takes a hundred mails and dies. Because a mail leaves the line only **when it is sent**, another sender takes them a minute later. Two or three had already gone out, and those people get the mail twice.", idea = "Never is worse than twice. Choose which mistake you want to make.", set = {die = 1}, panel = "die"},
+  {from = "sender", to = "api", msg = "All together", kind = "complete design", t = "The complete design", say = "Mails are taken at once, checked against the list, and wait in a line for their receiver. Senders knock at the pace of each. Receipts have their own way, and a month of good manners makes it all quick.", idea = "The slow part is not yours. Design around it.", set = {die = 0, day = 30}, panel = "sum"},
+]
+
+[[sim]]
 id = "send"
 title = "Send a campaign"
 intro = "A school sends its newsletter to 200,000 parents. Follow it from one API call to inboxes."

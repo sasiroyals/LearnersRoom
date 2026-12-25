@@ -90,6 +90,25 @@ note = "Where a customer's developer manages endpoints and reads the delivery lo
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "Webhook delivery, live"
+live = "webhooks"
+intro = "An order is paid on your platform, and a thousand shops want to know at once. So you call their servers. You did not build those servers, you cannot fix them, and one of them is always having a bad day."
+outro = "Write it down, call again with patience, number every event, and never let one customer hold all the lines. Now operate it."
+step = [
+  {from = "orders", to = "log", msg = "A call", kind = "how it works", t = "Call them when something happens", say = "An order is paid, and your platform **calls the customer's server** with the news. It answers \"thanks\" after about a tenth of a second. Each call keeps a line open until the answer comes.", idea = "They do not ask you. You tell them.", panel = "call"},
+  {from = "orders", to = "log", msg = "They are down", kind = "problem", t = "An hour of news is gone", say = "Slowcoach, one of the customers, is down for an hour. Your calls get no answer. If you just go on, all the news of that hour is lost: **90,000 orders** they never hear about.", idea = "Their problem, but your promise.", set = {down = 1}, panel = "lost"},
+  {from = "orders", to = "log", msg = "Write it down", kind = "solution", t = "Write it down, then call until it works", say = "Every event is **written down first**. If a call gets no answer, the event stays, and is called again later. Now an hour without Slowcoach costs nothing but time.", idea = "First keep it safe, then deliver it.", set = {log = 1, again = "wait"}, panel = "lost"},
+  {from = "orders", to = "log", msg = "One slow one", kind = "problem", t = "One customer holds all the lines", say = "Slowcoach is back, but takes **ten seconds** for each answer. It gets only 5 in 100 events. But each holds a line almost a hundred times longer, and with 25,000 events a second it holds **12,500 lines**. You have 10,000.", idea = "The slow ones do not come more often. They stay longer.", set = {down = 0, slow = 1, rps = 25000}, panel = "lines"},
+  {from = "orders", to = "log", msg = "All of them", kind = "impact", t = "999 good customers wait for one", say = "All lines belong to Slowcoach, so nobody else gets their news, although their servers are fast. More callers would only give Slowcoach **more lines to hold**.", idea = "Shared things are taken by the slowest.", panel = "lines"},
+  {from = "orders", to = "log", msg = "A limit each", kind = "solution", t = "At most 200 lines for one customer", say = "No customer may hold more than **200 lines**. What is more waits in a line of its own, to the side. Slowcoach gets its news late, and that is Slowcoach's own doing. All others are quick again.", idea = "Give everybody a share, so that nobody can take the whole.", set = {cap = 1}, panel = "lines"},
+  {from = "orders", to = "log", msg = "It is back", kind = "insight", t = "Four and a half million calls wait", say = "Slowcoach is down for an hour again, and **4.5 million** events wait. Called all at once, they would knock it over the moment it stands up. So each waits a minute, then two, then four, and a bit of chance spreads them.", idea = "Patience is a setting.", set = {slow = 0, down = 1}, panel = "back"},
+  {from = "orders", to = "log", msg = "Twice?", kind = "trade-off", t = "It may arrive twice", say = "They did the work, but their answer got lost, so you call again. You cannot know, so you promise **at least once**. Every event has a number, and a signature that only you can write. They skip what they have seen.", idea = "Once exactly is not something you can promise alone. They must help.", set = {down = 0, key = 1}, panel = "key"},
+  {from = "orders", to = "log", msg = "After three days", kind = "problem", t = "When to give up", say = "Slowcoach has closed for good. After **three days** of calls you stop, tell a person, and keep the events. A page shows every call and its answer, and one click sends them again.", idea = "Trying forever is not kindness. Say so and stop.", set = {down = 1}, panel = "back"},
+  {from = "orders", to = "log", msg = "All together", kind = "complete design", t = "The complete design", say = "Events are written down, callers take them, no customer holds more than its share, and what fails waits longer each time. One bad server is one bad server, and nothing more.", idea = "Build it as if one of them were always broken. One always is.", set = {down = 0, slow = 1, rps = 35000}, panel = "sum"},
+]
+
+[[sim]]
 id = "deliver"
 title = "Deliver one event"
 intro = "Order 7712 is paid. Two customers have asked to hear about paid orders. Follow the event from our service to their servers."
