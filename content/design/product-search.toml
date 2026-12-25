@@ -81,6 +81,26 @@ note = "Turn a product into searchable words and send it to the right shard."
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "Product search, live"
+live = "product-search"
+intro = "You type \"red shoes\" into a shop with fifty million products, and expect the right ones before you lift your finger. A table is good at finding one thing by its number. Finding things by their words needs something else."
+outro = "Word lists, parts that work at the same time, copies for the crowd, and changes that flow in. Now operate it."
+step = [
+  {from = "shopper", to = "api", msg = "Read them all", kind = "how it works", t = "Read every name", say = "A small shop has **10,000 products**. For \"red shoes\" the table reads every name and keeps those with both words. It takes a millisecond or two, and nobody complains.", idea = "Reading everything is fine while everything is little.", panel = "read"},
+  {from = "shopper", to = "api", msg = "Fifty million", kind = "problem", t = "Reading takes five seconds", say = "The shop has grown to **fifty million** products. Reading all the names takes five seconds of work for each search, and it still misses \"shoe, red\". With twenty searches a second the table can do nothing else.", idea = "The question stayed the same size. The answer got lost in more hay.", set = {all = 50000000}, panel = "read"},
+  {from = "shopper", to = "api", msg = "Word lists", kind = "solution", t = "Make a list for each word", say = "Prepare it before anybody asks: for each word, write down **the products that contain it**, in order. \"Red shoes\" is now two lists, side by side, and what is in both. It is how the last pages of a thick book work.", idea = "Do the reading once, before the question.", set = {how = "words"}, panel = "words"},
+  {from = "shopper", to = "api", msg = "More buyers", kind = "problem", t = "One machine is not enough", say = "Common words have long lists, **2.5 million** entries here, and each search takes 80 ms. With 300 searches a second, one machine falls behind. It would also need 150 GB of memory.", idea = "A good idea still has to fit into a machine.", set = {rps = 300}, panel = "grow"},
+  {from = "shopper", to = "api", msg = "Parts", kind = "solution", t = "Cut the lists into eight parts", say = "Give each of **eight machines** a share of the products, with its own short lists. A search asks all eight at the same time and puts their best answers together. Each has an eighth of the work.", idea = "Many hands read eight short lists at once.", set = {parts = 8}, panel = "parts"},
+  {from = "shopper", to = "api", msg = "One is slow", kind = "problem", t = "The slowest part decides", say = "One machine is **slow now and then**. It is one in eight, and only 3 times in 100. But every search needs all eight, so it meets the slow one again and again, and three in a hundred buyers wait for it.", idea = "The more you ask at once, the more often you wait for someone.", set = {ill = 1}, panel = "slow"},
+  {from = "shopper", to = "api", msg = "Ask a copy", kind = "solution", t = "Ask its copy as well", say = "Each part gets **a copy**. If a part has not answered after a few milliseconds, the same question goes to its copy, and the first answer wins. Hardly any extra work, and the long waits are gone.", idea = "Do not wait for the one who is late if somebody else knows it too.", set = {copies = 2, hedge = 1}, panel = "slow"},
+  {from = "shopper", to = "api", msg = "Sale day", kind = "problem", t = "Sale day brings 5,000 a second", say = "More products need more parts. More buyers need **more copies**, because each search still visits every part. Six copies of each, and the most common searches are remembered: 40 in 100 never reach a list.", idea = "Parts for size, copies for crowd.", set = {rps = 5000, copies = 6, cache = 1}, panel = "busy"},
+  {from = "shopper", to = "api", msg = "Sold out", kind = "problem", t = "It shows what is already gone", say = "The lists are made new **every night**. By the evening, three in a hundred products shown are sold out. So the shop now writes each change to a log, and the lists take it from there within two seconds.", idea = "A copy is only as good as its last news.", set = {fresh = "stream"}, panel = "fresh"},
+  {from = "shopper", to = "api", msg = "How often?", kind = "trade-off", t = "Every second or every half minute", say = "Adding changes five times a second is almost live, but the lists get many small pieces, and **every search has more to do**. Once a second is a good middle. And when you pay, the shop itself is asked, not the list.", idea = "Fresh costs speed. Be exact where it matters.", panel = "every"},
+  {from = "shopper", to = "api", msg = "All together", kind = "complete design", t = "The complete design", say = "Words lead to products. Eight parts are read at once, copies carry the crowd and stand in for slow ones, and changes flow in as they happen. The shop's own table stays the truth.", idea = "Search finds. The shop decides.", panel = "sum"},
+]
+
+[[sim]]
 id = "search"
 title = "Search for 'red runing shoes'"
 intro = "A shopper types 'red runing shoes', with a typo. Follow the query to a ranked list of products."

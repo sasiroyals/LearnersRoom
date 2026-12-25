@@ -92,6 +92,27 @@ note = "Every URL ever seen, with its status and a hash of its content. Used to 
 # data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
 
 [[sim]]
+id = "live"
+title = "Web crawler, live"
+live = "web-crawler"
+intro = "A search engine must have read the web before anybody asks. That is ten billion pages, on machines that belong to other people. You want to be fast, and you are a guest in every house."
+outro = "Many houses at once, one knock a second at each, and a good memory for where you have been. Now operate it."
+step = [
+  {from = "seeds", to = "frontier", msg = "One page", kind = "how it works", t = "Fetch a page, follow its links", say = "Take an address from the list, **fetch the page**, keep it, and put its links on the list. A page takes about a second. One after the other, the web would take you more than nine hundred years.", idea = "The way is simple. There is only a lot of it.", panel = "one"},
+  {from = "seeds", to = "frontier", msg = "Ten thousand", kind = "solution", t = "Ten thousand lines at once", say = "Fetching is mostly **waiting** for somebody else's machine. So one fetcher keeps a thousand lines open, and ten fetchers have ten thousand. That is ten thousand pages every second.", idea = "While you wait for one, ask the others.", set = {rps = 1000, m = 10}, panel = "one"},
+  {from = "seeds", to = "frontier", msg = "A small shop", kind = "problem", t = "You knock a small shop over", say = "A page has many links, and most lead to **the same site**. So thousands of your questions hit one small shop in a second. It can answer 300. Its buyers see nothing, and its owner shuts you out.", idea = "Your speed is their trouble.", panel = "hurt"},
+  {from = "seeds", to = "frontier", msg = "One knock a second", kind = "solution", t = "A line for each site", say = "Each site gets **its own line**, and only one page a second is taken from it. The fetchers are as busy as before, because ten thousand other sites are waiting. Files that say \"please not here\" are read first.", idea = "Be slow with each, and quick with all.", set = {kind = 1}, panel = "hurt"},
+  {from = "seeds", to = "frontier", msg = "Again and again", kind = "problem", t = "Six in ten you know already", say = "Links lead back to **pages you have**. Six in ten fetches bring nothing new, and the web takes more than a month. To write down all addresses you have seen, you would need a thousand gigabytes of memory.", idea = "Without a memory you walk in circles.", panel = "seen"},
+  {from = "seeds", to = "frontier", msg = "Ten bits", kind = "solution", t = "Remember with ten bits each", say = "A **Bloom filter** keeps only ten bits for each address, 12.5 GB for all of them. It never forgets one it has seen. Once in a hundred times it says \"seen\" about a new page, and you miss that one.", idea = "A small mistake can save a very large bill.", set = {seen = 1}, panel = "seen"},
+  {from = "seeds", to = "frontier", msg = "The calendar", kind = "problem", t = "A calendar without end", say = "One site has a calendar, and each month links to **the next one**. Year 2300, year 4000. Every page is new, none is worth reading, and soon half of your lines are in there.", idea = "Some doors only lead to more doors.", set = {trap = 1}, panel = "trap"},
+  {from = "seeds", to = "frontier", msg = "A fence", kind = "solution", t = "No more than a thousand pages", say = "Give every site **a fence**: at most a thousand pages at first, and no addresses that grow longer and longer. Good sites get more later. The calendar takes its thousand, and you walk on.", idea = "Trust grows with what you find.", set = {fence = 1}, panel = "trap"},
+  {from = "seeds", to = "frontier", msg = "Copies", kind = "insight", t = "The same page under three names", say = "One page can be reached in many ways, with a capital letter or an ending that says where you came from. A **fingerprint** of the text shows that it is the same. Fifteen in a hundred need not be kept.", idea = "Look at what it says, not at what it is called.", set = {same = 1}, panel = "same"},
+  {from = "seeds", to = "frontier", msg = "A fetcher dies", kind = "impact", t = "Its sites go to the others", say = "One fetcher dies. The number of a site says **who visits it**, so its sites are shared among the others. The list is on disk, and only the thousand pages it was just fetching are fetched again.", idea = "Keep the plan somewhere safer than the one who carries it out.", set = {die = 1}, panel = "die"},
+  {from = "seeds", to = "frontier", msg = "Come back", kind = "trade-off", t = "When to look again", say = "The web changes while you read it. A newspaper is worth **a visit every hour**, an old blog one a month. Every visit to a known page is one that a new page does not get.", idea = "You cannot read everything and also read it often.", set = {die = 0}, panel = "again"},
+  {from = "seeds", to = "frontier", msg = "All together", kind = "complete design", t = "The complete design", say = "Lines for each site feed fetchers that are always busy. A small filter knows where you have been, fences keep you out of traps, and fingerprints spot copies. The web is done in two weeks.", idea = "Fast for you, unnoticed by them.", panel = "sum"},
+]
+
+[[sim]]
 id = "crawl"
 title = "Crawl one page"
 intro = "A fetcher takes the next URL from the frontier: `https://example.org/news`."
