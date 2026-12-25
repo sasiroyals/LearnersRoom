@@ -5535,6 +5535,8 @@ body.lr-fetching{cursor:progress}
 .st-water{display:grid;gap:5px;margin-bottom:6px}.st-water>div{display:grid;grid-template-columns:86px 1fr 46px;gap:8px;align-items:center;font-size:12.5px;color:var(--ink-2)}.st-water i{height:7px;border-radius:4px;background:var(--line)}.st-water u{display:block;height:100%;border-radius:4px;background:var(--good)}.st-water .way u{background:var(--sig)}.st-water .slow u{background:var(--bad)}.st-water b{font:500 12px var(--f-mono);color:var(--ink);text-align:right}
 .st-plot .l2{fill:none;stroke:var(--good);stroke-width:2}.st-key{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;margin:0 0 6px;font-size:12px;color:var(--ink-2)}.st-key i{width:12px;height:3px;border-radius:2px;background:var(--ref)}.st-key i.l2{background:var(--good)}
 .st-plot .mk{fill:none;stroke:var(--ink-2);stroke-dasharray:3 3}.st-plot .mk.bad{stroke:var(--bad)}
+/* a map: what a search reads, the drivers in it and the others, the rider */
+.st-map{border-radius:8px;background:color-mix(in srgb,var(--line) 35%,transparent);overflow:hidden}.st-map .ax{stroke-width:.5}.st-map .area{fill:color-mix(in srgb,var(--sig) 16%,transparent);stroke:var(--sig)}.st-map .cell{fill:none;stroke:var(--line-2);stroke-width:.5}.st-map .dot{fill:var(--ink-2);opacity:.45}.st-map .in{fill:var(--sig)}.st-map .me{fill:var(--ref)}
 .st-plot text{font:500 10.5px var(--f-mono);fill:var(--ink-2)}
 /* the words beside the board */
 .sd-live:not(.sd-opmode) .sd-walk{overflow:auto;display:block}

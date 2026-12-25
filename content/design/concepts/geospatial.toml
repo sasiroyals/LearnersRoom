@@ -64,56 +64,25 @@ note = "Stores trips and payments. It is the source of truth for money, not for 
 
 # ---------- chapters ----------
 [[sim]]
-id = "scan"
-title = "Why a normal table is slow"
-intro = "First try: keep every driver's position in a table with latitude and longitude columns, and ask the database for the drivers within 500 m of the rider."
-outro = "Measuring the distance to every driver is about **400 ms** and grows with the number of drivers. An index on latitude alone only narrows it to a thin band that circles the whole Earth."
-data = {match = "no index yet"}
-stats = {"Drivers measured" = "-", "Time" = "-"}
+id = "live"
+title = "Geospatial indexes, live"
+live = "geospatial"
+intro = "A rider opens a taxi app and wants the nearest drivers. The town on this board is 20 by 20 km, with up to 100,000 drivers, half of them near the centre. Every number of drivers read is counted on these points."
+outro = "You read the whole town, a strip, one cell, nine cells, and cells that divide where it is crowded, while every driver kept moving. Now find the nearest drivers yourself."
 step = [
-  {from = "rider", to = "match", msg = "drivers near 40.7484, -73.9857", talk = "Any cars near me?", say = "The rider opens the app. We want drivers within **500 m**.", ms = 30, took = "a phone request to our servers"},
-  {from = "match", to = "trips", msg = "SELECT … WHERE dist(lat, lng) < 500 m", talk = "Every driver within 500 m, please.", say = "The positions are in a normal table. There is no index the database can use for a distance.", ms = 1, took = "one hop inside the data centre", ask = {q = "How many rows does the database have to look at?", options = ["Only the ones nearby", "All 200,000 drivers", "About a hundred"], answer = 1, why = "A distance is computed from two columns at once. A normal B-tree index sorts by one value, so the database has to measure every row."}},
-  {from = "trips", to = "trips", msg = "full scan: 200,000 rows", talk = "Measuring every driver…", say = "A **full table scan** with a distance formula on each row.", ms = 400, took = "a full scan of 200,000 rows with a distance on each", cat = "disk", stats = {"Drivers measured" = "200,000"}},
-  {from = "trips", to = "match", msg = "12 drivers", talk = "Twelve are close.", say = "Twelve useful rows out of 200,000 measured.", ms = 1, took = "one hop back"},
-  {from = "match", to = "match", msg = "index on lat only?", talk = "What if I index latitude?", say = "A latitude index finds everyone between 40.73 and 40.77, but that band runs round the whole planet: Madrid, Beijing and Salt Lake City are in it too.", ms = 0, took = "thinking", ask = {q = "Why does an index on latitude alone not solve it?", options = ["Latitudes are not numbers", "It narrows one direction only: a band that circles the Earth", "Indexes cannot hold decimals"], answer = 1, why = "Nearby means close in two directions at once. One sorted column only narrows one of them."}},
-  {from = "match", to = "rider", msg = "12 drivers (after 430 ms)", talk = "Found some.", say = "Correct, but slow, and 50,000 position updates a second make the table even busier.", ms = 30, took = "back to the phone", stats = {"Time" = "about 460 ms"}},
+  {from = "rider", to = "match", msg = "Everybody", kind = "how it works", t = "Measure the way to each one", say = "The town has 2,000 drivers. For each rider the database works out the distance to all of them and keeps the nearest five. That takes 21 ms.", idea = "With few drivers, simply ask all.", panel = "map"},
+  {from = "rider", to = "match", msg = "A big town", kind = "problem", t = "A hundred thousand drivers", say = "Now there are 100,000 drivers. Each search still works out the distance to every one, though nearly all are miles away. One search takes a second, and 200 come each second.", idea = "Most of the work is about drivers nobody wants.", set = {n = 100000}, panel = "map"},
+  {from = "rider", to = "match", msg = "Only a strip", kind = "impact", t = "A normal index does half the job", say = "Sorted by latitude, the database quickly finds everybody just north and south of you. But that is a strip through the **whole town**, from west to east. Much less than all, and still too much.", idea = "A normal index sorts by one thing. A place has two.", set = {how = "strip"}, panel = "map"},
+  {from = "rider", to = "match", msg = "Cells", kind = "solution", t = "Lay a grid over the town", say = "The town is cut into cells of one kilometre, and each driver is kept under the name of a cell. You are in one cell, so read only this one. Such names are often a **geohash**.", idea = "Two numbers become one name.", set = {how = "cell"}, panel = "map"},
+  {from = "rider", to = "match", msg = "Just across the line", kind = "problem", t = "The nearest is next door", say = "You stand near the edge of your cell. The nearest driver is 50 metres away, in the **next** cell, and the app does not see them. That happens to many riders.", idea = "Near you does not mean in your cell.", panel = "edge"},
+  {from = "rider", to = "match", msg = "Nine cells", kind = "solution", t = "Your cell and the eight around it", say = "It now reads your cell and its eight neighbours, and then sorts by the real distance. Nobody close is missed any more.", idea = "Read a little more, then measure.", set = {how = "nine"}, panel = "edge"},
+  {from = "rider", to = "match", msg = "The centre", kind = "trade-off", t = "Full cells, empty cells", say = "In the centre nine cells hold thousands of drivers, in the suburbs a few hundred. Smaller cells would help the centre, but out there you would find nobody in them. One size does not fit.", idea = "People do not spread out evenly.", panel = "dense"},
+  {from = "rider", to = "match", msg = "Cells that divide", kind = "improvement", t = "Small where it is crowded", say = "A cell with more than 60 drivers divides into four, again and again. So the centre has tiny cells and the suburbs big ones, and each search reads about the same. This is a **quadtree**.", idea = "Let the crowd decide the size.", set = {how = "split"}, panel = "map"},
+  {from = "rider", to = "match", msg = "They drive", kind = "problem", t = "Every position is new after 4 seconds", say = "Drivers move. Each sends its position every four seconds: 25,000 changes a second, against 200 searches. Written to disk, they alone are more than the database can take.", idea = "The work is in the writing now.", set = {live = "disk"}, panel = "live"},
+  {from = "rider", to = "match", msg = "In memory", kind = "solution", t = "Do not save what is soon old", say = "The positions now live in memory only. A new one replaces the old one. If the machine breaks, all drivers have sent a new position four seconds later.", idea = "What is old in seconds needs no disk.", set = {live = "mem"}, panel = "live"},
+  {from = "rider", to = "match", msg = "The whole design", kind = "complete design", t = "Near me", say = "Cells that divide, positions in memory, real distance at the end. Shops and restaurants do not move, so for them a database with a geo index on disk is just right.", idea = "Cut the town into cells, read the few around you, then measure.", panel = "sum"},
 ]
 
-[[sim]]
-id = "geohash"
-title = "Cells with names: geohash"
-intro = "Now each position is turned into a **geohash**: a short string that names the cell the point is in. Points close together usually share a long prefix, so 'near' becomes 'same cell'."
-outro = "The rider's query read 9 cells and measured 61 drivers instead of 200,000. Writing a position is one cheap update, so 50,000 a second is fine for an in-memory index."
-data = {geo = "cells → drivers"}
-stats = {"Drivers measured" = "-", "Time" = "-"}
-step = [
-  {from = "drivers", to = "loc", msg = "driver 812 at 40.7505, -73.9934", talk = "Here I am now.", say = "A driver's phone sends its position every 4 seconds.", ms = 30, took = "a phone request over a kept-open connection"},
-  {from = "loc", to = "loc", msg = "geohash → dr5ru4r", talk = "That point is in cell dr5ru4r.", say = "The **geohash** splits the world in half again and again, alternating longitude and latitude, and writes the answers as letters. At the equator **7 letters** is a cell about 150 m wide, **6** about 1.2 km by 0.6 km and **5** about 5 km; cells get narrower towards the poles, so in New York a 6-letter cell is about 0.9 km by 0.6 km.", ms = 0, took = "a few bit operations", cat = "mem", ask = {q = "Two drivers share the first 6 letters of their geohash. What does that tell you?", options = ["They are in the same cell about 1 km across", "They are exactly 6 km apart", "Nothing at all"], answer = 0, why = "Each letter narrows the cell. A shared prefix means the same cell at that size."}},
-  {from = "loc", to = "geo", msg = "GEOADD drivers -73.9934 40.7505 812", talk = "Move driver 812 to that cell.", say = "Redis stores the driver in a sorted set keyed by the cell number, so neighbours sit next to each other.", ms = 1, took = "an in-memory write", data = {geo = "812 in dr5ru4r"}},
-  {from = "rider", to = "match", msg = "drivers near 40.7484, -73.9857", talk = "Any cars near me?", say = "The rider asks again.", ms = 30, took = "a phone request to our servers"},
-  {from = "match", to = "geo", msg = "GEOSEARCH … BYRADIUS 500 m", talk = "Who is within 500 m of this point?", say = "The index works out the rider's cell, **dr5ru6**, and the **8 cells around it**, then reads only those.", ms = 1, took = "an in-memory query over 9 cells", cat = "mem", stats = {"Drivers measured" = "61"}, ask = {q = "Why read the 8 cells around the rider's cell too?", options = ["To be polite", "A driver 100 m away can sit just over the cell's edge", "Redis needs at least 9 reads"], answer = 1, why = "Cells have hard edges. A close driver can be in the next cell, so the search always includes the neighbours."}},
-  {from = "geo", to = "match", msg = "12 drivers, nearest 158 m", talk = "Twelve, sorted by distance.", say = "It measures only the 61 drivers in those cells and keeps the 12 inside 500 m.", ms = 1, took = "one hop back"},
-  {from = "match", to = "trips", msg = "INSERT trip (offered to 812)", talk = "Offer it to driver 812.", say = "Only the trip itself goes to the database.", ms = 5, took = "one indexed write"},
-  {from = "match", to = "rider", msg = "12 cars nearby", talk = "Cars are close.", say = "About **70 ms**, and most of that is the phone's network.", ms = 30, took = "back to the phone", stats = {"Time" = "about 70 ms"}},
-]
-
-[[sim]]
-id = "edges"
-title = "Edges and busy cells"
-intro = "Two things go wrong with cells: a close driver hides just over a cell edge, and a busy downtown cell holds thousands of drivers while a suburb's holds none."
-outro = "Search the neighbouring cells, and pick the cell size from the search radius. For very uneven density, use cells that split when they get busy: a **quadtree**, or Uber's **H3** hexagons at several sizes."
-data = {geo = "cells → drivers"}
-stats = {"Drivers measured" = "-"}
-step = [
-  {from = "rider", to = "match", msg = "drivers within 500 m", talk = "I'm at the edge of the block.", say = "This rider stands **20 m** from the edge of cell **dr5rufx**.", ms = 30, took = "a phone request to our servers"},
-  {from = "match", to = "geo", msg = "only cell dr5rufx", talk = "Just my own cell, to be quick.", say = "A tempting shortcut: read only the rider's own 7-letter cell.", ms = 1, took = "an in-memory read", cat = "mem", ask = {q = "A driver is 68 m away, across the edge, in cell dr5rv48. Is she found?", options = ["Yes, she is close", "No, she is in a different cell"], answer = 1, why = "A one-cell search only sees its own cell. Distance does not matter to it."}},
-  {from = "geo", to = "match", msg = "0 drivers", talk = "No one in that cell.", say = "All **9** drivers within 500 m are missed, including the one 68 m away.", ms = 1, took = "one hop back", stats = {"Drivers measured" = "0"}},
-  {from = "match", to = "geo", msg = "cell + 8 neighbours, 6 letters", talk = "Bigger cells, and the ring around mine.", say = "Fix: pick cells **at least as big as the radius** (6 letters: about 0.9 km by 0.6 km here, for a 500 m search) and read all 9.", ms = 1, took = "an in-memory query over 9 cells", cat = "mem"},
-  {from = "geo", to = "match", msg = "9 drivers, nearest 68 m", talk = "Found her: 68 m.", say = "Now all 9 are found, and the distance check drops the others it measured outside 500 m.", ms = 1, took = "one hop back", stats = {"Drivers measured" = "58"}, ask = {q = "At rush hour, those 9 cells could hold thousands of drivers. What helps most?", options = ["Bigger cells", "Smaller cells only where it is crowded (a quadtree or H3 at a finer size)", "Fewer drivers"], answer = 1, why = "Cells that split when they hold too many keep every search small, both in crowded downtowns and empty suburbs."}},
-  {from = "match", to = "rider", msg = "car 68 m away", talk = "There's one right by you.", say = "Correct and quick, once the cell size fits the radius and the density.", ms = 30, took = "back to the phone"},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Drivers send positions all the time; riders search now and then. Most of the traffic is **writes** to the geo index. Push it up and find what breaks first."
 rps = 20000
@@ -166,20 +135,20 @@ numbers = [
 ]
 how_intro = "The three chapters, then how to pick a cell size."
 how = [
-  {title = "A normal table has to measure everyone", text = ["A distance depends on two columns, so a B-tree index cannot narrow it. The database scans every row. An index on latitude only narrows to a band around the whole planet."], sim = "scan"},
-  {title = "Cells turn nearby into a lookup", text = ["Encode each position as a geohash and keep items sorted by it. A cell is then one range read, and a nearby search is the rider's cell plus its 8 neighbours. Only the items found are measured."], sim = "geohash"},
-  {title = "Edges and crowded cells", text = ["Searching one cell misses close items over its edge; search the 8 neighbours, with cells at least as big as the radius. Crowded areas put too many items in one cell; a quadtree or H3 at a finer size splits them."], sim = "edges"},
+  {title = "A normal table has to measure everyone", text = ["A distance depends on two columns, so a B-tree index cannot narrow it. The database scans every row. An index on latitude only narrows to a band around the whole planet."], sim = "live"},
+  {title = "Cells turn nearby into a lookup", text = ["Encode each position as a geohash and keep items sorted by it. A cell is then one range read, and a nearby search is the rider's cell plus its 8 neighbours. Only the items found are measured."], sim = "live"},
+  {title = "Edges and crowded cells", text = ["Searching one cell misses close items over its edge; search the 8 neighbours, with cells at least as big as the radius. Crowded areas put too many items in one cell; a quadtree or H3 at a finer size splits them."], sim = "live"},
   {title = "Choosing the cell size", text = ["Start from the radius: the cell's shorter side should be at least the radius, so the 9 cells always cover it. Smaller cells mean fewer items to measure; too small and you miss items or need many cells.", "If drivers move, store only the latest position in memory with a short TTL, and keep the history elsewhere."]},
 ]
 choose = [
   {q = "Riders search for drivers within 1 km. 200,000 drivers update every 4 seconds. Where do you keep their live positions?", option = [
-    {name = "A column in the main SQL table, with a normal index", grade = "Weak", text = "Every search scans and 50,000 updates a second hammer the database that also stores trips and money.", sim = "scan"},
-    {name = "An in-memory geo index such as Redis GEOADD, split by city", grade = "Strong", text = "Writes are cheap, searches read a few cells in about 1 ms, and losing it costs only a few seconds of positions.", sim = "geohash"},
+    {name = "A column in the main SQL table, with a normal index", grade = "Weak", text = "Every search scans and 50,000 updates a second hammer the database that also stores trips and money.", sim = "live"},
+    {name = "An in-memory geo index such as Redis GEOADD, split by city", grade = "Strong", text = "Writes are cheap, searches read a few cells in about 1 ms, and losing it costs only a few seconds of positions.", sim = "live"},
     {name = "PostGIS with a spatial index", grade = "Good", text = "Correct and powerful for shapes and history, but every update is a durable disk write. Good for places that rarely move, such as restaurants."},
   ]},
   {q = "Your search reads only the rider's own geohash cell. Riders near edges see no cars while a car waits round the corner. The fix?", option = [
-    {name = "Use longer geohashes", grade = "Weak", text = "Smaller cells make the edge problem worse, not better.", sim = "edges"},
-    {name = "Read the cell and its 8 neighbours, with cells at least as big as the radius", grade = "Strong", text = "Every point within the radius is guaranteed to be in one of the 9 cells.", sim = "edges"},
+    {name = "Use longer geohashes", grade = "Weak", text = "Smaller cells make the edge problem worse, not better.", sim = "live"},
+    {name = "Read the cell and its 8 neighbours, with cells at least as big as the radius", grade = "Strong", text = "Every point within the radius is guaranteed to be in one of the 9 cells.", sim = "live"},
     {name = "Ask riders to move", grade = "Weak", text = "The data model is wrong, not the rider."},
   ]},
 ]

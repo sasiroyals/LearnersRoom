@@ -238,7 +238,6 @@
    "x.cls": 1
   },
   "13s-story.js": {
-   "(s=> s >= 1 ? `Shown ${s} times slower than real life` : `Shown ${Math.round(1/s)} times faster than real life`)(L.slow || ST_SLOW)": 1,
    "Array.from({length:n.pips > 1 ? n.pips : 4}, (_, i)=> `<circle cx=\"${(i - ((n.pips > 1 ? n.pips : 4) - 1)/2)*11}\" cy=\"27\" r=\"3.6\"/>`)": 1,
    "N": 3,
    "ST_PLATE": 2,

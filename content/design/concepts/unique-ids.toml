@@ -55,45 +55,23 @@ note = "Hands each server a unique machine number (0 to 1,023) when it starts. A
 
 # ---------- chapters ----------
 [[sim]]
-id = "counter"
-title = "One counter, then many"
-intro = "At first, one database hands out IDs with auto-increment. Then the posts table is split across shards, each with its own counter."
-outro = "One counter was unique and ordered but every ID was a write to one machine. Separate counters per shard collided at once: post 1,001 existed on every shard. Uniqueness across machines needs a plan."
-data = {db = "next id: 1,000"}
-stats = {"Duplicate IDs" = "0"}
+id = "live"
+title = "Unique IDs, live"
+live = "unique-ids"
+intro = "Every order in a shop needs a number that no other order has. With one server that is easy: count. With many servers it becomes a real question. The numbers on this board are really made, and mistakes in them are counted."
+outro = "You counted, handed out blocks, rolled dice, and built a number from the time. You also saw a clock run backwards. Now choose how the numbers are made."
 step = [
-  {from = "client", to = "app1", msg = "new post", talk = "Post this.", say = "A new post.", ms = 20, took = "half a round trip"},
-  {from = "app1", to = "db", msg = "INSERT … (id auto)", talk = "Store it, give it an ID.", say = "**Auto-increment**: the database hands out 1,001.", ms = 3, took = "an insert", data = {db = "next id: 1,001"}, ask = {q = "What happens at 1 million posts a second?", options = ["Fine", "Every insert waits on one counter on one machine"], answer = 1, why = "A single sequence is a bottleneck and a single point of failure."}},
-  {from = "db", to = "db", msg = "split into 4 shards", talk = "Now we're four databases.", say = "Each shard has its own auto-increment.", ms = 0, took = "instant", data = {db = "4 counters at 1,001"}},
-  {from = "app2", to = "db", msg = "INSERT on shard 3", talk = "Another post, on shard 3.", say = "Shard 3 also hands out 1,001.", ms = 3, took = "an insert", stats = {"Duplicate IDs" = "yes: 1,001 on every shard"}},
-]
-
-[[sim]]
-id = "uuid"
-title = "Random UUIDs"
-intro = "Each server makes a random 128-bit UUID for every post. No coordination at all."
-outro = "Collisions are practically impossible, and no server asks anyone. But IDs are 16 bytes, unreadable, and in random order, so each insert lands somewhere random in the index (slower inserts, more page splits), and you cannot sort posts by ID to get the newest."
-data = {app1 = "uuid v4"}
-stats = {"ID size" = "16 bytes", "Sorted by time" = "no"}
-step = [
-  {from = "app1", to = "app1", msg = "uuid4()", talk = "f47ac10b-58cc-4372-a567-0e02b2c3d479", say = "122 random bits.", ms = 0, took = "a local calculation", ask = {q = "How likely are two random UUIDs to collide?", options = ["Very likely after a few million", "Practically never: you would need billions per second for decades"], answer = 1, why = "2^122 possibilities is enormous."}},
-  {from = "app1", to = "db", msg = "INSERT id = f47ac10b…", talk = "Store it.", say = "The new row lands in a random place in the primary-key index.", ms = 4, took = "an insert into a random index page", cat = "disk"},
-  {from = "app2", to = "app2", msg = "uuid4()", talk = "9c1b2e44-…", say = "No coordination needed.", ms = 0, took = "a local calculation", ask = {q = "Can two servers ever make the same random UUID?", options = ["Often, every few seconds", "In theory, but the chance is so small it is ignored"], answer = 1, why = "A version 4 UUID has 122 random bits. You would need billions per second for many years to expect a single clash."}},
-  {from = "app2", to = "db", msg = "INSERT id = 9c1b2e44…", talk = "Store it.", say = "Random order means `newest first` needs a separate created_at index.", ms = 4, took = "an insert into a random index page", cat = "disk"},
-]
-
-[[sim]]
-id = "snowflake"
-title = "Time + machine + sequence"
-intro = "Each server gets a unique machine number once at startup. Then it makes 64-bit IDs on its own: 41 bits of milliseconds, 10 bits of machine number, 12 bits of sequence."
-outro = "Unique because no two servers share a machine number and the sequence never repeats within a millisecond; compact at 8 bytes; and roughly sorted by time, so new rows go to the end of the index and `ORDER BY id DESC` gives the newest. Twitter, Discord and Instagram use this shape."
-data = {zk = "machines: A=1, B=2"}
-stats = {"ID size" = "8 bytes", "Sorted by time" = "yes", "Per server" = "4 million / s"}
-step = [
-  {from = "app1", to = "zk", msg = "register → machine 1", talk = "I'm starting. Which number am I?", say = "Asked **once**, at startup.", ms = 5, took = "one call at startup"},
-  {from = "app1", to = "app1", msg = "time | 1 | seq 0", talk = "Millisecond 1,733,140,000,000, machine 1, sequence 0.", say = "Shift and combine into one 64-bit number.", ms = 0, took = "a local calculation", code = "id = (ms_since_epoch << 22) | (machine << 12) | sequence"},
-  {from = "app1", to = "app1", msg = "same ms → seq 1, 2, …", talk = "Another post in the same millisecond: sequence 1.", say = "Up to 4,096 IDs per millisecond per machine.", ms = 0, took = "a local calculation", ask = {q = "What if the server's clock jumps backwards?", options = ["Nothing can go wrong", "It could repeat IDs, so the generator waits until the clock passes the last time it used"], answer = 1, why = "Clock safety is the main care point of time-based IDs."}},
-  {from = "app2", to = "db", msg = "INSERT id = …8193", talk = "Store it.", say = "Server B's IDs differ in the machine bits, so they can never collide with A's.", ms = 3, took = "an insert at the end of the index", cat = "disk"},
+  {from = "client", to = "app1", msg = "Count", kind = "how it works", t = "One counter", say = "A counter gives each order the next number: 1, 2, 3. Never twice, and always in order. 400 orders a second are nothing to it.", idea = "The simplest way, and for most shops enough.", panel = "next"},
+  {from = "client", to = "app1", msg = "A big sale", kind = "problem", t = "Everybody waits for a number", say = "Now there are four shop servers and 3,000 orders a second. The counter gives one number at a time, 2,000 a second at most. The servers are idle, and all stand in line at one small part.", idea = "What everybody needs one by one sets the limit.", set = {rps = 3000, n = 4}, panel = "cnt"},
+  {from = "client", to = "app1", msg = "It is down", kind = "impact", t = "No number, no order", say = "The sale is over, and the counter breaks. The shop servers and the database are fine. But without a number nobody can order anything.", idea = "One small part, and everything stands still.", set = {rps = 1500, dead = 1}, panel = "dead"},
+  {from = "client", to = "app1", msg = "Blocks", kind = "solution", t = "Take a hundred thousand at once", say = "Each server now fetches a whole **block** of 100,000 numbers and counts on by itself. The counter is asked every few minutes, and if it is down for a while nobody notices.", idea = "Ask rarely, and take a lot.", set = {how = "block"}, panel = "dead"},
+  {from = "client", to = "app1", msg = "Out of order", kind = "trade-off", t = "A newer order, a smaller number", say = "But the servers count in different blocks. An order from now may get 104,211, and one from a minute ago 385,007. So “newest first” cannot simply sort by the number any more.", idea = "Unique, but the numbers say nothing about time.", set = {dead = 0}, panel = "order"},
+  {from = "client", to = "app1", msg = "Roll the dice", kind = "how it works", t = "Random, and nobody is asked", say = "Each server simply rolls a very long random number, a **UUID**. With 122 random bits, two equal ones will practically never come. No counter, no blocks, nothing to set up.", idea = "So many numbers that chance is safe.", set = {how = "random"}, panel = "next"},
+  {from = "client", to = "app1", msg = "All over the place", kind = "problem", t = "The database pays for it", say = "A table is sorted by its number. New orders in order go to the end, on a page that is in memory. Random ones go **anywhere**, and the page has to be fetched from disk first. At 3,000 orders a second that is too much.", idea = "What is easy to make can be hard to store.", set = {rps = 3000}, panel = "write"},
+  {from = "client", to = "app1", msg = "Time first", kind = "solution", t = "Time, machine, and which one", say = "Now the number is put together: first the **millisecond**, then the number of the machine, then a small counter for this millisecond. Every server makes its own, and they still sort by time.", idea = "The front of the number is the clock.", set = {how = "time"}, panel = "bits"},
+  {from = "client", to = "app1", msg = "The clock", kind = "problem", t = "A clock jumps back", say = "Clocks are corrected now and then. One machine's clock jumps back 20 ms, it lives through them again, and makes the **same numbers** again.", idea = "If the number comes from the clock, the clock must not go back.", set = {clock = 1, guard = 0}, panel = "clock"},
+  {from = "client", to = "app1", msg = "Wait", kind = "improvement", t = "Better late than twice", say = "The machine remembers the last time it used. If the clock shows less, it waits until the time is new again. That is 20 ms, once in a long while.", idea = "Never go back before the last number.", set = {guard = 1}, panel = "clock"},
+  {from = "client", to = "app1", msg = "The whole design", kind = "complete design", t = "Which one to take", say = "One small shop: count. No order needed: a UUID. Many machines and newest first: time, machine, counter. Newer UUIDs (version 7) also start with the time.", idea = "Ask what the number must tell you.", set = {clock = 0}, panel = "sum"},
 ]
 
 [play]
@@ -143,20 +121,20 @@ numbers = [
 ]
 how_intro = "The three chapters, plus exposing IDs publicly."
 how = [
-  {title = "Counters", text = ["Simple and ordered on one database. With shards, either give each shard a different offset (shard 1 counts 1, 5, 9…) or move to a scheme that does not need a central counter."], sim = "counter"},
-  {title = "UUIDs", text = ["No coordination, unique for all practical purposes. Choose UUIDv7 when you want them in time order; plain v4 inserts land randomly in indexes."], sim = "uuid"},
-  {title = "Snowflake", text = ["Timestamp first makes IDs sort by time; the machine number makes them unique across servers; the sequence handles many IDs in one millisecond."], sim = "snowflake"},
+  {title = "Counters", text = ["Simple and ordered on one database. With shards, either give each shard a different offset (shard 1 counts 1, 5, 9…) or move to a scheme that does not need a central counter."], sim = "live"},
+  {title = "UUIDs", text = ["No coordination, unique for all practical purposes. Choose UUIDv7 when you want them in time order; plain v4 inserts land randomly in indexes."], sim = "live"},
+  {title = "Snowflake", text = ["Timestamp first makes IDs sort by time; the machine number makes them unique across servers; the sequence handles many IDs in one millisecond."], sim = "live"},
   {title = "Public IDs", text = ["Sequential IDs in URLs reveal how many orders you have and invite guessing. Expose a random or encoded ID publicly, even if you use a counter inside."]},
 ]
 choose = [
   {q = "A chat app shards messages across 64 databases and needs message IDs that sort by time within a chat. What do you use?", option = [
     {name = "Auto-increment on each shard", grade = "Weak", text = "IDs repeat across shards and do not sort across them."},
-    {name = "Snowflake-style 64-bit IDs", grade = "Strong", text = "Unique without coordination, 8 bytes, and sorted by time, so `latest messages` is a range scan.", sim = "snowflake"},
+    {name = "Snowflake-style 64-bit IDs", grade = "Strong", text = "Unique without coordination, 8 bytes, and sorted by time, so `latest messages` is a range scan.", sim = "live"},
     {name = "UUIDv4", grade = "Good", text = "Unique, but 16 bytes and random order, so you need a separate time column to sort."},
   ]},
   {q = "A small internal tool with one PostgreSQL database needs IDs for tickets. What do you use?", option = [
     {name = "A custom Snowflake service", grade = "Weak", text = "Complexity with no benefit at this size."},
-    {name = "Auto-increment (or Postgres identity columns)", grade = "Strong", text = "Simple, ordered, built in. Revisit only if you shard.", sim = "counter"},
+    {name = "Auto-increment (or Postgres identity columns)", grade = "Strong", text = "Simple, ordered, built in. Revisit only if you shard.", sim = "live"},
   ]},
 ]
 tradeoffs = [

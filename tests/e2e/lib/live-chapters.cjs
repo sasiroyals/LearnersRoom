@@ -268,4 +268,46 @@ module.exports = {
     async exact(solve, want, near) { const M = await solve({ n: 5, was: 4, how: 'mod' }); /* the same remainder by 4 and by 5 only for 4 numbers in 20 */ want(near(M.moved, .8, .02), `moved ${M.moved}, exact .8`); },
     goals: [[['seg', 'how', 'ring']], [['seg', 'v', 100]], [['seg', 'gone', 1]], [['seg', 'hot', 1], ['seg', 'copies', 3]]],
   },
+  resharding: {
+    deck: 'system-design',
+    claims: [
+      ['four are nearly full, a fifth empty one changes nothing', (_, S) => S(2).busy > .8 && S(3).busy === S(2).busy], ['closed: all fail for half an hour', (_, S) => S(4).bad === 1 && Math.abs(S(4).T / 60 - 33) < 1], ['a fast copy overloads the old shards', (_, S) => S(5).stuck], ['a slow one does not', (_, S) => !S(6).stuck && S(6).T > 7200], ['changes would be lost', (_, S) => S(7).lost > 3e5], ['writing to both loses none', (_, S) => S(8).lost === 0 && S(10).lost === 0], ['the design', (_, S) => Math.abs(S(11).busy - .68) < .005 && S(11).bad === 0]],
+    async exact(solve, want, near) { const M = await solve({ rps: 2600, at: 'before' }); want(near(M.busy, 2600 * .004 / 4 / 4, .001), `busy ${M.busy}`); const C = await solve({ rps: 3400, at: 'copy', pace: 50 }); want(near(C.lost, 3400 * .2 * .2 * 8000 / 2, .001), `lost ${C.lost}`); },
+    goals: [[['seg', 'at', 'copy'], ['seg', 'pace', 50]], [['seg', 'both', 1]], [['seg', 'at', 'done']], [['rps', 4750]]],
+  },
+  'bloom-filters': {
+    deck: 'system-design',
+    claims: [
+      ['bots overload the disk', (_, S) => !S(1).stuck && S(2).stuck], ['ten bits keep nine in ten away', (_, S) => S(5).saved > .88 && S(5).busy < .5], ['one in a hundred', (_, S) => S(5).wrong > .005 && S(5).wrong < .013], ['four bits: one in seven', (_, S) => S(6).wrong > .12 && S(6).wrong < .17], ['too full', (_, S) => S(7).full > .9 && S(7).stuck], ['built new', (_, S) => S(8).wrong < .013], ['deleted codes are still looked up', (_, S) => S(9).disk === S(8).disk && S(9).use < .5]],
+    async exact(solve, want, near) { for (const [b, codes] of [[4, 1], [10, 1], [10, 4], [16, 4]]) { const M = await solve({ rps: 500, b, codes }), k = Math.min(8, Math.round(b * Math.LN2)), p = Math.pow(1 - Math.exp(-k * codes / b), k); /* counted in a real filter against the textbook formula */ want(near(M.wrong, p, .15), `${b} bits, ${codes} times: counted ${M.wrong}, formula ${p}`); } },
+    goals: [[['seg', 'b', 10]], [['seg', 'codes', 4]], [['seg', 'b', 40]], [['seg', 'good', .9]]],
+  },
+  'unique-ids': {
+    deck: 'system-design',
+    claims: [
+      ['one counter is enough, then it is not', (_, S) => S(1).busy < .3 && S(2).stuck && S(2).at === 'the counter'], ['it is down: nobody can order', (_, S) => S(3).bad === 1], ['blocks carry on', (_, S) => S(4).bad === 0], ['blocks and dice are out of order', (_, S) => S(5).wrong > .25 && S(6).wrong > .45], ['random numbers cost the database', (_, S) => S(7).stuck && S(7).at === 'the database'], ['time first is in order', (_, S) => S(8).wrong === 0 && !S(8).stuck], ['a clock jumps back', (_, S) => S(9).twice > 0 && S(10).twice === 0]],
+    async exact(solve, want, near) { const M = await solve({ rps: 400, how: 'counter' }); want(near(M.cnt, .2, .001), `counter ${M.cnt}`); const R = await solve({ rps: 1000, how: 'random', n: 4 }); want(near(R.db, 1000 * (1 + .6 * 4) / 8000, .001) && near(R.wrong, .5, .05), `random: database ${R.db}, wrong ${R.wrong}`); },
+    goals: [[['rps', 3000]], [['seg', 'how', 'block'], ['rps', 5000]], [['seg', 'how', 'time']], [['seg', 'clock', 1], ['seg', 'guard', 1]]],
+  },
+  search: {
+    deck: 'system-design',
+    claims: [
+      ['reading a million articles is too slow', (_, S) => !S(1).stuck && S(2).stuck], ['lists', (_, S) => !S(3).stuck && S(3).svc < 10], ['forty million: one machine cannot', (_, S) => S(6).stuck], ['eight parts can', (_, S) => !S(7).stuck && S(7).svc < 35], ['the last one decides', (_, S) => S(7).p50 - 40 > 2 * S(7).svc && S(8).p99 > 1.2 * S(7).p99], ['a copy helps', (_, S) => S(9).p99 < .9 * S(8).p99], ['not waiting: quick, a little is missing', (_, S) => S(10).p99 < 125 && S(10).miss > .01 && S(10).miss < .12]],
+    async exact(solve, want, near) { const M = await solve({ rps: 20, m: 40, how: 'index', words: 2, parts: 8, slow: 0, copies: 1, cut: 0 }); /* the last of eight, each exponential: 1 + 1/2 + ... + 1/8 times the average */ const H = [1, 2, 3, 4, 5, 6, 7, 8].reduce((s, k) => s + 1 / k, 0); want(near(M.one, M.svc * H + 1, .03), `last of eight ${M.one}, exact ${M.svc * H + 1}`); },
+    goals: [[['seg', 'm', 40], ['seg', 'parts', 8]], [['seg', 'slow', 1]], [['seg', 'cut', 1]], [['seg', 'cut', 0], ['seg', 'slow', 0], ['seg', 'copies', 2], ['rps', 420]]],
+  },
+  'object-storage': {
+    deck: 'system-design',
+    claims: [
+      ['one server works', (_, S) => !S(1).stuck && S(1).bad === 0], ['half of the photos are on the other', (_, S) => S(2).bad > .2 && S(2).bad < .3], ['the storage has all', (_, S) => S(3).bad === 0], ['uploads fill the servers', (_, S) => S(4).stuck], ['a signed link frees them', (_, S) => S(5).busy < .05], ['a broken line starts again', (_, S) => S(7).waste > .2 && S(7).up99 > 40000], ['pieces', (_, S) => S(8).waste < .03 && S(8).up99 < 18000]],
+    async exact(solve, want, near) { const M = await solve({ rps: 40, how: 'app', n: 2 }); want(near(M.busy, 40 * .55 / 64, .001), `busy ${M.busy}`); const V = await solve({ rps: 60, how: 'direct', n: 2, mb: 60, brk: 1, pieces: 0 }); /* restarted until 15 s hold, with 0.03 breaks a second: (e^0.45 - 1)/0.03 s in all */ const all = (Math.exp(.45) - 1) / .03; want(near(1 + V.waste, all / 15, .05), `sent ${1 + V.waste}, exact ${all / 15}`); },
+    goals: [[['seg', 'how', 'direct'], ['rps', 520]], [['seg', 'mb', 60], ['seg', 'brk', 1]], [['seg', 'pieces', 1]]],
+  },
+  geospatial: {
+    deck: 'system-design',
+    claims: [
+      ['a small town can ask all, a big one cannot', (_, S) => !S(1).stuck && S(2).stuck], ['a strip is still too much', (_, S) => S(3).stuck && S(3).K.avg < 2e4], ['one cell misses the nearest', (_, S) => S(5).wrong > .1 && !S(5).stuck], ['nine do not', (_, S) => S(6).wrong === 0 && !S(6).stuck], ['centre and suburb', (_, S) => S(7).K.most > 10 * S(7).K.least], ['cells that divide are even, and miss nobody', (_, S) => S(8).K.most < 1000 && S(8).wrong === 0], ['positions drown the disk, not the memory', (_, S) => S(9).stuck && S(9).wr > 1 && !S(10).stuck]],
+    async exact(solve, want, near) { const M = await solve({ rps: 200, n: 2000, how: 'all', live: 0 }); want(near(M.busy, 200 * (.5 + 20) / 16000, .001) && near(M.p50, 40 + 1 + 20.5, .01), `busy ${M.busy}, p50 ${M.p50}`); },
+    goals: [[['seg', 'how', 'nine']], [['seg', 'live', 'mem']], [['seg', 'how', 'split'], ['rps', 2100]]],
+  },
 };

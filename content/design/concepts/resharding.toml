@@ -81,51 +81,23 @@ y = 270
 note = "Copies data to its new shard in the background, throttled so live traffic doesn't suffer, then keeps the copy up to date until the switch."
 
 [[sim]]
-id = "mod"
-title = "hash mod N: adding one shard moves 80% of keys"
-intro = "Keys are placed with hash(key) mod 4. The data has grown, so a fifth shard is added and the formula becomes hash(key) mod 5."
-outro = "Over any 20 hash values in a row, only 4 give the same answer mod 4 and mod 5, so 80% of keys changed shard to gain one shard's worth of capacity. The formula ties every key's home to N, so changing N moves almost everything. Consistent hashing and fixed slots break that tie."
-data = {router = "hash mod 4"}
-stats = {"Keys that must move" = "0%"}
+id = "live"
+title = "Resharding, live"
+live = "resharding"
+intro = "A chat app keeps its messages on four shards, 2,000 GB in all, and they are nearly full. A fifth shard is ready. A fifth of the rows has to move there while millions of people keep writing."
+outro = "You closed the app to copy, then copied while it was open, first too fast and then too forgetfully, and in the end switched without anybody noticing. Now move the rows yourself."
 step = [
-  {from = "app", to = "router", msg = "get user:13", talk = "Where is user 13?", say = "Say user 13's key hashes to 13."},
-  {from = "router", to = "s2", msg = "13 mod 4 = 1", talk = "Shard 2 (index 1).", say = "13 mod 4 is 1, so it lives on shard 2."},
-  {from = "router", to = "s5", msg = "map: hash mod 5", talk = "Now there are five shards.", say = "Shard 5 is added and the router switches to mod 5.", data = {router = "hash mod 5"}},
-  {from = "router", to = "s4", msg = "13 mod 5 = 3", talk = "Shard 4 now?", say = "13 mod 5 is 3: the key now belongs on shard 4, though shard 4 is not new. It must move between two old shards.", ask = {q = "What share of all keys changes shard going from mod 4 to mod 5?", options = ["About 20%, the new shard's share", "About 50%", "About 80%"], answer = 2, why = "Only hash values where h mod 4 equals h mod 5 stay put: 4 out of every 20."}},
-  {from = "mig", to = "s1", msg = "copy 80% of 2 TB", talk = "1.6 TB to shuffle around.", say = "1.6 TB must be copied at 100 MB/s: about 4.4 hours of heavy copying between every pair of shards.", ms = 16000000, took = "1.6 TB at 100 MB/s", stats = {"Keys that must move" = "80%"}},
-]
-
-[[sim]]
-id = "slots"
-title = "Fixed slots: move only what the new shard takes"
-intro = "Now keys hash into 16,384 fixed slots (as Redis Cluster does), and the router maps ranges of slots to shards. The number of slots never changes."
-outro = "Because keys are tied to slots, not to the number of shards, adding a shard only reassigns slots. Each old shard handed over a fifth of its slots, so 20% of keys moved: exactly the new shard's share. Consistent hashing with virtual nodes gets the same result with a ring. While a slot is moving, the router sends requests to whichever shard currently has the data."
-data = {router = "4 shards × 4,096 slots"}
-stats = {"Keys that must move" = "0%"}
-step = [
-  {from = "app", to = "router", msg = "get user:13", talk = "Where is user 13?", say = "user:13 hashes to slot 5,061."},
-  {from = "router", to = "s2", msg = "slot 5,061 → shard 2", talk = "Slots 4,096-8,191 are shard 2.", say = "Shard 2 owns slots 4,096 to 8,191."},
-  {from = "router", to = "s5", msg = "add shard 5", talk = "A new shard, owning no slots yet.", say = "Shard 5 joins with no slots."},
-  {from = "mig", to = "s1", msg = "move 819 slots → shard 5", talk = "Take a fifth of shard 1's slots.", say = "The migration takes about a fifth of each old shard's slots (819 of 4,096) and copies those keys to shard 5.", ask = {q = "Does user:13 move?", options = ["Yes, everything is reshuffled", "Only if slot 5,061 is among the slots handed to shard 5", "Never"], answer = 1, why = "Keys only move with their slot, and only the slots given to the new shard move."}},
-  {from = "mig", to = "s5", msg = "copy 20% of keys", talk = "400 GB, not 1.6 TB.", say = "20% of the data, 400 GB, moves: about 67 minutes at 100 MB/s, a quarter of the mod-N copy.", ms = 4000000, took = "400 GB at 100 MB/s", stats = {"Keys that must move" = "20%"}},
-  {from = "router", to = "s5", msg = "slots 0-818 → shard 5", talk = "Map updated.", say = "When a slot's copy is complete, the router's map is updated for that slot, one slot at a time.", data = {router = "5 shards × ~3,277 slots"}},
-]
-
-[[sim]]
-id = "online"
-title = "Online migration: copy, double-write, verify, switch"
-intro = "400 GB must move to shard 5. Stopping writes for the 67-minute copy would be an outage, so the move is done while the app keeps running."
-outro = "The long copy happened in the background; writes kept flowing to the old shard and, from the double-write phase on, to the new one too. A verify step caught drift before anything depended on the new shard. Users saw only a few seconds of cut-over, and the old copy was kept until the new shard had proved itself, so the switch could be undone."
-data = {s5 = "empty", router = "moving slots → shard 1"}
-stats = {"Writes stopped for" = "0 s"}
-step = [
-  {from = "mig", to = "s1", msg = "1. bulk copy (snapshot)", talk = "Copying a snapshot of the moving slots.", say = "Phase 1: copy a snapshot of the moving data, throttled so live queries are not starved.", ms = 4000000, took = "400 GB at 100 MB/s"},
-  {from = "mig", to = "s5", msg = "write snapshot", talk = "Loaded.", say = "The new shard now has the data as of an hour ago.", data = {s5 = "snapshot (1 h old)"}},
-  {from = "mig", to = "s1", msg = "2. replay changes (CDC)", talk = "Here's everything that changed since.", say = "Phase 2: replay every change made since the snapshot, read from the old shard's change log, until the new shard has caught up.", data = {s5 = "seconds behind"}},
-  {from = "router", to = "s5", msg = "3. double-write", talk = "Writes go to both now.", say = "Phase 3: new writes go to the old and new shard. Reads still come from the old one.", ask = {q = "Why keep reading from the old shard during double-writes?", options = ["It is faster", "The new shard is not yet verified; the old one is still the source of truth", "Reads can't go to two shards"], answer = 1, why = "Switch reads only after the copy is checked. Until then, the old shard remains authoritative and the move can be abandoned."}},
-  {from = "mig", to = "s5", msg = "4. verify checksums", talk = "Every row matches.", say = "Phase 4: compare row counts and checksums per key range; fix any drift.", data = {s5 = "verified"}},
-  {from = "router", to = "s5", msg = "5. switch reads + writes", talk = "Shard 5 owns these slots now.", say = "Phase 5: a brief pause (a few seconds) to drain in-flight writes, then the router map is flipped.", data = {router = "moving slots → shard 5"}, stats = {"Writes stopped for" = "about 5 s"}},
-  {from = "router", to = "s1", msg = "6. clean up later", talk = "Delete the old copy… next week.", say = "Phase 6: the old copy is deleted only after the new shard has run cleanly for a while.", ask = {q = "Why keep the old copy for a while after switching?", options = ["For extra read capacity", "So the switch can be undone if the new shard misbehaves", "It cannot be deleted"], answer = 1, why = "Until the new shard has run cleanly under real traffic, the old copy is the way back."}},
+  {from = "app", to = "router", msg = "Four shards", kind = "how it works", t = "Four shards, and they hold", say = "2,600 requests a second are spread evenly over four shards. Every message belongs to one of 16,384 fixed **slots**, and the router keeps a list of which shard has which slot. That list will be useful soon.", idea = "Slots never change. Only who has them.", panel = "each"},
+  {from = "app", to = "router", msg = "Nearly full", kind = "problem", t = "The app grows", say = "3,400 requests a second, and each shard is 85% busy. Next month it will be too much. It is time for a fifth shard.", idea = "Split again while there is still room to work.", set = {rps = 3400}, panel = "each"},
+  {from = "app", to = "router", msg = "An empty shard", kind = "impact", t = "A new shard does not help yet", say = "The fifth shard stands there and does nothing. It has no rows, so the router sends it nothing. A fifth of all slots, 400 GB, has to get there first.", idea = "A new shard only helps once it has the data.", set = {at = "empty"}, panel = "move"},
+  {from = "app", to = "router", msg = "Close the app?", kind = "problem", t = "Stop, copy, open again", say = "The simple way: let nobody in, copy, open. Nothing changes while you copy, so nothing can go wrong. But 400 GB at 200 MB a second takes 33 minutes, and all that time every request fails.", idea = "Safe, and your users are gone.", set = {at = "stop"}, panel = "move"},
+  {from = "app", to = "router", msg = "Stay open", kind = "problem", t = "Copy while people write", say = "So the app stays open and the copy runs beside it. But the rows are read from the same four shards that are already busy. Now they are overloaded, and everybody waits.", idea = "A copy is work too, for those who have least time.", set = {at = "copy"}, panel = "pace"},
+  {from = "app", to = "router", msg = "Slower", kind = "solution", t = "Copy slowly", say = "At 50 MB a second the old shards hardly notice. It takes over two hours instead of half an hour, but nobody is waiting for it. Good tools slow down by themselves when the shards get busy.", idea = "A copy nobody waits for may take its time.", set = {pace = 50}, panel = "pace"},
+  {from = "app", to = "router", msg = "Too late", kind = "impact", t = "Changed after it was copied", say = "A row is copied, and a minute later somebody edits it. The change goes to the old shard, and the new one never hears of it. After the switch, hundreds of thousands of changes would be gone.", idea = "A copy is old the moment it is made.", panel = "late"},
+  {from = "app", to = "router", msg = "Write to both", kind = "solution", t = "Every change goes to both places", say = "While the copy runs, the router writes each change of a moving row to the old **and** the new shard. What was copied early is kept up to date. Reads still come from the old one.", idea = "Two places to write, one place to read.", set = {both = 1}, panel = "late"},
+  {from = "app", to = "router", msg = "Compare first", kind = "improvement", t = "Trust, but check", say = "Before the switch, old and new are compared block by block. If something differs, that block is copied again. Until now everything can still be called off, because the old shards have it all.", idea = "Do not take a step you cannot take back before you have checked.", set = {check = 1}, panel = "check"},
+  {from = "app", to = "router", msg = "Switch", kind = "trade-off", t = "Slot by slot", say = "Now the router's list changes: slot after slot belongs to the new shard. If something looks wrong, only one slot is affected. The price was hours of double writing and code that you will throw away.", idea = "Many small switches instead of one big one.", set = {at = "done"}, panel = "plan"},
+  {from = "app", to = "router", msg = "The whole design", kind = "complete design", t = "Five shards, and nobody noticed", say = "Each shard is now 68% busy. The app was never closed, and no change was lost. The same four moves work for almost any big change of data: write to both, copy the old, compare, switch.", idea = "Write to both, copy, compare, switch.", panel = "sum"},
 ]
 
 [play]
@@ -173,18 +145,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Why hash mod N is a trap", text = ["A key's shard depends on N, so adding one shard moves 80% of keys.", "Most of the copying is between old shards, buying no extra capacity."], sim = "mod"},
-  {title = "Slots and consistent hashing", text = ["Keys hash to a fixed set of slots (or points on a ring), and shards own slots.", "Adding a shard moves only the slots it takes over: about 1 ÷ N of the data."], sim = "slots"},
-  {title = "Moving data online", text = ["Copy, catch up, double-write, verify, switch.", "Hours of copying, seconds of disruption, and the old copy kept as a way back."], sim = "online"},
+  {title = "Why hash mod N is a trap", text = ["A key's shard depends on N, so adding one shard moves 80% of keys.", "Most of the copying is between old shards, buying no extra capacity."], sim = "live"},
+  {title = "Slots and consistent hashing", text = ["Keys hash to a fixed set of slots (or points on a ring), and shards own slots.", "Adding a shard moves only the slots it takes over: about 1 ÷ N of the data."], sim = "live"},
+  {title = "Moving data online", text = ["Copy, catch up, double-write, verify, switch.", "Hours of copying, seconds of disruption, and the old copy kept as a way back."], sim = "live"},
 ]
 choose = [
   {q = "You are designing a key-value store that will grow from 4 to 40 nodes over three years. How do you map keys?", option = [
-    {name = "hash(key) mod N", grade = "Weak", text = "Every growth step moves most of the data.", sim = "mod"},
-    {name = "Fixed slots or consistent hashing with virtual nodes", grade = "Strong", text = "Each step moves only the new nodes' share.", sim = "slots"},
+    {name = "hash(key) mod N", grade = "Weak", text = "Every growth step moves most of the data.", sim = "live"},
+    {name = "Fixed slots or consistent hashing with virtual nodes", grade = "Strong", text = "Each step moves only the new nodes' share.", sim = "live"},
   ]},
   {q = "2 TB must move to a new shard and the product cannot go down. How?", option = [
-    {name = "Maintenance window: stop writes, copy, restart", grade = "Weak", text = "Hours of downtime, and no way back if the copy is wrong.", sim = "online"},
-    {name = "Bulk copy, replay changes, double-write, verify, then switch the map", grade = "Strong", text = "Seconds of cut-over and a verified copy.", sim = "online"},
+    {name = "Maintenance window: stop writes, copy, restart", grade = "Weak", text = "Hours of downtime, and no way back if the copy is wrong.", sim = "live"},
+    {name = "Bulk copy, replay changes, double-write, verify, then switch the map", grade = "Strong", text = "Seconds of cut-over and a verified copy.", sim = "live"},
   ]},
 ]
 tradeoffs = [

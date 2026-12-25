@@ -31,7 +31,7 @@ export function stMount(host, L, label){
   host.innerHTML = `<div class="st-stage" id="st-stage"><svg class="sd-svg st-svg" id="st-svg" role="img" aria-label="${esc(label)}"><defs>${s3Grid(ST_F, 'st-fl')}</defs><g class="st-world"><rect class="s3-floor" x="-4000" y="-4000" width="8000" height="8000" fill="url(#st-fl)"/><g class="st-wires"></g><g class="st-nodes"></g><g class="st-dots"></g></g></svg>
     <dl class="st-cards" id="st-cards" aria-live="off"></dl>
     <div class="st-tools"><button type="button" class="ghost" id="st-replay"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg>Replay</button><button type="button" class="ghost" id="st-pause" aria-pressed="false">Pause</button></div>
-    <p class="st-legend" aria-label="What the dots are"><span class="req">request</span><span class="res">answer</span><span class="wait">waiting</span>${(L.legend || []).map(([c, w])=> `<span class="${c}">${esc(w)}</span>`).join('')}<i>${(s=> s >= 1 ? `Shown ${s} times slower than real life` : `Shown ${Math.round(1/s)} times faster than real life`)(L.slow || ST_SLOW)}</i></p>
+    <p class="st-legend" aria-label="What the dots are"><span class="req">request</span><span class="res">answer</span><span class="wait">waiting</span>${(L.legend || []).map(([c, w])=> `<span class="${c}">${esc(w)}</span>`).join('')}<i id="st-speed"></i></p>
     <div class="st-panel" id="st-panel" hidden></div></div>`;
   Object.assign(st, {host, L, svg:$('#st-svg'), world:host.querySelector('.st-world'), nodes:new Map(), wires:new Map(), cam:null, dots:[], paused:false, c:null, q:null, t:0, shown:{}});
   st.gW = host.querySelector('.st-wires'); st.gN = host.querySelector('.st-nodes'); st.gD = host.querySelector('.st-dots');
@@ -45,6 +45,8 @@ export function stMount(host, L, label){
 /* ---------- a setting on the board ---------- */
 export function stSet(c, o = {}){
   const L = st.L, go = o.animate && !RM, was = st.M; st.c = c; st.M = L.solve(c); st.sc = L.scene(c, innerWidth <= 640); st.key = o.panel;
+  /* how much slower (or, for minutes of real life, faster) than real life the dots move */
+  const v = st.slow = typeof L.slow==='function' ? L.slow(c) : L.slow || ST_SLOW, say = $('#st-speed'); if(say) say.textContent = v >= 1 ? `Shown ${v} times slower than real life` : `Shown ${Math.round(1/v)} times faster than real life`;
   const now = performance.now(), seen = new Set(); let late = 0;
   st.sc.nodes.forEach(n=>{
     seen.add(n.id); let g = st.nodes.get(n.id);
@@ -124,7 +126,7 @@ function stTick(now){
   const dt = Math.min(60, now - (st.last || now)); st.last = now;
   if(now - st.camT < 900) stCam(now);
   stPlace(now); stCount(now);
-  if(!document.hidden && !RM && !st.paused && now > st.hold) st.t += dt/(st.L.slow || ST_SLOW);
+  if(!document.hidden && !RM && !st.paused && now > st.hold) st.t += dt/st.slow;
   if(!RM) stLive();
   st.raf = requestAnimationFrame(stTick);
 }

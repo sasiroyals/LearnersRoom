@@ -55,48 +55,23 @@ note = "An **inverted index**: word → list of post IDs (and positions), split 
 
 # ---------- chapters ----------
 [[sim]]
-id = "scan"
-title = "Searching with LIKE"
-intro = "The first version searches with `WHERE body LIKE '%red shoes%'` on a billion posts."
-outro = "The database read every post because a B-tree index sorts whole values and cannot find text in the middle. It took minutes and still missed `red, light and fast running shoes`, because the exact characters were not there. Text search needs a different kind of index."
-data = {db = "1 billion posts"}
-stats = {"Posts read" = "0", "Time" = "-"}
+id = "live"
+title = "Search, live"
+live = "search"
+intro = "A newspaper wants a search box. Readers type a few words and expect the best articles at once, out of millions. The board starts with the simplest way, and grows to forty million articles on eight machines."
+outro = "You read every article, then only lists of words, split the lists over eight machines and saw that the slowest one decides. Now run the search yourself."
 step = [
-  {from = "client", to = "api", msg = "q = red shoes", talk = "Find red shoes.", say = "The user searches.", ms = 20, took = "half a round trip"},
-  {from = "api", to = "db", msg = "LIKE '%red shoes%'", talk = "Any posts containing `red shoes`?", say = "A wildcard at the start means no index can help.", ms = 1, took = "one hop in the data centre", ask = {q = "Can the B-tree index on `body` help here?", options = ["Yes", "No: the text could be anywhere inside the value"], answer = 1, why = "B-trees help when the start of the value is known."}},
-  {from = "db", to = "db", msg = "scan 1 billion posts", talk = "Reading every post…", say = "A full scan of hundreds of GB.", wait = "minutes", cat = "disk", stats = {"Posts read" = "1,000,000,000", "Time" = "minutes"}},
-  {from = "db", to = "api", msg = "exact matches only", talk = "Here are the ones with exactly that text.", say = "It misses `Red, light and fast running shoes` and has no idea which result is best.", ms = 1, took = "one hop back"},
-]
-
-[[sim]]
-id = "inverted"
-title = "The inverted index"
-intro = "A search engine keeps an inverted index. When a post is saved, its text is broken into words, normalised, and each word's list gets the post's ID."
-outro = "Two short list lookups and an intersection found the matches among a billion posts in milliseconds. Then each match was scored for relevance, so the best post came first."
-data = {es = "word → post IDs"}
-stats = {"Lists read" = "0", "Time" = "-"}
-step = [
-  {from = "client", to = "api", msg = "q = Red Shoes", talk = "Find Red Shoes.", say = "The user searches.", ms = 20, took = "half a round trip"},
-  {from = "api", to = "es", msg = "match: red shoes", talk = "Posts with `red` and `shoes`?", say = "The query text goes through the same **analyser** as the posts: lower-case, split into words, stem `shoes` to `shoe`.", ms = 1, took = "one hop in the data centre", code = "\"Red Shoes\" → [red, shoe]"},
-  {from = "es", to = "es", msg = "red → [1, 3, 6, 8, …]", talk = "Here is the list for `red`.", say = "Each word's **posting list** is stored sorted by post ID.", ms = 3, took = "reading a posting list", stats = {"Lists read" = "1"}},
-  {from = "es", to = "es", msg = "shoe → [1, 2, 3, 5, 8, …]", talk = "And the list for `shoe`.", say = "The second list.", ms = 3, took = "reading a posting list", stats = {"Lists read" = "2"}, ask = {q = "Which posts have both words?", options = ["Posts in either list", "Posts in both lists: 1, 3, 8"], answer = 1, why = "An AND query intersects the lists; sorted lists make that fast."}},
-  {from = "es", to = "es", msg = "score: BM25", talk = "Post 3 says `red shoes` twice. It goes first.", say = "**Ranking**: posts score higher when they use the query words more often, and rare words count for more than common ones.", ms = 5, took = "scoring the matches"},
-  {from = "es", to = "api", msg = "top 20 IDs", talk = "Top 20 post IDs.", say = "The search index returns IDs and scores.", ms = 1, took = "one hop back", ask = {q = "Why fetch the posts from the database instead of showing what the index holds?", options = ["The index is the source of truth", "The database is the source of truth and has the latest full post"], answer = 1, why = "The search index is a copy built for finding. The database holds the real, current data."}, stats = {"Time" = "about 15 ms"}},
-  {from = "api", to = "db", msg = "fetch posts by ID", talk = "Details for these 20.", say = "Fast primary-key lookups in the source of truth.", ms = 4, took = "20 lookups by ID"},
-]
-
-[[sim]]
-id = "sync"
-title = "Keeping the index up to date"
-intro = "The database is the source of truth; the search index is a copy organised for search. A user edits a post."
-outro = "The change flowed from the database through a change stream into the search index in about a second. Search is **eventually consistent** with the database: a brand-new post may take a moment to appear in search."
-data = {es = "post 9: old text"}
-stats = {"Index lag" = "-"}
-step = [
-  {from = "api", to = "db", msg = "UPDATE post 9", talk = "Save the edited post.", say = "The write goes to the database only.", ms = 4, took = "an indexed write", cat = "disk"},
-  {from = "db", to = "cdc", msg = "change event: post 9", talk = "Post 9 changed.", say = "**Change data capture** reads the database's log and publishes each change.", ms = 50, took = "reading the database log"},
-  {from = "cdc", to = "es", msg = "reindex post 9", talk = "Update post 9 in the index.", say = "The indexer analyses the new text and updates the posting lists.", ms = 200, took = "indexing and refresh", data = {es = "post 9: new text"}, stats = {"Index lag" = "about 1 s"}, ask = {q = "Why not write to the search index directly from the API too?", options = ["Two separate writes can fail half way and drift apart", "It would be faster, so always do it"], answer = 0, why = "One source of truth plus a reliable change stream keeps them in step, even after crashes."}},
-  {from = "client", to = "api", msg = "search again", talk = "Search for my edit.", say = "Within about a second, search sees the change.", ms = 20, took = "half a round trip"},
+  {from = "client", to = "api", msg = "Read it all", kind = "how it works", t = "Look into every article", say = "The paper is young and has 10,000 articles. For each question the database reads all of them and keeps those with “bike” in them. That takes 10 ms, and nobody complains.", idea = "Small enough to read it all.", panel = "scan"},
+  {from = "client", to = "api", msg = "A million", kind = "problem", t = "It still reads all of them", say = "Years later there are a million articles. Reading them takes a whole second, for every question, even if only three articles match. A hundred readers a second are far too many.", idea = "The work grows with what you have, not with what you find.", set = {m = 1}, panel = "scan"},
+  {from = "client", to = "api", msg = "Lists of words", kind = "solution", t = "Turn it around", say = "Like the index at the back of a book: for each **word** a list of the articles it is in. It is made once, when an article comes in. To find “bike”, read one list. This is an **inverted index**.", idea = "Do the reading before anybody asks.", set = {how = "index"}, panel = "lists"},
+  {from = "client", to = "api", msg = "Two words", kind = "how it works", t = "Articles in both lists", say = "For “red bike” it takes both lists and keeps what is in both. The lists are sorted, so one walk along them is enough. Words are also made equal first: Bikes, BIKE and bike share one list.", idea = "Two lists, one walk.", set = {words = 2}, panel = "both"},
+  {from = "client", to = "api", msg = "The best first", kind = "improvement", t = "Points for each article", say = "Thousands match, and readers look at ten. So each article gets points. A word that is in few articles counts more than one that is everywhere. Good engines also look at how often and where it stands.", idea = "Rare words say more.", panel = "rank"},
+  {from = "client", to = "api", msg = "Forty million", kind = "problem", t = "The lists get long too", say = "The paper buys the archives of others: forty million articles. The list for “bike” alone is now so long that one search takes 240 ms. One machine cannot do that a hundred times a second.", idea = "Lists make it a lot better, not endless.", set = {m = 40}, panel = "scan"},
+  {from = "client", to = "api", msg = "Eight parts", kind = "solution", t = "Every machine searches its own part", say = "The articles are split over eight machines, each with its own lists. The search server asks **all eight** at the same time and merges the best ten of each. A part needs only 31 ms.", idea = "Split the articles, ask all, merge.", set = {parts = 8}, panel = "parts"},
+  {from = "client", to = "api", msg = "The slowest", kind = "impact", t = "You wait for the last one", say = "The answer is ready when the last part is. And now one machine is only half as fast. Seven are done and wait for it, for every single question.", idea = "The more you ask, the surer one is slow.", set = {slow = 1}, panel = "slow"},
+  {from = "client", to = "api", msg = "A second copy", kind = "improvement", t = "Two machines for each part", say = "Each part now has a copy, and a question goes to the one that will answer sooner. The slow machine gets little work, and if one breaks, the other carries on.", idea = "Copies share the work, and cover for each other.", set = {copies = 2}, panel = "slow"},
+  {from = "client", to = "api", msg = "Do not wait", kind = "trade-off", t = "Nearly all is good enough", say = "After 80 ms the search server answers with what it has. Some articles are missing now, and readers hardly notice. In a bank that would be wrong, here it is a fine deal.", idea = "Decide how long an answer may take.", set = {cut = 1}, panel = "cut"},
+  {from = "client", to = "api", msg = "The whole design", kind = "complete design", t = "A second place for the same articles", say = "Lists of words, eight parts, two copies, an answer in time. The articles themselves stay in the database, and new ones can be found after about a second. If the lists are lost, they are built again.", idea = "The database keeps it. The search finds it.", panel = "fresh"},
 ]
 
 [play]
@@ -147,20 +122,20 @@ numbers = [
 ]
 how_intro = "The three chapters, plus typeahead."
 how = [
-  {title = "Why LIKE does not scale", text = ["Leading wildcards cannot use a B-tree, so the database reads everything. It also matches raw characters, not words."], sim = "scan"},
-  {title = "How the inverted index works", text = ["Analyse text into terms, store a posting list per term, intersect lists at query time, rank the matches. Shard the index by document across machines and query all shards in parallel."], sim = "inverted"},
-  {title = "Keeping it in sync", text = ["Write to the database; stream changes to the indexer. Accept a second or so of lag, and rebuild the index from the database when needed."], sim = "sync"},
+  {title = "Why LIKE does not scale", text = ["Leading wildcards cannot use a B-tree, so the database reads everything. It also matches raw characters, not words."], sim = "live"},
+  {title = "How the inverted index works", text = ["Analyse text into terms, store a posting list per term, intersect lists at query time, rank the matches. Shard the index by document across machines and query all shards in parallel."], sim = "live"},
+  {title = "Keeping it in sync", text = ["Write to the database; stream changes to the indexer. Accept a second or so of lag, and rebuild the index from the database when needed."], sim = "live"},
   {title = "Typeahead", text = ["Search-as-you-type uses prefix structures (a trie, or edge n-grams in the index) and caches the most popular prefixes, because it fires on every keystroke."]},
 ]
 choose = [
   {q = "A marketplace with 50 million listings needs keyword search with typo tolerance and relevance. What do you use?", option = [
     {name = "LIKE queries on the listings table", grade = "Weak", text = "Full scans on every search, no relevance, no typo handling."},
-    {name = "Elasticsearch fed by a change stream from the database", grade = "Strong", text = "Inverted index, analysers, fuzzy matching and BM25 ranking, kept in sync within seconds.", sim = "inverted"},
+    {name = "Elasticsearch fed by a change stream from the database", grade = "Strong", text = "Inverted index, analysers, fuzzy matching and BM25 ranking, kept in sync within seconds.", sim = "live"},
     {name = "A Redis set per word, built by hand", grade = "Weak", text = "Reinvents a search engine without ranking, stemming or sharding."},
   ]},
   {q = "After adding search, new posts sometimes take a second to appear in results. A product manager calls it a bug. What do you say?", option = [
     {name = "Write to the index synchronously in the same request as the database", grade = "Weak", text = "Two writes that can fail separately; search still refreshes on an interval."},
-    {name = "It is expected: search is an eventually consistent copy; show the user's own new post from the database directly", grade = "Strong", text = "Keep one source of truth, and use read-your-writes for the author.", sim = "sync"},
+    {name = "It is expected: search is an eventually consistent copy; show the user's own new post from the database directly", grade = "Strong", text = "Keep one source of truth, and use read-your-writes for the author.", sim = "live"},
   ]},
 ]
 tradeoffs = [
