@@ -64,47 +64,25 @@ note = "Embeds each question with the same model, then asks the vector store for
 
 # ---------- chapters ----------
 [[sim]]
-id = "split"
-title = "Cutting a document into chunks"
-intro = "A travel policy arrives. The question we care about later: \"How much can I spend on a hotel in London?\" Its answer is one sentence in the middle of the document."
-outro = "Small chunks with no overlap cut the answer sentence in two, so neither half matches the question well. A quarter of overlap kept it whole. Cutting at sentence boundaries helps even more."
-data = {docs = "travel-policy.pdf"}
+id = "live"
+title = "Cutting up a library, live"
+live = "chunking-embeddings"
+intro = "There are 200,000 documents in your company, and people want to ask them questions. A search by meaning needs each text as a list of numbers. So you give every document to an encoder, and put the lists into a store. What should one list stand for?"
+outro = "Pieces of a sensible size, a little said twice, and one encoder for both sides. Now you are the one with the scissors."
 step = [
-  {from = "docs", to = "queue", msg = "new: travel-policy.pdf", talk = "A new document.", say = "Every added, changed or deleted document becomes a message, so the index can follow."},
-  {from = "queue", to = "chunker", msg = "about 220 tokens of text", talk = "Split this, please.", say = "Embedding models read a limited number of tokens, and one vector for a whole file blurs every topic in it together, so documents are cut into **chunks**."},
-  {from = "chunker", to = "chunker", msg = "50-token chunks, no overlap", talk = "Five small pieces.", say = "The hotel sentence falls across a boundary: \"Hotel stays in London are reimbursed up to\" … \"£180 a night\".", ask = {q = "Which chunk would answer the hotel question?", options = ["The first half: it mentions London hotels", "Neither one well: the amount is in one chunk, the city in the other", "Both equally"], answer = 1, why = "Each half has only part of the fact. A search may find the first half and the model never sees £180."}},
-  {from = "chunker", to = "chunker", msg = "50-token chunks, 25% overlap", talk = "Each chunk repeats the end of the one before.", say = "**Overlap** makes neighbouring chunks share their edges, so a sentence cut at one boundary is whole in the next chunk. It costs more chunks: here 6 instead of 5."},
-  {from = "chunker", to = "embed", msg = "chunks + title + source", talk = "Here are the pieces, labelled.", say = "Each chunk keeps its document title, section and link, so answers can cite where they came from."},
+  {from = "docs", to = "queue", msg = "In one piece", kind = "how it works", t = "One list for a whole document", say = "The travel rules go into the encoder **as they are**, and out comes one list of numbers. It has to stand for everything: flights, taxis, food, and one sentence on hotels in London. So it stands for a bit of everything.", idea = "Mix all the paints, and you get brown.", panel = "whole"},
+  {from = "docs", to = "queue", msg = "Hardly found", kind = "problem", t = "The answer is a tenth of the text", say = "Now Ann asks for the hotel price in London. Her question is about one thing, and **the list is about ten**. So it does not lie near. And if it is found after all, the model has to read the whole document for one sentence.", idea = "The needle is in there. So is the hay.", set = {ask = 1}, panel = "whole"},
+  {from = "docs", to = "queue", msg = "Scissors", kind = "insight", t = "Cut it into pieces of one topic", say = "You cut each document **into pieces**, and each piece gets a list of its own. Small ones, you think, so that each is about one thing. The sample beside the board is a quarter of a real page, and it has become five pieces.", idea = "One card, one thought.", set = {size = 200}, panel = "cut"},
+  {from = "docs", to = "queue", msg = "Cut in two", kind = "problem", t = "The city here, the price there", say = "But look where the scissors went. One piece says: hotel stays in **London** are reimbursed up to. The next one says: **£180** a night. Each has half of the answer, and half an answer helps nobody.", idea = "Scissors do not read.", panel = "cut"},
+  {from = "docs", to = "queue", msg = "Say it twice", kind = "solution", t = "The end of one, the start of the next", say = "Each piece now **begins with the end** of the one before, about a quarter of it. What is cut at one edge is whole in the next piece. That makes a few more pieces, and the answer is found again.", idea = "Roof tiles overlap for the same reason.", set = {ov = 0.25}, panel = "cut"},
+  {from = "docs", to = "queue", msg = "Four times larger", kind = "trade-off", t = "What if you do not cut so finely?", say = "Large pieces cut hardly anything in two. But now the answer is only **an eighth of its piece**, so it is harder to find. And five of them make a long prompt, which you pay for with every question. Most people end up with 200 to 500 tokens.", idea = "Too small loses the fact, too large hides it.", set = {size = 800}, panel = "size"},
+  {from = "docs", to = "queue", msg = "Into numbers", kind = "how it works", t = "What the encoder gives you", say = "You settle on **400 tokens**. For each piece the encoder writes 768 numbers. Texts that mean something similar get similar numbers, even if they share no word. One small GPU does hundreds of pieces a second.", idea = "Meaning becomes a place on a map.", set = {size = 400}, panel = "list"},
+  {from = "docs", to = "queue", msg = "The library", kind = "improvement", t = "All documents in half an hour", say = "Now all of them: **two million pieces**. One encoder needs an hour and a half. But no piece needs another, so four encoders need a quarter of that, and it costs the same. It is little more than a dollar.", idea = "Work that can be split costs no more when it is quick.", set = {n = 4, rps = 100}, panel = "lib"},
+  {from = "docs", to = "queue", msg = "A larger one?", kind = "trade-off", t = "Finer numbers, and more of them", say = "A larger encoder tells **finer differences** apart. It is three times as dear, and its lists are longer, so the store grows, too. Try it with fifty questions from your own people, and look which one finds the right page.", idea = "Do not ask which is best. Ask which is best for you.", set = {rps = 0.4}, panel = "model"},
+  {from = "docs", to = "queue", msg = "Another encoder", kind = "problem", t = "Numbers of two languages", say = "Then someone puts **a newer encoder** in for the questions, and forgets the documents. Both write 768 numbers, so there is no error. But the numbers mean something else, and Ann gets any page at all.", idea = "Two maps, and the same grid square is another town.", set = {mix = 1}, panel = "mix"},
+  {from = "docs", to = "queue", msg = "All together", kind = "complete design", t = "The complete design", say = "Pieces of **a sensible size**, cut at the ends of sentences, with a bit said twice. Each knows where it comes from. And one encoder for the documents and the questions. If you ever change it, change it for all.", idea = "The search can only find what you have cut well.", set = {mix = 0}, panel = "sum"},
 ]
 
-[[sim]]
-id = "embed"
-title = "From chunks to vectors"
-intro = "Now the whole library: 200,000 documents, about 600 million tokens. Chunks of 400 tokens with 50 tokens of overlap."
-outro = "About 1.7 million chunks, 1.4 hours of one L4 GPU (about $1.10) and 5.7 GB of index. Embedding a library once is cheap; what costs money is re-embedding it and serving it."
-stats = {"Chunks" = "-", "GPU time" = "-", "Index" = "-"}
-step = [
-  {from = "chunker", to = "embed", msg = "600M tokens ÷ 350 new tokens per chunk", talk = "About 1.7 million chunks.", say = "Each chunk adds 350 new tokens and repeats 50 from the one before.", stats = {"Chunks" = "1.71 million"}},
-  {from = "embed", to = "embed", msg = "686M tokens at 137,500 tokens/s", talk = "Encoding on one L4.", say = "An encoder does 2 × parameters operations per token: a 110M-parameter base model reaches about **137,500 tokens a second** on an L4 at a quarter of its peak.", stats = {"GPU time" = "1.4 h on 1 L4"}, ask = {q = "How would you finish in under 10 minutes?", options = ["A bigger chunk size", "Run 9 or more GPUs in parallel: chunks are independent", "It cannot be done"], answer = 1, why = "Each chunk is embedded on its own, so the work splits across as many GPUs as you like."}},
-  {from = "embed", to = "vector", msg = "1.7M × 768 numbers", talk = "Store the vectors.", say = "768 float32 numbers are 3 KB per chunk; with graph links and metadata about 3.3 KB.", stats = {"Index" = "5.7 GB"}},
-  {from = "app", to = "embed", msg = "embed the question", talk = "Same model for the question.", say = "Questions and chunks must go through the **same model**: vectors from different models live in different spaces and cannot be compared."},
-  {from = "app", to = "vector", msg = "nearest 50 chunks", talk = "Which chunks are closest?", say = "The question's vector is compared with the chunks' vectors. Chunk size decides what comes back: whole facts, not fragments."},
-]
-
-[[sim]]
-id = "size"
-title = "Choosing the chunk size"
-intro = "Bigger chunks are fewer and keep more context together; smaller chunks are more precise but split more facts. And every retrieved chunk is pasted into the prompt."
-outro = "Most systems start with a few hundred tokens, cut at headings and sentences, with 10 to 25% overlap, then measure retrieval on their own questions. Size also sets the prompt: five 800-token chunks make a 4,000-token prompt, which the GPU must read for every question."
-stats = {"Prompt from 5 chunks" = "-"}
-step = [
-  {from = "chunker", to = "embed", msg = "200-token chunks: 3.4M of them", talk = "Small chunks.", say = "Precise matches, but more facts are cut and each chunk has less context.", stats = {"Prompt from 5 chunks" = "1,000 tokens"}},
-  {from = "chunker", to = "embed", msg = "800-token chunks: 0.86M", talk = "Big chunks.", say = "Facts stay together, but one chunk mixes several topics, so its vector matches each of them less sharply.", stats = {"Prompt from 5 chunks" = "4,000 tokens"}, ask = {q = "What else grows when chunks get bigger?", options = ["Nothing", "The prompt: retrieved chunks are pasted into it, so prefill time and cost per answer rise", "The number of vectors"], answer = 1, why = "Five 800-token chunks are 4,000 prompt tokens per question, read by the GPU every time."}},
-  {from = "chunker", to = "embed", msg = "split at headings and sentences", talk = "Cut where the text breaks.", say = "**Structure-aware** chunking follows headings, paragraphs and sentences instead of a fixed count, and keeps tables whole.", ask = {q = "A policy has a table of limits per city. How should the chunker treat it?", options = ["Cut it every 400 tokens like any text", "Keep the table whole in one chunk, with its heading", "Drop tables"], answer = 1, why = "A half table loses its column headings; keep structure together."}},
-  {from = "app", to = "vector", msg = "measure on real questions", talk = "Does the right chunk come back?", say = "Keep a set of real questions with the chunks that answer them, and compare settings by how often the right chunk is in the top results."},
-]
-
-# ---------- playground ----------
 [play]
 intro = "The ingestion pipeline during a big import: chunks a second flowing from the change queue through the chunkers and the embedding GPUs into the vector store. Each L4 embeds about 344 chunks of 400 tokens a second."
 rps = 300
@@ -150,18 +128,18 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Chunks", text = ["Cut documents into pieces the model can read and the search can match sharply.", "Overlap keeps boundary sentences whole."], sim = "split"},
-  {title = "Vectors", text = ["An encoder turns each chunk into numbers; throughput follows its size.", "Questions must use the same model."], sim = "embed"},
-  {title = "Size", text = ["Small chunks split facts; big ones blur topics and make prompts long.", "Measure on real questions."], sim = "size"},
+  {title = "Chunks", text = ["Cut documents into pieces the model can read and the search can match sharply.", "Overlap keeps boundary sentences whole."], sim = "live"},
+  {title = "Vectors", text = ["An encoder turns each chunk into numbers; throughput follows its size.", "Questions must use the same model."], sim = "live"},
+  {title = "Size", text = ["Small chunks split facts; big ones blur topics and make prompts long.", "Measure on real questions."], sim = "live"},
 ]
 choose = [
   {q = "Answers often quote half a rule and miss the number that follows. What do you change first?", option = [
-    {name = "Cut at sentence boundaries and add 10 to 25% overlap", grade = "Strong", text = "Facts on chunk boundaries stay whole in at least one chunk.", sim = "split"},
+    {name = "Cut at sentence boundaries and add 10 to 25% overlap", grade = "Strong", text = "Facts on chunk boundaries stay whole in at least one chunk.", sim = "live"},
     {name = "Switch to a bigger generator model", grade = "Weak", text = "The generator never saw the number: retrieval handed it a broken chunk."},
   ]},
   {q = "You want to try a better embedding model. What must happen to the index?", option = [
     {name = "Embed new documents with the new model, keep old vectors", grade = "Weak", text = "Old and new vectors are in different spaces; searches mix incomparable numbers."},
-    {name = "Re-embed every chunk into a new index, then switch questions and index together", grade = "Strong", text = "Same model for chunks and questions, always.", sim = "embed"},
+    {name = "Re-embed every chunk into a new index, then switch questions and index together", grade = "Strong", text = "Same model for chunks and questions, always.", sim = "live"},
   ]},
 ]
 tradeoffs = [

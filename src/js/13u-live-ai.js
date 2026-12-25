@@ -24,6 +24,24 @@ export function kaiTalk({n, rate, seed, keep, path, seats, read, write, stream =
       yield ['in', g.work, A + T, null, 'up']; s.free(g.seat); yield* back('res');
     }});
 }
+/* a question that has to be looked up: the last part of front asks the others, one after another. stops: [part, seconds, words] in their order, or a list of
+   them that are asked together; words: how often some of the answer is already on its way back. Hops inside a data centre take half a millisecond; on the
+   board they are drawn for as long as look, so that the order can be seen. */
+export function kaiStops({n, rate, seed, keep, front, stops, seats = {}, look = 300, cls = 'req', no, even}){
+  const G = {}, H = keep ? look : .5, of = (v, s, r)=> typeof v==='function' ? v(s, r) : v, me = front[front.length - 1], up = front.slice(0, -1).map((p, i)=> [p, front[i + 1]]), down = up.slice().reverse();
+  return kPlay({n, rate, seed, keep, even, *make(r, s){
+    const dot = of(cls, s, r), back = function*(c){ for(const [a, b] of down) yield ['back', a, b, H, c]; };
+    const ask = function*([id, sec, words]){
+      const S = G[id] || (G[id] = s.st(id, seats[id] || 1e6)); yield ['go', me, id, H, 'up'];
+      if(keep && words) for(let i = 1; i < words; i++) s.at(s.t + sec*1000*i/words, ()=> s.side(function*(){ yield ['back', me, id, H, 'res']; yield* back('res'); }));
+      yield ['in', S, sec*1000, me, 'up']; yield ['back', me, id, H, 'res'];
+    };
+    for(const [a, b] of up) yield ['go', a, b, H, dot];
+    if(no && no(s, r)){ r.bad = 1; yield* back('fail'); return; }
+    for(const x of of(stops, s, r)) if(Array.isArray(x[0])) yield ['all', x.map(ask)]; else yield* ask(x);
+    yield* back(r.end || 'res');
+  }});
+}
 /* money for one answer, and for a month of n copies */
 export const kaiEach = S=> S.usdHour/(S.rps*3600), kaiMonth = (S, n)=> S.usdHour*730*n;
 export const kaiUsd = v=> !isFinite(v) ? '–' : v >= 100 ? '$' + Math.round(v).toLocaleString('en') : v >= 1 ? '$' + v.toFixed(2) : v >= .01 ? (v*100).toFixed(1) + ' ¢' : (v*100).toFixed(v < .0001 ? 4 : 3) + ' ¢';

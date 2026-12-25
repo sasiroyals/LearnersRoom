@@ -82,44 +82,25 @@ note = "Embeds questions with the same model as the index it reads."
 
 # ---------- chapters ----------
 [[sim]]
-id = "stream"
-title = "Changes in minutes, not tomorrow"
-intro = "HR changes the London hotel limit from £180 to £200 at 10:00. How soon do answers say £200?"
-outro = "With a nightly rebuild, answers stay wrong until the next night: on average 12 hours, up to a day. Streamed through change capture, the new chunks are searchable within seconds. 100,000 changed documents a day is only about 10 chunks a second on average."
-stats = {"Answers wrong for" = "-"}
+id = "live"
+title = "Yesterday's answer, live"
+live = "index-freshness"
+intro = "Your assistant finds the right page and answers from it. At ten in the morning somebody raises the hotel limit in London from £180 to £200. At eleven Ann asks. The page is right, the model is good, and the answer is still wrong."
+outro = "Follow the changes, keep large and small apart, hide what is deleted, and build the new beside the old. Now keep it fresh yourself."
 step = [
-  {from = "db", to = "cdc", msg = "UPDATE travel-policy", talk = "The policy changed.", say = "**Change data capture** reads the database's log, so no change is missed and the order is kept."},
-  {from = "cdc", to = "queue", msg = "doc 81231 changed", talk = "One event per change.", say = "A queue absorbs bursts, such as a bulk import."},
-  {from = "queue", to = "worker", msg = "re-chunk doc 81231", talk = "Rebuild this document's chunks.", say = "The worker re-chunks the new text, deletes the document's old chunks by document id, and inserts the new ones.", ask = {q = "Why delete all the document's old chunks instead of updating the one that changed?", options = ["It is faster", "Chunk boundaries move when text changes, so old and new chunks do not line up; replace them as a set by document id", "Vector stores cannot update"], answer = 1, why = "Keying chunks by document id makes replacement and deletion exact."}},
-  {from = "worker", to = "embed", msg = "9 chunks", talk = "Embed these.", say = "A 3,000-token document is about 9 chunks: a few milliseconds of GPU."},
-  {from = "worker", to = "blue", msg = "upsert 9, delete 9 old", talk = "Searchable now.", say = "Seconds after the edit, answers say £200.", stats = {"Answers wrong for" = "seconds (nightly: until tomorrow)"}},
+  {from = "db", to = "cdc", msg = "One hour ago", kind = "problem", t = "The page says 200, the answer says 180", say = "The store is built **once a night**. That was last night, and the limit was changed this morning. So Ann reads £180, with a neat link to a page that says £200. She will have to wait until tomorrow for the right answer.", idea = "A copy only knows what was true when it was made.", panel = "old"},
+  {from = "db", to = "cdc", msg = "Fifty thousand", kind = "impact", t = "Always the wrong ones", say = "In your company about **100,000 pages change every day**. So at any moment, some 50,000 are old in the store. That is only one in a hundred. But nobody asks about the page that has been the same for years. They ask about what is new.", idea = "The few that are old are the ones people need.", panel = "wrong"},
+  {from = "db", to = "cdc", msg = "As it happens", kind = "solution", t = "Follow every change", say = "The database writes down **each change** anyway. You read along, put it into a line, and an encoder does it at once. That is about ten pieces a second, and one small GPU can do 344. Now the new limit is found after two seconds.", idea = "The same work, only not all at night.", set = {how = "live"}, panel = "live"},
+  {from = "db", to = "cdc", msg = "Nine for nine", kind = "how it works", t = "Replace the whole page", say = "A page is nine pieces. If one sentence gets longer, **all the cuts move**, and the new pieces do not match the old. So you do not look for the one that changed. You put in the nine new ones and take out all the old, by the number of the page.", idea = "Do not mend a label. Print a new one.", panel = "page"},
+  {from = "db", to = "cdc", msg = "A large import", kind = "problem", t = "A million pages stand in front", say = "Then somebody moves an old archive over: **a million pages at once**. They all go into the same line, and one encoder needs seven hours. A small change that comes now has to wait behind them for hours.", idea = "One removal van blocks the whole street.", set = {bulk = 1}, panel = "bulk"},
+  {from = "db", to = "cdc", msg = "Two lines", kind = "solution", t = "Small changes go first", say = "So you give the archive **a line of its own**, for things that can wait. The encoder takes from it only when there is nothing else to do. The archive takes just as long, and nobody minds. Ann's change is found in two seconds again.", idea = "Let those with one thing go first.", set = {lane = 1}, panel = "bulk"},
+  {from = "db", to = "cdc", msg = "Deleted", kind = "problem", t = "And still found", say = "Ben's pay slip was in there by mistake, and somebody deletes it. **The page is gone, but its pieces are not**, until their turn comes. If something gets stuck, they stay much longer. And for a page like this one, a few seconds are too many.", idea = "Deleting the book does not empty the card index.", set = {bulk = 0, gone = 1}, panel = "gone"},
+  {from = "db", to = "cdc", msg = "Skip it", kind = "solution", t = "Not found from this moment on", say = "You keep **a list of deleted pages**, and each search leaves them out at once. The pieces are really removed later, when there is time. The caches forget it now, too, and the backups when their time is up.", idea = "First hide it, then clean up.", set = {hide = 1}, panel = "gone"},
+  {from = "db", to = "cdc", msg = "A better encoder", kind = "problem", t = "The old numbers do not fit", say = "Now there is **a better encoder**, and you put it in for the questions. But the store is full of numbers from the old one. They do not fit together, and Ann finds nothing any more. All 43 million pieces have to be done again.", idea = "You cannot change half of a language.", set = {model = "swap", gone = 0}, panel = "model"},
+  {from = "db", to = "cdc", msg = "Beside it", kind = "solution", t = "Build the new one, then switch", say = "You leave everything as it is and **build a second store beside it**. Sixteen GPUs need seven hours and cost less than a hundred dollars. New changes go into both. Then you try your test questions, and switch over in one go.", idea = "Print all the labels first. Then swap them.", set = {model = "beside"}, panel = "beside"},
+  {from = "db", to = "cdc", msg = "All together", kind = "complete design", t = "The complete design", say = "**Every change is followed**, what can wait has its own line, deleted pages are hidden at once, and a new encoder gets a new store. If one night is fresh enough for you, do that. But look at how little it saves.", idea = "The answer is only as good as the last change it has seen.", set = {model = "none", lane = 1, hide = 1}, panel = "sum"},
 ]
 
-[[sim]]
-id = "deletes"
-title = "Deletes must really delete"
-intro = "Legal asks to remove a document at once: it contained a customer's personal data."
-outro = "Delete by document id in the live index immediately, filter deleted ids at query time until the index compacts, and remove them from caches and backups on a schedule. An HNSW graph marks deleted nodes first and cleans them out later."
-step = [
-  {from = "db", to = "cdc", msg = "DELETE doc 55012", talk = "This document must go.", say = "Deletes travel the same path as updates, with priority."},
-  {from = "worker", to = "blue", msg = "delete chunks of 55012", talk = "Remove its chunks.", say = "HNSW marks the nodes deleted (a **tombstone**); searches skip them at once. The graph is repaired or rebuilt later.", ask = {q = "Where else can the deleted text still appear?", options = ["Nowhere", "In caches of earlier answers and in backups, which need their own expiry", "Only in the queue"], answer = 1, why = "A semantic or answer cache may still hold text from it. Deleting means every copy."}},
-  {from = "app", to = "blue", msg = "search skips tombstones", talk = "Gone from answers.", say = "Track deleted ids until compaction, so nothing slips through."},
-]
-
-[[sim]]
-id = "reembed"
-title = "A new embedding model means a new index"
-intro = "A better embedding model is out. Its vectors cannot be mixed with the old ones, so every one of the 42.9 million chunks must be re-embedded."
-outro = "Re-embedding 17 billion tokens with the large model takes about 106 L4-hours: under 7 hours on 16 GPUs, about $85. The new index is built beside the old one, checked on the evaluation questions, and questions and index switch together."
-stats = {"Re-embed" = "-", "Extra machines" = "-"}
-step = [
-  {from = "worker", to = "embed", msg = "17.1B tokens, large model", talk = "Embed everything again.", say = "The large encoder does about 45,000 tokens a second per L4: about **106 GPU-hours**.", stats = {"Re-embed" = "106 L4-hours"}},
-  {from = "embed", to = "green", msg = "16 GPUs: about 6.6 hours", talk = "Fill the new index.", say = "Chunks are independent, so it splits over as many GPUs as you rent: about **$85** of GPU time.", stats = {"Re-embed" = "6.6 h on 16 L4s"}},
-  {from = "worker", to = "green", msg = "replay changes since the start", talk = "Catch up on edits made meanwhile.", say = "Workers write every change to **both** indexes until the switch, so v2 is not born stale.", ask = {q = "While v2 is building, which index do questions use?", options = ["v2, it is newer", "v1, with questions embedded by the old model, until v2 is complete and checked", "Both, mixed"], answer = 1, why = "Each index must be queried with its own model's vectors."}},
-  {from = "app", to = "green", msg = "switch: new model + v2 together", talk = "Now use v2.", say = "Questions switch model and index in one release. v1 stays for a quick roll-back, then is removed.", stats = {"Extra machines" = "4 shards per copy while both run"}, ask = {q = "What keeps a quick way back if v2 answers worse in production?", options = ["Nothing", "Keeping v1 and the old model running for a while after the switch", "Re-embedding again"], answer = 1, why = "Delete the old index only once v2 has proven itself."}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "The update path on a busy day: chunks a second from change capture through the workers and embedding GPUs into the live index. A bulk import can multiply the usual 10 a second many times."
 rps = 100
@@ -166,17 +147,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Stream changes", text = ["Change capture, queue, workers, replace by document id.", "Seconds instead of a day."], sim = "stream"},
-  {title = "Deletes", text = ["Remove at once; compact later.", "Expire caches and copies too."], sim = "deletes"},
-  {title = "Re-embedding", text = ["A new model needs a new index.", "Build beside, dual-write, switch together."], sim = "reembed"},
+  {title = "Stream changes", text = ["Change capture, queue, workers, replace by document id.", "Seconds instead of a day."], sim = "live"},
+  {title = "Deletes", text = ["Remove at once; compact later.", "Expire caches and copies too."], sim = "live"},
+  {title = "Re-embedding", text = ["A new model needs a new index.", "Build beside, dual-write, switch together."], sim = "live"},
 ]
 choose = [
   {q = "Policies change during the day, and the index is rebuilt nightly. Users quote wrong limits. What do you build?", option = [
-    {name = "Change data capture into a queue, workers replacing each document's chunks", grade = "Strong", text = "Seconds of staleness; the average load is small.", sim = "stream"},
+    {name = "Change data capture into a queue, workers replacing each document's chunks", grade = "Strong", text = "Seconds of staleness; the average load is small.", sim = "live"},
     {name = "Rebuild the whole index every hour", grade = "Weak", text = "Still up to an hour wrong, and re-embedding everything hourly wastes GPU time on unchanged text."},
   ]},
   {q = "You want to adopt a new embedding model. How do you roll it out?", option = [
-    {name = "Re-embed all chunks into a new index, dual-write changes, evaluate, then switch questions and index together", grade = "Strong", text = "No mixed vectors, and a roll-back path.", sim = "reembed"},
+    {name = "Re-embed all chunks into a new index, dual-write changes, evaluate, then switch questions and index together", grade = "Strong", text = "No mixed vectors, and a roll-back path.", sim = "live"},
     {name = "Re-embed documents gradually in the live index", grade = "Weak", text = "For days the index mixes two models' vectors and search quality collapses."},
   ]},
 ]

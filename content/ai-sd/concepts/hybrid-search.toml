@@ -64,44 +64,25 @@ note = "Reads the query with each of the top 20 candidates and scores the pair."
 
 # ---------- chapters ----------
 [[sim]]
-id = "meaning"
-title = "Where keyword search misses"
-intro = "A shopper types: \"keep my coffee hot on the commute\". The shop sells a steel travel mug that \"keeps drinks hot for 6 hours\" and a thermos flask \"for hot or cold drinks\"."
-outro = "BM25 found the travel mug, which shares words, and missed the thermos flask, which does not. Vector search found both, because their meanings are close. Search results in this chapter come from real BM25 and cosine scoring over a 14-product sample with hand-made vectors (the lab runs them)."
-stats = {"Relevant in top 3" = "-"}
+id = "live"
+title = "Two ways to find a flask, live"
+live = "hybrid-search"
+intro = "You run a small shop on the internet with fourteen things in it, and there is a box to search in. People type what comes into their heads. Some know the exact number of a part. Others want something for their coffee."
+outro = "Words for the exact, meaning for the vague, places to join them, and a close reader at the end. Now the shop is yours."
 step = [
-  {from = "users", to = "app", msg = "keep my coffee hot on the commute", talk = "Something for my coffee on the way to work.", say = "Two relevant products: the travel mug and the thermos flask."},
-  {from = "app", to = "search", msg = "BM25: coffee, hot, commute…", talk = "Which products share these words?", say = "Top 3: travel mug, a power bank (\"on the go\"), the coffee grinder. The flask says \"drinks\", not \"coffee\".", stats = {"Relevant in top 3" = "keyword 1 of 2"}},
-  {from = "app", to = "embed", msg = "embed the query", talk = "What does it mean?", say = "The vector leans towards hot drinks and travel."},
-  {from = "app", to = "vector", msg = "nearest by meaning", talk = "Closest products?", say = "Top 3: travel mug, thermos flask, hot water bottle.", stats = {"Relevant in top 3" = "keyword 1, vector 2 of 2"}, ask = {q = "Why did vector search find the flask?", options = ["It contains the word coffee", "Its description means something close to the query, whatever the words", "It is the most popular product"], answer = 1, why = "Embeddings place similar meanings near each other."}},
+  {from = "users", to = "app", msg = "By words", kind = "how it works", t = "Which things share your words?", say = "Somebody types: **waterproof jacket for hiking**. The search looks for things with the same words. A rare word like “jacket” gives many points, a common one like “for” gives few. The rain jacket comes first, as it should.", idea = "Old, quick, and very often right.", panel = "word"},
+  {from = "users", to = "app", msg = "Hot coffee", kind = "problem", t = "The flask is not there", say = "The next one types: **keep my coffee hot on the commute**. The mug is found, because it says “hot” and “commute”. But the thermos flask is missing, and it would be perfect. In its place there is a power bank for “on the go”.", idea = "Perfect, and nowhere to be seen.", set = {q = 0}, panel = "word"},
+  {from = "users", to = "app", msg = "Other words", kind = "insight", t = "It counts letters, not sense", say = "Look at what is written on the flask: **for hot or cold drinks**. It does not say coffee. For you that is the same thing. For a search by words it is not, because “coffee” and “drinks” are two different words.", idea = "People do not know your words. They use their own.", panel = "flask"},
+  {from = "users", to = "app", msg = "By meaning", kind = "solution", t = "What lies near?", say = "So you turn each thing into numbers that stand for **its meaning**, and the question, too. Coffee and hot drinks lie close together. Now the mug and the flask are the first two, though the flask does not share the word.", idea = "This assistant understands what you want.", set = {how = "mean"}, panel = "mean"},
+  {from = "users", to = "app", msg = "TX-4471", kind = "problem", t = "Four chargers, and the wrong one first", say = "Then somebody types **TX-4471 charger**. They need exactly this one. By meaning, all chargers lie close together, and the number means nothing at all. So the right one comes fifth, behind four others that do not fit.", idea = "Understanding is no help when you need the exact one.", set = {q = 1}, panel = "code"},
+  {from = "users", to = "app", msg = "Ask both", kind = "solution", t = "At the same time", say = "Each is good at what the other cannot do. So you **ask both at once**, and join the two lists. That takes no longer than the slower of them. The right charger is now among the first three, and so is the flask.", idea = "Two assistants, one question.", set = {how = "both"}, panel = "all"},
+  {from = "users", to = "app", msg = "How to join?", kind = "how it works", t = "Count the places, not the points", say = "But one gives points like 5.3, and the other says how near, like 0.98. You **cannot add those up**. So you count only the places. First place gives a little more than second, and what is high in both lists comes to the top.", idea = "Judges with different scales can still agree on an order.", panel = "both"},
+  {from = "users", to = "app", msg = "Only third", kind = "problem", t = "Found, but not in front", say = "The right charger is there, but **only in third place**. Two others are high in both lists, because they are chargers, too. In a shop people look at the first one, perhaps the second. Third is nearly as bad as missing.", idea = "Being on the list is not enough.", panel = "both"},
+  {from = "users", to = "app", msg = "A close reader", kind = "solution", t = "It looks at the best twenty", say = "A small model now takes the best twenty and **reads each together with the question**. It sees “TX-4471” on both sides, and puts it first. For the whole shop it would be far too slow. For twenty it takes 24 milliseconds.", idea = "First find quickly, then judge carefully.", set = {rr = 1}, panel = "rank"},
+  {from = "users", to = "app", msg = "What does it cost?", kind = "trade-off", t = "The dearest part of the search", say = "The close reader takes longer than all the rest, and **one machine does about 53 questions a second**. When two hundred come, you need five of them. If the first two searches are good enough for you, leave it out.", idea = "Pay for order where people look.", set = {rps = 200, rs = 5}, panel = "time"},
+  {from = "users", to = "app", msg = "All together", kind = "complete design", t = "The complete design", say = "**Words and meaning** at the same time, joined by their places, and a close reader for the best twenty. The mug, the flask, the jacket and the TX-4471 are all found, and what people want comes first.", idea = "The shopper only sees a box that understands them.", panel = "sum"},
 ]
 
-[[sim]]
-id = "codes"
-title = "Where vector search misses"
-intro = "Now a shopper types an exact model code: \"TX-4471 charger\". Four chargers have similar descriptions; only one is the TX-4471."
-outro = "Keyword search put TX-4471 first, because that rare token matches exactly. Vector search ranked three other chargers above it: an embedding captures \"a charger\", not a part number. Each method fails where the other is strong."
-stats = {"TX-4471 rank" = "-"}
-step = [
-  {from = "users", to = "app", msg = "TX-4471 charger", talk = "I need exactly this one.", say = "Codes, names and error numbers are common in real queries."},
-  {from = "app", to = "search", msg = "BM25: tx, 4471, charger", talk = "Who has \"4471\"?", say = "A rare token gets a high weight (inverse document frequency). TX-4471 comes **first**.", stats = {"TX-4471 rank" = "keyword: 1st"}, ask = {q = "Why does \"4471\" weigh more than \"charger\" in BM25?", options = ["It is longer", "It appears in very few products, so it says much more about which product is meant", "Numbers always weigh more"], answer = 1, why = "Inverse document frequency: rare terms are strong evidence."}},
-  {from = "app", to = "vector", msg = "nearest by meaning", talk = "Closest chargers?", say = "Phone charger, car charger, wireless pad... TX-4471 is not in the top 3.", stats = {"TX-4471 rank" = "keyword 1st, vector 4th"}, ask = {q = "Why does vector search miss the exact code?", options = ["The index is broken", "An embedding captures what a text is about; \"4471\" carries almost no meaning to it", "Codes are too short to store"], answer = 1, why = "That is why hybrid search keeps a keyword index next to the vectors."}},
-]
-
-[[sim]]
-id = "fuse"
-title = "Merge by rank, then rerank"
-intro = "Run both searches and merge their lists. Scores from BM25 and cosine are on different scales, so merge by **rank**: reciprocal rank fusion gives each product 1 ÷ (60 + rank) from every list it appears in."
-outro = "On the four sample queries, keyword search found 75% of the relevant products in its top 3, vector search 75%, and hybrid 100%. A reranker can then reorder the shortlist: about 20 candidates of 100 tokens are 2,600 tokens, about 24 ms on an L4."
-stats = {"Relevant in top 3 (4 queries)" = "-"}
-step = [
-  {from = "app", to = "search", msg = "keyword top 5", talk = "Your best five.", say = "Each method returns its own top few, in parallel."},
-  {from = "app", to = "vector", msg = "vector top 5", talk = "Yours too.", say = "Both lists arrive within a few milliseconds."},
-  {from = "app", to = "app", msg = "RRF: Σ 1 ÷ (60 + rank)", talk = "Products high on both lists win.", say = "TX-4471 (1st in keyword) and the flask (2nd in vector) both reach the top 3 of their queries.", stats = {"Relevant in top 3 (4 queries)" = "keyword 75%, vector 75%, hybrid 100%"}, ask = {q = "Why merge by rank instead of adding the two scores?", options = ["Ranks are faster to compute", "BM25 and cosine scores are on unrelated scales; ranks are comparable", "Scores are secret"], answer = 1, why = "A BM25 score of 7 and a cosine of 0.9 cannot be added meaningfully."}},
-  {from = "app", to = "rerank", msg = "rerank top 20", talk = "Order these properly.", say = "A cross-encoder reads the query with each candidate: slower than either index, more accurate, so it only sees the shortlist."},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Hybrid search at the shop's peak: every query goes to the keyword index, the embedding service, the vector index and the reranker (top 20 products of about 100 tokens). In this playground the parts run one after another, so times add up; a real service queries both indexes in parallel."
 rps = 400
@@ -150,17 +131,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Meaning", text = ["Vector search finds paraphrases keyword search cannot.", "Words differ, meanings match."], sim = "meaning"},
-  {title = "Exact tokens", text = ["Codes and names need keyword search.", "Embeddings blur them."], sim = "codes"},
-  {title = "Fuse and rerank", text = ["Merge by rank, not score.", "Rerank only a shortlist."], sim = "fuse"},
+  {title = "Meaning", text = ["Vector search finds paraphrases keyword search cannot.", "Words differ, meanings match."], sim = "live"},
+  {title = "Exact tokens", text = ["Codes and names need keyword search.", "Embeddings blur them."], sim = "live"},
+  {title = "Fuse and rerank", text = ["Merge by rank, not score.", "Rerank only a shortlist."], sim = "live"},
 ]
 choose = [
   {q = "Your RAG bot fails whenever users paste an error code. What do you add?", option = [
-    {name = "A keyword index next to the vector index, merged with reciprocal rank fusion", grade = "Strong", text = "Exact tokens get found; paraphrases still work.", sim = "codes"},
+    {name = "A keyword index next to the vector index, merged with reciprocal rank fusion", grade = "Strong", text = "Exact tokens get found; paraphrases still work.", sim = "live"},
     {name = "A bigger embedding model", grade = "Weak", text = "Embeddings of any size capture meaning, not arbitrary codes."},
   ]},
   {q = "Reranking 100 candidates is too slow. What do you change?", option = [
-    {name = "Rerank a shorter list, such as the fused top 20", grade = "Strong", text = "Cost grows with candidates × tokens; good fusion puts the right items near the top already.", sim = "fuse"},
+    {name = "Rerank a shorter list, such as the fused top 20", grade = "Strong", text = "Cost grows with candidates × tokens; good fusion puts the right items near the top already.", sim = "live"},
     {name = "Drop the reranker entirely", grade = "Weak", text = "Possible, but measure first: it often decides the final top 3."},
   ]},
 ]

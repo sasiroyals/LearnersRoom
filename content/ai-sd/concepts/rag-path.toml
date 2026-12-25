@@ -64,46 +64,25 @@ note = "Reads instructions, question and 5 chunks, and writes a cited answer."
 
 # ---------- chapters ----------
 [[sim]]
-id = "path"
-title = "One question, hop by hop"
-intro = "Follow one question through the RAG service, with each hop's time from the models in this module."
-outro = "About 5 ms to embed, 1 ms to search, 161 ms to rerank and 125 ms to the generator's first token: about 290 ms of work before the first word, then the answer streams."
-stats = {"Time so far" = "0 ms"}
+id = "live"
+title = "The right page on the table, live"
+live = "rag-path"
+intro = "You put a model into your company's chat. It writes beautifully, and it knows a great deal. Then Ann asks how much she may spend on a hotel in London, and it answers at once, politely, and wrongly. It has never seen your travel rules."
+outro = "Look it up, read closely, send little, check who asks, and name the page. Now the whole company asks. Keep it quick."
 step = [
-  {from = "users", to = "app", msg = "hotel limit in London?", talk = "How much can I spend on a hotel in London?", say = "The RAG service owns the whole path."},
-  {from = "app", to = "embed", msg = "embed the question", talk = "Turn the question into a vector.", say = "30 tokens through the base encoder, plus a short wait for a batch: about **5 ms**.", ms = 5, took = "embed", stats = {"Time so far" = "5 ms"}},
-  {from = "app", to = "vector", msg = "50 nearest, user may read", talk = "Find the closest chunks I may see.", say = "HNSW search with a **permission filter** on each chunk's access list: about **1 ms**.", ms = 1, took = "search", stats = {"Time so far" = "6 ms"}, ask = {q = "Why filter by permission inside the search, not after the answer?", options = ["It is faster", "A chunk the user may not read must never reach the prompt, or the answer can leak it", "Filters improve recall"], answer = 1, why = "Once text is in the prompt, the model may repeat it. Filter at retrieval."}},
-  {from = "app", to = "rerank", msg = "score 50 chunks", talk = "Which of these really answer it?", say = "A cross-encoder reads 50 × (30 + 400) = 21,500 tokens: about **161 ms** on an L4.", ms = 161, took = "rerank", stats = {"Time so far" = "167 ms"}},
-  {from = "app", to = "gpu", msg = "instructions + question + top 5", talk = "Answer from these 5 chunks only, and cite them.", say = "Prompt: 300 tokens of instructions, the question, 5 × 400 tokens of chunks: **2,330 tokens**. Prefill and the first step: about **125 ms**.", ms = 125, took = "first token", stats = {"Time so far" = "290 ms"}, ask = {q = "Where should the fixed 300 tokens of instructions go in the prompt?", options = ["At the end", "First, so the server's prefix cache can reuse them for every question", "It does not matter"], answer = 1, why = "Prefix caching only reuses an identical start of the prompt."}},
-  {from = "gpu", to = "app", msg = "£180 a night [travel-policy §5]", talk = "Up to £180 a night, including breakfast [1].", say = "The answer streams, with numbered citations linking to the chunks' sources."},
+  {from = "users", to = "app", msg = "Never read", kind = "problem", t = "A confident answer that is wrong", say = "Ann asks: **how much can I spend on a hotel in London?** The model has read half the internet, but not your travel rules. So it says what sounds likely: about £250. The rules say £180. And it sounds just as sure as always.", idea = "It does not lie. It does not know that it does not know.", panel = "know"},
+  {from = "users", to = "app", msg = "Open book", kind = "insight", t = "Put the pages into the question", say = "You need not teach it your rules. You can **put the right pages in front of it**, together with the question, and say: answer from these. It is an exam with the book open. The model stays as it is, and when the rules change tomorrow, you change the page.", idea = "The trick is to find the page.", set = {find = 1}, panel = "open"},
+  {from = "users", to = "app", msg = "Look it up", kind = "how it works", t = "The nearest pages in a few milliseconds", say = "The encoder turns the question into **a list of numbers** that stands for its meaning. All your pages have been turned into such lists before. The store gives back the five that lie nearest. That takes 6 milliseconds, and the model starts to read.", idea = "Finding costs almost nothing.", panel = "find"},
+  {from = "users", to = "app", msg = "Seventh place", kind = "problem", t = "The right page was not among them", say = "But near is not always right. Three times out of ten, **the right page is not among the five**. It was in seventh place, behind a page on hotels in Leeds. So the model gets five wrong pages, and answers from those.", idea = "The best writer cannot use a page that is not there.", panel = "miss"},
+  {from = "users", to = "app", msg = "Send more", kind = "problem", t = "Twenty pages, and everything gets dear", say = "So you simply send twenty pages. Now the right one is there more often. But **the model has to read them all**, for every single question. The first token takes three times as long, and an answer costs more than three times as much.", idea = "Bringing the whole shelf is not finding the book.", set = {k = 20}, panel = "more"},
+  {from = "users", to = "app", msg = "Look closely", kind = "solution", t = "Find fifty, pick five", say = "Do it in two steps. The store finds **fifty pages**, quickly and roughly. Then a small model reads each of them together with the question, and picks the best five. The right page is there even more often, and an answer costs a third of what it did.", idea = "First a wide net, then a careful hand.", set = {k = 5, rr = 1}, panel = "rank"},
+  {from = "users", to = "app", msg = "Ben's pay", kind = "problem", t = "The store finds everything", say = "Then Ann asks: what does Ben earn? And the store finds **Ben's pay slip**, because that is the nearest page. The model gets it, and answers politely. Nobody has broken in. You have put all pages into one store, and nobody asked who may read them.", idea = "A good memory with no manners.", panel = "may"},
+  {from = "users", to = "app", msg = "Who asks?", kind = "solution", t = "Only what Ann may read", say = "Now each page carries **a list of who may read it**, and the search looks only among the pages that Ann may see. It has to happen there. What has once been in the prompt can end up in the answer, whatever you tell the model.", idea = "What it never gets, it cannot tell.", set = {may = 1}, panel = "may"},
+  {from = "users", to = "app", msg = "Say where from", kind = "solution", t = "The page beside the answer", say = "The model has to **name the page** for each thing it says. Ann can click on it and read it herself. And if there is nothing in the pages, it says: I could not find this. That is not a failure. It is the most useful thing it can say.", idea = "An answer you can check is worth two that you cannot.", set = {cite = 1}, panel = "cite"},
+  {from = "users", to = "app", msg = "Where the time goes", kind = "trade-off", t = "A quarter of a second, spent on purpose", say = "The careful look takes **more time than all the rest**. It is worth it here, because it saves the large model a lot of reading. If you need to be quicker, look at fewer pages, or leave it out where the first search is good enough.", idea = "Spend time where it finds the right page.", panel = "time"},
+  {from = "users", to = "app", msg = "All together", kind = "complete design", t = "The complete design", say = "Ann asks. The encoder, the store, the close reader, and then the model, **each with one small job**. She may see all the pages it used, and none that she may not. The first token is there in less than a third of a second.", idea = "The model writes. Your pages know.", set = {rps = 5, rs = 2}, panel = "sum"},
 ]
 
-[[sim]]
-id = "budget"
-title = "The context budget"
-intro = "More chunks in the prompt make it more likely the answer is in there, but every chunk is prefill work and cache memory on the GPU, for every question."
-outro = "Going from 5 to 20 chunks of 400 tokens multiplies the prompt by 3.6, the time to first token by about 2.5, and the GPU cost per answer by about 3.3. Rerank well and send few chunks."
-stats = {"Prompt" = "-", "First token" = "-", "GPU cost per answer" = "-"}
-step = [
-  {from = "app", to = "gpu", msg = "5 chunks: 2,330 tokens", talk = "Five chunks.", say = "8B on an H100: about 11.7 answers a second per GPU.", stats = {"Prompt" = "2,330", "First token" = "125 ms", "GPU cost per answer" = "$0.00016"}},
-  {from = "app", to = "gpu", msg = "20 chunks: 8,330 tokens", talk = "Twenty chunks, to be safe.", say = "Longer prefill, and each request's KV cache is bigger, so only 50 fit in a batch: about 3.6 answers a second.", stats = {"Prompt" = "8,330", "First token" = "317 ms", "GPU cost per answer" = "$0.00054"}, ask = {q = "The bill went up 3.3×. What usually recovers most of the quality of 20 chunks with 5?", options = ["A bigger model", "A reranker that puts the truly relevant chunks in the top 5", "Longer answers"], answer = 1, why = "Vector distance is a rough filter; a reranker reads each chunk with the question and orders them far better."}},
-  {from = "app", to = "rerank", msg = "rerank 50 → keep 5", talk = "Pick the five best.", say = "The reranker costs about 161 ms of an L4 per question, far less than three times the generator's work."},
-  {from = "app", to = "gpu", msg = "shared instructions cached", talk = "The same 300-token instructions every time.", say = "Put the fixed instructions first so **prefix caching** reuses them; put chunks and question after."},
-]
-
-[[sim]]
-id = "grounded"
-title = "Grounded answers and \"I don't know\""
-intro = "The model writes fluent text whether or not the chunks contain the answer. The design has to make it stay with the sources."
-outro = "Instructions to answer only from the numbered sources, citations the app can check, and a plain \"I could not find this\" when retrieval comes back weak. Those are what make RAG answers trustworthy."
-step = [
-  {from = "users", to = "app", msg = "parking at the Leeds office?", talk = "Can I park at the Leeds office?", say = "The travel policy says nothing about parking."},
-  {from = "app", to = "vector", msg = "best match is weak", talk = "Nothing close.", say = "The nearest chunks are far away: the reranker's scores are low too.", ask = {q = "What should the system do?", options = ["Let the model answer anyway", "Say it found no source, and link the places it searched", "Retry with a bigger model"], answer = 1, why = "A confident answer with no source is the most damaging failure. A score threshold catches it."}},
-  {from = "app", to = "gpu", msg = "answer only from [1]-[5]; say if missing", talk = "Only use these sources, and cite them.", say = "Instructions require citations by number. The app checks every cited number exists and shows the source links."},
-  {from = "gpu", to = "app", msg = "not in the travel policy", talk = "I could not find parking rules. The facilities team owns that.", say = "Users trust a system that says \"I don't know\" when it does not."},
-]
-
-# ---------- playground ----------
 [play]
 intro = "The full RAG path at the evening peak. Every question is embedded, searched, reranked (50 chunks) and answered by the 8B model with 5 chunks in the prompt. Capacities come from this module's models. Which part needs the most servers?"
 rps = 50
@@ -152,17 +131,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "The path", text = ["Embed, search with permissions, rerank, prompt, generate.", "Search is milliseconds; the GPUs take the time."], sim = "path"},
-  {title = "The budget", text = ["Each chunk costs prefill and cache on every question.", "Rerank, then send few chunks."], sim = "budget"},
-  {title = "Grounded", text = ["Cite numbered sources the app can check.", "Say \"not found\" when retrieval is weak."], sim = "grounded"},
+  {title = "The path", text = ["Embed, search with permissions, rerank, prompt, generate.", "Search is milliseconds; the GPUs take the time."], sim = "live"},
+  {title = "The budget", text = ["Each chunk costs prefill and cache on every question.", "Rerank, then send few chunks."], sim = "live"},
+  {title = "Grounded", text = ["Cite numbered sources the app can check.", "Say \"not found\" when retrieval is weak."], sim = "live"},
 ]
 choose = [
   {q = "Answers sometimes miss facts that were in the 6th to 20th nearest chunks. What do you do?", option = [
-    {name = "Retrieve 50, rerank, and keep the best 5", grade = "Strong", text = "Better ordering, same short prompt.", sim = "budget"},
+    {name = "Retrieve 50, rerank, and keep the best 5", grade = "Strong", text = "Better ordering, same short prompt.", sim = "live"},
     {name = "Put all 20 chunks into every prompt", grade = "Weak", text = "About 3.3 times the GPU cost and 2.5 times the wait, for every question."},
   ]},
   {q = "Where do you enforce who may see which document?", option = [
-    {name = "As a filter in the vector search, from each chunk's access list", grade = "Strong", text = "Forbidden text never reaches the prompt.", sim = "path"},
+    {name = "As a filter in the vector search, from each chunk's access list", grade = "Strong", text = "Forbidden text never reaches the prompt.", sim = "live"},
     {name = "In the instructions: tell the model not to reveal private documents", grade = "Weak", text = "Instructions are not access control; text in the prompt can come out."},
   ]},
 ]
