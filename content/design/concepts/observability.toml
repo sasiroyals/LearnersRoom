@@ -64,52 +64,25 @@ note = "Receives metrics every **15 s**, sampled traces and logs. Grafana shows 
 
 # ---------- chapters ----------
 [[sim]]
-id = "metrics"
-title = "Metrics: is something wrong?"
-intro = "At 14:02 checkout gets slower. Nobody has complained yet. The checkout service has been counting every request all along."
-outro = "Three numbers per service, **rate, errors and duration**, told us that something was wrong and how much users felt it, within a minute. They did not tell us why."
-data = {otel = "p99 320 ms"}
-stats = {"p99 checkout" = "320 ms", "Errors" = "0.1%"}
+id = "live"
+title = "Monitoring and alerts, live"
+live = "observability"
+intro = "A shop with seven parts. Some people write that it is slow, but all the screens are green. Somewhere in there is a mistake. You will find it by looking at the same requests in better and better ways."
+outro = "Numbers said that, a trace said where, a log said why, and the alarm learned to be quiet. Now find it yourself."
 step = [
-  {from = "users", to = "gw", msg = "POST /checkout", talk = "Pay, please.", say = "A shopper pays.", ms = 40, took = "the internet"},
-  {from = "gw", to = "svc", msg = "POST /checkout · trace 9f3a", talk = "Over to checkout.", say = "The gateway adds a **trace id** header.", ms = 1, took = "one hop inside the data centre"},
-  {from = "svc", to = "svc", msg = "requests++ · duration 2.4 s", talk = "That one took 2.4 s.", say = "The service adds the request to a **histogram** of durations and bumps its request and error counters. This is cheap: numbers in memory, not one record per request.", ms = 0, took = "a few counters in memory", cat = "mem"},
-  {from = "svc", to = "otel", msg = "metrics every 15 s", talk = "My numbers for the last 15 s.", say = "Every 15 seconds the metrics store collects the counters from every service.", ms = 2, took = "a scrape over the network", data = {otel = "p99 2.4 s"}, stats = {"p99 checkout" = "2.4 s"}, ask = {q = "p99 means the time that 99% of checkouts are faster than. Why watch p99 instead of the average?", options = ["The average hides the slow requests: 1 in 100 shoppers can wait seconds while the average looks fine", "p99 is easier to compute", "Averages are not allowed"], answer = 0, why = "Users feel the slow tail. With many requests per page, most users hit the p99 sooner or later."}},
-  {from = "otel", to = "otel", msg = "alert: p99 > 1 s for 5 min", talk = "Checkout is slow for 5 minutes. Paging.", say = "The alert is on what users feel, checkout latency, not on CPU. It must stay bad for **5 minutes**, so one slow minute does not wake anyone.", ms = 0, took = "evaluated every 15 s", ask = {q = "Which alert is better at 3 a.m.?", options = ["CPU above 80% on any server", "Checkout p99 above 1 s for 5 minutes"], answer = 1, why = "Busy CPUs are often fine. Slow checkout always hurts users. Alert on symptoms, investigate causes."}},
+  {from = "users", to = "gw", msg = "Everything is fine", kind = "how it works", t = "Seven parts, one page", say = "For each page the shop asks for the cart and the prices, and a price server asks the database. It all takes about an eighth of a second. You look at nothing, because there is nothing to see.", idea = "Good days need no screens.", panel = "times"},
+  {from = "users", to = "gw", msg = "Something is wrong", kind = "problem", t = "And you do not know it", say = "Since this afternoon a few people wait more than a second. You hear about it from an angry mail. How many are there? Since when? Nobody can say.", idea = "What you do not measure, your users will tell you.", set = {bad = 1}, panel = "green"},
+  {from = "users", to = "gw", msg = "All green", kind = "impact", t = "The machines are fine", say = "So you put up screens: processors, memory, errors. All is green. The slow requests do not work hard, they wait. And the average looks almost normal, because most requests are quick.", idea = "Machines can feel well while people do not.", set = {see = "cpu"}, panel = "green"},
+  {from = "users", to = "gw", msg = "The slowest", kind = "solution", t = "Look at the unlucky ones", say = "Now sort all requests by time and look at the end of the line. Half are quick. But the slowest one in a hundred takes over a second and a half. This number is called **p99**, and it cannot hide them.", idea = "An average hides exactly those who suffer.", set = {see = "p99"}, panel = "times"},
+  {from = "users", to = "gw", msg = "One request", kind = "solution", t = "Where did the time go?", say = "Every request gets a number and takes it along to every service. So you can put one slow request back together, piece by piece. This is a **trace**. Nearly all of its time went to the database, and it came from Prices 3.", idea = "The numbers say that. The trace says where.", set = {see = "trace"}, panel = "trace"},
+  {from = "users", to = "gw", msg = "One line", kind = "insight", t = "And why?", say = "The same number is in the log of Prices 3. There it says: new version, a cart with 150 things, and each row asked for one by one. That is the mistake.", idea = "The log says why.", panel = "log"},
+  {from = "users", to = "gw", msg = "Take it out", kind = "solution", t = "First stop the pain", say = "You take Prices 3 out. Two others are enough. The slow requests are gone at once, and the new version can be repaired in peace.", idea = "Repair later. Help now.", set = {out = 1}, panel = "times"},
+  {from = "users", to = "gw", msg = "It rings at night", kind = "problem", t = "For nothing", say = "You set an alarm: ring when the slowest 1% are over a second for one minute. At night there are few requests, and two unlucky ones are enough. It wakes you again and again, and soon you turn it off.", idea = "A false alarm costs more than sleep.", panel = "alert"},
+  {from = "users", to = "gw", msg = "Wait a little", kind = "trade-off", t = "Five minutes instead of one", say = "Now it must be bad for five minutes. Chance rarely lasts that long, so nearly every alarm is real. In return you hear of a real problem four minutes later.", idea = "Quiet and late, or quick and noisy.", set = {win = 5}, panel = "alert"},
+  {from = "users", to = "gw", msg = "What to keep?", kind = "trade-off", t = "Not every trace", say = "Keeping every trace fills disks. Keep one in a hundred, and the slow ones are mostly lost. So keep one in a hundred **and** all the slow ones.", idea = "Keep what you will look for.", set = {keep = "slow"}, panel = "keep"},
+  {from = "users", to = "gw", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Numbers tell you that something is wrong, a trace tells you where, a log line tells you why. Ring when people wait too long, not when a machine is busy.", idea = "Measure what people feel.", panel = "sum"},
 ]
 
-[[sim]]
-id = "trace"
-title = "Traces: where did the time go?"
-intro = "The on-call engineer opens one slow checkout from the alert, by its trace id 9f3a."
-outro = "The trace showed each step of one request as a bar. The payment call took 2.1 of the 2.4 seconds, so the problem was outside our code. Without the trace we would have tuned the database."
-data = {otel = "trace 9f3a: 6 spans"}
-stats = {"Time found" = "-"}
-step = [
-  {from = "gw", to = "svc", msg = "span: checkout (2.4 s)", talk = "Checkout started at 14:06:12.010.", say = "Each piece of work records a **span**: name, start, duration, and the trace id it belongs to.", ms = 1, took = "one hop"},
-  {from = "svc", to = "db", msg = "span: SELECT cart (8 ms)", talk = "Load the cart.", say = "The database call is a child span: **8 ms**.", ms = 8, took = "an indexed read"},
-  {from = "svc", to = "pay", msg = "span: charge card (2.1 s)", talk = "Charge the card.", say = "The payment call is another child span. It takes **2.1 seconds**, eight times its normal 250 ms.", ms = 2100, took = "a slow reply from the payment provider", cat = "net", ask = {q = "Which part should the engineer look at first?", options = ["The database, it is always the problem", "The payment call: 2.1 of the 2.4 seconds", "The gateway"], answer = 1, why = "The trace shows where the time went. Guessing without it wastes the incident."}},
-  {from = "svc", to = "db", msg = "span: INSERT order (12 ms)", talk = "Save the order.", say = "Another short child span.", ms = 12, took = "an indexed write"},
-  {from = "svc", to = "otel", msg = "spans for trace 9f3a", talk = "Here is how 9f3a went.", say = "Spans are sent in batches. Most systems keep only a **sample**, say 1 in 100 normal traces, but **every** slow or failed one.", ms = 2, took = "a batch send", stats = {"Time found" = "payment: 88%"}},
-  {from = "otel", to = "otel", msg = "waterfall: 6 bars", talk = "Payment: 2.1 of 2.4 s.", say = "The trace view draws the spans as a waterfall, so the long bar is obvious.", ms = 0, took = "rendered in Grafana Tempo"},
-]
-
-[[sim]]
-id = "logs"
-title = "Logs: what exactly happened?"
-intro = "Some checkouts are failing too. The engineer needs the details of one failure: the exact error and the order it belonged to."
-outro = "Structured logs with the trace id joined the three signals: the metric said 'errors up', the trace said 'payment step', the log said 'card_declined: issuer timeout, order 88213'. Keep high-detail values like order ids in logs and traces, never as metric labels."
-data = {otel = "logs indexed by trace"}
-stats = {"Error rate" = "0.1%"}
-step = [
-  {from = "pay", to = "svc", msg = "502 issuer_timeout", talk = "The card's bank did not answer.", say = "The payment provider returns an error.", ms = 2400, took = "a long wait, then an error", cat = "net"},
-  {from = "svc", to = "otel", msg = "log {level: error, trace: c71e, order: 88213, err: issuer_timeout}", talk = "Logging the failure, with its trace.", say = "A **structured** log line: fields, not a sentence, so it can be searched. It carries the **trace id**.", ms = 1, took = "an async write to the log pipeline", stats = {"Error rate" = "4.2%"}},
-  {from = "otel", to = "otel", msg = "errors > 2% for 5 min → page", talk = "Errors up: paging.", say = "The error metric crosses its alert threshold.", ms = 0, took = "evaluated every 15 s", ask = {q = "Someone suggests a metric label with each order id, to graph errors per order. Good idea?", options = ["Yes, more detail is better", "No: millions of label values make millions of time series and can take the metrics store down"], answer = 1, why = "This is the cardinality trap. Per-request details belong in logs and traces; metrics get labels with a few values, like status code or region."}},
-  {from = "otel", to = "otel", msg = "search logs: trace = c71e", talk = "Show me that request's log lines.", say = "From the trace, one click finds every log line of that request in every service.", ms = 0, took = "an indexed search"},
-  {from = "svc", to = "pay", msg = "retry with backup provider", talk = "Try the second provider.", say = "Now we know the cause, the fix is clear: send card payments to the backup provider while the issuer is down.", ms = 300, took = "a normal payment call", stats = {"Error rate" = "0.2%"}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "The charts under the diagram are the **RED** metrics of this system: rate (answered per second), errors and duration (p95). Push the traffic and watch them the way an on-call engineer would."
 rps = 3000
@@ -158,9 +131,9 @@ numbers = [
 ]
 how_intro = "The three chapters, and how to set alerts people trust."
 how = [
-  {title = "Metrics say that something is wrong", text = ["Counters and histograms in each service, collected every 15 seconds. Watch rate, errors and the p99 duration, and alert on symptoms users feel."], sim = "metrics"},
-  {title = "Traces say where", text = ["Every service records spans with the shared trace id. The waterfall of one slow request shows the long step at a glance. Keep every slow and failed trace, sample the rest."], sim = "trace"},
-  {title = "Logs say exactly what", text = ["Structured log lines with the trace id give the precise error and inputs. Details like order ids go here, never into metric labels."], sim = "logs"},
+  {title = "Metrics say that something is wrong", text = ["Counters and histograms in each service, collected every 15 seconds. Watch rate, errors and the p99 duration, and alert on symptoms users feel."], sim = "live"},
+  {title = "Traces say where", text = ["Every service records spans with the shared trace id. The waterfall of one slow request shows the long step at a glance. Keep every slow and failed trace, sample the rest."], sim = "live"},
+  {title = "Logs say exactly what", text = ["Structured log lines with the trace id give the precise error and inputs. Details like order ids go here, never into metric labels."], sim = "live"},
   {title = "Alerts that people trust", text = ["Alert on the SLO's error budget. A fast burn pages someone now; a slow burn opens a ticket for working hours; a tiny blip is ignored. Every page should need a person to act, or it teaches people to ignore pages."]},
 ]
 choose = [
@@ -171,7 +144,7 @@ choose = [
   ]},
   {q = "Checkout p99 doubled, but every service's own dashboard looks normal. What finds the cause fastest?", option = [
     {name = "Read through all the logs", grade = "Weak", text = "Millions of lines with no starting point."},
-    {name = "Open a slow trace and look for the long span", grade = "Strong", text = "The waterfall shows which call is slow, even when it is between services or outside them.", sim = "trace"},
+    {name = "Open a slow trace and look for the long span", grade = "Strong", text = "The waterfall shows which call is slow, even when it is between services or outside them.", sim = "live"},
     {name = "Add CPU to every service", grade = "Weak", text = "Expensive guessing; the slow step may not be ours at all."},
   ]},
 ]

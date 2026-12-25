@@ -422,4 +422,46 @@ module.exports = {
     async exact(solve, want, near) { const M = await solve({ rps: 100, rev: 'flaky', tries: 3 }); want(near(M.asks, 1 + .1 + .01, .01), `calls for a page ${M.asks}`); },
     goals: [[['seg', 'tmo', 1]], [['seg', 'fall', 1]], [['seg', 'brk', 1]]],
   },
+  observability: {
+    deck: 'system-design',
+    claims: [
+      ['quick at first', (_, S) => S(1).p99 < 300], ['a few are slow, the average hides it', (_, S) => S(2).hurt > .02 && S(2).avg < 200 && !(S(2).told < 1e9)], ['the slowest show it', (_, S) => S(4).p99 > 1000 && S(4).told === 60], ['the trace points at one server', (_, S) => S(5).worst.at === 2 && S(5).worst.calls > 100], ['taken out', (_, S) => S(7).p99 < 300], ['false alarms', (_, S) => S(8).night > 5], ['five minutes: quiet', (_, S) => S(9).night < .1]],
+    async exact(solve, want, near) { const M = await solve({ rps: 60, bad: 1, see: 'p99' }); /* a third goes there and a tenth of those is slow; two in a thousand have a hiccup */ want(near(M.hurt, 1 / 30 + 1 / 500, .12), `over a second ${M.hurt}`); /* 120 requests in a quiet minute, .24 hiccups: two or more, in 480 minutes */ want(near(M.night, 480 * (1 - Math.exp(-.24) * 1.24), .001), `false alarms ${M.night}`); },
+    goals: [[['seg', 'see', 'p99']], [['seg', 'win', 5]], [['seg', 'out', 1]]],
+  },
+  slos: {
+    deck: 'system-design',
+    claims: [
+      ['43 minutes', (_, S) => Math.abs(S(1).mins - 43.2) < .01], ['two a week fit', (_, S) => S(2).left > .3], ['ten a week do not', (_, S) => S(3).left < 0], ['stopping ships less', (_, S) => S(4).ships < S(3).ships * .9 && S(4).left > S(3).left], ['back sooner', (_, S) => S(5).left > .6], ['a few first', (_, S) => S(6).left > S(5).left], ['fifty a week fit', (_, S) => S(7).left > .5 && S(7).ships > 200], ['ring now', (_, S) => S(8).empty < 1440], ['one more nine: over', (_, S) => S(9).left < 0]],
+    async exact(solve, want, near) { const M = await solve({ ship: 10, back: 60 }); /* 22 working days, two a day, one in ten bad, a fifth fails for an hour; and one in ten thousand always */ want(near(1 - M.left, 22 * 2 * .1 * .2 * 60 / 43.2 + .1, .06), `used ${1 - M.left}`); },
+    goals: [[['seg', 'back', 5]], [['seg', 'ship', 50], ['seg', 'part', .1]], [['seg', 'goal', .9999]]],
+  },
+  'disaster-recovery': {
+    deck: 'system-design',
+    claims: [
+      ['no copy: the end', (_, S) => S(1).down === null || S(1).down === Infinity], ['the copies burn, too', (_, S) => !(S(3).lost < 1e9)], ['another city', (_, S) => S(4).lost === 43200 && S(4).down > 7 * 3600], ['every change', (_, S) => S(6).lost < 600 && S(6).down === S(4).down], ['practised', (_, S) => S(7).down < .6 * S(6).down], ['a second shop', (_, S) => S(8).down < 1000 && S(8).price > 1.8], ['it obeys', (_, S) => S(9).down > 3 * 3600 && S(9).lost < 600], ['in between', (_, S) => S(10).down < 1.5 * 3600 && S(10).price < S(8).price]],
+    async exact(solve, want, near) { const M = await solve({ every: 3600, far: 1, tried: 1, hit: 'city' }); want(M.lost === 1800, `lost ${M.lost}`); want(near(M.down, 600 + 1200 + 3600 + 2000 / .2 + 300, .001), `closed ${M.down}`); },
+    goals: [[['seg', 'far', 1]], [['seg', 'warm', 'all']], [['seg', 'hit', 'wipe'], ['seg', 'log', 1]]],
+  },
+  'auth-sessions': {
+    deck: 'system-design',
+    claims: [
+      ['busy with passwords', (_, S) => S(1).busy > .7], ['too many', (_, S) => S(2).stuck], ['a number: ten times less', (_, S) => S(4).cores < S(2).cores / 8 && S(4).looks === 400], ['the store is down', (_, S) => S(5).bad === 1], ['a token does not care', (_, S) => S(6).bad === 0 && S(6).looks === 0], ['stolen: a day', (_, S) => S(7).stolen === 86400], ['15 minutes', (_, S) => S(8).stolen === 900 && S(8).looks < 20], ['a list asks each time', (_, S) => S(9).stolen === 0 && S(9).looks === 400]],
+    async exact(solve, want, near) { const M = await solve({ rps: 120 }); want(near(M.busy, 120 * .11 / 16, .001), `busy ${M.busy}`); const I = await solve({ rps: 400, how: 'id' }); want(near(I.cores, 400 * (.01 + .1 / 200), .001), `cores ${I.cores}`); },
+    goals: [[['seg', 'how', 'id'], ['rps', 420]], [['seg', 'how', 'token'], ['seg', 'dead', 1]], [['seg', 'ttl', 900]]],
+  },
+  authorization: {
+    deck: 'system-design',
+    claims: [
+      ['logged in is not enough', (_, S) => S(1).leak > .01], ['roles do not help here', (_, S) => S(3).leak === S(2).leak], ['is it yours', (_, S) => S(4).leak === 0 && S(4).no > .01], ['one forgot', (_, S) => S(5).leak > 0 && S(5).leak < S(1).leak / 5], ['one place', (_, S) => S(6).leak === 0 && S(6).p50 > S(5).p50], ['remembered: a few', (_, S) => S(7).leak > 0 && S(7).p50 < S(6).p50], ['small keys', (_, S) => S(9).reach < S(8).reach / 1000]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100, check: 'own', three: 1, forgot: 1 }); /* a tenth of the way, 95% customers, two in a hundred curious */ want(near(M.leak, .1 * .95 * .02, .4), `leak ${M.leak}`); const N = await solve({ rps: 100 }); want(near(N.leak, .95 * .02, .15), `leak ${N.leak}`); },
+    goals: [[['seg', 'check', 'own']], [['seg', 'one', 1]], [['seg', 'broke', 1], ['seg', 'wide', 0]]],
+  },
+  'network-security': {
+    deck: 'system-design',
+    claims: [
+      ['quiet', (_, S) => S(1).bad === 0], ['the flood takes the servers', (_, S) => S(3).bad > .5], ['a limit stops fifty', (_, S) => S(4).bad < .01], ['not five thousand', (_, S) => S(5).bad > .5], ['far out', (_, S) => S(6).bad < .01], ['too strict stops buyers', (_, S) => S(7).bad > .015], ['inside: all', (_, S) => S(8).reach === 12], ['walls inside', (_, S) => S(9).reach === 2]],
+    async exact(solve, want, near) { const M = await solve({ rps: 100, flood: 2000, from: 5000 }); /* 500 of 2,100 get a server */ want(near(M.bad, 1 - 500 / 2100, .06), `failed ${M.bad}`); const L = await solve({ rps: 100, flood: 2000, lim: 1 }); want(near(L.busy, (100 + 50 * 5) / 500, .001), `busy ${L.busy}`); },
+    goals: [[['seg', 'lim', 1]], [['seg', 'from', 5000], ['seg', 'edge', 'mild']], [['seg', 'priv', 1], ['seg', 'seg', 1]]],
+  },
 };

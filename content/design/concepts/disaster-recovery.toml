@@ -73,47 +73,23 @@ y = 260
 note = "Snapshots plus continuous logs, stored somewhere a mistake or an attacker in the main account can't delete."
 
 [[sim]]
-id = "replica"
-title = "A replica is not a backup"
-intro = "At 14:02 a migration script with a bug runs DELETE FROM orders without a WHERE clause. The database has a replica in region B."
-outro = "Replication copied the mistake faithfully, within a second, so the replica was no help. What saved the data was a backup plus the database's change log: restore last night's snapshot, then replay the log up to 14:01:59, one second before the bad statement (point-in-time recovery). RPO here was seconds; RTO was the hours the restore took."
-data = {dbA = "orders: 4.1 million", dbB = "orders: 4.1 million", backup = "snapshot 02:00 + logs"}
-stats = {"Orders lost" = "0"}
+id = "live"
+title = "Disaster recovery, live"
+live = "disaster-recovery"
+intro = "A shop runs in one city. One day the building burns down. One other day somebody deletes the wrong table. Before that happens, two questions need an answer: how much may be lost, and how long may it take?"
+outro = "You lost a day, then minutes, then seconds, and saw what each step costs. Now choose the plan yourself, and test it with a disaster."
 step = [
-  {from = "appA", to = "dbA", msg = "DELETE FROM orders;", talk = "Clean up old test orders… (no WHERE)", say = "A bad migration deletes every order.", data = {dbA = "orders: 0"}, stats = {"Orders lost" = "4.1 million"}},
-  {from = "dbA", to = "dbB", msg = "replicate DELETE", talk = "Copying your latest change!", say = "The replica in region B applies the same delete less than a second later.", data = {dbB = "orders: 0"}, ask = {q = "Can the team recover from the replica?", options = ["Yes, that's what replicas are for", "No: it faithfully copied the delete"], answer = 1, why = "Replicas protect against losing a machine or region, not against bad writes. For those you need backups with history."}},
-  {from = "backup", to = "dbB", msg = "restore 02:00 snapshot", talk = "Last night's copy.", say = "A new database is restored from the 02:00 snapshot: 2 TB at about 200 MB/s.", ms = 10000000, took = "restoring 2 TB"},
-  {from = "backup", to = "dbB", msg = "replay logs to 14:01:59", talk = "Every change up to one second before.", say = "Then the change log is replayed up to 14:01:59: **point-in-time recovery**.", data = {dbB = "orders: 4.1 million"}, stats = {"Orders lost" = "0"}},
-  {from = "appA", to = "dbB", msg = "switch to restored DB", talk = "You are my database now.", say = "The app is pointed at the restored database. Data lost: seconds. Downtime: about three hours."},
-]
-
-[[sim]]
-id = "failover"
-title = "Region A goes dark: pilot light and warm standby"
-intro = "Region A becomes unreachable. Region B has a database replica a few seconds behind; its app servers are scaled down to two (a warm standby)."
-outro = "Because the data was already in region B, only seconds of writes were lost (RPO). Recovery (RTO) was the time to decide, promote the replica, scale the servers and move DNS: about ten minutes, rehearsed in a runbook. With pilot light, servers would have had to start from zero; with active-active, region B would already have been serving."
-data = {dbB = "replica, 3 s behind", appB = "2 servers"}
-stats = {"Users served" = "100%"}
-step = [
-  {from = "dns", to = "appA", msg = "health check fails", talk = "Region A, are you there?", say = "Health checks to region A fail.", down = ["appA", "dbA"], stats = {"Users served" = "0%"}},
-  {from = "dbB", to = "dbB", msg = "promote replica", talk = "I'm the primary now.", say = "The replica in region B is promoted to primary. Writes from the last ~3 seconds before the failure never arrived: that is the RPO.", data = {dbB = "primary"}, ask = {q = "Why might a team choose to wait several minutes before promoting?", options = ["Bureaucracy", "If region A is only briefly unreachable, promoting creates two primaries and a painful merge", "To save money"], answer = 1, why = "Failover has risk. Clear rules (how long, who decides, how to fence the old primary) belong in the runbook."}},
-  {from = "appB", to = "appB", msg = "scale 2 → 20 servers", talk = "Scaling up for full traffic.", say = "The warm standby scales from 2 servers to full size in a few minutes.", data = {appB = "20 servers"}},
-  {from = "dns", to = "appB", msg = "fail over to region B", talk = "Everyone, go to B.", say = "DNS failover sends users to region B (short TTLs make this quick).", stats = {"Users served" = "100%"}},
-  {from = "appB", to = "dbB", msg = "serving from B", talk = "Back in business.", say = "About ten minutes from failure to full service.", ask = {q = "What was the RTO here, roughly?", options = ["Seconds", "About ten minutes: detect, promote, scale, switch DNS", "Hours"], answer = 1, why = "RTO is the whole time from failure until users are served again."}},
-]
-
-[[sim]]
-id = "drill"
-title = "Test the restore before you need it"
-intro = "The company has nightly backups and has never restored one. The team runs a quarterly drill: restore production's backup into a fresh account and run checks."
-outro = "The drill found what a real disaster would have found, at a calm moment: the backups were missing a database added last month, and the restore took four times longer than the RTO assumed. Backups count only when a restore has been tested, recently, against the RPO and RTO you have promised. Keep copies in another account with deletion protection, so an attacker or a mistake in the main account can't destroy them too."
-data = {backup = "nightly, never restored"}
-stats = {"Restore drill" = "not done"}
-step = [
-  {from = "backup", to = "dbB", msg = "restore latest snapshot", talk = "Restoring into the drill account.", say = "The team restores the latest backup into an isolated account."},
-  {from = "dbB", to = "appB", msg = "start the app", talk = "Does it work?", say = "They start the app against it and run smoke tests."},
-  {from = "appB", to = "dbB", msg = "table 'invoices' missing", talk = "Where are the invoices?", say = "The invoices database, added last month, was never added to the backup plan.", stats = {"Restore drill" = "failed: missing data"}, ask = {q = "What else should the drill measure?", options = ["Nothing else", "How long the restore takes, compared with the promised RTO", "The cost of the backups only"], answer = 1, why = "A restore that works but takes 12 hours breaks a 3-hour RTO."}},
-  {from = "dbA", to = "backup", msg = "add invoices; copy to locked account", talk = "Backed up, and undeletable for 30 days.", say = "They fix the plan, and copy backups to a separate account with Object Lock so they can't be deleted early.", data = {backup = "all DBs, locked copy"}, stats = {"Restore drill" = "passed in 2 h 40 min"}},
+  {from = "users", to = "dns", msg = "One city", kind = "how it works", t = "Everything in one place", say = "Buyers, orders and all the data are in one building. It works well and it is cheap. If the building burns, everything is gone, and the shop is closed for ever.", idea = "Think about it on a good day.", panel = "cost"},
+  {from = "users", to = "dns", msg = "Backups at night", kind = "improvement", t = "A copy in the next room", say = "Every night the whole database is copied. If somebody deletes something now, you can put it back. But the copies lie in the same building.", idea = "A copy is a start.", set = {every = 86400}, panel = "cost"},
+  {from = "users", to = "dns", msg = "The building burns", kind = "problem", t = "And the copies with it", say = "City 1 is gone. The shop is gone, and the backups were in the next room. There is nothing to put back.", idea = "Keep the key and the spare key apart.", set = {hit = "city"}, panel = "time"},
+  {from = "users", to = "dns", msg = "Another city", kind = "solution", t = "The copies are somewhere else", say = "Now the backups are sent to city 2, so there is something left. But orders since last night are missing, and it takes hours: notice it, decide, start servers, read 2 TB back.", idea = "It works, and it hurts.", set = {far = 1}, panel = "time"},
+  {from = "users", to = "dns", msg = "Two numbers", kind = "insight", t = "How much, and how long?", say = "How many hours of orders may be lost? That number is called **RPO**, and it depends on how often you copy. How long may the shop be closed? That one is called **RTO**, and it depends on how quickly you can put it back.", idea = "Two questions, two different solutions.", panel = "every"},
+  {from = "users", to = "dns", msg = "Every change", kind = "improvement", t = "Nearly nothing is lost", say = "Besides an hourly backup, each single change is now sent to city 2 and kept there. So only the last few minutes are missing. Reading it back takes just as long as before.", idea = "Less is lost. It is not any quicker.", set = {every = 3600, log = 1}, panel = "every"},
+  {from = "users", to = "dns", msg = "Try it out", kind = "improvement", t = "Before you need it", say = "You have never put a backup back. Does it work? Who knows how? So the team practises it twice a year. The steps are written down, and hours of searching and guessing are gone.", idea = "A backup you never tried is only a hope.", set = {tried = 1}, panel = "tried"},
+  {from = "users", to = "dns", msg = "A second shop", kind = "solution", t = "Ready and waiting", say = "In city 2 a full copy of the shop runs all the time and follows every order. When city 1 goes, buyers are sent over. Closed for minutes instead of hours. But you pay for two shops.", idea = "Quick recovery is bought in advance.", set = {warm = "all", back = 1}, panel = "ways"},
+  {from = "users", to = "dns", msg = "Deleted", kind = "problem", t = "The second shop obeys", say = "Another day, both cities are fine. Somebody deletes the orders by mistake. The second shop does exactly the same, a few seconds later. Now two shops are empty, and only the backup helps.", idea = "A copy that follows is not a backup.", set = {hit = "wipe", back = 0}, panel = "time"},
+  {from = "users", to = "dns", msg = "In between", kind = "trade-off", t = "Only the data waits", say = "Many shops do not need minutes. In city 2 only the database runs, and servers are started when they are needed. The shop is closed for about an hour, and the bill is far smaller.", idea = "Pay for the hour you really need.", set = {hit = "", warm = "data"}, panel = "ways"},
+  {from = "users", to = "dns", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Keep copies in another city, and every change with them. Decide how much may be lost and how long it may take, then buy just that. And practise it.", idea = "The plan is worth as much as the last time you tried it.", panel = "sum"},
 ]
 
 [play]
@@ -156,18 +132,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Replicas are not backups", text = ["Replication copies mistakes instantly.", "Backups with logs let you restore to a moment before the mistake."], sim = "replica"},
-  {title = "Failing over to another region", text = ["With data already replicated, recovery is promoting, scaling and moving DNS.", "Rehearsed runbooks turn hours into minutes."], sim = "failover"},
-  {title = "Test the restore", text = ["A backup you haven't restored is a hope.", "Drills find missing data and slow restores before a real disaster does."], sim = "drill"},
+  {title = "Replicas are not backups", text = ["Replication copies mistakes instantly.", "Backups with logs let you restore to a moment before the mistake."], sim = "live"},
+  {title = "Failing over to another region", text = ["With data already replicated, recovery is promoting, scaling and moving DNS.", "Rehearsed runbooks turn hours into minutes."], sim = "live"},
+  {title = "Test the restore", text = ["A backup you haven't restored is a hope.", "Drills find missing data and slow restores before a real disaster does."], sim = "live"},
 ]
 choose = [
   {q = "An internal reporting tool can be down for a day and lose an hour of data. Which strategy?", option = [
-    {name = "Active-active in two regions", grade = "Weak", text = "Twice the cost for a tolerance nobody asked for.", sim = "failover"},
-    {name = "Backup and restore with point-in-time recovery, tested", grade = "Strong", text = "Cheap and meets a day's RTO comfortably.", sim = "replica"},
+    {name = "Active-active in two regions", grade = "Weak", text = "Twice the cost for a tolerance nobody asked for.", sim = "live"},
+    {name = "Backup and restore with point-in-time recovery, tested", grade = "Strong", text = "Cheap and meets a day's RTO comfortably.", sim = "live"},
   ]},
   {q = "Payments can lose no more than seconds of data and must be back within 15 minutes. Which strategy?", option = [
-    {name = "Nightly backups", grade = "Weak", text = "Up to a day of payments lost, hours to restore.", sim = "drill"},
-    {name = "Warm standby with cross-region replication, plus backups", grade = "Strong", text = "Seconds of RPO, minutes of RTO; backups still cover bad writes.", sim = "failover"},
+    {name = "Nightly backups", grade = "Weak", text = "Up to a day of payments lost, hours to restore.", sim = "live"},
+    {name = "Warm standby with cross-region replication, plus backups", grade = "Strong", text = "Seconds of RPO, minutes of RTO; backups still cover bad writes.", sim = "live"},
   ]},
 ]
 tradeoffs = [
