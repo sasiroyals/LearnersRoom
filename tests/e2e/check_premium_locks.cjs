@@ -3,7 +3,7 @@
 // /p/* behaviour does (TrustedKeyGroups). The page's own locks are switched on with LR_ACCESS.previewLocks (what
 // "premium": "on" in /config/accounts.json does), for a learner without Full Access.
 //   1. lists keep every item; premium ones carry a lock, free ones do not (Important 150, DSA lessons, SD concepts,
-//      playground challenges, interview questions)
+//      playground challenges, interview questions, and the lessons, problems and questions of SQL, NoSQL, ML and LLMs)
 //   2. opening a premium item shows the Full Access note, never "check your connection", and fetches nothing from p/
 //   3. free items open as before, with no request to p/
 //   4. tampering in the page (turning the locks off) still gets nothing: the CDN refuses p/ without the cookie, and the
@@ -35,6 +35,13 @@ async function openPage(browser) {
   await page.waitForFunction(() => window.LR_ACCESS && document.querySelector('.modes'));
   return p;
 }
+/* [list address, its items, one item's address] */
+const MODULES = [
+  ['#/sql', '#sql [data-sqles]', id => '#/sql/learn/' + id], ['#/sql/practice', '#sql [data-sqp]', id => '#/sql/practice/' + id], ['#/sql/interview', '#sql [data-sqiopen]'],
+  ['#/nosql', '#nosql [data-les]', id => '#/nosql/' + id], ['#/nosql/practice', '#nosql [data-nqp]', id => '#/nosql/practice/' + id], ['#/nosql/interview', '#nosql [data-nqiopen]', id => '#/nosql/interview/' + id],
+  ['#/learnml', '#learnml [data-les]', id => '#/learnml/' + id], ['#/learnml/practice', '#learnml [data-ch]', id => '#/learnml/practice/' + id], ['#/learnml/practice', '#learnml [data-cx]', id => '#/learnml/practice/' + id], ['#/learnml/interview', '#learnml [data-mliopen]'],
+  ['#/llms', '#llms [data-lmles]', id => '#/llms/' + id], ['#/llms/practice', '#llms [data-lmp]', id => '#/llms/practice/' + id], ['#/llms/interview', '#llms [data-lmiopen]'],
+];
 const go = (page, hash) => page.evaluate(h => { location.hash = h; }, hash);
 const locked = page => page.locator('#lr-retry.lr-locked');
 
@@ -49,7 +56,7 @@ const locked = page => page.locator('#lr-retry.lr-locked');
     await go(page, '#/dsa/150');
     await page.locator('[data-iv]').first().waitFor();
     await page.waitForTimeout(100);
-    const rows = await page.$$eval('[data-iv]', els => els.map(e => [e.dataset.iv, !!e.querySelector(':scope > .lr-lock')]));
+    const rows = await page.$$eval('[data-iv]', els => els.map(e => [e.dataset.iv, !!e.querySelector('.lr-lock')]));
     const wrong = rows.filter(([id, l]) => l === free150.includes(id)), open = new Set(rows.filter(r => !r[1]).map(r => r[0]));
     if (rows.length >= 150 && !wrong.length && open.size === free150.length) ok(`Important 150 list: ${rows.length} problems, ${rows.filter(r => r[1]).length} with a lock, the ${free150.length} free ones without`);
     else fail(`Important 150 locks wrong: ${rows.length} rows, wrong ${JSON.stringify(wrong.slice(0, 5))}`);
@@ -77,13 +84,47 @@ const locked = page => page.locator('#lr-retry.lr-locked');
       await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(150);
       const r = await page.$$eval(sel, (els, k) => els.map(e => { const a = { dsa: 'les', sd: 'sd', build: 'ch', iq: 'iqq' }[k]; const id = e.dataset[a];
-        return [id, !!e.querySelector(':scope > .lr-lock'), LR_ACCESS.tierOf(k, id)]; }), kind);
+        return [id, !!e.querySelector('.lr-lock'), LR_ACCESS.tierOf(k, id)]; }), kind);
       const off = r.filter(([, l, t]) => l !== (t === 'premium'));
       if (r.length && !off.length) ok(`${hash}: ${r.length} items, ${r.filter(x => x[1]).length} locked, each by its tier`);
       else fail(`${hash}: ${r.length} items, ${off.length} marked against their tier ${JSON.stringify(off.slice(0, 3))}`);
     }
 
-    const iqId = await page.$eval('[data-iqq]', e => e.dataset.iqq);
+    /* the other modules: the first 3 of each list free, the rest locked; a premium one gives the note over its list (by a
+       click and by its own address, which must not leave an empty page), a free one opens */
+    for (const [hash, sel, item] of MODULES) {
+      await go(page, hash);
+      await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(200);
+      const attr = sel.match(/\[([\w-]+)\]/)[1];
+      const r = await page.$$eval(sel, (els, a) => [...new Map(els.map(e => [e.getAttribute(a), !!e.querySelector('.lr-lock')]))], attr);
+      const shut = r.filter(x => x[1]).map(x => x[0]), free = r.filter(x => !x[1]).map(x => x[0]);
+      if (free.length === 3 && shut.length > 10) ok(`${hash}: ${r.length} items, the first ${free.length} free, ${shut.length} locked`);
+      else { fail(`${hash}: free ${JSON.stringify(free.slice(0, 8))}, ${shut.length} locked`); continue; }
+      const root = sel.split(' ')[0];
+      await page.locator(`${root} [${attr}="${shut[0]}"]`).first().click();
+      await locked(page).waitFor({ timeout: 5000 }).catch(() => {});
+      const a = await locked(page).count(), list = await page.locator(sel).count();
+      if (a && list) await page.locator('#lr-retry [data-a="close"]').click();
+      let b = 1, body = 99;
+      if (item) {
+        await go(page, '#/'); await page.waitForTimeout(150);
+        await go(page, item(shut[1]));
+        await locked(page).waitFor({ timeout: 5000 }).catch(() => {});
+        b = await locked(page).count(); body = (await page.locator(root).innerText()).trim().length;
+        if (b) await page.locator('#lr-retry [data-a="close"]').click();
+        await go(page, item(free[0])); await page.waitForTimeout(700);
+      }
+      const freeOpen = !item || (!await locked(page).count() && (await page.locator(root).innerText()).length > 200);
+      if (a && list && b && body > 90 && freeOpen) ok(`${hash}: ${shut[0]} gives the Full Access note over its list, a link to ${shut[1]} too, and ${free[0]} opens`);
+      else fail(`${hash}: click note ${a} list ${list}, link note ${b} page text ${body}, free opens ${freeOpen}`);
+    }
+    if (!P.served.length && !P.refused.length) ok('no premium file was asked for in all of that');
+    else fail(`p/ was asked for: ${P.refused.slice(0, 5)} ${P.served.slice(0, 5)}`);
+
+    await go(page, '#/interview/dsa');
+    await page.locator('[data-iqq] .lr-lock').first().waitFor({ timeout: 15000 });
+    const iqId = await page.$eval('[data-iqq]:has(.lr-lock)', e => e.dataset.iqq);
     await page.locator(`[data-iqq="${iqId}"]`).click();
     await locked(page).waitFor({ timeout: 5000 }).catch(() => {});
     if (await locked(page).count() && !await page.locator('.iq-ask').count() && !P.served.length) ok(`premium interview question ${iqId}: Full Access note, no answer page`);

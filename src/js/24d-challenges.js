@@ -9,14 +9,14 @@
 import { $, RM, esc, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
 import { lrHas, lrWith } from './00c-loader.js';
-import { mode, setMode } from './00d-modes.js';
+import { lrTabOf, mode, setMode } from './00d-modes.js';
 import { pd, toast } from './00e-ui.js';
 import { tnAskAbout } from './00f-late.js';
 import { CH_LEVELS, chJSON, chKey, chLevelName, chP } from './07d-meta.js';
 import { sdOpen } from './12-design.js';
 import { routeSync } from './16-router.js';
 import { RIG_KINDS, Rig, RigModel, rigFmt } from './17-rig.js';
-import { bd, bdChart, bdClean, bdControls, bdLoad, bdNodeBars, bdNums, bdPreset, bdStop, renderBuild } from './24-build.js';
+import { bd, bdChart, bdClean, bdControls, bdLoad, bdNodeBars, bdNums, bdFirst, bdStop, renderBuild } from './24-build.js';
 import { CH_SCEN, CH_UNSUPPORTED, chBlame, chChecks, chClone, chDeadEnds, chEvaluate, chFlows, chFmt, chFmtTarget, chMarkLost, chRun, chScens, chSpec } from './24c-challenge-engine.js';
 import { CH_IV_RUNS, chDailyBanner, chDailyCard, chDailyOpen, chDailyRecord, chGuideBind, chIvKeep, chIvReport, chLoadB, chModeBar, chModeBind, chPath } from './24e-challenge-modes.js';
 import { SD_PROBLEMS } from './gen/design.SD_PROBLEMS.js';
@@ -58,11 +58,6 @@ export function chForLesson(kind, id){
 }
 
 /* ---------- switching between the free playground, the library and a challenge ---------- */
-export function chTabs(active){
-  const done = CH_DATA.filter(C=> chP(C.id).solved).length;
-  return `<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active==='free'}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active==='lib'}">Interview challenges <span class="tnum">${done ? done + '/' : ''}${CH_DATA.length}</span></button></div>`;
-}
-export function chTabsBind(){ document.querySelectorAll('#build [data-chv]').forEach(b=> b.onclick = ()=>{ if(b.getAttribute('aria-selected')==='true' && !bd.ch) return; chLeave(b.dataset.chv); }); }
 export function chReset(){ bd.undo = []; bd.redo = []; bd.sel = null; bd.esel = null; bd.multi = []; bd.link = null; bd.scen = null; bd.hist = []; bd.t = 0; bd.M = null; bd.chRes = null; bd.chRef = false; bd.chRefE = null; bd.chStep = 0; bd.chBusy = null; clearInterval(bd.chIvT); bd.chIvT = 0; }
 export function chStart(C){ return {nodes:[{id:'users', kind:'client', x:90, y:280, label:'Users'}], edges:[], rps:C.traffic.rps, reads:C.traffic.reads}; }
 export function chOpen(id){
@@ -78,7 +73,7 @@ export function chOpen(id){
 }
 export function chLeave(view){
   bdStop();
-  if(bd.ch){ chReset(); bd.ch = null; bd.daily = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; }
+  if(bd.ch){ chReset(); bd.ch = null; bd.daily = null; bd.B = bdLoad() || bdFirst(); bd.B.rpsBase = bd.B.rps; }
   bd.view = view==='lib' ? 'lib' : 'free';
   renderBuild(); routeSync(); scrollTo(0, 0);
 }
@@ -86,8 +81,10 @@ export function chRoute(sub){
   const m = /^c\/(.+)$/.exec(sub || '');
   if(m && CH_BY[m[1]]){ chOpen(m[1]); return; }
   if(sub==='daily'){ chDailyOpen(); return; }
-  const v = sub==='challenges' ? 'lib' : 'free';
-  if(bd.ch || bd.view!==v){ bdStop(); if(bd.ch){ chReset(); bd.ch = null; bd.daily = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; } bd.view = v; renderBuild(); }
+  const v = sub==='challenges' ? 'lib' : 'free', ai = sub==='ai', other = v==='free' && !!bd.ai!==ai;
+  if(other){ bdStop(); chReset(); bd.ai = ai; if(!bd.ch) bd.B = null; }   /* the AI playground is a design of its own */
+  if(bd.ch || bd.view!==v || other){ bdStop(); if(bd.ch){ chReset(); bd.ch = null; bd.daily = null; bd.B = bdLoad() || bdFirst(); bd.B.rpsBase = bd.B.rps; } bd.view = v; renderBuild(); }
+  lrTabOf('build');
 }
 
 /* ---------- the library ---------- */
@@ -147,7 +144,7 @@ export function chRenderLib(box){
     `<button type="button" class="chip" data-fc="${key}" data-v="${esc(v)}" aria-pressed="${key==='cc' ? chf.cc.includes(v) : chf[key]===v}">${esc(l)}${n!=null ? ` <span class="tnum">${n}</span>` : ''}</button>`).join('')}</span></div>`;
   const cos = chCoList(), more = chMoreCount(), cnt = rows.length;
   const levels = CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l));
-  box.innerHTML = `<div class="bd-in ch-lib">${chTabs('lib')}
+  box.innerHTML = `<div class="bd-in ch-lib">
     <header class="bd-head"><div><p class="al-eye">System design</p><h1>Interview challenges</h1>
       <p class="bd-lede">Each challenge gives you a brief, real numbers and an empty canvas. Build the system, then run the tests: your design is sent through normal traffic, peaks, spikes and failures, and every requirement is measured. Any architecture that meets the numbers passes.</p></div></header>
     <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${done}</b> of ${CH_DATA.length} passed<span>· results come from running your own design, step by step</span></div><div class="ds-bar"><i style="width:${Math.round(100*done/CH_DATA.length)}%"></i></div></div>
@@ -167,7 +164,6 @@ export function chRenderLib(box){
     ${rows.length ? (chf.view==='co' ? chLibByCompany(rows) : chLibByLevel(rows))
       : '<p class="ds-note">No challenge matches. Try another word, or clear a filter.</p>'}
     <p class="ch-note">${chf.view==='co' ? 'A company name means candidates reported being asked a similar question there, in the source named on the challenge; confidence says how closely their account matches this brief. It does not mean the company wrote, confirmed or endorses it. ' : 'Company names mark questions candidates reported being asked there; each challenge names its source. '}Briefs, numbers and tests are written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems. ${CH_TM}</p></div>`;
-  chTabsBind();
   box.querySelectorAll('[data-ch]').forEach(b=> b.onclick = ()=> chOpen(b.dataset.ch));
   const dg = $('#ch-dgo'); if(dg) dg.onclick = chDailyOpen;
   box.querySelectorAll('[data-f]').forEach(b=> b.onclick = ()=>{ chf[b.dataset.f] = b.dataset.v; chRenderLib(box); });
@@ -185,7 +181,7 @@ export const CH_BTABS = [['problem', 'Problem'], ['req', 'Requirements'], ['nums
 export function chHead(){
   const C = bd.ch, ls = chLessons(C);
   const iv = bd.chMode==='interview', ivOn = iv && !!chP(C.id).iv, runs = ivOn ? CH_IV_RUNS - (chP(C.id).iv.runs || 0) : 1;
-  return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button>${chTabs('lib')}</div>
+  return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button></div>
     <header class="bd-head ch-head"><div><p class="al-eye">${bd.daily ? `Daily fix · ${esc(pd.fmt(bd.daily.date))}` : 'Interview challenge'} · ${chLevelName(C.level)} · about ${C.minutes} min${chCompanies(C).length ? ` · reported at ${esc(chListWords(chCompanies(C)))}` : ''}</p><h1>${esc(C.title)}</h1>
       ${ls.length ? `<p class="ch-ls">Background: ${ls.map(L=> `<button type="button" class="ch-l" data-lesson="${esc(L.id)}">${esc(L.title)}</button>`).join(', ')}</p>` : ''}</div>
       <div class="ch-hact">${iv ? '' : '<button type="button" class="lr-pn-b cx-askbtn" id="ch-coach" aria-label="Ask Tony" title="Ask Tony about this design: Tony reads its parts and the simulator&#39;s test results"><span class="sig" aria-hidden="true"></span><span>Ask Tony</span></button>'}<button type="button" class="btn-ink" id="ch-run"${iv && !ivOn ? ' hidden' : ''}>Run the tests</button></div></header>
@@ -348,7 +344,7 @@ export function chMountRef(){
   const x0 = Math.min(...nodes.map(n=> n.x)), y0 = Math.min(...nodes.map(n=> n.y));
   nodes.forEach(n=>{ n.x = n.x - x0 + 80; n.y = n.y - y0 + 70; });
   const w = Math.max(600, Math.max(...nodes.map(n=> n.x)) + 80), h = Math.max(260, Math.max(...nodes.map(n=> n.y)) + 90);
-  bd.chR = Rig.mount(host, {id:'chref', w, h, label:'Reference design for ' + C.title, nodes, edges, onNode:id=>{ const i = R.flow.findIndex(f=> f.node===id); if(i >= 0){ bd.chStep = i; chPaintFlow(); } }});
+  bd.chR = Rig.mount(host, {id:'chref', solid:true, w, h, label:'Reference design for ' + C.title, nodes, edges, onNode:id=>{ const i = R.flow.findIndex(f=> f.node===id); if(i >= 0){ bd.chStep = i; chPaintFlow(); } }});
   Rig.paint(bd.chR, RigModel.solve(chSpec({nodes, edges, rps:C.traffic.rps, reads:C.traffic.reads}, C.traffic)));
   if(!bd.chRefE) bd.chRefE = chEvaluate(C, {nodes, edges});
 }
@@ -423,7 +419,7 @@ export function chPlayStop(quiet){
 /* ---------- wiring the workspace ---------- */
 export function chBind(){
   const C = bd.ch;
-  chTabsBind(); chBriefBind(); chRefBind(); chModeBind();
+  chBriefBind(); chRefBind(); chModeBind();
   $('#ch-back').onclick = ()=> chLeave('lib');
   document.querySelectorAll('#build [data-lesson]').forEach(b=> b.onclick = ()=>{ setMode('design'); sdOpen(b.dataset.lesson); });
   $('#ch-run').onclick = ()=> chRunTests(); $('#ch-run2').onclick = ()=> chRunTests();

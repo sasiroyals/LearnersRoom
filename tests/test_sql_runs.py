@@ -36,7 +36,9 @@ def test_runs_go_to_their_level_bundle():
     _d, catalog, _c, _p = build.sql_content()
     rec = build.sql_recorded()
     for lv in catalog["level"]:
-        assert set(rec.get(lv["n"], {})) == set(lv["concepts"]), f"level {lv['n']}"
+        free = set(rec[0]) & set(lv["concepts"])      # the free preview's runs are apart (sql-r0, public)
+        assert set(rec.get(lv["n"], {})) == set(lv["concepts"]) - free, f"level {lv['n']}"
+    assert set(rec[0]) == set(catalog["level"][0]["concepts"][:build.PREVIEW])
     names = [n for n, _t in build.sql_run_parts()]
     assert all(build.bundle_of(n) == f"sql-r{n.rsplit('.', 1)[1]}" for n in names)
     assert "const SQL_RUN_AT = " in build.sql_js()

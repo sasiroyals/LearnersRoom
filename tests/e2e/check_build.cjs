@@ -19,7 +19,7 @@ const path = require('path');
   await page.evaluate(() => { location.hash = '#/build'; });
   await page.waitForSelector('#bd-rig svg');
   for (const k of ['starter', 'cached', 'async', 'blank']) {
-    await page.selectOption('#bd-preset', k); await page.click('#bd-load');
+    await page.click(`#build [data-preset="${k}"]`);
     await page.waitForSelector('#bd-rig svg');
     const M = await page.evaluate(() => { const M = window.LR_BUILD.solve(); return [M.ok, M.p50, M.p95, M.p99, M.cost, M.errPct]; });
     if (M.some(x => !isFinite(x))) bad.push(`${k}: numbers are not finite: ${M}`);
@@ -27,7 +27,7 @@ const path = require('path');
     if (!(await page.$$('.bd-revl li')).length) bad.push(`${k}: the review is empty`);
   }
   /* a cache in front of the database takes most reads off it */
-  await page.selectOption('#bd-preset', 'starter'); await page.click('#bd-load'); await page.waitForSelector('#bd-rig svg');
+  await page.click('#build [data-preset="starter"]'); await page.waitForSelector('#bd-rig svg');
   const before = await page.evaluate(() => window.LR_BUILD.solve().node.db.offered);
   const after = await page.evaluate(() => { const X = window.LR_BUILD; X.state.sel = null; X.add('cache', 600, 140); const c = X.state.B.nodes.find(n => n.kind === 'cache').id; X.link('app', c); X.link(c, 'db'); return X.solve().node.db.offered; });
   if (!(after < before * 0.3)) bad.push(`cache: database still gets ${after}/s (was ${before}/s)`);
@@ -35,7 +35,7 @@ const path = require('path');
   const edges = await page.evaluate(() => { const X = window.LR_BUILD; const n = X.state.B.edges.length; X.link('db', 'lb'); return [n, X.state.B.edges.length]; });
   if (edges[1] !== edges[0]) bad.push('a loop from the database back to the load balancer was accepted');
   /* the flash sale, sped up */
-  await page.selectOption('#bd-preset', 'starter'); await page.click('#bd-load'); await page.waitForSelector('#bd-rig svg');
+  await page.click('#build [data-preset="starter"]'); await page.waitForSelector('#bd-rig svg');
   await page.evaluate(() => { window.LR_BUILD.state.speed = 16; });
   await page.click('[data-scen="flash"]');
   await page.waitForFunction(() => window.LR_BUILD.state.hist.some(h => h.rps >= 49000), null, { timeout: 15000 }).catch(() => bad.push('flash sale never reached 50k/s'));

@@ -375,7 +375,9 @@ export function ivJavaCall(op, body){
     const end = v=>{ if(done) return; done = true; if(ivJ.cancel===cancel) ivJ.cancel = null; ok(v); };
     const cancel = ()=> end({cancelled:true});
     ivJ.cancel = cancel;
-    Auth.javaRun(op, body).then(end, e=> end({fail: e.status===429 || e.status===503 ? 'The Java runner is busy right now. Try again in a moment.' : e.friendly || e.message || 'The Java runner could not be reached.'}));
+    Auth.javaRun(op, body).then(end, e=> end({fail: e.limit==='day' ? `You have used today’s ${e.cap} Java runs. They start again at ${new Date(Date.now() + e.wait*1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}. Python 3 answers run in your browser with no limit.`
+      : e.limit==='minute' ? `That is ${e.cap} Java runs in one minute. Try again in ${e.wait} seconds.`
+      : e.status===429 || e.status===503 ? 'The Java runner is busy right now. Try again in a moment.' : e.friendly || e.message || 'The Java runner could not be reached.'}));
   });
 }
 export async function ivJavaJudge(p, code, tests, onOne){

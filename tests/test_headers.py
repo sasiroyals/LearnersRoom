@@ -86,8 +86,9 @@ def test_scripts_never_run_from_inline_text_or_unexpected_hosts():
     for csp in (CSP, CSP_API):
         d = directives(csp)
         assert "'unsafe-inline'" not in d["script-src"]
+        paddle = {"https://cdn.paddle.com"} if csp is CSP_API else set()     # the checkout, only with accounts on
         assert set(d["script-src"]) - {w for w in d["script-src"] if w.startswith("'sha256-")} == {
-            "'self'", "blob:", "'wasm-unsafe-eval'"}, "Phase 2B: no 'unsafe-eval' on the page; Python runs in the runner frame"
+            "'self'", "blob:", "'wasm-unsafe-eval'"} | paddle, "Phase 2B: no 'unsafe-eval' on the page; Python runs in the runner frame"
         assert d["connect-src"][0] == "'self'" and "https://cdn.jsdelivr.net" not in csp, "the Python runners are self-hosted"
         assert d["object-src"] == ["'none'"] and d["base-uri"] == ["'none'"]
         assert d["frame-ancestors"] == ["'none'"] and d["default-src"] == ["'self'"]
@@ -107,6 +108,9 @@ RUN_ITEMS = items(RUN)
 # header and cannot be set as custom header"), which rolled back the first Phase 2B stack update.
 CF_SECURITY_HEADERS = {"content-security-policy", "strict-transport-security", "x-content-type-options",
                        "x-frame-options", "referrer-policy", "x-xss-protection"}
+
+
+PAY = 'payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com")'
 
 
 def run_csp(policy):
@@ -139,7 +143,8 @@ def test_the_runner_frame_is_sandboxed_by_its_headers_too():
     assert "content-security-policy-report-only" not in RUN_ITEMS and "report-uri" not in csp and "report-to" not in csp
     sec = RUN["Properties"]["ResponseHeadersPolicyConfig"]["SecurityHeadersConfig"]
     assert sec["FrameOptions"]["FrameOption"] == "SAMEORIGIN" and sec["ReferrerPolicy"]["ReferrerPolicy"] == "no-referrer"
-    assert RUN_ITEMS["permissions-policy"] == SITE_ITEMS["permissions-policy"]
+    # the runner frame may not ask the browser to pay; the site's page and Paddle's card form may
+    assert RUN_ITEMS["permissions-policy"] == SITE_ITEMS["permissions-policy"].replace(PAY, "payment=()")
     dist = HOST["Resources"]["SiteDistribution"]["Properties"]["DistributionConfig"]
     run = [b for b in dist["CacheBehaviors"] if isinstance(b, dict) and b.get("PathPattern") == "/assets/run/*"]
     assert len(run) == 1 and run[0]["ResponseHeadersPolicyId"] == {"Ref": "RunFrameHeaders"} and run[0]["TargetOriginId"] == "site-bucket"
@@ -172,15 +177,22 @@ def test_the_policy_is_report_only_until_the_owner_enforces_it():
 
 def test_the_accounts_api_is_reachable_only_when_switched_on():
     assert CSP_IF[0] == "HasAccountsApi"
-    assert CSP_API == CSP + " https://${AccountsApiDomain}"
+    # with accounts on, the policy also allows Paddle's checkout: its script and styles, and its card form in a frame
+    api, off = directives(CSP_API), directives(CSP)
+    assert api.pop("connect-src") == off.pop("connect-src") + ["https://${AccountsApiDomain}"]
+    assert api.pop("frame-src") == ["'self'", "https://buy.paddle.com", "https://sandbox-buy.paddle.com"]
+    assert api.pop("script-src") == off.pop("script-src") + ["https://cdn.paddle.com"]
+    assert api.pop("style-src") == off.pop("style-src") + ["https://cdn.paddle.com"]
+    assert api == off and "paddle" not in CSP
 
 
 def test_the_other_headers_the_audit_found_missing():
     pp = dict(x.strip().split("=", 1) for x in SITE_ITEMS["permissions-policy"].split(","))
-    for feature in ("camera", "microphone", "geolocation", "payment", "usb"):
+    for feature in ("camera", "microphone", "geolocation", "usb"):
         assert pp[feature] == "()"
+    assert PAY in SITE_ITEMS["permissions-policy"]
     assert "fullscreen" not in pp and "clipboard-write" not in pp, "simulations go full screen; links are copied"
-    assert SITE_ITEMS["cross-origin-opener-policy"] == "same-origin"
+    assert SITE_ITEMS["cross-origin-opener-policy"] == "same-origin-allow-popups"
     sec = SITE["Properties"]["ResponseHeadersPolicyConfig"]["SecurityHeadersConfig"]
     assert sec["ContentTypeOptions"]["Override"] is True
     assert sec["FrameOptions"]["FrameOption"] == "DENY"
@@ -197,9 +209,9 @@ def test_the_site_uses_these_headers_and_the_api_keeps_its_own():
 
 def test_staging_sends_the_same_policy_and_stays_out_of_search():
     st = items(load(STAGING)["Resources"]["StagingHeaders"])
-    assert st["content-security-policy-report-only"] == CSP
+    assert st["content-security-policy-report-only"] == SITE_ITEMS["content-security-policy-report-only"]
     assert st["permissions-policy"] == SITE_ITEMS["permissions-policy"]
-    assert st["cross-origin-opener-policy"] == "same-origin"
+    assert st["cross-origin-opener-policy"] == SITE_ITEMS["cross-origin-opener-policy"]
     assert st["x-robots-tag"] == "noindex, nofollow"
 
 

@@ -26,7 +26,7 @@ The content is generally accurate and in plain words. Specific findings:
 | "TCP: nothing is lost or arrives out of order" is oversimplified: packets are lost all the time; TCP resends them and delivers bytes in order. | request-lifecycle, Words to know | Reworded. |
 | Automatic failover "10 to 60 seconds" is optimistic for managed databases. | replication, numbers | Now "30 seconds to 2 minutes", with what happens to writes in the gap. |
 | Database throughput quoted as 5,000 to 20,000 queries a second in one lesson and 10,000 to 50,000 in another. | latency vs databases | Made consistent (indexed simple queries, far fewer for heavy ones). |
-| The free preview was "the first four concepts in list order", so any reordering would silently change who can open what. | src/js/07b-access.js | Now pinned by id (`free = true` in the catalog), with a test. |
+| The free preview was "the first four concepts in list order", so any reordering would silently change who can open what. | src/js/07b-access.js | The first 3 are free by the owner's choice (24 Dec 2026); `tests/test_premium_split.py` pins them by id, so a reorder that changes access fails. |
 | The list could show unwritten concepts as "Soon". | catalog | The catalog now lists only written concepts; a test checks it. |
 | No prerequisites or links to the SQL and NoSQL tracks, which already teach indexes, isolation, replication, quorum and PACELC on real engines. | every lesson | `needs` and `deeper` added; shown as "Builds on" and "Go deeper in Databases". |
 | No lessons on the server itself, networking below HTTP, transport protocols, capacity maths, pools, API styles, distributed transactions, cloud infrastructure or deployments. | whole curriculum | New concepts, below. |

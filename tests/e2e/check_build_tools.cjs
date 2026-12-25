@@ -21,7 +21,7 @@ const path = require('path');
   const bad = [];
   const X = (f, a) => page.evaluate(f, a);
   const center = async sel => { const b = await (await page.$(sel)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-  const load = async k => { await page.selectOption('#bd-preset', k); await page.click('#bd-load'); await page.waitForSelector('#bd-rig svg'); };
+  const load = async k => { await page.click(`#build [data-preset="${k}"]`); await page.waitForSelector('#bd-rig svg'); };
 
   /* library */
   const cats = await page.$$eval('.bd-pal-g h3', hs => hs.map(h => h.textContent));

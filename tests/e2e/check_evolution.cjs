@@ -98,8 +98,8 @@ const ROOT = path.join(__dirname, '..', '..');
   await page.reload(); await page.waitForTimeout(900);
   const after = await page.evaluate(() => ({ evo: !!document.querySelector('#evo'), k: document.querySelector('#evo-steps') && document.querySelector('#evo-steps').dataset.k }));
   if (!after.evo || after.k !== String(n)) bad.push(`after a reload the page is ${after.evo ? 'on step ' + after.k : 'gone'}`);
-  await page.click('#evo-back'); await page.waitForTimeout(300);
-  if (await page.locator('#evo').count() || !(await page.locator('#sd-evo').count())) bad.push('Back did not return to the System Design list');
+  await page.click('#area-bar [data-step="concepts"]'); await page.waitForTimeout(300);
+  if (await page.locator('#evo').count() || !(await page.locator('#sd-evo').count())) bad.push('step 1 of the bar did not return to the System Design list');
   await page.goBack(); await page.waitForTimeout(500);
   if (!(await page.locator('#evo').count())) bad.push('the browser Back button does not return to the track');
 

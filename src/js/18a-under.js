@@ -1,5 +1,5 @@
 /* 18a-under.js: "Under the page", the home page's look beneath the glass.
-   A shop page lies on a block of smoked glass. "Look underneath" opens the block into five sheets: the page, the CDN,
+   A shop page lies on a block of smoked glass. Pointing at it opens the block into five sheets: the page, the CDN,
    the app servers, Redis and Postgres. Every light is one shopper's request. It falls through the glass to the first
    part that can answer it, and the answer rises back.
    What is real: the counts and the route of every light come from RigModel.solve (17-rig.js) on UP_SPEC, with Redis on
@@ -12,6 +12,7 @@
 import { $, RM } from './00-core.js';
 import { mode } from './00d-modes.js';
 import { RigModel } from './17-rig.js';
+import { NIGHT, TAU, WHITE } from './18b-solid.js';
 
 /* ---------- the model ---------- */
 export const UP_SPEC = {rps:30000, reads:1, cdn:.8, redis:.9, servers:9};
@@ -28,7 +29,7 @@ export function upFacts(redis){
 
 /* ---------- geometry: a sheet is a square in (u, v), drawn from above at an angle ---------- */
 const UP_LV = ['page', 'cdn', 'app', 'cache', 'db'];
-const HW = 292, HH = 134, V = .8, THICK = 11, TAU = Math.PI*2;
+const HW = 292, HH = 134, V = .8, THICK = 11;
 const UP_PAD = 34, UP_W = 2*(HW + UP_PAD), UP_H = 844;   /* the drawing's own size; it is scaled to the space there is */
 const PORT = [-.5, .42], SPOT = [null, [.18, -.12], [.24, -.08], [.18, -.12], [.18, -.12]];
 const lerp = (a, b, x)=> a + (b - a)*x, clamp = (x, a = 0, b = 1)=> Math.max(a, Math.min(b, x));
@@ -41,12 +42,12 @@ const UP_THEME = {
   light:{smoke:'70,80,102', a:.3, edge:'255,255,255', sheen:.34, ink:'15,17,21', grid:.09, shadow:.2, req:'245,84,18', ans:'30,96,214', bad:'217,45,32',
     reqDot:'rgb(245,84,18)', ansDot:'rgb(30,96,214)', add:'source-over', side:.75, glow:.38, beam:.34, page:'rgba(255,255,255,.88)', art:['#FCE3D3', '#F6C9AE'], line:'#20242C'}};
 const mix = (a, b, x)=> a.map((v, i)=> Math.round(lerp(v, b[i], x))), rgb = (a, o = 1)=> `rgba(${a[0]},${a[1]},${a[2]},${o})`;
-const WHITE = [255, 255, 255], NIGHT = [8, 10, 18];
 
 /* ---------- state ---------- */
 export const up = {
   el:null, cv:null, c:null, th:null, S:1, D:2, Q:1, w:0, h:0, spr:{}, small:[], raf:0, last:0, t:0, seen:false, ready:false,
-  open:false, redis:true, hover:-1, pin:-1, px:0, py:0,
+  /* keep: opened with a click, so leaving does not close it. armed: the button may now switch Redis (not on the visit that opened the stack). peek: Redis is off only while the pointer rests on the button */
+  open:false, keep:false, armed:false, peek:false, away:0, redis:true, hover:-1, pin:-1, px:0, py:0,
   reqs:[], due:0, born:0, F:null, slow:0, frames:0, lag:0,
   /* everything that moves eases towards its target like a damped spring: [value, speed, target, stiffness] */
   s:{open:[0, 0, 0, 3.4], f1:[0, 0, 0, 9], f2:[0, 0, 0, 9], f3:[0, 0, 0, 9], f4:[0, 0, 0, 9], redis:[1, 0, 1, 8], hot:[0, 0, 0, 3.2], num:[0, 0, 0, 7], px:[0, 0, 0, 5], py:[0, 0, 0, 5]},
@@ -290,25 +291,37 @@ export function upKick(){ if(!up.ready || mode!=='home') return; if(RM){ upStill
 export function upStop(){ if(up.raf){ cancelAnimationFrame(up.raf); up.raf = 0; } }
 
 /* ---------- words and controls ---------- */
+export const upTouch = ()=> matchMedia('(hover:none)').matches;
 export function upWords(){
   const A = up.F.on, B = up.F.off, f = upFocus(), hits = A.cache - A.db;
-  if(!up.open) return ['You only ever see the page.', 'Every tap falls through layers most people never see. Look underneath.'];
+  if(!up.open) return ['You only ever see the page.', `Every tap falls through layers most people never see. ${upTouch() ? 'Look underneath.' : 'Point at it to look underneath.'}`];
   if(!up.redis) return ['Take one layer away.', f===3 ? `Redis is off, so nothing is remembered. All ${B.app} requests pass straight through.` : f===4 ? `${B.db} arrive and it can only answer ${B.db - B.err}. The other ${B.err} shoppers get an error.`
     : f===1 ? `The CDN still answers ${B.cdn - B.app} of every 100. It cannot help with the rest.` : `Redis had been answering ${hits} of every ${A.cache} that got this far. Now they all fall through to Postgres.`];
   return ['Under it is a machine.', f===1 ? 'Most requests stop at the first layer. A copy of the page is already close by.' : f===2 ? 'Some need the shop itself, so your code runs.' : f===3 ? 'Has someone just asked this? Then the answer is still in memory.'
-    : f===4 ? 'Hardly anything falls this far. That is what the layers are for.' : `Each light is one shopper’s request. ${matchMedia('(hover:none)').matches ? 'Tap' : 'Point at'} a layer to follow it down.`];
+    : f===4 ? 'Hardly anything falls this far. That is what the layers are for.' : `Each light is one shopper’s request. ${upTouch() ? 'Tap' : 'Point at'} a layer to follow it down.`];
 }
+export const upReach = on=> on ? 'of 100 shoppers reach the database' : `of 100 reach the database, and ${up.F.off.err} get an error`;
 export function upSync(){
   const A = up.F.on, B = up.F.off, set = (e, v)=>{ if(e.textContent!==v) e.textContent = v; }, [h, p] = upWords(), f = upFocus();
   set($('#up-h'), h); set($('#up-p'), p);
   up.el.classList.toggle('open', up.open);
-  set($('#up-go-t'), !up.open ? 'Look underneath' : up.redis ? 'Turn Redis off' : 'Turn Redis back on');
-  $('#up-close').hidden = !up.open; $('#up-list').inert = !up.open;
-  set($('#up-num-t'), up.redis ? 'of 100 shoppers reach the database' : `of 100 reach the database, and ${B.err} get an error`);
+  set($('#up-go-t'), !up.open ? 'Look underneath' : up.redis || up.peek ? 'Turn Redis off' : 'Turn Redis back on');
+  $('#up-close').hidden = !up.open || !(up.keep || upTouch()); $('#up-list').inert = !up.open;
+  set($('#up-num-t'), upReach(up.redis));
   const sub = ['100 shoppers open it', `answers ${A.cdn - A.app} of them, from a city nearby`, `${A.app} get this far. ${UP_SPEC.servers===9 ? 'Nine' : UP_SPEC.servers} copies share the work`,
     up.redis ? `remembers the answer for ${A.cache - A.db} more` : 'switched off', up.redis ? `only ${A.db} ever reach it` : `${B.db} arrive. ${B.err} get an error`];
   up.el.querySelectorAll('.up-lb').forEach((e, k)=>{ set(e.querySelector('.up-lb-s'), sub[k]); e.classList.toggle('hot', f===k); if(k) e.setAttribute('aria-pressed', up.pin===k); });
   if(RM) upStill(); else upKick();
+}
+/* the heading, the line under it and the words beside the number keep the height of their longest text, so the button below never moves: if it did,
+   resting on it could push it out from under the pointer, which puts the words back, which brings it back, for ever */
+export function upHold(){
+  const was = [up.open, up.redis, up.hover], all = [[], [], [true, false].map(upReach)];
+  [[false, true], [true, true], [true, false]].forEach(([o, r])=> [-1, 1, 2, 3, 4].forEach(k=>{ up.open = o; up.redis = r; up.hover = k; upWords().forEach((s, i)=> all[i].push(s)); }));
+  [up.open, up.redis, up.hover] = was;
+  ['#up-h', '#up-p', '#up-num-t'].forEach((q, i)=>{ const e = $(q), c = e.cloneNode(false); c.removeAttribute('id'); c.removeAttribute('aria-live'); c.setAttribute('aria-hidden', 'true');
+    const cs = getComputedStyle(e); c.style.cssText = `position:absolute;visibility:hidden;min-height:0;margin:0;font:${cs.font};letter-spacing:${cs.letterSpacing};width:${e.clientWidth}px`; e.after(c);
+    e.style.minHeight = Math.max(...[...new Set(all[i])].map(s=>{ c.textContent = s; return c.getBoundingClientRect().height; })) + 'px'; c.remove(); });
 }
 /* the names follow the corners of their sheets */
 export function upLabels(){
@@ -328,7 +341,7 @@ export function upSize(){
   const cv = up.cv; cv.width = Math.round(up.w*D); cv.height = Math.round(up.h*D); cv.style.width = up.w + 'px'; cv.style.height = up.h + 'px'; cv.style.left = (cx - up.w/2) + 'px';
   up.small = [3, 3, 9].map(n=>{ const e = document.createElement('canvas'); e.width = Math.ceil(up.w/n); e.height = Math.ceil(up.h/n); return e; });
   up.lbs = [...up.el.querySelectorAll('.up-lb')]; up.lbs.forEach(e=>{ e._y = null; if(up.list) e.style.transform = ''; });
-  upPaintSprites(); if(RM) upStill(); else { upDraw(); upLabels(); }
+  upHold(); upPaintSprites(); if(RM) upStill(); else { upDraw(); upLabels(); }
 }
 /* which sheet the pointer is over: the nearest one to its height, measured on the sheets at rest so that a sheet
    moving to make room never slides out from under the pointer */
@@ -337,16 +350,25 @@ export function upHit(e){
   if(Math.abs(x) > HW || y < Y[0] - HH || y > Y[4] + HH) return -1;
   let best = 0; Y.forEach((v, k)=>{ if(Math.abs(y - (v - 26)) < Math.abs(y - (Y[best] - 26))) best = k; }); return best;
 }
-export function upSetOpen(v){ up.open = v; up.hover = up.pin = -1; if(!v) up.redis = true; upSync(); }
+export function upSetOpen(v, keep){ clearTimeout(up.away); up.open = v; up.keep = !!(v && keep); up.armed = false; up.peek = false; up.hover = up.pin = -1; if(!v) up.redis = true; upSync(); }
 export function upBind(){
-  $('#up-go').onclick = ()=>{ if(!up.open) return upSetOpen(true); up.redis = !up.redis; upSync(); };
+  /* a mouse needs no click: pointing at the page (or the button) opens it, resting on the button takes Redis away for
+     as long as it rests there, and leaving the section folds everything up again. A click makes either one stay. */
+  const go = $('#up-go'), mouse = e=> e.pointerType!=='touch';
+  go.onclick = ()=>{ if(!up.open){ upSetOpen(true, true); up.armed = true; return; } up.keep = true;
+    if(!up.armed){ up.armed = true; return upSync(); }
+    if(up.peek) up.peek = false; else up.redis = !up.redis; upSync(); };
+  go.onpointerenter = e=>{ if(!mouse(e)) return; if(!up.open) return upSetOpen(true); up.armed = true; if(up.redis){ up.peek = true; up.redis = false; upSync(); } };
+  go.onpointerleave = ()=>{ if(up.open) up.armed = true; if(up.peek){ up.peek = false; up.redis = true; upSync(); } };
+  up.el.onpointerenter = ()=> clearTimeout(up.away);
+  up.el.onpointerleave = e=>{ if(mouse(e) && up.open && !up.keep){ clearTimeout(up.away); up.away = setTimeout(()=> upSetOpen(false), 700); } };
   $('#up-close').onclick = ()=>{ upSetOpen(false); $('#up-go').focus({preventScroll:true}); };
   const cv = up.cv, look = k=>{ if(k!==up.hover){ up.hover = k; upSync(); } };
-  cv.onpointermove = e=>{ if(e.pointerType==='touch') return; const b = cv.getBoundingClientRect(); if(!RM){ up.px = clamp((e.clientX - b.left)/b.width*2 - 1, -1, 1); up.py = clamp((e.clientY - b.top)/b.height*2 - 1, -1, 1); } const k = upHit(e); cv.style.cursor = up.open ? (k > 0 ? 'pointer' : '') : k >= 0 ? 'pointer' : ''; if(up.open) look(k); };
+  cv.onpointermove = e=>{ if(e.pointerType==='touch') return; const b = cv.getBoundingClientRect(); if(!RM){ up.px = clamp((e.clientX - b.left)/b.width*2 - 1, -1, 1); up.py = clamp((e.clientY - b.top)/b.height*2 - 1, -1, 1); } const k = upHit(e); cv.style.cursor = up.open ? (k > 0 ? 'pointer' : '') : k >= 0 ? 'pointer' : ''; if(up.open) look(k); else if(k >= 0) upSetOpen(true); };
   cv.onpointerleave = ()=>{ up.px = up.py = 0; look(-1); };
-  cv.onclick = e=>{ const k = upHit(e); if(!up.open){ if(k >= 0) upSetOpen(true); return; } up.pin = k > 0 && up.pin!==k ? k : -1; upSync(); };
+  cv.onclick = e=>{ const k = upHit(e); if(!up.open){ if(k >= 0) upSetOpen(true, true); return; } up.keep = true; up.pin = k > 0 && up.pin!==k ? k : -1; upSync(); };
   up.el.querySelectorAll('.up-lb').forEach((b, k)=>{ if(!k) return;
-    b.onclick = ()=>{ up.pin = up.pin===k ? -1 : k; upSync(); };
+    b.onclick = ()=>{ up.keep = true; up.pin = up.pin===k ? -1 : k; upSync(); };
     b.onpointerenter = e=>{ if(e.pointerType!=='touch') look(k); }; b.onpointerleave = ()=> look(-1); });
 }
 /* drawn the first time the section comes near the window, so the hero never waits for it */
@@ -356,7 +378,9 @@ export function upStart(){
   upBind(); upSync();
   const begin = ()=>{ if(up.ready) return; up.ready = true; upSize(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>{ if(mode==='home') upSize(); }); };
   const near = new IntersectionObserver(es=>{ if(es.some(e=> e.isIntersecting)){ near.disconnect(); begin(); upKick(); } }, {rootMargin:'500px 0px'}); near.observe(up.el);
-  new IntersectionObserver(es=>{ up.seen = es[es.length - 1].isIntersecting; if(up.seen) upKick(); else upStop(); }).observe(up.cv.parentNode);
+  new IntersectionObserver(es=>{ up.seen = es[es.length - 1].isIntersecting; if(up.seen) upKick(); else upStop(); }).observe(up.cv);   /* the drawing itself: its box has no height on a wide screen */
+  /* no mouse: it opens by itself the first time it is well in view */
+  if(upTouch() && !RM){ const io = new IntersectionObserver(es=>{ if(es.some(e=> e.intersectionRatio > .7)){ io.disconnect(); if(!up.open) upSetOpen(true, true); up.armed = true; } }, {threshold:[.7]}); io.observe(up.cv.parentNode); }
   let tm = 0; const later = ()=>{ clearTimeout(tm); tm = setTimeout(()=>{ if(up.ready && mode==='home') upSize(); }, 120); };
   window.addEventListener('resize', later); document.addEventListener('visibilitychange', ()=> upKick());
   new MutationObserver(()=>{ if(up.ready && mode==='home') upSize(); }).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});

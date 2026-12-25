@@ -21,12 +21,13 @@
 /* GPU spec sheets (NVIDIA, checked 2026-12-08): H100 SXM 80 GB, 3.35 TB/s, 1,979 TFLOPS BF16 with sparsity (989 dense);
    L4 24 GB, 300 GB/s, 242 TFLOPS FP16 with sparsity (121 dense). Hourly prices: AWS us-east-1 on-demand list prices
    checked 2026-12-08: p5.48xlarge (8 × H100) $55.04/h, so $6.88 per GPU; g6.xlarge (1 × L4) $0.8048/h. */
-import { lrOn, store } from './00-core.js';
+import { RM, lrOn, store } from './00-core.js';
 import { setMode } from './00d-modes.js';
 import { lrTrack } from './07a-catalog.js';
 import { sd } from './12-design.js';
 import { PL_CAP, PL_COST, PL_MS, SD_KIND, SD_RIG } from './12-parts.js';
 import { sdNextDeck } from './12z-sd-start.js';
+import { Rig, RigModel } from './17-rig.js';
 import { SD_PROBLEMS } from './gen/design.SD_PROBLEMS.js';
 import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
 import { AI_CATALOG } from './gen/design.AI_CATALOG.js';
@@ -106,11 +107,25 @@ export const aiLessons = ()=> AI_CONCEPT_CATALOG.concat(AI_CATALOG).map(c=> c.id
 lrOn('sd:open', ()=>{
     if(sd.deck==='ai' && aiLessons().includes(sd.id)){ const s = aiSeen(); if(!s.includes(sd.id)){ s.push(sd.id); store.set(AI_SEEN_KEY, JSON.stringify(s)); } } });
 export function aiOpenDeck(cat){ sdNextDeck('ai'); sd.cat = cat || 'concepts'; sd.view = 'list'; setMode('design'); }
+/* the hub card's picture: a small AI system under real traffic. RigModel answers for the numbers, the pictures and the
+   busy bars; the traffic climbs and falls so the GPU servers fill up and calm down again. */
+export function aiLive(el){
+  const nodes = [{id:'users', kind:'client', x:46, y:92, label:'Users'}, {id:'gw', kind:'gateway', x:170, y:92, label:'API gateway'}, {id:'gpu', kind:'gpu', n:3, x:300, y:92, label:'GPU servers'}], edges = [['users', 'gw'], ['gw', 'gpu']];
+  el.classList.add('ai-live'); el.innerHTML = '<div class="ai-live-r"></div><p class="ml-live-n tnum"></p>';
+  const R = Rig.mount(el.firstChild, {id:'aihub', solid:true, w:350, h:184, label:'A model server fleet under live traffic', compact:true, tools:false, nodes, edges});
+  const load = [18, 30, 42, 54, 42, 30]; let i = 0;
+  const show = ()=>{ const M = RigModel.solve({nodes, edges, rps:load[i], reads:1}); Rig.paint(R, M);
+    el.lastChild.textContent = `${load[i]} prompts a second · GPUs ${Math.round(M.node.gpu.util*100)}% busy`; };
+  el.firstChild.inert = true;   /* a picture inside a card: its parts are not controls here */
+  Rig.draw(R); show(); if(RM) return;
+  const tick = ()=>{ if(!document.contains(el)) return Rig.stop(R); i = (i + 1) % load.length; show(); setTimeout(tick, 2200); };
+  setTimeout(tick, 2200);
+}
 /* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
 if(AI_CONCEPT_CATALOG.length) lrTrack({ id:'ai-sd',
   stats:()=> [[AI_CONCEPT_CATALOG.length, 'concepts']].concat(AI_CATALOG.length ? [[AI_CATALOG.length, 'design problems']] : []),
   progress:()=>{ const all = aiLessons(), d = aiSeen().filter(x=> all.includes(x)).length; return d ? `${d} of ${all.length} opened` : ''; },
   pct:()=>{ const all = aiLessons(); return aiSeen().filter(x=> all.includes(x)).length / Math.max(1, all.length); },
   next:()=>{ const s = aiSeen(), n = AI_CONCEPT_CATALOG.find(c=> SD_CONCEPTS[c.id] && !s.includes(c.id)); return n ? `${s.length ? 'Continue' : 'Start'}: ${n.title}` : ''; },
-  open:()=> aiOpenDeck('concepts') });
+  visual:el=> aiLive(el), open:()=> aiOpenDeck('concepts') });
 window.LR_AISD = Object.assign(window.LR_AISD || {}, { serve: aiServe, gpus: AI_GPUS, models: AI_MODELS, open: aiOpenDeck });

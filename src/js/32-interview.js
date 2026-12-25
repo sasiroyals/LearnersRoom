@@ -49,10 +49,10 @@ IQ_DATA.push({topic:'aisd', title:'AI System Design', q:AISD_INTERVIEW});
 IQ_DATA.forEach((T, i)=>{ T.key = IQ_TOPICS[i].key; });
 export const IQ_BY = {}; IQ_DATA.forEach(T=> T.q.forEach(Q=>{ Q.topic = T.key; IQ_BY[Q.id] = Q; }));
 /* LR-SEC-004: a premium question (DSA, System Design, AI System Design: build.py iq_split) arrives without its answer,
-   key points, trap and follow-up ("prem" names them); they come in the iq-prem bundle (p/, Full Access only), which
+   key points, trap and follow-up ("prem" names them); they come in the iq-prem bundle (p/, Full Access only; SQL's, NoSQL's, LLMs' and ML's in their own, Q.pb), which
    the loader fetches after this one when the learner may have it. Reading one before it has arrived is a bug: the
    page shows a locked question instead (lrCanSee). */
-Object.values(IQ_BY).forEach(Q=>{ if(Array.isArray(Q.prem)) lrLight(IQ_BY, [Q.id], Q.prem, 'iq-prem'); });
+Object.values(IQ_BY).forEach(Q=>{ if(Array.isArray(Q.prem)) lrLight(IQ_BY, [Q.id], Q.prem, Q.pb || 'iq-prem'); });
 export function lrIqPrem(H){ lrHeavy(IQ_BY, H); Object.keys(H).forEach(id=>{ if(IQ_BY[id]) delete IQ_BY[id].prem; }); return H; }
 export const IQ_LEVELS = ['Junior', 'Mid-level', 'Senior'];
 export const iq = {topic:'py', view:'list', id:null, lvl:'all', round:null, open:{}, fbBusy:null};
@@ -152,7 +152,7 @@ export function iqOpen(id){
   const Q = IQ_BY[id]; if(!Q) return;
   /* a premium question whose answer has not arrived: fetch it (p/, refused without Full Access: the loader then shows
      the Full Access note), or say so at once when the page already knows the learner has no Full Access */
-  if(Q.prem){ if(!lrCanSee('iq', id)) return lrLockedShow(); return lrWith('iq-prem', ()=> iqOpen(id)); }
+  if(Q.prem){ if(!lrCanSee('iq', id)) return lrLockedShow(); return lrWith(Q.pb || 'iq-prem', ()=> iqOpen(id)); }
   iq.topic = Q.topic; iq.id = id; iq.view = 'q';
   if(mode!=='interview') setMode('interview'); else { renderInterview(); routeSync(); }
   window.scrollTo(0, 0);

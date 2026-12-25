@@ -10,7 +10,7 @@
 import { $, esc, store } from './00-core.js';
 import { toast } from './00e-ui.js';
 import { RIG_GEO_CELLS, RIG_GLYPH, RIG_KINDS, RIG_SVG, Rig, rigFmt } from './17-rig.js';
-import { BD_AI, BD_DENS, BD_H, BD_JOBS, BD_KEYS, BD_MAX_N, BD_OLAP, BD_W, bd, bdAdd, bdClean, bdMarkSel, bdRedraw, bdSave, bdSide, bdTick, renderBuild } from './24-build.js';
+import { BD_AI, BD_DENS, BD_H, BD_JOBS, BD_KEYS, BD_MAX_N, BD_OLAP, BD_W, bd, bdAdd, bdClean, bdMarkSel, bdRedraw, bdRoom, bdSave, bdSide, bdTick, renderBuild } from './24-build.js';
 import { bdAnnounce, bdCanLink, bdCommit, bdDecorate, bdMenu, bdMenuClose, bdMenuPlace, bdName, bdNewId } from './24a-build-edit.js';
 
 export const BD_SAVED_KEY = 'lr.build.saved';
@@ -18,8 +18,8 @@ export const BD_SAVED_MAX = 40;
 
 /* ---------- toolbar ---------- */
 export function bdToolButtons(){
-  return `<button type="button" class="btn sm" id="bd-tidy" title="Arrange parts in columns, users on the left">Tidy</button>
-    <button type="button" class="btn sm" id="bd-designs" aria-haspopup="dialog">Designs</button>
+  return `<button type="button" class="btn sm" id="bd-tidy" title="Arrange parts in columns, users on the left">Tidy up</button>
+    <button type="button" class="btn sm" id="bd-designs" aria-haspopup="dialog" title="Save this design, or open one you saved">Save</button>
     <button type="button" class="btn sm" id="bd-export" aria-haspopup="menu">Export</button>
     <button type="button" class="btn sm" id="bd-reset" title="Start again with only the users (undo brings it back)">Reset</button>`;
 }
@@ -56,7 +56,7 @@ window.addEventListener('pointerup', ()=>{
   const M = bd.marquee; if(!M) return;
   const r = bd.R && bd.R.svg.querySelector('.bd-box'); if(r) r.remove();
   const x0 = Math.min(M.x0, M.x1), x1 = Math.max(M.x0, M.x1), y0 = Math.min(M.y0, M.y1), y1 = Math.max(M.y0, M.y1);
-  const ids = bd.B.nodes.filter(n=> n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1).map(n=> n.id);
+  const ids = bd.B.nodes.filter(n=>{ const p = Rig.at(bd.R, n); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; }).map(n=> n.id);
   setTimeout(()=> bd.marquee = null, 0);
   if(ids.length) bdSelectMany(ids);
 });
@@ -103,7 +103,7 @@ export function bdDuplicateMany(ids){
   const B = bd.B, src = B.nodes.filter(n=> ids.includes(n.id) && n.kind!=='client'); if(!src.length) return [];
   bdCommit();
   const map = {};
-  src.forEach(n=>{ const c = bdClean(n); c.id = bdNewId(n.kind); delete c.label; c.x = Math.min(BD_W - 40, n.x + 40); c.y = Math.min(BD_H - 70, n.y + 40); map[n.id] = c.id; B.nodes.push(c); });
+  src.forEach(n=>{ const c = bdClean(n); c.id = bdNewId(n.kind); delete c.label; Object.assign(c, bdRoom(n.x + 40, n.y + 100)); map[n.id] = c.id; B.nodes.push(c); });
   B.edges.filter(([a, b])=> map[a] && map[b]).forEach(([a, b])=> B.edges.push([map[a], map[b]]));
   bdSave(); bdRedraw(); bdSelectMany(Object.values(map)); bdTick();
   bdAnnounce(`Duplicated ${src.length} parts`); return Object.values(map);
@@ -155,8 +155,8 @@ export function bdTidy(){
   cols.forEach((col, i)=>{
     col.forEach(n=>{ const ps = parents(n.id); n._k = ps.length ? ps.reduce((s, p)=> s + p.y, 0)/ps.length : n.y; });
     col.sort((a, b)=> a._k - b._k || a.y - b.y);
-    const c = col.length, gap = Math.min(150, (BD_H - 150)/Math.max(1, c)), mid = (BD_H - 30)/2;
-    col.forEach((n, j)=>{ n.x = xs(i); n.y = Math.round(Math.max(50, Math.min(BD_H - 80, mid + (j - (c - 1)/2)*gap))); delete n._k; });
+    const c = col.length, gap = Math.min(150, (BD_H - 110)/Math.max(1, c - 1)), mid = (BD_H - 30)/2;
+    col.forEach((n, j)=>{ n.x = xs(i); n.y = Math.round(Math.max(40, Math.min(BD_H - 70, mid + (j - (c - 1)/2)*gap))); delete n._k; });
   });
   bdSave(); bdRedraw(); bdAnnounce('Layout tidied');
 }
@@ -177,9 +177,11 @@ export function bdBottleneck(M){
   bd.B.nodes.forEach(n=>{ if(n.kind==='client' || n.kind==='monitor') return; const r = M.node[n.id]; if(!r) return;
     const dead = (n.down || 0) >= (n.n || 1) && r.offered > 0.5, u = dead ? 99 : (r.util || 0);
     if(u >= .85 && u > tu){ tu = u; top = n; } });
+  bd.busy = top && !bd.link ? top.id : null;
   if(!top || bd.link){ g.innerHTML = ''; return; }
   const dead = tu===99, txt = dead ? 'Down: requests fail here' : `Bottleneck · ${Math.round(tu*100)}% busy`, w = txt.length*6.3 + 18;
-  g.innerHTML = `<g transform="translate(${top.x},${top.y - 54})" class="${dead || tu > 1 ? 'bad' : 'warn'}"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="11"/><text text-anchor="middle" y="4">${esc(txt)}</text></g>`;
+  const at = Rig.at(bd.R, top);
+  g.innerHTML = `<g transform="translate(${at.x},${at.y - bd.R.F.top - 12})" class="${dead || tu > 1 ? 'bad' : 'warn'}"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="11"/><text text-anchor="middle" y="4">${esc(txt)}</text></g>`;
 }
 
 /* ---------- designs saved in this browser ---------- */
@@ -284,7 +286,7 @@ export function bdSvgString(){
   clone.querySelectorAll('[data-drop]').forEach(x=> x.remove());
   marked.forEach(el=>{ el.classList.remove('bd-unsel'); });
   bdMarkSel();
-  const xs = bd.B.nodes.map(n=> n.x), ys = bd.B.nodes.map(n=> n.y);
+  const at = bd.B.nodes.map(n=> Rig.at(R, n)), xs = at.map(p=> p.x), ys = at.map(p=> p.y);
   const x0 = Math.min(...xs) - 90, y0 = Math.min(...ys) - 80, w = Math.max(...xs) - Math.min(...xs) + 180, h = Math.max(...ys) - Math.min(...ys) + 190;
   const M = bd.M, cap = M ? `${rigFmt.rps(bd.B.rps)} requests a second · ${Math.round(bd.B.reads*100)}% reads · p95 ${rigFmt.ms(M.p95)} · ${rigFmt.pct(M.errPct)} failed · about ${rigFmt.usd(M.cost)} a month (Learners Room teaching model)` : '';
   clone.setAttribute('viewBox', `${x0} ${y0} ${w} ${h + 28}`); clone.setAttribute('width', Math.round(w)); clone.setAttribute('height', Math.round(h + 28));

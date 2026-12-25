@@ -20,7 +20,7 @@ SECRET = {"api_key": "pdl_sdbx_apikey_test", "webhook_secret": "pdl_ntfset_test"
 
 @pytest.fixture()
 def pay(monkeypatch):
-    for k, v in {"AWS_DEFAULT_REGION": "us-east-1", "AWS_ACCESS_KEY_ID": "t", "AWS_SECRET_ACCESS_KEY": "t", "TABLE": "learners", "SECRET": "learnersroom/paddle"}.items():
+    for k, v in {"AWS_DEFAULT_REGION": "us-east-1", "AWS_ACCESS_KEY_ID": "t", "AWS_SECRET_ACCESS_KEY": "t", "TABLE": "learners", "SECRET": "learnersroom/paddle", "TEST_PURCHASES": "yes"}.items():
         monkeypatch.setenv(k, v)
     with mock_aws():
         boto3.client("dynamodb").create_table(
@@ -57,7 +57,7 @@ def hook(h, event, secret=SECRET["webhook_secret"], ts=None, sig=None):
 
 def paid(txn, eid="evt_1", price="pri_fullaccess", qty=1):
     return {"event_id": eid, "event_type": "transaction.completed", "data": {"id": txn, "status": "completed",
-            "custom_data": {"lr_sub": "someone-else"}, "items": [{"price": {"id": price}, "quantity": qty}]}}
+            "custom_data": {"lr_account": "someone-else"}, "items": [{"price": {"id": price}, "quantity": qty}]}}
 
 
 def adjusted(txn, action="refund", kind="full", status="approved", eid="evt_2", et="adjustment.updated"):
@@ -73,8 +73,29 @@ def test_checkout_is_made_on_the_server_with_the_one_price_for_this_account(pay)
     assert checkout(pay) == (200, {"transaction_id": "txn_01", "client_token": "test_ctok", "environment": "sandbox"})
     [s] = pay.sent
     assert s["url"] == "https://sandbox-api.paddle.com/transactions" and s["auth"] == "Bearer pdl_sdbx_apikey_test"
-    assert s["body"] == {"items": [{"price_id": "pri_fullaccess", "quantity": 1}], "custom_data": {"lr_sub": "user-a"}}
-    assert pay.txn_item("txn_01")["sub"] == "user-a"
+    assert s["body"] == {"items": [{"price_id": "pri_fullaccess", "quantity": 1}], "custom_data": {"lr_account": "user-a"}}
+    assert pay.txn_item("txn_01")["account"] == "user-a"
+
+
+def test_the_purchase_belongs_to_the_google_account_not_to_the_sign_in_record(pay):
+    def start(claims):
+        r = pay.handler({"routeKey": "POST /v1/checkout", "requestContext": {"authorizer": {"jwt": {"claims": claims}}}}, None)
+        return r["statusCode"]
+    assert start({"sub": "first-id", "username": "google_1234567890"}) == 200
+    hook(pay, paid("txn_01"))
+    assert access(pay, "g.1234567890") == "full" and access(pay, "first-id") is None
+    # the sign-in system was rebuilt: Cognito's id is new, the Google account is the same, so it is already bought
+    assert start({"sub": "second-id", "username": "Google_1234567890"}) == 409
+
+
+def test_a_test_card_purchase_counts_for_nothing_once_live(pay):
+    checkout(pay); hook(pay, paid("txn_01"))
+    rec = pay.TABLE.get_item(Key={"pk": "USER#user-a", "sk": "ENT#full_access"})["Item"]
+    assert rec["env"] == "sandbox" and pay.full_access(rec)
+    pay.TEST_PURCHASES = False                    # the stack is deployed with paymentsLive: on
+    assert not pay.full_access(rec)
+    assert pay.full_access({**rec, "env": "production"})
+    assert checkout(pay)[0] == 200                # so the learner can really buy
 
 
 def test_paid_webhook_grants_the_account_the_transaction_was_made_for_not_custom_data(pay):

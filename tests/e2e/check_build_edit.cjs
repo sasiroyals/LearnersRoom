@@ -28,7 +28,7 @@ const path = require('path');
   const port = async (id, side) => { await hover(id); return center(`#bd-rig .rig-n[data-id="${id}"] .rig-port[data-side="${side}"] .bd-port`); };
   const drag = async (from, to, mid) => { await page.mouse.move(...from); await page.mouse.down(); if (mid) await mid(); await page.mouse.move(to[0], to[1], { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(120); };
 
-  await page.selectOption('#bd-preset', 'starter'); await page.click('#bd-load'); await page.waitForSelector('#bd-rig svg');
+  await page.click('#build [data-preset="starter"]'); await page.waitForSelector('#bd-rig svg');
   if (await page.$('#bd-connect')) bad.push('the old Connect button is still there');
   const cache = await page.evaluate(() => { const X = window.LR_BUILD; X.state.sel = null; X.add('cache', 620, 140, false); return X.state.B.nodes.find(n => n.kind === 'cache').id; });
 
@@ -109,7 +109,7 @@ const path = require('path');
   await page.click('#bd-redo'); await page.click('#bd-redo'); if ((await S()).nodes.length !== 5) bad.push('the Redo button did not redo the cache being added');
 
   /* 7: keyboard connect, duplicate and delete */
-  await page.selectOption('#bd-preset', 'blank'); await page.click('#bd-load'); await page.waitForSelector('#bd-rig svg');
+  await page.click('#build [data-preset="blank"]'); await page.waitForSelector('#bd-rig svg');
   await page.click('.bd-pal [data-add="lb"]');
   await page.evaluate(() => { const X = window.LR_BUILD; X.state.sel = 'users'; });
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -141,7 +141,7 @@ const path = require('path');
   if (!(await S()).nodes.some(n => n.endsWith(':sql'))) bad.push('the picker could not add a SQL database by its short name');
   await page.evaluate(() => window.LR_BUILD.link('users', window.LR_BUILD.state.B.nodes.find(n => n.kind === 'sql').id));
   const wk = await page.evaluate(() => 'users>' + window.LR_BUILD.state.B.nodes.find(n => n.kind === 'sql').id);
-  const mid = await page.evaluate(k => { const p = document.querySelector(`#bd-rig .rig-w[data-e="${k}"] .bd-hit`); const L = p.getTotalLength(), pt = p.getPointAtLength(L / 2), m = p.getScreenCTM(); return [pt.x * m.a + m.e, pt.y * m.d + m.f]; }, wk);
+  const mid = await page.evaluate(k => { const p = document.querySelector(`#bd-rig .rig-w[data-e="${k}"] .bd-hit`); const L = p.getTotalLength(), pt = p.getPointAtLength(L * .3), m = p.getScreenCTM(); return [pt.x * m.a + m.e, pt.y * m.d + m.f]; }, wk);
   await page.mouse.click(mid[0], mid[1], { button: 'right' });
   if (!(await page.$('#bd-menu [role="menuitem"]:has-text("Delete wire")'))) bad.push('right-clicking a wire did not open the wire menu');
   else { await page.click('#bd-menu [role="menuitem"]:has-text("Delete wire")'); if ((await S()).edges.includes(wk)) bad.push('Delete wire in the menu did nothing'); }

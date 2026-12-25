@@ -33,11 +33,11 @@ const ORIGIN = 'https://lr.test';
   /* each release is known by the shell bundle its index.html names */
   const SHELL = Object.fromEntries(Object.entries(REL).map(([k, d]) => [k, /src="(b\/shell\.[0-9a-f]+\.js)"/.exec(fs.readFileSync(path.join(d, 'index.html'), 'utf8'))[1]]));
   const runs = (p, k) => p.evaluate(src => !!document.querySelector(`script[src="${src}"]`), SHELL[k]);
-  /* index.html from the live release; a b/ or assets/ file from the live release, else from the other one */
+  /* index.html from the live release; a b/, p/ or assets/ file from the live release, else from the other one */
   const fulfill = r => {
     const p = decodeURIComponent(new URL(r.request().url()).pathname);
     let file = null;
-    if (/^\/(b|assets)\//.test(p)) {
+    if (/^\/(b|p|assets)\//.test(p)) {
       for (const k of [live, ...Object.keys(REL).filter(x => x !== live)]) {
         const f = path.join(REL[k], p);
         if (f.startsWith(REL[k]) && fs.existsSync(f) && fs.statSync(f).isFile()) { file = f; break; }

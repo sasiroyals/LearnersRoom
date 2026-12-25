@@ -12,11 +12,13 @@ import { SD_KIND, SD_RIG } from './12-parts.js';
 import { ar, arDraw, arOpen, arReset, arSeq, arShow, arStop } from './12a-arch.js';
 import { sdDrawerHtml, sdTopics, sdUI, sdWireFocus } from './12b-focus.js';
 import { SD_JOURNEY, sdJourney, sdJourneyBind } from './12c-journey.js';
-import { EVO_STAGES, evOpen, evStop } from './12d-evolution.js';
+import { evOpen, evStop } from './12d-evolution.js';
 import { chCtaBind, chLessonCta, chTopBtn } from './12y-sd-build-cta.js';
 import { sdNextDeck } from './12z-sd-start.js';
 import { plStart, plStop } from './13-play.js';
+import { stOperate, stShow, stStop, stWords } from './13s-story.js';
 import { RIG_GLYPH, RIG_KINDS } from './17-rig.js';
+import { s3Fit, s3Grid, s3Image, s3Light, s3Picture, s3Plate, s3Road } from './17b-scene.js';
 import { OPS, OP_LABS, opStart, opStop } from './20-ops.js';
 import { SD_GLOSSARY } from './gen/design.SD_GLOSSARY.js';
 import { SD_CATALOG } from './gen/design.SD_CATALOG.js';
@@ -75,24 +77,23 @@ export function sdDeckTab(){
 export const sdCatalog = ()=> sdIsC() ? sdD().cc : sdD().pc;
 export const sdStore = ()=> sdIsC() ? SD_CONCEPTS : SD_PROBLEMS;
 export const SD_W = 1000, SD_H = 536, NW = 160, NH = 70, SD_DEPTH = 9;
-/* How a part is drawn on the board: its picture at SD_SCALE times the icon size, its name under it (SD_LBL), what it
-   holds under that (SD_DATA), the note of a part that is working above it (SD_WORK) and where wires leave it (SD_HALF).
-   Every board (watch, whole design, run it) calls sdUseScale(P) first: a design whose parts have room is drawn at
-   1.5x, one with parts closer than 150 px across and 130 px down at 1.25x, so pictures are as big as the layout allows. */
-export let SD_SCALE = 1.25, SD_LBL = 52, SD_DATA = 64, SD_WORK = 60, SD_HALF = 53, SD_TOP = 48, SD_BOT = 62, SD_Y0 = 0, SD_VH = SD_H;
-export function sdScaleOf(P){
-  if(P._sdScale) return P._sdScale;
-  /* parts are drawn 1.62 times their glyph size; a board with two parts stacked 110 units apart or closer gets a little
-     less, so a picture never runs into the name under the part above it */
-  const ns = P.node || []; let s = 1.62;
-  for(let i = 0; i < ns.length; i++) for(let j = i + 1; j < ns.length; j++)
-    if(Math.abs(ns[i].x - ns[j].x) < 120 && Math.abs(ns[i].y - ns[j].y) <= 110) s = 1.4;
-  return (P._sdScale = s);
+/* How a part is drawn on the board: a solid on a floor (17b-scene.js) with its name under it (SD_LBL), what it holds under
+   that (SD_DATA), the note of a part that is working above it (SD_WORK) and where wires leave it (SD_HALF).
+   Every board (watch, whole design, run it) calls sdUseScale(P) first. It lays the design's flat layout (kept as fx, fy) on
+   a floor whose parts are as large as they can be without covering each other or a name, and puts each part's place on
+   the board in x, y: wires, chips, bubbles and the phone camera all work with those. */
+export let SD_SCALE = 1.25, SD_LBL = 52, SD_DATA = 64, SD_WORK = 60, SD_HALF = 53, SD_TOP = 48, SD_BOT = 62, SD_Y0 = 0, SD_VH = SD_H, SD_F = null;
+export function sdFloorOf(P){
+  if(P._floor) return P._floor;
+  const ns = P.node || []; ns.forEach(n=>{ n.fx = n.x; n.fy = n.y; });
+  const F = s3Fit(ns.map(n=> ({x:n.fx, y:n.fy, name:Math.min(176, String(n.label || '').length*8.2), foot:n.optional ? 40 : 24})), {x:10, y:0, w:SD_W - 20, h:ns.length > 6 ? 520 : 470}, {max:ns.length > 6 ? 84 : 98});
+  ns.forEach(n=>{ const p = F.at(n.fx, n.fy); n.x = Math.round(p.x); n.y = Math.round(p.y); });
+  return (P._floor = F);
 }
 export function sdUseScale(P, tagw){
-  const s = SD_SCALE = sdScaleOf(P); SD_TAGW = tagw || 380;
-  SD_LBL = Math.round(30*s + 14); SD_DATA = Math.round(30*s + 26); SD_WORK = Math.round(30*s + 22);
-  SD_HALF = Math.round(34*s + 10); SD_TOP = Math.round(30*s + 10); SD_BOT = Math.round(30*s + 24);
+  const F = SD_F = sdFloorOf(P), K = F.K; SD_SCALE = K/46; SD_TAGW = tagw || 380;
+  SD_LBL = Math.round(F.foot + 16); SD_DATA = SD_LBL + 12; SD_WORK = Math.round(F.top + 8);
+  SD_HALF = Math.round(F.half); SD_TOP = Math.round(F.top); SD_BOT = SD_LBL + 10;
   /* the board grows past 1000 by 536 only as far as the bigger parts and their names need */
   /* the board is as tall as its parts need, and no taller: room above the top row for a working note, below the
      bottom row for names (what a bottom-row part holds hangs over its picture instead, sdDataY) */
@@ -160,8 +161,9 @@ export function sdGlyph(kind){ const r = SD_RIG[kind] || 'app';
 export function sdIcon(kind){ return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-hidden="true"><g class="rig-n" style="--k:${sdRigTint(kind)}">${sdGlyph(kind)}</g></svg>`; }
 /* What sits at a node's spot: the part and its name. */
 export function sdFace(n){
+  const kind = SD_RIG[n.kind] || 'app', tint = RIG_KINDS[kind].tint;
   return sdShape(n)
-    + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g"><g transform="scale(${SD_SCALE})">${sdGlyph(n.kind)}</g></g></g>`
+    + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${tint}"><g class="rig-g">${s3Image(SD_F, s3Picture(kind, tint, {yaw:SD_F.yaw}), 's3-pic')}</g></g>`
     + `<text class="sd-lbl" x="${n.x}" y="${n.y+SD_LBL}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`
     /* a part many designs leave out (a CDN, a cache): marked so learners know the path works without it */
     + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y+SD_LBL+17}" text-anchor="middle">optional</text>` : '');
@@ -186,7 +188,7 @@ window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = set
 /* `code` and **bold** inside content strings */
 export function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 export function sdProb(){ return sdStore()[sd.id]; }
-export function sdStop(){ if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof lrMaybe('sdlabs').labStop==='function') lrMod('sdlabs').labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
+export function sdStop(){ stStop(); if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof lrMaybe('sdlabs').labStop==='function') lrMod('sdlabs').labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
 
 /* an open concept or problem needs its lesson content (build.py HEAVY): fetch that bundle first */
 export function sdNeeds(){ const r = sd.view==='prob' && sd.id && (SD_CONCEPTS[sd.id] || SD_PROBLEMS[sd.id]); return r && r._b && !lrHas(r._b) ? r._b : null; }
@@ -204,53 +206,57 @@ export function designDraw(){
   sd.view = 'list';
   root.className = 'sd view-list' + (sd.deck==='ai' ? ' sd-deck-ai' : '');
   const D = sdD(), ai = sd.deck==='ai';
-  const nC = D.cc.filter(c=>SD_CONCEPTS[c.id]).length, nP = D.pc.filter(c=>SD_PROBLEMS[c.id]).length;
-  const tabs = `<div class="seg-tabs sd-cats" role="tablist" aria-label="${esc(D.title)}">`
-    + `<button role="tab" data-cat="concepts" aria-selected="${sdIsC()}">Concepts <span class="sd-cat-n">${nC}</span></button>`
-    + `<button role="tab" data-cat="problems" aria-selected="${!sdIsC()}">Design problems <span class="sd-cat-n">${nP}</span></button></div>`;
-  const ways = ai ? `<div class="pset-ways"><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build an AI system from GPU servers, vector stores and caches, then send it traffic</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-tosd"><span><b>System Design basics</b><span>Load balancers, caches, queues and databases: the parts every AI system is built on</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`
-    : `<div class="pset-ways"><button type="button" class="pset-algo" id="sd-evo"><span><b>From one server to millions</b><span>Grow one design in ${EVO_STAGES.length} steps and see what breaks at each</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build your own system, send it traffic, run a flash sale</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-drills"><span><b>Architecture challenge</b><span>Choose designs, estimate capacity, find the bottleneck</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>${AI_CONCEPT_CATALOG.length ? `<button type="button" class="pset-algo" id="sd-toai"><span><b>AI System Design</b><span>Model calls, GPU servers, batching and cost: the same ideas for AI products</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}</div>`;
-  const sub = ai ? (sdIsC()
-      ? 'How AI products run at scale: the path of a model call, GPU servers, retrieval, caching and cost. Each concept is a short lesson in chapters: watch tokens and requests move, guess what happens next, then push live traffic through it yourself.'
-      : 'AI design problems, each worked through in the same ten steps around a live simulation, from requirements and token maths to GPU fleets, failures and cost.')
-    : null;
+  const arrow = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>', way = (id, t, s)=> `<button type="button" class="pset-algo" id="${id}"><span><b>${t}</b><span>${s}</span></span>${arrow}</button>`;
+  const ways = ai ? way('sd-tosd', 'New to servers and databases?', 'Take System Design first: the load balancers, caches and queues every AI system is built on')
+    : way('sd-drills', 'Quick check: Architecture challenge', 'Choose designs, estimate capacity, find the bottleneck. About 10 minutes') + (AI_CONCEPT_CATALOG.length ? way('sd-toai', 'After this: AI System Design', 'The same ideas for AI products: model calls, GPU servers, batching and cost') : '');
   root.innerHTML = `<div class="pset-in"><div class="pset-top"><div><h1>${esc(D.title.charAt(0).toUpperCase() + D.title.slice(1))}</h1>
-    <p class="pset-sub">${sub ? sub : sdIsC()
-      ? 'Start with the basics. Each concept is a short lesson in chapters: watch requests move through the parts one step at a time, guess what happens next, then check yourself.'
-      : 'Design problems, each worked through in ten steps around a live simulation: understand the problem, estimate the load, build a first design, watch requests flow, push the traffic, improve it, break it, weigh the cost, then defend the final design.'}</p></div>
-    ${tabs}</div>${ways}` + (sdIsC() ? sdConceptList() : sdProblemList()) + `</div>`;
+    <p class="pset-sub">${ai ? 'How AI products run at scale. Follow the steps in order, or jump to the one you need.' : 'From what a server is to a design you can defend in an interview. Follow the steps in order, or jump to the one you need.'}</p></div></div>` + sdNextCard() + (sdIsC() ? sdConceptList() : sdProblemList()) + `<div class="pset-ways">${ways}</div></div>`;
   root.querySelectorAll('[data-cat]').forEach(b=> b.onclick = ()=>{ sd.cat = b.dataset.cat; store.set('lr.sd.cat', sd.cat); renderDesign(); });
-  root.querySelectorAll('[data-sd]:not([disabled])').forEach(b=> b.onclick = ()=> sdOpen(b.dataset.sd));
-  if($('#sd-evo')) $('#sd-evo').onclick = ()=>{ sd.view = 'evo'; renderDesign(); };
-  $('#sd-build').onclick = ()=> setMode('build');
+  root.querySelectorAll('[data-sd]').forEach(b=> b.onclick = ()=> sdOpen(b.dataset.sd));
+  root.querySelectorAll('.sd-st').forEach(d=> d.ontoggle = ()=>{ sdOpenSt[d.dataset.st] = d.open; });
   if($('#sd-drills')) $('#sd-drills').onclick = ()=> drStart('arch');
   if($('#sd-toai')) $('#sd-toai').onclick = ()=>{ sd.deck = 'ai'; sd.cat = 'concepts'; renderDesign(); window.scrollTo(0, 0); };
   if($('#sd-tosd')) $('#sd-tosd').onclick = ()=>{ sd.deck = 'sd'; sd.cat = 'concepts'; renderDesign(); window.scrollTo(0, 0); };
 }
-export function sdProblemList(){
-  const D = sdD(), built = D.pc.filter(c=>SD_PROBLEMS[c.id]).length;
-  return `<div class="sd-how"><b>How to use it.</b> Open a problem and press <b>Next</b> to send a request through the design one hop at a time. Click any part to read what it does. Then follow the ten numbered steps beside it, in order: they are how an engineer takes a system from a blank page to a design they can defend.${D.cc.some(c=>SD_CONCEPTS[c.id]) ? ' New to ' + esc(D.title) + '? <button type="button" class="link-btn inline" data-cat="concepts">Start with the concepts</button>.' : ''}</div>
-    <p class="sd-ready">${built} of ${D.pc.length} problems ready</p>`
-    + D.ps.map((st,si)=>{
-      const cs = D.pc.filter(c=>c.stage===st.id); if(!cs.length) return '';
-      return `<div class="sd-stage-h"><span class="sd-stage-n">${si+1}</span><div><h2>${esc(st.title)}</h2><p>${esc(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
-        const ready = !!SD_PROBLEMS[c.id], num = D.pc.indexOf(c)+1;
-        return `<li><button class="pset-row sd-row" data-sd="${c.id}" ${ready?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${ready ? 'lvl-'+esc(c.level.toLowerCase()) : 'soon'}">${ready ? esc(c.level) : 'Soon'}</span></button></li>`;
-      }).join('') + `</ul></div>`;
-    }).join('') + `<p class="sd-tm">Problems are named for what they do, not after any company's product. Where a company or product is mentioned in a lesson, its name and trademarks belong to its owner; Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>`;
+/* ---------- progress ----------
+   lr.sd.p.<lesson> = {c:[chapters or scenarios watched to the end], n: how many it has, at}. A lesson is done once all
+   of them were watched. It saves and syncs with the rest of the learner's progress (every lr.sd.* key does). */
+export const sdP = id=>{ try{ const p = JSON.parse(store.get('lr.sd.p.' + id) || 'null'); return p && Array.isArray(p.c) ? p : {c:[], n:0}; }catch(e){ return {c:[], n:0}; } };
+export const sdDone = id=>{ const p = sdP(id); return p.n > 0 && p.c.length >= p.n; };
+export function sdWatched(id, k, n){ const p = sdP(id); if(p.c.includes(k) && p.n===n) return; store.set('lr.sd.p.' + id, JSON.stringify({c:[...new Set(p.c.concat(k))].filter(x=> x < n), n, at:Date.now()})); }
+/* where to go now in the list on screen: the lesson opened last if it is unfinished, else the first one not done */
+export function sdUpNext(){
+  const L = sdCatalog().filter(c=> sdStore()[c.id]), last = L.find(c=> c.id===store.get('lr.sd.last')), begun = L.some(c=> sdP(c.id).c.length) || !!last;
+  const c = last && !sdDone(last.id) ? last : (last ? L.slice(L.indexOf(last) + 1).concat(L.slice(0, L.indexOf(last))) : L).find(x=> !sdDone(x.id)); return c ? {c, i:L.indexOf(c), begun} : null;
 }
-/* Concepts are a path: stages in order, each a numbered list. A small drawing of the part each concept is about sits at the start of its row. */
+export function sdNextCard(){
+  const N = sdUpNext(), isC = sdIsC(); if(!N) return '';
+  const c = N.c, C = sdStore()[c.id], p = sdP(c.id), D = sdD(), st = (isC ? D.st : D.ps).find(s=> s.id===c.stage), kind = isC ? C.icon || (C.node && C.node[1] ? C.node[1].kind : 'service') : 'service';
+  return `<button type="button" class="sd-now" data-sd="${c.id}"><span class="sd-now-i" aria-hidden="true">${sdIcon(kind)}</span><span class="sd-now-t"><span class="sd-now-k">${N.begun ? p.c.length ? `Carry on: ${p.c.length} of ${p.n} watched` : 'Up next' : 'Start here'}</span><b>${esc(c.title)}</b><span class="sd-now-s">${esc(c.focus)}${st ? ` · ${esc(st.title)}` : ''}</span></span><span class="sd-now-go">${N.begun ? 'Continue' : 'Start'}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>`;
+}
+/* The list is a path of stages. The stage the learner is in stands open, the others are one line each, so the whole way
+   fits on a screen; any of them opens with a click and stays as it was left while the page is open. */
+export const sdOpenSt = {};
+export function sdStageList(stages, L, row, word){
+  const N = sdUpNext(), now = N ? N.c.stage : null, one = L.length===1;
+  return `<div class="sd-stages">` + stages.map((st, si)=>{
+    const cs = L.filter(c=> c.stage===st.id); if(!cs.length) return '';
+    const d = cs.filter(c=> sdDone(c.id)).length, key = sd.deck + sd.cat + st.id, open = key in sdOpenSt ? sdOpenSt[key] : now===st.id || one;
+    return `<details class="sd-st${d===cs.length ? ' full' : ''}${now===st.id ? ' now' : ''}" data-st="${esc(key)}"${open ? ' open' : ''}><summary class="sd-stage-h"><span class="sd-stage-n">${d===cs.length ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : si + 1}</span><span class="sd-st-t"><h2>${esc(st.title)}</h2><span class="sd-st-b">${esc(st.blurb)}</span></span><span class="sd-st-c tnum">${d ? `${d} of ${cs.length} done` : `${cs.length} ${cs.length===1 ? word : word + 's'}`}</span><svg class="ico sd-st-v" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="pset-topic"><ul class="pset-rows">${cs.map(c=> row(c, N && N.c===c)).join('')}</ul></div></details>`;
+  }).join('') + `</div>`;
+}
+/* the end of a row: done, how far, or how big it is */
+const sdRowEnd = (id, fresh, next)=>{ const p = sdP(id); return sdDone(id) ? `<span class="lvl sd-r-done"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Done</span>` : p.c.length ? `<span class="lvl">${p.c.length} of ${p.n}</span>` : next ? `<span class="lvl sd-r-next">Next</span>` : fresh; };
+export function sdProblemList(){
+  const D = sdD(), L = D.pc.filter(c=> SD_PROBLEMS[c.id]);
+  return sdStageList(D.ps, L, (c, next)=> `<li><button class="pset-row sd-row${next ? ' sd-next' : ''}" data-sd="${c.id}"><span class="sd-i" aria-hidden="true">${D.pc.indexOf(c) + 1}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span>${sdRowEnd(c.id, `<span class="lvl lvl-${esc(c.level.toLowerCase())}">${esc(c.level)}</span>`, false)}</button></li>`, 'problem')
+    + `<p class="sd-tm">Problems are named for what they do, not after any company's product. Where a company or product is mentioned in a lesson, its name and trademarks belong to its owner; Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>`;
+}
+/* a small drawing of the part each concept is about sits at the start of its row */
 export function sdConceptList(){
-  const D = sdD(), built = D.cc.filter(c=>SD_CONCEPTS[c.id]).length, first = D.cc.find(c=>SD_CONCEPTS[c.id]);
-  return `<div class="sd-how"><b>How to use it.</b> Go in order: each concept uses the ones before it. Inside a concept, press <b>Next</b> to move one step, answer the guesses, and read the lesson beside it. Every interview problem is built from these parts.${first ? ` <button type="button" class="link-btn inline" data-sd="${first.id}">Start with ${esc(first.title.toLowerCase())}</button>.` : ''}</div>
-    <p class="sd-ready">${built} of ${D.cc.length} concepts ready</p>`
-    + D.st.map((st,si)=>{
-      const cs = D.cc.filter(c=>c.stage===st.id); if(!cs.length) return '';
-      return `<div class="sd-stage-h"><span class="sd-stage-n">${si+1}</span><div><h2>${esc(st.title)}</h2><p>${esc(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
-        const C = SD_CONCEPTS[c.id], num = D.cc.indexOf(c)+1, kind = C && C.icon || (C && C.node && C.node[1] ? C.node[1].kind : 'service');
-        return `<li><button class="pset-row sd-row sd-crow" data-sd="${c.id}" ${C?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="sd-cico k-${esc(kind)}" aria-hidden="true">${C ? sdIcon(kind) : ''}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${C?'':'soon'}">${C ? `${C.chapters} chapters` : 'Soon'}</span></button></li>`;
-      }).join('') + `</ul></div>`;
-    }).join('');
+  const D = sdD(), L = D.cc.filter(c=> SD_CONCEPTS[c.id]);
+  return sdStageList(D.st, L, (c, next)=>{ const C = SD_CONCEPTS[c.id], kind = C.icon || (C.node && C.node[1] ? C.node[1].kind : 'service');
+    return `<li><button class="pset-row sd-row sd-crow${next ? ' sd-next' : ''}" data-sd="${c.id}"><span class="sd-i" aria-hidden="true">${D.cc.indexOf(c) + 1}</span><span class="sd-cico k-${esc(kind)}" aria-hidden="true">${sdIcon(kind)}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span>${sdRowEnd(c.id, `<span class="lvl">${C.chapters} chapters</span>`, next)}</button></li>`; }, 'concept');
 }
 
 export function sdOpen(id, sim=0, cat){ const r = sdOpenNow(id, sim, cat); lrEmit('sd:open', id); return r; }
@@ -259,21 +265,21 @@ export function sdOpenNow(id, sim=0, cat){
   sd.deck = sdDeckOf(id);
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
   sd.view = 'prob'; sd.id = id; sd.sim = sim; arReset(); sdTopics(false);
-  sd.mode = 'watch'; sd.k = 0;   /* every lesson opens on Watch it step by step: understand it, then Operate it, then Run it yourself (owner, 10 Dec) */ sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
+  sd.mode = 'watch'; sd.k = 0; sd.guide = false;   /* every lesson opens on Watch it step by step: understand it, then Operate it, then Run it yourself (owner, 10 Dec) */ sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
   store.set('lr.sd.last', id); lrMark('sd', id);
   if(mode!=='design'){ sdNextDeck(sd.deck); setMode('design'); } else renderDesign();   /* opening one from anywhere shows the page */
   const s = $('#sd'); if(s) s.scrollTop = 0;
 }
 
 export function sdRenderProb(){
-  const P = sdProb(), root = $('#sd'), hasOp = typeof OPS!=='undefined' && (!!OPS[sd.id] || OP_LABS.has(sd.id));
+  const P = sdProb(), root = $('#sd'), live = (P.sim.find(s=> s.live) || {}).live, hasOp = !!live || typeof OPS!=='undefined' && (!!OPS[sd.id] || OP_LABS.has(sd.id));
   if(sd.mode==='op' && !hasOp) sd.mode = 'watch';
   root.className = 'sd view-prob' + (sd.mode==='op' ? ' sd-opmode' : '');
   const isC = sdIsC(), ready = sdCatalog().filter(c=>sdStore()[c.id]);
   const ri = ready.findIndex(c=>c.id===sd.id), num = sdCatalog().findIndex(c=>c.id===sd.id)+1;
   const stage = isC ? sdD().st.find(s=>s.id===P.stage) : null;
   const chips = isC
-    ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s,j)=>`<li><button role="tab" class="${sd.seen[sd.id+'|'+j]?'done':''}" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}"><span class="sd-ch-n">${j+1}</span><span class="sd-ch-t">${esc(s.title)}</span></button></li>`).join('')}</ol>`
+    ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s,j)=>`<li><button role="tab" class="${sdP(sd.id).c.includes(j)?'done':''}" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}"><span class="sd-ch-n">${j+1}</span><span class="sd-ch-t">${esc(s.title)}</span></button></li>`).join('')}</ol>`
     : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s,j)=>`<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j===sd.sim && !ar.on}" aria-selected="${j===sd.sim && !ar.on}">${esc(s.title)}</button>`).join('')}<button role="tab" class="chip sd-arch-chip" id="sd-arch-chip" aria-pressed="${ar.on}" aria-selected="${ar.on}" title="The final step: the whole design and how every request flows through it"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg>Overall architecture &amp; flow</button></div>`;
   const crumb = (sd.deck==='ai' ? 'AI · ' : '') + (isC ? `Concept ${num} of ${sdD().cc.length} · ${esc(stage ? stage.title : '')}` : `Design problem ${num} of ${sdD().pc.length}`);
   const facts = isC ? `<span>${P.sim.length} chapters</span>` : `<span class="sd-lv sd-lv-${esc((P.level||'').toLowerCase())}">${esc(P.level)}</span><span>${esc(P.focus)}</span>`;
@@ -292,7 +298,8 @@ export function sdRenderProb(){
   ${sdDrawerHtml(ri, ready, isC)}
   <section class="sd-sim" aria-label="Simulation">
     <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><p class="sd-meta">${facts}</p><p class="sd-sum">${sdFmt(P.summary)}</p></div>
-    ${P.play || P.lab || hasOp ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode==='watch'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button>${hasOp ? `<button role="tab" data-mode="op" aria-selected="${sd.mode==='op'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Operate it</button>` : ''}<button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
+    ${P.play || P.lab || hasOp ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode==='watch'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>${live ? 'Watch It' : 'Watch it step by step'}</button>${hasOp ? `<button role="tab" data-mode="op" aria-selected="${sd.mode==='op'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>${live ? 'Operate It' : 'Operate it'}</button>` : ''}${live ? '' : `<button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button>`}</div>` : ''}
+    ${live && (OPS[sd.id] || OP_LABS.has(sd.id)) ? `<div class="seg-tabs sd-run" role="tablist" aria-label="Operate It" ${sd.mode==='op' ? '' : 'hidden'}><button role="tab" data-guide="0" aria-selected="${!sd.guide}">The live system</button><button role="tab" data-guide="1" aria-selected="${!!sd.guide}">${sd.id==='latency' ? 'Estimate its size' : 'Guided practice'}</button></div>` : ''}
     ${P.play && P.lab ? `<div class="seg-tabs sd-run" role="tablist" aria-label="Run it yourself" ${sd.mode==='play' ? '' : 'hidden'}><button role="tab" data-run="live" aria-selected="${sd.run!=='lab'}"><span class="sd-live-dot" aria-hidden="true"></span>Live traffic</button><button role="tab" data-run="lab" aria-selected="${sd.run==='lab'}">Experiment</button></div>` : ''}
     <div id="sd-playground" class="sd-playground" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? '' : 'hidden'}></div>
     <div class="sd-watch-wrap" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? 'hidden' : ''}>
@@ -330,8 +337,10 @@ export function sdRenderProb(){
   });
   root.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=>{ sd.mode = b.dataset.mode; sdStop(); sdRenderProb(); });
   sdGo(sd.k, false);
-  if(sd.mode==='op'){ if(OPS[sd.id]) opStart(sd.id); else opLabStart(sd.id); }
+  if(sd.mode==='op' && live && !sd.guide) stOperate(live);
+  else if(sd.mode==='op'){ if(OPS[sd.id]) opStart(sd.id); else opLabStart(sd.id); }
   else if(sd.mode==='play'){ if(P.lab && (!P.play || sd.run==='lab')) labStart(P.lab); else if(P.play) plStart(); }
+  root.querySelectorAll('[data-guide]').forEach(b=> b.onclick = ()=>{ sd.guide = b.dataset.guide==='1'; sdStop(); sdRenderProb(); });
   root.querySelectorAll('[data-run]').forEach(b=> b.onclick = ()=>{ sd.run = b.dataset.run; sdStop(); sdRenderProb(); });
   sdRenderWalk();
   if(ar.on) arShow();
@@ -348,7 +357,7 @@ export function sdPlay(){
   const S = sdProb().sim[sd.sim];
   if(sd.k >= S.step.length) sdGo(0, false);
   sdGo(sd.k+1, true);
-  sd.play = setInterval(()=>{ if(sd.k >= S.step.length || sd.pending) return sdPause(); sdGo(sd.k+1, true); }, RM ? 3200 : 3600);
+  sd.play = setInterval(()=>{ if(sd.k >= S.step.length || sd.pending) return sdPause(); sdGo(sd.k+1, true); }, S.live ? 9000 : RM ? 3200 : 3600);
   sdSyncPlay();
 }
 export function sdPause(){ if(sd.play){ clearInterval(sd.play); sd.play = null; } sdSyncPlay(); }
@@ -391,6 +400,13 @@ export function sdMsFmt(ms){ return ms >= 1000 ? (Math.round(ms/100)/10)+' s' : 
 export function sdTotal(S, k){ let t = 0; for(let i=0;i<k;i++){ const x = sdTime(S.step[i]); if(!x.wait) t += x.ms; } return t; }
 export function sdToolsFor(id){ const n = sdProb().node.find(n=>n.id===id); return n && n.tools ? n.tools : ''; }
 
+/* a live chapter's words stand beside the board, on top of the lesson panel, so the board and what it means are seen
+   together; every other chapter keeps them under the board */
+export function sdLiveLayout(on){
+  const cap = $('#sd-cap'), walk = $('#sd-walkpanel'), body = $('#sd-watchbody'), side = on && innerWidth > 980 && !sdUI.focus && sdUI.panel; if(!cap || !walk || !body) return;
+  $('#sd').classList.toggle('sd-live', on);
+  if(side && cap.parentElement!==walk) walk.prepend(cap); else if(!side && cap.parentElement!==body) $('#sd-steps').before(cap);
+}
 export const sdAkey = (k)=> sd.id+'|'+sd.sim+'|'+k;
 export function sdGo(k, animate){
   const P = sdProb(), S = P.sim[sd.sim], n = S.step.length;
@@ -400,12 +416,13 @@ export function sdGo(k, animate){
   const nx = S.step[k-1];
   if(k === sd.k+1 && nx && nx.ask && !(sdAkey(k) in sd.answers)){ sd.pending = k; sdPause(); return sdAsk(S, nx); }
   sd.pending = 0;
-  sdFitBoard(S);
+  if(!S.live) sdFitBoard(S);
   sd.k = k;
   const st = sd.k ? S.step[sd.k-1] : null;
-  sdDraw(S, st, animate && !RM);
+  if(S.live) stShow(S, sd.k, animate && !RM); else sdDraw(S, st, animate && !RM);
   const cap = $('#sd-cap');
-  if(st){
+  if(S.live){ sdLiveLayout(true); cap.innerHTML = stWords(S, sd.k); cap.scrollTop = 0; }
+  else if(st){
     const words = sdWords(S, sd.k);
     cap.innerHTML = `<div class="sd-count">Step <b>${sd.k}</b> of ${n}${st.to && st.from!==st.to ? ` · <span class="sd-hop">${esc(sdLabel(st.from))} → ${esc(sdLabel(st.to))}</span>` : ` · <span class="sd-hop">${esc(sdLabel(st.from))}</span>`}</div>`
       /* the part's words are already in its speech bubble on the board: said once, kept for screen readers */
@@ -427,12 +444,14 @@ export function sdGo(k, animate){
   if(sd.k===n && n){
     const asks = S.step.map((s,i)=>s.ask ? sd.answers[sdAkey(i+1)] : undefined).filter(v=>v!==undefined);
     const right = S.step.filter((s,i)=>s.ask && sd.answers[sdAkey(i+1)]===s.ask.answer).length;
-    sd.seen[sd.id+'|'+sd.sim] = 1; const chip = document.querySelector(`#sd .sd-chapters [data-scen="${sd.sim}"]`); if(chip) chip.classList.add('done');
-    cap.innerHTML += (sdIsC() ? `<p class="sd-whole-note">The diagram now shows <b>every part of this concept</b>: the lit links are the path you just followed, the faint ones are used by the other chapters.</p>` : `<p class="sd-whole-note">The diagram now shows the <b>whole architecture</b>: the lit links are the path you just followed, the faint ones are used by the other scenarios.</p>`) + `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>` + sdNextUp() + sdBudget(S);
+    sdWatched(sd.id, sd.sim, P.sim.length); const chip = document.querySelector(`#sd .sd-chapters [data-scen="${sd.sim}"]`); if(chip) chip.classList.add('done');
+    if(S.live) cap.innerHTML += `<div class="sd-done"><p>${sdFmt(S.outro)}</p></div><button type="button" class="btn primary sd-nextup" id="sd-nextup" data-mode-go="op">Now operate it yourself</button>`;
+    else cap.innerHTML += (sdIsC() ? `<p class="sd-whole-note">The diagram now shows <b>every part of this concept</b>: the lit links are the path you just followed, the faint ones are used by the other chapters.</p>` : `<p class="sd-whole-note">The diagram now shows the <b>whole architecture</b>: the lit links are the path you just followed, the faint ones are used by the other scenarios.</p>`) + `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>` + sdNextUp() + sdBudget(S);
     const nc = $('#sd-nextc'); if(nc) nc.onclick = ()=> sdOpen(nc.dataset.go);
     chCtaBind(cap);
-    const nx = $('#sd-nextup'); if(nx) nx.onclick = ()=>{ const t = nx.dataset; if(t.arch) arOpen(); else if(t.ch) sdScenario(+t.ch); else if(t.go) sdOpen(t.go); else { sd.sec = 0; sdRenderWalk(); if(innerWidth<=980) $('.sd-walk').scrollIntoView({behavior:RM?'auto':'smooth'}); } };
+    const nx = $('#sd-nextup'); if(nx) nx.onclick = ()=>{ const t = nx.dataset; if(t.modeGo) document.querySelector(`#sd .sd-mode [data-mode="${t.modeGo}"]`).click(); else if(t.arch) arOpen(); else if(t.ch) sdScenario(+t.ch); else if(t.go) sdOpen(t.go); else { sd.sec = 0; sdRenderWalk(); if(innerWidth<=980) $('.sd-walk').scrollIntoView({behavior:RM?'auto':'smooth'}); } };
   }
+  if(!S.live) sdLiveLayout(false);
   sdBar();
   $('#sd-steps').innerHTML = S.step.map((s,i)=>`<li class="${i<sd.k-1?'done':i===sd.k-1?'on':''}"><button type="button" data-k="${i+1}"><span class="sd-n">${i+1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span>${s.ask?'<span class="sd-q" title="A question to guess">?</span>':''}</button></li>`).join('');
   $('#sd-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ sdPause(); sdGo(+b.dataset.k, +b.dataset.k===sd.k+1); });
@@ -445,8 +464,11 @@ export function sdNextUp(){
   if(!sdIsC()) return sd.sim < P.sim.length-1 ? `<button type="button" class="btn sd-nextup" id="sd-nextup" data-ch="${sd.sim+1}">Next scenario: ${esc(P.sim[sd.sim+1].title)} →</button>`
     : `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-arch="1">Final step: Overall architecture &amp; flow →</button>`;
   if(sd.sim < P.sim.length-1) return `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-ch="${sd.sim+1}">Next chapter: ${esc(P.sim[sd.sim+1].title)} →</button>`;
-  const ready = sdD().cc.filter(c=>SD_CONCEPTS[c.id]), i = ready.findIndex(c=>c.id===sd.id), nx = ready[i+1];
-  return `<div class="sd-nextrow"><button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>${nx ? `<button type="button" class="btn primary" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc(nx.title)} →</button>` : ''}</div>${chLessonCta('concept', sd.id)}`;
+  /* the last chapter: first do it yourself (the next mode of this lesson), then the next concept, and after the last
+     concept the next step of the route */
+  const ready = sdD().cc.filter(c=>SD_CONCEPTS[c.id]), nx = ready[ready.findIndex(c=>c.id===sd.id) + 1], op = document.querySelector('#sd .sd-mode [data-mode="op"]'), run = document.querySelector('#sd .sd-mode [data-mode="play"]'), on = op || run;
+  return `<div class="sd-nextrow">${on ? `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-mode-go="${op ? 'op' : 'play'}">${op ? 'Now operate it yourself' : 'Now run it yourself'} →</button>` : `<button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>`}`
+    + (nx ? `<button type="button" class="btn${on ? '' : ' primary'}" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc(nx.title)} →</button>` : `<button type="button" class="btn${on ? '' : ' primary'}" data-abgo="${sd.deck==='ai' ? '#/ai-system-design/problems' : '#/system-design/evolution'}">Next step: ${sd.deck==='ai' ? 'Design AI products' : 'Grow one system'} →</button>`) + `</div>${chLessonCta('concept', sd.id)}`;
 }
 /* Two facts under every step: how long it takes, and which real products do this job. */
 export function sdFacts(S, st){
@@ -549,80 +571,87 @@ export function sdClip(a, b){
   return {x:a.x+dx*s, y:a.y+dy*s};
 }
 
-/* The node's spot on the floor, under the object: invisible until the node is busy, selected or in trouble,
-   then it lights up in the node's colour. */
-export function sdShape(n){ return `<ellipse class="sd-box" cx="${n.x}" cy="${n.y+6}" rx="${Math.round(40*SD_SCALE)}" ry="${Math.round(35*SD_SCALE)}"/>`; }
-
+/* The node's spot on the floor, under the object: its light and its plate, which brightens when the node is busy,
+   selected or in trouble. */
+export function sdShape(n){ const tint = sdRigTint(n.kind); return `<g class="sd-spot" transform="translate(${n.x},${n.y})" style="--k:${tint}">${s3Image(SD_F, s3Light(tint), 's3-light')}<path class="sd-box" d="${s3Plate(SD_F)}"/></g>`; }
+/* the floor's lines, drawn under everything on a board */
+export function sdFloor(id){ return `<defs>${s3Grid(SD_F, id)}</defs><rect class="s3-floor" x="-1000" y="-1000" width="3000" height="3000" fill="url(#${id})"/>`; }
 /* A soft shadow on the floor under the object, and a clear rectangle over the whole node that keeps it easy to click
    (it stays still while the object lifts or shakes). */
 export function sdBlock(n){ const hw = Math.round(44*SD_SCALE + 6); return `<rect class="sd-hit" x="${n.x-hw}" y="${n.y-SD_TOP}" width="${hw*2}" height="${SD_TOP+SD_BOT}"/>`; }
-/* The wire between two parts: the same curve as the home page's live system. at(t) is a point along it. */
+/* The wire between two parts, laid along the floor. at(t) is a point along it. */
 export function sdWire(A, B){
-  const dx = B.x - A.x, dy = B.y - A.y; let P;
-  if(Math.abs(dx) >= Math.abs(dy)*.6){ const s = Math.sign(dx)||1, x1 = A.x + s*SD_HALF, x2 = B.x - s*SD_HALF, mx = (x1+x2)/2; P = [[x1,A.y],[mx,A.y],[mx,B.y],[x2,B.y]]; }
-  else { const s = Math.sign(dy)||1, y1 = A.y + (s>0 ? SD_LBL+10 : -(SD_TOP-6)), y2 = B.y + (s>0 ? -(SD_TOP-6) : SD_LBL+10), my = (y1+y2)/2; P = [[A.x,y1],[A.x,my],[B.x,my],[B.x,y2]]; }
+  const P = s3Road(SD_F, A, B);
   const at = t=>{ const u = 1-t, a = u*u*u, b = 3*u*u*t, c = 3*u*t*t, d = t*t*t; return {x:a*P[0][0]+b*P[1][0]+c*P[2][0]+d*P[3][0], y:a*P[0][1]+b*P[1][1]+c*P[2][1]+d*P[3][1]}; };
   return {d:`M${P[0]}C${P[1]} ${P[2]} ${P[3]}`, at};
 }
 export function sdDraw(S, st, animate){
   sdSizeStepView(); sdUseScale(sdProb(), sdStepView() ? (innerWidth < 360 ? 180 : 240) : 380);
-  const P = sdProb(), {shown, used, data, end, down, cut, stats} = sdState(S, sd.k), ghost = !sd.full && !end,  /* every part is drawn faint from the start, so the canvas is never empty */ prev = sd.k ? sdState(S, sd.k-1).shown : shown;
+  const P = sdProb(), {shown, used, data, end, down, cut, stats} = sdState(S, sd.k), before = sd.k ? sdState(S, sd.k-1) : null, prev = before ? before.shown : new Set();
+  /* the design builds itself: a part is not on the board until the request needs it. Then it drops onto the floor, its
+     wire is drawn to it, and only then does the message leave. The parts no step used land together at the end. */
+  const come = sd.full || !animate ? [] : [st && st.from, st && st.to].filter(Boolean).concat(P.node.map(n=>n.id).filter(id=> !st || id!==st.from && id!==st.to)).filter((id, i, a)=> a.indexOf(id)===i && shown.has(id) && !prev.has(id));
+  const wait = st && come.some(id=> id===st.from || id===st.to) ? 700 : 0, late = i=> Math.min(i, 9)*(wait || !st ? 110 : 90) + (end && st && !wait ? 500 : 0);
   const changed = new Set(st ? Object.keys(st.data||{}) : []);
   const N = Object.fromEntries(P.node.map(n=>[n.id,n]));
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg${wait ? ' sd-wait' : ''}" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>${sdFloor('sd-fl')}`;
   P.edge.forEach(([a,b])=>{
     const both = shown.has(a) && shown.has(b);
-    if(!both && !ghost) return;
+    if(!both) return;
     const key = sdKey(a,b), isCut = cut.has(key);
-    const idle = !both || !sd.full && !end && !isCut && !used.has(key) && key!==activeEdge;
-    if(idle && !ghost) return;
+    if(!sd.full && !end && !isCut && !used.has(key) && key!==activeEdge) return;
     const w = sdWire(N[a], N[b]);
-    const cls = idle || !both ? 'faint' : isCut ? 'cut' : key===activeEdge ? 'on' : used.has(key) ? 'used' : '';
-    h += `<path class="sd-pipe ${cls}" data-a="${a}" data-b="${b}" d="${w.d}"/><path class="sd-edge ${cls}" data-a="${a}" data-b="${b}" d="${w.d}"/>`;
+    const cls = isCut ? 'cut' : key===activeEdge ? 'on' : used.has(key) ? 'used' : '';
+    /* a wire seen for the first time is drawn from the part that was there to the one that just landed */
+    const grow = animate && !sd.full && (come.includes(a) || come.includes(b) || key===activeEdge && !(before && before.used.has(key)));
+    const gr = grow ? ` grow" pathLength="1" style="--off:${come.includes(a) && !come.includes(b) || key===activeEdge && st.from===b ? -1 : 1};--at:${Math.max(late(come.indexOf(a)), late(come.indexOf(b)), 0) + (come.length ? 280 : 0)}ms` : '';
+    h += `<path class="sd-pipe ${cls}${gr}" data-a="${a}" data-b="${b}" d="${w.d}"/><path class="sd-edge ${cls}${gr}" data-a="${a}" data-b="${b}" d="${w.d}"/>`;
     if(isCut){ const m = w.at(.5); h += `<g class="sd-break" transform="translate(${m.x},${m.y})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`; }
   });
   P.node.forEach(n=>{
-    if(!shown.has(n.id) && !ghost) return;
-    const isNew = !sd.full && st && !prev.has(n.id);
-    const cls = [shown.has(n.id)?'':'faint', hot.has(n.id)?'hot':'', down.has(n.id)?'down':'', sd.sel===n.id?'sel':'', isNew && animate?'new':'', n.kind==='ext'?'ext':''].join(' ');
-    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}${n.optional?', optional':''}${down.has(n.id)?', down':''}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${down.has(n.id)?`<g class="sd-downmark" transform="translate(${n.x-NW/2+SD_ART_S-4},${n.y-NH/2+2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`:''}</g>`;
+    if(!shown.has(n.id)) return;
+    const nth = come.indexOf(n.id), isNew = nth >= 0;
+    const cls = [hot.has(n.id)?'hot':'', down.has(n.id)?'down':'', sd.sel===n.id?'sel':'', isNew?'new':'', n.kind==='ext'?'ext':''].join(' ');
+    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}"${isNew?` style="--at:${late(nth)}ms"`:''} tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}${n.optional?', optional':''}${down.has(n.id)?', down':''}">${sdBlock(n)}<g class="sd-top">${isNew?`<g transform="translate(${n.x},${n.y})"><path class="sd-ring" d="${s3Plate(SD_F)}"/></g>`:''}${sdFace(n)}</g>${down.has(n.id)?`<g class="sd-downmark" transform="translate(${n.x-NW/2+SD_ART_S-4},${n.y-NH/2+2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`:''}</g>`;
   });
   /* what each box is holding right now: a counter value, a row, a cache entry */
   const dataBoxes = [];
   P.node.forEach(n=>{
     if(!shown.has(n.id) || !data[n.id]) return;
     const t = sdDataTag(n, data[n.id], changed.has(n.id));
-    dataBoxes.push(t.box); h += t.svg;
+    dataBoxes.push(t.box); h += come.includes(n.id) ? t.svg.replace('class="sd-data', `style="--at:${late(come.indexOf(n.id))}ms" class="sd-data late`) : t.svg;
   });
   /* the message of the current step: a packet on the edge, or a note under a box that is working */
   if(st){
     const A = N[st.from], B = st.to ? N[st.to] : null;
     if(B && st.from!==st.to){
       const w = sdWire(A, B), p = w.at(0), vert = Math.abs(B.x-A.x) < Math.abs(B.y-A.y)*.6;
-      const spot = sdChipSpot(w, st.msg || '', vert, Object.fromEntries(P.node.filter(n=> shown.has(n.id) || ghost).map(n=>[n.id, n])), null, dataBoxes), m = spot.at;
+      const spot = sdChipSpot(w, st.msg || '', vert, Object.fromEntries(P.node.filter(n=> shown.has(n.id)).map(n=>[n.id, n])), null, dataBoxes), m = spot.at;
       h += `<path class="sd-flow" d="${w.d}" marker-end="url(#sd-ah)"/>`;
       h += `<g class="sd-work" id="sd-chip" data-rest="translate(${m.x},${m.y})" transform="translate(${animate?p.x:m.x},${animate?p.y:m.y})">${sdTag(st.msg, spot.dir, spot.side)}</g>`;
       if(animate) h += `<circle class="sd-dot rig-pkt" id="sd-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
       fly = Object.assign({rest: spot.t}, w);
     } else if(st.msg){
-      h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-SD_WORK})">${sdTag(st.msg, 0)}</g>`;
+      const half = sdTagBox(st.msg, 0).w/2 + 4, x = half*2 > SD_W ? SD_W/2 : Math.max(half, Math.min(SD_W - half, A.x));   /* never past the edge of the board */
+      h += `<g class="sd-work${animate?' pop':''}" transform="translate(${x},${A.y-SD_WORK})">${sdTag(st.msg, 0)}</g>`;
     }
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
   const sv = sdStepView();
   const hint = sv ? `<div class="sd-maprow"><span class="sd-map-t">${sd.full ? 'Every part' : 'Where you are'}</span><button type="button" class="link-btn" id="sd-full">${sd.full ? 'Back to this step' : 'Show all'}</button></div>`
-    : `<p class="sd-hint">Faint parts light up as the request reaches them. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
+    : `<p class="sd-hint">Each part arrives when the request needs it. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
   c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ''}${sdStatsHtml(stats, st, sdStatsMost(S))}${hint}`;
   sdFit(c); sdWfMount(S);
   if(sv){ sdStatsPlace(); sdCamera(c, S, st, fly); }
-  else sdStatsHold(c, S);
+  else { sdStatsHold(c, S); sdZoom(c, end); }
   $('#sd-full').onclick = ()=>{ sd.full = !sd.full; sdDraw(S, st, false); };
-  if(fly) sdFly(fly);
-  sdBubble(st, N, animate);
+  if(fly) sdFly(fly, wait);
+  sdBubble(st, N, animate, wait);
+  sdGlide(c, animate);
   /* on narrow screens the diagram scrolls sideways: keep the action in view */
   if(!sv && st && c.scrollWidth > c.clientWidth + 4){ const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x)/2 / SD_W * c.scrollWidth;
     c.scrollTo({left: Math.max(0, mid - c.clientWidth/2), behavior: animate ? 'smooth' : 'auto'}); }
@@ -677,8 +706,34 @@ export function sdBB(el){
 /* a part's name as painted: its glyphs plus the halo stroke round them, with a little room (getBBox leaves the stroke out; Firefox's
    own box of the text includes it, so a frame that fits only the glyphs cuts the halo there) */
 export function sdLblBB(el){ const b = el && sdBB(el); if(!b) return null; const s = parseFloat(getComputedStyle(el).strokeWidth) || 0; return {x:b.x - s, y:b.y - s, w:b.w + 2*s, h:b.h + 2*s}; }
+/* a part as it is seen: its solid (the picture has empty room round it) and its name */
+export function sdPartBB(g){ const n = g && sdProb().node.find(x=> x.id===g.dataset.node), K = SD_F && SD_F.K; return n && sdUnion([{x:n.x - .66*K, y:n.y - SD_TOP, w:1.32*K, h:SD_TOP + SD_F.foot}, sdLblBB(g.querySelector('.sd-lbl'))]); }
 export const sdUnion = bs=> { bs = bs.filter(Boolean); if(!bs.length) return null; const x = Math.min(...bs.map(b=>b.x)), y = Math.min(...bs.map(b=>b.y));
   return {x, y, w:Math.max(...bs.map(b=>b.x+b.w)) - x, h:Math.max(...bs.map(b=>b.y+b.h)) - y}; };
+/* On a computer or a tablet the board shows only the parts that have arrived, so the camera starts close to the first one
+   and pulls back as the design grows. It never comes closer than SD_NEAR, and it has the whole board in view at the end. */
+export const SD_NEAR = 1.4;
+export function sdZoom(c, end){
+  const svg = c.querySelector('.sd-svg'); if(!svg || sd.full || end) return;
+  const r = SD_W/SD_VH, parts = sdUnion([...svg.querySelectorAll('[data-node]')].map(sdPartBB)); if(!parts) return;
+  const said = sdUnion([...svg.querySelectorAll('.sd-data, .sd-work')].map(sdBB));
+  /* room round the parts for what they say; then whatever is written must be inside too */
+  const T = sdUnion([{x:parts.x - 6, y:parts.y - 4, w:parts.w + 12, h:parts.h + 8}, said && {x:said.x - 6, y:said.y - 6, w:said.w + 12, h:said.h + 12}]), U = sdUnion([T, {x:parts.x - 95, y:parts.y - 55, w:parts.w + 190, h:parts.h + 80}]);
+  const w = Math.max(Math.min(SD_W, Math.max(SD_W/SD_NEAR, U.w, U.h*r)), T.w, T.h*r), h = w/r;
+  /* what is there stays in the middle (the floor goes on past the edge of the parts' own area), and nothing of it is cut */
+  const mid = (at, size, lo, len)=> Math.max(lo + len - size, Math.min(lo, at - size/2));
+  svg.setAttribute('viewBox', [mid(U.x + U.w/2, w, T.x, T.w), mid(U.y + U.h/2, h, T.y, T.h), w, h].map(v=> v.toFixed(1)).join(' '));
+}
+/* moves from the last frame to this one instead of jumping (everything on the board was placed for the last frame of the move) */
+export function sdGlide(c, animate){
+  if(sd.glide){ cancelAnimationFrame(sd.glide); sd.glide = null; }
+  const svg = c.querySelector('.sd-svg'), key = [sd.id, sd.sim, innerWidth].join('|'), was = sd.cam; if(!svg) return;
+  const to = svg.getAttribute('viewBox').split(' ').map(Number); sd.cam = {key, at:to};
+  if(!animate || !was || was.key !== key || was.at.every((v, i)=> Math.abs(v - to[i]) < 1)) return;
+  const t0 = performance.now(), D = 650, set = q=>{ const at = was.at.map((v, i)=> v + (to[i] - v)*q); sd.cam.at = at; svg.setAttribute('viewBox', at.map(v=> v.toFixed(1)).join(' ')); };
+  const tick = t=>{ const k = Math.max(0, Math.min(1, (t - t0)/D)); set(k < .5 ? 4*k*k*k : 1 - Math.pow(2 - 2*k, 3)/2); sd.glide = k < 1 ? requestAnimationFrame(tick) : null; };
+  set(0); sd.glide = requestAnimationFrame(tick);
+}
 export function sdCamera(c, S, st, fly){
   const svg = c.querySelector('.sd-svg'); if(!svg) return;
   const W = svg.clientWidth || c.clientWidth, H = svg.clientHeight; if(!W || !H) return;
@@ -688,7 +743,7 @@ export function sdCamera(c, S, st, fly){
     /* the step on screen, or before Start the first step's parts */
     const s0 = st || S.step[0], ids = s0 ? [...new Set([s0.from, s0.to].filter(Boolean))] : [];
     /* a part as drawn: its picture and its name (not the wider invisible area that takes clicks) */
-    const part = id=> { const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector('.sd-top'), l = g && g.querySelector('.sd-lbl'); return g && sdUnion([t && sdBB(t), sdLblBB(l)]); };
+    const part = id=> sdPartBB(svg.querySelector(`[data-node="${id}"]`));
     const held = id=> { const d = svg.querySelector(`.sd-data[data-of="${id}"]`); return d && sdBB(d); };
     const chip = st ? svg.querySelector('#sd-chip') || svg.querySelector('.sd-work') : null;
     const pad = b=> b && {x:b.x - 8, y:b.y - 8, w:b.w + 16, h:b.h + 16};
@@ -704,9 +759,14 @@ export function sdCamera(c, S, st, fly){
       found: for(const withHeld of [true, false]) for(const t of [.5, .55, .6, .65, .7, .75, .8, .85, .9]){
         const at = fly.at(t), cb = {x:own.x + at.x, y:own.y + at.y, w:own.width, h:own.height};
         if(nb && sdOverlap(cb, nb) > 0) continue;
+        if(cb.x < 2 || cb.x + cb.w > SD_W - 2 || cb.y < SD_Y0 + 2) continue;   /* the frame never leaves the board, so neither may the message */
         const U = pad(sdUnion([part(dest), withHeld && held(dest), cb]));
         if(fits(U)){ T = U; fly.rest = t; chip.dataset.rest = `translate(${at.x},${at.y})`; if(!svg.querySelector('#sd-pkt')) chip.setAttribute('transform', chip.dataset.rest); break found; }
       }
+      /* a long name beside a wide message leaves no such spot: the message then rests right above the part */
+      const b = part(dest);
+      if(!fits(T) && b){ const x = Math.max(4, Math.min(SD_W - own.width - 4, b.x + b.w/2 - own.width/2)), y = Math.max(SD_Y0 + 2, b.y - own.height - 6), U = pad(sdUnion([b, {x, y, w:own.width, h:own.height}]));
+        if(fits(U)){ T = U; fly.restAt = {x:x - own.x, y:y - own.y}; chip.dataset.rest = `translate(${(x - own.x).toFixed(1)},${(y - own.y).toFixed(1)})`; if(!svg.querySelector('#sd-pkt')) chip.setAttribute('transform', chip.dataset.rest); } }
     }
     if(!fits(T)) T = [pad(sdUnion([part(dest), held(dest), chip && sdBB(chip)])), pad(sdUnion([part(dest), chip && sdBB(chip)])), pad(part(dest))].find(fits) || pad(part(dest));
     if(T){
@@ -734,13 +794,13 @@ export function sdCamera(c, S, st, fly){
   /* a part, or what it holds, that the frame would cut is left out; so are wires to parts that are left out */
   const inside = b=> b && b.x >= cam.x - 1 && b.y >= cam.y - 1 && b.x + b.w <= cam.x + cam.w + 1 && b.y + b.h <= cam.y + cam.h + 1;
   const off = new Set();
-  svg.querySelectorAll('[data-node]').forEach(g=>{ const top = g.querySelector('.sd-top'), b = sdUnion([top && sdBB(top), sdLblBB(g.querySelector('.sd-lbl'))]); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
+  svg.querySelectorAll('[data-node]').forEach(g=>{ const b = sdPartBB(g); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
   svg.querySelectorAll('.sd-data').forEach(d=> d.classList.toggle('sd-off', !sd.full && (off.has(d.dataset.of) || !inside(sdBB(d)))));
   svg.querySelectorAll('[data-a]').forEach(e=> e.classList.toggle('sd-off', off.has(e.dataset.a) || off.has(e.dataset.b)));
   /* the map: every part as a dot, the parts in this step lit, the camera's frame drawn on it */
   const row = c.querySelector('.sd-maprow'); if(!row) return;
   const P = sdProb(), N = Object.fromEntries(P.node.map(n=>[n.id, n])), hot = new Set(st ? [st.from, st.to] : []);
-  const map = `<svg class="sd-map" viewBox="0 ${SD_Y0} ${SD_W} ${SD_VH}" aria-hidden="true">${P.edge.map(([a,b])=>`<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}"/>`).join('')}${P.node.map(n=>`<circle class="${hot.has(n.id)?'hot':off.has(n.id)?'off':''}" cx="${n.x}" cy="${n.y}" r="30"/>`).join('')}${sd.full ? '' : `<rect class="cam" x="${cam.x}" y="${cam.y}" width="${cam.w}" height="${cam.h}" rx="14"/>`}</svg>`;
+  const map = `<svg class="sd-map" viewBox="0 ${SD_Y0} ${SD_W} ${SD_VH}" aria-hidden="true">${P.edge.map(([a,b])=>`<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}"/>`).join('')}${P.node.map(n=>`<circle class="${hot.has(n.id)?'hot':off.has(n.id) || !svg.querySelector(`[data-node="${n.id}"]`)?'off':''}" cx="${n.x}" cy="${n.y}" r="30"/>`).join('')}${sd.full ? '' : `<rect class="cam" x="${cam.x}" y="${cam.y}" width="${cam.w}" height="${cam.h}" rx="14"/>`}</svg>`;
   row.insertAdjacentHTML('afterbegin', map);
 }
 /* Concepts carry their own live numbers (round trips, hit rate, load...): a step sets them with `stats`, and they stay until changed. */
@@ -811,11 +871,11 @@ export const sdOverlap = (a, b)=> Math.max(0, Math.min(a.x+a.w, b.x+b.w) - Math.
 /* Where the message chip of a step rests on its wire: the spot (along the wire, above/below or beside it) that covers
    the fewest parts, names and data tags, so the chip never sits on a label. */
 export function sdChipSpot(w, msg, vert, N, skip, extra){
-  /* covering a part's name costs five times as much as covering its picture */
-  const names = Object.values(N).map(n=>{ const lw = Math.min(176, String(n.label||'').length*8.2) + 8; return {x:n.x - lw/2, y:n.y + SD_LBL - 15, w:lw, h:n.optional ? 38 : 22, k:4}; });
+  /* covering a part's name costs fifteen times as much as covering its picture */
+  const names = Object.values(N).map(n=>{ const lw = Math.min(176, String(n.label||'').length*8.2) + 8; return {x:n.x - lw/2, y:n.y + SD_LBL - 15, w:lw, h:n.optional ? 38 : 22, k:14}; });
   const boxes = Object.values(N).map(sdNodeBox).concat(extra || [], names);
   let best = null;
-  for(const t of [.5, .4, .6, .3, .7, .2, .8]){
+  for(const t of [.5, .4, .6, .3, .7, .2, .8, .45, .55, .35, .65, .25, .75, .15, .85]){
     const m = w.at(t);
     for(const [dir, side] of vert ? [[0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1], [-1, 0], [1, 0]] : [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]){
       const b = sdTagBox(msg, dir, side), r = {x:m.x + b.x, y:m.y + b.y, w:b.w, h:b.h};
@@ -828,7 +888,7 @@ export function sdChipSpot(w, msg, vert, N, skip, extra){
   return best;
 }
 /* The box doing the work says what it is doing, in a speech bubble placed above or below it. */
-export function sdBubble(st, N, animate){
+export function sdBubble(st, N, animate, wait){
   const b = $('#sd-bubble'); if(!b || !st || !st.talk) return;
   const who = st.who || st.from, n = N[who], stage = b.parentElement, svg = stage.querySelector('svg'), g = stage.querySelector(`[data-node="${who}"]`);
   if(!n || !svg || !g) return;
@@ -877,19 +937,19 @@ export function sdBubble(st, N, animate){
   b.style.setProperty('--tail', Math.max(14, Math.min(bw-14, cx - left)) + 'px');
   b.style.setProperty('--tail-y', Math.max(14, Math.min(bh-14, cy - top)) + 'px');
   b.dataset.side = side;
-  /* no spot leaves a lit part's name, the moving message and fresh data clear: no bubble, the step's words carry what
+  /* no spot leaves every part's name, the moving message and fresh data clear: no bubble, the step's words carry what
      the part says instead (sdGo shows the line in the caption when the bubble is hidden) */
-  const hit = others.some(o=> o.w >= 40 && Math.min(left + bw, o.r.right - sr.left) - Math.max(left, o.r.left - sr.left) >= 4 && Math.min(top + bh, o.r.bottom - sr.top) - Math.max(top, o.r.top - sr.top) >= 4);
+  const hit = others.some(o=> o.w >= 24 && Math.min(left + bw, o.r.right - sr.left) - Math.max(left, o.r.left - sr.left) >= 4 && Math.min(top + bh, o.r.bottom - sr.top) - Math.max(top, o.r.top - sr.top) >= 4);
   if(hit){ b.hidden = true; return; }
-  if(animate) b.classList.add('pop');
+  if(animate){ b.classList.add('pop'); b.style.animationDelay = Math.max(wait, 350) + 'ms'; }
 }
 /* A dot travels the edge from sender to receiver, then fades out at the arrowhead. */
-export function sdFly(w){
+export function sdFly(w, wait){
   const g = $('#sd-pkt'), chip = $('#sd-chip'); if(!g) return;
-  const t0 = performance.now(), D = 1100;
-  const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
+  const t0 = performance.now() + (wait || 0), D = 1100;
+  const tick = t=>{ const k = Math.max(0, Math.min(1,(t-t0)/D)), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
     g.setAttribute('cx', at.x); g.setAttribute('cy', at.y);
-    if(chip){ const c = w.at(Math.min(e*2, 1)*(w.rest || .5)); chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
+    if(chip){ const q = Math.min(e*2, 1), p = w.at(q*(w.rest || .5)), c = w.restAt ? {x:p.x + (w.restAt.x - p.x)*q, y:p.y + (w.restAt.y - p.y)*q} : p; chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
     if(k<1) sd.anim = requestAnimationFrame(tick); else { sd.anim = null; g.classList.add('gone'); } };
   sd.anim = requestAnimationFrame(tick);
 }

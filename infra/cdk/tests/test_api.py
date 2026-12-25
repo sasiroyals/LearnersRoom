@@ -156,15 +156,32 @@ def test_delete_removes_progress_and_sign_in_keeps_the_purchase_record_and_spare
     pool = idp.create_user_pool(PoolName="p")["UserPool"]["Id"]
     idp.admin_create_user(UserPoolId=pool, Username="google_123")
     monkeypatch.setattr(api, "USER_POOL_ID", pool)
-    call(api, "PUT /v1/progress", body={"set": {"lr.notes.x": "mine", "lr.dsa.done": "[1]"}})
+    call(api, "PUT /v1/progress", sub="g.123", body={"set": {"lr.notes.x": "mine", "lr.dsa.done": "[1]"}})
     call(api, "PUT /v1/progress", sub="user-b", body={"set": {"lr.notes.x": "theirs"}})
-    api.TABLE.put_item(Item={"pk": "USER#user-a", "sk": "ENT#full_access", "level": "full", "since": 5, "source": "pay_1"})
+    api.TABLE.put_item(Item={"pk": "USER#g.123", "sk": "ENT#full_access", "level": "full", "since": 5, "source": "pay_1"})
     ev = {"routeKey": "DELETE /v1/me", "body": json.dumps({"confirm": "delete"}),
           "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "user-a", "cognito:username": "google_123"}}}}}
     r = api.handler(ev, None)
     assert r["statusCode"] == 200
     assert json.loads(r["body"]) == {"deleted_progress_items": 2, "sign_in_removed": True, "purchase_record_kept": True}
-    left = api.TABLE.query(KeyConditionExpression=boto3.dynamodb.conditions.Key("pk").eq("USER#user-a"))["Items"]
+    left = api.TABLE.query(KeyConditionExpression=boto3.dynamodb.conditions.Key("pk").eq("USER#g.123"))["Items"]
     assert [it["sk"] for it in left] == ["ENT#full_access"] and left[0]["account_deleted_at"] > 0
     assert idp.list_users(UserPoolId=pool)["Users"] == []
     assert call(api, "GET /v1/progress", sub="user-b")[1]["items"]["lr.notes.x"]["v"] == "theirs"
+
+
+def test_progress_follows_the_google_account_when_cognitos_id_changes(api):
+    def me(route, claims, body=None):
+        r = api.handler({"routeKey": route, "requestContext": {"authorizer": {"jwt": {"claims": claims}}},
+                         "body": json.dumps(body) if body else None}, None)
+        return json.loads(r["body"])
+    me("PUT /v1/progress", {"sub": "old", "username": "google_42"}, {"set": {"lr.plan": "x"}})
+    assert me("GET /v1/progress", {"sub": "new", "username": "google_42"})["items"]["lr.plan"]["v"] == "x"
+    assert me("GET /v1/progress", {"sub": "new", "username": "google_43"})["items"] == {}
+
+
+def test_a_test_card_purchase_is_not_full_access_once_live(api):
+    api.TABLE.put_item(Item={"pk": "USER#user-a", "sk": "ENT#full_access", "level": "full", "since": 1, "env": "sandbox"})
+    assert call(api, "GET /v1/me")[1]["access"] == "free"
+    api.TEST_PURCHASES = True
+    assert call(api, "GET /v1/me")[1]["access"] == "full"

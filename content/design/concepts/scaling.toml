@@ -45,51 +45,26 @@ note = "Holds the data. It is harder to scale out than app servers, because data
 
 # ---------- chapters ----------
 [[sim]]
-id = "limit"
-title = "One server hits its limit"
-intro = "The shop started on a single 4-core server. It was fine at 500 requests a second. Tonight is a sale, and 3,000 a second arrive."
-outro = "One server has a hard limit on how much it can do at once. Past it, requests wait in a queue and then time out. Something has to change."
-data = {app = "4 cores · 0.5k req/s"}
-stats = {"Traffic" = "500 / s", "CPU" = "20%", "p95" = "60 ms"}
+id = "live"
+title = "Scaling, live"
+live = "scaling"
+intro = "Quillbox runs live quizzes for schools. It starts on one small server. Follow it through exam week, when every classroom logs in at once. Everything on the board is a running model."
+outro = "You bought bigger machines until there was none bigger, then added more machines, and learned that they can share work only when they keep nothing to themselves. Now operate it yourself."
 step = [
-  {from = "client", to = "app", msg = "500 req/s", talk = "Normal evening traffic.", say = "Users talk straight to the one server. At 500 requests a second it is relaxed.", ms = 20, took = "half a round trip"},
-  {from = "app", to = "db", msg = "queries", talk = "Database, the usual.", say = "Each request makes a query or two."},
-  {from = "client", to = "app", msg = "3,000 req/s (sale)", talk = "Everyone is here for the sale.", say = "Traffic jumps six times.", ms = 20, took = "half a round trip", stats = {"Traffic" = "3,000 / s"}, ask = {q = "The server handled 500 a second at 20% CPU. What happens at 3,000?", options = ["About 120% CPU: it cannot keep up and requests queue", "Still fine, servers speed up under load"], answer = 0, why = "CPU need grows with traffic. Past 100% the extra work waits in a queue, and waiting time grows very fast."}},
-  {from = "app", to = "app", msg = "CPU 100%, queue grows", talk = "I can't keep up. Requests are piling up.", say = "Every core is busy. New requests wait, then time out.", ms = 800, took = "waiting in a queue behind other requests", data = {app = "CPU 100% · queue 900"}, stats = {"CPU" = "100%", "p95" = "4 s, timeouts"}},
-  {from = "app", to = "client", msg = "504 timeout", talk = "Sorry, that took too long.", say = "Users see errors at the worst possible moment.", ms = 20, took = "half a round trip"},
+  {from = "client", to = "app", msg = "One small server", kind = "how it works", t = "One small server is plenty", say = "Classrooms send answers to one small server. It has four workers and most of them are idle, so every answer is quick. This is the cheapest design that works.", idea = "Start small. The first server is rarely the wrong one.", set = {rps = 80}},
+  {from = "client", to = "app", msg = "Exam week", kind = "problem", t = "Exam week arrives", say = "Now 300 requests a second arrive and the server can finish 200. The line grows every second. Something has to get bigger.", idea = "When work arrives faster than it leaves, no tuning of the line helps.", set = {rps = 300}, panel = "grow"},
+  {from = "client", to = "app", msg = "Scale up", kind = "solution", t = "Buy a bigger machine", say = "The same program moves to a **medium** machine with twice the workers. Nothing else changes: no new parts, no new code. This is **scaling up**.", idea = "Scaling up is the easiest fix there is, so use it first.", set = {size = 2}, panel = "sizes"},
+  {from = "client", to = "app", msg = "The biggest one", kind = "trade-off", t = "Keep going up, and the price runs ahead", say = "More schools join: 1,300 requests a second. Only the **biggest** machine sold can carry that. It does eight times the work of the small one and costs ten times as much.", idea = "Past the middle sizes, each step up costs more than it gives.", set = {rps = 1300, size = 8}, panel = "sizes"},
+  {from = "client", to = "app", msg = "It breaks", kind = "problem", t = "One machine, one failure", say = "A power supply fails. There is only one machine, so every classroom sees an error at the same moment. Its size does not matter now.", idea = "One machine is a single point of failure, however big it is.", set = {down = 1}, panel = "one"},
+  {from = "client", to = "app", msg = "No bigger one", kind = "problem", t = "And one day there is no bigger machine", say = "It is repaired, but the exams spread to a new country and 2,000 requests a second arrive. The biggest machine sold can do 1,600. There is nothing larger to buy.", idea = "Scaling up ends at the biggest machine in the shop.", set = {down = 0, rps = 2000}, panel = "grow"},
+  {from = "client", to = "app", msg = "Scale out", kind = "solution", t = "Use many medium ones instead", say = "A **load balancer** and seven medium servers replace the giant. Together they do more than any single machine can. This is **scaling out**, and the next growth is just one more server.", idea = "Scaling out has no ceiling: add another when you need it.", set = {size = 2, n = 7}, panel = "ways"},
+  {from = "client", to = "app", msg = "Lost answers", kind = "problem", t = "But your answers are on another server", say = "Each server still keeps quiz answers in its own memory. The next request usually lands on a different server, which has never heard of them. Most requests fail, on servers that are not even busy.", idea = "Servers that remember things cannot stand in for each other.", set = {keep = "mem"}, panel = "keep"},
+  {from = "client", to = "app", msg = "Shared answers", kind = "solution", t = "Move the memory out", say = "Answers now live in one **shared store**. Every server can read any quiz, so any server can take any request. Servers that keep nothing are called **stateless**.", idea = "Make servers stateless first. Then scaling out is only a number.", set = {keep = "store"}, panel = "keep"},
+  {from = "client", to = "app", msg = "One dies", kind = "solution", t = "Lose one, lose nothing", say = "The same power failure happens again. One of seven servers is gone and the other six carry its share. They are busier, and no classroom sees an error.", idea = "In a fleet, a failure costs a little speed instead of the whole service.", set = {down = 1}, panel = "one"},
+  {from = "client", to = "app", msg = "Night", kind = "trade-off", t = "At night, give them back", say = "Exams are over for today and 200 requests a second remain. Five servers go away and so does their price. A giant machine would cost the same at three in the morning.", idea = "Out can also go back in. Up is paid for all day.", set = {down = 0, n = 2, rps = 200}, panel = "bill"},
+  {from = "client", to = "app", msg = "The whole design", kind = "complete design", t = "The design for exam week", say = "Follow one request: one address, any free server, the shared answers, and back. Eight medium servers have room to spare, any one can fail, and growing again means adding a ninth.", idea = "Scale up while it is easy. Scale out when you need more, or need to survive a failure.", set = {n = 8, rps = 2000}, panel = "sum"},
 ]
 
-[[sim]]
-id = "up"
-title = "Scale up: a bigger machine"
-intro = "The quickest fix: move to a server with four times the cores and memory. No code changes."
-outro = "It worked, and it was easy. But the next size up costs twice as much for less than twice the power, there is a largest machine, and there is still only one of it: if it dies, the shop is down."
-data = {app = "4 cores"}
-stats = {"Cores" = "4", "Cost a month" = "$140", "Can survive a crash" = "no"}
-step = [
-  {from = "app", to = "app", msg = "resize to 16 cores", talk = "Off for a few minutes while I move to a bigger machine.", say = "**Vertical scaling**: same single server, more CPU and memory. Resizing usually means a restart.", wait = "a few minutes of downtime", data = {app = "16 cores · 64 GB"}, stats = {"Cores" = "16", "Cost a month" = "$560"}},
-  {from = "client", to = "app", msg = "3,000 req/s", talk = "Sale traffic again.", say = "Now the same traffic arrives at the bigger machine.", ms = 20, took = "half a round trip"},
-  {from = "app", to = "db", msg = "queries", talk = "Plenty of room now.", say = "CPU sits at about 40%.", data = {app = "CPU 40%"}},
-  {from = "app", to = "client", msg = "200 OK", talk = "All good.", say = "Fast again.", ms = 20, took = "half a round trip", ask = {q = "Next year traffic is 10 times bigger. Can you keep scaling up?", options = ["Yes, there is always a bigger machine", "Only so far: the biggest machines have limits, cost a lot, and are still one point of failure"], answer = 1, why = "The largest cloud machines have a few hundred cores. Long before that, the price per unit of work climbs and one crash still means total downtime."}},
-]
-
-[[sim]]
-id = "out"
-title = "Scale out: more machines"
-intro = "Instead of one big server, run three ordinary ones behind a load balancer. For that to work, the servers must be **stateless**: no user's data lives only on one of them."
-outro = "Three cheap servers do the job of one big one, a crash takes out only a third of the capacity, and the next step is simply adding a fourth. This is how almost every large system grows its app tier."
-data = {app = "3 × 4 cores"}
-stats = {"Servers" = "3", "Cost a month" = "$420", "Can survive a crash" = "yes"}
-step = [
-  {from = "client", to = "lb", msg = "3,000 req/s", talk = "Sale traffic.", say = "Users now talk to the **load balancer**'s address.", ms = 20, took = "half a round trip"},
-  {from = "lb", to = "app", msg = "1,000 each", talk = "A third each.", say = "**Horizontal scaling**: each server gets a third of the work.", ask = {q = "What must be true of the servers for this to work?", options = ["They each keep their own users' logins in memory", "They are stateless: logins and carts live in shared stores", "They run different code"], answer = 1, why = "If any server can get any request, none of them may hold data only it knows."}, data = {app = "3 × CPU 60%"}},
-  {from = "app", to = "db", msg = "queries", talk = "Database, the usual.", say = "All three share the same database. It is now the next thing to watch."},
-  {from = "app", to = "lb", msg = "200 OK", talk = "Done.", say = "Answers flow back through the load balancer."},
-  {from = "lb", to = "client", msg = "200 OK", talk = "Here you go.", say = "Users see a fast shop.", ms = 20, took = "half a round trip"},
-  {from = "app", to = "app", msg = "autoscale: 3 → 5", talk = "CPU above 70% for 5 minutes. Starting two more copies.", say = "An **autoscaler** adds servers when they get busy and removes them when it is quiet, so you only pay for the peak while it lasts.", ask = {q = "Traffic jumps tenfold in 10 seconds. Does autoscaling save you?", options = ["Yes, instantly", "Not fully: new servers take a minute or more to start, so keep spare headroom too"], answer = 1, why = "Autoscaling reacts in minutes. Headroom and queues cover the first minute of a spike."}, ms = 0, took = "new servers start in the background", data = {app = "5 × CPU 36%"}, stats = {"Servers" = "5"}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Your shop is growing. Push the traffic up, see which box turns red, and add app servers to scale out. Keep an eye on the database: it is shared by every app server."
 rps = 1500
@@ -138,15 +113,15 @@ numbers = [
 ]
 how_intro = "The three chapters on the left, explained, plus what makes scaling out possible."
 how = [
-  {title = "Every server has a ceiling", text = ["Work per second grows with traffic. Once CPU or another resource is full, extra requests wait in a queue, and queues grow very fast near 100%. That is why latency explodes suddenly instead of slowly."], sim = "limit"},
-  {title = "Scaling up is the easy first step", text = ["Moving to a bigger machine needs no code changes and is perfectly sensible early on. Know its limits: higher price per unit, a largest size, a restart to resize, and still one machine that can fail."], sim = "up"},
-  {title = "Scaling out has no ceiling", text = ["Several identical servers behind a load balancer share the work. Add one when traffic grows; lose one and the rest carry on. Autoscaling does this automatically."], sim = "out"},
+  {title = "Every server has a ceiling", text = ["Work per second grows with traffic. Once CPU or another resource is full, extra requests wait in a queue, and queues grow very fast near 100%. That is why latency explodes suddenly instead of slowly."], sim = "live"},
+  {title = "Scaling up is the easy first step", text = ["Moving to a bigger machine needs no code changes and is perfectly sensible early on. Know its limits: higher price per unit, a largest size, a restart to resize, and still one machine that can fail."], sim = "live"},
+  {title = "Scaling out has no ceiling", text = ["Several identical servers behind a load balancer share the work. Add one when traffic grows; lose one and the rest carry on. Autoscaling does this automatically."], sim = "live"},
   {title = "Make the servers stateless", text = ["Move sessions to Redis, uploads to object storage and everything durable to the database. Then a server is just code plus CPU, and copies are interchangeable.", "The shared stores now take the load, which is the next thing to scale."]},
 ]
 choose = [
   {q = "A new startup's app runs on one small server and is getting slow. Traffic doubles every few months. What first?", option = [
     {name = "Rebuild as 20 microservices across many machines", grade = "Weak", text = "Far too much work and complexity for a small team. It solves problems the startup does not have yet."},
-    {name = "Move to a bigger machine now, and make the app stateless so it can scale out next", grade = "Strong", text = "Scaling up buys time cheaply today. Making the app stateless (sessions in Redis, files in object storage) means scaling out later is just adding servers.", sim = "up"},
+    {name = "Move to a bigger machine now, and make the app stateless so it can scale out next", grade = "Strong", text = "Scaling up buys time cheaply today. Making the app stateless (sessions in Redis, files in object storage) means scaling out later is just adding servers.", sim = "live"},
     {name = "Keep the small server and hope", grade = "Weak", text = "With traffic doubling, it will fall over at the next peak."},
   ]},
   {q = "Your app tier runs on 10 servers. The site is still slow at peak, and the database CPU is at 95%. What do you do?", option = [

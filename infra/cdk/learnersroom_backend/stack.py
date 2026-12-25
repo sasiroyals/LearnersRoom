@@ -50,7 +50,8 @@ class AccountsStack(cdk.Stack):
         ctx = self.node.try_get_context
         domain = ctx("domain")
         auth_domain = f"{ctx('authSubdomain')}.{domain}"
-        site = f"https://{domain}"
+        site = f"https://{ctx('siteDomain') or domain}"      # staging: staging.learners-room.com, in the same hosted zone
+        prefix = ctx("namePrefix") or "learnersroom"
 
         zone = r53.HostedZone.from_lookup(self, "Zone", domain_name=domain)
         google = cdk.SecretValue.secrets_manager(ctx("googleSecretName"), json_field="client_secret")
@@ -68,7 +69,7 @@ class AccountsStack(cdk.Stack):
         )
         pool = cognito.UserPool(
             self, "Learners",
-            user_pool_name="learnersroom-learners",
+            user_pool_name=f"{prefix}-learners",
             feature_plan=cognito.FeaturePlan.LITE,          # first 10,000 monthly users free
             self_sign_up_enabled=True,                       # needed for Google sign-ups; PreSignUp refuses the rest
             standard_attributes=cognito.StandardAttributes(
@@ -125,6 +126,10 @@ class AccountsStack(cdk.Stack):
             cls(self, f"Auth{rtype}", zone=zone, record_name=auth_domain,
                 target=r53.RecordTarget.from_alias(r53t.UserPoolDomainTarget(pool_domain)))
 
+        # Purchases made with Paddle's test cards open lessons only while payments are in test mode; once live payments
+        # are on, those records count for nothing (lambda/*/handler.py full_access).
+        test_mode = {"TEST_PURCHASES": "yes"} if ctx("payments") == "sandbox" and ctx("paymentsLive") != "on" else {}
+
         # ---------- what they have done ----------
         table = ddb.Table(
             self, "Learners Table",
@@ -145,7 +150,7 @@ class AccountsStack(cdk.Stack):
             timeout=cdk.Duration.seconds(10),
             # per-learner limits (LR-SEC-005): requests a minute, progress items written a minute and a day
             environment={"TABLE": table.table_name, "PER_MINUTE": "120", "ITEMS_PER_MINUTE": "2000", "ITEMS_PER_DAY": "20000",
-                         "USER_POOL_ID": pool.user_pool_id},   # DELETE /v1/me removes the learner's sign-in too
+                         "USER_POOL_ID": pool.user_pool_id, **test_mode},   # DELETE /v1/me removes the learner's sign-in too
             log_group=logs.LogGroup(self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH),
             description="Learners Room account API: /me, /progress, /export and account deletion",
         )
@@ -160,7 +165,7 @@ class AccountsStack(cdk.Stack):
         )
         api = apigw.HttpApi(
             self, "Http",
-            api_name="learnersroom-api",
+            api_name=f"{prefix}-api",
             create_default_stage=False,
             cors_preflight=apigw.CorsPreflightOptions(
                 allow_origins=[site],
@@ -179,7 +184,7 @@ class AccountsStack(cdk.Stack):
             api.add_routes(path=path, methods=[method], integration=to_fn, authorizer=jwt)
 
         # ---------- the sign-in session (LR-SEC-003): the refresh token lives in an HttpOnly cookie ----------
-        # CloudFront serves https://<domain>/api/* from this API (infra/aws/learnersroom-hosting.yaml, parameter
+        # CloudFront serves https://<site>/api/* from this API (learnersroom-hosting.yaml and -staging.yaml, parameter
         # AccountsApiDomain), so the cookie is first-party and the page's scripts never see the refresh token.
         session_fn = lambda_.Function(
             self, "Session",
@@ -254,18 +259,34 @@ class AccountsStack(cdk.Stack):
                 log_group=logs.LogGroup(self, "JavaLogs", retention=logs.RetentionDays.TWO_WEEKS),
                 description="Learners Room Java runner: compile, judge and record Important 150 answers",
             )
-            to_java = integ.HttpLambdaIntegration("Java", java_fn)
+            # Learners reach the runner only through a small function that counts their runs (a day's worth and a minute's
+            # worth each), because the runner itself, which executes their code, must not see the table.
+            gate_fn = lambda_.Function(
+                self, "JavaGate",
+                runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
+                handler="handler.handler",
+                code=lambda_.Code.from_asset(str(LAMBDA_DIR / "javagate")),
+                memory_size=256,
+                timeout=cdk.Duration.seconds(30),
+                environment={"TABLE": table.table_name, "RUNNER": java_fn.function_name,
+                             "JAVA_PER_DAY": str(ctx("javaPerDay") or 150), "JAVA_PER_MINUTE": str(ctx("javaPerMinute") or 10)},
+                log_group=logs.LogGroup(self, "JavaGateLogs", retention=logs.RetentionDays.ONE_MONTH),
+                description="Learners Room Java runs: counts each learner's runs, then calls the Java runner",
+            )
+            table.grant(gate_fn, "dynamodb:UpdateItem")
+            java_fn.grant_invoke(gate_fn)
+            to_java = integ.HttpLambdaIntegration("Java", gate_fn)
             for path in ("/v1/java/judge", "/v1/java/trace"):
                 api.add_routes(path=path, methods=[apigw.HttpMethod.POST], integration=to_java, authorizer=jwt)
 
         # ---------- the premium pass (LR-SEC-004): the Full Access cookie for /p/* ----------
         # Off until cdk.json says "premium": "on". Then the owner has made the signing key pair, put the private half in
         # Secrets Manager (premiumSecretName, {"private_key_pem", "key_id"}) and the public half in the hosting stack
-        # (PremiumPublicKeyPem): infra/aws/README.md, "Premium lessons". Only this function can read that secret, and it
+        # (PremiumPublicKeyPem): infra/aws/README.md, "Going live". Only this function can read that secret, and it
         # can only read purchase records (GetItem), never write them.
         premium_fn = None
         if ctx("premium") == "on":
-            secret_name = ctx("premiumSecretName") or "learnersroom/premium-signing"
+            secret_name = ctx("premiumSecretName") or f"{prefix}/premium-signing"
             premium_fn = lambda_.Function(
                 self, "Premium",
                 runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
@@ -273,7 +294,7 @@ class AccountsStack(cdk.Stack):
                 code=lambda_.Code.from_asset(str(LAMBDA_DIR / "premium")),
                 memory_size=256,
                 timeout=cdk.Duration.seconds(5),
-                environment={"TABLE": table.table_name, "SITE": site, "SECRET": secret_name, "PASS_SECONDS": "3600"},
+                environment={"TABLE": table.table_name, "SITE": site, "SECRET": secret_name, "PASS_SECONDS": "3600", **test_mode},
                 log_group=logs.LogGroup(self, "PremiumLogs", retention=logs.RetentionDays.ONE_MONTH),
                 description="Learners Room premium pass: signs the Full Access cookie for /p/* after checking the purchase record",
             )
@@ -284,14 +305,14 @@ class AccountsStack(cdk.Stack):
             api.add_routes(path="/api/v1/premium/pass", methods=[apigw.HttpMethod.POST],
                            integration=integ.HttpLambdaIntegration("PremiumInt", premium_fn), authorizer=jwt)
 
-        # ---------- purchases (Full Access, $19.99 one-time) through Paddle, test mode ----------
+        # ---------- purchases (Full Access, one-time) through Paddle, test mode ----------
         # Off until cdk.json says "payments": "sandbox". The owner has a Paddle sandbox account and has put its keys in
         # Secrets Manager (paymentsSecretName: {"api_key", "webhook_secret", "client_token", "price_id",
         # "environment": "sandbox"}). Live payments also need "paymentsLive": "on" (the owner's explicit go); without it
         # the function refuses a live secret. Only the webhook (signed by Paddle) writes purchase records.
         pay_fn = None
         if ctx("payments") == "sandbox":
-            pay_secret = ctx("paymentsSecretName") or "learnersroom/paddle"
+            pay_secret = ctx("paymentsSecretName") or f"{prefix}/paddle"
             pay_fn = lambda_.Function(
                 self, "Pay",
                 runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
@@ -299,7 +320,7 @@ class AccountsStack(cdk.Stack):
                 code=lambda_.Code.from_asset(str(LAMBDA_DIR / "pay")),
                 memory_size=256,
                 timeout=cdk.Duration.seconds(10),
-                environment={"TABLE": table.table_name, "SECRET": pay_secret, "SIGNATURE_TOLERANCE": "30", "CHECKOUTS_PER_HOUR": "10",
+                environment={"TABLE": table.table_name, "SECRET": pay_secret, "SIGNATURE_TOLERANCE": "30", "CHECKOUTS_PER_HOUR": "10", **test_mode,
                              **({"ALLOW_LIVE": "yes"} if ctx("paymentsLive") == "on" else {})},
                 log_group=logs.LogGroup(self, "PayLogs", retention=logs.RetentionDays.ONE_YEAR),
                 description="Learners Room purchases: server-made Paddle checkout and signed webhooks write the purchase record",
@@ -336,7 +357,7 @@ class AccountsStack(cdk.Stack):
         # (one bad request is not an incident), p95 latency over 3 s for 15 minutes, any throttled database request.
         five = cdk.Duration.minutes(5)
         fns = [("Api", api_fn, "progress saving and account data")] + ([("Premium", premium_fn, "opening premium lessons")] if premium_fn else []) + (
-            [("Pay", pay_fn, "checkout and payment webhooks")] if pay_fn else []) + ([("Java", java_fn, "running Java")] if java_fn else [])
+            [("Pay", pay_fn, "checkout and payment webhooks")] if pay_fn else []) + ([("Java", java_fn, "running Java"), ("JavaGate", gate_fn, "starting Java runs")] if java_fn else [])
         checks = [("Api5xx", api.metric_server_error(period=five), 5, 1, "The account API returned 5 or more server errors in 5 minutes: sign-in, progress saving or Full Access may be failing. Runbook: API errors."),
                   ("ApiLatency", api.metric_latency(period=five, statistic="p95"), 3000, 3, "Account API p95 latency over 3 s for 15 minutes. Runbook: API errors."),
                   ("TableThrottles", table.metric_throttled_requests_for_operations(period=five, operations=[ddb.Operation.GET_ITEM, ddb.Operation.PUT_ITEM, ddb.Operation.QUERY, ddb.Operation.DELETE_ITEM, ddb.Operation.UPDATE_ITEM, ddb.Operation.BATCH_WRITE_ITEM]), 1, 1, "DynamoDB throttled requests on the learners table. Runbook: database."),

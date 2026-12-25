@@ -7,10 +7,10 @@ import { $, RM, esc, store } from './00-core.js';
 import { toast } from './00e-ui.js';
 import { opKey, opSaved } from './07d-meta.js';
 import { Auth } from './10-auth.js';
-import { sdFmt, sdOpen } from './12-design.js';
+import { sdD, sdFmt, sdOpen } from './12-design.js';
 import { Rig, rigFmt, rigRand } from './17-rig.js';
-import { SD_CONCEPT_CATALOG } from './gen/design.SD_CONCEPT_CATALOG.js';
 import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
+import { SD_PROBLEMS } from './gen/design.SD_PROBLEMS.js';
 
 export const OP_BEATS = [['problem','The problem'],['observe','Observe'],['experiment','Experiment'],['concept','The concept'],['why','Why it works'],['challenge','Challenge'],['test','Test yourself'],['takeaway','Takeaway']];
 export const OPS = {};
@@ -81,7 +81,7 @@ export function opDraw(){
   if(op.R && key===op.layoutKey){ op.R.o.nodes = lay.nodes; op.R.o.edges = lay.edges; return; }
   op.layoutKey = key;
   if(op.R) Rig.stop(op.R);
-  op.R = Rig.mount($('#op-rig'), {id:'op', w:lay.w, h:lay.h, label: op.L.scene, nodes:lay.nodes, edges:lay.edges, fullEl:$('#op'), compact:true,
+  op.R = Rig.mount($('#op-rig'), {id:'op', solid:true, w:lay.w, h:lay.h, label: op.L.scene, nodes:lay.nodes, edges:lay.edges, fullEl:$('#op'), compact:true,
     onNode: id=>{ if(op.L.onNode && opUnlocked('experiment')){ op.L.onNode(op.S, id); opControls(); opUpdate(); } }});
 }
 export function opUnlocked(k){ const i = OP_BEATS.findIndex(b=>b[0]===k); const sv = opSaved(op.id); return op.beat >= i || (sv.done && true); }
@@ -179,7 +179,7 @@ export function opBeat(i, first){
   const last = i===OP_BEATS.length-1;
   const nextOk = !B.goal || goalDone || B.optional;
   h += `<div class="op-nav"><button type="button" class="btn" id="op-prev" ${i?'':'disabled'}>Back</button>${last
-    ? (opNextConcept() ? `<button type="button" class="btn-ink" id="op-done">Next concept: ${esc(opNextConcept().title)}</button>` : '')
+    ? (opNextConcept() ? `<button type="button" class="btn-ink" id="op-done">Next ${opNextConcept().kind}: ${esc(opNextConcept().title)}</button>` : '')
     : `<button type="button" class="btn-ink" id="op-next" ${nextOk ? '' : 'disabled'}>${esc(i===0 ? 'Start' : 'Next: ' + OP_BEATS[i+1][1])}</button>`}</div>`;
   if(B.goal && !goalDone && !B.optional) h += `<p class="op-skip"><button type="button" class="link-btn inline" id="op-skip">Skip this step</button></p>`;
   el.innerHTML = h;
@@ -195,7 +195,8 @@ export function opBeat(i, first){
   opTrack(); opControls(); opUpdate();
 }
 export function opBeatLive(){ const el = $('#op-live'), B = op.L.beats.why; if(el && B.live && op.M) el.innerHTML = B.live(op.S, op.M); }
-export function opNextConcept(){ const i = SD_CONCEPT_CATALOG.findIndex(c=>c.id===op.id); const nx = SD_CONCEPT_CATALOG.slice(i+1).find(c=>SD_CONCEPTS[c.id]); return nx ? {id:nx.id, title:nx.title} : null; }
+/* the lesson after this one in its own list (System Design or AI System Design, concepts or problems) */
+export function opNextConcept(){ const P = !!SD_PROBLEMS[op.id], L = P ? sdD().pc : sdD().cc, S = P ? SD_PROBLEMS : SD_CONCEPTS, i = L.findIndex(c=> c.id===op.id), nx = i < 0 ? null : L.slice(i + 1).find(c=> S[c.id]); return nx ? {id:nx.id, title:nx.title, kind:P ? 'problem' : 'concept'} : null; }
 
 /* ================= Load balancing ================= */
 OPS['load-balancing'] = {

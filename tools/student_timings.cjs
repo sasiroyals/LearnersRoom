@@ -23,7 +23,7 @@ const DESK = !!process.env.STUDENT_DESKTOP;
 
 const kit = sc => ({ content: `${sc} .ds-say`, explain: `${sc} .ds-say`, sim: `${sc} .ds-canvas`, bar: `${sc} .lr-steps`, say: `${sc} .ds-say` });
 const EXP = [
-  { name: 'home', hash: '', marks: { content: '.modes', sim: '#h-rig svg' } },
+  { name: 'home', hash: '', marks: { content: '.modes', sim: '#h-rig canvas' } },
   { name: 'course', hash: '#/learn/py/py-print', marks: { content: '#co-cap', explain: '#co-cap', sim: '#co-stage', next: '#co-fw', say: '#co-cap' } },
   { name: 'java', hash: '#/learn/java/java-hello', marks: { content: '#co-cap', explain: '#co-cap', sim: '#co-stage', next: '#co-fw', say: '#co-cap' } },
   { name: 'dsa', hash: '#/dsa/learn/binary-search', marks: kit('#dsa') },

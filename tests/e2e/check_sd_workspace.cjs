@@ -33,6 +33,7 @@ const ALL = [[390, 844], [1280, 800]], FIRST = [[1920, 1080], [1440, 900], [768,
     await page.waitForSelector('#sd-canvas .sd-svg');
     await loadAll(page);   // heavy board fields (sd-c, ai-c) load on demand; this walk opens every board directly
     let ids = await page.evaluate(() => [...window.LR_SD.concepts(), ...window.LR_SD.problems()]);
+    ids = await page.evaluate(ids => ids.filter(id => { window.LR_SD.open(id); return !window.LR_SD.prob().sim.some(s => s.live); }), ids);   // live chapters move all the time: check_sd_live.cjs
     if (process.env.SD_ONLY) ids = ids.filter(i => process.env.SD_ONLY.split(',').includes(i));
     const t = tally[vp] = { boards: 0, steps: 0, minText: 99, moved: 0, heldOff: 0 };
     for (const id of ids) {

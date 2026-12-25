@@ -21,7 +21,7 @@ const path = require('path');
 
   // 1. the focused workspace
   await page.click('[data-cat="concepts"]');
-  await page.click('.pset-row[data-sd="load-balancing"]');
+  await page.locator('.pset-row[data-sd="load-balancing"]').evaluate(b => { b.closest('details').open = true; b.click(); });
   if (!(await page.isHidden('#sd-drawer'))) bad.push('topic list should start closed');
   await page.click('#sd-topics');
   if (!(await page.isVisible('#sd-drawer'))) bad.push('Topics did not open the topic list');

@@ -63,10 +63,3 @@ def test_dsa_lessons_come_after_what_they_need():
     bad = [dict(lessons[0], needs=[lessons[1]["id"]])] + lessons[1:]
     with pytest.raises(SystemExit, match="comes later"):
         build.dsa_order_check(bad)
-
-
-def test_dsa_reorder_changes_no_free_lesson():
-    """Moving lessons between DSA modules must not change which lessons are free (pricing is the owner's call)."""
-    _, lessons = build.load_dsa()
-    free = [L["id"] for L in lessons if L["module"] == "foundations" or L["id"] in build.DSA_FREE_MOVED]
-    assert sorted(free) == sorted(["big-o", "factorial", "dyn-array", "merge-sort", "references"])

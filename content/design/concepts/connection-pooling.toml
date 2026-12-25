@@ -46,48 +46,24 @@ note = "Starts one server process per connection, each using several megabytes. 
 
 # ---------- chapters ----------
 [[sim]]
-id = "nopool"
-title = "A new connection for every request"
-intro = "The app opens a fresh database connection for each request, runs one 5 ms query, and closes it."
-outro = "The query took 5 ms; getting a connection took 10. Two thirds of every request's database time was setup, and the database spent effort starting and stopping processes instead of answering queries."
-stats = {"Setup per request" = "0 ms", "Query" = "0 ms"}
+id = "live"
+title = "Connection pooling, live"
+live = "connection-pooling"
+intro = "Larder is an app for recipes and shopping lists. Every tap needs one short query. Follow what happens between the app server and its database, long before the query starts. Everything on the board is a running model."
+outro = "You stopped paying for a login on every tap, sized the pool with one multiplication, hit the database's own limit and shared a few connections among many. Now operate it yourself."
 step = [
-  {from = "client", to = "app", msg = "GET /orders", talk = "My orders, please.", say = "A request arrives."},
-  {from = "app", to = "db", msg = "connect: TCP, TLS, login", talk = "Hello, I'd like a connection. Here are my credentials.", say = "A TCP handshake, a TLS handshake, authentication, and PostgreSQL forks a new backend process for this connection.", ms = 10, took = "handshakes, login and a new database process", stats = {"Setup per request" = "10 ms"}},
-  {from = "app", to = "db", msg = "SELECT …", talk = "Now the actual query.", say = "The query itself.", ms = 5, took = "an indexed query", stats = {"Query" = "5 ms"}, ask = {q = "At 2,000 requests a second, about how many connections are open at once?", options = ["About 10", "About 30", "About 2,000"], answer = 1, why = "Little's law: 2,000 a second × 15 ms each (10 setup + 5 query) = 30 connections in use at any moment, each one created and destroyed."}},
-  {from = "app", to = "db", msg = "close", talk = "Done, goodbye.", say = "The connection is closed and its process ends. The next request starts from scratch."},
-  {from = "app", to = "client", msg = "orders", talk = "Here you are.", say = "The user waited 10 ms longer than necessary on every request."},
-]
-
-[[sim]]
-id = "pool"
-title = "Borrow, query, give back"
-intro = "Now each app server keeps a pool of 10 connections, opened once at start-up."
-outro = "Requests borrowed a ready connection, used it for 5 ms and returned it. Little's law says how many are needed: 500 requests a second per server × 5 ms = 2.5 busy on average, so 10 leaves plenty of room."
-data = {app = "pool: 10 open, 0 busy"}
-stats = {"Setup per request" = "0 ms", "Waiting for a connection" = "0 ms"}
-step = [
-  {from = "app", to = "db", msg = "open 10 at start-up", talk = "Ten connections, please, and I'll keep them.", say = "At start-up the pool opens its connections once.", ms = 10, took = "once, at start-up"},
-  {from = "client", to = "app", msg = "GET /orders", talk = "My orders.", say = "A request arrives and **borrows** an idle connection from the pool.", data = {app = "pool: 10 open, 1 busy"}},
-  {from = "app", to = "db", msg = "SELECT … (pooled)", talk = "Query on connection 3.", say = "No setup: the connection is already open and logged in.", ms = 5, took = "the query only", stats = {"Setup per request" = "0 ms"}},
-  {from = "app", to = "client", msg = "orders", talk = "Here you are.", say = "The connection goes back to the pool for the next request.", data = {app = "pool: 10 open, 0 busy"}},
-  {from = "client", to = "app", msg = "a burst: 40 at once", talk = "Forty of us together!", say = "A burst arrives: more requests than connections.", data = {app = "pool: 10 busy, 30 waiting"}, ask = {q = "What happens to request number 11?", options = ["It fails immediately", "It waits a few milliseconds for a connection to be returned, up to the pool's timeout", "It opens an 11th connection"], answer = 1, why = "A pool queues borrowers. Each connection is free again after about 5 ms, so the burst clears in about 20 ms. If waits keep hitting the timeout, the pool is too small or queries too slow."}},
-  {from = "app", to = "db", msg = "4 rounds of 10", talk = "Ten at a time.", say = "The burst drains as connections are returned.", ms = 20, took = "four rounds of 5 ms", stats = {"Waiting for a connection" = "up to 15 ms"}},
-]
-
-[[sim]]
-id = "wall"
-title = "Scale out, and hit the wall"
-intro = "Traffic grows, autoscaling adds app servers, and each brings its own pool of 10. PostgreSQL allows 100 connections."
-outro = "Twelve app servers × 10 = 120 connections; the database said no to the last 20. PgBouncer fixed it by sharing 40 real connections among all of them, because at any moment only a few are actually running a query."
-data = {db = "max_connections: 100"}
-stats = {"App servers" = "4", "Connections asked for" = "40"}
-step = [
-  {from = "client", to = "app", msg = "traffic triples", talk = "Big sale today!", say = "Autoscaling grows the app tier from 4 to 12 servers.", stats = {"App servers" = "12", "Connections asked for" = "120"}},
-  {from = "app", to = "db", msg = "12 pools × 10", talk = "Each new server opens its ten.", say = "Every new server opens its pool.", ask = {q = "What happens to connections 101 to 120?", options = ["They are accepted", "PostgreSQL refuses them: too many clients", "They are queued forever"], answer = 1, why = "max_connections is a hard limit, and each connection costs the database a process and memory."}},
-  {from = "db", to = "app", msg = "FATAL: too many clients", talk = "Sorry, I'm full.", say = "The two newest servers cannot fill their pools. Their requests start failing, just when traffic is highest."},
-  {from = "app", to = "bouncer", msg = "120 client connections", talk = "PgBouncer, here are our 120.", say = "Put **PgBouncer** in between: app servers connect to it instead, as many as they like.", ask = {q = "How can 120 app connections share only 40 database connections?", options = ["PgBouncer compresses the queries", "At any moment most app connections are idle; a real connection is needed only while a transaction runs", "The database raises its limit for PgBouncer"], answer = 1, why = "Little's law again: connections in use = transactions a second × transaction time, usually far fewer than the connections apps hold open."}},
-  {from = "bouncer", to = "db", msg = "40 real connections", talk = "Database, I only need forty.", say = "In transaction mode, PgBouncer lends a real connection only for the length of a transaction. 120 clients share 40 connections, because only a fraction are mid-query at any moment.", data = {db = "40 of 100 in use"}},
+  {from = "client", to = "app", msg = "One tap", kind = "how it works", t = "Knock, log in, ask, leave", say = "A cook taps a recipe. The app server opens a connection to the database: hello, encryption, login. Only then does it ask its question, and then it hangs up. The purple dots are all of that opening.", idea = "The query takes 5 ms. Getting ready to ask it takes 30.", set = {rps = 50}, panel = "cost"},
+  {from = "client", to = "app", msg = "Dinner time", kind = "problem", t = "The database is busy opening doors", say = "At dinner 950 taps a second arrive. For each one the database starts a new process and checks a password, and that is almost **half** of its work. It can no longer keep up, although the queries alone would fit.", idea = "Work done around the work also fills a machine.", set = {rps = 950}, panel = "cost"},
+  {from = "client", to = "app", msg = "A pool", kind = "solution", t = "Keep some open and lend them out", say = "The app server now opens ten connections once and keeps them. A request **borrows** one, asks, and gives it back. No hello, no login. Answers are faster and the same database has room again.", idea = "A connection pool pays the opening cost once instead of every time.", set = {pool = 10}, panel = "cost"},
+  {from = "client", to = "app", msg = "How many?", kind = "insight", t = "How many do we really use?", say = "Multiply: 950 queries a second × 0.006 seconds each is fewer than six connections in use at once. Ten is enough, with a little room for bursts.", idea = "Rate × time gives the size of a pool too.", panel = "little"},
+  {from = "client", to = "app", msg = "Too small", kind = "problem", t = "Too few, and the line is in the app", say = "Someone sets the pool to four. Now requests wait for a connection while the database sits half idle. It looks like a slow database, and it is not.", idea = "When a pool is too small, the wait is in front of it, not behind it.", set = {pool = 4}, panel = "sizes"},
+  {from = "client", to = "app", msg = "Too big", kind = "trade-off", t = "Fifty is not faster than ten", say = "So someone sets it to fifty. Nothing gets faster: the database has eight cores, and it can only do eight things at the same moment however many connections are open.", idea = "More connections do not add cores. They only add memory and noise.", set = {pool = 50}, panel = "sizes"},
+  {from = "client", to = "app", msg = "More servers", kind = "problem", t = "Every server brings its own pool", say = "Larder grows to six app servers with 20 connections each. That is 120, and the database allows **100**. The last server is refused, so every tap that lands on it fails.", idea = "Pools multiply. Count servers × connections before you add a server.", set = {pool = 20, n = 6, rps = 1200}, panel = "wall"},
+  {from = "client", to = "app", msg = "Smaller pools", kind = "solution", t = "Divide what there is", say = "Ten each makes sixty, and everyone gets in. Each server needs only two or three at a time anyway, so nobody misses the rest.", idea = "The limit belongs to the database. The pools share it.", set = {pool = 10}, panel = "wall"},
+  {from = "client", to = "app", msg = "More still", kind = "problem", t = "And then it happens again", say = "A busy season brings autoscaling and twelve servers. 12 × 10 = 120, over the limit once more. Making pools smaller for every new server cannot go on for ever.", idea = "A limit that depends on how many servers you run will surprise you.", set = {n = 12}, panel = "wall"},
+  {from = "client", to = "app", msg = "A pooler", kind = "solution", t = "Put one pool in front of the database", say = "A **pooler** such as PgBouncer stands between them. All twelve servers may keep ten open to it, and it lends out just **16** real connections, one query at a time.", idea = "Many borrowed connections, few real ones.", set = {mid = 1}, panel = "wall"},
+  {from = "client", to = "app", msg = "It breaks", kind = "trade-off", t = "One more part that can fail", say = "The pooler crashes. The database is healthy and the servers are healthy, but nothing connects them. Every part you add to the path has to be as reliable as the path.", idea = "If everything goes through it, run more than one.", set = {middown = 1}, panel = "wall"},
+  {from = "client", to = "app", msg = "The whole design", kind = "complete design", t = "The design for the busy season", say = "Follow one tap: a borrowed connection to one of two poolers, a real one for five milliseconds, and back. Fourteen servers share 16 real connections, and either pooler can fail.", idea = "Open once, lend often, count the total, and share when there are many.", set = {middown = 0, mid = 2, n = 14, rps = 1300}, panel = "sum"},
 ]
 
 [play]
@@ -137,19 +113,19 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Connections are expensive", text = ["Each new connection repeats handshakes and login, and the database starts and stops a process each time. At high rates this costs both latency and database CPU.", "Keep connections open and reuse them."], sim = "nopool"},
-  {title = "Pools reuse them", text = ["Borrow, query, return: no setup on the request path. Bursts wait briefly for a free connection.", "Set a borrow timeout and alert on wait time: a growing wait is the first sign of an undersized pool or slow queries."], sim = "pool"},
-  {title = "Totals across the fleet", text = ["Pools multiply with app servers. Autoscaling can push the total past the database's limit at the worst moment.", "Cap pool sizes from the total, or put PgBouncer or RDS Proxy in front so the database sees a fixed, small number."], sim = "wall"},
+  {title = "Connections are expensive", text = ["Each new connection repeats handshakes and login, and the database starts and stops a process each time. At high rates this costs both latency and database CPU.", "Keep connections open and reuse them."], sim = "live"},
+  {title = "Pools reuse them", text = ["Borrow, query, return: no setup on the request path. Bursts wait briefly for a free connection.", "Set a borrow timeout and alert on wait time: a growing wait is the first sign of an undersized pool or slow queries."], sim = "live"},
+  {title = "Totals across the fleet", text = ["Pools multiply with app servers. Autoscaling can push the total past the database's limit at the worst moment.", "Cap pool sizes from the total, or put PgBouncer or RDS Proxy in front so the database sees a fixed, small number."], sim = "live"},
 ]
 choose = [
   {q = "A serverless function scales to 500 copies during a spike, each opening its own database connection. The database falls over. Fix?", option = [
-    {name = "A managed connection proxy (RDS Proxy, PgBouncer) between the functions and the database", grade = "Strong", text = "The database sees a bounded number of connections however many functions run.", sim = "wall"},
+    {name = "A managed connection proxy (RDS Proxy, PgBouncer) between the functions and the database", grade = "Strong", text = "The database sees a bounded number of connections however many functions run.", sim = "live"},
     {name = "Raise max_connections to 1,000", grade = "Weak", text = "Each connection costs memory and the database gets slower with many active ones; the next spike goes higher anyway."},
     {name = "Limit the function's concurrency", grade = "Good", text = "It protects the database, but rejects or delays traffic instead of serving it."},
   ]},
   {q = "Queries take 4 ms; each app server does 1,000 a second; there are 8 app servers. Pool size per server?", option = [
     {name = "100", grade = "Weak", text = "800 in total would exceed the database's limit, and most would sit idle."},
-    {name = "About 8 to 10", grade = "Strong", text = "1,000 × 4 ms = 4 busy on average; 8 to 10 covers bursts. 8 servers × 10 = 80 total, under 100.", sim = "pool"},
+    {name = "About 8 to 10", grade = "Strong", text = "1,000 × 4 ms = 4 busy on average; 8 to 10 covers bursts. 8 servers × 10 = 80 total, under 100.", sim = "live"},
     {name = "1", grade = "Weak", text = "Every request would queue behind the one before."},
   ]},
 ]

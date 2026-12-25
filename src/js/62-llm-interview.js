@@ -5,6 +5,7 @@
    first, then reveal the answer, tick the points they covered and rate themselves. `see` links open the lesson
    whose simulation shows the idea running. Progress is shared with the LLMs topic of the Interview section
    (32-interview.js lists the same questions): lr.iq.rate and lr.iq.ans, synced with the account. */
+import { lrPremOpen } from './00c-loader.js';
 import { esc } from './00-core.js';
 import { cxInline } from './07e-refs.js';
 import { IQ_ANS, IQ_RATE, iqJ, iqSet } from './20k-kit.js';
@@ -57,7 +58,7 @@ export function lmInterviewRender(root){
   const redo = ()=>{ lmInterviewRender(root); window.scrollTo(0, y); };
   root.querySelectorAll('[data-lmilv]').forEach(b=> b.onclick = ()=>{ lmi.lvl = b.dataset.lmilv; redo(); });
   root.querySelectorAll('[data-lmiarea]').forEach(b=> b.onclick = ()=>{ lmi.area = b.dataset.lmiarea; redo(); });
-  root.querySelectorAll('[data-lmiopen]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.lmiopen; lmi.open[id] = !lmi.open[id]; redo(); });
+  root.querySelectorAll('[data-lmiopen]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.lmiopen, go = ()=>{ lmi.open[id] = !lmi.open[id]; redo(); }; if(!lrPremOpen(LLM_INTERVIEW.find(q=> q.id===id), go)) go(); });
   root.querySelectorAll('[data-lmishow]').forEach(b=> b.onclick = ()=>{ lmiSave(b.dataset.lmishow, {shown:true}); redo(); });
   root.querySelectorAll('[data-lmians]').forEach(t=> t.onchange = ()=> lmiSave(t.dataset.lmians, {t:t.value}));
   root.querySelectorAll('[data-lmitick]').forEach(c=> c.onchange = ()=>{ const id = c.dataset.lmitick, cur = (iqJ(IQ_ANS)[id] || {}).ticks || [], v = +c.value;

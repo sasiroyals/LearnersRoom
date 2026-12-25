@@ -51,7 +51,7 @@ Parameters:
       with \n for line breaks, or empty. When set, CloudFront serves /p/* (premium lessons) only to a browser holding
       a cookie signed with the private half, which the accounts API keeps in Secrets Manager and gives only to an
       account whose purchase record says Full Access. Empty: /p/* is served like the rest of the site (nothing locked).
-      Steps: infra/aws/README.md, "Premium lessons".
+      Steps: infra/aws/README.md, "Going live".
   EnableWaf:
     Type: String
     Default: "no"
@@ -297,7 +297,10 @@ Resources:
   #     'wasm-unsafe-eval' for PGlite. No 'unsafe-eval' since Phase 2B: learners' Python (Skulpt, Pyodide) runs only in the
   #     sandboxed runner frame under /assets/run/, which has its own headers (RunFrameHeaders below).
   #   style-src 'unsafe-inline': screens set about 180 style="" attributes (positions and colours of simulations).
-  #   connect-src: the site and the accounts API when it is switched on. No third-party host at all.
+  #   connect-src: the site and the accounts API when it is switched on.
+  #   Paddle (cdn.paddle.com, buy.paddle.com, sandbox-buy.paddle.com): only in the policy with the accounts API on. Its
+  #     script is fetched when a learner presses Get Full Access, and the card form is Paddle's own page in a frame, which
+  #     is also the only frame allowed to ask the browser to pay (Permissions-Policy payment).
   SiteHeaders:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
@@ -318,14 +321,14 @@ Resources:
               Override: true
               Value: !If
                 - HasAccountsApi
-                - !Sub "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://${AccountsApiDomain}"
+                - !Sub "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval' https://cdn.paddle.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com; font-src 'self'; img-src 'self' data: blob:; frame-src 'self' https://buy.paddle.com https://sandbox-buy.paddle.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self' https://${AccountsApiDomain}"
                 - "default-src 'self'; script-src 'self' 'sha256-JPVDqltDXaYBTluZd2IA0FovAtNAsk3wFgyjmWXqxHE=' 'sha256-zG1Nq8ftdPBgDElXu0BFYDRydPvlu5rCsFvPq29AAW4=' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'self'"
             - Header: Permissions-Policy
               Override: true
-              Value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
+              Value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com"), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()'
             - Header: Cross-Origin-Opener-Policy
               Override: true
-              Value: same-origin
+              Value: same-origin-allow-popups      # Paddle's checkout opens PayPal and some banks in a window that reports back
 
   # ---------- the runner frame's headers (Phase 2B, the Python sandbox gate) ----------
   # assets/run/frame.<hash>.html runs learners' Python. The page frames it with <iframe sandbox="allow-scripts">; these

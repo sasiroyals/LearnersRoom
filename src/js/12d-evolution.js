@@ -8,14 +8,14 @@
    - the traffic starts at the previous stage's ceiling, so each stage opens on the load that broke the one before;
    - the "break it" switches change the design (a dead server, a lost zone, an empty cache) and solve it again.
    Stages are written in JS like the concept labs, so the model, the pictures and the text stay in one place. */
-import { $, esc, store } from './00-core.js';
+import { $, RM, esc, store } from './00-core.js';
 import { lrSteps } from './00a-steps.js';
 import { renderDesign, sd, sdFmt, sdStop } from './12-design.js';
 import { routeSync } from './16-router.js';
 import { RIG_KINDS, Rig, RigModel, rigFmt } from './17-rig.js';
 import { SD_CONCEPTS } from './gen/design.SD_CONCEPTS.js';
 
-export const EVO_W = 960, EVO_H = 480;
+export const EVO_W = 960, EVO_H = 600;
 export const EVO_USERS = 144;          /* daily users per request a second at peak: 200 requests a user a day, busiest hour at 3× the average */
 export const EVO_OK = M=> M.errPct < 1 && M.p95 < 800;
 export const evN = (id, kind, x, y, label, o)=> Object.assign({id, kind, x, y, label}, o || {});
@@ -24,10 +24,10 @@ export const evDB = (x, y, o)=> evN('db', 'sql', x, y, 'Postgres', o);
 /* the zone-era picture, reused (with changes) by the stages after it */
 export function evZoned(o){
   const sh = o.shards ? {replicas:2, shards:o.shards} : {replicas:2};
-  const gw = o.gw ? [evN('gw', 'gateway', 260, 230, 'API gateway', {n:6})] : [];
+  const gw = o.gw ? [evN('gw', 'gateway', 262, 140, 'API gateway', {n:6})] : [];
   const x0 = o.gw ? 110 : 0;
   const nodes = [evU(), evN('cdn', 'cdn', o.gw ? 150 : 170, 230, 'CDN'), ...gw,
-    evN('lb', 'lb', 290 + x0*.73, 230, 'Load balancer', o.lbN ? {n:o.lbN} : {}),
+    evN('lb', 'lb', 290 + x0*.73, o.gw ? 250 : 230, 'Load balancer', o.lbN ? {n:o.lbN} : {}),
     evN('appa', 'app', 440 + x0*.55, 130, 'Zone A apps', {n:o.apps}), evN('appb', 'app', 440 + x0*.55, 330, 'Zone B apps', {n:o.apps}),
     evN('cache', 'cache', 620 + x0*.36, o.blob ? 60 : 80, 'Redis'),
     evN('q', 'queue', 610 + x0*.36, o.blob ? 400 : 380, 'Queue'), evN('wk', 'worker', 750 + x0*.27, o.blob ? 400 : 380, 'Workers', {n:o.workers}),
@@ -39,7 +39,7 @@ export function evZoned(o){
   return {nodes, edges};
 }
 export function evServices(log){
-  const nodes = [evU(), evN('cdn', 'cdn', 150, 230, 'CDN'), evN('gw', 'gateway', 270, 230, 'API gateway', {n:6}),
+  const nodes = [evU(), evN('cdn', 'cdn', 150, 230, 'CDN'), evN('gw', 'gateway', 280, 230, 'API gateway', {n:6}),
     evN('acct', 'app', 440, 90, 'Accounts service', {n:20}), evN('ord', 'app', 440, 230, 'Orders service', {n:20}), evN('feed', 'app', 440, 370, 'Feed service', {n:20}),
     evN('cache', 'cache', 640, 60, 'Redis'), evN('s3', 'blob', 660, 230, 'Object storage'),
     log ? evN('q', 'kafka', 640, 400, 'Event log') : evN('q', 'queue', 640, 400, 'Queue'),
@@ -55,7 +55,7 @@ export function evRegions(){
     evN('gw'+r, 'gateway', 270, y, 'Gateway ' + R, {n:6}), evN('s'+r, 'app', 400, y, 'Services ' + R, {n:60}),
     evN('c'+r, 'cache', 540, cy, 'Redis ' + R), evN('q'+r, 'kafka', 540, y, 'Event log ' + R),
     evN('w'+r, 'worker', 680, y, 'Consumers ' + R, {n:90}), evN('db'+r, 'sql', 840, y, 'Postgres ' + R, {replicas:2, shards:8})]; };
-  const nodes = [evU(240), evN('cdn', 'cdn', 150, 240, 'CDN + geo routing', {n:2}), ...side('a', 130, 40), ...side('b', 350, 420),
+  const nodes = [evU(320), evN('cdn', 'cdn', 150, 220, 'CDN + geo routing', {n:2}), ...side('a', 130, 40), ...side('b', 350, 480),
     evN('s3', 'blob', 470, 240, 'Object storage'), evN('mon', 'monitor', 760, 240, 'Metrics and logs', {n:8})];
   const edges = [['u','cdn']];
   ['a','b'].forEach(r=> edges.push(['cdn','gw'+r], ['gw'+r,'s'+r], ['s'+r,'c'+r], ['c'+r,'db'+r], ['s'+r,'db'+r], ['s'+r,'q'+r], ['q'+r,'w'+r], ['w'+r,'db'+r], ['s'+r,'s3'], ['s'+r,'mon']));
@@ -237,7 +237,6 @@ export function evOpen(){
   root.className = 'sd view-list view-evo';
   const k = Math.max(0, Math.min(EVO_STAGES.length - 1, +(store.get('lr.sd.evo') || 0) || 0));
   root.innerHTML = `<div class="pset-in evo-page" id="evo">
-    <button type="button" class="link-btn evo-back" id="evo-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>System design</button>
     <div class="pset-top"><div><h1>From one server to millions of users</h1>
       <p class="pset-sub">One design, grown in ${EVO_STAGES.length} steps. Each step fixes what broke the one before it. Every number is the live model's answer: push the traffic and see where this stage gives out.</p></div></div>
     <div class="evo-steps" id="evo-steps"></div>
@@ -260,7 +259,6 @@ export function evOpen(){
       <aside class="op-guide evo-guide" aria-label="This step" id="evo-guide"></aside>
     </div>
   </div>`;
-  $('#evo-back').onclick = ()=>{ evStop(); sd.view = 'list'; sd.cat = 'concepts'; renderDesign(); };
   evo.bar = lrSteps($('#evo-steps'), {id:'evo',
     restart(){ evHalt(); evGo(0); }, back(){ evHalt(); evGo(evo.k - 1); }, next(){ evHalt(); evGo(evo.k + 1); },
     play(){ if(evo.play){ evHalt(); return evSync(); }
@@ -288,8 +286,13 @@ export function evGo(i){
 }
 export function evMount(){
   if(evo.R) Rig.stop(evo.R);
-  const d = evDesign(evo.k, evo.broken);
-  evo.R = Rig.mount($('#evo-rig'), {id:'evo', w:EVO_W, h:EVO_H, label:'Step ' + (evo.k + 1) + ': ' + EVO_STAGES[evo.k].title, nodes:d.nodes, edges:d.edges, fullEl:$('#evo-card'), compact:true});
+  const d = evDesign(evo.k, evo.broken), last = evo.at === evo.k - 1 && !RM ? evDesign(evo.k - 1) : null; evo.at = evo.k;
+  evo.R = Rig.mount($('#evo-rig'), {id:'evo', solid:true, w:EVO_W, h:EVO_H, label:'Step ' + (evo.k + 1) + ': ' + EVO_STAGES[evo.k].title, nodes:d.nodes, edges:d.edges, fullEl:$('#evo-card'), compact:true});
+  /* what this step brought: a new part drops onto the floor, a part that got more servers sends out a ring */
+  if(last){ let i = 0; const was = Object.fromEntries(last.nodes.map(n=> [n.id, n]));
+    d.nodes.forEach(n=>{ const o = was[n.id], g = evo.R.gN.querySelector(`[data-id="${CSS.escape(n.id)}"]`); if(!g || o && (o.n || 1) === (n.n || 1) && o.kind === n.kind) return;
+      g.style.setProperty('--at', (i++)*160 + 'ms'); g.classList.add(o ? 'rig-more' : 'rig-new');
+      g.querySelector('.rig-halo').insertAdjacentHTML('afterend', `<path class="sd-ring" d="${g.querySelector('.rig-halo').getAttribute('d')}"/>`); }); }
 }
 export function evControls(){
   const S = EVO_STAGES[evo.k], el = $('#evo-ctl');
@@ -333,6 +336,7 @@ export function evGuide(){
     <div class="evo-sec"><h2>Why</h2><p>${sdFmt(S.why)}</p></div>
     <div class="evo-sec evo-ceil" id="evo-ceil"><h2>How far it goes</h2><p>${ceilTxt}${gain}${pile}</p></div>
     <div class="evo-sec"><h2>What breaks next</h2><p>${sdFmt(S.next)}</p></div>
-    ${links ? `<div class="evo-sec"><h2>Learn the idea</h2><div class="evo-links">${links}</div></div>` : ''}`;
+    ${links ? `<div class="evo-sec"><h2>Learn the idea</h2><div class="evo-links">${links}</div></div>` : ''}
+    ${i===EVO_STAGES.length - 1 ? `<div class="evo-sec"><button type="button" class="btn primary" id="evo-on" data-abgo="#/system-design/problems">Next step: Design products →</button></div>` : ''}`;
 }
 window.LR_EVO = {go: i=>{ evHalt(); evGo(i); }, concepts: ()=> Object.keys(SD_CONCEPTS), stages: EVO_STAGES, ceiling: evCeiling, design: evDesign, solve: evSolve, cost: evCost};

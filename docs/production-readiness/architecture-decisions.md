@@ -50,9 +50,9 @@ even after the page's own locks are switched off by hand).
 - Test mode only. A live secret is refused unless the stack was deployed with `paymentsLive: on`.
 - Locks cannot be switched on without payments (`premium` without `payments` fails to deploy).
 
-**Why a merchant of record.** The owner sells worldwide for $19.99 and has no tax registrations. A merchant of
-record collects and remits sales tax and VAT. Net per sale (checked 12 Dec 2026): Paddle about $18.49, Stripe
-Managed Payments about $18.41, plain Stripe about $19.11 but the owner then handles tax.
+**Why a merchant of record.** The owner sells worldwide for $29.99 and has no tax registrations. A merchant of
+record collects and remits sales tax and VAT. Net per sale (checked 12 Dec 2026): Paddle about $27.99, Stripe
+Managed Payments about $27.77, plain Stripe about $28.82 but the owner then handles tax.
 
 ## ADR-003 Account deletion keeps only the purchase record
 
@@ -69,3 +69,17 @@ kept. `GET /v1/export` gives the learner everything the account holds as one JSO
 the site's own library, judge and simulator. No inference cost, no learner text leaves the browser. Accuracy on the
 sealed set 3 is 72.2% top-1, below the 90% goal; any model-based retrieval needs the owner's decision and a new
 blind test set.
+
+## ADR-005 Purchases and progress belong to the Google account number
+
+**Status:** Accepted (24 Dec 2026).
+
+Items are keyed `USER#g.<Google account number>`, not by Cognito's own id, which changes when an account is deleted and
+made again. So a learner who comes back with the same Google account still has what they bought. Each purchase says which
+Paddle environment it came from; one made with test cards counts only where test payments are on.
+
+## ADR-006 One list decides what is free
+
+**Status:** Accepted (owner's prices, 24 Dec 2026). `content/plan.json` holds the price and the preview size, and
+`free_lists()` in `build.py` turns them into the free ids that the build, the page's locks and Tony all use. Changing
+what is free is one number and a build.

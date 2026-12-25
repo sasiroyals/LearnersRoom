@@ -5,6 +5,7 @@
    Code exercises from content/ml/code.toml: write one ML function in plain Python. It runs in the browser (Skulpt, the
    runner of the Python course) against every test; the first two are shown as examples. Solved = all tests pass, stored as
    lr.ml.code.<id> with the draft in lr.ml.code.<id>.draft. */
+import { lrPremOpen } from './00c-loader.js';
 import { esc, store } from './00-core.js';
 import { mode, setMode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
@@ -27,6 +28,8 @@ export const mlCxDone = id => !!mlCxSt(id).solved;
 export const mlCxFn = c => (c.starter.match(/def\s+(\w+)/) || [])[1] || '';
 
 export function mlPracticeRender(host){
+  /* an exercise after the free preview whose text is not here yet: the list shows, and it opens once it arrives */
+  if(ml.chId && lrPremOpen(ML_CH_BY[ml.chId] || ML_CX_BY[ml.chId], (id=> ()=> mlChOpen(id))(ml.chId))) ml.chId = null;
   if(ml.chId && ML_CH_BY[ml.chId]) return mlChOpenView(host, ML_CH_BY[ml.chId]);
   if(typeof mlChLeave==='function') mlChLeave();
   if(ml.chId && ML_CX_BY[ml.chId]) return mlCxOpenView(host, ML_CX_BY[ml.chId]);

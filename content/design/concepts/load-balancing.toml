@@ -64,73 +64,24 @@ note = "Keeps who is logged in, shared by every server. Because the servers keep
 
 # ---------- chapters ----------
 [[sim]]
-id = "rr"
-title = "Take turns"
-intro = "Requests arrive one after another. The simplest rule is to deal them out like cards: A, B, C, then A again. It is called round robin."
-outro = "Each server got its fair share without anyone counting. Round robin works well when requests are all about the same size."
-data = {a = "0 requests", b = "0 requests", c = "0 requests"}
-stats = {"Rule" = "round robin", "Next in line" = "A"}
+id = "live"
+title = "Load balancing, live"
+live = "load-balancing"
+intro = "Ridgeline is an app where hikers share trail notes and photos. It starts on one server. Follow it as it grows, breaks and recovers. Everything on the board is a running model: press Next step and watch who gets each request."
+outro = "You put servers behind one address, chose a rule that sees who is busy, lost a server without losing requests, and freed the logins from one machine. Now operate the same system yourself."
 step = [
-  {from = "client", to = "lb", msg = "request 1", talk = "Please show me my feed.", say = "Every request goes to the one public address: the **load balancer**."},
-  {from = "lb", to = "a", msg = "1 → A", talk = "Server A, this one is yours.", say = "Round robin starts with the first server.", data = {a = "1 request"}, stats = {"Next in line" = "B"}},
-  {from = "client", to = "lb", msg = "request 2", talk = "And my messages, please.", say = "A second request, maybe from a different person."},
-  {from = "lb", to = "b", msg = "2 → B", talk = "Server B, your turn.", say = "The next server in the list.", data = {b = "1 request"}, stats = {"Next in line" = "C"}},
-  {from = "client", to = "lb", msg = "request 3", talk = "Show me this photo.", say = "A third request.", ask = {q = "Where does request 3 go?", options = ["Server A again", "Server C", "All three servers"], answer = 1, why = "Round robin goes down the list in order: A, B, then C."}},
-  {from = "lb", to = "c", msg = "3 → C", talk = "Server C, here you go.", say = "Every server has one request now.", data = {c = "1 request"}, stats = {"Next in line" = "A"}},
-  {from = "client", to = "lb", msg = "request 4", talk = "Like this post.", say = "A fourth request.", ask = {q = "And request 4?", options = ["Server A, starting the list again", "Server C, it was the last one used", "It waits until one is free"], answer = 0, why = "After the last server, round robin wraps around to the first."}},
-  {from = "lb", to = "a", msg = "4 → A", talk = "Back to the top of the list. Server A.", say = "The cycle repeats for ever.", data = {a = "2 requests"}, stats = {"Next in line" = "B"}},
-]
-
-[[sim]]
-id = "least"
-title = "Pick the least busy"
-intro = "Some requests are quick, some are slow, like a big upload. Taking turns can pile slow work on one server. A smarter rule asks: who has the fewest requests open right now?"
-outro = "Least connections reacts to what is happening right now, so it handles a mix of quick and slow requests better than taking turns."
-data = {a = "5 open (uploads)", b = "1 open", c = "3 open"}
-stats = {"Rule" = "least connections", "Open on A / B / C" = "5 / 1 / 3"}
-step = [
-  {from = "client", to = "lb", msg = "new request", talk = "Please load my profile.", say = "A new request arrives. Server A is busy with several slow uploads."},
-  {from = "lb", to = "lb", msg = "count open requests", talk = "A has 5 open, B has 1, C has 3.", say = "The load balancer already tracks how many requests each server is working on.", ms = 0, took = "a counter the load balancer already keeps", ask = {q = "With least connections, which server gets it?", options = ["Server A", "Server B", "Server C"], answer = 1, why = "Server B has the fewest open requests, so it can start right away."}},
-  {from = "lb", to = "b", msg = "→ B (1 open)", talk = "Server B, you are the least busy. Here is one.", say = "Server B takes it.", data = {b = "2 open"}, stats = {"Open on A / B / C" = "5 / 2 / 3"}},
-  {from = "b", to = "lb", msg = "200 OK", talk = "Done already.", say = "Quick requests finish quickly, and B's count drops again.", data = {b = "1 open"}, stats = {"Open on A / B / C" = "5 / 1 / 3"}},
-  {from = "lb", to = "client", msg = "your profile", talk = "Here is your profile.", say = "The user got a fast answer, because the request did not queue behind slow uploads."},
-]
-
-[[sim]]
-id = "health"
-title = "A server breaks"
-intro = "Servers crash, run out of memory, or get restarted for an update. The load balancer must notice and stop sending them work, without anyone being told."
-outro = "Server B crashed and no user saw an error. When B came back and passed its check again, it started getting work. This is why you always run at least two copies."
-data = {lb = "healthy: A, B, C"}
-stats = {"Healthy servers" = "3 of 3", "Errors users saw" = "0"}
-step = [
-  {from = "lb", to = "a", msg = "GET /health", talk = "Server A, are you alive?", say = "Every few seconds the load balancer sends each server a tiny **health check**."},
-  {from = "a", to = "lb", msg = "200 OK", talk = "Alive and well.", say = "Server A passes."},
-  {from = "lb", to = "b", msg = "GET /health", talk = "Server B, are you alive?", say = "Server B has just crashed.", down = ["b"]},
-  {from = "lb", to = "lb", msg = "no answer in 2 s", talk = "Nothing from B. That is three missed checks in a row.", say = "After a few failures in a row, the load balancer marks B as **unhealthy**.", ms = 0, took = "a decision inside the load balancer", data = {lb = "healthy: A, C"}, stats = {"Healthy servers" = "2 of 3", "Capacity left" = "67%"}},
-  {from = "client", to = "lb", msg = "new request", talk = "Show me my orders.", say = "Users keep sending requests as normal.", ask = {q = "Will this request go to Server B?", options = ["Yes, it is B's turn", "No, B is marked unhealthy and skipped"], answer = 1, why = "Unhealthy servers are taken out of the list until they pass their checks again."}},
-  {from = "lb", to = "c", msg = "→ C", talk = "B is out. Server C, take this.", say = "Traffic is shared between A and C. The user never sees the crash.", stats = {"Errors users saw" = "0"}},
-  {from = "lb", to = "b", msg = "GET /health", talk = "Server B, are you back?", say = "B restarts, and the load balancer keeps checking.", up = ["b"]},
-  {from = "b", to = "lb", msg = "200 OK", talk = "I'm back.", say = "After a couple of good checks in a row, B goes back into the list.", data = {lb = "healthy: A, B, C"}, stats = {"Healthy servers" = "3 of 3", "Capacity left" = "100%"}},
-]
-
-[[sim]]
-id = "state"
-title = "Who remembers the login?"
-intro = "Asha logs in, and her request lands on Server A. Her next click lands on Server C. How does C know who she is?"
-outro = "Server C knew Asha without ever seeing her log in, because the login lives in a shared store and not in any one server's memory. Stateless servers are what make load balancing simple."
-stats = {"Sessions stored" = "0", "Logins needed" = "1"}
-step = [
-  {from = "client", to = "lb", msg = "POST /login", talk = "I'm Asha, here is my password.", say = "Asha logs in."},
-  {from = "lb", to = "a", msg = "→ A", talk = "Server A, a login.", say = "The load balancer picks Server A."},
-  {from = "a", to = "sess", msg = "SET session 7f3e → Asha", talk = "Session store, remember: ticket 7f3e belongs to Asha.", say = "Server A creates a **session** and saves it in the shared **session store**, not in its own memory.", data = {sess = "7f3e → Asha"}, stats = {"Sessions stored" = "1"}},
-  {from = "a", to = "lb", msg = "cookie: session=7f3e", talk = "Logged in. Give her ticket 7f3e.", say = "The browser keeps the session ID in a cookie and sends it with every request."},
-  {from = "lb", to = "client", msg = "logged in", talk = "Welcome, Asha.", say = "Asha sees her home page."},
-  {from = "client", to = "lb", msg = "GET /orders (7f3e)", talk = "Show me my orders. Here is my ticket.", say = "Her next click."},
-  {from = "lb", to = "c", msg = "→ C", talk = "Server C, this one is yours.", say = "This time the load balancer picks Server C, which has never seen Asha.", ask = {q = "Server C did not handle the login. Will Asha still be logged in?", options = ["No, she must log in again", "Yes, C can look up her ticket in the shared session store"], answer = 1, why = "The login lives in a store that every server can read, so it does not matter which server she lands on."}},
-  {from = "c", to = "sess", msg = "GET session 7f3e", talk = "Session store, who owns ticket 7f3e?", say = "Server C looks up the ticket."},
-  {from = "sess", to = "c", msg = "Asha", talk = "That's Asha.", say = "One quick lookup in memory, about a millisecond.", stats = {"Logins needed" = "still 1"}},
-  {from = "c", to = "lb", msg = "Asha's orders", talk = "Here are Asha's orders.", say = "C answers as if it had been talking to Asha all along."},
+  {from = "client", to = "a", msg = "One server", kind = "how it works", t = "One server answers everyone", say = "Hikers send requests straight to the only server. It has **four workers**, each busy for about 20 ms a request, so there is plenty of room.", idea = "One server is the right start. It is also the only thing that can break.", set = {rps = 60}},
+  {from = "client", to = "a", msg = "Summer", kind = "problem", t = "Summer arrives and one is not enough", say = "Now 230 requests a second arrive. Four workers can finish 200. The rest stand in a line that grows every second, and nothing on this server can make it shorter.", idea = "A bigger machine only moves the limit. You still have just one.", set = {rps = 230}, panel = "grow"},
+  {from = "client", to = "lb", msg = "Three servers", kind = "solution", t = "One address, three servers", say = "A **load balancer** takes the address hikers use and hands requests to three equal servers **in turn**: one, two, three, one. The line is gone and no hiker had to change anything.", idea = "Users talk to one address. Behind it you can add servers whenever you need.", set = {n = 3}, panel = "share"},
+  {from = "client", to = "lb", msg = "Photo uploads", kind = "problem", t = "Equal turns, unequal work", say = "Hikers start to upload photos. One request in 20 now takes 400 ms instead of 20. Everyone still gets equal turns, but a server that drew two uploads makes quick requests wait behind them, even while another server has free workers.", idea = "Sharing requests equally is not the same as sharing work equally.", set = {up = 1}, panel = "rules"},
+  {from = "client", to = "lb", msg = "Least busy", kind = "solution", t = "Ask who is least busy", say = "The balancer now counts the open requests on each server and picks the one with the **fewest**. Quick requests go around the server that is stuck with photos. Same servers, same traffic, a much shorter wait.", idea = "Least busy costs one counter per server and beats taking turns whenever requests differ.", set = {pol = "least"}, panel = "rules"},
+  {from = "client", to = "lb", msg = "A crash", kind = "problem", t = "A dead server looks free", say = "App 3 crashes. It refuses every request at once, so its count of open requests stays at zero, and the balancer keeps choosing it. One dead server out of three now fails far more than a third of the requests.", idea = "Fast failure looks like good service, unless something checks.", set = {down = 1, seen = 0}, panel = "share"},
+  {from = "client", to = "lb", msg = "Health checks", kind = "impact", t = "Health checks find it, but two are too few", say = "The balancer asks every server **are you alive?** every few seconds, and after a few misses takes App 3 out. Nothing is refused any more. But the two that are left cannot carry the work of three.", idea = "A health check hides the failure. It does not replace the capacity.", set = {seen = 1}, panel = "spare"},
+  {from = "client", to = "lb", msg = "Spare servers", kind = "solution", t = "Keep room for one to break", say = "With five servers instead of three, App 5 can stay dead and the other four still have free workers. Nobody has to wake up at night.", idea = "Plan for N + 1: enough servers that losing one is boring.", set = {n = 5}, panel = "spare"},
+  {from = "client", to = "lb", msg = "Logins", kind = "problem", t = "Only one server knows you", say = "Hikers can now log in, and each server keeps its own logins in memory. The next request usually lands on **another** server, which has never seen that hiker and asks them to log in again.", idea = "Servers can share work only if any of them can do it.", set = {down = 0, n = 4, login = "mem"}, panel = "login"},
+  {from = "client", to = "lb", msg = "Shared logins", kind = "solution", t = "Move what they must remember", say = "Logins move to one small **shared store** that every server asks. It takes about a millisecond. Now any server can answer any hiker, and servers can come and go.", idea = "Keep servers stateless: what must be remembered lives somewhere they all can reach.", set = {login = "store"}, panel = "login"},
+  {from = "client", to = "lb", msg = "An update", kind = "trade-off", t = "Update without cutting anyone off", say = "App 1 needs a new version. The balancer stops giving it **new** requests and lets it finish the ones it has. That is called draining. The other three are busier for a minute, which is the price of losing nothing.", idea = "To take a server away politely, stop feeding it first.", set = {drain = 1}, panel = "drain"},
+  {from = "client", to = "lb", msg = "The whole design", kind = "complete design", t = "The design that carries the summer", say = "Follow one request: one address, the least busy healthy server, the shared logins, and back. Six servers carry almost twice the traffic, and any one of them can break or be updated without a hiker noticing.", idea = "One address, a rule that sees the work, health checks, spare servers and nothing remembered in one place.", set = {drain = 0, n = 6, rps = 400}, panel = "sum"},
 ]
 
 [[sim]]
@@ -149,24 +100,6 @@ step = [
   {from = "lb", to = "c", msg = "/upload → C", talk = "Uploads go to the upload server.", say = "A rule sends `/upload` to Server C, kept for slow uploads, so they never hold up quick API calls.", stats = {"Routed by path" = "yes"}},
   {from = "client", to = "lb", msg = "GET /api/orders × 2", talk = "Two quick API calls.", say = "Two API requests on the same connection.", ask = {q = "What can the layer 7 balancer do that layer 4 could not?", options = ["Nothing, it is just slower", "Send each request to a different server and route by path, because it reads every request"], answer = 1, why = "Layer 7 works per request: path rules, header and cookie rules, retries, and even spreading of one connection's requests."}},
   {from = "lb", to = "b", msg = "request 2 → B", talk = "First to A, second to B.", say = "The requests from one connection are spread over A and B. The price: decrypting and parsing every request costs CPU and about a millisecond.", data = {a = "1 request", b = "1 request"}},
-]
-
-[[sim]]
-id = "drain"
-title = "Deploy without dropping a request"
-intro = "Server B must be restarted for a new version. Three requests are running on it, one of them a long upload. Stopping it now would break all three."
-outro = "B stopped taking new work, finished what it had, then restarted on the new version and rejoined. Do that one server at a time and the whole fleet is updated with no failed requests: a rolling deploy with connection draining."
-data = {lb = "in service: A, B, C", b = "3 in progress"}
-stats = {"Requests failed" = "0", "Servers on the new version" = "0 of 3"}
-step = [
-  {from = "lb", to = "b", msg = "deregister B (draining)", talk = "B, no new work for you. Finish what you have.", say = "The deploy tool tells the load balancer to **deregister** B. B enters **draining**: no new requests, but its open ones may finish, up to a deadline such as 30 seconds.", data = {lb = "in service: A, C · draining: B"}},
-  {from = "client", to = "lb", msg = "GET /orders", talk = "My orders, please.", say = "New requests keep arriving.", ask = {q = "Where does this new request go?", options = ["To B, it was B's turn", "To A or C: B is draining and gets no new requests"], answer = 1, why = "A draining server is out of rotation for new work but keeps its open connections until they finish or the deadline passes."}},
-  {from = "lb", to = "a", msg = "→ A", talk = "Server A, this is yours.", say = "A and C share the new traffic, so they need the spare capacity to absorb B's share for a while."},
-  {from = "b", to = "lb", msg = "2 quick replies", talk = "Done with those two.", say = "B finishes its two quick requests.", data = {b = "1 in progress (upload)"}},
-  {from = "b", to = "lb", msg = "upload finished", talk = "And the upload is done too, after 20 seconds.", say = "The upload completes inside the 30-second deadline. Anything still running at the deadline would be cut off, so set it longer than your slowest normal request.", ms = 20000, took = "the slowest in-flight request", data = {b = "0 in progress"}, stats = {"Requests failed" = "0"}},
-  {from = "lb", to = "b", msg = "stop, update, start", talk = "B is empty: safe to restart.", say = "With nothing in progress, B shuts down, starts the new version and loads its caches.", down = ["b"]},
-  {from = "lb", to = "b", msg = "GET /health", talk = "B, ready for traffic?", say = "B comes back and must pass its health checks before it gets any users. A **readiness** check should only pass once the server is truly ready.", up = ["b"]},
-  {from = "b", to = "lb", msg = "200 OK, v2", talk = "Ready, new version.", say = "B rejoins. Now the same for A, then C.", data = {lb = "in service: A, B, C", b = "v2"}, stats = {"Servers on the new version" = "1 of 3"}},
 ]
 
 [play]
@@ -222,22 +155,22 @@ numbers = [
 ]
 how_intro = "The six chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Taking turns", text = ["Round robin deals requests out in order. It needs no information about the servers and works well when every request costs about the same.", "Weighted round robin gives a bigger server a bigger share."], sim = "rr"},
-  {title = "Picking the least busy", text = ["Least connections sends each request to the server with the fewest open requests. It handles a mix of quick and slow requests, such as uploads, much better.", "A cheap trick that works almost as well: pick two servers at random and use the less busy one."], sim = "least"},
-  {title = "Health checks hide failures", text = ["The load balancer asks each server `are you alive?` every few seconds. After a few misses it stops sending traffic there; after a few passes it adds the server back.", "This is also how you update servers without downtime: take one out, update it, put it back, then the next."], sim = "health"},
+  {title = "Taking turns", text = ["Round robin deals requests out in order. It needs no information about the servers and works well when every request costs about the same.", "Weighted round robin gives a bigger server a bigger share."], sim = "live"},
+  {title = "Picking the least busy", text = ["Least connections sends each request to the server with the fewest open requests. It handles a mix of quick and slow requests, such as uploads, much better.", "A cheap trick that works almost as well: pick two servers at random and use the less busy one."], sim = "live"},
+  {title = "Health checks hide failures", text = ["The load balancer asks each server `are you alive?` every few seconds. After a few misses it stops sending traffic there; after a few passes it adds the server back.", "This is also how you update servers without downtime: take one out, update it, put it back, then the next."], sim = "live"},
   {title = "Layer 4 or layer 7", text = ["A layer 4 balancer routes connections by address and port without reading them. It is very fast, works for any protocol, and can pass encrypted traffic straight through, but it balances connections, not requests: one long-lived connection always lands on the same server.", "A layer 7 balancer terminates HTTPS and reads each request, so it can route by path or header, retry, add headers and spread the requests of one connection. It costs CPU and holds the certificates. Web apps usually use layer 7; databases and non-HTTP traffic use layer 4."], sim = "layers"},
-  {title = "Draining connections for safe deploys", text = ["To restart a server, deregister it first. The load balancer stops sending new requests but lets the open ones finish, up to a draining deadline (often 30 to 300 seconds).", "Then restart it, wait for its readiness check to pass, and move on to the next server. With spare capacity on the others, users never see the deploy."], sim = "drain"},
-  {title = "Stateless servers make it work", text = ["If a login lived only in Server A's memory, Asha would be logged out every time she landed on B or C. Keeping sessions in a shared store fixes this.", "Sticky sessions (always sending Asha to A) also work, but if A dies she loses her session, and load gets uneven."], sim = "state"},
+  {title = "Draining connections for safe deploys", text = ["To restart a server, deregister it first. The load balancer stops sending new requests but lets the open ones finish, up to a draining deadline (often 30 to 300 seconds).", "Then restart it, wait for its readiness check to pass, and move on to the next server. With spare capacity on the others, users never see the deploy."], sim = "live"},
+  {title = "Stateless servers make it work", text = ["If a login lived only in Server A's memory, Asha would be logged out every time she landed on B or C. Keeping sessions in a shared store fixes this.", "Sticky sessions (always sending Asha to A) also work, but if A dies she loses her session, and load gets uneven."], sim = "live"},
 ]
 choose = [
   {q = "Your servers keep users' shopping carts in their own memory. Users complain that carts randomly empty. What is the best fix?", option = [
     {name = "Sticky sessions: always send each user to the same server", grade = "Good", text = "It stops the random emptying, and needs no code change. But when that server restarts, every cart on it is lost, and busy users can overload one server."},
-    {name = "Move carts to a shared store such as Redis, and keep servers stateless", grade = "Strong", text = "Any server can now serve any user, servers can restart freely, and adding servers is trivial.", sim = "state"},
+    {name = "Move carts to a shared store such as Redis, and keep servers stateless", grade = "Strong", text = "Any server can now serve any user, servers can restart freely, and adding servers is trivial.", sim = "live"},
     {name = "Use one bigger server instead", grade = "Weak", text = "The carts stop moving, but you are back to one machine that limits growth and takes the whole site down when it fails."},
   ]},
   {q = "Most requests take 5 ms, but some are video uploads that take 30 seconds. Which balancing rule?", option = [
     {name = "Round robin", grade = "Weak", text = "Round robin ignores how busy a server is, so a server can be handed new requests while it is stuck with several uploads."},
-    {name = "Least connections", grade = "Strong", text = "It sees which servers are tied up with long uploads and sends new requests elsewhere.", sim = "least"},
+    {name = "Least connections", grade = "Strong", text = "It sees which servers are tied up with long uploads and sends new requests elsewhere.", sim = "live"},
     {name = "Random", grade = "Good", text = "Fine on average, and simple, but it can still pile work on a busy server by chance. Picking the better of two random servers fixes most of that."},
   ]},
 ]

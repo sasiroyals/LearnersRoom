@@ -42,11 +42,31 @@ def slots():
 
 def expected_premium(item, free):
     fam, _, iid = item.partition(":")
-    if fam in ("dsa", "i150", "sd"):
-        return iid not in free[fam]
-    if fam == "build":
-        return iid != "url-shortener"
-    return False
+    return iid not in free[fam]
+
+
+# The owner's decision (2026-12-24): Python and Java are free; in every other module the first 3 lessons are free, and
+# so are the first 3 of each other list. Pinned by id: reordering content must not change access without being noticed.
+FREE = {
+    "dsa": ["big-o", "factorial", "references"], "i150": ["best-trade", "majority-vote", "add-one-digit"],
+    "sd": ["ai-request-path", "client-server", "id-generator", "inference-router", "inside-a-server", "leaderboard", "rag-chat",
+           "request-lifecycle", "semantic-search", "streaming-tokens", "tokens-cost", "url-shortener"],   # 3 of each: concepts and problems, both decks
+    "build": ["url-shortener", "text-sharing", "rate-limiter"],
+    "sql": ["what-is-a-database", "tables-rows-columns", "select"], "sqlp": ["e01-pune-customers", "e02-out-of-stock", "e03-five-priciest"],
+    "nosql": ["why-nosql", "sql-vs-nosql", "document-db"], "nqp": ["nq-e01-cheap-herbs", "nq-e02-empty-shelves", "nq-e03-pet-safe"],
+    "ml": ["what-is-ml", "training-loop", "features-and-labels"],
+    "mlx": ["circles-logistic", "xor-logistic", "logistic-steps", "dot-product", "mean-and-spread", "mse"],
+    "llm": ["what-is-nlp", "tokenization", "bpe"], "lmp": ["lp-e01-blue-sky", "lp-e02-dog-bone", "lp-e03-count-on"],
+    "iq": ["dq-big-o", "dq-array-list", "dq-amortized", "sq-approach", "sq-request", "sq-scaling", "sqi-logical-order", "sqi-null-compare",
+           "sqi-not-in-null", "nqi-why-nosql", "nqi-families", "nqi-schema-less", "lmi-what-is-token", "lmi-bpe", "lmi-vocab-size",
+           "mli-what-is-ml", "mli-supervised-unsupervised", "mli-regression-classification", "aiq-request-path", "aiq-why-gpu", "aiq-tokens-cost"],
+}
+
+
+def test_free_previews_are_the_ones_the_owner_chose():
+    meta = page_data()["meta"]
+    assert meta["plan"] == {"price": "29.99", "currency": "USD", "preview": 3}
+    assert meta["free"] == FREE
 
 
 def test_every_lesson_bundle_is_where_its_access_says():
@@ -56,10 +76,8 @@ def test_every_lesson_bundle_is_where_its_access_says():
     wrong = [(b, item, src) for b, item, src, prem in rows
              if expected_premium(item, free) != prem or src.startswith("p/") != prem or not (ROOT / src).is_file()]
     assert wrong == []
-    # the free previews the owner chose (2026-12-05) are still free
-    assert set(free["i150"]) and len(free["i150"]) == 4
-    assert "url-shortener" in free["sd"]
-    assert {"big-o", "factorial", "references"} <= set(free["dsa"])
+    # every module that is not free has premium lessons: none was forgotten
+    assert {item.partition(":")[0] for _b, item, _src, prem in rows if prem} == {"dsa", "i150", "sd", "build", "sql", "nosql", "ml", "llm"}
 
 
 def plain_phrases(value, n=3):
@@ -96,7 +114,7 @@ def heavy_values():
 
 DECK = {"design.SD_PROBLEMS": "sd-p", "design.SD_PROBLEMS.ai": "ai-p", "design.SD_CONCEPTS": "sd-c", "design.SD_CONCEPTS.ai": "ai-c",
         "dsa.DSA_LESSONS": "dsa-l", "i150.I150": "i150-p", "challenges.CH_DATA": "ch", "nosql.NOSQL_DATA": "nq-l",
-        "ml.ML_DATA": "ml-l", "llm.LLM_DATA": "lm-l"}
+        "ml.ML_DATA": "ml-l", "llm.LLM_DATA": "lm-l", "sql.SQL_CONCEPTS": "sql-l"}
 
 
 def public_text():
@@ -156,10 +174,10 @@ def interview_questions():
 
 def test_premium_interview_answers_only_in_p():
     qs = interview_questions()
-    prem = [q for q in qs if q["id"].split("-")[0] in ("dq", "sq", "aiq")]
-    assert len(prem) > 250
+    prem = [q for q in qs if q["id"].split("-")[0] not in ("pyq", "jq") and q["id"] not in FREE["iq"]]
+    assert len(prem) > 600
     pub = public_text()
-    [own] = [f.read_text() for f in (ROOT / "p").glob("iq-prem.*.js")]
+    own = "\n".join(f.read_text() for f in (ROOT / "p").glob("iq-*.js"))
     leaks, checked = [], 0
     for q in prem:
         for phrase in plain_phrases({k: q[k] for k in ("answer", "points", "trap", "follow") if k in q}, n=2):
@@ -168,9 +186,42 @@ def test_premium_interview_answers_only_in_p():
             if phrase in pub:
                 leaks.append((q["id"], phrase))
     assert checked > 400 and sorted(map(list, leaks)) == RESIDUE["iq"]
-    # the free topics' answers are still public (Python, Java, SQL, NoSQL, ML, LLM)
-    free = [q for q in qs if q["id"].split("-")[0] in ("pyq", "jq", "sqi", "nqi", "mli", "lmi")]
-    assert free and all(p in pub for q in free[:40] for p in plain_phrases({"a": q.get("answer", "")}, n=1))
+    # the free answers are public: Python, Java and the previews
+    free = [q for q in qs if q not in prem]
+    assert len(free) == 56 + 21 and all(p in pub for q in free for p in plain_phrases({"a": q.get("answer", "")}, n=1))
+
+
+def test_premium_practice_only_in_p():
+    """the problems and exercises after each list's preview: their task, solution, hints and tests are only in p/"""
+    import tomllib
+    pub = public_text()
+    leaks, checked = [], 0
+    for kind, glob, key, pb, keep in (("sqlp", "sql/problems/*.toml", "problem", "sql-prem", ()), ("nqp", "nosql/problems/*.toml", "problem", "nosql-prem", ()),
+                                      ("mlx", "ml/challenges.toml", "challenge", "ml-prem", ("goal", "data")), ("mlx", "ml/code.toml", "code", "ml-prem", ("starter",)),
+                                      ("lmp", "llm/problems/*.toml", "problem", "llm-prem", ())):
+        [own] = [f.read_text() for f in (ROOT / "p").glob(f"{pb}.*.js")]
+        recs = [r for f in sorted((ROOT / "content").glob(glob)) for r in tomllib.loads(f.read_text())[key]]
+        assert len(recs) >= 25
+        for r in recs:
+            text = {k: v for k, v in r.items() if k not in ("id", "title", *keep)}
+            for phrase in plain_phrases(text):
+                if r["id"] in FREE[kind]:
+                    assert phrase in pub, (r["id"], phrase)
+                    continue
+                checked += 1
+                assert phrase in own, (r["id"], phrase)
+                if phrase in pub:
+                    leaks.append([kind, r["id"], phrase])
+    assert checked > 300
+    assert sorted(leaks) == sorted(RESIDUE["practice"])
+
+
+def test_recorded_sql_runs_follow_their_lesson():
+    """a premium SQL lesson's recorded run (its rows and plans) is in p/ like the lesson; a free one's is public"""
+    at = json.loads(re.search(r"SQL_RUN_AT = (\{.*?\});", next(GEN.glob("sql.SQL_RUN_AT.js")).read_text()).group(1))
+    assert {i for i, n in at.items() if n == 0} <= set(FREE["sql"]) and set(at) & set(FREE["sql"]) == {i for i, n in at.items() if n == 0}
+    assert [f.name.split(".")[0] for f in (ROOT / "b").glob("sql-r*.js")] == ["sql-r0"]
+    assert {f.name.split(".")[0] for f in (ROOT / "p").glob("sql-r*.js")} == {f"sql-r{n}" for n in at.values() if n}
 
 
 def test_tony_premium_passages_only_in_p():

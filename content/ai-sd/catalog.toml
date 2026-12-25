@@ -1,6 +1,6 @@
 # AI System Design problems, grouped into stages and in the order shown on the list page. A problem is either written
 # in content/ai-sd/<id>.toml (System Design problem format) or is an existing System Design problem listed by id, so
-# one lesson can sit in both modules without being copied. `free = true` marks the free preview, by id.
+# one lesson can sit in both modules without being copied. The first ones are the free preview (content/plan.json).
 
 [[stage]]
 id = "serving"
@@ -25,7 +25,6 @@ stage = "retrieval"
 title = "Chat over company documents"
 level = "Medium"
 focus = "Ingestion, vector store, retrieval, context budget, citations"
-free = true
 
 [[problem]]
 id = "semantic-search"

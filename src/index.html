@@ -51,15 +51,23 @@
   <header class="top">
     <button type="button" class="brand" id="brand-home" title="Home" aria-label="Learners Room home"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7"/><path class="bm-w" d="M6 18c4 0 5-8 9-8s4 6 7 6"/><circle class="bm-p" cx="15" cy="10" r="2.6"/></svg><span class="brand-name">Learners Room</span></button>
     <nav class="modes" role="tablist" aria-label="Sections">
-      <button class="tab" role="tab" data-mode="lesson" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>Learn</span></button>
-      <button class="tab" role="tab" data-mode="practice" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg><span>Practice</span></button>
-      <button class="tab" role="tab" data-mode="dsa" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M10 7.2h4.5a2.5 2.5 0 0 1 2.5 2.5v3.8"/></svg><span>DSA</span></button>
-      <button class="tab" role="tab" data-mode="databases" data-area="databases" data-short="Data" aria-label="Databases" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></svg><span>Databases</span></button>
-      <button class="tab" role="tab" data-mode="ai" data-area="ai" data-short="AI" aria-label="AI and Machine Learning" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="19" cy="17" r="2"/><path d="M7 7.8l3.2 3M7 16.2l3.2-3M13.8 11l3.4-3M13.8 13l3.4 3"/></svg><span>AI and ML</span></button>
-      <button class="tab" role="tab" data-mode="design" data-short="Design" aria-label="System Design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg><span>System Design</span></button>
-      <button class="tab" role="tab" data-mode="interview" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17M10.5 12.5v1.5h3v-1.5"/></svg><span>Interview</span></button>
-      <button class="tab" role="tab" data-mode="plan" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span>My Plan</span></button>
-      <button class="tab" role="tab" data-mode="tony" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10.2h8M8 12.8h5"/></svg><span>Tony</span></button>
+      <div class="nav-g" role="presentation"><span class="nav-h" aria-hidden="true"><i>1</i>Learn</span><div class="nav-r" role="presentation">
+        <button class="tab" role="tab" data-mode="lesson" data-short="Learn" aria-label="Python &amp; Java" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>Python &amp; Java</span></button>
+        <button class="tab" role="tab" data-mode="dsa" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M10 7.2h4.5a2.5 2.5 0 0 1 2.5 2.5v3.8"/></svg><span>DSA</span></button>
+        <button class="tab" role="tab" data-mode="databases" data-area="databases" data-short="Data" aria-label="Databases" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></svg><span>Databases</span></button>
+        <button class="tab" role="tab" data-mode="design" data-short="Design" aria-label="System Design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg><span>System Design</span></button>
+        <button class="tab" role="tab" data-mode="ai" data-area="ai" data-short="AI" aria-label="AI and Machine Learning" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="19" cy="17" r="2"/><path d="M7 7.8l3.2 3M7 16.2l3.2-3M13.8 11l3.4-3M13.8 13l3.4 3"/></svg><span>AI and ML</span></button>
+      </div></div>
+      <div class="nav-g" role="presentation"><span class="nav-h" aria-hidden="true"><i>2</i>Practice</span><div class="nav-r" role="presentation">
+        <button class="tab" role="tab" data-mode="practice" data-short="Practice" aria-label="Exercises" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg><span>Exercises</span></button>
+      </div></div>
+      <div class="nav-g" role="presentation"><span class="nav-h" aria-hidden="true"><i>3</i>Get ready</span><div class="nav-r" role="presentation">
+        <button class="tab" role="tab" data-mode="interview" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17M10.5 12.5v1.5h3v-1.5"/></svg><span>Interview</span></button>
+      </div></div>
+      <div class="nav-g nav-any" role="presentation"><span class="nav-h" aria-hidden="true">Any time</span><div class="nav-r" role="presentation">
+        <button class="tab" role="tab" data-mode="plan" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span>My Plan</span></button>
+        <button class="tab" role="tab" data-mode="tony" data-short="Tony" aria-label="Ask Tony" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10.2h8M8 12.8h5"/></svg><span>Ask Tony</span></button>
+      </div></div>
     </nav>
     <span class="spacer"></span>
     <div class="tabs" role="tablist" aria-label="Language">
@@ -70,7 +78,7 @@
     <div class="acct" id="acct"></div>
     <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
   </header>
-
+  <nav class="ab" id="area-bar" hidden></nav>
 
   <div class="lr-boot" id="lr-boot" role="status">Opening the page…</div>
   <section class="home" id="home" hidden aria-label="Home">
@@ -87,11 +95,12 @@
           </div>
         </div>
         <figure class="h-demo" id="h-demo" aria-labelledby="h-demo-cap">
+          <div class="h-rig" id="h-rig" role="img" aria-label="A live model of a shop: shoppers, a load balancer, app servers, an optional Redis cache and Postgres"></div>
+          <div class="h-panel">
           <div class="h-demo-bar">
             <span class="h-demo-t" id="h-demo-cap"><span class="live" aria-hidden="true"></span>A shop's product page, live</span>
-            <span class="h-demo-note">Teaching model</span>
+            <span class="h-demo-note" id="h-scale"></span>
           </div>
-          <div class="h-rig" id="h-rig"></div>
           <div class="h-ctl">
             <label class="h-slide"><span class="h-slide-h">Traffic <output id="h-rps-o"></output></span><input type="range" id="h-rps" min="0" max="100" step="1" value="38" aria-label="Requests a second"></label>
             <label class="h-slide"><span class="h-slide-h">App servers <output id="h-n-o"></output></span><input type="range" id="h-n" min="1" max="24" step="1" value="3" aria-label="Number of app servers"></label>
@@ -102,10 +111,13 @@
           </div>
           <dl class="h-nums" id="h-nums"></dl>
           <p class="h-say" id="h-say" aria-live="polite"></p>
+          </div>
+          <div class="h-panel h-panel-2">
           <div class="h-chal" id="h-chal" aria-live="polite"></div>
           <details class="h-how"><summary>How these numbers are made</summary>
-            <p>Each part has an assumed capacity: an app server serves 1,200 requests a second, Postgres 4,000, Redis 100,000, and the cache answers 90% of reads. Traffic above a part's capacity fails there. Waiting time grows as 1 / (1 − utilisation), the result for a single queue, and p95 comes from sampling 2,000 requests through those waits. Costs are rounded list prices for small cloud machines. It teaches the shape of the behaviour, not the numbers of any real system.</p>
+            <p>One light stands for many requests; more traffic means more lights, but not in proportion, because thousands a second cannot be drawn one by one. Trips take seconds here and milliseconds in life. Each part has an assumed capacity: an app server serves 1,200 requests a second, Postgres 4,000, Redis 100,000, and the cache answers 90% of reads. Traffic above a part's capacity fails there. Waiting time grows as 1 / (1 − utilisation), the result for a single queue, and p95 comes from sampling 2,000 requests through those waits. Costs are rounded list prices for small cloud machines. It teaches the shape of the behaviour, not the numbers of any real system.</p>
           </details>
+          </div>
         </figure>
       </div>
     </div>
@@ -114,7 +126,7 @@
       <div class="h-wrap up-w">
         <div class="up-t">
           <h2 id="up-h">You only ever see the page.</h2>
-          <p id="up-p" aria-live="polite">Every tap falls through layers most people never see. Look underneath.</p>
+          <p id="up-p" aria-live="polite">Every tap falls through layers most people never see.</p>
           <div class="up-acts"><button type="button" class="up-go" id="up-go"><span id="up-go-t">Look underneath</span></button><button type="button" class="up-close" id="up-close" hidden>Close it</button></div>
           <p class="up-num"><b id="up-num-n"></b><span id="up-num-t"></span></p>
         </div>
@@ -198,6 +210,7 @@
       <div class="h-wrap foot-legal">
         <p class="foot-copy">© <span data-year>2026</span> Learners Room. All rights reserved.</p>
         <button type="button" class="foot-credit" data-go="credits">Open-source credits</button>
+        <span class="foot-pages" hidden></span>
         <p class="foot-note">Company names and trademarks belong to their respective owners. Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>
       </div>
     </footer>
@@ -364,6 +377,7 @@
   <section class="algo dsa nosql" id="nosql" hidden aria-label="NoSQL and distributed databases"></section>
   <section class="algo dsa nosql ml" id="learnml" hidden aria-label="Machine Learning"></section>
   <section class="algo dsa nosql llm" id="llms" hidden aria-label="LLMs and AI Engineering"></section>
+  <section class="algo legal" id="legal" hidden aria-label="Pricing and policies"></section>
   <section class="algo credits" id="credits" hidden aria-label="Open-source credits"></section>
 </div>
 

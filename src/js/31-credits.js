@@ -3,7 +3,9 @@
    turns into THIRD_PARTY_NOTICES.md and the SBOM), so this page can't drift from what the site really uses. */
 import { $, esc } from './00-core.js';
 import { PAGES, setMode } from './00d-modes.js';
+import { lrGo } from './16-router.js';
 import { CREDITS } from './gen/credits.js';
+import { LR_META } from './gen/meta.js';
 export const CR_GROUPS = [
   ['shipped', 'Served from this site', 'Copies we host and send to your browser. The licence text sits next to each one.'],
   ['loaded', 'Loaded from Google Fonts', 'Your browser downloads these from Google Fonts when a page needs them. We do not host or change them.'],
@@ -29,8 +31,12 @@ export function renderCredits(){
 PAGES.credits = {
   el:'#credits', tab:'home',
   render: renderCredits,
-  search(add){ add('Open-source credits', 'Software and fonts Learners Room uses, with their licences', ()=> setMode('credits')); },
+  search(add){ add('Open-source credits', 'Software and fonts Learners Room uses, with their licences', ()=> setMode('credits'));
+    LR_META.legal.forEach(([id, title])=> add(title, 'About Learners Room', ()=> lrGo('#/legal/' + id))); },
 };
 /* the copyright year follows the calendar; the markup holds 2026 for anyone reading the page without scripts */
 document.querySelectorAll('[data-year]').forEach(el=>{ const y = new Date().getFullYear(); if(y > 2026) el.textContent = '2026–' + y; });
+/* links to the pricing, terms, privacy, refund and contact pages, once the owner has published them (35-legal.js) */
+if(LR_META.legal.length) document.querySelectorAll('.foot-pages').forEach(el=>{
+  el.innerHTML = LR_META.legal.map(([id, title])=> `<a class="foot-credit" href="#/legal/${esc(id)}">${esc(title)}</a>`).join(''); el.hidden = false; });
 document.querySelectorAll('[data-go="credits"]').forEach(b=> b.onclick = ()=>{ setMode('credits'); window.scrollTo(0, 0); });

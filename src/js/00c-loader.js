@@ -62,7 +62,7 @@ export function lrMore(fam){
 }
 /* a lesson's address: fetch its own bundle with the track's (the bundle needs the track, so one wave) */
 const LR_ITEM_ROUTES = [[/^#\/(?:ai-)?system-design\/([\w-]+)/, 'sd'], [/^#\/dsa\/learn\/([\w-]+)/, 'dsa'], [/^#\/dsa\/150\/([\w-]+)/, 'i150'], [/^#\/build\/c\/([\w-]+)/, 'build'],
-  [/^#\/nosql\/([\w-]+)/, 'nosql'], [/^#\/learnml\/([\w-]+)/, 'ml'], [/^#\/llms\/([\w-]+)/, 'llm']];
+  [/^#\/nosql\/([\w-]+)/, 'nosql'], [/^#\/sql\/learn\/([\w-]+)/, 'sql'], [/^#\/learnml\/([\w-]+)/, 'ml'], [/^#\/llms\/([\w-]+)/, 'llm']];
 export function lrPreloadItem(h){
   if(!LR_MORE) return;
   for(const [re, fam] of LR_ITEM_ROUTES){
@@ -206,6 +206,21 @@ export function lrLight(T, ids, keys, bundle){
     (Array.isArray(keys) ? keys : keys[id] || []).forEach(k=> Object.defineProperty(r, k, {configurable: true, enumerable: false,
       get(){ console.error(`lr: ${id}.${k} read before the ${bundle} bundle arrived`, new Error().stack); return undefined; }}));
   });
+}
+/* a list whose records after the free preview arrive without their premium fields (build.py prem_split): r.prem names the
+   fields still to come and r.pb the premium bundle that brings them; lrPrem runs in that bundle and fills them in.
+   lrPremOpen(r, again): true when the record is not complete, and then it is fetched (or the Full Access note shown)
+   and again() runs once it is here. Ask it before showing one of these records. */
+export function lrPrem(list, H){
+  const by = Object.fromEntries(list.map(r=> [r.id, r]));
+  lrHeavy(by, H);
+  Object.keys(H).forEach(id=>{ delete by[id].prem; delete by[id].pb; });
+  return true;
+}
+export function lrPremOpen(r, again){
+  if(!r || !r.prem) return false;
+  setTimeout(()=> lrWith(r.pb, again));   /* after the page switch that asked, so that switch does not cancel it */
+  return true;
 }
 /* a track's own stylesheet (build.py TRACK_CSS): its bundle fills the empty <style> the page keeps in its place, so
    the cascade order is the one the page always had. The one-file page has every sheet inline already. */

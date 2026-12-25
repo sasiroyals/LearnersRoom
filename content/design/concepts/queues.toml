@@ -64,49 +64,24 @@ note = "Where a job goes after failing, say, 5 times, so an engineer can look at
 
 # ---------- chapters ----------
 [[sim]]
-id = "async"
-title = "Answer now, do the slow part later"
-intro = "Before: the order API sent the receipt email itself, and the buyer waited 800 ms for the email provider. Now the API puts a job on a queue instead."
-outro = "The buyer got an answer in about 60 ms. The email went out a moment later, done by a worker. The order API no longer cares how slow the email provider is today."
-data = {q = "0 jobs"}
-stats = {"Buyer waited" = "-", "Email sent after" = "-"}
+id = "live"
+title = "Message queues, live"
+live = "queues"
+intro = "Framed prints photos on canvas. Taking an order is quick. Preparing the picture for the printer takes 400 ms of hard work. Watch what changes when the shopper no longer waits for that part. Everything on the board is a running model."
+outro = "You moved slow work out of the way, let a rush wait in line, and made sure each picture is printed once. Now operate the same shop yourself."
 step = [
-  {from = "client", to = "web", msg = "POST /orders", talk = "Pay for my order.", say = "The buyer presses Pay.", ms = 20, took = "half a round trip"},
-  {from = "web", to = "q", msg = "enqueue send_receipt #881", talk = "Job for later: send receipt for order 881.", say = "**Enqueue**: a tiny write to the queue.", ms = 5, took = "a write to the queue", data = {q = "1 job"}, ask = {q = "Should the API wait for the email to be sent before replying?", options = ["Yes, to be sure", "No: the job is safely stored, a worker will do it"], answer = 1, why = "Once the queue has the job durably, the work will happen. The user does not need to wait for it."}},
-  {from = "web", to = "client", msg = "201 order placed", talk = "Thanks, you're all set!", say = "The buyer sees success.", ms = 20, took = "half a round trip", stats = {"Buyer waited" = "about 60 ms"}},
-  {from = "w", to = "q", msg = "take a job", talk = "Anything for me?", say = "A worker pulls the next job. It is now hidden from other workers.", ms = 5, took = "a read from the queue", data = {q = "1 job (taken)"}},
-  {from = "w", to = "mail", msg = "send receipt", talk = "Please email this receipt.", say = "The slow part happens off the buyer's path.", ms = 800, took = "the email provider being slow today"},
-  {from = "w", to = "q", msg = "ack #881", talk = "Done with 881.", say = "**Acknowledge**: the job is deleted for good.", ms = 5, took = "a write to the queue", data = {q = "0 jobs"}, stats = {"Email sent after" = "about 0.8 s"}},
-]
-
-[[sim]]
-id = "spike"
-title = "A spike fills the queue, not the error log"
-intro = "A sale starts and orders jump from 100 to 500 a second for ten seconds. Workers can do 120 jobs a second."
-outro = "The queue grew to about 3,800 jobs and workers worked through them over the next few minutes. Every buyer got a fast reply and every receipt went out, just later than usual. Autoscaling on queue length would add workers to shorten the wait."
-data = {q = "0 jobs", w = "12 workers"}
-stats = {"Orders in" = "100 / s", "Jobs waiting" = "0", "Lost" = "0"}
-step = [
-  {from = "client", to = "web", msg = "500 orders / s", talk = "Sale! Everyone is buying!", say = "Five times the usual traffic.", ms = 20, took = "half a round trip", stats = {"Orders in" = "500 / s"}},
-  {from = "web", to = "q", msg = "enqueue × 500 / s", talk = "Jobs, lots of them.", say = "Enqueuing is cheap, so the API keeps up easily.", ms = 5, took = "a write to the queue", data = {q = "growing"}, ask = {q = "Workers do 120 jobs a second; 500 arrive. What happens?", options = ["Orders fail", "The queue grows by about 380 jobs a second"], answer = 1, why = "The difference waits in the queue. Nothing is lost while there is room."}},
-  {from = "q", to = "q", msg = "3,800 waiting", talk = "I'm holding everything.", say = "After ten seconds about 3,800 jobs wait. This is the **buffer** doing its job.", ms = 0, took = "instant", data = {q = "3,800 jobs"}, stats = {"Jobs waiting" = "3,800"}},
-  {from = "w", to = "q", msg = "autoscale: 12 → 30", talk = "Queue is long. Starting more workers.", say = "Scaling workers on **queue length** shortens the backlog.", wait = "about a minute for new workers", data = {w = "30 workers"}},
-  {from = "w", to = "q", msg = "draining…", talk = "Catching up.", say = "300 a second out, 100 a second in: the backlog drains in about 20 seconds.", wait = "about 20 seconds", data = {q = "0 jobs"}, stats = {"Jobs waiting" = "0", "Lost" = "0"}},
-]
-
-[[sim]]
-id = "retry"
-title = "A job fails: retry, then dead-letter"
-intro = "The email provider is having an outage. A worker takes a job and the call fails."
-outro = "Failed jobs came back after a timeout and were retried with growing delays. Because a job might run more than once, the job must be safe to repeat (idempotent): here, `send receipt for order 881` checks whether it was already sent. After 5 failures the job moved to the dead-letter queue for a human to look at."
-data = {q = "1 job"}
-stats = {"Attempts" = "0", "Result" = "-"}
-step = [
-  {from = "w", to = "q", msg = "take #881", talk = "I'll take 881.", say = "Hidden from others for 30 seconds (the **visibility timeout**).", ms = 5, took = "a read from the queue"},
-  {from = "w", to = "mail", msg = "send receipt", talk = "Email this, please.", say = "The provider is down.", ms = 3000, took = "a timeout from the email provider", stats = {"Attempts" = "1"}},
-  {from = "w", to = "w", msg = "error: no ack", talk = "It failed. I won't acknowledge it.", say = "No ack means the job is not deleted.", ms = 0, took = "instant", ask = {q = "What happens to job 881 now?", options = ["It is lost", "It reappears on the queue after the timeout and is tried again"], answer = 1, why = "That is the point of acknowledging only after success: a crash or error leaves the job in the queue."}},
-  {from = "w", to = "q", msg = "retry with backoff", talk = "Try again in 1 s, then 2, 4, 8…", say = "**Exponential backoff** stops a struggling service being hammered.", wait = "a few minutes of retries", stats = {"Attempts" = "5"}, ask = {q = "The job might now run twice (say the first email actually went out). What must be true?", options = ["The job is safe to repeat", "Nothing, duplicates are fine"], answer = 0, why = "Queues deliver at least once. Workers must be idempotent, for example by recording which receipts were sent."}},
-  {from = "q", to = "dlq", msg = "move #881 to DLQ", talk = "Five failures. Parking it.", say = "The **dead-letter queue** holds poison or stuck jobs so they do not retry forever. An alert tells the team.", ms = 5, took = "a write to the queue", stats = {"Result" = "in the dead-letter queue"}},
+  {from = "client", to = "web", msg = "One order", kind = "how it works", t = "The shopper waits for everything", say = "A shopper orders a print. The web server saves the order in 10 ms, prepares the picture for 400 ms, and only then says thank you. The shopper needs only the first part.", idea = "Much of a slow answer is often work nobody is waiting for.", set = {rps = 10}, panel = "time"},
+  {from = "client", to = "web", msg = "Before the holidays", kind = "problem", t = "Fifty orders a second", say = "Everyone wants a print as a present. Each order keeps the web server busy for 410 ms, so it can take just 29 a second. Now people cannot even **order**.", idea = "Slow work inside a request limits how many requests you can take.", set = {rps = 50}, panel = "time"},
+  {from = "client", to = "web", msg = "A queue", kind = "solution", t = "Write it down, do it later", say = "The web server now writes a note, \"prepare picture 4711\", into a **queue** and answers at once. Workers take notes out, one at a time, and do the slow part. Shoppers are done in a moment, at 50 a second.", idea = "A queue separates taking work from doing work.", set = {q = 1}, panel = "time"},
+  {from = "client", to = "web", msg = "The line", kind = "insight", t = "The rush waits in line, not the shopper", say = "Six workers finish 15 jobs a second, and 50 arrive. The line grows, but nobody is refused. When the rush ends, the workers catch up. Look how long that takes.", idea = "A queue turns a peak in orders into a delay in the work.", panel = "rush"},
+  {from = "client", to = "web", msg = "More workers", kind = "solution", t = "Add workers, and the line is gone", say = "With 24 workers the line hardly forms. The web server did not change and does not know how many workers there are. You can add or stop them at any time.", idea = "Each side of the queue can grow by itself.", set = {w = 24}, panel = "rush"},
+  {from = "client", to = "web", msg = "A worker dies", kind = "problem", t = "A worker dies with a job in its hands", say = "One worker in twenty stops in the middle: out of memory, or restarted. The queue handed out the job and forgot it. So the picture is **never** printed, and no error appears anywhere.", idea = "If a job is forgotten when it is handed out, a crash loses it.", set = {crash = 0.05}, panel = "safe"},
+  {from = "client", to = "web", msg = "Report done", kind = "solution", t = "Gone only when it is done", say = "Now the queue keeps every job until the worker reports it **done**. If it hears nothing for two seconds, it hands the job to another worker. No picture is lost any more.", idea = "The report is called an acknowledgement. Without it, the job comes back.", set = {ack = 1}, panel = "safe"},
+  {from = "client", to = "web", msg = "Twice", kind = "trade-off", t = "And some are printed twice", say = "Some workers die after the print but **before** the report. The queue cannot know that, so the job comes back and the picture is printed again. Now a few shoppers get two.", idea = "\"At least once\" means exactly that: sometimes twice.", panel = "safe"},
+  {from = "client", to = "web", msg = "Order numbers", kind = "solution", t = "Remember what is already done", say = "Each job carries its order number. A worker first looks: is 4711 printed already? If so, it only reports it done. Handing out a job twice does no harm any more.", idea = "Make the work safe to repeat, and repeats stop mattering.", set = {once = 1}, panel = "safe"},
+  {from = "client", to = "web", msg = "A broken file", kind = "problem", t = "A picture that can never be printed", say = "Two in a hundred files are broken. A worker fails, the job comes back, another worker fails. It never ends, and every minute adds new ones, until the workers do little else.", idea = "A job that always fails will be tried for ever, if you let it.", set = {poison = 0.02}, panel = "poison"},
+  {from = "client", to = "web", msg = "Set aside", kind = "solution", t = "Five tries, then set it aside", say = "After five tries the job goes into a second queue, for a person to look at. It is called a **dead letter queue**. The good pictures move again.", idea = "Give up on purpose, and keep what you gave up on.", set = {dlq = 1}, panel = "poison"},
+  {from = "client", to = "web", msg = "The whole design", kind = "complete design", t = "The design for the holidays", say = "Follow one order: saved and answered at once, prepared by one of 28 workers, reported done, printed once. Workers may die and files may be broken. The shopper notices neither.", idea = "Answer first, work later, acknowledge at the end, make repeats harmless, and set failures aside.", set = {w = 28}, panel = "sum"},
 ]
 
 [play]
@@ -157,20 +132,20 @@ numbers = [
 ]
 how_intro = "The three chapters, plus when not to use a queue."
 how = [
-  {title = "Make slow work asynchronous", text = ["Anything the user does not need in the reply (emails, PDFs, thumbnails, calls to slow partners) goes on a queue. The request does the minimum and replies."], sim = "async"},
-  {title = "Absorb spikes", text = ["A queue lets arrivals exceed processing for a while. Watch queue length and the age of the oldest message; scale workers on them."], sim = "spike"},
-  {title = "Retries and dead letters", text = ["Acknowledge only after success, so crashes cause retries rather than lost work. Make jobs idempotent. Back off between retries, and dead-letter after a limit."], sim = "retry"},
+  {title = "Make slow work asynchronous", text = ["Anything the user does not need in the reply (emails, PDFs, thumbnails, calls to slow partners) goes on a queue. The request does the minimum and replies."], sim = "live"},
+  {title = "Absorb spikes", text = ["A queue lets arrivals exceed processing for a while. Watch queue length and the age of the oldest message; scale workers on them."], sim = "live"},
+  {title = "Retries and dead letters", text = ["Acknowledge only after success, so crashes cause retries rather than lost work. Make jobs idempotent. Back off between retries, and dead-letter after a limit."], sim = "live"},
   {title = "When not to", text = ["If the user needs the result in the reply (the price, whether payment succeeded), do it synchronously. A queue adds a little delay and more moving parts; it is a tool for work that can finish later."]},
 ]
 choose = [
   {q = "Uploading a video should create 5 sizes of thumbnails, which takes 20 seconds. How should the upload request handle it?", option = [
     {name = "Make the thumbnails inside the upload request", grade = "Weak", text = "The user waits 20 seconds, and an upload spike ties up every web server."},
-    {name = "Store the video, enqueue a `make thumbnails` job, reply at once", grade = "Strong", text = "The page shows `processing` and workers do the work at their pace. Spikes just lengthen the queue.", sim = "async"},
+    {name = "Store the video, enqueue a `make thumbnails` job, reply at once", grade = "Strong", text = "The page shows `processing` and workers do the work at their pace. Spikes just lengthen the queue.", sim = "live"},
     {name = "Make them in the browser", grade = "Weak", text = "Slow phones, many formats, and you cannot trust the client's output."},
   ]},
   {q = "A worker sometimes crashes after charging a card but before acknowledging the job, so the job runs again. How do you avoid charging twice?", option = [
     {name = "Acknowledge before doing the work", grade = "Weak", text = "Then a crash loses the job: the customer is never charged or never gets their order."},
-    {name = "Make the job idempotent: pass an idempotency key to the payment provider and record the result", grade = "Strong", text = "A repeated job sees the charge already happened and does nothing. At-least-once becomes effectively once.", sim = "retry"},
+    {name = "Make the job idempotent: pass an idempotency key to the payment provider and record the result", grade = "Strong", text = "A repeated job sees the charge already happened and does nothing. At-least-once becomes effectively once.", sim = "live"},
   ]},
 ]
 tradeoffs = [

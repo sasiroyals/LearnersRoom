@@ -209,7 +209,7 @@ const path = require('path');
       await slide(1000);
       const busy = await model();
       if (!(busy.err > calm.err && busy.p95 > calm.p95)) bad.push(`${id} playground: more traffic did not hurt ${JSON.stringify([calm, busy])}`);
-      await page.click(`[data-pn="${busy.busy}"]`);
+      await page.click(`[data-pn="${busy.busy}"] .sd-hit`, { force: true });   /* an overloaded part shakes: a real click on the still area round it, without waiting for it to stop */
       const before = await model();
       /* a node that is single by design (a Raft leader) cannot be scaled out: its button must say so by being disabled */
       const single = { raft: 's1' }[id] === busy.busy;

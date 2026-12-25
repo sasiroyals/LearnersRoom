@@ -298,7 +298,7 @@ export function renderMl(){
   const lede = 'From the maths you need to models that learn. Every lesson trains or calculates for real in your browser: change the data, the settings or the starting point and watch what happens.';
   const facts = [[MLD.lessons.length, 'lessons'], [ML_TRACKS.length, ML_TRACKS.length===1 ? 'track' : 'tracks']];
   const tabs = ML_TABS.filter(t=> mlTabReady(t[0])), learn = ml.tab==='learn';
-  const head = learn ? dbHero({id:'ml-hero-v', kick:'Course 1 · Machine Learning', title:'Machine Learning, from the maths up', lede, facts, done:c.done, all:c.all,
+  const head = learn ? dbHero({id:'ml-hero-v', kick:'Course 1 · AI and ML', title:'Machine Learning, from the maths up', lede, facts, done:c.done, all:c.all,
       next: nx ? {attr:`data-les="${nx.id}"`, text:`${nx.why}: ${ML_LES[nx.id].title}`} : null})
     : `<header class="ds-head"><h1>Machine Learning</h1><p class="ds-lede">${ml.tab==='interview' ? 'Interview prep: questions from junior to senior. Answer first, then compare with a strong answer, tick what you covered and rate yourself.' : ml.tab==='practice' ? 'Exercises: Playground challenges where a goal must hold on a second sample, and code exercises where you write the maths in Python and real tests check it.' : 'Pick the data and the model, change the settings and watch it train. Every run is real, seeded and repeatable.'}</p></header>`;
   box.innerHTML = `<div class="lr-subbar nq-hubbar">${lrAreaBack('ai')}</div><div class="ds-in db-mod ml-mod">${head}
@@ -371,7 +371,7 @@ export function mlKbOpen(x){
 }
 /* the live parts of the catalog entry (07a-catalog.js LR_TRACKS has its title, words and place) */
 lrTrack({id:'ml-course',
-  stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [ML_INTERVIEW.length, 'interview questions'], [ML_TRACKS.length, ML_TRACKS.length===1 ? 'track' : 'tracks']],
+  stats:()=> [[MLD.lessons.length, 'lessons'], [(MLD.challenges||[]).length + (MLD.code||[]).length, 'exercises'], [ML_INTERVIEW.length, 'interview questions']],
   progress:()=>{ const c = mlCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },
   next:()=>{ const n = mlNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${ML_LES[n.id].title}` : ''; },

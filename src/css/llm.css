@@ -107,6 +107,7 @@
 .lm-ar{width:22px;height:2px;background:var(--line-2);position:relative}.lm-ar::after{content:"";position:absolute;right:-1px;top:-3px;border:4px solid transparent;border-left-color:var(--line-2)}
 
 /* ---------- the live picture on the hub card and the module header ---------- */
+.lr-card-v>.lm-live{min-height:244px;border-bottom:1px solid var(--line);background:var(--canvas);align-content:center}
 .lm-live{display:grid;gap:12px;padding:14px 16px;min-height:190px;align-content:start}
 .lm-live-t{display:flex;flex-wrap:wrap;gap:6px;min-height:44px}
 .lm-pt.r{flex-direction:row-reverse;transform:translate(calc(-100% + 5px),-50%)}.lm-pt.r>span{text-align:right}
@@ -248,3 +249,11 @@
 .lpl-chg{animation:lpl-chg 1.6s var(--ease)}
 @keyframes lpl-chg{0%{background:var(--ref-soft)}100%{background:transparent}}
 @media (prefers-reduced-motion:reduce){.lpl-chg{animation:none}}
+
+/* on a fitted stage: pairs stand side by side, a long list of separate questions takes two columns */
+@media (min-width:1024px) and (min-height:600px){
+  .ds-stage.lr-fit>.nq-canvas>.lm-pad{padding:4px 0}
+  .ds-stage.lr-fit>.nq-canvas .lm-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ds-stage.lr-fit>.nq-canvas .ap-chat{gap:6px}.ds-stage.lr-fit>.nq-canvas .ap-msg{padding:6px 11px;gap:1px}
+  .ds-stage.lr-fit>.nq-canvas .ap-chat:has(>:nth-child(14)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}

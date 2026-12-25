@@ -54,46 +54,24 @@ y = 270
 note = "Doesn't autoscale like the servers do; more servers means more connections and queries."
 
 [[sim]]
-id = "track"
-title = "Target tracking follows the daily curve"
-intro = "The policy keeps average CPU near 60%. Morning traffic doubles over two hours."
-outro = "Because demand grew slowly, the one-minute-old metric and the three-minute start-up hardly mattered: new servers arrived well before the old ones were overloaded. At night the group shrank again, after a cooldown so it didn't flap up and down. Target tracking pays for roughly what's used, with a buffer set by the target."
-data = {asg = "4 servers", mon = "CPU 58%"}
-stats = {"Servers" = "4"}
+id = "live"
+title = "Autoscaling, live"
+live = "autoscaling"
+intro = "Front Row sells cinema tickets. Hardly anyone buys at five in the morning, and everyone does at eight in the evening. Follow one whole day, and then a day with a big sale at noon. The day is really played through, ten seconds at a time."
+outro = "You let the servers follow the buyers, saw why help always comes a little late, and prepared for the moment you knew about. Now run the shop yourself."
 step = [
-  {from = "users", to = "lb", msg = "traffic rising", talk = "Good morning!", say = "Traffic climbs through the morning."},
-  {from = "lb", to = "mon", msg = "CPU 72% for 3 min", talk = "We're busier than 60%.", say = "Average CPU goes above the 60% target.", data = {mon = "CPU 72%"}},
-  {from = "mon", to = "asg", msg = "desired 4 → 5", talk = "One more, please.", say = "The policy raises the desired count: 4 × 72 ÷ 60 ≈ 5.", ask = {q = "Why target 60% instead of 90%?", options = ["To waste money", "Headroom: the extra 40% absorbs growth while new servers start", "CPU above 60% is unsafe"], answer = 1, why = "Scaling takes minutes; the buffer covers the gap."}},
-  {from = "asg", to = "asg", msg = "boot + health check: 3 min", talk = "Starting up…", say = "A new server boots, starts the app and passes health checks.", ms = 180000, took = "server start-up", data = {asg = "5 servers"}, stats = {"Servers" = "5"}},
-  {from = "lb", to = "asg", msg = "spread over 5", talk = "Welcome.", say = "The load balancer includes it; CPU falls back towards 60%.", data = {mon = "CPU 60%"}},
-]
-
-[[sim]]
-id = "spike"
-title = "A flash spike outruns the autoscaler"
-intro = "A celebrity posts a link: traffic jumps fivefold in under a minute."
-outro = "The autoscaler did the right thing, too late: the metric lagged a minute and servers took three more to start, so for several minutes requests were dropped. Faster start-up (containers, pre-warmed pools) narrows the gap; a minimum size with headroom absorbs some spike; rate limiting and load shedding protect what capacity there is; and for spikes you know about in advance, scheduled scaling is the answer."
-data = {asg = "4 servers"}
-stats = {"Requests dropped" = "0%"}
-step = [
-  {from = "users", to = "lb", msg = "5× traffic", talk = "Everyone at once!", say = "Demand needs 20 servers; 4 are running.", stats = {"Requests dropped" = "80%"}},
-  {from = "lb", to = "mon", msg = "metric (1 min old)", talk = "Looks busy…", say = "The metric catches up after a minute."},
-  {from = "mon", to = "asg", msg = "desired 4 → 34", talk = "Thirty more!", say = "The policy asks for enough servers at 60%.", ask = {q = "How long until they serve traffic?", options = ["Instantly", "The start-up time: minutes for VMs, seconds for warm containers", "An hour"], answer = 1, why = "Capacity is only as fast as boot plus app start plus health checks."}},
-  {from = "asg", to = "asg", msg = "booting… 3 min", talk = "Starting up…", say = "Three minutes of start-up while requests are dropped.", ms = 180000, took = "server start-up", data = {asg = "34 servers"}, stats = {"Requests dropped" = "0%"}},
-  {from = "asg", to = "db", msg = "34 servers' queries", talk = "Hello, database!", say = "Now the database gets 34 servers' worth of connections and queries. Make sure it was part of the plan."},
-]
-
-[[sim]]
-id = "sched"
-title = "Scale ahead for known events"
-intro = "A flash sale starts at 12:00, announced a week ago."
-outro = "Nothing reactive can beat a step change, but a known one doesn't need to be reacted to. A scheduled action raised the minimum before the sale, the database was checked for the extra connections, and target tracking took over afterwards to shrink back down. The best spike is the one you saw coming."
-data = {asg = "4 servers"}
-stats = {"Dropped at 12:00" = "-"}
-step = [
-  {from = "mon", to = "asg", msg = "11:58 min = 34", talk = "Scheduled: get ready.", say = "A scheduled action raises the group's minimum to 34 at 11:58.", data = {asg = "34 servers"}},
-  {from = "users", to = "lb", msg = "12:00 sale starts", talk = "Sale!", say = "The sale begins: traffic jumps fivefold.", stats = {"Dropped at 12:00" = "0%"}, ask = {q = "What should also be checked before the sale?", options = ["Nothing", "Downstream limits: database connections, third-party rate limits, queues", "The office Wi-Fi"], answer = 1, why = "Scaling one tier just moves the bottleneck."}},
-  {from = "mon", to = "asg", msg = "12:15 min = 2", talk = "Back to normal rules.", say = "Afterwards the minimum drops and target tracking shrinks the group gradually.", ask = {q = "Why shrink gradually after the sale rather than at once?", options = ["To spend more", "Traffic may not drop instantly; cooldowns avoid removing servers that are needed a minute later", "Servers can't stop quickly"], answer = 1, why = "Scaling in too fast leads to flapping: remove, overload, add again."}},
+  {from = "users", to = "lb", msg = "Early morning", kind = "how it works", t = "Five in the morning", say = "Two servers sell the tickets. At five o'clock a few night owls are buying, and the servers are mostly idle.", idea = "Traffic has a daily rhythm. Servers do not, unless someone changes their number.", set = {at = 300}, panel = "day"},
+  {from = "users", to = "lb", msg = "Eight o'clock", kind = "problem", t = "The same two servers at eight", say = "In the evening 700 buyers a second arrive, and two servers can answer 400. The line only gets longer. Look at the picture: for hours, the buyers are above what the servers can answer.", idea = "The size that was fine this morning is far too small tonight.", set = {at = 1200}, panel = "day"},
+  {from = "users", to = "lb", msg = "Buy for the peak", kind = "trade-off", t = "Six servers, day and night", say = "Someone sets it to six for good. The evening is fine now. But look at five in the morning: six servers with work for less than one, and the bill is three times as high.", idea = "Sized for the peak, you pay for the peak at every hour.", set = {n = 6, at = 300}, panel = "bill"},
+  {from = "users", to = "lb", msg = "An autoscaler", kind = "solution", t = "Let the number follow the buyers", say = "An **autoscaler** checks once a minute how busy the servers are and adds or removes some. By evening it has started enough of them, one after another, without anybody watching.", idea = "Capacity becomes something that changes, like the traffic.", set = {auto = 1, at = 1200}, panel = "loop"},
+  {from = "users", to = "lb", msg = "The bill", kind = "insight", t = "What the rhythm is worth", say = "At five in the morning it is back to two. Nobody was turned away all day, and the day costs less than two thirds of six fixed servers.", idea = "You save the space between the peak and the rest of the day.", set = {at = 300}, panel = "bill"},
+  {from = "users", to = "lb", msg = "A big sale", kind = "problem", t = "A big sale, at noon sharp", say = "Tickets for a premiere go on sale at 12:00, and within a minute 1,600 more buyers a second are there. At 12:03 the new servers are still **starting**. They cost money, and they help nobody yet.", idea = "An autoscaler reacts. It cannot see what is coming.", set = {sale = 1600, at = 723}, panel = "hour"},
+  {from = "users", to = "lb", msg = "It guesses low", kind = "insight", t = "A full server cannot say how full", say = "The autoscaler looks at how busy servers are, and that number stops at 100%. Servers with three times too much work look the same as servers with a little too much. So it adds a few, waits, and adds a few more.", idea = "A measure that has a ceiling hides how bad it is.", panel = "lag"},
+  {from = "users", to = "lb", msg = "Count requests", kind = "solution", t = "Measure what people ask for", say = "Now it counts requests per server instead. That number has no ceiling, so it asks for **all** the servers it needs at the first look.", idea = "Scale on the demand itself, not on a sign of it.", set = {by = "req"}, panel = "lag"},
+  {from = "users", to = "lb", msg = "Start faster", kind = "solution", t = "Servers that start in 30 seconds", say = "Most of the wait is a server getting ready: starting, loading the program, filling its memory. Prepared images cut that from three minutes to half a minute.", idea = "A quick start helps more than a clever rule.", set = {boot = 0.5}, panel = "lag"},
+  {from = "users", to = "lb", msg = "Tell it", kind = "solution", t = "Tell it what you know", say = "Still some buyers were too early. But everyone knew about the sale. So the plan asks for 14 servers from 11:45, and at noon they are already standing there.", idea = "Scale ahead for what you know, and let the loop handle what you don't.", set = {sched = 14}, panel = "hour"},
+  {from = "users", to = "lb", msg = "Too tight", kind = "trade-off", t = "Do not run them too full", say = "Someone wants to save more and keeps servers 90% busy. It costs a little less, and every evening buyers wait longer, because nothing is left for a busy second or for the minute until help arrives.", idea = "The space you leave free is what covers the delay.", set = {target = 0.9, at = 1200}, panel = "day"},
+  {from = "users", to = "lb", msg = "The whole design", kind = "complete design", t = "The design for every day", say = "Servers follow requests, not a guess. They start in half a minute, run 60% busy, and are ready before a known sale. At 12:01 on the biggest day of the year, everyone gets an answer.", idea = "Follow the demand, start fast, leave room, and plan for what you know.", set = {target = 0.6, at = 721}, panel = "sum"},
 ]
 
 [play]
@@ -136,18 +114,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Target tracking", text = ["Keep a metric near a target; the buffer covers start-up time."], sim = "track"},
-  {title = "Spikes outrun it", text = ["Metric lag plus start-up time means drops during a sudden jump.", "Faster starts, headroom and load shedding help."], sim = "spike"},
-  {title = "Known events", text = ["Scale ahead of a sale or launch; check downstream limits too."], sim = "sched"},
+  {title = "Target tracking", text = ["Keep a metric near a target; the buffer covers start-up time."], sim = "live"},
+  {title = "Spikes outrun it", text = ["Metric lag plus start-up time means drops during a sudden jump.", "Faster starts, headroom and load shedding help."], sim = "live"},
+  {title = "Known events", text = ["Scale ahead of a sale or launch; check downstream limits too."], sim = "live"},
 ]
 choose = [
   {q = "Queue workers process image uploads. What should they autoscale on?", option = [
-    {name = "CPU", grade = "Weak", text = "Workers waiting on I/O can have a long queue and low CPU.", sim = "track"},
-    {name = "Queue depth or the age of the oldest message", grade = "Strong", text = "Directly measures the backlog users feel.", sim = "track"},
+    {name = "CPU", grade = "Weak", text = "Workers waiting on I/O can have a long queue and low CPU.", sim = "live"},
+    {name = "Queue depth or the age of the oldest message", grade = "Strong", text = "Directly measures the backlog users feel.", sim = "live"},
   ]},
   {q = "A product launch at 09:00 tomorrow will bring 10× traffic. Plan?", option = [
-    {name = "Trust the autoscaler", grade = "Weak", text = "It will lag the step change by minutes.", sim = "spike"},
-    {name = "Scheduled scale-up before 09:00, check database and third-party limits, then target tracking", grade = "Strong", text = "Capacity ready before it's needed.", sim = "sched"},
+    {name = "Trust the autoscaler", grade = "Weak", text = "It will lag the step change by minutes.", sim = "live"},
+    {name = "Scheduled scale-up before 09:00, check database and third-party limits, then target tracking", grade = "Strong", text = "Capacity ready before it's needed.", sim = "live"},
   ]},
 ]
 tradeoffs = [

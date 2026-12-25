@@ -3,8 +3,8 @@
 # is written (tests/test_concepts.py checks both ways), so the list never shows a lesson that does not exist.
 # Fields: `focus` is the one-line promise shown in the list. `needs` lists concepts to finish first (always earlier in
 # this file). `deeper` links the matching lessons of the SQL (sql/<id>) and NoSQL (nosql/<id>) tracks instead of
-# repeating them here. `free = true` marks the free preview; it is set by id, so reordering never changes who can
-# open what (src/js/07b-access.js reads it).
+# repeating them here. The first concepts of this list are the free preview (content/plan.json `preview`), so moving
+# one in or out of the top of the list changes who can open it (tests/test_premium_split.py pins the free ones).
 
 [[stage]]
 id = "foundations"
@@ -62,7 +62,6 @@ id = "request-lifecycle"
 title = "The life of a request"
 stage = "foundations"
 focus = "DNS, connection, server, database and back, timed"
-free = true
 
 [[concept]]
 id = "client-server"
@@ -97,7 +96,6 @@ id = "dns"
 title = "DNS"
 stage = "foundations"
 focus = "Turning a name into an address, and caching it"
-free = true
 needs = ["request-lifecycle"]
 
 # ---------- Requests and communication ----------
@@ -113,7 +111,6 @@ id = "http-apis"
 title = "HTTP and APIs"
 stage = "lifecycle"
 focus = "Methods, status codes, REST and what a good API looks like"
-free = true
 needs = ["request-lifecycle"]
 
 [[concept]]
@@ -147,10 +144,9 @@ needs = ["http-apis"]
 # ---------- Capacity and performance ----------
 [[concept]]
 id = "latency"
-title = "Latency and estimates"
+title = "Latency and throughput"
 stage = "capacity"
-focus = "Numbers every engineer should know, and quick maths"
-free = true
+focus = "Queues, slow tails, distance and quick maths"
 needs = ["request-lifecycle"]
 deeper = ["sql/query-performance"]
 

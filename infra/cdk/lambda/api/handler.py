@@ -9,8 +9,10 @@ DELETE /v1/me      -> {"confirm": "delete"}: deletes the account's progress and 
                       data beyond the payment id, and the owner's records of sales must outlive the account
 
 Table layout (one table, partition key pk, sort key sk):
-  pk=USER#<sub>  sk=PROG#<progress key>  v=<string value>  t=<server ms>
-  pk=USER#<sub>  sk=ENT#full_access   level="full", since=<ms>, source=<payment id>   (written only by the payment webhook)
+  pk=USER#<account key>  sk=PROG#<progress key>  v=<string value>  t=<server ms>
+  pk=USER#<account key>  sk=ENT#full_access   level="full", since=<ms>, source=<payment id>, env="sandbox"|"production"
+                                              (written only by the payment webhook)
+The account key is the learner's Google account number (account_key below), so it outlives the Cognito user.
 """
 import base64
 import json
@@ -23,6 +25,7 @@ from boto3.dynamodb.conditions import Key
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE"])
 USER_POOL_ID = os.environ.get("USER_POOL_ID", "")
+TEST_PURCHASES = os.environ.get("TEST_PURCHASES") == "yes"     # set only while payments are in test mode
 
 # The same keys the site syncs (LR_KEYS.sync in src/js/00b-learner.js; tests/test_learner_keys.py keeps the
 # two lists equal). Anything else is refused: Tony's conversations and the browser's own keys never come here.
@@ -79,9 +82,24 @@ def claims(event):
     return event["requestContext"]["authorizer"]["jwt"]["claims"]
 
 
+def account_key(c):
+    """The learner's own key in the table: their Google account number, "g.<number>", from the token's user name
+    ("google_<number>", which Cognito makes and the learner cannot change). Cognito's own id (sub) changes when the
+    sign-in system is rebuilt or an account is deleted and made again; the Google number does not, so a purchase still
+    belongs to its learner. The same function is in lambda/api, premium, pay and javagate (tests/test_account_key.py)."""
+    m = re.match(r"google_(\d+)$", c.get("username") or c.get("cognito:username") or "", re.I)
+    return "g." + m.group(1) if m else c.get("sub")
+
+
+def full_access(item):
+    """A purchase record that opens the lessons. One made with Paddle's test cards (env "sandbox") counts only while the
+    stack is in test mode (TEST_PURCHASES), so it can never become real access once live payments are on."""
+    return bool(item) and item.get("level") == "full" and (item.get("env") != "sandbox" or TEST_PURCHASES)
+
+
 def access_level(pk):
     item = TABLE.get_item(Key={"pk": pk, "sk": "ENT#full_access"}, ConsistentRead=True).get("Item")
-    if item and item.get("level") == "full":
+    if full_access(item):
         return {"access": "full", "since": int(item.get("since", 0))}
     return {"access": "free"}
 
@@ -123,7 +141,7 @@ def export(pk, c):
         "format": "learners-room-export/1",
         "exported_at": int(time.time() * 1000),
         "account": {"sub": c.get("sub"), **({"email": c["email"]} if c.get("email") else {})},
-        "purchase": {k: (int(v) if k == "since" else v) for k, v in ent.items() if k in ("level", "since", "source")} if ent else None,
+        "purchase": {k: (int(v) if k == "since" else v) for k, v in ent.items() if k in ("level", "since", "source", "env")} if ent else None,
         "progress": progress,
     })
     r["headers"]["content-disposition"] = 'attachment; filename="learners-room-data.json"'
@@ -177,7 +195,7 @@ def _handle(event, _context):
     sub = c.get("sub")
     if not sub:
         return reply(401, {"error": "not signed in"})
-    pk = "USER#" + sub
+    pk = "USER#" + account_key(c)
     route = event.get("routeKey")
     body = None
     if route in ("PUT /v1/progress", "DELETE /v1/me"):

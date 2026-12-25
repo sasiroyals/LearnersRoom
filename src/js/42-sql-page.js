@@ -17,7 +17,10 @@ import { sqlLessonStop, sqlRenderLesson } from './44-sql-learn.js';
 import { sqlPracticeList, sqlPracticeOpen, sqlPracticeRoute, sqlPracticeWire } from './49-sql-practice.js';
 import { sqlInterviewList, sqlInterviewWire } from './50-sql-interview.js';
 import { SQL_INTERVIEW } from './gen/interview.SQL_INTERVIEW.js';
-import { SQL_CONCEPTS, SQL_DATASETS, SQL_LEVELS, SQL_PROBLEMS } from './gen/sql.js';
+import { SQL_CONCEPTS } from './gen/sql.SQL_CONCEPTS.js';
+import { SQL_DATASETS } from './gen/sql.SQL_DATASETS.js';
+import { SQL_LEVELS } from './gen/sql.SQL_LEVELS.js';
+import { SQL_PROBLEMS } from './gen/sql.SQL_PROBLEMS.js';
 export const sq = { tab:'learn', id:null, q:'', open:{1:true}, ds:store.get('lr.sql.ds') || 'shop' };
 export const SQL_ORDER = SQL_LEVELS.flatMap(l=> l.concepts.filter(id=> SQL_CONCEPTS[id]));
 export function sqP(id){ try{ return JSON.parse(store.get('lr.sql.p.' + id) || '{}'); }catch(e){ return {}; } }

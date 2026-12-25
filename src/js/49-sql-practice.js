@@ -6,6 +6,7 @@
    problem's own). Both must give the same rows, so an answer that copies numbers from the data can't pass.
    Problems that change data (`check`) are judged by running the `check` query after the learner's SQL.
    ===================================================================== */
+import { lrPremOpen } from './00c-loader.js';
 import { $, esc, store } from './00-core.js';
 import { sqInline } from './00e-ui.js';
 import { routeSync } from './16-router.js';
@@ -14,7 +15,9 @@ import { sqlFmt, sqlLab, sqlRunScript } from './41-sql-db.js';
 import { renderSql, sqGo } from './42-sql-page.js';
 import { spErrBox } from './43-sql-play.js';
 import { sqPl } from './45-sql-sims.js';
-import { SQL_CONCEPTS, SQL_DATASETS, SQL_PROBLEMS } from './gen/sql.js';
+import { SQL_CONCEPTS } from './gen/sql.SQL_CONCEPTS.js';
+import { SQL_DATASETS } from './gen/sql.SQL_DATASETS.js';
+import { SQL_PROBLEMS } from './gen/sql.SQL_PROBLEMS.js';
 export const sqp = { id:null, lvl:'all', only:false, busy:false, out:null, verdict:null };
 export const SQP_LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
 export const sqpById = id=> SQL_PROBLEMS.find(p=> p.id===id);
@@ -25,6 +28,8 @@ export function sqlPracticeRoute(){ return sqp.id ? '/' + sqp.id : ''; }
 export function sqlPracticeOpen(id){ sqp.id = id && sqpById(id) ? id : null; sqp.out = null; sqp.verdict = null; }
 
 export function sqlPracticeList(){
+  /* a problem after the free preview whose text is not here yet: the list shows, and it opens once it arrives */
+  if(sqp.id && lrPremOpen(sqpById(sqp.id), (id=> ()=>{ sqlPracticeOpen(id); sqGo('practice'); })(sqp.id))) sqp.id = null;
   if(sqp.id) return sqpPage(sqpById(sqp.id));
   const st = sqpState(), solved = SQL_PROBLEMS.filter(p=> st[p.id] && st[p.id].solved).length;
   const list = SQL_PROBLEMS.filter(p=> (sqp.lvl==='all' || p.level===sqp.lvl) && (!sqp.only || !(st[p.id] && st[p.id].solved)));

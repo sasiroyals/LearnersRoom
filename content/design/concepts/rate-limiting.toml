@@ -55,65 +55,23 @@ note = "Can serve about 100 requests a second in total in this example."
 
 # ---------- chapters ----------
 [[sim]]
-id = "flood"
-title = "No limit: one bot hurts everyone"
-intro = "The API has no limits. A scraper starts sending 200 requests a second from one key."
-outro = "The bot alone sent twice what the API can handle. Queues filled up and normal users saw slow pages and errors. Nothing was wrong with the API; it just had no way to say `you have had enough`."
-data = {api = "load 30%"}
-stats = {"API load" = "30%", "Normal user p95" = "80 ms"}
+id = "live"
+title = "Rate limiting, live"
+live = "rate-limiting"
+intro = "Skylane answers one question for travel apps: is this flight on time? Twenty apps ask it politely. Then one robot does not. Everything on the board is a running model: every client has its own counter."
+outro = "You kept one client from hurting twenty, forgave honest bursts, and made several limiters count as one. Now operate the same system yourself."
 step = [
-  {from = "client", to = "gw", msg = "GET /products", talk = "Show me products.", say = "Normal traffic.", ms = 20, took = "half a round trip"},
-  {from = "gw", to = "api", msg = "pass", talk = "Go ahead.", say = "Everything goes through.", ms = 1, took = "one hop in the data centre"},
-  {from = "bot", to = "gw", msg = "200 requests / s", talk = "Give me everything, fast.", say = "A scraper, a buggy retry loop, or an attack: the effect is the same.", ms = 20, took = "half a round trip"},
-  {from = "gw", to = "api", msg = "pass ×200 / s", talk = "Go ahead…", say = "The API gets 230 a second and can do 100.", ms = 1, took = "one hop in the data centre", data = {api = "load 230%"}, stats = {"API load" = "230%"}, ask = {q = "Who suffers?", options = ["Only the bot", "Everyone: the API is shared"], answer = 1, why = "Overload slows every request, not just the bot's."}},
-  {from = "api", to = "gw", msg = "timeouts", talk = "I can't keep up.", say = "Normal users get 5-second pages and errors.", ms = 1000, took = "waiting in an overloaded queue", stats = {"Normal user p95" = "5 s"}},
-]
-
-[[sim]]
-id = "bucket"
-title = "The token bucket"
-intro = "Each API key gets a bucket that holds 20 tokens and refills at 10 a second. A request takes one token; no token, no entry."
-outro = "Normal users never noticed the limit. The bot was held to 10 a second and got `429` for the rest, which costs the gateway almost nothing. A full bucket also lets a quiet client make a quick burst of 20."
-data = {redis = "key_bot: 20 tokens"}
-stats = {"Bot let through" = "-", "API load" = "30%"}
-step = [
-  {from = "bot", to = "gw", msg = "request #1", talk = "Request.", say = "The bot starts its flood.", ms = 20, took = "half a round trip"},
-  {from = "gw", to = "redis", msg = "take 1 token (key_bot)", talk = "Does this key have a token?", say = "An atomic check-and-take in Redis: refill by elapsed time, then take one if available.", ms = 1, took = "an in-memory call", cat = "mem", data = {redis = "key_bot: 19 tokens"}},
-  {from = "gw", to = "api", msg = "pass", talk = "Go ahead.", say = "The first 20 go straight through: that is the burst.", ms = 1, took = "one hop in the data centre"},
-  {from = "gw", to = "redis", msg = "take 1 token (×200 / s)", talk = "More tokens?", say = "The bucket empties in a moment and then refills at only 10 a second.", ms = 1, took = "an in-memory call", cat = "mem", data = {redis = "key_bot: 0 tokens"}, ask = {q = "How many bot requests get through per second once the bucket is empty?", options = ["About 10, the refill rate", "All 200", "None"], answer = 0, why = "The refill rate is the long-run limit; the bucket size is the burst."}},
-  {from = "gw", to = "bot", msg = "429 Too Many Requests, Retry-After: 1", talk = "Slow down. Try again in a second.", say = "Rejections are cheap and tell well-behaved clients exactly when to retry.", ms = 20, took = "half a round trip", stats = {"Bot let through" = "10 / s", "API load" = "40%"}},
-  {from = "client", to = "gw", msg = "GET /products", talk = "Show me products.", say = "Normal users have plenty of tokens.", ms = 20, took = "half a round trip"},
-  {from = "gw", to = "api", msg = "pass", talk = "Go ahead.", say = "Fast again for everyone.", ms = 1, took = "one hop in the data centre", stats = {"API load" = "40%"}},
-]
-
-[[sim]]
-id = "where"
-title = "Where and by what to limit"
-intro = "There are 20 gateway servers. If each kept its own counters, a client spreading requests across them would get 20 times the limit."
-outro = "Counters live in a shared Redis so the limit is global. Limits are set per API key (or per user, or per IP for logged-out traffic), with different tiers for free and paid plans, and stricter limits on expensive endpoints such as login and search."
-data = {redis = "shared by 20 gateways"}
-stats = {"Effective limit" = "-"}
-step = [
-  {from = "client", to = "gw", msg = "login attempt", talk = "Log me in.", say = "Login is a favourite target for password guessing.", ms = 20, took = "half a round trip", ask = {q = "Which key should limit login attempts?", options = ["The account being logged into, and the IP address", "Nothing, logins must always work"], answer = 0, why = "Limiting per account stops password guessing; per IP stops one attacker trying many accounts."}},
-  {from = "gw", to = "redis", msg = "INCR rl:login:sam (5 per 15 min)", talk = "How many tries for this account?", say = "A strict limit on an expensive, sensitive endpoint.", ms = 1, took = "an in-memory call", cat = "mem"},
-  {from = "gw", to = "redis", msg = "take token rl:key_abc (1,000 / min)", talk = "And the general API limit for this key?", say = "Several limits can apply to one request.", ms = 1, took = "an in-memory call", cat = "mem", ask = {q = "Why keep the counters in Redis instead of each gateway's memory?", options = ["So the limit holds across all gateway servers", "Redis is cheaper"], answer = 0, why = "Local counters would give a client one full limit per server."}},
-  {from = "gw", to = "api", msg = "pass", talk = "Within all limits.", say = "The request goes on.", ms = 1, took = "one hop in the data centre", stats = {"Effective limit" = "one global limit per key"}},
-]
-
-[[sim]]
-id = "algorithms"
-title = "Fixed window, sliding window, leaky bucket"
-intro = "The limit is 100 requests a minute per API key. A bot knows how fixed windows work and times its requests around the minute boundary."
-outro = "A fixed window is one counter per minute: cheap, but it allows up to twice the limit across a boundary. A sliding log stores every timestamp and is exact, at the cost of memory per request. A sliding window counter weights the previous window's count by how much of it still overlaps, which is nearly exact with two counters. A leaky bucket queues requests and lets them out at a steady rate, smoothing bursts for a fragile backend; the token bucket allows bursts up to its size."
-data = {redis = "key A: 0 this minute"}
-stats = {"Let through in 2 s" = "0"}
-step = [
-  {from = "bot", to = "gw", msg = "100 req at 12:00:59", talk = "100 requests, last second of the minute.", say = "With a **fixed window**, the counter for 12:00 allows them: 100 of 100."},
-  {from = "gw", to = "redis", msg = "INCR key:A:12:00 → 100", talk = "100. At the limit, allowed.", say = "One counter per key per minute.", data = {redis = "12:00 window: 100"}, stats = {"Let through in 2 s" = "100"}},
-  {from = "bot", to = "gw", msg = "100 req at 12:01:00", talk = "And 100 more, one second later.", say = "A second later the window resets, so the next 100 are allowed too.", data = {redis = "12:01 window: 100"}, stats = {"Let through in 2 s" = "200"}, ask = {q = "How many requests did the bot get through in two seconds, with a limit of 100 a minute?", options = ["100", "200", "6,000"], answer = 1, why = "Fixed windows reset at the boundary, so a client can use two windows' worth back to back."}},
-  {from = "gw", to = "redis", msg = "sliding: 100 + 100 × 59/60", talk = "Previous window still counts for 59/60.", say = "A **sliding window counter** fixes this: at 12:01:00 the estimate is this minute's count plus last minute's count weighted by how much of it is still inside the last 60 s: 0 + 100 × 59/60 ≈ 98. Only about 2 more are allowed.", stats = {"Let through in 2 s" = "102"}},
-  {from = "gw", to = "bot", msg = "429 Retry-After: 59", talk = "Over the limit for the last 60 s.", say = "The rest of the second burst gets 429. (A **sliding log**, storing every timestamp, gives the exact answer at the cost of memory per request.)"},
-  {from = "gw", to = "api", msg = "leaky bucket: 2 req/s out", talk = "One every half second, no matter what.", say = "Where the backend itself is fragile, a **leaky bucket** queues accepted requests and releases them at a fixed rate, turning any burst into a smooth stream. Requests that don't fit in the queue are rejected.", ask = {q = "Which algorithm lets a client burst up to a size, then settle to an average rate?", options = ["Leaky bucket", "Token bucket", "Fixed window"], answer = 1, why = "A token bucket allows bursts up to its capacity; a leaky bucket smooths output to a steady rate."}},
+  {from = "client", to = "gw", msg = "Twenty apps", kind = "how it works", t = "Twenty polite apps", say = "Twenty travel apps ask about three times a second each. The flight service can answer 200 a second, so it is less than a third busy and everyone is served quickly.", idea = "A service is sized for how clients behave today.", set = {rps = 60}},
+  {from = "client", to = "gw", msg = "A robot", kind = "problem", t = "One client, everyone's problem", say = "Someone's script has a bug and asks 300 times a second, without a pause. All requests stand in one line, so the twenty polite apps now wait behind the robot.", idea = "Without limits, the greediest client decides how fast everyone is.", set = {bot = 300}, panel = "who"},
+  {from = "client", to = "gw", msg = "A limiter", kind = "solution", t = "Ten a second each, and no more", say = "A **rate limiter** at the door counts each client by itself. The first ten a second go in. The rest get an instant \"too many requests\", called **429**, which costs almost nothing. The apps never notice the robot again.", idea = "Say no early and cheaply, to the client that causes it.", set = {lim = 1}, panel = "who"},
+  {from = "client", to = "gw", msg = "A bucket", kind = "insight", t = "A bucket of tokens", say = "Each client has a bucket. A token drips in ten times a second, and every request takes one out. A quiet client saves up tokens, so it may ask **eight times at once** and still be served.", idea = "The bucket caps the average and forgives the burst.", panel = "bucket"},
+  {from = "client", to = "gw", msg = "No bursts", kind = "problem", t = "Too strict hurts the honest", say = "Someone shrinks the bucket to a single token. The apps still ask only three times a second, but not evenly spaced. When two requests come close together, the second is refused.", idea = "Real clients are bursty. A limit without room for that refuses good users.", set = {burst = 1}, panel = "bucket"},
+  {from = "client", to = "gw", msg = "Room again", kind = "solution", t = "Room for a burst", say = "With twenty tokens, no honest app is refused, and the robot still gets only its ten a second. The size of the bucket and the speed it fills are two different decisions.", idea = "Rate protects the service. Burst protects the user.", set = {burst = 20}, panel = "who"},
+  {from = "client", to = "gw", msg = "A fixed window", kind = "trade-off", t = "The simple counter has an edge", say = "A simpler limiter counts per second on the clock: ten, then reset. A clever client sends ten just **before** the second ends and ten just after. That is twice the limit in one moment, and nobody chose it. A bucket allows a burst too, but there **you** pick its size.", idea = "A fixed window is the easiest to build, and its edges decide the burst for you.", set = {algo = "win"}, panel = "edge"},
+  {from = "client", to = "gw", msg = "Three limiters", kind = "problem", t = "Three doors, three counts", say = "Traffic grows, so there are now three limiters, back with buckets. But each one counts **alone**. The robot spreads its requests over all three and gets three times its share.", idea = "Every limiter you add raises the limit, unless they share the count.", set = {algo = "bucket", n = 3, share = 0}, panel = "many"},
+  {from = "client", to = "gw", msg = "Count together", kind = "solution", t = "One count for all doors", say = "The buckets move into a small, fast **shared store** that all limiters ask. It costs under a millisecond per request, and the robot is back to ten a second whichever door it tries.", idea = "The limit belongs to the client, not to the limiter.", set = {share = 1}, panel = "many"},
+  {from = "client", to = "gw", msg = "One address", kind = "problem", t = "Who is one client?", say = "Someone decides to count by network address. Ten of the apps run in the same office and share one address, so ten honest apps now live on one allowance.", idea = "Limit by who they are, such as a key or an account, not by where they sit.", set = {by = "ip"}, panel = "who"},
+  {from = "client", to = "gw", msg = "The whole design", kind = "complete design", t = "The design that keeps it fair", say = "The robot is ten times worse now, 3,000 a second, and nobody notices. Limiters at the door, a bucket per app key, one shared count, and a clear answer: too many requests, try later.", idea = "Count each client, forgive bursts, share the count, and refuse early.", set = {by = "key", bot = 3000}, panel = "sum"},
 ]
 
 [play]
@@ -166,21 +124,21 @@ numbers = [
 ]
 how_intro = "The three chapters, plus rate limiting your own calls."
 how = [
-  {title = "Why limit", text = ["Shared capacity means one heavy client can hurt everyone. A limit turns `everyone is slow` into `that one client gets 429s`."], sim = "flood"},
-  {title = "Token bucket", text = ["Bucket size sets the burst; refill rate sets the long-run average. Check and take tokens atomically, for example in one Redis Lua script."], sim = "bucket"},
-  {title = "Choosing an algorithm", text = ["Fixed windows allow double the limit across a boundary. Sliding windows (a log, or two weighted counters) fix that.", "A token bucket allows bursts; a leaky bucket smooths them into a steady rate."], sim = "algorithms"},
-  {title = "Where and by what", text = ["Shared counters for a global limit. Keys by API key, user or IP. Tiers per plan. Stricter limits on expensive or sensitive endpoints."], sim = "where"},
+  {title = "Why limit", text = ["Shared capacity means one heavy client can hurt everyone. A limit turns `everyone is slow` into `that one client gets 429s`."], sim = "live"},
+  {title = "Token bucket", text = ["Bucket size sets the burst; refill rate sets the long-run average. Check and take tokens atomically, for example in one Redis Lua script."], sim = "live"},
+  {title = "Choosing an algorithm", text = ["Fixed windows allow double the limit across a boundary. Sliding windows (a log, or two weighted counters) fix that.", "A token bucket allows bursts; a leaky bucket smooths them into a steady rate."], sim = "live"},
+  {title = "Where and by what", text = ["Shared counters for a global limit. Keys by API key, user or IP. Tiers per plan. Stricter limits on expensive or sensitive endpoints."], sim = "live"},
   {title = "Being a good client", text = ["When you call other APIs, respect their limits: queue your calls, back off on 429, and honour Retry-After. A client-side limiter avoids being blocked."]},
 ]
 choose = [
   {q = "A public API has 20 gateway servers. Where should rate-limit counters live?", option = [
     {name = "In each gateway's memory", grade = "Weak", text = "A client spreading requests across servers gets up to 20 times the limit."},
-    {name = "In a shared Redis, updated atomically", grade = "Strong", text = "One global count per key; about 1 ms per check.", sim = "where"},
+    {name = "In a shared Redis, updated atomically", grade = "Strong", text = "One global count per key; about 1 ms per check.", sim = "live"},
     {name = "In the main database", grade = "Weak", text = "A write per request on the busiest table in the system: the limiter becomes the bottleneck."},
   ]},
   {q = "A mobile app legitimately sends 30 requests at once when it opens, then almost nothing. Its limit is `10 per second, fixed window`. Users complain. What do you change?", option = [
     {name = "Raise the limit to 30 per second", grade = "Good", text = "Works, but now a bot can also send 30 every second, three times the old average."},
-    {name = "Use a token bucket: burst 30, refill 10 a second", grade = "Strong", text = "The app's burst goes through, and the average stays capped at 10.", sim = "bucket"},
+    {name = "Use a token bucket: burst 30, refill 10 a second", grade = "Strong", text = "The app's burst goes through, and the average stays capped at 10.", sim = "live"},
   ]},
 ]
 tradeoffs = [

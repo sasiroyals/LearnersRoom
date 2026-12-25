@@ -13,10 +13,12 @@ import { $, esc } from './00-core.js';
 import { mode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
 import { RIG_GLYPH, RIG_KINDS, RIG_SVG, Rig, rigFmt } from './17-rig.js';
-import { BD_H, BD_PALETTE, BD_W, bd, bdAdd, bdClean, bdLink, bdMarkSel, bdRedraw, bdRemove, bdSave, bdSide, bdTick } from './24-build.js';
+import { BD_H, BD_PALETTE, BD_W, bd, bdAdd, bdClean, bdLink, bdMarkSel, bdRedraw, bdRoom, bdRemove, bdSave, bdSide, bdTick } from './24-build.js';
 import { bdAlign, bdDuplicateMany, bdRemoveMany, bdSelectConnected, bdSelectMany, bdTidy } from './24b-build-tools.js';
+import { bdGrow, bdHasServers, bdHeal, bdKill, bdOne } from './24f-build-servers.js';
 
-export const BD_PORTS = [['r', 40, 0], ['l', -40, 0], ['t', 0, -34], ['b', 0, 64]];
+/* the four dots of a part: on the edges of its plate, along the floor */
+export function bdPorts(){ const F = bd.R.F, h = .72*F.K; return [['r', h, 0], ['l', -h, 0], ['t', 0, -h], ['b', 0, h]].map(([s, a, b])=> [s, +(a*F.ex[0] + b*F.ey[0]).toFixed(1), +(a*F.ex[1] + b*F.ey[1]).toFixed(1)]); }
 export const BD_STORE = ['sql', 'nosql', 'blob'];
 export const BD_HISTORY = 100;
 
@@ -98,7 +100,7 @@ export function bdDuplicate(id){
   const B = bd.B, n = B.nodes.find(x=> x.id===id); if(!n || n.kind==='client') return null;
   bdCommit();
   const c = bdClean(n); c.id = bdNewId(n.kind); delete c.label;
-  c.x = Math.min(BD_W - 40, n.x + 36); c.y = Math.min(BD_H - 70, n.y + 36);
+  Object.assign(c, bdRoom(n.x + 36, n.y + 100));
   B.nodes.push(c); bd.sel = c.id; bd.esel = null; bdSave(); bdRedraw(); bdSide(); bdTick();
   bdAnnounce(`Added a copy of ${bdName(n)}`); return c.id;
 }
@@ -122,7 +124,7 @@ export function bdDecorate(){
   });
   R.gN.querySelectorAll('.rig-n').forEach(g=>{
     const n = bd.B.nodes.find(x=> x.id===g.dataset.id); if(!n || !bdSends(n)) return;
-    g.insertAdjacentHTML('beforeend', `<g class="bd-ports">${BD_PORTS.map(([s, x, y])=> `<g class="rig-port" data-side="${s}" transform="translate(${x},${y})"><circle class="bd-port-hit" r="13"/><circle class="bd-port" r="5"/></g>`).join('')}</g>`);
+    g.insertAdjacentHTML('beforeend', `<g class="bd-ports">${bdPorts().map(([s, x, y])=> `<g class="rig-port" data-side="${s}" transform="translate(${x},${y})"><circle class="bd-port-hit" r="13"/><circle class="bd-port" r="5"/></g>`).join('')}</g>`);
     g.querySelectorAll('.rig-port').forEach(p=> p.addEventListener('pointerdown', e=>{
       if(e.button!==0) return; e.stopPropagation(); e.preventDefault(); Rig.tipHide(R); bdMenuClose();
       bdLinkStart({fixed:n.id, src:true, x0:e.clientX, y0:e.clientY, port:p.dataset.side});
@@ -184,7 +186,7 @@ export function bdEdgeRule(na, nb){
 }
 
 /* ---------- connecting by dragging ---------- */
-export function bdAnchor(n, side){ const p = BD_PORTS.find(x=> x[0]===side); return p ? {x:n.x + p[1], y:n.y + p[2]} : {x:n.x, y:n.y}; }
+export function bdAnchor(n, side){ const p = bdPorts().find(x=> x[0]===side), q = Rig.at(bd.R, n); return p ? {x:q.x + p[1], y:q.y + p[2]} : q; }
 export function bdLinkStart(L){
   const R = bd.R; L.moved = false; L.target = null; bd.link = L;
   if(L.rewire){ R.wires[L.rewire] && R.wires[L.rewire].classList.add('bd-ghost'); R.svg.querySelector('.bd-ends').innerHTML = ''; }
@@ -198,7 +200,7 @@ export function bdLinkStart(L){
 export function bdLinkMove(cx, cy){
   const L = bd.link, R = bd.R; if(!L) return;
   if(!L.moved && Math.abs(cx - L.x0) + Math.abs(cy - L.y0) > 6) L.moved = true;
-  const p = Rig.toSvg(R, cx, cy), F = bd.B.nodes.find(n=> n.id===L.fixed);
+  const p = Rig.toFlat(R, cx, cy), F = bd.B.nodes.find(n=> n.id===L.fixed);
   /* snap: the part under the pointer, else the nearest part within reach */
   let tid = null; const el = document.elementFromPoint(cx, cy), g = el && el.closest && el.closest('#bd-rig .rig-n');
   if(g && g.dataset.id!==L.fixed) tid = g.dataset.id;
@@ -207,8 +209,8 @@ export function bdLinkMove(cx, cy){
   const T = tid && bd.B.nodes.find(n=> n.id===tid);
   const pv = R.svg.querySelector('.bd-prev');
   let d;
-  if(T && L.ok[tid]) d = L.src ? Rig.path(F, T) : Rig.path(T, F);
-  else { const A = L.port ? bdAnchor(F, L.port) : F; d = L.src ? bdFree(A, p) : bdFree(p, A); }
+  if(T && L.ok[tid]) d = L.src ? Rig.path(F, T, R) : Rig.path(T, F, R);
+  else { const A = L.port ? bdAnchor(F, L.port) : Rig.at(R, F), q = Rig.toSvg(R, cx, cy); d = L.src ? bdFree(A, q) : bdFree(q, A); }
   pv.setAttribute('d', d); pv.removeAttribute('hidden'); pv.classList.toggle('snap', !!(T && L.ok[tid])); pv.classList.toggle('bad', !!(T && !L.ok[tid]));
   pv.setAttribute('marker-end', 'url(#bd-arrow-on)');
   const why = $('#bd-why'), sb = $('#bd-rig').getBoundingClientRect();
@@ -227,7 +229,7 @@ export function bdLinkTarget(tid){
 /* finish: on a valid part make the wire; on an invalid one say why; on empty canvas offer to add a part there */
 export function bdLinkEnd(cx, cy){
   const L = bd.link; if(!L) return;
-  const tid = L.target, p = cx==null ? null : Rig.toSvg(bd.R, cx, cy);
+  const tid = L.target, p = cx==null ? null : Rig.toFlat(bd.R, cx, cy);
   bdLinkClear();
   if(tid && L.ok[tid]){
     if(L.rewire){ const [a, b] = L.rewire.split('>'); L.src ? bdRewire(L.rewire, a, tid) : bdRewire(L.rewire, tid, b); }
@@ -252,7 +254,7 @@ export function bdHint(){
   const h = $('#bd-hint'); if(!h) return;
   const L = bd.link;
   h.textContent = L ? (L.rewire ? 'Drop the end on the part it should connect to. Esc cancels.' : L.kbd ? `Connecting from ${bdName(L.fixed)}: arrow keys choose a part, Enter connects, Esc cancels.` : L.src ? `Drop on a highlighted part to send ${bdName(L.fixed)}'s requests there, or on empty canvas to add a new part. Esc cancels.` : 'Drop on the part that should send requests here.')
-    : 'Drag from a dot on a part to another part to connect them. Right-click for more.';
+    : 'Click a part to change it. Drag from one of its dots to connect it. Right-click for more.';
 }
 /* keyboard connecting: C on a selected part, arrows choose among the parts that can take the wire */
 export function bdLinkKeys(){
@@ -266,7 +268,7 @@ export function bdLinkKeys(){
 export function bdLinkKbdShow(){
   const L = bd.link, id = L.list[L.i], F = bd.B.nodes.find(n=> n.id===L.fixed), T = bd.B.nodes.find(n=> n.id===id);
   bdLinkTarget(id);
-  const pv = bd.R.svg.querySelector('.bd-prev'); pv.setAttribute('d', Rig.path(F, T)); pv.removeAttribute('hidden'); pv.classList.add('snap'); pv.setAttribute('marker-end', 'url(#bd-arrow-on)');
+  const pv = bd.R.svg.querySelector('.bd-prev'); pv.setAttribute('d', Rig.path(F, T, bd.R)); pv.removeAttribute('hidden'); pv.classList.add('snap'); pv.setAttribute('marker-end', 'url(#bd-arrow-on)');
   bdAnnounce(`${bdName(T)}. Enter to connect.`);
 }
 
@@ -348,7 +350,9 @@ export function bdNodeMenu(id, cx, cy){
     '-',
     {label:'Duplicate', key:'Ctrl D', off:user, run:()=> bdDuplicate(id)},
     {label:'Select everything connected', run:()=> bdSelectConnected(id)},
-    {label:dead ? 'Bring it back' : 'Kill one instance', off:user, run:()=>{ n.down = dead ? 0 : (n.down || 0) + 1; bdTick(); bdSide(); }},
+    {label:`Add a ${bdOne(n)}`, off:!bdHasServers(n), run:()=> bdGrow(n, 1)},
+    {label:n.kind==='ext' ? (dead ? 'Bring it back' : 'Provider outage') : `Kill one ${bdOne(n)}`, off:user || n.kind==='breaker' || (dead && n.kind!=='ext'), run:()=> dead ? bdHeal(n) : bdKill(n)},
+    {label:'Bring all back', off:!n.down, run:()=> bdHeal(n)},
     {label:'Remove', key:'Del', off:user, run:()=> bdRemove(id)},
   ], bdName(n));
 }
@@ -360,7 +364,7 @@ export function bdEdgeMenu(key, cx, cy){
   ], `${bdName(a)} → ${bdName(b)}`);
 }
 export function bdCanvasMenu(cx, cy){
-  const p = Rig.toSvg(bd.R, cx, cy);
+  const p = Rig.toFlat(bd.R, cx, cy);
   bdMenu(cx, cy, [
     {label:'Add a part here…', run:()=> bdPartMenu(cx, cy, {x:p.x, y:p.y})},
     {label:'Select all', key:'Ctrl A', run:()=> bdSelectMany(bd.B.nodes.map(n=> n.id))},

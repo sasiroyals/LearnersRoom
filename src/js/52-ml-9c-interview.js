@@ -5,6 +5,7 @@
    then reveal the answer, tick the points they covered and rate themselves. `see` links open the lesson whose
    simulation shows the idea (ml/<lesson>) or an exercise that practises it (mlx/<exercise>). Progress is shared with
    the ML topic of the Interview section (32-interview.js lists the same questions): lr.iq.rate and lr.iq.ans. */
+import { lrPremOpen } from './00c-loader.js';
 import { esc } from './00-core.js';
 import { cxInline, cxRef } from './07e-refs.js';
 import { IQ_ANS, IQ_RATE, iqJ, iqSet } from './20k-kit.js';
@@ -55,7 +56,7 @@ export function mlInterviewRender(root){
   const redo = ()=>{ mlInterviewRender(root); window.scrollTo(0, y); };
   root.querySelectorAll('[data-mlilv]').forEach(b=> b.onclick = ()=>{ mli.lvl = b.dataset.mlilv; redo(); });
   root.querySelectorAll('[data-mliarea]').forEach(b=> b.onclick = ()=>{ mli.area = b.dataset.mliarea; redo(); });
-  root.querySelectorAll('[data-mliopen]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.mliopen; mli.open[id] = !mli.open[id]; redo(); });
+  root.querySelectorAll('[data-mliopen]').forEach(b=> b.onclick = ()=>{ const id = b.dataset.mliopen, go = ()=>{ mli.open[id] = !mli.open[id]; redo(); }; if(!lrPremOpen(ML_INTERVIEW.find(q=> q.id===id), go)) go(); });
   root.querySelectorAll('[data-mlishow]').forEach(b=> b.onclick = ()=>{ mliSave(b.dataset.mlishow, {shown:true}); redo(); });
   root.querySelectorAll('[data-mlians]').forEach(t=> t.onchange = ()=> mliSave(t.dataset.mlians, {t:t.value}));
   root.querySelectorAll('[data-mlitick]').forEach(c=> c.onchange = ()=>{ const id = c.dataset.mlitick, cur = (iqJ(IQ_ANS)[id] || {}).ticks || [], v = +c.value;

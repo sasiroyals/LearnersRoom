@@ -23,7 +23,9 @@ import { dbMorph } from './39-db-fx.js';
 import { sqlFmt, sqlLabDb, sqlLib } from './41-sql-db.js';
 import { SQL_ORDER, sq, sqDone, sqGo, sqLevelOf, sqOpen, sqP, sqSave } from './42-sql-page.js';
 import { SQL_SIMS, sqObserve } from './45-sql-sims.js';
-import { SQL_CONCEPTS, SQL_DATASETS, SQL_RUN_AT } from './gen/sql.js';
+import { SQL_CONCEPTS } from './gen/sql.SQL_CONCEPTS.js';
+import { SQL_DATASETS } from './gen/sql.SQL_DATASETS.js';
+import { SQL_RUN_AT } from './gen/sql.SQL_RUN_AT.js';
 export const SQL_RUNS = {};   /* recorded runs by lesson id, filled by the sql-r<n> bundles */
 export function lrSqlRuns(R){ Object.assign(SQL_RUNS, R); }
 /* the lesson's recorded run, or null when it has none (or a test asks for live runs: window.LR_SQL_LIVE) */
@@ -37,10 +39,11 @@ export const sqx = { player:null, ch:'takeaways', focus:false };
 export function sqlLessonStop(){ if(sqx.player){ sqx.player.kill(); sqx.player = null; } }
 export function sqlRenderLesson(){
   const C0 = SQL_CONCEPTS[sq.id], n = SQL_RUN_AT[C0.id];
-  /* the recorded run's bundle comes first, so the lesson is drawn once, with its stage: drawing a loading line that
+  /* the lesson's own text (build.py heavy_split, sql-l-<n>) and the recorded run's bundle come first, so the lesson is drawn once, with its stage: drawing a loading line that
      the stage then pushes down moved the caption and controls (layout shift 0.26 on a phone, B12) */
-  if(n!=null && !window.LR_SQL_LIVE && !store.get('lr.sql.q.' + C0.id) && !lrHas('sql-r' + n))
-    return lrWith('sql-r' + n, ()=>{ if(sq.tab==='learn' && sq.id===C0.id) sqlRenderLesson(); });
+  const need = [C0._b, n!=null && !window.LR_SQL_LIVE && !store.get('lr.sql.q.' + C0.id) ? 'sql-r' + n : null].filter(b=> b && !lrHas(b));
+  if(need.length)
+    return lrWith(need, ()=>{ if(sq.tab==='learn' && sq.id===C0.id) sqlRenderLesson(); });
   const C = C0, lv = sqLevelOf(C.id), k = SQL_ORDER.indexOf(C.id), box = $('#sql');
   sqSave(C.id, ()=>{});
   lrMark('sql', C.id);

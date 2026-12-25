@@ -15,7 +15,7 @@
    model that is labelled as one. */
 import { lrBytes, lrImport } from './00c-loader.js';
 import { sp } from './43-sql-play.js';
-import { SQL_DATASETS } from './gen/sql.js';
+import { SQL_DATASETS } from './gen/sql.SQL_DATASETS.js';
 export const SQL_VENDOR = 'assets/vendor/pglite-0.6.2/';
 export const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve(), labBusy:0, open:{}, labImg:null, labGlobals:null };   // open.play / open.lab: the started engines
 /* One PostgreSQL engine at a time (LR2-FUNC-006). Each PGlite engine reserves about 190 MB of WebAssembly memory, and

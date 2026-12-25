@@ -213,7 +213,7 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
     release();
     await page.waitForFunction(b => lrLoaded.has(b), slotOf('request-lifecycle'), { timeout: 15000 }).catch(() => bad.push('slow lesson bundle never arrived'));
     await page.waitForTimeout(500);
-    const st = await page.evaluate(() => ({ board: !!document.querySelector('#sd-back'), cat: (document.querySelector('[data-cat][aria-selected="true"]') || {}).dataset?.cat, hash: location.hash }));
+    const st = await page.evaluate(() => ({ board: !!document.querySelector('#sd-back'), cat: (document.querySelector('[data-cat][aria-current="step"]') || {}).dataset?.cat, hash: location.hash }));
     if (st.board || st.cat !== 'problems' || st.hash !== '#/system-design/problems') bad.push(`slow lesson bundle pulled the learner back into the lesson: board ${st.board}, list ${st.cat}, address ${st.hash}`);
     errs.forEach(e => bad.push('slow lesson bundle: ' + e));
     checked++;
@@ -343,11 +343,14 @@ const settled = page => page.waitForFunction(() => !document.body.classList.cont
       same('System Design labs', M.ops, Object.keys(OPS).sort());
       same('Important 150 levels', M.i150lv, Object.fromEntries(I150.map(p => [p.id, p.level])));
       same('Playground challenge level and minutes', M.ch, Object.fromEntries(CH_DATA.map(c => [c.id, [c.level, c.minutes]])));
-      // the old rules for free previews (before the split, read from the track data)
-      // LR2-EDU-004 moved two free lessons out of Foundations; they stay free (build.py DSA_FREE_MOVED: no access change)
-      const MOVED = ['dyn-array', 'merge-sort'];
-      same('free DSA lessons', M.free.dsa, DSA_LESSONS.filter(L => L.module === 'foundations' || MOVED.includes(L.id)).map(L => L.id));
-      same('free Important 150', M.free.i150, I150.filter(p => p.level === 'Easy').slice(0, 4).map(p => p.id));
+      // the free previews: the first ones of each list, in the order the page shows them
+      const N = M.plan.preview, first = xs => xs.slice(0, N).map(x => x.id);
+      same('free DSA lessons', M.free.dsa, first(DSA_LESSONS));
+      same('free Important 150', M.free.i150, first(I150.filter(p => p.level === 'Easy')));
+      same('free SQL lessons', M.free.sql, SQL_ORDER.slice(0, N));
+      same('free NoSQL lessons', M.free.nosql, first(NOSQL_DATA.lessons));
+      same('free ML lessons', M.free.ml, first(ML_DATA.lessons));
+      same('free LLM lessons', M.free.llm, first(LLM_DATA.lessons));
       // each catalog track's counts: META (shown before the track loads) vs the track's own stats()
       for (const t of CATALOG) if (t.bundle) { if (!t.live) out.push(`${t.id}: its bundle did not register it`); else same(`${t.id} counts`, M.tracks[t.id], t.stats()); }
       return out;

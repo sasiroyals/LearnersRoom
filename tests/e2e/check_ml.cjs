@@ -37,9 +37,22 @@ const stepOf = page => page.evaluate(() => { const P = LR_ML.player(); return P 
   ok(await page.isVisible('.modes .tab[data-mode="ai"]'), 'the AI and ML header tab is shown');
   await page.click('.modes .tab[data-mode="ai"]');
   await page.waitForSelector('#hub [data-lr-track="ml-course"]');
+  await page.waitForSelector('#hub [data-lr-vis="ml-course"] .ml-svg', { timeout: 20000 }).catch(() => {});
   ok(page.url().endsWith('#/ai'), 'the tab opens the AI hub at #/ai');
   ok(await page.getAttribute('.modes .tab[data-mode="ai"]', 'aria-selected') === 'true', 'the AI tab is lit on the hub');
   ok(await page.$('#hub [data-lr-vis="ml-course"] .ml-svg') !== null, 'the hub card shows the live training picture');
+  // on a laptop a plot is drawn whole inside its canvas, never cut at the bottom
+  {
+    const q = await page.context().newPage(); await q.setViewportSize({ width: 1288, height: 730 });
+    for (const id of ['k-means', 'naive-bayes', 'decision-boundary', 'decision-threshold', 'feature-engineering']) {
+      await q.goto(page.url().split('#')[0] + '#/learnml/' + id); await q.waitForSelector('.ds-stage.lr-fit .ml-svg');
+      for (let k = 0; k < 2; k++) await q.locator('button:visible', { hasText: /^Next step$/ }).first().click();
+      await q.waitForTimeout(250);
+      const cut = await q.evaluate(() => { const c = document.querySelector('.ml-canvas'), b = c.getBoundingClientRect(); return Math.round(Math.max(c.scrollHeight - c.clientHeight, ...[...c.querySelectorAll('.ml-svg')].flatMap(s => { const r = s.getBoundingClientRect(); return [b.top - r.top, r.bottom - b.bottom]; }))); });
+      ok(cut <= 2, `${id}: the plot fits its canvas (${cut}px over)`);
+    }
+    await q.close();
+  }
   await page.click('#hub button[data-lr-track="ml-course"]');
   await page.waitForSelector('#learnml .ds-mods');
   ok(page.url().endsWith('#/learnml'), 'the card opens #/learnml');
