@@ -73,50 +73,24 @@ note = "Totals per customer per day; prices are per million input and output tok
 
 # ---------- chapters ----------
 [[sim]]
-id = "count"
-title = "Counting tokens"
-intro = "Two customers each send one request. One is a short chat message, the other asks for a summary of a 30-page contract. To the gateway, both are one HTTP request."
-outro = "Same number of requests, eight times the work. Tokenizers split text into pieces of about 4 characters in English, so the gateway can estimate a prompt's size before any GPU sees it."
-stats = {"Chat tokens" = "-", "Contract tokens" = "-"}
+id = "live"
+title = "What a question costs, live"
+live = "tokens-cost"
+intro = "Two people ask a model something. One pays less than a hundredth of a cent, the other ten times as much, and both only asked one question. A model does not count questions. It counts tokens, those it reads and those it writes."
+outro = "Send less, do not send it twice, and keep answers short. Now a long chat is waiting. Make it cheap."
 step = [
-  {from = "app", to = "gw", msg = "chat: 4,000 characters", talk = "Here is our conversation so far, and my new question.", say = "The chat prompt holds the instructions, the earlier messages and the new question: about 4,000 characters.", stats = {"Chat tokens" = "about 1,000"}},
-  {from = "app", to = "gw", msg = "summary: 32,000 characters", talk = "Please summarise this contract.", say = "The contract is about 32,000 characters.", stats = {"Contract tokens" = "about 8,000"}, ask = {q = "Roughly how many tokens is 32,000 characters of English?", options = ["About 800", "About 8,000", "About 32,000"], answer = 1, why = "English averages about 4 characters per token, so divide by 4."}},
-  {from = "gw", to = "gw", msg = "budget: 41k + 1k, 12k + 8k", talk = "Both customers are under their tokens-per-minute budgets.", say = "The gateway charges each request's estimated tokens against the customer's budget, not one request each."},
-  {from = "gw", to = "router", msg = "route both", talk = "One short chat, one long document.", say = "The router sees the size too."},
-  {from = "router", to = "chat", msg = "1,000-token prompt", talk = "Short one for the chat pool.", say = "Prefill of 1,000 tokens on an H100: about 32 ms.", ms = 32, took = "prefill of 1,000 tokens"},
-  {from = "router", to = "long", msg = "8,000-token prompt", talk = "The contract goes to the long-document pool.", say = "Prefill of 8,000 tokens: about 260 ms of arithmetic, and the request keeps 8 times as much **KV cache** memory for as long as it runs.", ms = 260, took = "prefill of 8,000 tokens", ask = {q = "Why give long documents their own pool of servers?", options = ["Long prompts need a different model", "A few long prompts fill a server's memory and slow the steps for every chat sharing that batch", "It is cheaper per token"], answer = 1, why = "One request with 8,000 tokens takes the cache room of about eight chats, and its prefill holds up the shared steps."}},
+  {from = "app", to = "gw", msg = "One question", kind = "how it works", t = "Cut into pieces", say = "Your question is cut into **tokens**, words or parts of words. In front of it come the rules: be friendly, be short, do not tell secrets. The model reads five hundred tokens of rules, fifty of yours, and writes two hundred.", idea = "Everything it reads and writes is counted, also what you do not see.", panel = "cut"},
+  {from = "app", to = "gw", msg = "With a paper", kind = "problem", t = "The same question, and fifteen pages", say = "Now somebody asks the same thing, and sends **fifteen pages** along. For you it is still one question. For the GPU it is fourteen times as much to read, and it fills its memory as well. One GPU can do far fewer of these.", idea = "Two questions can be as different as a walk and a journey.", set = {doc = 7450}, panel = "doc"},
+  {from = "app", to = "gw", msg = "A chat", kind = "problem", t = "It has forgotten everything", say = "A model **remembers nothing**. That it seems to know what you said before is a trick: each time, the whole chat is sent again. In turn ten it reads all nine turns before, and then your fifty new tokens.", idea = "You pay for the past with every sentence.", set = {doc = 0, turn = 10}, panel = "chat"},
+  {from = "app", to = "gw", msg = "Turn twenty", kind = "impact", t = "It gets longer and longer", say = "In **turn twenty** more than five thousand tokens are read, for fifty new ones. Forty people a second do that. The number of questions has not changed since this morning, but the number of GPUs has.", idea = "Growing slowly is growing too.", set = {turn = 20, rps = 40}, panel = "chat"},
+  {from = "app", to = "gw", msg = "Sum it up", kind = "solution", t = "The last three, and a short note", say = "Only the **last three turns** are sent word for word. All that was before becomes a short note: \"Ann plans a trip to Rome in May, for four.\" The model still knows what it is about, and reads a quarter of it.", idea = "Remember what matters, not every word.", set = {trim = 1}, panel = "sum20"},
+  {from = "app", to = "gw", msg = "The beginning", kind = "solution", t = "The rules are always the same", say = "The five hundred tokens of rules are **the same for everybody**. What the GPU worked out while reading them can be kept in its memory. Then it starts right after them, with your chat.", idea = "Do not read the first page of the book again each time.", set = {reuse = 1}, panel = "reuse"},
+  {from = "app", to = "gw", msg = "Long answers", kind = "problem", t = "It likes to talk", say = "Somebody changed the rules to \"explain it well\", and answers now have **eight hundred tokens**. They are written one by one, and in the next turn they are read again. Nobody reads them to the end.", idea = "Words you do not need are paid for twice.", set = {out = 800}, panel = "out"},
+  {from = "app", to = "gw", msg = "Shorter", kind = "solution", t = "\"In a few sentences, please\"", say = "The rules say **\"in a few sentences\"**, and there is a limit after which it stops. Whoever wants more asks for it. People like it better, and it costs a quarter.", idea = "Saying less is the easiest way to save.", set = {out = 200}, panel = "out"},
+  {from = "app", to = "gw", msg = "How large?", kind = "trade-off", t = "The large model knows more", say = "A model with **seventy billion** numbers gives better answers to hard questions. But each token goes through all of them, and one copy fills four GPUs. For \"how tall is the tower\" the small one is good enough.", idea = "Do not take a truck to buy bread.", panel = "model"},
+  {from = "app", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "A short past, a beginning that is kept, short answers, and the smallest model that is good enough. The same people ask the same questions, and the bill is a fifth of what it was.", idea = "Count tokens, and you see where the money goes.", panel = "sum"},
 ]
 
-[[sim]]
-id = "history"
-title = "Each turn re-sends the whole conversation"
-intro = "Ravi chats with a support bot for five turns. The model remembers nothing between calls, so every request carries the instructions and the whole conversation so far."
-outro = "Five short questions, but the prompts grew from 550 to 1,550 tokens: 5,250 prompt tokens in all, and the last turn cost almost three times the first. Long chats are trimmed, summarised or have their shared start cached for this reason."
-stats = {"This prompt" = "-", "Prompt tokens so far" = "0"}
-step = [
-  {from = "app", to = "gw", msg = "turn 1: 500 + 50", talk = "Hi, my order has not arrived.", say = "A 500-token system prompt (the bot's instructions) plus a 50-token question.", stats = {"This prompt" = "550", "Prompt tokens so far" = "550"}},
-  {from = "router", to = "chat", msg = "answer 200 tokens", talk = "Sorry to hear that. Can you share the order number?", say = "The answer is 200 tokens."},
-  {from = "app", to = "gw", msg = "turn 2: 550 + 200 + 50", talk = "It is 48213.", say = "Turn 2 sends turn 1's question and answer again, plus the new message.", stats = {"This prompt" = "800", "Prompt tokens so far" = "1,350"}, ask = {q = "Why must the app send the earlier messages again?", options = ["The model keeps no memory between calls", "To check the user is the same", "The gateway needs them"], answer = 0, why = "Each call is independent. The conversation exists only in the prompt the app sends."}},
-  {from = "app", to = "gw", msg = "turn 3: 1,050 tokens", talk = "Can you resend it?", say = "Each turn adds about 250 tokens to every later prompt.", stats = {"This prompt" = "1,050", "Prompt tokens so far" = "2,400"}},
-  {from = "app", to = "gw", msg = "turn 5: 1,550 tokens", talk = "Thanks, and can I change the address?", say = "By turn 5 the prompt is 1,550 tokens.", stats = {"This prompt" = "1,550", "Prompt tokens so far" = "5,250"}},
-  {from = "router", to = "usage", msg = "5 calls, 5,250 in, 1,000 out", talk = "Five calls, 5,250 tokens in, 1,000 out.", say = "The usage log shows the growth. Ideas from later lessons cut it: cache the shared start of the prompt, or replace old turns with a short summary."},
-]
-
-[[sim]]
-id = "price"
-title = "What one answer costs"
-intro = "Work out what the GPU time for one chat answer costs, from the server's price and how many answers it finishes."
-outro = "Less than a hundredth of a cent for a chat answer, and about seven times that for a long-document summary. Tiny per call, but a million users sending 20 messages a day turns it into real money, which is why token counts drive capacity plans."
-stats = {"Per chat answer" = "-", "Per summary" = "-"}
-step = [
-  {from = "chat", to = "chat", msg = "$6.88/h, 24.6 answers/s", talk = "One H100 costs about $6.88 an hour and finishes about 25 chat answers a second.", say = "An hour has 3,600 seconds, so one server finishes about 89,000 chat answers an hour."},
-  {from = "chat", to = "router", msg = "≈ $0.00008 per answer", talk = "$6.88 ÷ 89,000 ≈ $0.00008.", say = "Less than a hundredth of a cent per answer, or about $0.31 per million output tokens.", stats = {"Per chat answer" = "$0.00008"}, ask = {q = "The long-document pool finishes only 3.7 answers a second per server. Roughly what does one summary cost?", options = ["The same, $0.00008", "About $0.0005", "About $0.05"], answer = 1, why = "$6.88 ÷ (3.7 × 3,600) ≈ $0.0005: the long prompt makes each answer six to seven times as expensive."}},
-  {from = "long", to = "router", msg = "≈ $0.0005 per summary", talk = "Each summary uses six to seven times the GPU time.", say = "The answers are the same length; the prompt makes the difference.", stats = {"Per summary" = "$0.0005"}},
-  {from = "router", to = "usage", msg = "count in and out", talk = "Record both token counts.", say = "That is why providers price input and output tokens separately."},
-  {from = "usage", to = "bill", msg = "daily totals", talk = "Add it up per customer per day.", say = "The bill is a sum over tokens."},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Your API serves short chats (90% of requests) and long-document summaries (10%). Both use the same 8B model on H100 servers; the router keeps them in separate pools. Capacity is worked out from tokens: watch how a tenth of the requests needs most of the GPUs."
 rps = 100
@@ -164,19 +138,19 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Counting", text = ["The gateway estimates tokens from characters (or runs the real tokenizer) before any GPU work, and charges the budget in tokens.", "Two requests can differ by a factor of a hundred in work."], sim = "count"},
-  {title = "History grows the prompt", text = ["Because the model is stateless, every chat turn re-sends the conversation. Prompts grow every turn, and so does the cost.", "Trim old turns, summarise them, or reuse the cached start of the prompt (a later lesson) to keep it down."], sim = "history"},
-  {title = "From GPU time to price", text = ["Divide the server's hourly price by the answers it finishes in an hour.", "The same server makes long-prompt answers far more expensive, because they use more prefill work and more memory per request."], sim = "price"},
+  {title = "Counting", text = ["The gateway estimates tokens from characters (or runs the real tokenizer) before any GPU work, and charges the budget in tokens.", "Two requests can differ by a factor of a hundred in work."], sim = "live"},
+  {title = "History grows the prompt", text = ["Because the model is stateless, every chat turn re-sends the conversation. Prompts grow every turn, and so does the cost.", "Trim old turns, summarise them, or reuse the cached start of the prompt (a later lesson) to keep it down."], sim = "live"},
+  {title = "From GPU time to price", text = ["Divide the server's hourly price by the answers it finishes in an hour.", "The same server makes long-prompt answers far more expensive, because they use more prefill work and more memory per request."], sim = "live"},
 ]
 choose = [
   {q = "A chat product's prompts grow every turn and long conversations are getting slow and expensive. What should it do?", option = [
     {name = "Nothing: the model needs the whole history", grade = "Weak", text = "Old turns rarely matter word for word, and cost grows with every turn."},
-    {name = "Keep the last few turns word for word and replace older ones with a short running summary", grade = "Strong", text = "The prompt stops growing without losing what matters. Combined with caching the fixed instructions, most of the repeated work disappears.", sim = "history"},
+    {name = "Keep the last few turns word for word and replace older ones with a short running summary", grade = "Strong", text = "The prompt stops growing without losing what matters. Combined with caching the fixed instructions, most of the repeated work disappears.", sim = "live"},
     {name = "Cut the system instructions", grade = "Good", text = "Shorter instructions help every call, but the history keeps growing."},
   ]},
   {q = "Your API limits customers to 600 requests a minute. One customer sends 50,000-token prompts. What goes wrong?", option = [
     {name = "Nothing, they are under the limit", grade = "Weak", text = "600 requests of 50,000 tokens is 30 million tokens a minute, enough to fill a whole fleet."},
-    {name = "Limit tokens per minute instead, input and output", grade = "Strong", text = "The limit then follows the real work, so one customer cannot take everyone's GPUs with a few huge prompts.", sim = "count"},
+    {name = "Limit tokens per minute instead, input and output", grade = "Strong", text = "The limit then follows the real work, so one customer cannot take everyone's GPUs with a few huge prompts.", sim = "live"},
   ]},
 ]
 tradeoffs = [

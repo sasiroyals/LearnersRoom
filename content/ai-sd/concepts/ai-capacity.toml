@@ -46,33 +46,25 @@ note = "Each server finishes about **17** answers a second at 1,500 tokens in an
 
 # ---------- chapters ----------
 [[sim]]
-id = "load"
-title = "From users to tokens a second"
-intro = "A writing assistant expects 2 million daily users, each sending about 8 messages a day. Each message has a 1,500-token prompt and a 300-token answer. How much work is that?"
-outro = "185 requests a second on average, about 555 at the evening peak, and at that peak 830,000 prompt tokens and 166,000 output tokens a second. The token numbers, not the request number, decide the hardware."
-stats = {"Requests/s (peak)" = "-", "Output tokens/s (peak)" = "-"}
+id = "live"
+title = "How many GPUs, live"
+live = "ai-capacity"
+intro = "Somebody has an idea for a chat, and asks you: what will it cost? You have no program yet and no users. But you have an envelope and a pencil, and five minutes are enough for an answer that is about right."
+outro = "People, questions, tokens, GPUs, money, and always for the evening. Now half a million come. Do the sum."
 step = [
-  {from = "users", to = "app", msg = "2M users × 8 = 16M a day", talk = "16 million messages a day.", say = "Daily users × actions each = requests a day."},
-  {from = "app", to = "app", msg = "16M ÷ 86,400 s ≈ 185/s", talk = "About 185 requests a second on average.", say = "A day has 86,400 seconds.", ask = {q = "Roughly how many requests a second is 1 million a day?", options = ["About 1", "About 12", "About 120"], answer = 1, why = "1,000,000 ÷ 86,400 ≈ 11.6. Remember it: every daily number divides by about 100,000."}},
-  {from = "app", to = "router", msg = "peak ≈ 3 × 185 ≈ 555/s", talk = "Evenings are busiest: about three times the average.", say = "Size for the **peak**, not the average.", stats = {"Requests/s (peak)" = "555"}, ask = {q = "Each request writes 300 tokens. How many output tokens a second at the peak?", options = ["About 1,700", "About 166,000", "About 16 million"], answer = 1, why = "555 × 300 ≈ 166,500 output tokens a second, plus 555 × 1,500 ≈ 830,000 prompt tokens to read."}},
-  {from = "router", to = "gpu", msg = "830k in + 166k out tokens/s", talk = "That is the work the GPUs must do every second.", say = "Prompt tokens are prefill work; output tokens are decode steps.", stats = {"Output tokens/s (peak)" = "166,500"}},
+  {from = "users", to = "app", msg = "People", kind = "how it works", t = "A hundred thousand people", say = "You think of **a hundred thousand people** a day, and each asks eight times. That is 800,000 questions. A day has 86,400 seconds. So about nine come each second. That does not sound like much.", idea = "Turn a day into a second, and it becomes something you can hold.", panel = "one"},
+  {from = "users", to = "app", msg = "Tokens", kind = "how it works", t = "Nine questions, one server", say = "Each question brings 1,500 tokens and gets 300 back. One GPU server can do about **seventeen** of those in a second. Nine come, so one server is enough. Five thousand dollars a month, and you are done.", idea = "The sum is right. And it is still wrong.", panel = "tokens"},
+  {from = "users", to = "app", msg = "The evening", kind = "problem", t = "Nobody comes on average", say = "At four in the morning people sleep. At **eight in the evening** they all sit on the sofa, and three times as many ask as on average. For them, one server is far too small, just when most people are there.", idea = "The average is an hour that does not exist.", set = {peak = 3}, panel = "day"},
+  {from = "users", to = "app", msg = "For the evening", kind = "solution", t = "Two servers, and full to the brim", say = "So you plan for **the loudest hour**: 28 a second, that is two servers. Now it works in the evening too. But they are more than eighty percent busy, and if one of them dies, the other one drowns.", idea = "Plan for the day on which you are needed.", set = {plan = "peak"}, panel = "day"},
+  {from = "users", to = "app", msg = "Room to breathe", kind = "solution", t = "Divide by 0.8", say = "You always leave **a fifth free**. Divide by 0.8, and round up. That is for the evening when a few more come, and for the server that is just being started again. It is the last line of the sum, and the one most people forget.", idea = "A full glass cannot be carried.", set = {room = 1}, panel = "room"},
+  {from = "users", to = "app", msg = "It is a success", kind = "impact", t = "Two million people", say = "Now the sum shows what it can do. **Two million people** come, twenty times as many. Everything grows with them: questions, tokens, servers, and the bill. You could have known that before the first line was written.", idea = "A good sum tells you today what tomorrow costs.", set = {rps = 2000}, panel = "sum"},
+  {from = "users", to = "app", msg = "They send papers", kind = "problem", t = "The same people, three times the GPUs", say = "Somebody has built in that you can **send a paper along**. There are not more people and not more questions. But each question now has 6,000 tokens to read, and one server does far fewer of them.", idea = "Never ask only how many. Ask how much.", set = {inn = 6000}, panel = "size"},
+  {from = "users", to = "app", msg = "Which model?", kind = "trade-off", t = "The large one costs nine times as much", say = "Back to short questions. A model with **seventy billion** numbers would be cleverer. For the same evening it needs nine times the money. Whether that is worth it depends on what a person pays you, and that you now know as well.", idea = "The envelope also says what you should not build.", set = {inn = 1500}, panel = "model"},
+  {from = "users", to = "app", msg = "At night", kind = "solution", t = "At four, they stand around", say = "At four in the morning nearly all GPUs are **idle**, and cost as much as in the evening. So they come and go with the day. As a new one needs minutes to start, they are called before the evening begins, not when it is there.", idea = "Pay for what you use, and start early.", set = {follow = 1}, panel = "follow"},
+  {from = "users", to = "app", msg = "How wrong?", kind = "insight", t = "Which guess matters most?", say = "All your numbers were **guesses**. So you try it out: half as many people more, answers half as long again, half as much more to read. Now you know which of them to measure first, once the first hundred people are there.", idea = "A sum that is roughly right beats a feeling.", panel = "wrong"},
+  {from = "users", to = "app", msg = "All together", kind = "complete design", t = "The whole sum", say = "People, times eight, divided by a day. Times three for the evening, divided by what a server can do, and by 0.8. Then times what a GPU costs. That is all. It fits on one envelope.", idea = "Five minutes with a pencil can save a year.", panel = "sum"},
 ]
 
-[[sim]]
-id = "fleet"
-title = "From tokens to GPU servers"
-intro = "Now divide the work by what one server can do. One H100 running an 8B model, with these prompt and answer sizes, finishes about 17 answers a second."
-outro = "33 servers would run flat out; about 41 keep them at 80% so queues stay short. At about $5,000 a month each, keeping the peak fleet all day costs about $206,000 a month. The same maths with a 70B model needs about 360 GPUs and about $1.8 million."
-stats = {"Servers" = "-", "Monthly bill" = "-"}
-step = [
-  {from = "router", to = "gpu", msg = "555 ÷ 17.1 ≈ 33 servers at 100%", talk = "33 servers would be completely full.", say = "Running at 100% means every burst queues. Plan for about **80%**."},
-  {from = "gpu", to = "gpu", msg = "32.5 ÷ 0.8 ≈ 41 servers", talk = "41 servers at 80% busy.", say = "Headroom absorbs bursts and one or two failed servers.", stats = {"Servers" = "41"}},
-  {from = "gpu", to = "router", msg = "41 × $5,022 ≈ $206k/month", talk = "About $206,000 a month if they all run all day.", say = "An H100 costs about $6.88 an hour on demand, about $5,022 a month.", stats = {"Monthly bill" = "≈ $206k"}, ask = {q = "Traffic averages 185 a second, a third of the peak. What would cut the bill most?", options = ["Use more servers at the peak", "Scale the fleet with the traffic, so nights run about 14 servers", "Use slower network cards"], answer = 1, why = "A fleet sized for the evening peak is mostly idle at night. Scaling with demand can save a large share, though GPU servers take minutes to start (a later lesson)."}},
-  {from = "router", to = "gpu", msg = "70B model: 7.8 answers/s per 4 GPUs", talk = "What if we used the 70B model?", say = "A 70B model needs 4 H100s per copy, and each copy finishes about 7.8 answers a second.", ask = {q = "Roughly how many H100s would the 70B model need at the peak, at 80% busy?", options = ["About 41", "About 100", "About 360"], answer = 2, why = "555 ÷ 7.8 ÷ 0.8 ≈ 90 copies × 4 GPUs ≈ 360 GPUs: almost nine times the 8B fleet."}},
-  {from = "gpu", to = "router", msg = "360 GPUs ≈ $1.8M/month", talk = "About $1.8 million a month.", say = "Model size is often the biggest decision in an AI design. Use the smallest model that is good enough, and route only hard requests to a big one.", stats = {"Servers" = "90 × 4 GPUs", "Monthly bill" = "≈ $1.8M"}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "You are sizing the writing assistant's GPU fleet: 1,500 tokens in, 300 out, an 8B model on H100s. Find the fleet that survives the evening peak of about 555 requests a second, then see what a failure costs you."
 rps = 185
@@ -120,18 +112,18 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Users to tokens", text = ["Requests a day ÷ 86,400 gives the average; multiply by a peak factor.", "Multiply by prompt and output tokens: the AI-specific step."], sim = "load"},
-  {title = "Tokens to a fleet and a bill", text = ["Divide the peak by one server's answers a second, then by 0.8 for headroom.", "Model size multiplies everything: compare the 8B and 70B fleets for the same users."], sim = "fleet"},
+  {title = "Users to tokens", text = ["Requests a day ÷ 86,400 gives the average; multiply by a peak factor.", "Multiply by prompt and output tokens: the AI-specific step."], sim = "live"},
+  {title = "Tokens to a fleet and a bill", text = ["Divide the peak by one server's answers a second, then by 0.8 for headroom.", "Model size multiplies everything: compare the 8B and 70B fleets for the same users."], sim = "live"},
 ]
 choose = [
   {q = "The 70B model's answers are a little better, but the fleet costs almost nine times as much. What would you propose?", option = [
     {name = "Use the 70B model for everything", grade = "Weak", text = "Most requests do not need it, and the product may not survive the bill."},
-    {name = "Use the 8B model by default and send only hard requests to the 70B model", grade = "Strong", text = "If one request in ten needs the big model, the fleet costs a fraction of the all-70B one. The routing lesson shows how.", sim = "fleet"},
+    {name = "Use the 8B model by default and send only hard requests to the 70B model", grade = "Strong", text = "If one request in ten needs the big model, the fleet costs a fraction of the all-70B one. The routing lesson shows how.", sim = "live"},
     {name = "Use the 8B model for everything", grade = "Good", text = "Cheapest, and often good enough; measure quality on real tasks before deciding."},
   ]},
   {q = "How many GPU servers should you plan for?", option = [
     {name = "Enough for the average", grade = "Weak", text = "Every evening the queue would grow until requests time out."},
-    {name = "Enough for the peak at about 80% busy, scaled down when traffic falls", grade = "Strong", text = "Headroom keeps waits short; scaling with demand avoids paying for idle GPUs at night.", sim = "fleet"},
+    {name = "Enough for the peak at about 80% busy, scaled down when traffic falls", grade = "Strong", text = "Headroom keeps waits short; scaling with demand avoids paying for idle GPUs at night.", sim = "live"},
   ]},
 ]
 tradeoffs = [
