@@ -92,6 +92,26 @@ note = "Advertisers query clicks over time ranges, grouped by ad, campaign or mi
 # data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
 
 [[sim]]
+id = "live"
+title = "Ad clicks, live"
+live = "ad-clicks"
+intro = "Somebody clicks on an ad for shoes. They want to see shoes, at once. The shoe maker pays for each click and wants to see the number go up. Those are two wishes, and they get in each other's way."
+outro = "A log between the click and the count, many counters for a hot ad, and a second count at night. Now operate it."
+step = [
+  {from = "browser", to = "click", msg = "One more", kind = "how it works", t = "Count it, then send them on", say = "A click comes in. The service makes 41 into 42 in the table, and then **sends the person to the shop**. With a hundred clicks a second everybody is happy.", idea = "Two jobs in a row. The person waits for both.", panel = "row"},
+  {from = "browser", to = "click", msg = "Eight thousand", kind = "problem", t = "The table cannot add that fast", say = "A big game is on, and **8,000 people** click each second. The table can add 5,000. They all stand in line behind a number that means nothing to them, and many close the page.", idea = "Nobody should wait for your bookkeeping.", set = {rps = 8000}, panel = "grow"},
+  {from = "browser", to = "click", msg = "A log", kind = "solution", t = "Write it down, count it later", say = "The service writes the click **into a log** and sends the person on. Counters read the log, add up in memory, and write one row for each ad and minute. The table gets a hundred and thirty writes a second instead of 8,000.", idea = "Take it now, work on it later, and in larger pieces.", set = {how = "log"}, panel = "log"},
+  {from = "browser", to = "click", msg = "A hot ad", kind = "problem", t = "One counter gets half of everything", say = "Ten counters share the ads. But half of all clicks are on **the shoe ad**, and all of those go to the same counter. It gets 4,400 a second and can do 3,000. Nine others have nothing to do.", idea = "Sharing by name only works if no name is famous.", set = {hot = 1}, panel = "hot"},
+  {from = "browser", to = "click", msg = "Spread it", kind = "solution", t = "All ten count a part of it", say = "Clicks on a hot ad are **spread over all ten** counters. Each counts its tenth, and the tenths are added when somebody looks. No counter has more than 800 a second now.", idea = "What is too big for one can be cut and put together again.", set = {split = 1}, panel = "hot"},
+  {from = "browser", to = "click", msg = "In a tunnel", kind = "problem", t = "Some clicks arrive late", say = "A phone in a tunnel sends its click **forty seconds later**. The minute it belongs to has been closed. If you do not wait at all, five in a hundred clicks are missing from the count.", idea = "When it happened and when you heard of it are two different times.", panel = "late"},
+  {from = "browser", to = "click", msg = "Wait?", kind = "trade-off", t = "How long will you wait?", say = "Keep each minute open for another **thirty seconds**, and only two in a hundred are missed. Wait two minutes, and it is two in a thousand, but the shoe maker sees the numbers later. Nobody can wait for all.", idea = "Early or complete. Choose, and say which.", set = {wait = 30}, panel = "late"},
+  {from = "browser", to = "click", msg = "A counter dies", kind = "solution", t = "It noted how far it had read", say = "A counter dies with **24,000 clicks** in its head. But every few seconds it has written a note: \"read up to here, counts so far\". The next one takes the note and reads on. Nothing is lost, nothing is counted twice.", idea = "Note the place and the result together, or neither is worth much.", set = {die = 1, mark = 1}, panel = "die"},
+  {from = "browser", to = "click", msg = "Twice?", kind = "problem", t = "The same click, two times", say = "A phone sends its click again because it got no answer. A rival clicks **five times in two seconds**. The shoe maker would pay for all of it. Each click has a number, and what repeats too fast is set aside.", idea = "If money hangs on a number, somebody will try to bend it.", set = {die = 0, once = 1}, panel = "once"},
+  {from = "browser", to = "click", msg = "At night", kind = "insight", t = "Everything is counted once more", say = "All clicks are kept, and at night they are **counted again**, with the late ones, slowly and exactly. During the day people see a quick number that is nearly right. On the bill stands the one from the night.", idea = "Two counts: one for the eye, one for the money.", set = {night = 1}, panel = "night"},
+  {from = "browser", to = "click", msg = "All together", kind = "complete design", t = "The complete design", say = "The person is gone in a moment. The log holds the click, counters share even the hottest ad, notes survive a crash, and the night puts right what the day has missed.", idea = "Quick first. Exact later. Never the two in each other's way.", panel = "sum"},
+]
+
+[[sim]]
 id = "click"
 title = "A user clicks an ad"
 intro = "A user clicks an ad for running shoes (ad a42)."

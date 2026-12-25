@@ -80,6 +80,27 @@ note = "Turns `p95 latency for checkout, last 7 days` into a read of the right s
 
 # ---------- simulations ----------
 [[sim]]
+id = "live"
+title = "Metrics, live"
+live = "metrics"
+intro = "Your servers know how they feel: how busy, how full, how slow. If they told you every few seconds, you would see trouble before your users do. Each number is tiny. There are only very, very many of them."
+outro = "Packets, differences instead of rows, coarser with age, no label without an end, and an alarm with patience. Now operate it."
+step = [
+  {from = "agent", to = "ingest", msg = "Ten servers", kind = "how it works", t = "Every ten seconds, a hundred numbers", say = "Each server sends **a hundred numbers** every ten seconds: processor, memory, requests, errors. With ten servers that is a hundred rows a second in a table, and a chart that shows how the day went.", idea = "Measure all the time, so that you can look when you need to.", panel = "one"},
+  {from = "agent", to = "ingest", msg = "Ten thousand", kind = "problem", t = "A hundred thousand rows a second", say = "Now you have **10,000 servers**. They send 100,000 numbers a second, each as a row of its own. A table takes 20,000. The tool that should show trouble is in trouble itself.", idea = "Tiny things in great numbers are not tiny.", set = {rps = 10000}, panel = "write"},
+  {from = "agent", to = "ingest", msg = "A packet", kind = "solution", t = "One packet for a hundred numbers", say = "Each server puts its hundred numbers into **one packet**. A store made for this takes the packet at once: 1,000 a second instead of 100,000.", idea = "Do not make a hundred trips with one egg each.", set = {pack = 1, store = "series"}, panel = "write"},
+  {from = "agent", to = "ingest", msg = "Only the difference", kind = "insight", t = "Write down only what changed", say = "The next reading comes ten seconds later, and is nearly the same as the last. So write **only the difference**. A number that took 60 bytes as a row now takes one and a half.", idea = "What you can guess, you need not write.", panel = "size"},
+  {from = "agent", to = "ingest", msg = "A year", kind = "problem", t = "A year of every ten seconds", say = "Now 100,000 servers are watched, and you keep everything. A year is **47 TB**, and the disks hold 40. But who asks what a server did at 3:12 and 40 seconds last March?", idea = "Old numbers are asked other questions than new ones.", set = {rps = 100000, n = 5}, panel = "year"},
+  {from = "agent", to = "ingest", msg = "Coarser with age", kind = "solution", t = "Fifteen days fine, then one a minute", say = "Keep the fine ones for **fifteen days**. After that, one line for each minute with the smallest, the largest and the mean. A year weighs a fifth of that now, and a chart over a year is quick, because it reads little.", idea = "Forget like people do: the details first.", set = {roll = 1}, panel = "year"},
+  {from = "agent", to = "ingest", msg = "One label", kind = "problem", t = "Somebody adds the user's number", say = "A programmer wants to see requests **per user** and adds the user's number as a label. Each user makes new lines on every server. Ten million lines become **a billion**, and memory is full within minutes.", idea = "Every new value of a label is a new line, for ever.", set = {tag = 1}, panel = "tag"},
+  {from = "agent", to = "ingest", msg = "Refuse it", kind = "solution", t = "No label without an end", say = "The store **counts the values** of each label and refuses one that never stops growing. Region, version, status code: a few each, welcome. Users belong in the logs, where one looks for single cases.", idea = "Metrics tell you that something is wrong. Logs tell you for whom.", set = {ban = 1}, panel = "tag"},
+  {from = "agent", to = "ingest", msg = "The alarm", kind = "problem", t = "It wakes you for nothing", say = "You set an alarm at 90%. In one quiet hour it rings **again and again**, each time for a spike of a few seconds. In the second week you switch it off, and in the third there is a fire.", idea = "An alarm that cries too often is no alarm.", set = {tag = 0}, panel = "alarm"},
+  {from = "agent", to = "ingest", msg = "Five minutes", kind = "trade-off", t = "Ring only if it lasts", say = "Now it rings only when it has been over 90% **for five minutes**. All the spikes are gone, and the real trouble is noticed five minutes late. With fifteen minutes, it would have been over before anybody knew.", idea = "Patience costs time. Too little costs sleep.", set = {hold = 5}, panel = "alarm"},
+  {from = "agent", to = "ingest", msg = "Who watches?", kind = "impact", t = "The watcher goes away", say = "The stores are away for ten minutes, just when everything else has trouble too. The servers **keep their numbers** for up to an hour and send them later. A second, very small system somewhere else watches the first.", idea = "The one who watches must not fall with those being watched.", set = {out = 1, keep = 1}, panel = "out"},
+  {from = "agent", to = "ingest", msg = "All together", kind = "complete design", t = "The complete design", say = "Servers send packets, stores write differences, old numbers get coarser, endless labels are refused, and the alarm waits until it is sure. Ten seconds between two readings are a good middle.", idea = "A little about everything, always there when you need it.", set = {out = 0}, panel = "sum"},
+]
+
+[[sim]]
 id = "ingest"
 title = "Send metrics"
 intro = "Server web-12 sends its latest numbers: CPU, memory and request count."
