@@ -46,7 +46,7 @@ export function stMount(host, L, label){
 export function stSet(c, o = {}){
   const L = st.L, go = o.animate && !RM, was = st.M; st.c = c; st.M = L.solve(c); st.sc = L.scene(c, innerWidth <= 640); st.key = o.panel;
   /* how much slower (or, for minutes of real life, faster) than real life the dots move */
-  const v = st.slow = typeof L.slow==='function' ? L.slow(c) : L.slow || ST_SLOW, say = $('#st-speed'); if(say) say.textContent = v===1 ? 'Shown at the speed of real life' : v >= 1 ? `Shown ${v} times slower than real life` : `Shown ${Math.round(1/v)} times faster than real life`;
+  const v = st.slow = typeof L.slow==='function' ? L.slow(c) : L.slow || ST_SLOW, say = $('#st-speed'); if(say) say.textContent = v===1 ? 'Shown at the speed of real life' : v >= 1 ? `Shown ${v} times slower than real life` : `Shown ${Math.round(1/v)} times faster than real life`; if(say && L.thin && L.thin(c) > 1) say.textContent += `, 1 request in ${L.thin(c)} drawn`;   /* heavy traffic: see kThin */
   const now = performance.now(), seen = new Set(); let late = 0;
   st.sc.nodes.forEach(n=>{
     seen.add(n.id); let g = st.nodes.get(n.id);
@@ -82,25 +82,45 @@ function stPaint(g, n, ring){
   if(ring){ const r = el.querySelector('.sd-ring'), c = r.cloneNode(); c.style.setProperty('--at', '0ms'); r.replaceWith(c); }
 }
 
+/* do a name and another part's name or note meet at this distance? Then the two parts move apart a little: true if any did */
+const ST_X = (o=> (x, y)=> { const p = ST_F.at(x, y); return [p.x - o.x, p.y - o.y]; })(ST_F.at(0, 0)), ST_A = ST_X(1, 0), ST_B = ST_X(0, 1), ST_D = ST_A[0]*ST_B[1] - ST_A[1]*ST_B[0];
+function stApart(s, tight, slim){
+  const N = st.sc.nodes, W = N.map(n=>{ const p = ST_F.at(n.x, n.y), x = p.x*s, y = p.y*s, w = n.label.length*3.7 + 5, foot = y + .42*ST_K*s, B = [[x - w, x + w, foot, foot + 22]];
+    if(n.tag && !tight){ const v = n.tag.length*3.55 + 16, top = n.low ? foot + 25 : y - .98*ST_K*s - 22; B.push([x - v, x + v, top - (n.state==='over' && !n.low ? 16 : 0), top + 20]); } return B; });
+  let any = false; const move = (n, dx, dy)=>{ n.x += (dx*ST_B[1] - dy*ST_B[0])/ST_D/s; n.y += (dy*ST_A[0] - dx*ST_A[1])/ST_D/s; };
+  for(let i = 0; i < N.length; i++) for(let j = i + 1; j < N.length; j++){
+    let up = 0, side = 0; W[i].forEach(a=> W[j].forEach(b=>{ const x = Math.min(a[1], b[1]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[2], b[2]); if(x > 1 && y > 1){ up = Math.max(up, y); side = Math.max(side, x); } }));
+    if(!up) continue; any = true; const p = ST_F.at(N[i].x, N[i].y), q = ST_F.at(N[j].x, N[j].y), flat = !slim && (Math.abs(q.y - p.y)*s < 24 || side < up); const d = (flat ? side : up)/2 + 2, z = flat ? (q.x >= p.x ? 1 : -1) : q.y >= p.y ? 1 : -1;
+    move(N[i], flat ? -z*d : 0, flat ? 0 : -z*d); move(N[j], flat ? z*d : 0, flat ? 0 : z*d); }
+  return any;
+}
 /* ---------- the camera: as close as it can be while no part is under the numbers, the picture or the edge ---------- */
 function stFrame(go){
   const box = $('#st-stage'); if(!box) return; const W = box.clientWidth, H = box.clientHeight; if(!W || !H) return;
   const rel = e=>{ const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(); return {x:r.left - b.left, y:r.top - b.top, w:r.width, h:r.height}; };
   const busy = [$('#st-cards'), box.querySelector('.st-tools'), $('#st-panel'), box.querySelector('.st-legend')].filter(e=> e && !e.hidden && e.offsetWidth).map(rel);
-  const parts = st.sc.nodes.map(n=>{ const p = ST_F.at(n.x, n.y); return {x:p.x, y:p.y, name:Math.max(n.label.length*7.4, (n.tag || '').length*7.1 + 26)/2 + 4, word:n.label.length*3.7 + 4, foot:n.low ? 66 : n.pips ? 34 : 20, tag:n.tag && !n.low ? 40 : 0}; });
+  st.sc.nodes.forEach(n=>{ if(n.x0==null){ n.x0 = n.x; n.y0 = n.y; } n.x = n.x0; n.y = n.y0; });
   const at = (p, s, x, y)=> ({l:p.x*s + x - Math.max(.74*ST_K*s, p.name), r:p.x*s + x + Math.max(.74*ST_K*s, p.name), t:p.y*s + y - .98*ST_K*s - p.tag, b:p.y*s + y + .42*ST_K*s + p.foot});
-  let best = null; box.classList.remove('tight');
-  /* a very small phone: first everything, then without the notes over the parts and the worker dots (the numbers above say the same) */
-  for(const tight of [false, true]) for(let s = 1.1; s >= .14 && !best; s -= .04){
-    if(tight && !box.classList.contains('tight')){ box.classList.add('tight'); parts.forEach(p=>{ p.tag = 0; p.foot = 20; p.name = p.word; }); }
-    const B = parts.map(p=> at(p, s, 0, 0)), l = Math.min(...B.map(b=> b.l)), r = Math.max(...B.map(b=> b.r)), t = Math.min(...B.map(b=> b.t)), b = Math.max(...B.map(q=> q.b)); if(r - l > W - 16 || b - t > H - 12) continue;
-    for(let i = 0; i <= 14; i++) for(let j = 0; j <= 14; j++){
-      const x = 8 - l + (W - 16 - (r - l))*i/14, y = 6 - t + (H - 12 - (b - t))*j/14;
-      const hit = B.some(q=> busy.some(o=> q.l + x < o.x + o.w + 6 && q.r + x > o.x - 6 && q.t + y < o.y + o.h + 4 && q.b + y > o.y - 4)); if(hit) continue;
-      const off = Math.abs(i - 7) + Math.abs(j - 7); if(!best || off < best.off) best = {s, x, y, off};
+  const fit = ()=>{
+    const parts = st.sc.nodes.map(n=>{ const p = ST_F.at(n.x, n.y); return {x:p.x, y:p.y, name:Math.max(n.label.length*7.4, (n.tag || '').length*7.1 + 26)/2 + 4, word:n.label.length*3.7 + 4, foot:n.low ? 66 : n.pips ? 34 : 20, tag:n.tag && !n.low ? 40 : 0}; });
+    let best = null; box.classList.remove('tight');
+    /* a very small phone: first everything, then without the notes over the parts and the worker dots (the numbers above say the same) */
+    for(const tight of [false, true]) for(let s = 1.1; s >= .14 && !best; s -= .04){
+      if(tight && !box.classList.contains('tight')){ box.classList.add('tight'); parts.forEach(p=>{ p.tag = 0; p.foot = 20; p.name = p.word; }); }
+      const B = parts.map(p=> at(p, s, 0, 0)), l = Math.min(...B.map(b=> b.l)), r = Math.max(...B.map(b=> b.r)), t = Math.min(...B.map(b=> b.t)), b = Math.max(...B.map(q=> q.b)); if(r - l > W - 16 || b - t > H - 12) continue;
+      for(let i = 0; i <= 14; i++) for(let j = 0; j <= 14; j++){
+        const x = 8 - l + (W - 16 - (r - l))*i/14, y = 6 - t + (H - 12 - (b - t))*j/14;
+        const hit = B.some(q=> busy.some(o=> q.l + x < o.x + o.w + 6 && q.r + x > o.x - 6 && q.t + y < o.y + o.h + 4 && q.b + y > o.y - 4)); if(hit) continue;
+        const off = Math.abs(i - 7) + Math.abs(j - 7); if(!best || off < best.off) best = {s, x, y, off};
+      }
     }
-  }
-  if(!best){ const c = parts.reduce((a, p)=> [a[0] + p.x/parts.length, a[1] + p.y/parts.length], [0, 0]); best = {s:.36, x:W/2 - c[0]*.36, y:H/2 - c[1]*.36}; }
+    return best;
+  };
+  let best = fit();
+  /* words keep their size when the camera steps back, so they may meet: push those parts apart and look again */
+  for(let k = 0; k < 24 && best && stApart(best.s, box.classList.contains('tight'), W < 480); k++) best = fit();
+  st.sc.nodes.forEach(n=>{ const g = st.nodes.get(n.id); if(g) g.to = [n.x, n.y]; });
+  if(!best){ const parts = st.sc.nodes.map(n=> ST_F.at(n.x, n.y)), c = parts.reduce((a, p)=> [a[0] + p.x/parts.length, a[1] + p.y/parts.length], [0, 0]); best = {s:.36, x:W/2 - c[0]*.36, y:H/2 - c[1]*.36}; }
   st.svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   st.camFrom = go && st.cam ? Object.assign({}, st.cam) : best; st.camTo = best; st.camT = go && st.cam ? performance.now() : -1e9; stCam(performance.now());
 }
