@@ -73,48 +73,26 @@ note = "16 GB for the 8B model, 141 GB for the 70B model. Every new server must 
 
 # ---------- chapters ----------
 [[sim]]
-id = "cold"
-title = "Why a new GPU server takes minutes"
-intro = "Traffic is rising and the autoscaler asks for one more server. Follow everything that has to happen before it can answer its first request. (Times are stated assumptions, typical of cloud GPU instances: real ones vary by provider and image.)"
-outro = "About 5.4 minutes for the 8B model, about 7.5 for the 70B model, most of it before a single weight is read. A web server in a container starts in seconds; a GPU server does not."
-data = {fleet = "20 servers ready"}
-stats = {"Time so far" = "0 s"}
+id = "live"
+title = "Ordered too late, live"
+live = "gpu-autoscaling"
+intro = "GPUs cost seven dollars an hour, so you want only as many as you need. But a new one needs more than five minutes until it says its first word. In ten minutes there will be a launch, and four times as many people. Can you be quick enough?"
+outro = "Count the people, keep some GPUs asleep, and put launches into the calendar. Now here comes one that nobody has told the loop about."
 step = [
-  {from = "scaler", to = "fleet", msg = "launch 1 GPU instance", talk = "One more server, please.", say = "The cloud must find a free GPU machine and boot it, with its drivers: about **4 minutes**.", ms = 240000, took = "machine boot", stats = {"Time so far" = "4 min"}},
-  {from = "fleet", to = "fleet", msg = "pull serving image (10 GB)", talk = "Fetching the serving software.", say = "The container image with the engine and GPU libraries is about 10 GB: about **40 s**.", ms = 40000, took = "image pull", stats = {"Time so far" = "4 min 40 s"}},
-  {from = "weights", to = "fleet", msg = "16 GB of weights at 1 GB/s", talk = "Loading the model into GPU memory.", say = "At about 1 GB/s from object storage, the 8B weights take **16 s**; the 70B weights take **141 s**.", ms = 16000, took = "weights load", stats = {"Time so far" = "4 min 56 s"}, ask = {q = "Which part of the wait grows with the model's size?", options = ["Booting the machine", "Loading the weights", "Pulling the image"], answer = 1, why = "Weights are parameters × bytes each. A 70B model has almost nine times as many bytes to move as an 8B one."}},
-  {from = "fleet", to = "fleet", msg = "warm-up: profile memory, capture kernels", talk = "Getting ready to serve.", say = "The engine measures free memory for the KV cache and prepares its GPU kernels: about **30 s**.", ms = 30000, took = "engine warm-up", stats = {"Time so far" = "5 min 26 s"}},
-  {from = "fleet", to = "router", msg = "ready: add me to the pool", talk = "Ready for requests.", say = "Only now does the router send it work. The health check must test a real generation, not just that the process is up.", data = {fleet = "21 servers ready"}},
+  {from = "users", to = "router", msg = "A quiet hour", kind = "how it works", t = "Twelve GPUs, two hundred people", say = "Two hundred people ask each second, and twelve GPUs answer them. They are **about two thirds busy**, so there is some room. An hour of this costs eighty-three dollars. Everything is fine, and you know that a launch is planned.", idea = "It is quiet. That is when you should think.", panel = "hour"},
+  {from = "users", to = "router", msg = "For the launch", kind = "problem", t = "Forty-seven, all day long", say = "At the launch, **eight hundred** a second will come. You could simply put enough GPUs there and leave them running. Nobody would ever wait. But most of the time, three of four would do nothing, for seven dollars an hour each.", idea = "You do not rent a stadium for a birthday party.", set = {n = 47, rps = 800}, panel = "hour"},
+  {from = "users", to = "router", msg = "A loop", kind = "solution", t = "It counts, and it orders", say = "So **a loop** does it. Every fifteen seconds it looks at how busy the GPUs are, and works out how many there should be so that they are 70% busy. In quiet hours there are twelve, and when more people come, there will be more.", idea = "Let somebody look who does not get tired.", set = {auto = 1, n = 12, rps = 200}, panel = "loop"},
+  {from = "users", to = "router", msg = "The launch", kind = "problem", t = "It has seen it, and orders", say = "It begins. In two minutes, four times as many people come. The loop sees it and **orders more GPUs**. But look at them: they stand there and load. The twelve old ones do all the work alone, and most people are sent away.", idea = "Ordered is not delivered.", set = {at = 14, rps = 800}, panel = "hour"},
+  {from = "users", to = "router", msg = "Why so slow?", kind = "insight", t = "Five and a half minutes", say = "A new GPU server first has to be **found and started**. Then it gets the program, then 16 GB of model, and then it warms up. Together that is more than five minutes. The launch needed two to get going.", idea = "With web servers it is seconds. With GPUs it is a coffee break.", panel = "start"},
+  {from = "users", to = "router", msg = "The wrong question", kind = "problem", t = "\"How busy are you?\"", say = "And there is a second mistake. The loop asks **\"how busy are you?\"**, and all say \"100%\". They cannot say more than that. So it orders a few, waits until they are there, asks again, and orders a few more. It goes up in small steps, while people leave.", idea = "A full glass does not tell you how much is being spilled.", set = {at = 20}, panel = "look"},
+  {from = "users", to = "router", msg = "Count the people", kind = "solution", t = "How many come, and how many wait", say = "Now it asks something else: **how many people come, and how many are waiting?** Then it knows at once that 47 are needed, and orders them all in one go. It still takes five minutes. But only once.", idea = "Ask for what you want to know.", set = {by = "line", at = 14}, panel = "look"},
+  {from = "users", to = "router", msg = "Asleep", kind = "solution", t = "They have the model already", say = "You keep **forty GPUs asleep**. They have been started before, have loaded everything, and were then put to sleep. Asleep, they cost a small part of the price. When they are needed, they wake up in a minute and a half, not in five.", idea = "Keep your shoes by the door.", set = {pool = 40}, panel = "pool"},
+  {from = "users", to = "router", msg = "The calendar", kind = "solution", t = "You knew when it would come", say = "But a launch is **no surprise**. You wrote the invitation yourself. So you put it into the calendar, and the loop orders the GPUs seven minutes before. When the first one comes, all of them are there. Nobody is sent away.", idea = "What you know, you should tell the machine.", set = {pool = 0, plan = 1}, panel = "plan"},
+  {from = "users", to = "router", msg = "How full?", kind = "trade-off", t = "Some empty chairs", say = "You could have them 90% busy, and pay less. But then there is **no room for a surprise**, and help is five minutes away. At 50% you sleep very well, and pay for it. The longer a new GPU needs, the more empty chairs you should have.", idea = "Slow help needs a big cushion.", set = {at = 30}, panel = "keep"},
+  {from = "users", to = "router", msg = "Going down", kind = "how it works", t = "Slowly, please", say = "The launch is over, and people leave. The loop does **not switch off at once**. It waits for five minutes, to see if they really stay away. If it was wrong, it would take another five to get them back.", idea = "Quick to come, slow to go.", set = {at = 49}, panel = "hour"},
+  {from = "users", to = "router", msg = "All together", kind = "complete design", t = "The complete design", say = "A loop that counts people, GPUs that are ordered **before** a launch you know of, a few asleep for those you do not, and a slow way down. Nobody was sent away, and it costs less than keeping them all.", idea = "With GPUs, being quick means being early.", set = {pool = 20, at = 30}, panel = "sum"},
 ]
 
-[[sim]]
-id = "launch"
-title = "Launch day: reactive scaling lags"
-intro = "At noon a launch adds 600 requests a second within two minutes, on top of about 200. The autoscaler reacts to a metric that is a minute old, and each new server takes 5.4 minutes to arrive."
-outro = "Over the two-hour launch, about 3% of requests were dropped, almost all in the first six minutes. The autoscaler did its job; the servers simply could not arrive faster."
-stats = {"Servers ready" = "15", "Dropped" = "0%"}
-step = [
-  {from = "users", to = "router", msg = "12:00 → 800 requests/s", talk = "The launch is live.", say = "Four times the traffic in two minutes."},
-  {from = "router", to = "fleet", msg = "15 servers: about 370/s max", talk = "We can only answer about 370 a second.", say = "Each server finishes about 25 a second at full batch; the rest are rejected or time out.", stats = {"Dropped" = "rising"}},
-  {from = "fleet", to = "metrics", msg = "queue and batch full", talk = "Requests are waiting everywhere.", say = "The signal is **requests waiting and running per server**, not CPU or GPU percent.", ask = {q = "Why is GPU utilisation a poor scaling signal for model servers?", options = ["GPUs do not report it", "It reads near 100% whenever anything runs, so it cannot tell a half-full batch from an overloaded one", "It is too expensive to read"], answer = 1, why = "The batch can grow a lot before each step slows down. Queue length and batch occupancy show real pressure."}},
-  {from = "metrics", to = "scaler", msg = "want 47 servers", talk = "We need 47 servers.", say = "800 ÷ (24.6 × 0.7) ≈ 47."},
-  {from = "scaler", to = "fleet", msg = "launch 32 instances", talk = "Starting 32 more.", say = "They arrive about **5.4 minutes** later. Until then, most of the extra traffic is dropped.", stats = {"Servers ready" = "15 → 47 at 12:07", "Dropped" = "3% of the launch"}},
-]
-
-[[sim]]
-id = "ready"
-title = "Warm pools and scheduled scaling"
-intro = "Two fixes. A warm pool keeps stopped machines that already have the image and weights on their local disk. And because the launch is in the calendar, a scheduled action can grow the fleet before it starts."
-outro = "With a scheduled scale-up at 11:45 nothing was dropped, and the day cost about $3,510 in GPU time instead of $8,750 for a fleet sized for the launch all day. A warm pool alone cuts the launch's dropped requests to about 1%."
-stats = {"Dropped in the launch" = "-", "GPU cost for the day" = "-"}
-step = [
-  {from = "scaler", to = "pool", msg = "wake 32 stopped instances", talk = "Wake the warm pool.", say = "Start the machine **60 s**, weights from local disk at about 5 GB/s **3 s**, warm-up **30 s**: about **1.5 minutes**.", ms = 93000, took = "warm start"},
-  {from = "pool", to = "fleet", msg = "ready in 1.5 min, not 5.4", talk = "We are serving.", say = "Stopped machines pay only for their disks. The gap is shorter, but still there.", stats = {"Dropped in the launch" = "≈ 1%"}},
-  {from = "scaler", to = "fleet", msg = "11:45 scheduled: at least 47", talk = "The launch is at noon; get ready now.", say = "A **scheduled action** raises the minimum before a known event, and lowers it again afterwards.", stats = {"Dropped in the launch" = "0%"}, ask = {q = "What should decide how far ahead to scale before a known event?", options = ["Always one hour", "The time a new server takes to become ready, plus a safety margin", "It does not matter"], answer = 1, why = "Ready capacity must exist when traffic arrives: start them at least one cold start earlier."}},
-  {from = "metrics", to = "scaler", msg = "14:10: quiet for 10 min → scale in", talk = "Traffic is back to normal.", say = "Scale in slowly; adding back costs minutes each time.", stats = {"GPU cost for the day" = "$3,510 vs $8,750 fixed"}, ask = {q = "Traffic falls at 14:00. Why wait 10 minutes before removing servers?", options = ["Clouds bill by the hour anyway", "If traffic comes back, every server removed costs another 5-minute cold start", "Removing servers is slow"], answer = 1, why = "A cooldown avoids flapping: removing and re-adding servers drops requests each time."}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "You are the autoscaler. The fleet runs an 8B model on H100s, about 25 answers a second per server. Find the fleet size for an ordinary evening, then for the launch, and see what one lost server does."
 rps = 300
@@ -159,18 +137,18 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "The cold start", text = ["Boot, image, weights, warm-up: minutes, not seconds.", "Bigger models take longer because more bytes must be loaded."], sim = "cold"},
-  {title = "Reactive scaling lags", text = ["The metric is a little old and the servers arrive minutes later.", "Requests in between are dropped or wait too long."], sim = "launch"},
-  {title = "Being ready", text = ["Warm pools shorten the start; scheduled actions start before known events.", "Scale in slowly after the peak."], sim = "ready"},
+  {title = "The cold start", text = ["Boot, image, weights, warm-up: minutes, not seconds.", "Bigger models take longer because more bytes must be loaded."], sim = "live"},
+  {title = "Reactive scaling lags", text = ["The metric is a little old and the servers arrive minutes later.", "Requests in between are dropped or wait too long."], sim = "live"},
+  {title = "Being ready", text = ["Warm pools shorten the start; scheduled actions start before known events.", "Scale in slowly after the peak."], sim = "live"},
 ]
 choose = [
   {q = "Your chat product gets sudden bursts after TV adverts, announced a week in advance. Reactive scaling drops requests for the first few minutes. What do you do?", option = [
-    {name = "Schedule a scale-up 15 minutes before each advert, and keep a warm pool for surprises", grade = "Strong", text = "Known events are scaled ahead of time; the warm pool covers the bursts nobody announced.", sim = "ready"},
+    {name = "Schedule a scale-up 15 minutes before each advert, and keep a warm pool for surprises", grade = "Strong", text = "Known events are scaled ahead of time; the warm pool covers the bursts nobody announced.", sim = "live"},
     {name = "Run the whole day sized for the advert peak", grade = "Weak", text = "It works, but costs about two and a half times as much for capacity used a few hours a week."},
   ]},
   {q = "Which metric should drive the GPU fleet's autoscaler?", option = [
     {name = "GPU utilisation percent", grade = "Weak", text = "It sits near 100% whenever anything runs, so it cannot show how full the batch is."},
-    {name = "Requests waiting and running per server, compared with what one server handles well", grade = "Strong", text = "Directly measures pressure on the batch and the queue.", sim = "launch"},
+    {name = "Requests waiting and running per server, compared with what one server handles well", grade = "Strong", text = "Directly measures pressure on the batch and the queue.", sim = "live"},
   ]},
 ]
 tradeoffs = [

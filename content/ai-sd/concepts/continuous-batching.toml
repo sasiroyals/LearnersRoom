@@ -37,51 +37,24 @@ note = "Each step reads all 16 GB of weights plus every running request's cache,
 
 # ---------- chapters ----------
 [[sim]]
-id = "one"
-title = "One request at a time"
-intro = "Start with the simplest server: it runs one request, finishes it, then takes the next."
-outro = "About 6 ms a step, so one user gets a fast 165 tokens a second, but the server finishes only 0.65 answers a second. GPU time per million output tokens: about $11.80. The GPU spent almost every step waiting on memory, not computing."
-data = {gpu = "batch 1"}
-stats = {"Answers/s" = "-", "$ per 1M tokens" = "-"}
+id = "live"
+title = "Sitting together, live"
+live = "continuous-batching"
+intro = "For every single token, a GPU reads its whole model from memory, 16 GB of it. That takes the same time whether one person is waiting for a token or thirty-two. So the question is not how fast it is, but how many sit at the table."
+outro = "Fill the seats, and keep them filled. Now a server works for one person at a time. Put it to use."
 step = [
-  {from = "router", to = "queue", msg = "request A", talk = "A request arrives.", say = "The server is idle, so A starts at once."},
-  {from = "queue", to = "gpu", msg = "run A alone", talk = "Just A.", say = "Prefill A's 1,000-token prompt (about 32 ms)."},
-  {from = "gpu", to = "gpu", msg = "step: read 16 GB → 1 token", talk = "One step, one token.", say = "Reading 16 GB of weights at about 2.7 TB/s takes about **6 ms**. The arithmetic for one token takes a fraction of that.", ms = 6, took = "one decode step at batch 1", ask = {q = "During that step the GPU's arithmetic units are mostly idle. Why?", options = ["The model is too small", "One token needs little arithmetic, but all the weights must still be read from memory", "Networking is slow"], answer = 1, why = "Decode is limited by memory bandwidth: the same weights must be read whether the step makes one token or hundreds."}},
-  {from = "gpu", to = "router", msg = "250 tokens in 1.5 s", talk = "A is done after about 1.5 seconds.", say = "Very fast for A: 165 tokens a second.", stats = {"Answers/s" = "0.65"}},
-  {from = "router", to = "queue", msg = "B, C, D… waiting", talk = "Meanwhile B, C and D have been waiting.", say = "Everyone else queues while one request has the whole GPU."},
-  {from = "gpu", to = "router", msg = "$6.88/h ÷ 0.65 answers/s", talk = "About $11.80 of GPU time per million output tokens.", say = "An expensive GPU doing a tiny amount of useful work per step.", stats = {"$ per 1M tokens" = "$11.80"}},
+  {from = "router", to = "queue", msg = "One by one", kind = "how it works", t = "Sixteen gigabytes for one token", say = "One person asks. For each token the GPU reads **all 16 GB** of the model, does a small sum, and writes one token. Six milliseconds. Then it reads all of it again, for the next token.", idea = "Nearly all of its time goes into reading.", panel = "one"},
+  {from = "router", to = "queue", msg = "Five a second", kind = "problem", t = "The others stand in line", say = "Now **five people** ask each second. The server works for one after the other and does not even finish one a second. The line grows, though the GPU hardly does any sums. It is busy, but not with work.", idea = "Busy is not the same as useful.", set = {rps = 5}, panel = "step"},
+  {from = "router", to = "queue", msg = "Together", kind = "solution", t = "A bus instead of a taxi", say = "So **thirty-two sit down together**. The GPU reads the model once and writes a token for each of them. A step takes a third longer, and gives thirty-two times as much. All who wait get on, and the bus leaves.", idea = "If you make the trip anyway, take everybody along.", set = {way = "static"}, panel = "group"},
+  {from = "router", to = "queue", msg = "The longest", kind = "problem", t = "They wait for the one who talks most", say = "Ten come each second, and it is **not enough again**. One wants a line, another a whole story, and the group ends only when the longest answer ends. Look at the lights under the GPU: one after the other goes out, and the seats stay empty.", idea = "More than half of the seats are paid for and unused.", set = {rps = 10}, panel = "group"},
+  {from = "router", to = "queue", msg = "Seat by seat", kind = "solution", t = "You get up, I sit down", say = "Nobody waits for a group any more. **After every token** the server looks: who is done gets up, and the next one sits down at once. The lights stay on. It is the same GPU, and it does three times as much.", idea = "Do not plan in groups what can be decided token by token.", set = {way = "cont"}, panel = "cont"},
+  {from = "router", to = "queue", msg = "Twenty", kind = "problem", t = "All seats are taken", say = "Twenty come each second, and now all **32 seats are taken** all the time. There is nothing left to gain by filling them better. But the GPU still spends most of a step on reading. It could do sums for more people meanwhile.", idea = "First fill the seats, then ask for more of them.", set = {rps = 20}, panel = "seats"},
+  {from = "router", to = "queue", msg = "More seats", kind = "solution", t = "Sixty-four", say = "With **sixty-four seats** everyone finds a place. A step now takes ten milliseconds instead of eight. Each one gets their tokens a little more slowly, and nobody notices, because they still come much faster than you read.", idea = "Give a little speed, get a lot of room.", set = {seats = 64}, panel = "seats"},
+  {from = "router", to = "queue", msg = "Even more?", kind = "problem", t = "256 seats, and not one answer more", say = "Thirty a second. So **256 seats**? Now the sums take longer than the reading, and a step takes four times as long. The same number of answers come out, and each person gets only 24 tokens a second. The line has moved inside.", idea = "More seats do not make a kitchen cook faster.", set = {rps = 30, seats = 256}, panel = "limit"},
+  {from = "router", to = "queue", msg = "A second one", kind = "solution", t = "Back to 64, and another GPU", say = "You go back to **64 seats** and put a second server next to it. That is the only thing that helps when the sums are the limit. The seats now protect the speed: whoever sits gets their tokens quickly.", idea = "Know which of the two limits you have hit.", set = {seats = 64, n = 2}, panel = "limit"},
+  {from = "router", to = "queue", msg = "All together", kind = "complete design", t = "The complete design", say = "Everyone who comes takes the next free seat. There are as many seats as the GPU can do sums for, and more servers when that is not enough. An answer costs a fortieth of what it cost one by one.", idea = "A GPU is a bus. Do not drive it for one.", panel = "sum"},
 ]
 
-[[sim]]
-id = "static"
-title = "Static batching: wait for the slowest"
-intro = "Next idea: run 32 requests together. Each step reads the weights once and makes 32 tokens. But this server starts a batch only when it is full and frees it only when every request in it has finished."
-outro = "Every step now makes 32 tokens for little extra time, but answers in the batch range from 50 to 1,000 tokens. Slots that finished early sit empty until the longest answer ends, and new requests wait outside the whole time."
-data = {gpu = "batch 32, waiting for the longest"}
-step = [
-  {from = "router", to = "queue", msg = "32 requests", talk = "Thirty-two requests have arrived.", say = "The server waits until it has a full batch, then starts all 32 together."},
-  {from = "queue", to = "gpu", msg = "start batch of 32", talk = "All 32 at once.", say = "Each step reads the weights once and writes 32 tokens: about **7.8 ms** a step instead of 6."},
-  {from = "gpu", to = "router", msg = "short answers done at step 50", talk = "Several 50-token answers are finished.", say = "Their slots are now empty, but the batch is not finished."},
-  {from = "gpu", to = "gpu", msg = "…steps 51 to 1,000", talk = "One 1,000-token answer keeps the batch alive.", say = "The batch runs until its **longest** answer ends.", ms = 7800, took = "1,000 steps at about 7.8 ms", ask = {q = "Answers average 250 tokens but the batch runs 1,000 steps. Roughly what share of slot-steps did useful work?", options = ["All of them", "About a quarter", "Almost none"], answer = 1, why = "250 useful steps per slot on average, out of 1,000: about 25%. The rest are empty slots waiting for the longest answer."}},
-  {from = "router", to = "queue", msg = "new requests wait", talk = "New arrivals have been waiting all this time.", say = "Requests that arrived after the start could not join, however many slots were empty."},
-]
-
-[[sim]]
-id = "continuous"
-title = "Continuous batching"
-intro = "Modern inference engines schedule at every step instead of every batch: a finished request leaves at once, and a waiting one takes its slot at the next step."
-outro = "The batch stays full at 256, so each step makes 256 tokens and reads about 1,000 prompt tokens of new requests in about 42 ms: about 25 answers a second, almost forty times the one-at-a-time server, at about $0.31 per million tokens. Each user now gets about 24 tokens a second instead of 165, still about five times faster than anyone reads."
-data = {gpu = "batch 256"}
-stats = {"Answers/s" = "-", "Per user" = "-"}
-step = [
-  {from = "queue", to = "gpu", msg = "fill 256 slots", talk = "Every slot full.", say = "**Continuous batching** (also called in-flight or iteration-level batching): the scheduler fills free slots before every step."},
-  {from = "gpu", to = "gpu", msg = "step: 256 tokens in 42 ms", talk = "256 tokens in one step.", say = "Reading the weights plus 256 requests' caches takes about 20 ms, but the arithmetic for 256 new tokens plus the pieces of new prompts read in the same step takes about 42 ms. At this size the step is limited by arithmetic, not memory.", ms = 42, took = "one step at batch 256"},
-  {from = "gpu", to = "router", msg = "request 17 done", talk = "Request 17 finished.", say = "It leaves the batch immediately.", ask = {q = "Request 17 has finished. What happens to its slot?", options = ["It stays empty until the whole batch ends", "A waiting request takes it before the next step", "The server restarts the batch"], answer = 1, why = "Continuous batching admits new requests at every step, so slots are never idle while anyone waits."}},
-  {from = "queue", to = "gpu", msg = "next request joins", talk = "Its slot is taken at the next step.", say = "No waiting for a whole batch to end.", stats = {"Answers/s" = "25"}, ask = {q = "Each step went from 6 ms (batch 1) to 42 ms (batch 256). What happened to each user's speed?", options = ["It went up", "It fell from about 165 to about 24 tokens a second", "It did not change"], answer = 1, why = "Every user waits for the whole step, so per-user speed is 1 ÷ step time. The server's total output rose almost fortyfold."}},
-  {from = "gpu", to = "router", msg = "24 tokens/s per user", talk = "Each user sees about 24 tokens a second.", say = "That is the trade: a slower stream for each user, a much cheaper answer for everyone. Here a batch of 64 would already give the same 25 answers a second at about 96 tokens a second each: past that size the arithmetic is full, and a bigger batch only slows everyone.", stats = {"Per user" = "24 tokens/s"}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Two pools serve the same chat traffic with the same 8B model on H100s. The first runs one request at a time; the second uses continuous batching. Their capacities come from the same memory and bandwidth maths. Try to keep the first pool alive."
 rps = 100
@@ -138,18 +111,18 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "One at a time wastes the GPU", text = ["Each step reads every weight to make one token. The arithmetic units mostly wait.", "Fast for one user, very expensive per answer."], sim = "one"},
-  {title = "Static batches waste slots", text = ["A batch of 32 shares each step, but runs until its longest answer ends.", "Finished slots sit empty and new requests wait outside."], sim = "static"},
-  {title = "Continuous batching keeps it full", text = ["The scheduler fills free slots before every step, so the batch stays at its limit.", "Thirty times the answers of the one-at-a-time server, at a slower but still comfortable speed per user."], sim = "continuous"},
+  {title = "One at a time wastes the GPU", text = ["Each step reads every weight to make one token. The arithmetic units mostly wait.", "Fast for one user, very expensive per answer."], sim = "live"},
+  {title = "Static batches waste slots", text = ["A batch of 32 shares each step, but runs until its longest answer ends.", "Finished slots sit empty and new requests wait outside."], sim = "live"},
+  {title = "Continuous batching keeps it full", text = ["The scheduler fills free slots before every step, so the batch stays at its limit.", "Thirty times the answers of the one-at-a-time server, at a slower but still comfortable speed per user."], sim = "live"},
 ]
 choose = [
   {q = "Users of a premium tier complain their answers stream too slowly (about 25 tokens a second). What should you change?", option = [
     {name = "Remove batching for premium users", grade = "Weak", text = "Each premium user would take a whole GPU: almost forty times the cost per answer."},
-    {name = "Run premium traffic on servers with a lower batch limit, so steps are shorter", grade = "Strong", text = "A batch of 64 steps in about 10 ms: about 96 tokens a second per user, at the same cost per answer, because at 256 the extra requests only made the steps longer.", sim = "continuous"},
+    {name = "Run premium traffic on servers with a lower batch limit, so steps are shorter", grade = "Strong", text = "A batch of 64 steps in about 10 ms: about 96 tokens a second per user, at the same cost per answer, because at 256 the extra requests only made the steps longer.", sim = "live"},
     {name = "Buy faster networking", grade = "Weak", text = "The time is in the GPU step, not the network."},
   ]},
   {q = "Your inference server uses static batches of 32. Answers vary from 50 to 1,000 tokens. What is the biggest win?", option = [
-    {name = "Switch to continuous batching", grade = "Strong", text = "Slots are refilled the moment a request finishes, so the GPU stops waiting for the longest answer.", sim = "static"},
+    {name = "Switch to continuous batching", grade = "Strong", text = "Slots are refilled the moment a request finishes, so the GPU stops waiting for the longest answer.", sim = "live"},
     {name = "Make the static batch bigger", grade = "Good", text = "More tokens per step, but even more slots sit idle behind the longest answer."},
   ]},
 ]

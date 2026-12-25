@@ -46,49 +46,25 @@ note = "Cache blocks for prompt starts that many requests share, found by hashin
 
 # ---------- chapters ----------
 [[sim]]
-id = "reserve"
-title = "Reserving the whole window"
-intro = "A small GPU server, an L4 with 24 GB, runs the 8B model with about 5.5 GB left for cache. It reserves the full 4,096-token window for every request, just in case."
-outro = "Each request reserved about 537 MB but used about 147 MB on average, so three quarters of the cache memory was empty yet unusable. Only 10 requests fit, and the server finished about half an answer a second."
-data = {static = "5.5 GB free"}
-stats = {"Requests running" = "0", "Memory reserved but unused" = "-"}
+id = "live"
+title = "Loose pages, live"
+live = "kv-paging"
+intro = "Every chat needs a notebook in the memory of the GPU, and nobody knows how thick it will get. The careful way is to keep a whole book for each. Then the shelf is full of empty books, and people stand outside."
+outro = "Hand out pages, keep the same start once, and send people to where it is. Now forty customers come to one GPU full of empty books."
 step = [
-  {from = "router", to = "static", msg = "request: 1,000 in, ~250 out", talk = "A chat request.", say = "The server cannot know how long the answer will be, so it reserves room for the maximum: 4,096 tokens × 131 KB = **537 MB**."},
-  {from = "static", to = "static", msg = "reserve 537 MB", talk = "537 MB set aside.", say = "This request will hold about 1,125 tokens on average, about **147 MB**.", stats = {"Requests running" = "1", "Memory reserved but unused" = "73%"}, ask = {q = "5.5 GB is free. How many requests can this server run at once?", options = ["About 10", "About 37", "About 256"], answer = 0, why = "5.5 GB ÷ 537 MB ≈ 10. Using only what is needed (147 MB) would fit about 37."}},
-  {from = "router", to = "static", msg = "requests 2 to 10", talk = "More requests.", say = "Each takes another 537 MB.", stats = {"Requests running" = "10"}},
-  {from = "router", to = "static", msg = "request 11", talk = "And another.", say = "No room left, though most of the reserved memory is empty.", data = {static = "full: 10 requests, 73% empty"}},
-  {from = "static", to = "router", msg = "0.55 answers/s", talk = "About half an answer a second.", say = "Small batches waste the GPU's bandwidth just as running one request at a time does."},
+  {from = "router", to = "static", msg = "It grows", kind = "how it works", t = "A little longer with every token", say = "A chat begins with a thousand tokens in its notebook. With each token of the answer it gets **a little longer**, and at the end it is thrown away. How long will it be? Nobody knows before, not even the model.", idea = "You have to plan for something you cannot know.", panel = "grow"},
+  {from = "router", to = "static", msg = "A book for each", kind = "how it works", t = "To be on the safe side", say = "So the server is careful. For each chat it keeps **a whole book free**, for the longest chat that is allowed. That is 537 MB. A usual chat fills 147 of them, and the rest stays empty, but nobody else may use it.", idea = "Safe, and very generous with something dear.", panel = "kept"},
+  {from = "router", to = "static", msg = "Full of nothing", kind = "problem", t = "Ten chats, and no room", say = "A little more than one a second come, and **the memory is full** after ten chats. Look at the map: red is kept and empty. The GPU could do three times as many, if it only had somewhere to write.", idea = "It is not full. It is reserved.", set = {rps = 1.2}, panel = "kept"},
+  {from = "router", to = "static", msg = "Pages", kind = "solution", t = "You get one when you need one", say = "Now memory is handed out **in small pages** of sixteen tokens. Whoever writes on gets the next one. Nobody keeps anything for later. Suddenly 37 chats fit, on the same GPU, and the line is gone.", idea = "Do not book a hall for a talk of unknown size.", set = {page = 1}, panel = "kept"},
+  {from = "router", to = "static", msg = "The list", kind = "insight", t = "They need not lie together", say = "Ann's first page is here, her second one over there. That does not matter, because **a list** knows where each of them is. And when Ann is done, all her pages are free at once, for whoever comes next. No gaps are left that fit nobody.", idea = "Your computer has done this with its own memory for sixty years.", panel = "list"},
+  {from = "router", to = "static", msg = "The same words", kind = "problem", t = "Thirty-seven times the same page", say = "Two and a bit come each second, and it is full again. But look at what is written there: each chat begins with **the same five hundred tokens**, the rules. They lie in the memory once for each chat, and each time the GPU has read them anew.", idea = "It has learned the same poem thirty-seven times.", set = {rps = 2.4}, panel = "share"},
+  {from = "router", to = "static", msg = "Once for all", kind = "solution", t = "Everybody looks at the same page", say = "The pages with the rules are **kept once**, and all lists point to them. Only what comes after is one's own. Now 66 chats fit, nearly twice as many. And the GPU need not read the rules again, so the first token comes sooner too.", idea = "What is the same for all is needed only once.", set = {share = 1}, panel = "share"},
+  {from = "router", to = "static", msg = "Forty customers", kind = "problem", t = "Forty different beginnings", say = "It goes well, and **forty customers** come, each with rules of their own. Two GPUs share the work, and any chat can go to either. So in the end both keep all forty starts. That fills half of the room, and only a few chats fit next to it.", idea = "Now the shared pages take the place of people.", set = {kinds = 40, n = 2, rps = 4}, panel = "send"},
+  {from = "router", to = "static", msg = "To where it is", kind = "solution", t = "Ann always goes to the left", say = "The router remembers **where which start lies**, and sends people there. Each GPU keeps only twenty of them, and has more room for chats. If one of them gets too full, a chat may go to the other one all the same.", idea = "Bring the people to the page, not the page to the people.", set = {send = "same"}, panel = "send"},
+  {from = "router", to = "static", msg = "How large?", kind = "trade-off", t = "A page of sixteen tokens", say = "The last page of each chat is **only half full**, on average. With large pages, that is a lot of empty paper. With tiny ones, the list gets very long, and the GPU jumps around in it. Sixteen tokens lose next to nothing, and most servers use about that.", idea = "Small enough to waste nothing, large enough to be found.", panel = "size"},
+  {from = "router", to = "static", msg = "All together", kind = "complete design", t = "The complete design", say = "Pages when they are needed, the same beginning kept once, and a router that knows where it is. The same two GPUs do more than **four times** as much as with whole books.", idea = "Keep nothing for somebody who may never come.", panel = "sum"},
 ]
 
-[[sim]]
-id = "paged"
-title = "Paged memory: blocks on demand"
-intro = "Now the same L4 runs a server with a paged KV cache (the idea behind vLLM's PagedAttention). Cache is handed out in blocks of 16 tokens, only when tokens are written, like pages of virtual memory."
-outro = "With memory handed out as needed, about 37 requests fit instead of 10, and the server finishes about 1.65 answers a second instead of 0.55. Nothing about the model changed; only how its memory is managed."
-data = {paged = "5.5 GB free"}
-stats = {"Requests running" = "0"}
-step = [
-  {from = "router", to = "paged", msg = "request: 1,000 in", talk = "A chat request.", say = "The prompt needs 1,000 ÷ 16 = 63 blocks. Only those are given out."},
-  {from = "paged", to = "paged", msg = "63 blocks, then 1 more per 16 tokens", talk = "A new block every 16 tokens written.", say = "Blocks need not sit next to each other in memory; a small table maps each request's tokens to its blocks.", stats = {"Requests running" = "1"}, ask = {q = "Why hand out memory in small blocks rather than one piece per request?", options = ["Blocks are faster to read", "Memory is only taken as tokens are written, and freed blocks fit anywhere, so nothing is reserved in vain", "GPUs require it"], answer = 1, why = "Like pages in an operating system: no big empty reservations and no fragmentation."}},
-  {from = "router", to = "paged", msg = "requests 2 to 37", talk = "More requests.", say = "Each holds only what it has used: about 147 MB on average.", stats = {"Requests running" = "37"}, ask = {q = "A request finishes after 80 tokens instead of 250. What happens to its memory?", options = ["It stays reserved until the batch ends", "Its blocks go straight back to the free list for the next request", "The server restarts"], answer = 1, why = "Blocks are returned the moment a request ends, so short answers free memory early."}},
-  {from = "paged", to = "router", msg = "1.65 answers/s", talk = "Three times the answers.", say = "A bigger batch uses each step's weight read for more requests.", data = {paged = "37 requests, almost no waste"}},
-]
-
-[[sim]]
-id = "prefix"
-title = "Sharing a prompt prefix"
-intro = "Every request to this support bot starts with the same 500-token instructions. Without sharing, each request computes and stores the cache for those 500 tokens again."
-outro = "The shared 500 tokens are prefilled once and stored once. Each request now prefills and stores only its own 500 tokens plus its answer: about 66 requests fit on the L4 and it finishes about 2.9 answers a second, nearly double again."
-data = {prefix = "empty"}
-step = [
-  {from = "router", to = "paged", msg = "500 shared + 500 own tokens", talk = "Same instructions, different question.", say = "The server hashes the prompt's blocks and looks for blocks it already has."},
-  {from = "paged", to = "prefix", msg = "lookup: first 31 blocks", talk = "Do we already have these 500 tokens?", say = "The first request finds nothing, computes the 500-token prefix and keeps its blocks.", data = {prefix = "500-token instructions"}},
-  {from = "router", to = "paged", msg = "next request, same prefix", talk = "Another question with the same instructions.", say = "This time the first 31 blocks are already there."},
-  {from = "prefix", to = "paged", msg = "hit: reuse 500 tokens", talk = "Reusing the cached instructions.", say = "**Prefix caching**: skip the prefill for the shared part and point to the same blocks.", ask = {q = "What two things does a prefix hit save?", options = ["Prefill arithmetic and cache memory for the shared tokens", "Network bandwidth and disk", "Nothing, it only changes the answer"], answer = 0, why = "The shared tokens are neither recomputed nor stored again."}},
-  {from = "paged", to = "router", msg = "≈ 2.9 answers/s", talk = "Nearly twice as many answers again.", say = "Half the prefill work and less cache per request. The router helps by sending requests with the same prefix to the same server."},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Two H100 pools run the same 8B model for a support bot whose prompts all start with the same 500-token instructions. One reserves the full 4,096-token window per request; the other uses a paged cache with prefix caching. Capacities come from the memory maths."
 rps = 100
@@ -135,17 +111,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Reserving wastes most of it", text = ["Reserving the maximum for every request leaves about three quarters of the cache unused.", "Few requests fit, so the GPU runs small, wasteful batches."], sim = "reserve"},
-  {title = "Paging hands out what is used", text = ["Small blocks on demand, returned as soon as a request ends.", "The same memory now holds several times as many requests."], sim = "paged"},
-  {title = "Shared prefixes are computed once", text = ["Identical prompt starts reuse the same blocks: no repeated prefill, no repeated storage.", "Put the fixed part of a prompt first and the changing part last so prefixes match."], sim = "prefix"},
+  {title = "Reserving wastes most of it", text = ["Reserving the maximum for every request leaves about three quarters of the cache unused.", "Few requests fit, so the GPU runs small, wasteful batches."], sim = "live"},
+  {title = "Paging hands out what is used", text = ["Small blocks on demand, returned as soon as a request ends.", "The same memory now holds several times as many requests."], sim = "live"},
+  {title = "Shared prefixes are computed once", text = ["Identical prompt starts reuse the same blocks: no repeated prefill, no repeated storage.", "Put the fixed part of a prompt first and the changing part last so prefixes match."], sim = "live"},
 ]
 choose = [
   {q = "Your prompts are: the user's question, then 2,000 tokens of fixed instructions and examples. Prefix caching gets almost no hits. Why?", option = [
     {name = "Prefix caching does not work for long prompts", grade = "Weak", text = "Long shared prefixes are where it helps most."},
-    {name = "The changing part comes first, so no two prompts share a starting prefix", grade = "Strong", text = "A prefix must match from the first token. Put the fixed instructions first and the question last, and almost every request hits.", sim = "prefix"},
+    {name = "The changing part comes first, so no two prompts share a starting prefix", grade = "Strong", text = "A prefix must match from the first token. Put the fixed instructions first and the question last, and almost every request hits.", sim = "live"},
   ]},
   {q = "Requests that share a document are spread at random over 20 servers. How can the router raise the prefix hit rate?", option = [
-    {name = "Route by a hash of the prompt's first blocks, so same-prefix requests land on the same server", grade = "Strong", text = "Each server then holds the prefixes its requests need. Fall back to the least busy server when one gets hot.", sim = "prefix"},
+    {name = "Route by a hash of the prompt's first blocks, so same-prefix requests land on the same server", grade = "Strong", text = "Each server then holds the prefixes its requests need. Fall back to the least busy server when one gets hot.", sim = "live"},
     {name = "Give every server more memory", grade = "Good", text = "More cache keeps more prefixes, but each prefix is still computed once per server it lands on."},
     {name = "Random is fine", grade = "Weak", text = "With 20 servers, each prefix is recomputed up to 20 times and stored 20 times."},
   ]},
