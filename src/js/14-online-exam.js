@@ -1,7 +1,7 @@
 /* 14-online-exam.js: the live design "Online exam". The same students come three times in three ways: all at nine, steadily while they write,
    and all at ten. What arrives is worked out from how many they are; the line at the end is really played out. */
 import { SD_LIVE } from './13s-story.js';
-import { kAt, kBars, kDiff, kDots, kKeep, kLoad, kMs, kN, kPart, kPct, kPlay, kRow, kStats } from './13u-live-kit.js';
+import { kAt, kBars, kDiff, kDots, kKeep, kLoad, kN, kPart, kPct, kPlay, kRow, kStats } from './13u-live-kit.js';
 {
 const APPS = 20, SMALL = 5000, WIRE = 10, PAPER = 2, SHARDS = 8, WRITE = 8000, LINE = 500000, RTT = 40, OPEN = 10, HAND = 5, TURN = 180;
 /* servers; small answers each gives in a second; Gb/s each can send; MB of a paper; machines for answers, writes each does; what the line takes; seconds in which all open the paper, in which all hand in, and between two pages a student turns */
