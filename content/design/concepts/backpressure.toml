@@ -63,49 +63,23 @@ y = 420
 note = "The real limit behind everything. Protecting it is the point of shedding upstream."
 
 [[sim]]
-id = "pileup"
-title = "Queue everything: everyone times out"
-intro = "A flash sale sends 1,500 requests a second to an API that can finish 1,000. Clients give up after one second. The API queues everything it cannot serve yet."
-outro = "The API never stopped working at full speed, yet almost nobody got an answer in time: the queue made every request wait longer than its client was willing to. Unbounded queues turn overload into failure for everyone, and keep the server busy with work nobody wants after the spike ends."
-data = {api = "queue: 0"}
-stats = {"Answered in time" = "100%"}
+id = "live"
+title = "Backpressure and load shedding, live"
+live = "backpressure"
+intro = "Corner Cart is an online shop on one server. People wait one second for an answer and then leave, as people do. Watch what the server does for those who already left. Everything on the board is a running model."
+outro = "You said no early, chose who hears it first, and let a hungry program take only what was free. Now operate the same server yourself."
 step = [
-  {from = "client", to = "gw", msg = "1,500 requests/s", talk = "Sale! Everyone at once!", say = "Arrivals are 1.5 times what the API can finish."},
-  {from = "gw", to = "api", msg = "all passed through", talk = "Here they all are.", say = "The gateway passes everything on."},
-  {from = "api", to = "db", msg = "1,000/s, flat out", talk = "As fast as I can.", say = "The API serves 1,000 a second. 500 a second pile up in its queue.", data = {api = "queue: 5,000 after 10 s"}},
-  {from = "api", to = "api", msg = "queue grows 500/s", talk = "Waiting time: 5 seconds and rising.", say = "After 10 seconds the queue holds 5,000 requests, a 5-second wait.", ms = 5000, took = "waiting in the queue", stats = {"Answered in time" = "under 10%"}, ask = {q = "A request reaches the front after 5 seconds. Its client gave up after 1. What happens?", options = ["The client gets its answer", "The API does the work anyway, and the answer goes nowhere", "It is skipped automatically"], answer = 1, why = "Without deadlines, the server cannot tell the client has left. It spends capacity on dead requests, which makes the next ones even later."}},
-  {from = "gw", to = "client", msg = "too late", talk = "Here's your answer… hello?", say = "Answers arrive after clients have given up and retried, adding even more load."},
-]
-
-[[sim]]
-id = "shed"
-title = "Bound the queue and say no early"
-intro = "Same burst. Now the API keeps at most half a second of work queued and rejects the rest straight away with 429 Too Many Requests and a Retry-After header. Checkout requests get priority."
-outro = "The API still did 1,000 requests a second, but every one it accepted was answered quickly, checkout was never shed, and rejected clients knew at once to retry later. Saying no early is how a system stays useful under overload."
-data = {api = "queue limit: 500"}
-stats = {"Answered in time" = "100% of accepted"}
-step = [
-  {from = "client", to = "gw", msg = "1,500 requests/s", talk = "Sale again!", say = "The same burst arrives."},
-  {from = "gw", to = "api", msg = "checkout first", talk = "Checkout requests go to the front.", say = "The gateway tags checkout as critical and browsing as sheddable."},
-  {from = "api", to = "db", msg = "1,000/s", talk = "Full speed, short queue.", say = "The API works as before, but its queue never holds more than 500.", data = {api = "queue: 500 (full)"}},
-  {from = "api", to = "gw", msg = "429, Retry-After: 2", talk = "Full. Try again in 2 seconds.", say = "Excess **browsing** requests are rejected in a millisecond, before any work is done.", ask = {q = "Why reject at once instead of letting them wait?", options = ["To be rude", "A fast no costs almost nothing and lets the client back off; a slow yes after its timeout is wasted work", "Because 429 is faster to send"], answer = 1, why = "Rejected early, the work is never started. Clients that honour Retry-After spread their retries out."}},
-  {from = "gw", to = "client", msg = "429 for some browsing", talk = "Busy, please retry shortly.", say = "About 40% of browsing (500 of 1,200 a second) gets a quick 429. Checkout is never shed.", stats = {"Answered in time" = "every accepted request"}},
-  {from = "gw", to = "client", msg = "orders placed", talk = "Your order is confirmed.", say = "Every accepted request is answered within half a second."},
-]
-
-[[sim]]
-id = "pull"
-title = "Backpressure: let the consumer set the pace"
-intro = "Background work goes through a queue. Workers pull jobs only when they have capacity, and the queue's length tells the producer when to slow down."
-outro = "Pulling means workers can never be overwhelmed: they take what they can handle. The queue absorbed the burst, and when it grew past a threshold the producer slowed its own non-urgent work. That chain, from the slowest part back to the source, is backpressure."
-data = {queue = "depth: 0"}
-step = [
-  {from = "api", to = "queue", msg = "2,000 jobs/s", talk = "Thumbnails for every new photo.", say = "A burst of background jobs."},
-  {from = "worker", to = "queue", msg = "give me 10", talk = "I have room for 10.", say = "Workers **pull** a batch when they have room. They are never pushed more than they can take.", data = {queue = "depth: growing"}},
-  {from = "queue", to = "worker", msg = "10 jobs", talk = "Here are 10.", say = "Workers process 800 a second in total; 1,200 a second accumulate.", ask = {q = "The queue keeps growing for minutes. What should happen?", options = ["Nothing, queues are infinite", "Producers are told to slow down or defer non-urgent work, and workers are scaled up", "Workers should pull faster than they can process"], answer = 1, why = "A growing backlog is the signal. Feed it back to the producer and to autoscaling."}},
-  {from = "queue", to = "api", msg = "depth over 100,000", talk = "I'm getting very long.", say = "The queue depth crosses an alert threshold.", data = {queue = "depth: 100,000"}},
-  {from = "api", to = "queue", msg = "defer low-priority jobs", talk = "Fine: thumbnails for old albums can wait until tonight.", say = "The producer slows down its optional work. Urgent jobs still flow.", data = {queue = "depth: falling"}},
-  {from = "worker", to = "db", msg = "steady writes", talk = "Same steady pace.", say = "The database never sees the burst at all.", ask = {q = "Where did the burst go?", options = ["It was lost", "It waited in the queue, which the workers drained at their own pace", "The database absorbed it"], answer = 1, why = "A queue with pulling consumers turns a burst into a backlog; the slowest part sets the pace."}},
+  {from = "client", to = "gw", msg = "A calm evening", kind = "how it works", t = "A calm evening", say = "140 shoppers a second, and the server can do 200. It is 70% busy and nearly every answer is quick. Some requests are for the page itself, others for the little box \"you may also like\".", idea = "Up to its limit, a server needs no rules.", set = {rps = 140}},
+  {from = "client", to = "gw", msg = "A busy evening", kind = "problem", t = "Everyone waits, and nobody gets an answer", say = "Now 260 a second arrive. All of them join the line, and the line grows. After a few seconds everyone in it has waited longer than a second. Useful answers do not drop to 200. They drop to almost **nothing**.", idea = "A line without a limit turns a little too much into a full outage.", set = {rps = 260}, panel = "useful"},
+  {from = "client", to = "gw", msg = "Wasted work", kind = "insight", t = "Busy with answers nobody reads", say = "Follow a red dot back. The server worked on it for the full 20 ms, but the shopper had left. The server is 100% busy, and nearly all of its work goes into the bin.", idea = "Count useful answers, not work done.", panel = "waste"},
+  {from = "client", to = "gw", msg = "They try again", kind = "problem", t = "And then they press reload", say = "People who get nothing try again, up to twice. Each try is a new request in the same line, so the server is now asked for far more than before, by the same number of people.", idea = "Trouble brings more traffic. That is why it does not go away by itself.", set = {again = 2}, panel = "waste"},
+  {from = "client", to = "gw", msg = "A short line", kind = "solution", t = "At most twenty may wait", say = "Now only twenty may stand in line. Everyone else hears **\"busy, try later\"** at once, which costs the server almost nothing. Those who are let in are answered in time, and the server is useful again.", idea = "This is load shedding: say no early to keep the yes fast.", set = {q = 20}, panel = "useful"},
+  {from = "client", to = "gw", msg = "Too long a line", kind = "trade-off", t = "Why not let 400 wait?", say = "It sounds kinder. But 400 people at 200 a second is two seconds of waiting, and people leave after one. It is the same outage as before, only with a limit on it.", idea = "A line may be as long as people are willing to wait, and no longer.", set = {q = 400}, panel = "line"},
+  {from = "client", to = "gw", msg = "Too short a line", kind = "trade-off", t = "And why not only one?", say = "On a calmer evening, with 170 a second, a line of one refuses people although the server has room. Requests come in little bunches, and a bunch needs a place to stand for a moment.", idea = "Too short refuses for nothing. Too long answers for nobody.", set = {q = 1, rps = 170, again = 0}, panel = "line"},
+  {from = "client", to = "gw", msg = "Who first?", kind = "solution", t = "Not everyone matters the same", say = "Back to twenty places and the busy evening. The box \"you may also like\" is nice, but nobody comes for it. So when the line fills up, those requests are refused first, and shoppers who want to pay get through.", idea = "Choose what to drop while it is calm, not while it burns.", set = {q = 20, rps = 260, again = 2, prio = 1}, panel = "who"},
+  {from = "client", to = "gw", msg = "An import", kind = "problem", t = "A program that never waits", say = "At night, 140 shoppers and a program that imports new products. It sends 300 rows a second, as fast as it can, and does not care who else is waiting. Paying shoppers are refused because of it.", idea = "A sender that does not listen can fill any line.", set = {rps = 140, imp = "push"}, panel = "who"},
+  {from = "client", to = "gw", msg = "Slow down", kind = "solution", t = "Let the server set the pace", say = "The import now sends one row, waits until it is **done**, and sends the next. When the server is busy, \"done\" comes later, so the import slows down by itself.", idea = "This is backpressure: the slow side sets the speed of the fast side.", set = {imp = "pull"}, panel = "who"},
+  {from = "client", to = "gw", msg = "The whole design", kind = "complete design", t = "The design that bends", say = "The busy evening again, with everything at once: people who try again, suggestions, and the import. The line is short, suggestions go first, the import takes what is left, and paying shoppers get their answer.", idea = "Short lines, an early no, the right order, and senders that listen.", set = {rps = 260}, panel = "sum"},
 ]
 
 [play]
@@ -153,19 +127,19 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Why unbounded queues fail", text = ["When arrivals exceed capacity, a queue only converts the excess into waiting. Once waits exceed client timeouts, every answer is wasted, and retries add more load.", "The server stays busy, which hides the problem on CPU graphs: watch goodput and queue time instead."], sim = "pileup"},
-  {title = "Shed early, by priority", text = ["Bound the queue and reject the excess immediately with 429 and Retry-After. Decide in advance what to shed first.", "Cheap rejections at the edge protect the expensive work behind them."], sim = "shed"},
-  {title = "Backpressure through the chain", text = ["Consumers that pull work can never be overloaded. The backlog becomes a signal: slow the producer, defer optional work, scale consumers.", "Every link from the database back to the user should have a limit and a way to say so."], sim = "pull"},
+  {title = "Why unbounded queues fail", text = ["When arrivals exceed capacity, a queue only converts the excess into waiting. Once waits exceed client timeouts, every answer is wasted, and retries add more load.", "The server stays busy, which hides the problem on CPU graphs: watch goodput and queue time instead."], sim = "live"},
+  {title = "Shed early, by priority", text = ["Bound the queue and reject the excess immediately with 429 and Retry-After. Decide in advance what to shed first.", "Cheap rejections at the edge protect the expensive work behind them."], sim = "live"},
+  {title = "Backpressure through the chain", text = ["Consumers that pull work can never be overloaded. The backlog becomes a signal: slow the producer, defer optional work, scale consumers.", "Every link from the database back to the user should have a limit and a way to say so."], sim = "live"},
 ]
 choose = [
   {q = "During a flash sale the API is at 150% of capacity and p99 is 40 seconds. What do you change first?", option = [
-    {name = "Make the request queue bigger", grade = "Weak", text = "Waits get even longer; clients time out and retry, adding load.", sim = "pileup"},
-    {name = "Bound the queue, return 429 with Retry-After, shed browsing before checkout", grade = "Strong", text = "Accepted requests stay fast, revenue paths are protected, and clients back off.", sim = "shed"},
+    {name = "Make the request queue bigger", grade = "Weak", text = "Waits get even longer; clients time out and retry, adding load.", sim = "live"},
+    {name = "Bound the queue, return 429 with Retry-After, shed browsing before checkout", grade = "Strong", text = "Accepted requests stay fast, revenue paths are protected, and clients back off.", sim = "live"},
     {name = "Raise client timeouts to 60 seconds", grade = "Weak", text = "Users still leave, and each waiting request holds resources longer."},
   ]},
   {q = "A producer can write to a queue far faster than consumers can process. What keeps this safe?", option = [
     {name = "Push messages to consumers as fast as they arrive", grade = "Weak", text = "Consumers are overwhelmed and crash, losing in-flight work."},
-    {name = "Consumers pull at their own pace; queue depth alerts and drives autoscaling and producer throttling", grade = "Strong", text = "Load never exceeds what consumers can take, and the backlog is visible and acted on.", sim = "pull"},
+    {name = "Consumers pull at their own pace; queue depth alerts and drives autoscaling and producer throttling", grade = "Strong", text = "Load never exceeds what consumers can take, and the backlog is visible and acted on.", sim = "live"},
   ]},
 ]
 tradeoffs = [

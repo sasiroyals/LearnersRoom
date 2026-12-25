@@ -5,6 +5,7 @@
    yields what happens to it:
      yield 12                            12 ms pass
      yield ['go', a, b, ms, cls]         it crosses the wire a-b towards b ('back': towards a)
+     (a sixth value: how long it is drawn on the wire, when the real hop is too quick to see)
      yield ['in', S, ms, from]           it waits for a free worker of station S, then is worked on for ms
      yield ['take', S, from]             it waits for a place in S and keeps it until s.free(S)
      yield ['all', [gen, gen]]           parts of it run at the same time; it goes on when all are done
@@ -29,8 +30,8 @@ export function kPlay({n, rate, seed, make, setup, keep, look = 0}){
     const x = g.next(); if(x.done){ if(end) end(); else r.t3 = s.t; return; }
     const v = x.value; const on = ()=> step(r, g, end);
     if(typeof v==='number') return push(s.t + v, on);
-    const [k, a, b, ms, cls] = v;
-    if(k==='go' || k==='back'){ leg(r, [GO, a, b, s.t, s.t + Math.max(look, ms), cls || (r.bg ? 'ask' : k==='go' ? 'req' : 'res'), k==='back']); return push(s.t + ms, on); }
+    const [k, a, b, ms, cls, seen] = v;
+    if(k==='go' || k==='back'){ leg(r, [GO, a, b, s.t, s.t + Math.max(seen || look, ms), cls || (r.bg ? 'ask' : k==='go' ? 'req' : 'res'), k==='back']); return push(s.t + ms, on); }
     if(k==='all'){ let open = a.length; if(!open) return on(); a.forEach(c=> step(r, c, ()=>{ if(!--open) on(); })); return; }
     if(k==='in' || k==='take'){
       const from = k==='in' ? ms : b, t = s.t, S = a, look = k==='in' ? cls : ms;
@@ -46,7 +47,7 @@ export function kPlay({n, rate, seed, make, setup, keep, look = 0}){
   push(s.exp(1000/(typeof rate==='function' ? rate(0) : rate)), arrive);
   while(H.length){ const e = pop(); s.t = e.t; e.f(); }
   if(keep) out.sort((a, b)=> a.t0 - b.t0);
-  if(look) out.forEach(r=>{ r.show = Math.max(r.t3, ...r.leg.map(l=> l[4])); });
+  if(keep) out.forEach(r=>{ r.show = Math.max(r.t3, ...r.leg.map(l=> l[4])); });
   out.sim = s; return out;
 }
 /* ---------- the front of most designs: users, one address, a fleet of equal servers ----------
