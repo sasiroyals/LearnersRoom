@@ -5540,7 +5540,7 @@ body.lr-fetching{cursor:progress}
 .st-map{border-radius:8px;background:color-mix(in srgb,var(--line) 35%,transparent);overflow:hidden}.st-map .ax{stroke-width:.5}.st-map .area{fill:color-mix(in srgb,var(--sig) 16%,transparent);stroke:var(--sig)}.st-map .cell{fill:none;stroke:var(--line-2);stroke-width:.5}.st-map .dot{fill:var(--ink-2);opacity:.45}.st-map .in{fill:var(--sig)}.st-map .me{fill:var(--ref)}
 .st-plot text{font:500 10.5px var(--f-mono);fill:var(--ink-2)}
 /* the words beside the board */
-.sd-live:not(.sd-opmode) .sd-walk{overflow:auto;display:block}
+.sd-live:not(.sd-opmode):not(.sd-nopanel) .sd-walk{overflow:auto;display:block}
 .sd-live .sd-walk>.sd-cap{margin:0;padding:20px 22px 18px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
 .sd-live .sd-head .sd-sum{display:none}
 .sd-live .sd-walk .sd-body{overflow:visible}

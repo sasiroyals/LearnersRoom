@@ -53,7 +53,7 @@ const path = require('path');
   let replayed = 0, inspected = 0;
   for (const id of probs) {
     await page.evaluate(id => LR_SD.open(id), id);
-    const P = await page.evaluate(() => { const P = LR_SD.prob(); return { nodes: P.node.length, sims: P.sim.map(s => s.step.length), risks: (P.arch.risk || []).length, hld: P.walk.hld.length }; });
+    const P = await page.evaluate(() => { const P = LR_SD.prob(); return { nodes: P.node.length, sims: P.sim.map(s => s.step.length), live: P.sim.findIndex(s => s.live), flow: P.sim.findIndex(s => !s.live), risks: (P.arch.risk || []).length, hld: P.walk.hld.length }; });
     // finishing the last scenario offers the final step
     const last = P.sims.length - 1;
     await page.click(`[data-scen="${last}"]`);
@@ -65,7 +65,7 @@ const path = require('path');
     if (shown !== P.nodes) bad.push(`${id}: the whole architecture shows ${shown} of ${P.nodes} parts`);
     if ((await page.$$eval('#ar-canvas .sd-node.faint', g => g.length))) bad.push(`${id}: parts are faint on the whole architecture`);
     // replay every flow, end to end
-    const total = P.sims.reduce((a, b) => a + b, 0);
+    const total = P.sims.reduce((a, b, j) => a + (j === P.live ? 0 : b), 0);
     for (let i = 1; i <= total; i++) {
       await page.click('#ar-fw');
       const t = await page.textContent('#ar-prog-t');
@@ -78,9 +78,9 @@ const path = require('path');
     await page.click('#ar-bk');
     if (!(await page.textContent('#ar-prog-t')).includes(`Step ${total - 1} of`)) bad.push(`${id}: Previous step did not go back`);
     // one flow on its own
-    await page.click('[data-arflow="0"]');
-    for (let i = 0; i < P.sims[0]; i++) await page.click('#ar-fw');
-    if (!(await page.isDisabled('#ar-fw'))) bad.push(`${id}: a single flow did not end after its own ${P.sims[0]} steps`);
+    await page.click(`[data-arflow="${P.flow}"]`);   /* the live story has no flow of its own to replay */
+    for (let i = 0; i < P.sims[P.flow]; i++) await page.click('#ar-fw');
+    if (!(await page.isDisabled('#ar-fw'))) bad.push(`${id}: a single flow did not end after its own ${P.sims[P.flow]} steps`);
     await page.click('#ar-restart');
     // inspect a part
     await page.click('#ar-canvas .sd-node >> nth=1');
