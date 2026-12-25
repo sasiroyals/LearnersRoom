@@ -92,49 +92,22 @@ optional = true
 note = "The one audited way in for humans, with SSO and MFA. No SSH port open to the internet."
 
 [[sim]]
-id = "scan"
-title = "A database with a public address"
-intro = "To \"make debugging easier\", the orders database was given a public IP and a security group open to 0.0.0.0/0 on 5432."
-outro = "Automated scanners found the open port within hours and started guessing passwords; leaked or weak credentials would have meant a breach. The fix was structural, not a stronger password: move the database into a private subnet (no route from the internet at all) and allow 5432 only from the app servers' security group. Engineers reach it through an audited session manager instead."
-data = {db = "public IP, 5432 open"}
-stats = {"Login attempts per hour" = "0"}
+id = "live"
+title = "Network security, live"
+live = "network-security"
+intro = "A shop goes online. Within an hour, strangers knock on every door it has. A week later somebody sends so many useless requests that the buyers cannot get in. You will build the walls, one after another."
+outro = "A door less, a limit, a filter and walls inside. Now stand at the gate yourself."
 step = [
-  {from = "attacker", to = "db", msg = "scan :5432", talk = "Anyone listening on 5432?", say = "Bots scan every public IPv4 address for common database ports, continuously."},
-  {from = "attacker", to = "db", msg = "postgres / admin123", talk = "Let's guess passwords.", say = "They found it and start guessing credentials.", stats = {"Login attempts per hour" = "3,000"}, ask = {q = "What is the strongest fix?", options = ["A longer password", "Remove the public route: private subnet, and allow 5432 only from the app servers' security group", "Change the port to 5433"], answer = 1, why = "If the internet can't reach the port, there's nothing to guess. Obscure ports are found by scanners anyway."}},
-  {from = "web", to = "db", msg = "SG: allow app-sg → 5432", talk = "Only app servers may connect.", say = "The database moves to a private subnet, and its security group allows only the app servers' group on 5432.", data = {db = "private, app-sg only"}, stats = {"Login attempts per hour" = "0"}},
-  {from = "admin", to = "bastion", msg = "SSO + MFA session", talk = "I need to look at a query.", say = "Engineers connect through a session manager with SSO and MFA, every session logged."},
-  {from = "bastion", to = "web", msg = "audited session", talk = "Session recorded.", say = "From there, through the app tier, as any app server would."},
-]
-
-[[sim]]
-id = "waf"
-title = "The edge: floods and injection attempts"
-intro = "A botnet sends 200,000 requests a second at the login endpoint, mixed with SQL injection attempts in the username field."
-outro = "The CDN spread the flood across hundreds of edge locations and its rate rules dropped most of it before it reached the load balancer. The WAF's managed rules blocked the textbook injection strings. But WAF rules match patterns, and attackers rephrase: the injection that got through failed only because the code used parameterised queries. The WAF buys time and absorbs noise; the code is the real fix."
-data = {edge = "rate rules on"}
-stats = {"Reaching the app" = "-"}
-step = [
-  {from = "attacker", to = "edge", msg = "200,000 req/s /login", talk = "Flood!", say = "A layer 7 flood hits the login endpoint."},
-  {from = "edge", to = "edge", msg = "rate limit by IP: 100/min", talk = "You, and you, and you: blocked.", say = "Rate rules at the edge drop clients far above normal rates.", stats = {"Reaching the app" = "about 2,000/s"}},
-  {from = "attacker", to = "edge", msg = "user=' OR 1=1 --", talk = "Classic injection.", say = "An injection attempt in the username.", ask = {q = "The WAF blocks this one. Is the application now safe from SQL injection?", options = ["Yes", "No: rule-based filters can be evaded; the code must use parameterised queries"], answer = 1, why = "A WAF is a filter in front of the bug, not a fix for it."}},
-  {from = "attacker", to = "edge", msg = "user=%27%09oR%091=1--", talk = "Same attack, disguised.", say = "A disguised variant slips past the rules."},
-  {from = "edge", to = "lb", msg = "forwarded", talk = "Looks fine to me.", say = "It's forwarded."},
-  {from = "lb", to = "web", msg = "login attempt", talk = "Check this user.", say = "The app receives it…"},
-  {from = "web", to = "db", msg = "WHERE user = $1", talk = "Look for a user literally named that.", say = "…but builds the query with a parameter, so the input is treated as data, never as SQL. No user found; attack fails."},
-]
-
-[[sim]]
-id = "lateral"
-title = "One server is hacked: limit what it can reach"
-intro = "A vulnerable image library lets an attacker run code on one app server. What can they reach from there?"
-outro = "With one flat network where every server could reach every database, the attacker would have gone straight for payments. Because security groups allowed each tier only what it needs, the app server could reach the orders database and nothing else, and payments lived in an isolated network reachable only by the payments service. Least privilege between tiers limits the blast radius of the breach you didn't prevent."
-data = {web = "compromised"}
-stats = {"Systems reachable" = "-"}
-step = [
-  {from = "attacker", to = "web", msg = "exploit image upload", talk = "I'm in.", say = "An unpatched library lets the attacker run code on one app server.", down = ["web"]},
-  {from = "web", to = "paydb", msg = "connect :5432", talk = "Let's try the payments database.", say = "They try to reach the payments database.", ask = {q = "With least-privilege security groups, what happens?", options = ["It connects: they're inside the network now", "The connection is refused: only the payments service's group may connect"], answer = 1, why = "Inside is not trusted by default. Each resource accepts only the specific callers that need it."}},
-  {from = "paydb", to = "web", msg = "refused", talk = "You're not on my list.", say = "Refused, and the attempt is logged and alerted on.", stats = {"Systems reachable" = "orders DB only"}},
-  {from = "web", to = "db", msg = "(rotate keys, rebuild host)", talk = "Contain and clean.", say = "The team isolates the host, rotates its credentials and rebuilds it from a clean image.", ask = {q = "Why rebuild the server from a clean image instead of removing the attacker's files?", options = ["It is faster", "You can't be sure you found everything they changed", "Images are cheaper"], answer = 1, why = "A compromised host can hide changes. Replace it, and rotate every credential it held."}},
+  {from = "users", to = "edge", msg = "All open", kind = "how it works", t = "Every machine has an address", say = "The shop, its load balancer and the database with the orders all have a public address. That was quick to set up. But the whole internet can be searched in an hour, and somebody finds the database today.", idea = "What can be reached will be tried.", panel = "doors"},
+  {from = "users", to = "edge", msg = "Fewer doors", kind = "solution", t = "Only one faces the street", say = "Now only the load balancer has a public address. The shop talks only to it, and the database only to the shop. A **firewall** drops everything else.", idea = "The safest door is the one that is not there.", set = {priv = 1}, panel = "doors"},
+  {from = "users", to = "edge", msg = "The flood", kind = "problem", t = "Two thousand useless requests a second", say = "Somebody sends 2,000 requests a second that nobody needs. The shop can do 500. It cannot see the difference, so it works on all of them, and the buyers stand in line behind.", idea = "You do not need to break in to do harm.", set = {flood = 2000}, panel = "flood"},
+  {from = "users", to = "edge", msg = "A limit", kind = "solution", t = "Five a second for each address", say = "The load balancer counts how many requests come from each address and drops everything over five a second. No buyer clicks that fast. The flood comes from only fifty addresses, so most of it stops here.", idea = "Nobody gets more than their share.", set = {lim = 1}, panel = "sift"},
+  {from = "users", to = "edge", msg = "From everywhere", kind = "problem", t = "Five thousand addresses", say = "Now the same flood comes from 5,000 machines that somebody has taken over. Each sends less than one request a second. For the limit, every single one of them looks like a buyer.", idea = "Many small ones make a big one.", set = {from = 5000}, panel = "sift"},
+  {from = "users", to = "edge", msg = "Far out", kind = "solution", t = "Stop it before it arrives", say = "A filter now stands in front, run by a company with servers all over the world. It sees the traffic of many sites and knows what such requests look like. Nearly all of the flood ends there, far away from your shop. This is a **WAF** with flood protection.", idea = "Stop it where there is room for it.", set = {edge = "mild"}, panel = "sift"},
+  {from = "users", to = "edge", msg = "Too strict", kind = "trade-off", t = "Buyers stand outside, too", say = "Somebody sets the filter to strict. Now almost nothing useless gets through. But three real buyers in a hundred look odd to it, perhaps because of an old browser, and they are turned away.", idea = "Every wall also stops some friends.", set = {edge = "strict"}, panel = "strict"},
+  {from = "users", to = "edge", msg = "Inside", kind = "problem", t = "One machine is lost", say = "The flood was only noise. Meanwhile somebody got into the shop server through an old program. From there they can talk to all twelve machines, because inside everybody trusts everybody.", idea = "One wall around everything is not enough.", set = {edge = "mild", in_ = 1}, panel = "inside"},
+  {from = "users", to = "edge", msg = "Walls inside", kind = "solution", t = "Talk only if you must", say = "Now every machine has its own small firewall: the shop may talk to the orders and to nothing else. The intruder is still there, but stuck. The other machines do not even answer.", idea = "A lost room is not a lost house.", set = {seg = 1}, panel = "inside"},
+  {from = "users", to = "edge", msg = "The whole design", kind = "complete design", t = "What to remember", say = "A filter far out, a limit at the door, one public address, and walls inside. No layer stops everything, but each one stops something the others let through. That is **defence in depth**.", idea = "Several thin walls are better than one thick one.", set = {in_ = 0}, panel = "sum"},
 ]
 
 [play]
@@ -177,18 +150,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Nothing private gets a public address", text = ["Scanners find open ports fast.", "Private subnets and role-based security groups remove the route entirely."], sim = "scan"},
-  {title = "The edge filters, the code defends", text = ["A WAF and rate rules absorb floods and common attacks.", "Rules can be evaded; parameterised queries can't."], sim = "waf"},
-  {title = "Limit the blast radius", text = ["Assume a server will be compromised.", "Least privilege between tiers stops one breach becoming all of them."], sim = "lateral"},
+  {title = "Nothing private gets a public address", text = ["Scanners find open ports fast.", "Private subnets and role-based security groups remove the route entirely."], sim = "live"},
+  {title = "The edge filters, the code defends", text = ["A WAF and rate rules absorb floods and common attacks.", "Rules can be evaded; parameterised queries can't."], sim = "live"},
+  {title = "Limit the blast radius", text = ["Assume a server will be compromised.", "Least privilege between tiers stops one breach becoming all of them."], sim = "live"},
 ]
 choose = [
   {q = "Engineers need to run queries on the production database occasionally. How?", option = [
-    {name = "Give the database a public IP, restricted by a strong password", grade = "Weak", text = "Exposed to every scanner on the internet.", sim = "scan"},
-    {name = "Private subnet; engineers connect through a session manager with SSO and MFA", grade = "Strong", text = "No public route, and every session is audited.", sim = "scan"},
+    {name = "Give the database a public IP, restricted by a strong password", grade = "Weak", text = "Exposed to every scanner on the internet.", sim = "live"},
+    {name = "Private subnet; engineers connect through a session manager with SSO and MFA", grade = "Strong", text = "No public route, and every session is audited.", sim = "live"},
   ]},
   {q = "A security review finds SQL injection in the search endpoint. Quickest safe plan?", option = [
-    {name = "Turn on the WAF and close the ticket", grade = "Weak", text = "Filters can be evaded; the bug is still there.", sim = "waf"},
-    {name = "Add a WAF rule now as a stopgap, and fix the code with parameterised queries", grade = "Strong", text = "Immediate cover plus the real fix.", sim = "waf"},
+    {name = "Turn on the WAF and close the ticket", grade = "Weak", text = "Filters can be evaded; the bug is still there.", sim = "live"},
+    {name = "Add a WAF rule now as a stopgap, and fix the code with parameterised queries", grade = "Strong", text = "Immediate cover plus the real fix.", sim = "live"},
   ]},
 ]
 tradeoffs = [

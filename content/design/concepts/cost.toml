@@ -73,42 +73,21 @@ y = 200
 note = "Interruptible work that can retry: a good fit for spot capacity."
 
 [[sim]]
-id = "rightsize"
-title = "Rightsize first, then commit"
-intro = "The app runs on 20 large servers averaging 15% CPU and 30% memory. Finance wants a savings plan for the discount."
-outro = "Committing first would have locked in paying for 85% idle CPU for a year. Rightsizing (half-size instances, the same count, now about 30% busy) halved compute; committing to the smaller steady baseline then took a further discount off what remained. Order matters: remove waste, rightsize, then commit."
-data = {app = "20 large, 15% CPU"}
-stats = {"Compute (units)" = "55"}
+id = "live"
+title = "Cloud cost, live"
+live = "cost"
+intro = "Your photo site is doing well, and so is the bill. You will read it line by line and find that the most expensive thing is not what you would guess."
+outro = "The largest line first, then look again. Now the old bill is back on your desk. Bring it down without hurting anybody."
 step = [
-  {from = "lb", to = "app", msg = "average CPU 15%", talk = "We're mostly idle.", say = "Monitoring shows the fleet is mostly idle, even at peak about 35%.", ask = {q = "Should the team buy a one-year savings plan for this fleet now?", options = ["Yes, discounts are always good", "Not yet: rightsize first, or the commitment locks in the waste"], answer = 1, why = "A discount on servers you don't need is still waste."}},
-  {from = "app", to = "app", msg = "move to half-size instances", talk = "Same count, smaller machines.", say = "Instances are halved in size; CPU rises to about 30% on average, 70% at peak.", data = {app = "20 medium, 30% CPU"}, stats = {"Compute (units)" = "27.5"}},
-  {from = "app", to = "app", msg = "commit to the baseline", talk = "One-year savings plan.", say = "Now commit to the steady baseline, taken here as 30% off.", stats = {"Compute (units)" = "about 19"}},
-]
-
-[[sim]]
-id = "transfer"
-title = "The hidden lines: data transfer and storage"
-intro = "Data transfer out is 15% of the bill, mostly product images served straight from the app servers. Storage holds five years of order PDFs nobody opens."
-outro = "Serving static files through a CDN cut transfer costs and took load off the app servers. Lifecycle rules moved old, rarely read objects to an infrequent-access storage class automatically. Neither change touched features; both came from looking at the bill line by line. Watch cross-zone and cross-region traffic too: it's billed, and chatty designs can make it large."
-data = {s3 = "all Standard class"}
-stats = {"Transfer + storage (units)" = "25"}
-step = [
-  {from = "users", to = "lb", msg = "GET /img/kettle.jpg", talk = "Show me the picture.", say = "Every image is served by an app server, through the load balancer, and billed as transfer from the origin."},
-  {from = "users", to = "cdn", msg = "GET /img/kettle.jpg", talk = "From the edge now.", say = "Images move behind a CDN: cached at the edge, fewer bytes from origin.", stats = {"Transfer + storage (units)" = "17.5"}, ask = {q = "Besides the bill, what else improves?", options = ["Nothing", "Latency for users and load on the app servers", "Database consistency"], answer = 1, why = "Edge caching is faster and offloads origin."}},
-  {from = "app", to = "s3", msg = "lifecycle: > 90 days → IA", talk = "Old PDFs to a cheaper class.", say = "Lifecycle rules move objects older than 90 days to an infrequent-access class.", data = {s3 = "old files: IA class"}, stats = {"Transfer + storage (units)" = "13.5"}},
-]
-
-[[sim]]
-id = "spot"
-title = "Spot capacity for work that can be interrupted"
-intro = "Nightly batch jobs (reports, re-indexing) run on on-demand servers for six hours."
-outro = "Spot capacity is spare cloud capacity sold at a deep discount that can be reclaimed with short notice (two minutes on AWS). Work that checkpoints and retries, like these batch jobs, CI runners or stateless workers behind a queue, can use it for a fraction of the price. The steady web tier, which can't lose servers at random, stays on on-demand or committed capacity."
-data = {batch = "on-demand"}
-stats = {"Batch cost (units)" = "about 9"}
-step = [
-  {from = "batch", to = "s3", msg = "jobs on spot", talk = "Same jobs, cheaper machines.", say = "Batch jobs move to spot instances, taken as 70% cheaper.", data = {batch = "spot"}, stats = {"Batch cost (units)" = "about 3"}},
-  {from = "batch", to = "batch", msg = "2-minute interruption notice", talk = "Reclaimed! Checkpointing…", say = "One instance gets an interruption notice; the job saves its progress and is retried on another.", ask = {q = "Which workloads suit spot capacity?", options = ["The primary database", "Interruptible work that can checkpoint and retry", "Single servers with local state"], answer = 1, why = "Spot can be taken away; only work that tolerates that belongs there."}},
-  {from = "batch", to = "s3", msg = "job resumes", talk = "Carrying on from the checkpoint.", say = "The job finishes a few minutes late, at a third of the cost.", ask = {q = "Could the web tier also run entirely on spot to save money?", options = ["Yes, always", "Risky: losing many servers at two minutes' notice would cause an outage; a small spot share behind on-demand capacity is safer"], answer = 1, why = "Spot suits work that tolerates interruption."}},
+  {from = "users", to = "cdn", msg = "The first bill", kind = "how it works", t = "Read it line by line", say = "People look at pictures, and a few send new ones. Each part of the site is a line on the bill. Servers come to mind first. But look which line is the longest.", idea = "You cannot save on what you have not read.", panel = "bill"},
+  {from = "users", to = "cdn", msg = "It grows with you", kind = "problem", t = "Ten times the people", say = "Last year there were a tenth as many people. The bill has grown nearly as fast. Every page sends data out, writes logs and needs servers, and all three are paid by how much you use.", idea = "Success is billed, too.", panel = "grow"},
+  {from = "users", to = "cdn", msg = "The largest line", kind = "solution", t = "Smaller pictures", say = "Two thirds of the bill is data going out. The pictures weigh 400 KB, though the page shows them quite small. Sent in the right size, they weigh 80. Nobody sees a difference, except on the bill.", idea = "Send only what is seen.", set = {kb = 80}, panel = "pic"},
+  {from = "users", to = "cdn", msg = "Read it again", kind = "improvement", t = "Logs come next", say = "Now another line stands out. For every request the site writes down 20 KB, and hardly anybody ever reads it. You keep all errors and one short line for the rest.", idea = "Writing things down costs more than keeping pictures.", set = {log = 1}, panel = "log"},
+  {from = "users", to = "cdn", msg = "Servers at night", kind = "improvement", t = "They sit and wait", say = "Twelve servers run day and night. In the evening they have work, at night hardly any. Now they follow the traffic: as many as needed, and never fewer than two.", idea = "Turn off the light when you leave.", set = {auto = 1}, panel = "idle"},
+  {from = "users", to = "cdn", msg = "The far shelf", kind = "improvement", t = "Old pictures are rarely seen", say = "Nine in ten pictures are never looked at again. They move to a cheaper shelf. Fetching one from there costs a small fee, so only the old ones go.", idea = "Keep near you what you use.", set = {cold = 1}, panel = "shelf"},
+  {from = "users", to = "cdn", msg = "Promise or gamble", kind = "improvement", t = "Two ways to pay less", say = "What always runs, like the database, you promise for a year and pay less. Making small pictures can stop at any time and go on later. It runs on spare machines that may be taken away, for much less.", idea = "Pay for certainty only where you need it.", set = {plan = 1, spot = 1}, panel = "plan"},
+  {from = "users", to = "cdn", msg = "Too much of it", kind = "trade-off", t = "Saving that costs", say = "You try three servers, all day. That saves next to nothing, and in the evening the site stands still. A week of work to save ten dollars is not a saving either.", idea = "Stop when saving costs more than it brings.", set = {auto = 0, n = 3}, panel = "bill"},
+  {from = "users", to = "cdn", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Read the bill, take the largest line, change it and read again. Watch the price of a million requests: it should fall while you grow.", idea = "Cost is a number like speed. Measure it.", set = {auto = 1}, panel = "sum"},
 ]
 
 [play]
@@ -152,18 +131,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Rightsize, then commit", text = ["Shrink oversized servers first; commit only to what remains."], sim = "rightsize"},
-  {title = "Transfer and storage", text = ["A CDN and lifecycle rules cut the quieter lines of the bill."], sim = "transfer"},
-  {title = "Spot for interruptible work", text = ["Batch jobs that checkpoint and retry run for a fraction of the price."], sim = "spot"},
+  {title = "Rightsize, then commit", text = ["Shrink oversized servers first; commit only to what remains."], sim = "live"},
+  {title = "Transfer and storage", text = ["A CDN and lifecycle rules cut the quieter lines of the bill."], sim = "live"},
+  {title = "Spot for interruptible work", text = ["Batch jobs that checkpoint and retry run for a fraction of the price."], sim = "live"},
 ]
 choose = [
   {q = "The bill doubled in a year. Where do you start?", option = [
-    {name = "Buy three-year reservations for everything", grade = "Weak", text = "Locks in today's waste for three years.", sim = "rightsize"},
-    {name = "Tag and break the bill down by service, remove idle resources, rightsize, then commit", grade = "Strong", text = "Cut waste first, then discount what remains.", sim = "rightsize"},
+    {name = "Buy three-year reservations for everything", grade = "Weak", text = "Locks in today's waste for three years.", sim = "live"},
+    {name = "Tag and break the bill down by service, remove idle resources, rightsize, then commit", grade = "Strong", text = "Cut waste first, then discount what remains.", sim = "live"},
   ]},
   {q = "Where should nightly ML training jobs that checkpoint every 10 minutes run?", option = [
-    {name = "On-demand GPU instances", grade = "Good", text = "Reliable, but full price.", sim = "spot"},
-    {name = "Spot instances with automatic retry from checkpoints", grade = "Strong", text = "Same results at a fraction of the cost; interruptions just delay a little.", sim = "spot"},
+    {name = "On-demand GPU instances", grade = "Good", text = "Reliable, but full price.", sim = "live"},
+    {name = "Spot instances with automatic retry from checkpoints", grade = "Strong", text = "Same results at a fraction of the cost; interruptions just delay a little.", sim = "live"},
   ]},
 ]
 tradeoffs = [

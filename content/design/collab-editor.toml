@@ -71,6 +71,27 @@ note = "Who is in the document and where their cursor is. Kept in memory only; i
 
 # ---------- simulations ----------
 [[sim]]
+id = "live"
+title = "Collaborative editor, live"
+live = "collab-editor"
+intro = "Ann and Mia write in the same document at the same moment. Both must see their own letters at once, both must see the other's, and at the end both must have exactly the same text. Letters travel, and that is the trouble."
+outro = "Send letters, not texts. Put them in one order, and move places along. Now operate it."
+step = [
+  {from = "ana", to = "lb", msg = "Ann writes", kind = "how it works", t = "One person, one text", say = "Ann writes \"black\" into **\"the cat sat\"**. Every few seconds her browser saves the whole text. As long as she is alone, that is all it takes.", idea = "One writer has no one to disagree with.", panel = "one"},
+  {from = "ana", to = "lb", msg = "Mia too", kind = "problem", t = "The last one to save wins", say = "Mia has the same text open and adds \"down\". Ann saves, then Mia saves, and Mia's text has never heard of \"black\". **Ann's word is gone**, and nobody tells her.", idea = "Saving a whole text also saves everything it does not know.", set = {two = 1, rps = 2}, panel = "two"},
+  {from = "ana", to = "lb", msg = "One at a time", kind = "impact", t = "Only one may write", say = "First idea: whoever writes **locks** the text. Nothing is lost any more. But Mia sits and waits until Ann stops, and writing together becomes waiting for each other.", idea = "Safe, and exactly what nobody wanted.", set = {how = "lock"}, panel = "two"},
+  {from = "ana", to = "lb", msg = "Letters", kind = "problem", t = "Send each letter and its place", say = "So send only what changed: \"put **b** at place 4\". Both write at once. But Mia's place 11 was meant for the old text. Ann's six letters have pushed everything along, and now **they see different texts**.", idea = "A place means something only in the text it was meant for.", set = {how = "ops"}, panel = "two"},
+  {from = "ana", to = "lb", msg = "Move along", kind = "solution", t = "Places move along", say = "The server puts all letters into **one order**. When a letter comes that was written before Ann's was known, its place is moved: 11 becomes 17. Both arrive at the same text, with both words.", idea = "Do not forbid the conflict. Work out what was meant.", set = {how = "shift"}, panel = "two"},
+  {from = "ana", to = "lb", msg = "At once", kind = "insight", t = "Your own letter does not wait", say = "A trip to the server and back takes **80 ms**. Typing that way feels like glue. So your browser shows your letter at once, and if another one was quicker, moves it along afterwards.", idea = "Believe yourself first, and be ready to be corrected.", panel = "own"},
+  {from = "ana", to = "lb", msg = "Two servers", kind = "problem", t = "Two servers, two orders", say = "A big site has 300 servers. If Ann is on one and Mia on another, each puts the letters into **its own order**, and the texts drift apart again. So all people of one document go to the same server.", idea = "One text needs one who decides the order.", set = {home = 0}, panel = "home"},
+  {from = "ana", to = "lb", msg = "Two hundred", kind = "problem", t = "Two hundred people write along", say = "A teacher opens the text for **200 students**. Each letter goes to 199 others. That is 120,000 messages a second for one text, and one server sends 50,000.", idea = "Letters grow with the people. Messages grow with their square.", set = {home = 1, rps = 200}, panel = "many"},
+  {from = "ana", to = "lb", msg = "Ten times a second", kind = "solution", t = "Pack letters together", say = "The server collects for **a tenth of a second** and sends each person one packet. It is 2,000 messages a second now, however fast they type. The others see a letter a blink later.", idea = "Waiting a little saves a lot.", set = {pack = 1}, panel = "many"},
+  {from = "ana", to = "lb", msg = "A server dies", kind = "solution", t = "A copy, and the letters since", say = "The server of this text dies. All letters are written down, but a long text has **a million** of them. So every 1,000 letters a copy of the text is made. The next server takes the copy and the few letters after it.", idea = "Keep the story, and now and then a photo.", set = {rps = 20, die = 1, snap = 1}, panel = "back"},
+  {from = "ana", to = "lb", msg = "Another way", kind = "trade-off", t = "Names instead of places", say = "Give each letter a **name** and say \"after letter 4711\". Then places never move, no server has to decide, and people can write on a plane for hours. The price: every letter keeps its name, also those long deleted.", idea = "One server and small letters, or no server and large ones.", set = {die = 0}, panel = "crdt"},
+  {from = "ana", to = "lb", msg = "All together", kind = "complete design", t = "The complete design", say = "Your letters show at once, one server per text puts all of them in order and moves places along. Packets go out ten times a second, and a copy is never far away.", idea = "Everybody writes, one decides the order, nobody waits.", set = {rps = 100}, panel = "sum"},
+]
+
+[[sim]]
 id = "type"
 title = "Ana types a word"
 intro = "Ana and Ben both have a document that says `cat` (version 5). Ana types `The ` at the start."

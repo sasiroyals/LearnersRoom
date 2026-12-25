@@ -16,9 +16,7 @@ says what the alarm means, what to look at first, and what to do. Commands run i
 1. Billing → **Cost Explorer**, group by service, this month.
 2. CloudFront data growing: normal with more learners (cost model). Sudden jump: CloudFront → **Reports** → top
    referrers and URLs, in case someone hotlinks or scrapes.
-3. Lambda (Java runner) high: the runner is capped at 3 runs at once; set `javaConcurrency` to 1 or switch it off
-   (README).
-4. Cognito high: the cost model says this is the largest line above 10,000 signed-in learners. Expected, not an
+3. Cognito high: the cost model says this is the largest line above 10,000 signed-in learners. Expected, not an
    incident.
 
 ## API errors: ApiErrors / Api5xx / ApiLatency / PremiumErrors / PayErrors (when the accounts stack is live)
@@ -82,10 +80,10 @@ Their progress stays.
 2. `TableErrors` (DynamoDB system errors) are AWS-side: check the AWS Health Dashboard. Learners' progress waits in
    the browser; purchases are retried by Paddle.
 
-## Quotas: ApiThrottles / PayThrottles / PremiumThrottles / JavaThrottles
+## Quotas: ApiThrottles / PayThrottles / PremiumThrottles
 
 A Lambda reached its concurrency limit. Service Quotas → AWS Lambda → Concurrent executions (us-east-1): request
-1,000 if it is still 10 (new accounts). Java has its own reserved limit (`javaConcurrency` in cdk.json).
+1,000 if it is still 10 (new accounts).
 
 ## Lost or late payment webhooks: reconciliation
 

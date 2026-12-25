@@ -54,47 +54,23 @@ y = 260
 note = "Where the consumers write the effect of each event: the order's latest status. It also stores processed event IDs and versions."
 
 [[sim]]
-id = "crash"
-title = "Crash between doing and acknowledging"
-intro = "Consumer 1 takes event E-17, \"order 9001 paid\", applies it, and is about to acknowledge it when it crashes."
-outro = "Because it acknowledged only after processing, the event was not lost: it came back and was processed again. That is at-least-once delivery, and here the repeat was harmless only because the consumer recognised the event ID. Without that, the loyalty points would have been added twice."
-data = {db = "9001: created"}
-stats = {"Times the effect happened" = "0"}
+id = "live"
+title = "Delivery guarantees, live"
+live = "delivery-guarantees"
+intro = "A shop gives points for every order. It puts a message in a queue, and a worker adds ten points. What can go wrong? On this board workers die at a random moment, and every single message is followed to its end."
+outro = "You lost messages, got them twice, waited too little, and then counted each one exactly once. Now let the workers die yourself."
 step = [
-  {from = "log", to = "c1", msg = "E-17: 9001 paid", talk = "Event E-17: order 9001 was paid.", say = "Consumer 1 reads E-17 from its partition."},
-  {from = "c1", to = "db", msg = "status = paid, +40 points, store E-17", talk = "Mark 9001 paid, add 40 loyalty points, and record E-17 as done, all in one transaction.", say = "The effect and the event ID commit **together**.", data = {db = "9001: paid, E-17 done"}, stats = {"Times the effect happened" = "1"}},
-  {from = "c1", to = "c1", msg = "crash before acknowledging", talk = "…", say = "The consumer crashes before acknowledging (committing its offset).", down = ["c1"], ask = {q = "What does the log do with E-17?", options = ["Nothing: it was delivered", "Delivers it again, to whichever consumer takes over the partition, because it was never acknowledged", "Deletes it"], answer = 1, why = "Unacknowledged means \"maybe not processed\". The log redelivers rather than risk losing it."}},
-  {from = "log", to = "c2", msg = "E-17 again", talk = "E-17: order 9001 was paid.", say = "The partition moves to Consumer 2, which receives E-17 again."},
-  {from = "c2", to = "db", msg = "is E-17 done?", talk = "Have we processed E-17?", say = "The consumer checks the processed-IDs table, in the same transaction it would use to apply the effect."},
-  {from = "db", to = "c2", msg = "yes: skip", talk = "Already done.", say = "It skips the effect and just acknowledges. Points were added once.", stats = {"Times the effect happened" = "1"}},
-]
-
-[[sim]]
-id = "early"
-title = "Acknowledge first: at most once"
-intro = "A metrics consumer acknowledges each event as soon as it receives it, then processes it."
-outro = "Acknowledging before processing means a crash loses the event for good: it will never be redelivered. For page-view counts that is an acceptable trade for simplicity. For payments or orders it is not."
-stats = {"Events lost" = "0"}
-step = [
-  {from = "log", to = "c1", msg = "E-18: page view", talk = "A page view.", say = "The consumer receives E-18."},
-  {from = "c1", to = "log", msg = "ack E-18", talk = "Got it.", say = "It acknowledges immediately.", ask = {q = "It now crashes before counting the view. What happens to E-18?", options = ["It is redelivered", "It is lost: the log thinks it was handled"], answer = 1, why = "Once acknowledged, the log will not send it again."}},
-  {from = "c1", to = "c1", msg = "crash", talk = "…", say = "The consumer crashes.", down = ["c1"], stats = {"Events lost" = "1"}},
-  {from = "log", to = "c2", msg = "E-19", talk = "Next event, E-19.", say = "Processing continues from E-19. E-18 is never counted.", ask = {q = "Which kind of data could live with this guarantee?", options = ["Payments", "Page-view counts, where losing a few in a crash does not matter", "Order status"], answer = 1, why = "At most once suits data where a small, rare loss is cheaper than handling duplicates."}},
-]
-
-[[sim]]
-id = "order"
-title = "Out of order: created after paid"
-intro = "Order 9002 is created and then paid, a few milliseconds apart. The events are spread over partitions at random, and two consumers process them in parallel."
-outro = "Two events for one order took different paths and the older one was applied last, overwriting \"paid\" with \"created\". Keying events by order ID keeps them in one partition, in order; a version check lets a consumer ignore an older update that arrives late."
-data = {db = "9002: none"}
-step = [
-  {from = "prod", to = "log", msg = "v1 created → p0; v2 paid → p2", talk = "9002 created (version 1), then 9002 paid (version 2).", say = "Without a key, the two events land on different partitions."},
-  {from = "log", to = "c2", msg = "v2: 9002 paid", talk = "9002 paid.", say = "Consumer 2 happens to be quicker and processes **paid** first."},
-  {from = "c2", to = "db", msg = "status = paid (v2)", talk = "9002: paid, version 2.", say = "Status: paid.", data = {db = "9002: paid v2"}},
-  {from = "log", to = "c1", msg = "v1: 9002 created", talk = "9002 created.", say = "Consumer 1, a little behind, now processes **created**.", ask = {q = "If it simply writes status = created, what does the order show?", options = ["Paid", "Created: the older event overwrote the newer one"], answer = 1, why = "Last writer wins, and the last writer here carried the oldest news."}},
-  {from = "c1", to = "db", msg = "set created IF version < 1", talk = "Set created, but only if the stored version is older than 1.", say = "With a **version check**, the update is ignored: version 2 is already stored.", data = {db = "9002: paid v2"}},
-  {from = "prod", to = "log", msg = "key = 9002 → always p1", talk = "From now on, key every event by order ID.", say = "The other fix: use the order ID as the partition key, so all of one order's events share a partition and arrive in order."},
+  {from = "prod", to = "log", msg = "Take, say done, work", kind = "how it works", t = "Everything goes well", say = "A worker takes a message, says “done” to the queue, and adds the points. The queue forgets the message at “done”. As long as nobody dies, this is perfect.", idea = "“Done” means the queue may forget it.", panel = "one"},
+  {from = "prod", to = "log", msg = "A worker dies", kind = "problem", t = "Said done, and never did it", say = "Now three in a hundred workers die in the middle of their work. Those who had already said “done” take the message with them. Nobody will ever add these points.", idea = "“Done” before the work can lose it. **At most once.**", set = {crash = 1}, panel = "count"},
+  {from = "prod", to = "log", msg = "Work first", kind = "solution", t = "Say done when it is done", say = "The worker now adds the points first and says “done” afterwards. If it dies, the queue hears nothing, waits a second, and gives the message to somebody else. Nothing is lost.", idea = "“Done” after the work loses nothing. **At least once.**", set = {ack = "after"}, panel = "one"},
+  {from = "prod", to = "log", msg = "Twice", kind = "impact", t = "It was done, but nobody said so", say = "Some die after adding the points and before “done”. The queue cannot know that. It gives the message out again, and Ada gets twenty points instead of ten.", idea = "No answer does not mean nothing happened.", panel = "count"},
+  {from = "prod", to = "log", msg = "Too impatient", kind = "problem", t = "It is still working", say = "Somebody finds a second too long and sets it to 60 ms. But one job in five takes longer than that. While the first worker is still busy, a second one gets the same message.", idea = "Wait longer than the slowest normal work.", set = {vis = 60}, panel = "vis"},
+  {from = "prod", to = "log", msg = "Patience", kind = "improvement", t = "Back to one second", say = "With a second, only the messages of dead workers come again. A message may be late by a second, and that is fine for points. Doubles are rare now, but not gone.", idea = "Rare is not never.", set = {vis = 1000}, panel = "vis"},
+  {from = "prod", to = "log", msg = "A number", kind = "solution", t = "Seen this before?", say = "Each message carries its own number. The worker looks whether the number is already saved. If so, it does nothing and says “done”. The message comes twice, and counts once.", idea = "Make doing it twice the same as doing it once.", set = {ids = 1}, panel = "ids"},
+  {from = "prod", to = "log", msg = "Together", kind = "trade-off", t = "In one step, or not at all", say = "Saved one after the other, there is a gap again: points are added, the worker dies, and the number is missing. So both are saved in one **transaction**. That only works if both live in the same database.", idea = "The work and its number belong together.", set = {tx = 0}, panel = "ids"},
+  {from = "prod", to = "log", msg = "Nobody can do it", kind = "problem", t = "It comes back forever", say = "One message in a hundred has no name in it. Every worker fails, and the queue gives it out again and again. The workers are busy with work that will never succeed.", idea = "Trying again does not help against a broken message.", set = {tx = 1, bad = 1}, panel = "poison"},
+  {from = "prod", to = "log", msg = "Put aside", kind = "solution", t = "After five tries", say = "After five tries the message goes to a **second queue**. The workers have time for the others again, and a person looks at the broken ones in the morning.", idea = "Give up on one, so the others go on.", set = {aside = 1}, panel = "poison"},
+  {from = "prod", to = "log", msg = "The whole design", kind = "complete design", t = "Counted exactly once", say = "No queue can promise that a message arrives exactly once. But it can promise at least once, and your worker can make sure it **counts** once. Together that is what people mean by “exactly once”.", idea = "At least once, plus a number.", panel = "sum"},
 ]
 
 [play]
@@ -141,19 +117,19 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "At least once, made safe", text = ["Process, then acknowledge. A crash in between causes a redelivery.", "Store the event ID with the effect in one transaction and skip IDs already done, so the repeat changes nothing."], sim = "crash"},
-  {title = "At most once", text = ["Acknowledge, then process. A crash loses the event for good.", "Acceptable for data where a small loss does not matter: some metrics, logs, presence pings."], sim = "early"},
-  {title = "Ordering", text = ["Only events in the same partition keep their order. Key by the entity whose events must stay in order.", "Add a version check anyway: retries and replays can still deliver an older event late."], sim = "order"},
+  {title = "At least once, made safe", text = ["Process, then acknowledge. A crash in between causes a redelivery.", "Store the event ID with the effect in one transaction and skip IDs already done, so the repeat changes nothing."], sim = "live"},
+  {title = "At most once", text = ["Acknowledge, then process. A crash loses the event for good.", "Acceptable for data where a small loss does not matter: some metrics, logs, presence pings."], sim = "live"},
+  {title = "Ordering", text = ["Only events in the same partition keep their order. Key by the entity whose events must stay in order.", "Add a version check anyway: retries and replays can still deliver an older event late."], sim = "live"},
 ]
 choose = [
   {q = "A consumer adds loyalty points for each \"order paid\" event. How do you stop double points?", option = [
-    {name = "Acknowledge before processing", grade = "Weak", text = "No doubles, but crashes silently lose points customers earned.", sim = "early"},
+    {name = "Acknowledge before processing", grade = "Weak", text = "No doubles, but crashes silently lose points customers earned.", sim = "live"},
     {name = "Use Kafka's exactly-once setting", grade = "Weak", text = "It covers reading and writing Kafka, not your database write of the points."},
-    {name = "Record the event ID with the points in one transaction and skip seen IDs", grade = "Strong", text = "Redeliveries change nothing: effectively once.", sim = "crash"},
+    {name = "Record the event ID with the points in one transaction and skip seen IDs", grade = "Strong", text = "Redeliveries change nothing: effectively once.", sim = "live"},
   ]},
   {q = "Order status updates sometimes go backwards (paid → created). What do you fix?", option = [
     {name = "Use a single consumer for everything", grade = "Weak", text = "Throughput collapses, and retries can still reorder."},
-    {name = "Partition by order ID and apply only newer versions", grade = "Strong", text = "Per-order order is kept, and anything late is ignored.", sim = "order"},
+    {name = "Partition by order ID and apply only newer versions", grade = "Strong", text = "Per-order order is kept, and anything late is ignored.", sim = "live"},
   ]},
 ]
 tradeoffs = [

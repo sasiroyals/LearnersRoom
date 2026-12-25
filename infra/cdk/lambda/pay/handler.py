@@ -83,7 +83,7 @@ def account_key(c):
     """The learner's own key in the table: their Google account number, "g.<number>", from the token's user name
     ("google_<number>", which Cognito makes and the learner cannot change). Cognito's own id (sub) changes when the
     sign-in system is rebuilt or an account is deleted and made again; the Google number does not, so a purchase still
-    belongs to its learner. The same function is in lambda/api, premium, pay and javagate (tests/test_account_key.py)."""
+    belongs to its learner. The same function is in lambda/api, premium and pay (tests/test_account_key.py)."""
     m = re.match(r"google_(\d+)$", c.get("username") or c.get("cognito:username") or "", re.I)
     return "g." + m.group(1) if m else c.get("sub")
 

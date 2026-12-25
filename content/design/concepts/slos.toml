@@ -72,48 +72,22 @@ y = 420
 note = "Gets paged when the error budget is burning fast enough to matter, not for every blip."
 
 [[sim]]
-id = "measure"
-title = "What to measure: an SLI users would recognise"
-intro = "Checkout handles 10 million requests a month. The team wants a number that says how reliable it is, as a customer experiences it."
-outro = "CPU and server uptime said everything was fine while customers were failing. A good SLI counts what users feel, good requests divided by all requests, measured close to them: here, checkout requests answered successfully in under 500 ms, at the load balancer. The SLO is a target for that ratio over a window, such as 99.9% over 30 days."
-data = {mon = "CPU 40%, all servers up"}
-stats = {"SLI (good ÷ total)" = "-"}
+id = "live"
+title = "Error budgets, live"
+live = "slos"
+intro = "Nothing works always. So how often may a shop fail? You will choose a number, turn it into minutes, and then spend those minutes on new versions."
+outro = "The budget made one team slower and then much faster. Now ship as often as you can without using it up."
 step = [
-  {from = "users", to = "lb", msg = "POST /checkout", talk = "Buy!", say = "A customer checks out."},
-  {from = "lb", to = "api", msg = "forward", talk = "Here you go.", say = "The load balancer forwards it."},
-  {from = "api", to = "pay", msg = "charge card", talk = "Charge, please.", say = "The API calls the payment provider…"},
-  {from = "pay", to = "api", msg = "timeout after 3 s", talk = "…", say = "…which is having a bad day and times out.", ms = 3000, took = "waiting for the provider"},
-  {from = "api", to = "lb", msg = "502", talk = "Sorry, failed.", say = "The customer gets an error. Yet every server is up and CPU is at 40%.", ask = {q = "Which number would have shown the problem?", options = ["Server uptime", "CPU usage", "The share of checkout requests that succeed quickly"], answer = 2, why = "Measure what the user experiences. Machine health can look perfect while requests fail."}},
-  {from = "lb", to = "mon", msg = "count good / total", talk = "This one: bad.", say = "The SLI: count requests that returned success within 500 ms, divide by all requests. Measured at the load balancer, it sees what users see.", data = {mon = "SLI: 99.82% this month"}, stats = {"SLI (good ÷ total)" = "99.82%"}},
-]
-
-[[sim]]
-id = "budget"
-title = "The error budget: room to change things"
-intro = "The SLO is 99.9% of checkout requests good, over 30 days. That leaves 0.1%: about 10,000 bad requests out of 10 million, or about 43 minutes of full outage."
-outro = "The budget turned an argument (\"ship faster\" against \"be careful\") into arithmetic. While budget remained, the team shipped. A bad release spent most of it, so for the rest of the month risky launches waited and reliability work came first. The SLO had to be achievable too: with dependencies at 99.95% each, a 99.99% promise would have been broken from the start."
-data = {mon = "budget: 43 min"}
-stats = {"Budget left" = "100%"}
-step = [
-  {from = "mon", to = "team", msg = "budget: 43 min / month", talk = "You can afford 43 minutes of outage.", say = "(1 − 0.999) × 43,200 minutes in 30 days = **43.2 minutes**."},
-  {from = "team", to = "api", msg = "release v2.3", talk = "Ship the new checkout!", say = "The team ships a release."},
-  {from = "api", to = "lb", msg = "errors for 30 min", talk = "Oops, a bad migration.", say = "It breaks checkout for 30 minutes before it is rolled back.", data = {mon = "budget: 13 min left"}, stats = {"Budget left" = "30%"}, ask = {q = "70% of the budget is gone with two weeks to go. What does an error budget policy say to do?", options = ["Nothing, it's fine until 100%", "Slow down: pause risky releases and spend time on reliability until the budget recovers", "Raise the SLO"], answer = 1, why = "The budget is how much risk you may take. Nearly spent means take less."}},
-  {from = "team", to = "api", msg = "freeze risky launches", talk = "Reliability work first.", say = "The team pauses risky launches, adds a canary step to deploys and a test for the migration."},
-  {from = "api", to = "db", msg = "depends on: 99.95%", talk = "My database is 99.95%.", say = "When setting the SLO they also checked the path: database 99.95% × payment provider 99.95% ≈ **99.90%**. A 99.99% SLO would have been impossible.", ask = {q = "Three services in a row, each 99.95%. Best possible availability?", options = ["99.95%", "About 99.85%", "99.99%"], answer = 1, why = "0.9995³ ≈ 0.9985. Availabilities in series multiply, so each dependency lowers the ceiling."}},
-]
-
-[[sim]]
-id = "sla"
-title = "SLA, SLO and the gap between them"
-intro = "Enterprise customers sign a contract: if monthly availability falls below 99.5%, they get service credits. Internally, the team's SLO is 99.9%."
-outro = "Two promises, deliberately different. The SLO is the team's own, stricter target: missing it triggers internal action long before customers are owed anything. The SLA is the contract, set looser so that a bad month costs a review rather than refunds. A team whose SLO equals its SLA has no warning before the money starts flowing out."
-data = {mon = "this month: 100%"}
-stats = {"SLO (99.9%)" = "met", "SLA (99.5%)" = "met"}
-step = [
-  {from = "api", to = "db", msg = "database failover", talk = "Primary lost, failing over.", say = "Mid-month, a database failure and a slow failover cause 2 hours of errors.", ms = 7200000, took = "2 hours of errors"},
-  {from = "lb", to = "mon", msg = "120 bad minutes", talk = "Availability this month: 99.72%.", say = "(43,200 − 120) ÷ 43,200 ≈ **99.72%** for the month.", data = {mon = "this month: 99.72%"}, stats = {"SLO (99.9%)" = "missed"}, ask = {q = "Are customers owed service credits under the 99.5% SLA?", options = ["Yes", "No: 99.72% is above the SLA, though below the internal SLO"], answer = 1, why = "The SLA is looser on purpose. The SLO miss is the team's warning, not a bill."}},
-  {from = "mon", to = "team", msg = "SLO missed: review", talk = "We missed our own target.", say = "The SLO miss triggers the error budget policy: a review of the failover, and reliability work before new features."},
-  {from = "team", to = "api", msg = "faster failover", talk = "Automate the failover.", say = "They automate the failover so the next one takes minutes. The SLA was never breached.", stats = {"SLA (99.5%)" = "met"}},
+  {from = "users", to = "lb", msg = "How good?", kind = "how it works", t = "Nobody needs 100 percent", say = "You decide: 99.9% of all requests must work. This is the goal, the **SLO**. The rest may fail. In a month that is 43 minutes, and those minutes are your **error budget**.", idea = "Perfect is not a goal. A number is.", panel = "goal"},
+  {from = "users", to = "lb", msg = "Spend it", kind = "insight", t = "Every new version is a risk", say = "New versions make the shop better, and one in ten is bad. Then every fifth request fails until it is taken back. With two new versions a week, that costs some budget and leaves some.", idea = "A budget is there to be spent.", set = {ship = 2}, panel = "burn"},
+  {from = "users", to = "lb", msg = "Faster", kind = "problem", t = "Ten a week", say = "Now the team ships ten a week, and an hour passes before a bad one is taken back. The budget is often gone before the month is over. The shop is worse than promised.", idea = "More change, more mistakes.", set = {ship = 10}, panel = "burn"},
+  {from = "users", to = "lb", msg = "Stop", kind = "solution", t = "Budget gone, nothing new", say = "The rule is simple: when the budget is used up, nothing new goes out until it is full again. The team repairs instead. Nobody has to argue about it, because the number decides.", idea = "It ends the fight between new and stable.", set = {stop = 1}, panel = "burn"},
+  {from = "users", to = "lb", msg = "Back sooner", kind = "improvement", t = "Five minutes instead of an hour", say = "The team now spends its time on one thing: a bad version is taken back by itself after five minutes. The same mistakes cost much less.", idea = "You cannot avoid every mistake. You can make it short.", set = {stop = 0, back = 5}, panel = "bad"},
+  {from = "users", to = "lb", msg = "A few first", kind = "improvement", t = "Ten in a hundred", say = "A new version first goes to one person in ten. If it is bad, nine of ten never see it. Together with taking it back quickly, a bad version costs almost nothing.", idea = "Short and small.", set = {part = 0.1}, panel = "bad"},
+  {from = "users", to = "lb", msg = "Fifty a week", kind = "impact", t = "And still within the budget", say = "Now they ship fifty a week. There are more bad ones than ever, and still a good part of the budget is left. It became safe, so they can be quick.", idea = "Safety is what makes you fast.", set = {ship = 50}, panel = "ship"},
+  {from = "users", to = "lb", msg = "The alarm", kind = "solution", t = "Ring when it burns", say = "A few errors are always there, and nobody has to get up for them. But right now a bad version went to everybody by mistake, and at this speed the budget is empty in a few hours. That is worth an alarm.", idea = "Not every error is a fire.", set = {now = 1, part = 1}, panel = "alarm"},
+  {from = "users", to = "lb", msg = "One more nine", kind = "trade-off", t = "Ten times harder", say = "99.99% sounds hardly different. But it leaves only four minutes a month. The same shop, just as good as before, now fails its goal. And a phone on a train fails far more often than that anyway.", idea = "Every nine costs ten times as much as the last.", set = {now = 0, part = 0.1, goal = 0.9999}, panel = "ship"},
+  {from = "users", to = "lb", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Measure what people feel, choose a number, and turn the rest into a budget. Spend it on new things while there is some. When it is gone, repair. What you promise customers in a contract, the **SLA**, should be a little lower than your own goal.", idea = "Good enough, on purpose.", set = {goal = 0.999}, panel = "sum"},
 ]
 
 [play]
@@ -156,18 +130,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Measure what users feel", text = ["Machine health can look perfect while requests fail.", "Count good requests over total, close to the user."], sim = "measure"},
-  {title = "Spend the error budget", text = ["The gap to 100% is room for change. When it's nearly gone, slow down.", "Check that dependencies allow the SLO at all."], sim = "budget"},
-  {title = "SLA versus SLO", text = ["The contract (SLA) is looser than the team's own target (SLO).", "Missing the SLO triggers action before customers are owed anything."], sim = "sla"},
+  {title = "Measure what users feel", text = ["Machine health can look perfect while requests fail.", "Count good requests over total, close to the user."], sim = "live"},
+  {title = "Spend the error budget", text = ["The gap to 100% is room for change. When it's nearly gone, slow down.", "Check that dependencies allow the SLO at all."], sim = "live"},
+  {title = "SLA versus SLO", text = ["The contract (SLA) is looser than the team's own target (SLO).", "Missing the SLO triggers action before customers are owed anything."], sim = "live"},
 ]
 choose = [
   {q = "What should the checkout SLI be?", option = [
-    {name = "Average CPU across servers", grade = "Weak", text = "Says nothing about whether customers succeed.", sim = "measure"},
-    {name = "Share of checkout requests that succeed within 500 ms, at the load balancer", grade = "Strong", text = "What customers feel, measured close to them.", sim = "measure"},
+    {name = "Average CPU across servers", grade = "Weak", text = "Says nothing about whether customers succeed.", sim = "live"},
+    {name = "Share of checkout requests that succeed within 500 ms, at the load balancer", grade = "Strong", text = "What customers feel, measured close to them.", sim = "live"},
   ]},
   {q = "The product manager asks for a 99.999% SLO. Checkout depends on a database and a payment provider at 99.95% each. What do you say?", option = [
-    {name = "Agree: higher is better", grade = "Weak", text = "Impossible with these dependencies, and it would freeze all releases.", sim = "budget"},
-    {name = "Propose 99.9%, explain the dependency ceiling and what the budget buys", grade = "Strong", text = "An honest target that leaves room to ship.", sim = "budget"},
+    {name = "Agree: higher is better", grade = "Weak", text = "Impossible with these dependencies, and it would freeze all releases.", sim = "live"},
+    {name = "Propose 99.9%, explain the dependency ceiling and what the budget buys", grade = "Strong", text = "An honest target that leaves room to ship.", sim = "live"},
   ]},
 ]
 tradeoffs = [

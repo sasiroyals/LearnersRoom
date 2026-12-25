@@ -63,3 +63,7 @@
 .ai-sc li.bad{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
 .ai-sc-q{font-weight:600}.ai-sc-r{color:var(--muted);font-size:12.5px}
 .ai-pfx{height:22px}
+/* live chapters: the memory of a GPU as a map (kaiMap), and the seats of a server over time (kaiLanes) */
+.ai-map{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;margin:2px 0 7px}.ai-map i{height:11px;border-radius:3px;background:var(--line)}
+.ai-lanes{display:grid;gap:4px;margin:2px 0 7px}.ai-lanes>div{position:relative;height:9px;border-radius:3px;background:var(--line)}.ai-lanes u{position:absolute;top:0;bottom:0;border-radius:3px}
+.ai-map .w,.st-key i.w{background:#9d7bff}.ai-map .k,.ai-lanes .k,.st-key i.k{background:var(--good)}.ai-map .s,.ai-lanes .s,.st-key i.s{background:var(--ref)}.ai-map .r,.ai-lanes .r,.st-key i.r{background:color-mix(in srgb,var(--bad) 55%,var(--line))}.st-key i.f{background:var(--line-2)}

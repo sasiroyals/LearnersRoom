@@ -166,7 +166,7 @@
    "sdHeldLine(st)": 1,
    "sdMsFmt(sdTotal(S, sd.k))": 1,
    "sdNextCard()": 1,
-   "sdNextUp()": 1,
+   "sdNextUp()": 2,
    "sdProblemList()": 1,
    "sdStatsHtml(most, null)": 1,
    "sdStatsHtml(stats, st, sdStatsMost(S))": 1,
@@ -238,7 +238,6 @@
    "x.cls": 1
   },
   "13s-story.js": {
-   "(s=> s >= 1 ? `Shown ${s} times slower than real life` : `Shown ${Math.round(1/s)} times faster than real life`)(L.slow || ST_SLOW)": 1,
    "Array.from({length:n.pips > 1 ? n.pips : 4}, (_, i)=> `<circle cx=\"${(i - ((n.pips > 1 ? n.pips : 4) - 1)/2)*11}\" cy=\"27\" r=\"3.6\"/>`)": 1,
    "N": 3,
    "ST_PLATE": 2,
@@ -250,6 +249,7 @@
    "h": 1,
    "i": 1,
    "lg(S.rps)": 1,
+   "pace(S.rps)": 1,
    "s3Grid(ST_F, 'st-fl')": 1,
    "s3Image(ST_F, s3Light(tint), 's3-light')": 1,
    "s3Image(ST_F, s3Picture(n.kind, tint, {n:n.n, down:n.down, bad:n.state==='over', yaw:ST_YAW}), 's3-pic')": 1,

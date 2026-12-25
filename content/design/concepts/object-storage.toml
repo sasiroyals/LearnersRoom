@@ -73,46 +73,23 @@ note = "Watch the video through the CDN."
 
 # ---------- chapters ----------
 [[sim]]
-id = "presigned"
-title = "Upload straight to storage"
-intro = "A user uploads a 200 MB video. Instead of streaming it through our API, the app asks for permission and then uploads directly to object storage."
-outro = "Our API handled two tiny requests; the 200 MB went straight from the phone to storage, which is built for exactly that. 1,000 people uploading at once costs our servers almost nothing."
-data = {db = "no row yet"}
-stats = {"Bytes through our servers" = "0", "Upload time" = "-"}
+id = "live"
+title = "Object storage, live"
+live = "object-storage"
+intro = "People share photos in an app. Half of the requests upload one, half look at one. Files are big and phones are slow, and that changes where they should go."
+outro = "You kept photos on the server and lost half of them, carried them through the app until it was full, and then sent them straight to the storage, in pieces. Now decide where the files go."
 step = [
-  {from = "client", to = "api", msg = "POST /uploads {size: 200 MB}", talk = "I'd like to upload a 200 MB video.", say = "A small JSON request.", ms = 30, took = "half a round trip on mobile"},
-  {from = "api", to = "db", msg = "INSERT video v9 (uploading)", talk = "New video v9, waiting for bytes.", say = "Metadata goes in the database; the file will not.", ms = 3, took = "an insert", ask = {q = "Where should the 200 MB of video bytes be kept?", options = ["In a column in the database", "In object storage, with only its key in the database"], answer = 1, why = "Databases are built for small rows. Object storage holds big files cheaply and nearly without limit."}, data = {db = "v9: uploading"}},
-  {from = "api", to = "client", msg = "presigned PUT URL (15 min)", talk = "Upload it here. This link works for 15 minutes.", say = "A **presigned URL**: our cloud credentials sign `PUT videos/u77/v9.mp4`, valid briefly and only for that key.", ms = 30, took = "half a round trip on mobile", ask = {q = "Can the user upload anything they like with this URL?", options = ["Only to that one key, within 15 minutes, up to the size we signed", "Yes, anywhere in the bucket"], answer = 0, why = "The signature covers the key, the method and an expiry. Our servers decide what is allowed; storage enforces it."}},
-  {from = "client", to = "s3", msg = "PUT 200 MB", talk = "Here are the bytes.", say = "Straight to storage at the phone's upload speed.", wait = "about 20 seconds at 10 MB/s", stats = {"Upload time" = "about 20 s", "Bytes through our servers" = "0"}},
-  {from = "s3", to = "worker", msg = "event: object created", talk = "New object: videos/u77/v9.mp4.", say = "Storage emits an event; the transcoder starts. The API marks the video `processing`.", ms = 100, took = "event delivery"},
-]
-
-[[sim]]
-id = "multipart"
-title = "Big files: multipart upload"
-intro = "A creator uploads a 5 GB file over flaky Wi-Fi. In one request, any drop means starting again from zero."
-outro = "Split into 100 MB parts, uploaded several at a time, only the part that failed was sent again. Storage stitched the parts into one object at the end. Single requests are limited to 5 GB anyway; on Amazon S3, multipart allows objects up to 50 TB (the limit was 5 TB until December 2025)."
-data = {s3 = "0 of 50 parts"}
-stats = {"Parts done" = "0 of 50", "Resent" = "0 MB"}
-step = [
-  {from = "client", to = "api", msg = "start multipart (5 GB)", talk = "Big one. Let's do it in parts.", say = "The API starts a multipart upload and signs a URL per part.", ms = 30, took = "half a round trip on mobile"},
-  {from = "client", to = "s3", msg = "PUT parts 1–4 in parallel", talk = "Parts 1 to 4, at once.", say = "Several parts upload in parallel, using the full connection.", wait = "about 40 seconds", data = {s3 = "4 of 50 parts"}, stats = {"Parts done" = "4 of 50"}},
-  {from = "client", to = "s3", msg = "part 17 fails (Wi-Fi drop)", talk = "Part 17 broke off half way.", say = "The connection drops.", ms = 0, took = "instant", ask = {q = "What must be sent again?", options = ["The whole 5 GB", "Only part 17, 100 MB"], answer = 1, why = "Each part is stored separately until the upload completes."}},
-  {from = "client", to = "s3", msg = "retry part 17", talk = "Part 17 again.", say = "Only 100 MB is resent.", wait = "about 10 seconds", stats = {"Resent" = "100 MB"}},
-  {from = "client", to = "s3", msg = "complete (50 parts)", talk = "That's all 50. Put them together.", say = "Storage joins the parts into one object.", ms = 300, took = "assembling the object", data = {s3 = "v10.mp4 · 5 GB"}, stats = {"Parts done" = "50 of 50"}},
-]
-
-[[sim]]
-id = "serve"
-title = "Serving files: private by default"
-intro = "The bucket is private. Viewers need to watch public videos fast, and a user's private files must stay private."
-outro = "Public, popular objects are served through a CDN in front of the bucket. Private ones get short-lived presigned GET URLs after our API checks permission. Either way, the bytes never pass through our app servers."
-data = {cdn = "cache: empty"}
-stats = {"Served from" = "-"}
-step = [
-  {from = "viewer", to = "cdn", msg = "GET /v/v9_720p.mp4", talk = "Play video 9.", say = "Public videos go through the CDN.", ms = 5, took = "half a round trip to a nearby edge"},
-  {from = "cdn", to = "s3", msg = "miss: fetch from bucket", talk = "First request here: fetch it.", say = "The CDN reads from the bucket using its own access; the bucket stays private to everyone else.", ms = 60, took = "a read from object storage", data = {cdn = "v9_720p cached"}},
-  {from = "cdn", to = "viewer", msg = "video stream", talk = "Here you go.", say = "Later viewers get it straight from the edge.", ms = 5, took = "half a round trip", stats = {"Served from" = "CDN edge"}, ask = {q = "A user opens their private tax document. How should the app fetch it?", options = ["Make the bucket public", "Ask our API, which checks the user and returns a presigned GET URL valid for a few minutes"], answer = 1, why = "Permission is checked by our code; the download still goes straight to storage."}},
+  {from = "client", to = "api", msg = "On the server", kind = "how it works", t = "One server, and its own disk", say = "The app server takes the photo and saves it on its own disk. Who wants to see it asks the same server. A photo of 4 MB takes a phone one second to send.", idea = "With one server it simply works.", panel = "hold"},
+  {from = "client", to = "api", msg = "Two servers", kind = "problem", t = "The photo is on the other one", say = "A second server shares the work. Now a photo is saved on one of them, and the next person may ask the other. Half of the photos cannot be found, though none is lost.", idea = "What is on one server is not there for the others.", set = {n = 2}, panel = "find"},
+  {from = "client", to = "api", msg = "Object storage", kind = "solution", t = "One place for all files", say = "Files now go to **object storage**: a service that keeps any number of files, each under one long name. You put a file in, and you get it by its name. Every server finds every photo.", idea = "Servers come and go. The files stay.", set = {how = "app"}, panel = "find"},
+  {from = "client", to = "api", msg = "The evening", kind = "problem", t = "Servers that only wait", say = "120 requests a second. Each upload holds a place in an app server for a whole second, while it does nothing but wait for a slow phone. All 64 places are taken.", idea = "Carrying files is no work for an app server.", set = {rps = 120}, panel = "hold"},
+  {from = "client", to = "api", msg = "Straight there", kind = "solution", t = "A signed link", say = "The phone now asks the app: may I upload? The app checks who it is and signs a link that is good for this one file and ten minutes. The phone sends the photo **straight to the storage**.", idea = "The app says yes. The storage does the carrying.", set = {how = "direct"}, panel = "link"},
+  {from = "client", to = "api", msg = "Free again", kind = "impact", t = "The app has time", say = "Signing takes 5 ms, holding a photo took a second. The same two servers are hardly busy now and could take thousands of requests a second. Looking at photos goes straight to the storage as well.", idea = "Small talk with the app, big files with the storage.", panel = "hold"},
+  {from = "client", to = "api", msg = "Videos", kind = "problem", t = "The line breaks", say = "Now people send videos of 60 MB, 15 seconds each. A phone goes into a tunnel, the line breaks, and it has to start **from the beginning**. A quarter of all that is sent is for nothing.", idea = "The longer it takes, the surer it breaks.", set = {mb = 60, brk = 1, rps = 20}, panel = "retry"},
+  {from = "client", to = "api", msg = "In pieces", kind = "solution", t = "Send only the lost piece again", say = "The video goes up in 15 pieces of 4 MB. If the line breaks, only this one piece goes again. When all are there, the storage puts them together. This is a **multipart upload**.", idea = "Small pieces, small losses.", set = {pieces = 1}, panel = "retry"},
+  {from = "client", to = "api", msg = "It stays", kind = "how it works", t = "Many disks for each file", say = "Disks die, and the storage expects it. It keeps three copies, or cuts a file into six pieces with three spare ones: any six of the nine are enough. That needs half the space of three copies, and is safer.", idea = "Spare pieces beat whole copies.", panel = "safe"},
+  {from = "client", to = "api", msg = "Its limits", kind = "trade-off", t = "Not a disk, and not a database", say = "You cannot change a part of a file, only replace all of it. The first byte takes about 50 ms. And you cannot ask “all photos of Anna”, so the database keeps a row for each file with its name.", idea = "Files in the storage, facts in the database.", panel = "fit"},
+  {from = "client", to = "api", msg = "The whole design", kind = "complete design", t = "Files, facts and links", say = "The app checks and signs, the database knows the names, the storage keeps the files. For photos that many people look at, a **CDN** stands in front.", idea = "Keep big files away from your app.", panel = "sum"},
 ]
 
 [play]
@@ -164,20 +141,20 @@ numbers = [
 ]
 how_intro = "The three chapters, plus organising keys."
 how = [
-  {title = "Presigned uploads", text = ["The API checks the user and signs a URL for one key; the client uploads straight to storage. The API and database only see small metadata."], sim = "presigned"},
-  {title = "Multipart for big files", text = ["Split into parts (5 MB to 5 GB each), upload in parallel, retry failed parts, then complete. Resumable and faster."], sim = "multipart"},
-  {title = "Serving and privacy", text = ["Keep buckets private. Public, popular objects go through a CDN; private ones get short-lived presigned GET URLs after a permission check."], sim = "serve"},
+  {title = "Presigned uploads", text = ["The API checks the user and signs a URL for one key; the client uploads straight to storage. The API and database only see small metadata."], sim = "live"},
+  {title = "Multipart for big files", text = ["Split into parts (5 MB to 5 GB each), upload in parallel, retry failed parts, then complete. Resumable and faster."], sim = "live"},
+  {title = "Serving and privacy", text = ["Keep buckets private. Public, popular objects go through a CDN; private ones get short-lived presigned GET URLs after a permission check."], sim = "live"},
   {title = "Keys and lifecycle", text = ["Use keys that do not reveal private data and spread well, such as user ID plus a random ID. Lifecycle rules move old objects to cheaper classes or delete them, and versioning protects against accidental deletes."]},
 ]
 choose = [
   {q = "Users upload profile photos and videos. Where do the files go?", option = [
     {name = "In the database as BLOB columns", grade = "Weak", text = "Huge rows slow every backup, replica and query; databases are the most expensive place to keep bytes."},
-    {name = "In object storage, with the key and metadata in the database", grade = "Strong", text = "Cheap, durable, unlimited bytes; small, queryable rows.", sim = "presigned"},
+    {name = "In object storage, with the key and metadata in the database", grade = "Strong", text = "Cheap, durable, unlimited bytes; small, queryable rows.", sim = "live"},
     {name = "On the app servers' local disks", grade = "Weak", text = "Lost when a server dies, and other servers cannot see the files."},
   ]},
   {q = "Uploads of large videos are tying up your API servers. Fix?", option = [
     {name = "Add more API servers", grade = "Weak", text = "You pay for servers whose only job is copying bytes."},
-    {name = "Issue presigned multipart URLs and let clients upload directly", grade = "Strong", text = "The API does only checks and signing; storage takes the bytes.", sim = "multipart"},
+    {name = "Issue presigned multipart URLs and let clients upload directly", grade = "Strong", text = "The API does only checks and signing; storage takes the bytes.", sim = "live"},
   ]},
 ]
 tradeoffs = [

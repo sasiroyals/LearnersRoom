@@ -64,49 +64,22 @@ note = "**Wide-column.** Rows grouped by a partition key and sorted inside it, s
 
 # ---------- chapters ----------
 [[sim]]
-id = "relational"
-title = "Paying: a relational transaction"
-intro = "A buyer pays $40 for an order. Three things must change together: the buyer's balance goes down, the seller's goes up, and the order is marked paid. If the server crashes half way, none of it may stick."
-outro = "The relational database did all three changes as one **transaction**: all or nothing. That guarantee, plus joins for reports, is why money and orders live in SQL."
-data = {sql = "buyer $100 · seller $0"}
-stats = {"Changes made" = "0 of 3", "Safe if we crash" = "-"}
+id = "live"
+title = "SQL and NoSQL, live"
+live = "databases"
+intro = "An online bike shop has one relational database, and it is good at everything. Then the shop grows. You will move one job after the other to a store that is built for it, and learn which job must stay."
+outro = "Pages went to documents, positions to a wide-column store, sessions to a key-value store, and money stayed where the rules are. Now place the jobs yourself."
 step = [
-  {from = "client", to = "app", msg = "POST /orders/9/pay", talk = "Pay for order 9, please.", say = "The buyer presses Pay.", ms = 20, took = "half a round trip"},
-  {from = "app", to = "sql", msg = "BEGIN", talk = "Start a transaction.", say = "Everything until COMMIT is one unit.", ms = 1, took = "one round trip in the data centre", code = "BEGIN;"},
-  {from = "app", to = "sql", msg = "UPDATE buyer −40", talk = "Take $40 from the buyer.", say = "First change. Nobody else can see it yet.", ms = 2, took = "an indexed update", data = {sql = "buyer $60 (pending)"}, stats = {"Changes made" = "1 of 3"}, code = "UPDATE accounts SET balance = balance - 40 WHERE id = 7;"},
-  {from = "app", to = "sql", msg = "UPDATE seller +40", talk = "Give $40 to the seller.", say = "Second change.", ms = 2, took = "an indexed update", stats = {"Changes made" = "2 of 3"}, code = "UPDATE accounts SET balance = balance + 40 WHERE id = 12;", ask = {q = "The app server crashes right now, before the third change. What does the database do?", options = ["Keeps the two changes", "Undoes both: the transaction never finished", "Asks the user"], answer = 1, why = "Without COMMIT, the database rolls the transaction back. Money is never lost or made up."}},
-  {from = "app", to = "sql", msg = "UPDATE order paid", talk = "Mark the order paid.", say = "Third change.", ms = 2, took = "an indexed update", stats = {"Changes made" = "3 of 3"}, code = "UPDATE orders SET status = 'paid' WHERE id = 9;"},
-  {from = "app", to = "sql", msg = "COMMIT", talk = "Make it all real.", say = "All three changes become visible at once and are written safely to disk.", ms = 3, took = "flushing the log to disk", cat = "disk", data = {sql = "buyer $60 · seller $40"}, stats = {"Safe if we crash" = "yes, all or nothing"}, code = "COMMIT;"},
-  {from = "app", to = "client", msg = "200 paid", talk = "Paid!", say = "About 30 ms in total.", ms = 20, took = "half a round trip"},
-]
-
-[[sim]]
-id = "keyvalue"
-title = "Logging in: a key-value lookup"
-intro = "Every single page view checks the user's session. That is 50,000 lookups a second, always by the same key: the session ID in the cookie."
-outro = "No tables, no joins: one key, one value, about a millisecond, and the store spreads keys over many machines. Key-value stores are the fastest and simplest kind, as long as you only ever ask by key."
-data = {kv = "40 million sessions"}
-stats = {"Lookups a second" = "50,000", "Time per lookup" = "-"}
-step = [
-  {from = "client", to = "app", msg = "GET /cart · cookie s=8f2c", talk = "Show my cart.", say = "The cookie carries a random session ID.", ms = 20, took = "half a round trip"},
-  {from = "app", to = "kv", msg = "GET session:8f2c", talk = "Who is session 8f2c?", say = "A key-value **get**: the store hashes the key and goes straight to it.", ms = 1, took = "an in-memory key lookup", cat = "mem", code = "GET session:8f2c", ask = {q = "Could you also ask this store `all sessions from Paris`?", options = ["Yes, with a WHERE clause", "Not efficiently: it only knows how to find things by key"], answer = 1, why = "A key-value store has no idea what is inside the value. Questions by other fields mean scanning everything."}},
-  {from = "kv", to = "app", msg = "{user: 77, ttl: 30 min}", talk = "User 77. Expires in 30 minutes.", say = "Each key can have a **TTL**, so old sessions delete themselves.", stats = {"Time per lookup" = "1 ms"}},
-  {from = "app", to = "client", msg = "200 cart", talk = "Here's your cart.", say = "The session check added only about 1 ms.", ms = 20, took = "half a round trip"},
-]
-
-[[sim]]
-id = "document"
-title = "A product page: documents and wide rows"
-intro = "The shop sells lamps, shoes and phones. A lamp has a wattage, a shoe has sizes, a phone has storage options. In one SQL table that would be hundreds of mostly empty columns."
-outro = "The document store keeps each product as one JSON document, whatever its fields. And the seller chat, billions of short messages, goes to a wide-column store that is built for endless writes read back in time order."
-data = {doc = "2 million products", wide = "30 billion messages"}
-stats = {"Queries for the page" = "0", "Time" = "-"}
-step = [
-  {from = "client", to = "app", msg = "GET /products/lamp-42", talk = "Show me the lamp.", say = "A product page.", ms = 20, took = "half a round trip"},
-  {from = "app", to = "doc", msg = "find {_id: lamp-42}", talk = "The lamp document, please.", say = "One read returns everything about the product, nested: sizes, colours, specs, photos.", ms = 3, took = "an indexed document read", code = "db.products.findOne({_id: 'lamp-42'})", stats = {"Queries for the page" = "1"}},
-  {from = "doc", to = "app", msg = "{name, watts: 9, colours: [...]}", talk = "Here, with its own fields.", say = "A shoe document would have `sizes` instead of `watts`. Nobody had to change a schema.", ask = {q = "What do you give up compared with SQL?", options = ["Nothing at all", "Strong joins across collections and strict rules about the shape of data", "The ability to read by ID"], answer = 1, why = "Document stores make each document easy, and questions across many documents harder. Many now support transactions, but joins remain weaker."}},
-  {from = "app", to = "wide", msg = "last 20 msgs in chat 5512", talk = "Latest messages with this seller.", say = "Messages are stored by **partition key** (the chat) and sorted by time inside it, so the newest 20 are one quick read.", ms = 4, took = "one partition read, already sorted", ask = {q = "Why put messages here instead of in PostgreSQL?", options = ["Billions of new rows a day spread easily over many wide-column nodes", "PostgreSQL cannot store text"], answer = 0, why = "Wide-column stores add capacity by adding nodes, and keep each chat's messages together and sorted."}, code = "SELECT * FROM messages WHERE chat_id = 5512 ORDER BY sent DESC LIMIT 20;", stats = {"Queries for the page" = "2"}},
-  {from = "app", to = "client", msg = "200 page", talk = "Here's the lamp, and your chat.", say = "Each piece of data came from the store that suits its shape.", ms = 20, took = "half a round trip", stats = {"Time" = "about 50 ms"}},
+  {from = "client", to = "app", msg = "Tables", kind = "how it works", t = "One database, many tables", say = "Brands, bikes, sizes, photos, prices and reviews each have a table. For a product page the database looks up six of them and joins the rows. Every fact is stored **once**. This is a **relational** database, and you ask it in SQL.", idea = "Each fact in one place, joined when you ask.", panel = "page"},
+  {from = "client", to = "app", msg = "Paying", kind = "how it works", t = "Both changes, or neither", say = "One visit in ten ends with a purchase. Money is taken **and** a bike is reserved. If something breaks in between, the database undoes the first change as well. That is a **transaction**.", idea = "All or nothing: the great strength of SQL databases.", set = {pay = "sql"}, panel = "money"},
+  {from = "client", to = "app", msg = "Three times busier", kind = "problem", t = "Spring comes", say = "1,200 pages a second, and each click first asks: who is this? The database would have to be 111% busy. Most of that work is putting together the same pages again and again.", idea = "First find out which job makes the work.", set = {rps = 1200, sess = "sql"}, panel = "work"},
+  {from = "client", to = "app", msg = "Documents", kind = "solution", t = "Keep the page as it is shown", say = "A **document** store keeps everything about a bike in one piece. One look, and the whole page is there. The relational database gets most of its time back.", idea = "What is read together is stored together.", set = {page = "doc"}, panel = "page"},
+  {from = "client", to = "app", msg = "Copies", kind = "trade-off", t = "But now facts are repeated", say = "The name of the brand is inside every document. When the brand changes its name, 5,000 documents have to change, and for a while some still show the old one. In tables it was one row.", idea = "Quick to read, more work to change.", panel = "copies"},
+  {from = "client", to = "app", msg = "Bikes report", kind = "problem", t = "Rented bikes send where they are", say = "3,000 positions arrive every second. For each, the relational database writes a row and changes three indexes. It is overloaded again, by data that nobody pays for.", idea = "Endless small writes are a job of their own.", set = {track = "sql"}, panel = "work"},
+  {from = "client", to = "app", msg = "Wide-column", kind = "solution", t = "A store made for writing", say = "A **wide-column** store only appends to a log and to memory, and sorts later. A position costs it almost nothing. You ask it one kind of question: where was bike 7 this morning?", idea = "Quick writes, and questions you know in advance.", set = {track = "wide"}, panel = "work"},
+  {from = "client", to = "app", msg = "Key-value", kind = "improvement", t = "And who is this?", say = "Each click asks for one small thing by one key. A **key-value** store holds these in memory and answers in a tenth of a millisecond. It cannot do much else, and need not.", idea = "One key, one value, very fast.", set = {sess = "kv"}, panel = "work"},
+  {from = "client", to = "app", msg = "Money too?", kind = "problem", t = "So let us move the payments as well", say = "Nothing ties two documents together here. When a server breaks between the two changes, the money is gone and no bike is reserved. That happens to one payment in two hundred.", idea = "Do not give up rules that you need.", set = {pay = "doc"}, panel = "money"},
+  {from = "client", to = "app", msg = "The whole design", kind = "complete design", t = "Each job where it fits", say = "Payments are back in the relational database. Pages, sessions and positions have their own stores. But each store is one more thing to run, so begin with one and add another only when a job hurts.", idea = "Ask first what you will ask it.", set = {pay = "sql"}, panel = "sum"},
 ]
 
 [play]
@@ -161,20 +134,20 @@ numbers = [
 ]
 how_intro = "The three chapters, then how to choose in practice."
 how = [
-  {title = "Relational: tables, joins, transactions", text = ["Use SQL when data has a clear shape, links to other data, and must stay correct: users, orders, payments, inventory.", "Transactions make several changes all-or-nothing, and the schema stops bad data getting in."], sim = "relational"},
-  {title = "Key-value: the fastest lookup", text = ["When you always know the key and want the value, nothing is faster or simpler. Sessions, carts, feature flags, rate-limit counters, and caches.", "The catch: you cannot ask by anything else."], sim = "keyvalue"},
-  {title = "Documents and wide columns", text = ["Documents fit items whose fields vary and which are read whole: catalogs, profiles, CMS content.", "Wide-column stores fit huge append-heavy data read by one key in order: chat messages, activity feeds, sensor events."], sim = "document"},
+  {title = "Relational: tables, joins, transactions", text = ["Use SQL when data has a clear shape, links to other data, and must stay correct: users, orders, payments, inventory.", "Transactions make several changes all-or-nothing, and the schema stops bad data getting in."], sim = "live"},
+  {title = "Key-value: the fastest lookup", text = ["When you always know the key and want the value, nothing is faster or simpler. Sessions, carts, feature flags, rate-limit counters, and caches.", "The catch: you cannot ask by anything else."], sim = "live"},
+  {title = "Documents and wide columns", text = ["Documents fit items whose fields vary and which are read whole: catalogs, profiles, CMS content.", "Wide-column stores fit huge append-heavy data read by one key in order: chat messages, activity feeds, sensor events."], sim = "live"},
   {title = "Choose by the questions", text = ["List the questions the app will ask (`orders for user X this month`, `session by ID`, `friends of friends`). Pick the store that answers the most important ones cheaply. Start with relational unless a question clearly needs something else."]},
 ]
 choose = [
   {q = "You are building a booking system for hotel rooms. Two people must never book the same room on the same night. Which store holds bookings?", option = [
     {name = "A key-value store", grade = "Weak", text = "No transactions or constraints across keys, so two bookings can slip in at the same moment."},
-    {name = "A relational database with a unique constraint on (room, night)", grade = "Strong", text = "The database itself refuses the second booking, inside a transaction. Correctness is built in.", sim = "relational"},
+    {name = "A relational database with a unique constraint on (room, night)", grade = "Strong", text = "The database itself refuses the second booking, inside a transaction. Correctness is built in.", sim = "live"},
     {name = "A wide-column store", grade = "Weak", text = "Built for write volume, not for rules across rows."},
   ]},
   {q = "A messaging app stores 10 billion messages a day, read back as `the latest 50 in this chat`. Which store?", option = [
     {name = "One PostgreSQL server", grade = "Weak", text = "10 billion rows a day is over 100,000 writes a second, growing forever. One server will not keep up."},
-    {name = "A wide-column store partitioned by chat ID, sorted by time", grade = "Strong", text = "Writes spread over many nodes, and `latest 50 in a chat` is a single sorted read of one partition.", sim = "document"},
+    {name = "A wide-column store partitioned by chat ID, sorted by time", grade = "Strong", text = "Writes spread over many nodes, and `latest 50 in a chat` is a single sorted read of one partition.", sim = "live"},
     {name = "A graph database", grade = "Weak", text = "There are no deep relationships to follow here, just lots of messages per chat."},
   ]},
 ]

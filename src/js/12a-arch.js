@@ -15,8 +15,9 @@ export const AR_TABS = [['life','Request lifecycle'],['parts','Components'],['ev
 export function arStop(){ if(ar.play){ clearInterval(ar.play); ar.play = null; } if(ar.anim){ cancelAnimationFrame(ar.anim); ar.anim = null; } arSyncPlay(); }
 export function arReset(){ arStop(); Object.assign(ar, {on:false, flow:-1, k:0, sel:null, evo:null, risk:null}); }
 export const arNodes = P=> Object.fromEntries(P.node.map(n=>[n.id,n]));
-/* the steps being replayed, as [scenario, step] pairs: every scenario in order, or just one */
-export function arSeq(P){ const js = ar.flow<0 ? P.sim.map((s,j)=>j) : [ar.flow]; return js.flatMap(j=> P.sim[j].step.map((st,i)=>[j,i])); }
+/* the steps being replayed, as [scenario, step] pairs: every scenario in order, or just one (a live
+   story runs on its own board, 13s-story.js, so it is not replayed here) */
+export function arSeq(P){ const js = ar.flow<0 ? P.sim.map((s,j)=>j).filter(j=> !P.sim[j].live) : [ar.flow]; return js.flatMap(j=> P.sim[j].step.map((st,i)=>[j,i])); }
 
 export function arOpen(){
   if(sdIsC()) return;
@@ -39,7 +40,7 @@ export function arRender(){
   box.innerHTML = `
     <div class="ar-intro"><span class="ar-k">Final step</span><h2>Overall architecture and flow</h2><p>${sdFmt(A.solves || P.summary)}</p></div>
     <div class="lr-stagecard sd-stagecard ar-card">
-      <div class="ar-flows" role="tablist" aria-label="Flow to replay"><span class="ar-flows-h">Replay</span><button role="tab" data-arflow="-1" aria-selected="${ar.flow<0}">Every flow, end to end</button>${P.sim.map((s,j)=>`<button role="tab" data-arflow="${j}" aria-selected="${ar.flow===j}">${esc(s.title)}</button>`).join('')}</div>
+      <div class="ar-flows" role="tablist" aria-label="Flow to replay"><span class="ar-flows-h">Replay</span><button role="tab" data-arflow="-1" aria-selected="${ar.flow<0}">Every flow, end to end</button>${P.sim.map((s,j)=> s.live ? '' : `<button role="tab" data-arflow="${j}" aria-selected="${ar.flow===j}">${esc(s.title)}</button>`).join('')}</div>
       <div class="sd-canvas" id="ar-canvas"></div>
       <div class="sd-ctl" id="ar-ctl"></div>
     </div>
@@ -93,14 +94,14 @@ export function arEvolution(P){
     out.push({title:h.title, text:(h.text||[])[0]||'', sim:j, add});
   });
   const rest = P.node.map(n=>n.id).filter(id=>!seen.has(id));
-  if(rest.length){ const j = P.sim.findIndex(S=> partsOf(S).some(id=>rest.includes(id)));
+  if(rest.length){ const j = P.sim.findIndex(S=> !S.live && partsOf(S).some(id=>rest.includes(id)));
     out.push({title:'The remaining parts', text:'These parts come in with the other scenarios, once the core requirements work.', sim:j, add:rest}); }
   return out;
 }
 /* what crosses each connection, in both directions, from every scenario */
 export function arTraffic(P, a, b){
   const fw = new Set(), bw = new Set();
-  P.sim.forEach(S=> S.step.forEach(st=>{ if(!st.msg) return; const m = String(st.msg).replace(/[`*]/g,'');
+  P.sim.forEach(S=> S.live || S.step.forEach(st=>{ if(!st.msg) return; const m = String(st.msg).replace(/[`*]/g,'');
     if(st.from===a && st.to===b) fw.add(m); else if(st.from===b && st.to===a) bw.add(m); }));
   return {fw:[...fw], bw:[...bw]};
 }
@@ -111,7 +112,7 @@ export function arStyle(N, a, b){
   if(k.some(x=>x==='cache' || x==='db' || x==='store' || x==='search')) return ['Read or write', 'a direct read or write where the data lives'];
   return ['Request and response', 'the caller waits for the answer'];
 }
-export const arFlowsOf = (P, id)=> P.sim.filter(S=> S.step.some(st=> st.from===id || st.to===id || st.who===id));
+export const arFlowsOf = (P, id)=> P.sim.filter(S=> !S.live && S.step.some(st=> st.from===id || st.to===id || st.who===id));
 
 export function arDraw(cur, animate){
   sdUseScale(sdProb());

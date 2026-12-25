@@ -63,55 +63,22 @@ y = 440
 note = "A follower: stores what the leader sends and votes in elections."
 
 [[sim]]
-id = "commit"
-title = "A write is committed by a majority"
-intro = "Five servers, Server 1 is the leader in term 3. A client writes \"x = 7\". A majority of five is three."
-outro = "The entry was committed as soon as three of five servers had it on disk, without waiting for the slowest two. Any future leader must have every committed entry, because it needs votes from a majority, and every majority includes at least one server that has the entry."
-data = {s1 = "leader, term 3"}
-stats = {"Servers with the entry" = "0 of 5", "Committed" = "no"}
+id = "live"
+title = "Consensus and leader election, live"
+live = "raft"
+intro = "Five servers keep one list that must never be wrong: who is the main database, which version is live. Any of them may die at any moment. How do they still agree?"
+outro = "More than half: that one rule saved every entry, chose a leader and stopped the second one. Now kill servers yourself."
 step = [
-  {from = "client", to = "s1", msg = "x = 7", talk = "Please record x = 7.", say = "The client sends the write to the leader."},
-  {from = "s1", to = "s1", msg = "append to log, entry 41", talk = "Entry 41 in my log: x = 7.", say = "The leader appends entry 41 to its own log on disk.", ms = 1, took = "a write to the log", stats = {"Servers with the entry" = "1 of 5"}},
-  {from = "s1", to = "s2", msg = "AppendEntries 41", talk = "Server 2, store entry 41.", say = "It sends the entry to every follower in parallel."},
-  {from = "s1", to = "s3", msg = "AppendEntries 41", talk = "Server 3, store entry 41.", say = "Followers check it follows on from their log, then store it."},
-  {from = "s2", to = "s1", msg = "stored 41", talk = "Got it.", say = "Server 2 confirms.", stats = {"Servers with the entry" = "2 of 5"}},
-  {from = "s3", to = "s1", msg = "stored 41", talk = "Got it too.", say = "Server 3 confirms. Servers 4 and 5 are slow today.", stats = {"Servers with the entry" = "3 of 5"}, ask = {q = "Can the leader tell the client the write is done now?", options = ["No, it must wait for all five", "Yes: three of five is a majority, so the entry is committed"], answer = 1, why = "Committed means stored on a majority. Waiting for all would let one slow server stall everything."}},
-  {from = "s1", to = "client", msg = "committed", talk = "x = 7 is committed.", say = "The leader applies the entry and answers.", ms = 2, took = "a round trip to the third server", data = {s1 = "leader, commit 41"}, stats = {"Committed" = "yes"}},
-  {from = "s1", to = "s4", msg = "AppendEntries 41", talk = "Server 4, catch up: entry 41.", say = "The slower followers get the entry when they can; the next message also tells everyone that 41 is committed."},
-]
-
-[[sim]]
-id = "elect"
-title = "The leader dies: an election"
-intro = "Server 1 crashes. Followers expect a heartbeat from the leader every 50 ms. Each waits a **random** time between 150 and 300 ms before deciding the leader is gone."
-outro = "The follower whose timer ran out first asked for votes in a new term and won a majority. Random timeouts make it likely that one server starts before the others, so elections rarely tie, and a tie simply triggers another round. Writes paused for a few hundred milliseconds, then continued with the new leader."
-data = {s1 = "leader, term 3"}
-stats = {"Term" = "3", "Leader" = "Server 1"}
-step = [
-  {from = "s1", to = "s2", msg = "heartbeat", talk = "Still here.", say = "Normally the leader sends empty **heartbeats** to show it is alive."},
-  {from = "s1", to = "s3", msg = "(nothing)", talk = "…", say = "Server 1 crashes. No more heartbeats.", down = ["s1"], stats = {"Leader" = "none"}},
-  {from = "s3", to = "s3", msg = "timer runs out at 170 ms", talk = "No heartbeat for 170 ms. I'll stand.", say = "Server 3's random timeout is the shortest. It becomes a **candidate**, moves to **term 4** and votes for itself.", ms = 170, took = "Server 3's election timeout", data = {s3 = "candidate, term 4"}, stats = {"Term" = "4"}},
-  {from = "s3", to = "s2", msg = "vote for me, term 4", talk = "Term 4: vote for me? My log goes up to 41.", say = "It asks every server for its vote, saying how up to date its log is."},
-  {from = "s2", to = "s3", msg = "yes", talk = "Your log is as up to date as mine. Yes.", say = "A server votes for at most one candidate per term, and only if the candidate's log is at least as up to date as its own.", ask = {q = "Why refuse a candidate whose log is behind?", options = ["To be polite", "It might be missing committed entries, which would be lost if it became leader", "Older servers are slower"], answer = 1, why = "This rule is what guarantees a new leader has every committed entry."}},
-  {from = "s4", to = "s3", msg = "yes", talk = "Yes.", say = "Server 4 votes yes too. With its own vote, Server 3 has **three of five**: a majority.", stats = {"Leader" = "Server 3"}},
-  {from = "s3", to = "s5", msg = "I am leader, term 4", talk = "Leader for term 4. Heartbeats from me now.", say = "Server 3 starts sending heartbeats. Clients that try Server 1 time out and find the new leader.", ms = 2, took = "one round of votes", data = {s3 = "leader, term 4"}},
-]
-
-[[sim]]
-id = "split"
-title = "The network splits: no split brain"
-intro = "The network splits. Server 1, the leader, can reach only Server 2. Servers 3, 4 and 5 can reach each other. Both sides keep running."
-outro = "Two servers believed they were leader for a while, but only one could commit anything, because only one side had a majority. When the network healed, the old leader saw a higher term, stepped down and threw away its uncommitted entry. Majorities are how Raft avoids split brain."
-data = {s1 = "leader, term 4"}
-stats = {"Leaders that can commit" = "1"}
-step = [
-  {from = "s1", to = "s2", msg = "the network splits", talk = "Server 2? Anyone else?", say = "Servers 1 and 2 are cut off from 3, 4 and 5.", cut = [["s1", "s3"], ["s1", "s4"], ["s1", "s5"], ["s2", "s3"], ["s2", "s5"]]},
-  {from = "s4", to = "s4", msg = "no heartbeat: stand in term 5", talk = "I can't hear the leader. Term 5, vote for me?", say = "On the larger side, Server 4 times out and stands for **term 5**.", ms = 200, took = "an election timeout", data = {s4 = "candidate, term 5"}, ask = {q = "Which side of the split can elect a new leader?", options = ["Both sides", "Only the side with 3 of the 5 servers", "Neither until the network heals"], answer = 1, why = "Winning needs votes from a majority. Only the larger side has one."}},
-  {from = "s3", to = "s4", msg = "yes", talk = "Yes.", say = "Servers 3 and 5 vote for it: three of five. **Server 4 is leader for term 5.**", data = {s4 = "leader, term 5"}},
-  {from = "client", to = "s1", msg = "x = 9", talk = "Record x = 9, please.", say = "A client still talking to Server 1 sends it a write.", ask = {q = "Server 1 still thinks it is leader. Can it commit x = 9?", options = ["Yes, it is the leader", "No: with only Server 2, it has two of five, not a majority"], answer = 1, why = "Committing needs a majority to store the entry. The minority side can never reach one."}},
-  {from = "s1", to = "s2", msg = "AppendEntries x = 9", talk = "Server 2, store x = 9.", say = "Only Server 2 stores it. Two of five: the entry is **not** committed and the client gets no confirmation.", stats = {"Leaders that can commit" = "1 (Server 4)"}},
-  {from = "s4", to = "s5", msg = "x = 8, committed", talk = "x = 8, stored by 3 of 5.", say = "Meanwhile the majority side commits writes normally."},
-  {from = "s4", to = "s1", msg = "term 5 heartbeat", talk = "Term 5. I'm leader.", say = "The network heals. Server 1 sees term 5, newer than its own, and steps down. Its uncommitted x = 9 is replaced by the real log.", heal = [["s1", "s3"], ["s1", "s4"], ["s1", "s5"], ["s2", "s3"], ["s2", "s5"]], data = {s1 = "follower, term 5"}},
+  {from = "client", to = "s1", msg = "More than half", kind = "how it works", t = "Three of five are enough", say = "One server is the **leader**. It takes every change and sends it to the four others. As soon as two have written it down, three of five have it, and it counts.", idea = "More than half is enough.", panel = "half"},
+  {from = "client", to = "s1", msg = "Two are dead", kind = "insight", t = "Nobody notices", say = "Two followers die. The leader still finds two others, so everything goes on as before. It never waited for the slowest ones anyway.", idea = "Do not wait for everybody. Wait for enough.", set = {down = 2}, panel = "half"},
+  {from = "client", to = "s1", msg = "The leader dies", kind = "problem", t = "Nobody may write", say = "Now it is the leader. Four servers are fine, and each has the list. But only a leader may add to it, so nothing can be saved.", idea = "Who leads must be decided again.", set = {down = 0, dead = 1}, panel = "half"},
+  {from = "client", to = "s1", msg = "A vote", kind = "solution", t = "Who has heard nothing for a while asks", say = "The leader said “I am still here” ten times a second. After 300 ms of silence a follower asks the others: may I lead? Who gets more than half of all votes is the new leader.", idea = "Silence starts the vote.", set = {vote = 1}, panel = "vote"},
+  {from = "client", to = "s1", msg = "All at once", kind = "problem", t = "Everybody votes for themselves", say = "All wait for 300 ms, so all ask at nearly the same moment, and each has already voted for itself. Nobody gets three votes. They wait again, equally long, and the same thing happens again.", idea = "Being fair to all helps nobody.", panel = "vote"},
+  {from = "client", to = "s1", msg = "Different patience", kind = "solution", t = "One is first", say = "Now each server waits for a random time between 300 and 600 ms. One of them is nearly always first, asks before the others wake up, and gets their votes.", idea = "A little chance ends a tie.", set = {rand = 1}, panel = "vote"},
+  {from = "client", to = "s1", msg = "Cut in two", kind = "problem", t = "Two leaders?", say = "The network splits. Servers 1 and 2 are cut off, and server 1 does not know that the others have chosen a new leader. Both take changes. But the old one reaches only two servers, so it can save nothing.", idea = "There can be two leaders. There cannot be two halves that are both bigger.", set = {dead = 0, cut = 1}, panel = "cut"},
+  {from = "client", to = "s1", msg = "Three are dead", kind = "trade-off", t = "Better nothing than something wrong", say = "Now three of five are dead. The two others could easily go on, but perhaps the three are only cut off and go on too. So they stop, and nothing can be saved.", idea = "It stops rather than guess.", set = {cut = 0, down = 3}, panel = "half"},
+  {from = "client", to = "s1", msg = "How many?", kind = "trade-off", t = "Three, five or seven", say = "More servers survive more deaths, but each entry waits for more of them. Four are no better than three, because half of four is not more than half. Most people take three or five.", idea = "An odd number, and not too many.", set = {down = 0}, panel = "size"},
+  {from = "client", to = "s1", msg = "The whole design", kind = "complete design", t = "What to remember", say = "An entry counts when more than half have it. If the leader is silent, the others vote after a random wait. A leader without a majority can do no harm. This way of agreeing is called **Raft**.", idea = "Any two majorities share at least one server, and that one remembers.", panel = "sum"},
 ]
 
 [play]
@@ -159,14 +126,14 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Committing by majority", text = ["The leader appends an entry, sends it to all followers, and calls it committed once a majority (itself included) has it on disk.", "The slowest servers do not hold anyone up; they catch up later."], sim = "commit"},
-  {title = "Elections", text = ["A follower that stops hearing heartbeats waits a random timeout, increments the term, votes for itself and asks for votes. It wins with a majority.", "Servers refuse candidates whose logs are behind theirs, so the winner has every committed entry."], sim = "elect"},
-  {title = "No split brain", text = ["After a partition, an old leader on the minority side cannot get a majority to store anything, so it commits nothing, while the majority side elects a new leader and continues.", "When the network heals, the old leader sees the higher term and steps down."], sim = "split"},
+  {title = "Committing by majority", text = ["The leader appends an entry, sends it to all followers, and calls it committed once a majority (itself included) has it on disk.", "The slowest servers do not hold anyone up; they catch up later."], sim = "live"},
+  {title = "Elections", text = ["A follower that stops hearing heartbeats waits a random timeout, increments the term, votes for itself and asks for votes. It wins with a majority.", "Servers refuse candidates whose logs are behind theirs, so the winner has every committed entry."], sim = "live"},
+  {title = "No split brain", text = ["After a partition, an old leader on the minority side cannot get a majority to store anything, so it commits nothing, while the majority side elects a new leader and continues.", "When the network heals, the old leader sees the higher term and steps down."], sim = "live"},
 ]
 choose = [
   {q = "How many servers should a consensus cluster have?", option = [
     {name = "2, for redundancy", grade = "Weak", text = "A majority of 2 is 2, so losing either one stops all writes. Worse than one server."},
-    {name = "3 or 5, spread over zones", grade = "Strong", text = "3 survives one failure, 5 survives two, and each zone failure takes at most one or two servers.", sim = "commit"},
+    {name = "3 or 5, spread over zones", grade = "Strong", text = "3 survives one failure, 5 survives two, and each zone failure takes at most one or two servers.", sim = "live"},
     {name = "As many as possible", grade = "Weak", text = "Every write must reach a majority, so more servers mean slower writes and more traffic, for little extra safety beyond 5 or 7."},
   ]},
   {q = "Two app instances must never both run the nightly billing job. How do you pick one?", option = [

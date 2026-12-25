@@ -64,47 +64,22 @@ y = 400
 note = "Current balances and statements, shaped for queries. Can be thrown away and rebuilt from events."
 
 [[sim]]
-id = "replay"
-title = "State is the sum of the events"
-intro = "Account 7 is stored as a list of events. The customer withdraws £50; the service must check the balance first."
-outro = "The service never stored \"balance = £70\". It replayed three events to get it, checked the rule, and appended one more. The expected-version check made concurrent commands safe without locks: one of two racing withdrawals would fail and retry against the new history."
-data = {es = "acct 7: 3 events"}
-stats = {"Balance" = "unknown until replayed"}
+id = "live"
+title = "Event sourcing, live"
+live = "event-sourcing"
+intro = "Ada has $70 in her account and asks why. The bank only knows the number. You will change what the bank writes down, and pay for it with a very long list."
+outro = "Keep every change, start from a snapshot, and never cross anything out. Now a bank with long lists is stuck. Get it going."
 step = [
-  {from = "client", to = "api", msg = "withdraw £50", talk = "Take out £50, please.", say = "A command arrives."},
-  {from = "api", to = "es", msg = "load acct 7 events", talk = "Everything for account 7.", say = "The service loads all of account 7's events."},
-  {from = "es", to = "api", msg = "Opened, +£100, −£30", talk = "Three events, version 3.", say = "Replaying them: 0 + 100 − 30 = **£70**, at version 3.", stats = {"Balance" = "£70"}},
-  {from = "api", to = "es", msg = "append Withdrew £50 @v3", talk = "Append if still at version 3.", say = "£70 covers it, so the service appends Withdrew £50, **expecting version 3**.", data = {es = "acct 7: 4 events"}, stats = {"Balance" = "£20"}, ask = {q = "Another withdrawal was appended a millisecond earlier. What happens to this append?", options = ["Both succeed and the account goes negative", "It fails: the stream is at version 4, not 3, so the service reloads and re-checks", "The event store merges them"], answer = 1, why = "Optimistic concurrency on the stream's version stops two commands deciding on the same old state."}},
-  {from = "api", to = "es", msg = "(no UPDATE, ever)", talk = "History only grows.", say = "Nothing was overwritten. Asking \"what was the balance last Tuesday?\" means replaying up to Tuesday."},
-]
-
-[[sim]]
-id = "snapshots"
-title = "A million events: snapshots"
-intro = "A busy trading account has 1,000,000 events. Applying one takes 10 µs."
-outro = "Without snapshots, loading the account replayed every event: 10 seconds per command. Saving the state every 100 events meant at most 100, about 50 on average, were replayed: 2.5 ms. Snapshots are a cache of the replay, not the source of truth: they can be deleted and rebuilt from events at any time."
-data = {snap = "none"}
-stats = {"Time to load account" = "-"}
-step = [
-  {from = "client", to = "api", msg = "buy 10 shares", talk = "Buy!", say = "A command for the busy account."},
-  {from = "api", to = "es", msg = "load 1,000,000 events", talk = "All of them…", say = "With no snapshot, every event is replayed: 1,000,000 × 10 µs.", ms = 10002, took = "replaying 1,000,000 events", stats = {"Time to load account" = "about 10 s"}},
-  {from = "api", to = "snap", msg = "save state @ v1,000,000", talk = "Remember where we got to.", say = "The service starts saving a snapshot every 100 events.", data = {snap = "every 100 events"}, ask = {q = "With a snapshot every 100 events, how many events are replayed on load?", options = ["All 1,000,000", "At most 100, about 50 on average", "None"], answer = 1, why = "Load the latest snapshot, then only the events after it."}},
-  {from = "api", to = "snap", msg = "load latest snapshot", talk = "State as of v1,000,050.", say = "Next command: one round trip fetches the latest snapshot…"},
-  {from = "api", to = "es", msg = "events after v1,000,050", talk = "Just these 50.", say = "…and the ~50 events since. Load time: about **2.5 ms**.", ms = 3, took = "snapshot plus 50 events", stats = {"Time to load account" = "about 2.5 ms"}},
-]
-
-[[sim]]
-id = "rebuild"
-title = "A new read model from all of history"
-intro = "Compliance wants a new report: every account's largest withdrawal per month, back to the beginning. With event sourcing, the data is all there."
-outro = "A new question about the past was answered by replaying events into a brand-new read model: something a current-state database could never do, because it had thrown the history away. But replaying 100,000 accounts × 10,000 events at 10 µs each takes almost three hours, and with a million events each it would take over eleven days: rebuilds are planned, parallelised and versioned."
-data = {rm = "balances only"}
-stats = {"Events replayed" = "0"}
-step = [
-  {from = "proj", to = "es", msg = "read from event 0", talk = "Start at the very beginning.", say = "A new projector subscribes from the first event ever written."},
-  {from = "es", to = "proj", msg = "1,000,000,000 events", talk = "Here's everything.", say = "100,000 accounts × 10,000 events = a billion events, at 10 µs each.", ms = 10000000, took = "replaying a billion events", stats = {"Events replayed" = "1,000,000,000"}},
-  {from = "proj", to = "rm", msg = "build monthly-max table", talk = "Largest withdrawal per month, done.", say = "It writes the new report table.", data = {rm = "balances + monthly max"}, ask = {q = "An event recorded in 2023 has a field you'd now like to rename. What do you do?", options = ["UPDATE the old events", "Never change stored events; version the event type and translate old versions when reading (upcasting)", "Delete history before 2024"], answer = 1, why = "Events are an immutable record. Schemas evolve by versioning and upcasting, which is a lasting cost of event sourcing."}},
-  {from = "proj", to = "rm", msg = "now follow live events", talk = "Caught up; following new events.", say = "Having caught up, the projector keeps applying new events as they arrive.", ask = {q = "The new read model has a bug. How do you fix its data?", options = ["Edit the events", "Fix the projector, throw the read model away and replay again", "Restore a backup of the read model"], answer = 1, why = "Read models are disposable: the events are the truth, so a fixed projector can rebuild them."}},
+  {from = "client", to = "api", msg = "Only the number", kind = "how it works", t = "The balance is one row", say = "For each account the bank keeps one number. When money comes or goes, it writes a new number over the old one. It is quick and small.", idea = "Most systems work like this, and that is fine.", panel = "bal"},
+  {from = "client", to = "api", msg = "“Why $70?”", kind = "problem", t = "Nobody can say", say = "Ada thinks she should have more. But the old numbers are gone, and with them the reason. Even if there was a mistake, nobody could find it.", idea = "What you write over is lost.", panel = "bal"},
+  {from = "client", to = "api", msg = "Every change", kind = "solution", t = "The list is the truth", say = "Now the bank writes down each change and never touches it again. The balance is not stored at all: it is the list, added up. That is **event sourcing**.", idea = "Keep what happened, not only how it ended.", set = {log = 1}, panel = "list"},
+  {from = "client", to = "api", msg = "Ten years later", kind = "problem", t = "10,000 lines for one number", say = "Some accounts now have ten thousand changes. Every balance has to add up all of them. The database works far too long for each and falls behind.", idea = "The list gets longer every day. The question stays the same.", set = {len = 10000}, panel = "adds"},
+  {from = "client", to = "api", msg = "A snapshot", kind = "solution", t = "Start from the middle", say = "After every hundred changes the bank notes the balance. To know today’s balance it takes the last note and adds the few changes since. Lose the notes, and you can make them again from the list.", idea = "Never count from the beginning twice.", set = {snap = 100}, panel = "adds"},
+  {from = "client", to = "api", msg = "Any day", kind = "insight", t = "What was it on Wednesday?", say = "The list knows every day there ever was. Add up to Wednesday and stop, and you have Wednesday’s balance. No other way of storing can do that without having planned it.", idea = "The past is free if you kept it.", panel = "past"},
+  {from = "client", to = "api", msg = "A new question", kind = "improvement", t = "Spent on what?", say = "Somebody wants to see what the money went on. Nobody had thought of that. Now a second list is built by reading all the changes once, and it is right for the past years, too.", idea = "You can answer questions you did not have yet.", set = {view = 1}, panel = "view"},
+  {from = "client", to = "api", msg = "A mistake", kind = "trade-off", t = "Do not rub it out", say = "The shoes were booked $8 too high. The line stays as it is, and a new one puts it right. Everybody can see what was wrong and when it was mended.", idea = "Correct with a new line, never in an old one.", set = {wrong = 1}, panel = "list"},
+  {from = "client", to = "api", msg = "The price", kind = "trade-off", t = "It only grows", say = "The list becomes longer for ever. When a person has to be deleted, you need a trick: names are kept somewhere else, and only those go. And a kind of change from ten years ago must still be readable today.", idea = "Use it where the history matters: money, stock, contracts.", panel = "cost"},
+  {from = "client", to = "api", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Write down every change and leave it alone. Take a snapshot now and then. Build every other list from the changes.", idea = "The number is only the last page. The list is the book.", panel = "sum"},
 ]
 
 [play]
@@ -148,18 +123,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Events, not state", text = ["The balance is computed by replaying deposits and withdrawals.", "Appends check the expected version, so concurrent commands are safe."], sim = "replay"},
-  {title = "Snapshots", text = ["Long streams make loads slow.", "Save state every N events and replay only what follows."], sim = "snapshots"},
-  {title = "Replaying history", text = ["A new read model can be built from all past events.", "Rebuilds take time, and old events must be versioned, never edited."], sim = "rebuild"},
+  {title = "Events, not state", text = ["The balance is computed by replaying deposits and withdrawals.", "Appends check the expected version, so concurrent commands are safe."], sim = "live"},
+  {title = "Snapshots", text = ["Long streams make loads slow.", "Save state every N events and replay only what follows."], sim = "live"},
+  {title = "Replaying history", text = ["A new read model can be built from all past events.", "Rebuilds take time, and old events must be versioned, never edited."], sim = "live"},
 ]
 choose = [
   {q = "A bank ledger must show every change and answer \"what was the balance at 17:00 on 3 March?\". How do you store accounts?", option = [
-    {name = "A balance column, updated in place", grade = "Weak", text = "The history is lost unless you build a separate audit log.", sim = "replay"},
-    {name = "Event-sourced streams per account, with snapshots and projections", grade = "Strong", text = "History is the data, and any past balance can be replayed.", sim = "replay"},
+    {name = "A balance column, updated in place", grade = "Weak", text = "The history is lost unless you build a separate audit log.", sim = "live"},
+    {name = "Event-sourced streams per account, with snapshots and projections", grade = "Strong", text = "History is the data, and any past balance can be replayed.", sim = "live"},
   ]},
   {q = "Accounts have up to a million events and loading is slow. What helps?", option = [
-    {name = "Delete old events", grade = "Weak", text = "Destroys the audit trail that was the point.", sim = "snapshots"},
-    {name = "Snapshots every N events", grade = "Strong", text = "Loads replay only the tail; history is kept.", sim = "snapshots"},
+    {name = "Delete old events", grade = "Weak", text = "Destroys the audit trail that was the point.", sim = "live"},
+    {name = "Snapshots every N events", grade = "Strong", text = "Loads replay only the tail; history is kept.", sim = "live"},
   ]},
 ]
 tradeoffs = [

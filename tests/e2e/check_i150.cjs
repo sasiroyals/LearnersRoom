@@ -4,7 +4,7 @@
 //      stopped by the time limit (and the judge still works afterwards),
 //   3. the list filters by topic, level and search; solving a problem marks it solved,
 //   4. the hints reveal one step at a time and Understand Optimal stays locked until asked for,
-//   5. the Java tab says plainly that Java is not run while the Java runner is off,
+//   5. the Java tab says plainly that Java is not run here,
 //   6. an interview test locks hints, runs against the clock and ends with a report,
 //   7. the phone layout does not scroll sideways, and nothing throws,
 //   8. every reference solution is recorded and drawn; Visualize My Code traces only the learner's code, and
@@ -131,14 +131,14 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   await page.click('[data-sl="java"]');
   if (!/PriorityQueue/.test(await page.locator('.ix-sol').innerText())) bad.push('the Java solution is missing');
 
-  // 5. Java is not run while the runner is off, and says so
+  // 5. Java is not run, and the page says so
   await page.click('#ix-mt-solve');
   await page.click('[data-lg="java"]');
-  if (!/Java runner/.test(await page.locator('#ix-foot').innerText())) bad.push('the Java tab must say Java is not run yet');
-  if (await page.locator('#ix-sub').count()) bad.push('Java must not offer Submit while the runner is off');
+  if (!/does not run Java/.test(await page.locator('#ix-foot').innerText())) bad.push('the Java tab must say Java is not run');
+  if (await page.locator('#ix-sub').count()) bad.push('Java must not offer Submit');
   if (!/class Solution/.test(await page.inputValue('#ix-code'))) bad.push('the Java starter is missing');
   await page.click('#ix-mt-mine');
-  if (!/not switched on/.test(await page.locator('.ix-gate').innerText())) bad.push('Visualize My Code must say Java is not traced yet');
+  if (!/does not run Java/.test(await page.locator('.ix-gate').innerText())) bad.push('Visualize My Code must say Java is not traced');
   await page.click('#ix-topy');
   await page.click('#ix-mt-solve');
 

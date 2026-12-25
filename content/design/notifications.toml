@@ -98,6 +98,25 @@ note = "Every notification and its status: sent, failed, opened. Also used to bl
 
 # ---------- simulations ----------
 [[sim]]
+id = "live"
+title = "Notification system, live"
+live = "notifications"
+intro = "An order is confirmed, a parcel is on its way, a login needs a code. Every service wants to tell somebody something, by mail or on the phone. The sending is done by other companies, and they are slow, picky and sometimes gone."
+outro = "Lines keep the shop away from slow providers, and keep a code away from a campaign. Now operate it."
+step = [
+  {from = "svc", to = "api", msg = "Just send it", kind = "how it works", t = "The shop sends the mail itself", say = "Somebody orders. The shop calls the mail provider, waits a quarter of a second for its answer, and only then says **thank you**. With 200 orders a second nobody minds.", idea = "It works, as long as the other company works.", panel = "call"},
+  {from = "svc", to = "api", msg = "Provider down", kind = "problem", t = "A mail stops the shop", say = "The mail provider is down. Each call hangs for **ten seconds** and then fails. The orders pile up behind it until every place in the service is taken. People cannot buy, because a mail cannot be sent.", idea = "What you wait for can stop you.", set = {down = 1, rps = 400}, panel = "call"},
+  {from = "svc", to = "api", msg = "Put it in line", kind = "solution", t = "Write it down and go on", say = "The shop puts the notification **in a line** and goes on at once. Senders take it from there when they can. An order is answered in under fifty milliseconds, whatever the provider does.", idea = "Promise it now, do it in a moment.", set = {down = 0, how = "one"}, panel = "line"},
+  {from = "svc", to = "api", msg = "A campaign", kind = "problem", t = "Five million mails push in", say = "Marketing sends **five million** mails, 28,000 a second. The senders manage about 2,600. The line grows for three minutes, and somewhere at its end stands your login code. It arrives half an hour later.", idea = "A line is fair. That is exactly the problem.", set = {burst = 1, rps = 1200}, panel = "burst"},
+  {from = "svc", to = "api", msg = "A line each way", kind = "impact", t = "Phone messages do not wait for mails", say = "Mails and phone messages go through different companies at different speeds, so each gets **its own line** and its own senders. Phone messages are quick again. A code by mail still waits behind the campaign.", idea = "Separate what does not belong together. One part heals, one is left.", set = {how = "ways", mail = 13}, panel = "ways"},
+  {from = "svc", to = "api", msg = "What matters first", kind = "solution", t = "Codes have their own line", say = "A campaign gets a line of its own. Senders always empty **codes and receipts** first and take from the campaign when nothing else is waiting. The code leaves at once, and the campaign takes its time.", idea = "Not everything is urgent. Let what is urgent go first.", set = {how = "rank"}, panel = "ways"},
+  {from = "svc", to = "api", msg = "Twenty minutes", kind = "solution", t = "The provider comes back to a crowd", say = "The mail provider is down for twenty minutes, and **720,000 mails** wait. If all of them try again the moment it returns, it falls over again. So each waits longer after every failure, and a little at random.", idea = "The one who is getting up should not be run over.", set = {burst = 0, down = 1, again = "wait"}, panel = "down"},
+  {from = "svc", to = "api", msg = "Sent or not?", kind = "insight", t = "Did it go out, or not?", say = "The provider took the mail, but its **answer got lost**. Was it sent? To be safe you send again, and one in a hundred people gets it twice. Give each notification a **number**. The provider sees that it knows this one.", idea = "Send again as often as you like, if it is known to be the same.", set = {down = 0, key = 1}, panel = "trust"},
+  {from = "svc", to = "api", msg = "Wanted?", kind = "trade-off", t = "Three in ten do not want it", say = "Before sending, look up **what the person wants**: no mails about offers, nothing at night. That is one more look-up for each, and three in ten are never sent. People who get too much switch off everything, also what matters.", idea = "The best notification is often none.", set = {pref = 1}, panel = "pref"},
+  {from = "svc", to = "api", msg = "All together", kind = "complete design", t = "The complete design", say = "Services drop a notification and go on. It is checked against what the person wants, waits in the right line, is sent until it works and never comes twice. Even with a campaign running, a code leaves at once.", idea = "Everything outside your house may fail. Leave a line in between.", set = {burst = 1, mail = 20}, panel = "sum"},
+]
+
+[[sim]]
 id = "send"
 title = "Your order shipped"
 intro = "The order service wants to tell Pia that her order has shipped."

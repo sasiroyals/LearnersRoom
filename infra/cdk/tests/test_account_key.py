@@ -13,7 +13,7 @@ def body(fn, name):
 
 
 def test_every_function_uses_the_same_account_key():
-    assert len({body(fn, "account_key") for fn in ("api", "premium", "pay", "javagate")}) == 1
+    assert len({body(fn, "account_key") for fn in ("api", "premium", "pay")}) == 1
 
 
 def test_every_function_judges_a_purchase_the_same_way():

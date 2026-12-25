@@ -91,44 +91,26 @@ note = "Tested offline, then canaried."
 
 # ---------- chapters ----------
 [[sim]]
-id = "average"
-title = "The average hides it"
-intro = "Version 8 is ready. The release gate only checks that the average pass rate does not drop. Pass rates are the lab's stated assumptions for this release."
-outro = "The average rose from 87.0% to 88.4%, so v8 shipped to everyone. Refund answers fell from 88% to 80%: about 69,000 customers got a worse refund answer on the first day."
+id = "live"
+title = "Better on average, live"
+live = "ai-evals"
+intro = "Your support bot answers fifty conversations a second, and it is good at it. Now somebody has built version 8. It sounds friendlier, and everybody in the team likes it. Shall it go to all customers this afternoon?"
+outro = "Old questions, each kind for itself, enough of them, and a careful start. Now you stand at the gate."
 step = [
-  {from = "dev", to = "runner", msg = "candidate v8", talk = "Evaluate v8.", say = "A new version of the support model."},
-  {from = "runner", to = "tests", msg = "50 test conversations", talk = "Give me the test set.", say = "50 labelled conversations: 10 per category."},
-  {from = "runner", to = "v8", msg = "answer each one", talk = "Answer these.", say = "The candidate answers every test conversation, as it would in production."},
-  {from = "runner", to = "judge", msg = "grade v8's answers", talk = "Pass or fail, by the rubric?", say = "About **47 s** of one H100 grades 1,000 answers with an 8B grader: grading is cheap next to a bad release."},
-  {from = "runner", to = "gate", msg = "average 87.0% → 88.4%", talk = "Better on average.", say = "Orders, shipping, account and policy improved. Refunds got worse, inside the average.", ask = {q = "Should v8 ship?", options = ["Yes, the average went up", "Not yet: look at each category first", "Yes, models only get better"], answer = 1, why = "Refunds fell 8 points. An average of five categories hides it."}},
-  {from = "gate", to = "router", msg = "ship to everyone", talk = "Roll out v8.", say = "50 conversations a second × 20% refunds × 8 points worse ≈ **69,120** worse refund answers on the first day.", data = {v8 = "100% of traffic"}},
+  {from = "dev", to = "runner", msg = "Version 7", kind = "how it works", t = "Right most of the time", say = "People ask about five things: orders, refunds, shipping, their account, and the rules. Version 7 is right in **87 of 100** cases. The light blue dots are refunds. There it is right 88 times out of 100, and that is where it hurts most when it is not.", idea = "Good, and everybody wants it better.", panel = "now"},
+  {from = "dev", to = "runner", msg = "Looks good", kind = "problem", t = "Everybody liked it, so it went out", say = "Somebody tried version 8 on **five questions**. They all came back fine. So now it answers everybody. No error, no alarm. But at refunds it is now right only 80 times out of 100. That makes 69,000 worse answers on the first day.", idea = "It says wrong things in a very friendly way.", set = {v = 8}, panel = "ship"},
+  {from = "dev", to = "runner", msg = "The same test", kind = "solution", t = "Is it better on average?", say = "So you put **a gate** in front. 250 old questions with known answers are given to the new version, and it only gets through if its average is not lower. Version 8 gets 88.4 instead of 87. The gate opens.", idea = "A test is only as good as the question it asks.", set = {gate = "avg"}, panel = "avg"},
+  {from = "dev", to = "runner", msg = "It hides", kind = "insight", t = "Four got better, one got worse", say = "Look at **each kind for itself**. Orders, shipping, account and rules have all got better. That is why the average went up. And under it, refunds went down by eight points, where nobody was looking.", idea = "A river that is one metre deep on average.", panel = "avg"},
+  {from = "dev", to = "runner", msg = "Or chance?", kind = "problem", t = "With fifty of each kind, you cannot tell", say = "Now the gate looks at each kind. But there are only **fifty tests** for refunds. With so few, 14 points up or down may be pure luck, and it fell by 8. So the gate says honestly: I cannot tell yet.", idea = "Ten throws do not tell you whether the coin is fair.", set = {gate = "cat"}, panel = "cat"},
+  {from = "dev", to = "runner", msg = "A thousand", kind = "solution", t = "Now it is no accident", say = "You take **a thousand questions**, two hundred of each kind. Now only 7 points can be luck, and it fell by 8. The gate says no. Version 8 goes back to its builders, together with the refunds it got wrong. No customer has seen it.", idea = "Now it is not an opinion any more.", set = {n = 1000}, panel = "cat"},
+  {from = "dev", to = "runner", msg = "The marks", kind = "how it works", t = "Who says what is right?", say = "If there is one right answer, a program compares. Else **a second model** gives the marks, with a clear rule. Two thousand marks cost a few cents. But let people mark a hundred of them, too, and see whether both agree.", idea = "Somebody has to test the tester.", panel = "mark"},
+  {from = "dev", to = "runner", msg = "Version 9", kind = "improvement", t = "The refunds are repaired", say = "A week later version 9 comes. It has kept all that was better, and refunds are now right **92 times out of 100**. The gate looks at each kind, finds nothing that fell, and opens. The team need not argue about it.", idea = "A gate that says yes is worth just as much.", set = {v = 9}, panel = "fix"},
+  {from = "dev", to = "runner", msg = "An odd one", kind = "problem", t = "What no test has asked", say = "Then real people come, with **questions nobody thought of**. My twin bought it, whose money is it? On such things version 9 is worse than the old one. It has gone out to everybody at once, so everybody meets it, for a whole day.", idea = "You can only test what you can imagine.", set = {odd = 1}, panel = "roll"},
+  {from = "dev", to = "runner", msg = "A few first", kind = "solution", t = "Five in a hundred", say = "So the next one goes **to five customers in a hundred first**. You watch: do more of them ask for a person, or ask the same thing twice? After ten minutes it is clear, and the splitter sends everybody back to version 7.", idea = "One foot in the water, before you jump.", set = {roll = "some"}, panel = "roll"},
+  {from = "dev", to = "runner", msg = "They grow", kind = "trade-off", t = "Yesterday's mistake is tomorrow's test", say = "What went wrong goes **into the tests**, without names. So the same thing cannot happen twice. It costs work: tests get old, and somebody has to look after them. And never train the model on them, or it only learns them by heart.", idea = "A good test set is a memory of all your mistakes.", panel = "learn"},
+  {from = "dev", to = "runner", msg = "All together", kind = "complete design", t = "The complete design", say = "Old questions, **each kind for itself**, enough of them, marks that people have checked, and then a careful start. A new version can go out on any day, and nobody has to hold their breath.", idea = "You do not hope that it is better. You know where it is.", set = {odd = 0}, panel = "sum"},
 ]
 
-[[sim]]
-id = "margins"
-title = "Every category, with margins"
-intro = "The gate now checks each category, and only calls a drop real if it is bigger than its margin: 1.96 × √(p₇(1 − p₇)/m + p₈(1 − p₈)/m)."
-outro = "With 50 conversations per category the margin on refunds was ±14 points: an 8-point drop could be chance, so the gate asked for more. With 200 per category the margin is ±7.1 and the drop is real: blocked before any customer saw it."
-step = [
-  {from = "runner", to = "tests", msg = "250 conversations", talk = "50 per category.", say = "Refunds: v7 passes 44 of 50, v8 passes 40 of 50."},
-  {from = "runner", to = "gate", msg = "refunds −8 ± 14 points", talk = "Worse, maybe.", say = "The margin is bigger than the drop. The gate neither ships nor blocks: **more examples**.", ask = {q = "Why not just block on any drop?", options = ["Drops never matter", "With few examples, small drops happen by chance: you would block good releases", "It is too slow"], answer = 1, why = "At 10 per category the margin is ±32 points: almost any difference could be noise."}},
-  {from = "runner", to = "tests", msg = "1,000 conversations", talk = "200 per category.", say = "Refunds: 176 of 200 for v7, 160 of 200 for v8.", ask = {q = "Four times the examples shrinks the margin by how much?", options = ["To a quarter", "To about half", "Not at all"], answer = 1, why = "The margin falls with the square root of the count: ±14 at 50 per category, ±7.1 at 200."}},
-  {from = "runner", to = "gate", msg = "refunds −8 ± 7.1 points", talk = "Worse, for real.", say = "The drop is bigger than the margin: **blocked**. The change goes back with a failing category attached."},
-]
-
-[[sim]]
-id = "canary"
-title = "Still, a canary first"
-intro = "A version that passes every offline category can still fail on traffic the test set does not have. It goes to 5% of conversations for a day."
-outro = "Even a release that slipped past the gate would have reached about 3,500 customers instead of 69,000, and the split rolls it back in seconds. Offline gates catch what you thought of; canaries catch the rest."
-step = [
-  {from = "gate", to = "router", msg = "ship v8 to 5%", talk = "Canary v8.", say = "The gateway sends 5% of conversations to v8."},
-  {from = "users", to = "router", msg = "live conversations", talk = "My refund hasn't arrived...", say = "Real customers, real wording, including things nobody put in the test set."},
-  {from = "router", to = "v8", msg = "5% of conversations", talk = "Answer this.", say = "The canary's live signals are compared with v7's: hand-offs to people, thumbs down, repeated questions.", data = {v8 = "5% canary"}, ask = {q = "Why canary after the offline gate passed?", options = ["The gate is useless", "The test set cannot hold every kind of real conversation", "It is required by law"], answer = 1, why = "The canary limits who sees a surprise: 3,456 refund customers a day instead of 69,120 in the lab."}},
-  {from = "router", to = "v7", msg = "the other 95%", talk = "Answer this.", say = "If the canary's signals are worse, the split goes back to 0% in seconds. Then the failing conversations are added to the test set, so the next gate catches it."},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Live traffic during a canary: 95% of conversations to v7, 5% to v8, both 8B model fleets. Capacities come from this module's GPU model. Grow the traffic: which fleet runs out first, and does the canary fleet need more than one server?"
 rps = 50
@@ -176,17 +158,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Averages hide regressions", text = ["Better on average, worse on refunds.", "Check every category."], sim = "average"},
-  {title = "Margins", text = ["Small test sets cannot tell.", "Inside the margin: get more examples."], sim = "margins"},
-  {title = "Canary", text = ["5% of live traffic first.", "Failures become test cases."], sim = "canary"},
+  {title = "Averages hide regressions", text = ["Better on average, worse on refunds.", "Check every category."], sim = "live"},
+  {title = "Margins", text = ["Small test sets cannot tell.", "Inside the margin: get more examples."], sim = "live"},
+  {title = "Canary", text = ["5% of live traffic first.", "Failures become test cases."], sim = "live"},
 ]
 choose = [
   {q = "v8 is better on average and worse on one category. Ship?", option = [
-    {name = "Block if the drop is bigger than its margin; otherwise get more examples", grade = "Strong", text = "A real regression never reaches customers.", sim = "margins"},
+    {name = "Block if the drop is bigger than its margin; otherwise get more examples", grade = "Strong", text = "A real regression never reaches customers.", sim = "live"},
     {name = "Ship: the average went up", grade = "Weak", text = "Tens of thousands of worse refund answers on day one."},
   ]},
   {q = "The offline gate passed. What next?", option = [
-    {name = "A 5% canary watched with live signals, then everyone", grade = "Strong", text = "Catches what the test set lacks, for a small share of users.", sim = "canary"},
+    {name = "A 5% canary watched with live signals, then everyone", grade = "Strong", text = "Catches what the test set lacks, for a small share of users.", sim = "live"},
     {name = "Everyone at once", grade = "Weak", text = "Any surprise reaches all customers."},
   ]},
 ]

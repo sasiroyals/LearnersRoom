@@ -81,6 +81,27 @@ note = "Turns closed months of usage into invoices; shows customers their live u
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "API metering, live"
+live = "api-metering"
+intro = "Your customers pay for each call to your API, a fifth of a cent. So every call must be counted, once. And when a plan is used up, it must stop. All that while nobody should notice that anybody is counting."
+outro = "A note at the gate, sums for an hour, a number against doubles, and limits that are nearly exact. Now operate it."
+step = [
+  {from = "client", to = "gw", msg = "One more", kind = "how it works", t = "Add it to the bill, then answer", say = "A call from customer 58 comes in. The gate makes 9,112 into 9,113 **in the table with the bills** and passes the call on. With 200 calls a second this is simple and exact.", idea = "Count first, then serve. Nobody waits long, yet.", panel = "row"},
+  {from = "client", to = "gw", msg = "Twenty thousand", kind = "problem", t = "Everybody waits for the bill", say = "Now there are **20,000 calls** a second at ten gates. The table can add 5,000. Every call waits for its place in the line, although the customer's answer has nothing to do with the bill.", idea = "You are slow in order to charge for being fast.", set = {rps = 20000, g = 14}, panel = "grow"},
+  {from = "client", to = "gw", msg = "A note", kind = "solution", t = "Write a note and answer", say = "The gate only writes **a note**, \"customer 58, one call, 14:03\", and answers at once. The notes go into a log. Somebody else reads and adds them, a moment later.", idea = "The answer is now. The bill is at the end of the month.", set = {how = "note"}, panel = "note"},
+  {from = "client", to = "gw", msg = "Add up", kind = "solution", t = "One row for an hour", say = "Even a billion notes a day are too many rows for a table. So they are **added up** for each customer and hour before they go in: \"customer 58, 14 to 15, 41,220 calls\". A million rows a day, and nothing a bill needs is missing.", idea = "Keep what you will be asked for.", set = {sum = 1}, panel = "sum"},
+  {from = "client", to = "gw", msg = "Twice", kind = "problem", t = "The same note comes twice", say = "A gate sends notes, hears nothing, and **sends them again**. Four in a thousand are counted twice. With 20,000 calls a second, that is almost $14,000 a day too much, and sooner or later a customer counts as well.", idea = "A small mistake on a bill is a large one.", panel = "twice"},
+  {from = "client", to = "gw", msg = "A number", kind = "solution", t = "Each note has a number", say = "Each note gets **a number** at the gate. The one who adds up remembers the numbers of the last two hours, and counts each once. They weigh only two gigabytes.", idea = "Give things a name, and you will know them again.", set = {key = 1}, panel = "twice"},
+  {from = "client", to = "gw", msg = "A gate dies", kind = "problem", t = "Three thousand notes in its head", say = "A gate dies with **2,857 notes** that it had not sent on. So a note goes to the gate's own disk first. When it is back, it sends them all, and the numbers sort out what had already arrived.", idea = "First safe, then sent.", set = {die = 1, disk = 1}, panel = "die"},
+  {from = "client", to = "gw", msg = "The plan is used up", kind = "problem", t = "Nobody stops the customer", say = "A plan has **100,000 calls**. One customer sends 20,000 a second, by mistake, through all the gates. The bill will show it in an hour. Until then your servers work for nothing.", idea = "Counting for the bill is too late for the limit.", set = {die = 0}, panel = "stop"},
+  {from = "client", to = "gw", msg = "Ask each time", kind = "impact", t = "Ask the table at every call?", say = "Then the gate could ask the table **at each call**: still something left? It is exact to the last call. And the table is where it was at the beginning, with a line of waiting calls in front of it.", idea = "Exact in every moment is the most expensive kind of exact.", set = {stop = "table"}, panel = "ask"},
+  {from = "client", to = "gw", msg = "Nearly", kind = "solution", t = "Each gate counts, and they compare", say = "Each gate **counts for itself** and compares with the others once a second. A customer can get over the limit by less than one in a hundred, because a second passes before all know. That costs you a dollar.", idea = "Be exact on the bill. Be quick at the gate.", set = {stop = "near"}, panel = "stop"},
+  {from = "client", to = "gw", msg = "Two hours late", kind = "trade-off", t = "A note from two hours ago", say = "A gate had no line for two hours. Its notes say 13:58 and arrive at 16:02. They count for **the hour they belong to**, and bills close only after three days. The live page says honestly: \"up to a minute ago\".", idea = "Wait long enough for the truth, but not for ever.", set = {late = 1}, panel = "late"},
+  {from = "client", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "Gates write notes and answer. Notes are safe on disk, have numbers, and are added up by the hour. Limits are counted at the gates and compared each second. Nobody waits for a sum.", idea = "Two counters: a quick one that stops, an exact one that charges.", set = {late = 0, rps = 60000, g = 30}, panel = "total"},
+]
+
+[[sim]]
 id = "meter"
 title = "Count one call"
 intro = "A customer's app calls our translation API. Follow how that one call is checked, served and counted for billing."

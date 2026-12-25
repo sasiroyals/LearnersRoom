@@ -55,76 +55,24 @@ note = "Stores who owns each seat. With fencing it also remembers the **highest 
 
 # ---------- chapters ----------
 [[sim]]
-id = "race"
-title = "Two buyers, one seat"
-intro = "Both booking servers check whether seat F12 is free, then write the sale. Without coordination they can both see 'free'."
-outro = "With a lock, the second server waited, then saw the seat was already sold. The check and the write became one step that only one server does at a time."
-data = {seats = "F12 free"}
-stats = {"Tickets sold for F12" = "0"}
+id = "live"
+title = "Distributed locks, live"
+live = "distributed-locks"
+intro = "Three servers sell from one stock. Each reads how many lamps are left, thinks for a moment, and writes the new number. It looks harmless until two of them do it at the same time."
+outro = "You lost sales, locked everybody out, let a sleeper write too late, and found the number that stops it. Now break the lock yourself."
 step = [
-  {from = "a", to = "seats", msg = "is F12 free?", talk = "Is F12 free?", say = "Server A checks the seat.", ms = 2, took = "an indexed read"},
-  {from = "b", to = "seats", msg = "is F12 free?", talk = "Is F12 free?", say = "Server B checks it 1 ms later.", ms = 2, took = "an indexed read", ask = {q = "Both servers got 'free'. Both now write a sale. What happens?", options = ["The second write fails on its own", "Both sales succeed: two people own F12", "The database picks one at random"], answer = 1, why = "Check-then-write is two steps. Nothing stops both servers passing the check before either writes."}},
-  {from = "a", to = "lock", msg = "PUT lock/F12 if absent, lease 10 s", talk = "May I hold the F12 lock?", say = "Try again with a lock. A asks the lock service to create **lock/F12** only if it does not exist, tied to a **10-second lease**.", ms = 4, took = "a Raft write agreed by a majority of 3 machines"},
-  {from = "lock", to = "a", msg = "granted · token 33", talk = "It's yours. Token 33.", say = "Granted. Every grant also gets a number that only goes up: the **fencing token**.", ms = 1, took = "the reply", data = {lock = "F12: A · token 33"}},
-  {from = "b", to = "lock", msg = "PUT lock/F12 if absent", talk = "May I hold the F12 lock?", say = "B asks too.", ms = 4, took = "a Raft read"},
-  {from = "lock", to = "b", msg = "held by A, wait", talk = "A has it. Wait.", say = "B waits for the key to be deleted, instead of retrying in a loop.", ms = 1, took = "the reply"},
-  {from = "a", to = "seats", msg = "sell F12 to buyer 1 (token 33)", talk = "Selling F12.", say = "A checks and writes while it holds the lock.", ms = 5, took = "an indexed read and a write", data = {seats = "F12 sold · token 33"}, stats = {"Tickets sold for F12" = "1"}},
-  {from = "a", to = "lock", msg = "DELETE lock/F12", talk = "Done with it.", say = "A releases the lock. B wakes up and takes it.", ms = 4, took = "a Raft write", data = {lock = "free"}},
-  {from = "b", to = "seats", msg = "is F12 free?", talk = "Still free?", say = "B finally checks: sold. Buyer 2 is told the seat is gone.", ms = 2, took = "an indexed read", ask = {q = "For one seat in one database, what would be simpler than a lock service?", options = ["Nothing, a lock service is required", "One conditional UPDATE: set owner where seat = F12 and owner is null", "Two lock services"], answer = 1, why = "When the data lives in one database, let the database do it atomically. A separate lock service is for work that spans systems."}},
+  {from = "buyers", to = "a", msg = "Read, think, write", kind = "how it works", t = "One of them at a time", say = "A server reads “10 lamps”, sells one, and writes “9”. With one order at a time that is right. But here four orders come each second, to three servers that know nothing of each other.", idea = "Between reading and writing, the world goes on.", panel = "over"},
+  {from = "buyers", to = "a", msg = "A lock", kind = "solution", t = "Only one may change it", say = "Before a change, a server takes a **lock**. Whoever has it may read and write. The others wait until it is given back. Now nothing is written over.", idea = "One after the other.", set = {lock = 1}, panel = "lock"},
+  {from = "buyers", to = "a", msg = "It dies with the lock", kind = "problem", t = "Nobody gets in any more", say = "A server dies in the middle, and the lock is still in its hand. Nobody will ever give it back. Everybody behind it waits, and the shop stands still because of one dead server.", idea = "A lock must be able to open without its owner.", set = {die = 1}, panel = "lock"},
+  {from = "buyers", to = "a", msg = "On time", kind = "solution", t = "It opens by itself", say = "The lock is now lent for one second only. If the server has not given it back by then, it opens. This is called a **lease**. A dead server costs one second, and then things go on.", idea = "Lend it, do not give it away.", set = {ttl = 1000}, panel = "lock"},
+  {from = "buyers", to = "a", msg = "It was only asleep", kind = "problem", t = "Two at the same time again", say = "One server in fifty stands still for a few seconds, perhaps to clean its memory, and does not notice. Its lock has long gone to somebody else. Then it wakes up and writes its old number.", idea = "It thinks it still has the lock.", set = {stop = 1}, panel = "late"},
+  {from = "buyers", to = "a", msg = "Wait longer?", kind = "trade-off", t = "More time helps, a little", say = "With ten seconds instead of one, fewer sleepers are too late. But then everybody waits up to ten seconds when a server dies, and it still goes wrong sometimes.", idea = "No time is long enough for certain.", set = {ttl = 10000}, panel = "ttl"},
+  {from = "buyers", to = "a", msg = "A number", kind = "solution", t = "The storage can say no", say = "Every lock comes with a number that only goes up. The writer shows it, and the storage remembers the highest it has seen. A sleeper comes with 33, but 34 was already here, so it is refused. This is a **fencing token**.", idea = "The last word belongs to the storage, not to the lock.", set = {ttl = 1000, token = 1}, panel = "late"},
+  {from = "buyers", to = "a", msg = "More orders", kind = "problem", t = "One lock for everything", say = "Now 30 orders come each second. Every one needs the same lock, even if one is about lamps and the other about chairs.", idea = "A lock makes a line out of everybody.", set = {rps = 30}, panel = "many"},
+  {from = "buyers", to = "a", msg = "One lock each", kind = "solution", t = "Lamps do not wait for chairs", say = "Every product gets its own lock. Two orders wait for each other only if they want the same thing.", idea = "Lock as little as you can.", set = {keys = 50}, panel = "many"},
+  {from = "buyers", to = "a", msg = "The whole design", kind = "complete design", t = "What to remember", say = "A small lock for each product, lent for a second, with a number that the storage checks. If your database can check the version itself while it writes, you may not need a lock at all.", idea = "A lock saves work. The number saves the data.", panel = "sum"},
 ]
 
-[[sim]]
-id = "pause"
-title = "The pause that breaks a lease"
-intro = "Same lock, same 10-second lease. This time server A freezes for 15 seconds right after taking the lock: a long garbage collection."
-outro = "A woke up still believing it held the lock and sold the seat a second time. A lease alone cannot stop this, because A had no way to notice the time it lost. The fix is in the next chapter."
-data = {seats = "F12 free"}
-stats = {"Tickets sold for F12" = "0"}
-step = [
-  {from = "a", to = "lock", msg = "PUT lock/F12, lease 10 s", talk = "May I hold the F12 lock?", say = "A takes the lock with a 10-second lease.", ms = 4, took = "a Raft write"},
-  {from = "lock", to = "a", msg = "granted · token 33", talk = "Yours, token 33.", say = "A has the lock.", ms = 1, took = "the reply", data = {lock = "F12: A · token 33"}},
-  {from = "a", to = "a", msg = "GC pause: frozen 15 s", talk = "…", say = "A's process stops for 15 seconds. It cannot renew the lease, and it does not know time is passing.", wait = "15 s", cat = "mem", ask = {q = "The lease was 10 seconds. What does the lock service do at 10 s?", options = ["Waits for A forever", "Deletes the lock: A stopped renewing", "Asks A if it is all right"], answer = 1, why = "That is the point of a lease: a holder that crashed must not block everyone forever."}},
-  {from = "lock", to = "lock", msg = "lease expired · lock/F12 deleted", talk = "A's lease ran out.", say = "At 10 seconds the lock service deletes the key.", ms = 0, took = "instant", data = {lock = "free"}},
-  {from = "b", to = "lock", msg = "PUT lock/F12", talk = "May I have it now?", say = "B was waiting and takes the lock.", ms = 4, took = "a Raft write"},
-  {from = "lock", to = "b", msg = "granted · token 34", talk = "Yours, token 34.", say = "B gets a **higher** token: 34.", ms = 1, took = "the reply", data = {lock = "F12: B · token 34"}},
-  {from = "b", to = "seats", msg = "sell F12 to buyer 2 (token 34)", talk = "Selling F12.", say = "B sees the seat free and sells it.", ms = 5, took = "a read and a write", data = {seats = "F12 sold to 2"}, stats = {"Tickets sold for F12" = "1"}},
-  {from = "a", to = "seats", msg = "sell F12 to buyer 1 (token 33)", talk = "Where was I? Selling F12.", say = "A wakes up after 15 s, carries on where it stopped and overwrites the sale. It never re-checked the lock, and even if it had, the pause could hit between the check and the write.", ms = 5, took = "a write", data = {seats = "F12 sold to 1 (!)"}, stats = {"Tickets sold for F12" = "2"}},
-]
-
-[[sim]]
-id = "fencing"
-title = "Fencing tokens stop the sleeper"
-intro = "Same pause, one change: the seat database keeps the highest token it has seen for each seat, and refuses writes that carry a lower one."
-outro = "The database, not the paused server, decided. Tokens only go up, so a holder whose lease ran out can never write after a newer holder. etcd's revision number and ZooKeeper's zxid can serve as the token."
-data = {seats = "F12 free · max 32"}
-stats = {"Tickets sold for F12" = "0", "Stale writes refused" = "0"}
-step = [
-  {from = "lock", to = "a", msg = "granted · token 33", talk = "Yours, token 33.", say = "A takes the lock and freezes, as before.", ms = 5, took = "a Raft write and the reply", data = {lock = "F12: A · token 33"}},
-  {from = "lock", to = "b", msg = "lease expired → granted · token 34", talk = "A's lease ran out. Yours, token 34.", say = "After 10 seconds B takes the lock with token 34.", wait = "10 s", data = {lock = "F12: B · token 34"}},
-  {from = "b", to = "seats", msg = "sell F12 to buyer 2 · token 34", talk = "Selling F12, token 34.", say = "The write carries the token.", ms = 5, took = "a read and a conditional write"},
-  {from = "seats", to = "seats", msg = "34 > 32 ✓ · max = 34", talk = "34 is the newest I've seen. Accepted.", say = "The database accepts it and remembers **34**.", ms = 0, took = "part of the same write", data = {seats = "F12 → 2 · max 34"}, stats = {"Tickets sold for F12" = "1"}},
-  {from = "a", to = "seats", msg = "sell F12 to buyer 1 · token 33", talk = "Selling F12, token 33.", say = "A wakes up and tries to write with its old token.", ms = 5, took = "a conditional write", ask = {q = "What does the database do with token 33?", options = ["Accepts it: A did hold the lock once", "Refuses it: 33 is lower than 34, which it has already seen"], answer = 1, why = "A lower token means a newer holder has already been granted the lock. The write is from the past."}},
-  {from = "seats", to = "a", msg = "refused: stale token 33 < 34", talk = "Too old. Refused.", say = "Refused. A gives up and buyer 1 is told the seat is gone. One ticket, one owner.", ms = 1, took = "the reply", stats = {"Stale writes refused" = "1"}},
-]
-
-[[sim]]
-id = "leader"
-title = "Electing a leader"
-intro = "Both servers also run the nightly refund job, but it must run on exactly one of them. They elect a **leader** with the same tool: a key with a lease."
-outro = "Leadership is a lock that is held for a long time and renewed with heartbeats. When the leader dies, its lease runs out and a follower takes over within one lease time. The token keeps a deposed leader from doing late damage."
-data = {lock = "leader: none"}
-stats = {"Leader" = "-"}
-step = [
-  {from = "a", to = "lock", msg = "campaign: PUT leader if absent", talk = "I'd like to be leader.", say = "Both servers **campaign** for the key **leader**, with a 10-second lease.", ms = 4, took = "a Raft write"},
-  {from = "b", to = "lock", msg = "campaign: PUT leader if absent", talk = "Me too.", say = "Only one create can win.", ms = 4, took = "a Raft write"},
-  {from = "lock", to = "a", msg = "A is leader · term 7", talk = "A wins, term 7.", say = "A is leader. B **watches** the key and waits.", ms = 1, took = "the reply", data = {lock = "leader: A · term 7"}, stats = {"Leader" = "A"}},
-  {from = "a", to = "lock", msg = "keep-alive", talk = "Still here.", say = "A renews its lease every 3 seconds, well inside the 10.", ms = 2, took = "a small request", ask = {q = "Why renew every 3 s instead of every 9.9 s?", options = ["To be safe: a slow network or a short pause must not lose the lease by accident", "Because etcd charges per renewal"], answer = 0, why = "Renew well before the lease ends, so small delays do not cause needless failovers."}},
-  {from = "a", to = "a", msg = "server A crashes", talk = "…", say = "A's machine dies. No more renewals.", ms = 0, took = "instant", down = ["a"]},
-  {from = "lock", to = "b", msg = "lease expired · B is leader · term 8", talk = "A is gone. B leads, term 8.", say = "10 seconds later the lease expires; B's watch fires and B takes over with a higher **term**, used as its fencing token.", wait = "10 s", data = {lock = "leader: B · term 8"}, stats = {"Leader" = "B"}, ask = {q = "How long were refunds paused?", options = ["0 seconds", "About one lease time, 10 seconds", "Until a person noticed"], answer = 1, why = "Failover takes about one lease. Shorter leases fail over faster but risk needless failovers."}},
-  {from = "b", to = "seats", msg = "run refunds · term 8", talk = "Running tonight's refunds.", say = "B runs the job and stamps writes with term 8, so a returning A with term 7 would be refused.", ms = 30, took = "the first batch of refunds"},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Every booking takes a lock and then writes the seat. The lock service agrees on every write with Raft, so adding machines to it does **not** add write capacity. Find where it stops."
 rps = 4000
@@ -176,22 +124,22 @@ numbers = [
 ]
 how_intro = "The four chapters, and when not to use a lock at all."
 how = [
-  {title = "A lock makes check-then-write one step", text = ["Two servers that check then write can both pass the check. Taking a lock first means only one is between the check and the write at a time."], sim = "race"},
-  {title = "Leases and the pause problem", text = ["A lease frees a lock whose holder died. The same rule hands the lock to someone else while a paused holder still thinks it has it."], sim = "pause"},
-  {title = "Fencing tokens", text = ["Each grant gets a bigger token. The resource remembers the biggest it has seen and refuses smaller ones, so a late holder cannot overwrite a newer one."], sim = "fencing"},
-  {title = "Leader election", text = ["A leader is a long-held lease kept alive by heartbeats. Followers watch the key and take over when it expires. The term number fences off the old leader."], sim = "leader"},
+  {title = "A lock makes check-then-write one step", text = ["Two servers that check then write can both pass the check. Taking a lock first means only one is between the check and the write at a time."], sim = "live"},
+  {title = "Leases and the pause problem", text = ["A lease frees a lock whose holder died. The same rule hands the lock to someone else while a paused holder still thinks it has it."], sim = "live"},
+  {title = "Fencing tokens", text = ["Each grant gets a bigger token. The resource remembers the biggest it has seen and refuses smaller ones, so a late holder cannot overwrite a newer one."], sim = "live"},
+  {title = "Leader election", text = ["A leader is a long-held lease kept alive by heartbeats. Followers watch the key and take over when it expires. The term number fences off the old leader."], sim = "live"},
   {title = "Often you do not need a lock", text = ["If the data is in one database, use its atomic operations: a conditional UPDATE, a unique constraint, or SELECT … FOR UPDATE in a transaction. Reach for a lock service when the work spans several systems, or for leader election."]},
 ]
 choose = [
   {q = "Only one copy of the nightly billing job may run, across 10 servers. How do you make sure?", option = [
     {name = "Run it on server 1 only", grade = "Weak", text = "When server 1 is down, billing does not run at all."},
-    {name = "Leader election on etcd with a lease, and the term stamped on every billing write", grade = "Strong", text = "One runner at a time, automatic failover within one lease, and a deposed leader cannot double bill.", sim = "leader"},
+    {name = "Leader election on etcd with a lease, and the term stamped on every billing write", grade = "Strong", text = "One runner at a time, automatic failover within one lease, and a deposed leader cannot double bill.", sim = "live"},
     {name = "A Redis SET NX key with a timeout", grade = "Good", text = "Works most of the time and is easy, but Redis failover can lose the key, so two runners are possible. Fine when a rare double run is harmless."},
   ]},
   {q = "Your lock has a 30-second lease. A server sometimes pauses for 40 seconds during garbage collection. What protects the data?", option = [
-    {name = "Make the lease 60 seconds", grade = "Weak", text = "A longer pause still breaks it, and a crashed holder now blocks everyone for a minute.", sim = "pause"},
-    {name = "Check the lock again just before writing", grade = "Weak", text = "The pause can happen between the check and the write.", sim = "pause"},
-    {name = "Fencing tokens checked by the database on every write", grade = "Strong", text = "The resource refuses writes from older holders, whatever the timing.", sim = "fencing"},
+    {name = "Make the lease 60 seconds", grade = "Weak", text = "A longer pause still breaks it, and a crashed holder now blocks everyone for a minute.", sim = "live"},
+    {name = "Check the lock again just before writing", grade = "Weak", text = "The pause can happen between the check and the write.", sim = "live"},
+    {name = "Fencing tokens checked by the database on every write", grade = "Strong", text = "The resource refuses writes from older holders, whatever the timing.", sim = "live"},
   ]},
 ]
 tradeoffs = [

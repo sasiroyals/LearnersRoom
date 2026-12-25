@@ -13,11 +13,15 @@
 export function kRand(seed){ let a = seed >>> 0; return ()=>{ a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const GO = 0, WAIT = 1, WORK = 2;
 /* look: a hop shorter than this many ms is still drawn that long, so the eye can follow it (its time in the numbers is the real one) */
-export function kPlay({n, rate, seed, make, setup, keep, look = 0}){
-  const R = kRand(seed || 7), H = [], out = []; let seq = 0, left = n;
-  const less = (a, b)=> a.t < b.t || a.t===b.t && a.i < b.i;
-  const push = (t, f)=>{ const e = {t, i:seq++, f}; let k = H.length; H.push(e); while(k){ const p = k - 1 >> 1; if(!less(e, H[p])) break; H[k] = H[p]; k = p; } H[k] = e; };
-  const pop = ()=>{ const top = H[0], e = H.pop(); if(H.length){ let k = 0; for(;;){ let c = 2*k + 1; if(c >= H.length) break; if(c + 1 < H.length && less(H[c + 1], H[c])) c++; if(!less(H[c], e)) break; H[k] = H[c]; k = c; } H[k] = e; } return top; };
+/* even: requests come at a steady beat instead of at random, for a story about one request */
+export function kPlay({n, rate, seed, make, setup, keep, look = 0, even}){
+  const R = kRand(seed || 7), gap = m=> even ? m*(.8 + .4*R()) : -Math.log(1 - R())*m, H = [], out = []; let seq = 0, left = n;
+  /* the queue of what happens next: a heap in three plain lists (time, order, action), so a long run makes no garbage */
+  const Q = [], O = []; let size = 0;
+  const push = (t, f)=>{ const i = seq++; let k = size++; while(k){ const p = k - 1 >> 1, q = Q[p]; if(q <= t) break; Q[k] = q; O[k] = O[p]; H[k] = H[p]; k = p; } Q[k] = t; O[k] = i; H[k] = f; };   /* of two at the same time, the older one goes first */
+  const pop = ()=>{ const f = H[0]; s.t = Q[0]; const n = --size, t = Q[n], i = O[n], e = H[n]; H[n] = null; let k = 0;
+    for(;;){ let c = 2*k + 1; if(c >= n) break; const d = c + 1; if(d < n && (Q[d] < Q[c] || Q[d]===Q[c] && O[d] < O[c])) c = d; const q = Q[c]; if(q > t || q===t && O[c] > i) break; Q[k] = q; O[k] = O[c]; H[k] = H[c]; k = c; }
+    if(n){ Q[k] = t; O[k] = i; H[k] = e; } return f; };
   const s = {t:0, R, exp:m=> -Math.log(1 - R())*m, on:()=> left > 0, at:(t, f)=> push(t, f),
     st:(id, c, o)=> Object.assign({id, c, busy:0, q:[], done:0, work:0, used:0, idle:[]}, o),
     /* a place in S is given back: the first in line gets it */
@@ -25,27 +29,26 @@ export function kPlay({n, rate, seed, make, setup, keep, look = 0}){
     /* something that is not a user's request (a health check, a copy to a replica): drawn, never counted */
     side(g, o){ const r = Object.assign({t0:s.t, t3:Infinity, leg:[], bg:1}, o); out.push(r); step(r, g(r), null); return r; }};
   const next = S=>{ while(S.busy < S.c && S.q.length){ const w = S.lifo ? S.q.pop() : S.q.shift(); if(w.gone) continue; S.busy++; w.go(); } };
-  const leg = (r, l)=>{ if(keep) r.leg.push(l); return l; };
   function step(r, g, end){
     const x = g.next(); if(x.done){ if(end) end(); else r.t3 = s.t; return; }
     const v = x.value; const on = ()=> step(r, g, end);
     if(typeof v==='number') return push(s.t + v, on);
     const [k, a, b, ms, cls, seen] = v;
-    if(k==='go' || k==='back'){ leg(r, [GO, a, b, s.t, s.t + Math.max(seen || look, ms), cls || (r.bg ? 'ask' : k==='go' ? 'req' : 'res'), k==='back']); return push(s.t + ms, on); }
+    if(k==='go' || k==='back'){ if(keep) r.leg.push([GO, a, b, s.t, s.t + Math.max(seen || look, ms), cls || (r.bg ? 'ask' : k==='go' ? 'req' : 'res'), k==='back']); return push(s.t + ms, on); }
     if(k==='all'){ let open = a.length; if(!open) return on(); a.forEach(c=> step(r, c, ()=>{ if(!--open) on(); })); return; }
     if(k==='in' || k==='take'){
       const from = k==='in' ? ms : b, t = s.t, S = a, look = k==='in' ? cls : ms;
-      const go = ()=>{ if(s.t > t) leg(r, [WAIT, S.id, from, t, s.t]); r.wait = (r.wait || 0) + s.t - t;
+      const go = ()=>{ if(keep && s.t > t) r.leg.push([WAIT, S.id, from, t, s.t]); r.wait = (r.wait || 0) + s.t - t;
         if(k==='take') return on();
         const w = S.idle.length ? S.idle.shift() : S.used++; r.w = w;   /* which worker */
-        leg(r, [WORK, S.id, from, s.t, s.t + b, look, w]); S.work += b; push(s.t + b, ()=>{ S.idle.push(w); S.done++; S.busy--; next(S); on(); }); };
+        if(keep) r.leg.push([WORK, S.id, from, s.t, s.t + b, look, w]); S.work += b; push(s.t + b, ()=>{ S.idle.push(w); S.done++; S.busy--; next(S); on(); }); };
       if(S.busy < S.c && !S.q.length){ S.busy++; go(); } else S.q.push({go, r});
     }
   }
-  const arrive = ()=>{ const r = {t0:s.t, t3:Infinity, leg:[], i:n - left}; out.push(r); left--; step(r, make(r, s), null); if(left > 0) push(s.t + s.exp(1000/(typeof rate==='function' ? rate(s.t) : rate)), arrive); };
+  const arrive = ()=>{ const r = {t0:s.t, t3:Infinity, leg:[], i:n - left}; out.push(r); left--; step(r, make(r, s), null); if(left > 0) push(s.t + gap(1000/(typeof rate==='function' ? rate(s.t) : rate)), arrive); };
   if(setup) setup(s);
-  push(s.exp(1000/(typeof rate==='function' ? rate(0) : rate)), arrive);
-  while(H.length){ const e = pop(); s.t = e.t; e.f(); }
+  push(gap(1000/(typeof rate==='function' ? rate(0) : rate)), arrive);
+  while(size) pop()();
   if(keep) out.sort((a, b)=> a.t0 - b.t0);
   if(keep) out.forEach(r=>{ r.show = Math.max(r.t3, ...r.leg.map(l=> l[4])); });
   out.sim = s; return out;
@@ -81,6 +84,9 @@ export function kStats(q, rate){
   const avg = T.reduce((s, v)=> s + v, 0)/(T.length || 1), top = (at(.99) || 1)*1.25, bins = new Array(24).fill(0); T.forEach(v=>{ bins[Math.min(23, Math.floor(v/top*24))]++; });
   return {p50:at(.5), p95:at(.95), p99:at(.99), avg, top, bins, bad:1 - ok.length/(b.length || 1), out:rate*ok.length/(b.length || 1), wait:ok.reduce((s, r)=> s + (r.wait || 0), 0)/(ok.length || 1), flight:rate*avg/1000};
 }
+/* heavy traffic: only one request in `every` keeps its dots, so the board stays readable. All of them still count in
+   the lines, because the run is the same (the chapter says so in its `thin`) */
+export const kThin = (q, every)=>{ if(every > 1) q.forEach((r, i)=>{ if(!r.bg && i % every) r.leg = r.leg.filter(l=> l[0]===WAIT); }); return q; };
 /* a gate: requests wait at it (yield ['take', gate, from]) until open(gate) lets all of them through */
 export const kGate = (s, id)=> s.st(id, 0);
 export const kOpen = (s, G)=>{ G.c = 1e9; s.wake(G); };
@@ -109,11 +115,13 @@ export function kDots(c, sc, q, t, put, wait, work){
 /* ---------- parts, words and pictures ---------- */
 /* where n equal parts stand: one row across, or two staggered rows when there are more than four ([x, y] round 0) */
 export function kSpots(n){ const m = n > 4 ? Math.ceil(n/2) : n; return Array.from({length:n}, (_, i)=>{ const b = i >= m, k = b ? i - m : i, w = b ? n - m : m, y = (k - (w - 1)/2)*2.3; return [(b ? 3.1 : 0) + y*.3, y + (b && w===m ? 1.15 : 0)]; }); }
+/* a place on the board, given as steps to the right and down on the screen */
+export const kAt = (X, Y)=> [.921*X - .695*Y, .389*X + 1.645*Y];
 export const kPart = (id, kind, label, x, y, o)=> Object.assign({id, kind, label, x, y}, o);
 export const kLoad = b=> ({state:b >= 1 ? 'over' : b >= .9 ? 'hot' : b >= .7 ? 'warm' : 'ok', tag:b >= 1 ? 'Overloaded' : Math.round(b*100) + '% busy'});
 export const kN = v=> v==null || !isFinite(v) ? '–' : Math.abs(v) >= 1e6 ? (v/1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : Math.round(v).toLocaleString('en');
 export const kMs = v=> v==null || !isFinite(v) ? '–' : v >= 10000 ? Math.round(v/1000) + ' s' : v >= 1000 ? (v/1000).toFixed(1) + ' s' : v < 9.95 && v % 1 ? v.toFixed(1) + ' ms' : Math.round(v) + ' ms';
-export const kPct = v=> !isFinite(v) ? '–' : v > 0 && v < .0095 ? (v*100).toFixed(1) + '%' : Math.round(v*100) + '%';
+export const kPct = v=> !isFinite(v) ? '–' : v > 0 && v < .0095 ? (v*100).toFixed(1) + '%' : v > .99 && v < 1 ? Math.min(99.9, v*100).toFixed(1) + '%' : Math.round(v*100) + '%';
 export const kRow = (a, b, c)=> `<div class="st-row${c ? ' ' + c : ''}"><span>${a}</span><b>${b}</b></div>`;
 /* bars to compare: [name, value, words, tone, chosen] */
 export function kBars(rows){ const m = Math.max(...rows.map(r=> r[1]).filter(isFinite), 1e-9); return `<div class="st-bars">${rows.map(([t, v, w, tone, me])=> `<div class="${tone || ''}${me ? ' me' : ''}"><span>${t}</span><i><u style="width:${(100*Math.min(1, (isFinite(v) ? v : m)/m)).toFixed(1)}%"></u></i><b>${w}</b></div>`).join('')}</div>`; }
@@ -125,7 +133,7 @@ export const kGrow = (rps, out)=> { const g = out ? (rps - out)/out : Infinity; 
 /* the four numbers most chapters show; more: other cards to put after the first two */
 export const kCards = (M, more)=> [
   {k:'p50', t:'Half answered in', v:M.stuck ? NaN : M.p50, fmt:v=> isFinite(v) ? kMs(v) : M.stuck ? 'no limit' : '–', tone:M.stuck ? 'bad' : ''},
-  {k:'p99', t:M.stuck ? 'A new request waits' : 'Slowest 1% over', v:M.stuck ? NaN : M.p99, fmt:v=> isFinite(v) ? kMs(v) : M.stuck ? '…' : '–', tone:M.stuck ? 'bad' : ''}, ...more];
+  {k:'p99', t:M.stuck ? 'A new request waits' : 'Slowest 1% over', v:M.stuck ? NaN : M.p99, fmt:v=> isFinite(v) ? kMs(v) : M.stuck ? 'no limit' : '–', tone:M.stuck ? 'bad' : ''}, ...more];
 export const kBusyCard = (v, t = 'Servers busy')=> ({k:'busy', t, v, fmt:kPct, tone:v >= .9 ? 'bad' : v >= .7 ? 'warm' : 'good'});
 export const kFailCard = v=> ({k:'bad', t:'Failed', v, fmt:kPct, tone:v > .001 ? 'bad' : 'good'});
 /* what differs between two settings, and what it did to the numbers: `set` [key, name, words], `out` [name, value of a result, words, is less better] */
@@ -138,3 +146,6 @@ export const kP99 = ['Slowest 1%', M=> M.stuck ? Infinity : M.p99, v=> v===Infin
 /* n things asked for unequally, like pages or songs: the k-th most popular is asked for 1/k^a as often as the first */
 export function kPopular(n, a = 1){ const c = new Float64Array(n); let s = 0; for(let i = 0; i < n; i++) c[i] = s += 1/Math.pow(i + 1, a); const p = i=> (c[i] - (i ? c[i - 1] : 0))/s;
   return {p, pick(u){ let lo = 0, hi = n - 1; u *= s; while(lo < hi){ const m = lo + hi >> 1; if(c[m] < u) lo = m + 1; else hi = m; } return lo; }}; }
+/* where the time of one request goes, piece after piece: [name, ms, tone]; tone 'wait' for the way, '' for work */
+export function kWater(rows, end){ const all = rows.reduce((s, r)=> s + r[1], 0), top = end || all || 1; let at = 0;
+  return `<div class="st-water">${rows.map(([t, ms, tone])=>{ const a = at; at += ms; return `<div class="${tone || ''}"><span>${t}</span><i><u style="margin-left:${(100*a/top).toFixed(1)}%;width:${Math.max(1.5, 100*ms/top).toFixed(1)}%"></u></i><b>${ms ? kMs(ms) : '–'}</b></div>`; }).join('')}</div>`; }

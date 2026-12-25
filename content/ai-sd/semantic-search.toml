@@ -99,6 +99,26 @@ note = "Re-embed only when the words change; prices and stock are plain field up
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "Something warm for the rain, live"
+live = "semantic-search"
+intro = "Your shop has ten million things, and a search box. Lena does not know what the thing is called. She writes what she needs: something warm for the rain. What does your shop show her?"
+outro = "Words and meaning, only what is in stock, read closely, and not twice. Now it is evening, and everybody shops."
+step = [
+  {from = "user", to = "api", msg = "Her words", kind = "problem", t = "The best jacket does not say \"rain\"", say = "Lena writes: **something warm for the rain**. The search looks for these words. The best jacket is called waterproof and lined, so it does not come up. A novel called \"Rain\" does. She finds nothing, and you have a thousand of them.", idea = "It looks for what she says, not for what she wants.", panel = "word"},
+  {from = "user", to = "api", msg = "Her meaning", kind = "improvement", t = "Near in meaning is near in numbers", say = "So her sentence is turned into **768 numbers**, and so was each thing in the shop. What means the same lies close together. Now the lined jacket is right in front. But who types the number XR-4417 gets some charger or other.", idea = "Good at meaning, bad at names.", set = {how = "mean"}, panel = "mean"},
+  {from = "user", to = "api", msg = "Both", kind = "solution", t = "Two lists become one", say = "You look **both ways at once**, and put the two lists together. What stands high on both comes first. It takes no longer than the slower of the two, and it finds more than either alone.", idea = "One knows the names, the other knows what you mean.", set = {how = "both"}, panel = "both"},
+  {from = "user", to = "api", msg = "In order", kind = "improvement", t = "The best one on top", say = "The jacket is there, but in fourth place. So a **small model reads the best twenty** closely, each together with Lena's sentence, and sorts them. That takes some ten milliseconds. Now the lined one is on top.", idea = "Look at many quickly, and at a few properly.", set = {top = 20}, panel = "rank"},
+  {from = "user", to = "api", msg = "Sold out", kind = "problem", t = "Sixteen of twenty she cannot buy", say = "Lena wears size 38 and wants it now. So what is sold out gets thrown away **at the end**. Only four of the twenty are left. Her page is almost empty, and the shop has hundreds of others in her size.", idea = "You were looking in the wrong shelf from the start.", set = {stock = "after"}, panel = "stock"},
+  {from = "user", to = "api", msg = "Look there only", kind = "solution", t = "Sold out is never found", say = "Now both searches only look at **what can be bought in her size**. All twenty are things she can have, and the close reader does not waste its time on sold-out ones.", idea = "Say what does not fit before you look, not after.", set = {stock = "in"}, panel = "stock"},
+  {from = "user", to = "api", msg = "Evening", kind = "problem", t = "Three thousand a second", say = "At eight in the evening **3,000 searches** come each second. The vector store hardly feels it, one machine does 5,000. But the close reader can only do 176, and you have one. The line grows and grows.", idea = "The one who reads closely is the slowest.", set = {rps = 3000}, panel = "load"},
+  {from = "user", to = "api", msg = "Asked before", kind = "solution", t = "Half of them want the same", say = "Half of all searches **were made a moment ago**: winter jacket, winter jacket. Their answers are kept for five minutes. That leaves 1,500 a second, and eleven readers can do that. Price and stock are read anew each time.", idea = "Do not think twice about the same thing.", set = {cache = 1, rs = 11}, panel = "cache"},
+  {from = "user", to = "api", msg = "New prices", kind = "how it works", t = "Two million changes a day", say = "Prices and stock change **two million times a day**. That is one field each, and no GPU has to work for it. Only when a text changes does it need new numbers, and that is rare. One small GPU does the texts of a day in one minute.", idea = "Know what is cheap to change, and what is not.", panel = "change"},
+  {from = "user", to = "api", msg = "Twenty or fifty", kind = "trade-off", t = "More reading, more machines", say = "The reader could look at **fifty instead of twenty**. Sometimes something good turns up from place 40. But it takes two and a half times the machines, and people only look at the first five. Try it with your own searches before you pay for it.", idea = "Stop when nobody sees the difference.", panel = "wide"},
+  {from = "user", to = "api", msg = "All together", kind = "complete design", t = "The complete design", say = "Words and meaning **at the same time**, only what is in stock, the best twenty read closely, and the answers kept for a while. 3,000 searches a second, each in well under a tenth of a second.", idea = "She did not know its name, and has it now.", panel = "sum"},
+]
+
+[[sim]]
 id = "search"
 title = "Words that do not appear on the product"
 intro = "Lena types \"warm jacket for hiking in the rain\". The best product is called \"Alpine Shell Insulated, waterproof\". Times come from this module's embedding, vector and reranker models."

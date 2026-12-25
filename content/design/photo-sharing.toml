@@ -89,6 +89,27 @@ note = "Caches photos in cities around the world. Almost every photo view is ser
 
 # ---------- simulations ----------
 [[sim]]
+id = "live"
+title = "Photo sharing, live"
+live = "photo-sharing"
+intro = "Ana posts a photo, and her friends see it a moment later on the other side of the world. The words of this app are tiny. The photos are not. Follow the bytes, and the design explains itself."
+outro = "Photos go straight to storage, in the right size, and wait close to the people. Your servers only talk about them. Now operate it."
+step = [
+  {from = "poster", to = "gw", msg = "A photo", kind = "how it works", t = "Save it, show it", say = "Ana's photo weighs 3 MB. A server saves it on its disk and notes who posted it. When a friend opens the app, the server reads the file and sends it. With 300 photos a second that works.", idea = "The note is a hundred bytes. The photo is thirty thousand times that.", set = {rps = 300}, panel = "one"},
+  {from = "poster", to = "gw", msg = "Many viewers", kind = "problem", t = "The lines are full", say = "At 5,000 photos a second the servers must send **120 gigabits** a second. Four servers can send 40. Their processors are bored, but their network lines are full.", idea = "Look for the limit in the right place. Here it is bytes, not thinking.", set = {rps = 5000}, panel = "grow"},
+  {from = "poster", to = "gw", msg = "Straight", kind = "solution", t = "Let the bytes go past you", say = "Photos move into **object storage**, which is made for that. A phone asks your server only for a **signed link**, and then sends or fetches the photo itself. Nothing large passes your servers any more.", idea = "Do not carry what you can point to.", set = {where = "blob", own = 0}, panel = "way"},
+  {from = "poster", to = "gw", msg = "Too large", kind = "problem", t = "A big photo on a small screen", say = "A friend waits **one and a half seconds** for each photo. The way takes 0.3 seconds, the 3 MB take the rest. And the phone shows only a fraction of those dots.", idea = "What the eye cannot see, the network should not carry.", panel = "one"},
+  {from = "poster", to = "gw", msg = "The right size", kind = "solution", t = "Make a few sizes", say = "When a photo arrives, a worker makes smaller copies: 200 KB for a screen, 20 KB for a grid. The phone asks for the one it needs. The bytes now take 80 ms, and storage grows by a few percent.", idea = "Work once when it is posted, save it on every view.", set = {size = "screen"}, panel = "size"},
+  {from = "poster", to = "gw", msg = "It is far", kind = "problem", t = "The way takes the rest", say = "What remains is distance. Storage stands on another continent, and every photo makes that long way. At **200,000** photos a second, storage is also asked far too often for the same popular photos.", idea = "You cannot make light faster. You can make the way shorter.", set = {rps = 200000}, panel = "near"},
+  {from = "poster", to = "gw", msg = "Close by", kind = "solution", t = "Keep copies close to the people", say = "A **CDN** keeps photos in hundreds of cities. It holds one in ten of today's photos and still answers most requests, because popular ones are seen again and again. A photo never changes, so a copy is never wrong.", idea = "What never changes can be kept anywhere, for ever.", set = {cdn = 1}, panel = "near"},
+  {from = "poster", to = "gw", msg = "How many?", kind = "insight", t = "Ten times the room, a few more found", say = "Keep one photo in a hundred close, and a third is found there. Keep three in ten, and it is most of them. Every step costs more and brings less.", idea = "Buy room until the next piece costs more than the way it saves.", set = {keep = 0.3}, panel = "keep"},
+  {from = "poster", to = "gw", msg = "The table is down", kind = "problem", t = "Nobody can post", say = "The table that notes who posted what does not answer. Everybody can still see photos, because those come from the CDN. But Ana's new photo is **refused**.", idea = "See which half still works, and then help the other one.", set = {dbdown = 1}, panel = "down"},
+  {from = "poster", to = "gw", msg = "Put it aside", kind = "solution", t = "Take it, note it later", say = "The photo goes to storage as always. The note about it is **put aside** in a queue, and Ana sees her post at once. When the table is back, the notes are written and her friends see it too.", idea = "Accept what you can keep safely, even if you cannot finish it now.", set = {wait = 1}, panel = "down"},
+  {from = "poster", to = "gw", msg = "Old photos", kind = "trade-off", t = "A hundred petabytes a year", say = "Almost nobody looks at photos from last year, and still they cost as much as today's. On a **cheaper shelf** they cost a sixth. When someone does look, that photo costs a small fee.", idea = "Pay for how often a thing is used, not for how large it is.", set = {dbdown = 0, wait = 0, cold = 1}, panel = "shelf"},
+  {from = "poster", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "The phone sends a photo straight to storage, a worker makes the sizes, and a CDN keeps them close. Your servers handle notes and signed links. The table may be away for a while, and old photos rest on a cheap shelf.", idea = "Keep the heavy things away from the clever ones.", panel = "sum"},
+]
+
+[[sim]]
 id = "upload"
 title = "Post a photo"
 intro = "Zoe posts a photo of her dog with the caption `first snow`."

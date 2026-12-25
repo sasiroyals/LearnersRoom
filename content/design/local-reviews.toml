@@ -53,6 +53,26 @@ note = "Postgres with a geospatial index (PostGIS) on business locations, a text
 
 # ---------- simulations ----------
 [[sim]]
+id = "live"
+title = "Local reviews, live"
+live = "local-reviews"
+intro = "You are hungry and want to know what is good around here. There are ten million places in the world and a handful in your street. The whole design is about never looking at the rest."
+outro = "Squares, the ones next door, smaller squares where it is full, and stars that are already added up. Now operate it."
+step = [
+  {from = "user", to = "gw", msg = "A small town", kind = "how it works", t = "Compare all places", say = "You ask for good food nearby. The service measures the way to **all 2,000 places** and shows the nearest. For one town that takes less than a millisecond, and nobody needs anything clever.", idea = "Small problems do not need big answers.", panel = "scan"},
+  {from = "user", to = "gw", msg = "The whole world", kind = "problem", t = "Ten million places, one hungry person", say = "Now the table holds **ten million places**, all over the world. To find the five in your street, each search measures the way to every one of them, also to those in Peru. That is a second of hard work each time.", idea = "Most of the work is to find out what is not near.", set = {all = 10000000}, panel = "scan"},
+  {from = "user", to = "gw", msg = "A band", kind = "impact", t = "Sorted from north to south", say = "Sort the places **from north to south**, and look only at those as far north as you. It is a band round the whole earth: 100,000 places, nearly all in other countries. Twenty times as many searches, and it is too much again.", idea = "A list has one direction. A map has two.", set = {how = "band", rps = 800}, panel = "ways"},
+  {from = "user", to = "gw", msg = "Squares", kind = "solution", t = "Put the map into squares", say = "Cut the map into **squares** and write the name of its square next to each place. Places in the same square now stand together in the table. Your search reads one square: 5,000 places in the middle of a big city.", idea = "Keep together what is asked for together.", set = {how = "cell"}, panel = "ways"},
+  {from = "user", to = "gw", msg = "At the edge", kind = "problem", t = "The best place is across the line", say = "You stand near **the edge** of your square. The nearest places are just across the line, in the next one, and your search never sees them. It is fast and gives the wrong answer.", idea = "A border on the map is not a border in the street.", panel = "edge"},
+  {from = "user", to = "gw", msg = "Next door", kind = "solution", t = "Look next door as well", say = "Read the **eight squares around** yours as well. Now all five are there. It is nine times the work, and still a tiny part of the world.", idea = "Whenever you cut something into boxes, ask what lies at the edges.", set = {round = 1}, panel = "edge"},
+  {from = "user", to = "gw", msg = "City and desert", kind = "insight", t = "A square in the desert is empty", say = "Squares of one size hold **5,000 places** in a city and none in the desert. So a square that gets full is cut **into four**, and those again. Now each holds at most a hundred, wherever you are.", idea = "Let the crowd decide how small the boxes are.", set = {tree = 1}, panel = "tree"},
+  {from = "user", to = "gw", msg = "Stars", kind = "problem", t = "Four thousand reviews for one number", say = "Each place in the list shows its stars. A popular one has **4,000 reviews**, and adding them up again for every search is now most of the work. So keep the sum and the number with the place. A new review changes two numbers.", idea = "Do not work out twice what you can keep.", set = {sum = 1}, panel = "sum"},
+  {from = "user", to = "gw", msg = "Twenty times", kind = "trade-off", t = "One friend, twenty reviews", say = "The owner's friend gives five stars, **twenty times**. The table allows only one review for each person and place. A second one replaces the first. It costs one more look when somebody writes, and it keeps the stars honest.", idea = "Put the rule where nobody can walk around it.", set = {once = 1}, panel = "once"},
+  {from = "user", to = "gw", msg = "Seven o'clock", kind = "problem", t = "Everybody is hungry at seven", say = "In the evening come **40,000 searches** a second, and many are from the same streets. Answers for a square are remembered for a minute, and two copies of the table do the rest. A place that closed just now may still be shown for that minute.", idea = "At the same time in the same place, people ask the same thing.", set = {rps = 40000, near = 1, copies = 2}, panel = "busy"},
+  {from = "user", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "Places live in squares that shrink where it is full. A search reads yours and those next door. Stars are kept added up, answers are remembered for a minute, and copies share the evening.", idea = "Look at a hundred places, not at ten million.", panel = "whole"},
+]
+
+[[sim]]
 id = "find"
 title = "Find coffee nearby"
 intro = "Lena is standing in a city centre and searches for coffee within 1 km."

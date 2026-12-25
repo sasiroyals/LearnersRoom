@@ -82,43 +82,24 @@ note = "Woken by an alert, not by customers."
 
 # ---------- chapters ----------
 [[sim]]
-id = "tokens"
-title = "A bug that only counters see"
-intro = "A prompt-template change accidentally includes the conversation history twice. Every prompt grows from 1,000 to 2,000 tokens. Nothing fails."
-outro = "Every request reports its token count, so the alert fired after one 5-minute window, whatever share of traces was kept. Until the fix, each answer cost 80% more GPU time (this module's GPU model)."
+id = "live"
+title = "Everything green, and wrong, live"
+live = "ai-observability"
+intro = "Your assistant answers a hundred questions a second. You watch it as you watch any program: is it up, is it quick, are there errors? For a shop or a login that is enough. But an assistant can fail in a way that no lamp shows."
+outro = "Numbers for all, a few whole talks, clean ones, and an alarm that says what to do. Now something will go wrong. When do you notice?"
 step = [
-  {from = "users", to = "app", msg = "a normal question", talk = "How do I reset my password?", say = "Answers still look fine to users."},
-  {from = "app", to = "gpu", msg = "prompt: 2,000 tokens", talk = "...the history, and the history again...", say = "Double the prompt: the GPU does more work for the same answer."},
-  {from = "app", to = "pipe", msg = "tokens_in = 2,000", talk = "Counters for this request.", say = "Counters are a few bytes and cover **every** request: tokens in and out, time to first token, errors, model, cost."},
-  {from = "pipe", to = "metrics", msg = "tokens per request ×2", talk = "Average prompt: 2,000.", say = "The alert rule compares the 5-minute average with last week's.", ask = {q = "Would keeping more full traces catch this faster?", options = ["Yes", "No: the token counter already covers every request", "Only at 100%"], answer = 1, why = "In the lab, the token alert fires in 5 minutes even at 0.01% sampling."}},
-  {from = "metrics", to = "oncall", msg = "page: prompt size doubled", talk = "Prompts doubled after the 14:02 deploy.", say = "Found in **5 minutes**, rolled back before the bill noticed.", ask = {q = "Users saw normal answers. What did the bug cost?", options = ["Nothing", "About 80% more GPU time per answer until the fix", "Only storage"], answer = 1, why = "Prompt tokens are model work: 2,000 instead of 1,000 per answer in this module's GPU model."}},
+  {from = "users", to = "app", msg = "All green", kind = "how it works", t = "Up, quick, and no errors", say = "A hundred questions a second go in, and a hundred answers come out. The servers are up, the first token is there quickly, and **nothing has failed**. You can go to lunch.", idea = "A thermometer that only knows on and off.", panel = "green"},
+  {from = "users", to = "app", msg = "Twice", kind = "problem", t = "Nothing is broken, only dear", say = "On Tuesday somebody changes the program that builds the prompts. By mistake it puts **the whole talk in twice**. The answers are as good as ever, so nobody complains. But each one now costs 80 percent more, all day long.", idea = "A tap that drips where nobody hears it.", set = {bug = "twice"}, panel = "twice"},
+  {from = "users", to = "app", msg = "Count", kind = "solution", t = "A few numbers for every answer", say = "So the service writes down **a few numbers for every answer**: tokens in and out, how long it took, which version, what it cost. That is hardly any data. If the tokens double, an alarm goes off after five minutes.", idea = "What you count, you can miss.", set = {count = 1}, panel = "count"},
+  {from = "users", to = "app", msg = "Half a library", kind = "problem", t = "No number moves", say = "On Thursday the search is built anew, and **half of the pages are missing**. The answers come just as quickly and are just as long. But now only 70 in a hundred are good, not 85. Your numbers do not see it. They cannot read.", idea = "All green, and wrong.", set = {bug = "half"}, panel = "half"},
+  {from = "users", to = "app", msg = "Read some", kind = "solution", t = "One in a hundred, with a mark", say = "So you keep **one whole talk in a hundred**: the question, the pages that were found, the answer. A second model reads them and gives a mark. That is 60 a minute, and it takes 43 to be sure. After a minute somebody is woken up.", idea = "You do not have to taste the whole soup.", set = {keep = 0.01}, panel = "marks"},
+  {from = "users", to = "app", msg = "How many?", kind = "trade-off", t = "Too few is late, all is dear", say = "With one in ten thousand it would take **more than an hour**. If you kept them all, you would need 1.5 terabytes and almost 800 dollars a day for the marks, and would know it no sooner. One in a hundred is plenty here.", idea = "More is not more.", panel = "share"},
+  {from = "users", to = "app", msg = "Ann's number", kind = "problem", t = "People write what they like", say = "Look at what is in there now: **names, telephone numbers**, sometimes an illness. The whole team can read it, and it stays there for ever. Nobody planned that. It just came along with the answers.", idea = "You wanted to watch the machine, not the people.", panel = "mask"},
+  {from = "users", to = "app", msg = "Take it out", kind = "solution", t = "Before it is kept", say = "Names and numbers are taken out **before the talk is stored**. An answer can still be marked without them. After thirty days it is deleted, and only a few people may look at it at all. What you do not have, nobody can steal.", idea = "A good memory is also a discreet one.", set = {mask = 1}, panel = "mask"},
+  {from = "users", to = "app", msg = "A good alarm", kind = "how it works", t = "It says what to do", say = "An alarm at three in the morning must **say what is worse**, since when, and since which version. It shows three bad answers, and the way back to yesterday's version. And it does not ring for a single bad one, or soon nobody will hear it.", idea = "Wake people only when they can do something.", panel = "alarm"},
+  {from = "users", to = "app", msg = "All together", kind = "complete design", t = "The complete design", say = "**Numbers for every answer**, one whole talk in a hundred, without names and with a mark, and alarms that say what to do. Dearer is seen in five minutes, and worse in one.", idea = "Now green means that it is really good.", set = {bug = "none"}, panel = "sum"},
 ]
 
-[[sim]]
-id = "quality"
-title = "Worse answers, no errors"
-intro = "The retrieval index is rebuilt with a bug: half the documents are missing. Answers come back fast, with status 200, and more of them are wrong."
-outro = "With 1% of traces kept, 60 graded answers a minute were enough to see good answers fall from 85% to 70% within a minute (43 samples were needed). With timings only, nothing could ever be graded: customers would notice first."
-step = [
-  {from = "app", to = "pipe", msg = "1% of requests: full text", talk = "Prompt, retrieved chunks, answer.", say = "1 request in 100 keeps its text, with personal details masked: **60 a minute** at 100 a second."},
-  {from = "pipe", to = "traces", msg = "store the trace", talk = "Keep for 30 days.", say = "About 6 KB each: **15.5 GB** over 30 days at 1%, **1,555 GB** at 100%."},
-  {from = "traces", to = "judge", msg = "grade this answer", talk = "Does it answer from the documents?", say = "The grader marks each answer good or not. About **$7.78** a day at 1%; **$778** a day if every answer were graded.", ask = {q = "How many graded answers does it take to see good answers fall from 85% to 70%?", options = ["About 5", "About 43", "About 10,000"], answer = 1, why = "A one-sided test at 95% confidence with 80% power, worked out in the lab."}},
-  {from = "judge", to = "metrics", msg = "quality 70% (was 85%)", talk = "Good answers: 70%.", say = "A **quality score** is just another metric, with its own alert."},
-  {from = "metrics", to = "oncall", msg = "page: quality dropped", talk = "Answer quality fell after the index rebuild.", say = "Alerted within about a minute. At 0.01% sampling the same alert would take 72 minutes."},
-]
-
-[[sim]]
-id = "privacy"
-title = "What a trace may keep"
-intro = "Full traces hold what people typed: names, addresses, order numbers, sometimes health or money details."
-outro = "Mask personal details before the trace is stored, keep traces for a fixed time, limit who can read them, and keep only the share you need. 1% answered every question this lab asks of quality; 100% only added storage, grading and risk."
-step = [
-  {from = "users", to = "app", msg = "My address is 12 High Street...", talk = "My address is 12 High Street, my card ends 4417...", say = "Real conversations carry personal data."},
-  {from = "app", to = "pipe", msg = "masked: [ADDRESS], [CARD]", talk = "My address is [ADDRESS], my card ends [CARD]...", say = "Masking happens before the text leaves the service. The answer can still be graded.", ask = {q = "Where should personal details be masked?", options = ["In the trace store, later", "In the service, before the trace is sent", "Never: engineers need everything"], answer = 1, why = "Data that never leaves cannot leak from the pipeline or the store."}},
-  {from = "pipe", to = "traces", msg = "kept 30 days, access logged", talk = "Store, expire after 30 days.", say = "A fixed retention and audited access: traces are customer data."},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Every request reaches the model and sends counters down the telemetry pipeline; 1% also keep their text and are graded. Capacities come from this module's models: one H100 grader handles about 21 grades a second. Does the grader ever need a second server?"
 rps = 100
@@ -168,17 +149,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Counters", text = ["Every request, a few bytes.", "Catch cost and load bugs."], sim = "tokens"},
-  {title = "Graded samples", text = ["Quality needs the text.", "A small sample is enough."], sim = "quality"},
-  {title = "Privacy", text = ["Mask before storing.", "Fixed retention, logged access."], sim = "privacy"},
+  {title = "Counters", text = ["Every request, a few bytes.", "Catch cost and load bugs."], sim = "live"},
+  {title = "Graded samples", text = ["Quality needs the text.", "A small sample is enough."], sim = "live"},
+  {title = "Privacy", text = ["Mask before storing.", "Fixed retention, logged access."], sim = "live"},
 ]
 choose = [
   {q = "How much of the text do you keep?", option = [
-    {name = "A small sample, masked and graded; counters for everything", grade = "Strong", text = "Fast quality alerts for a hundredth of the storage.", sim = "quality"},
+    {name = "A small sample, masked and graded; counters for everything", grade = "Strong", text = "Fast quality alerts for a hundredth of the storage.", sim = "live"},
     {name = "Every prompt and answer, forever", grade = "Weak", text = "1,555 GB a month and every customer's words at risk."},
   ]},
   {q = "Prompts suddenly double in size. What catches it?", option = [
-    {name = "A tokens-per-request counter with an alert", grade = "Strong", text = "Covers every request; fires in one window.", sim = "tokens"},
+    {name = "A tokens-per-request counter with an alert", grade = "Strong", text = "Covers every request; fires in one window.", sim = "live"},
     {name = "Reading sampled traces by hand", grade = "Weak", text = "Someone has to happen to look."},
   ]},
 ]

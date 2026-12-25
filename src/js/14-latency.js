@@ -154,7 +154,7 @@ SD_LIVE.latency = {
   fix:c=> Object.assign({}, c, {rtt:c.near ? LAT_PLACES.London.rtt : LAT_PLACES[c.place].rtt, rows:c.save==='batch' ? 20 : 1, hold:c.save==='batch' ? 25 : 0, db:c.save && c.save!=='off' ? 1 : 0}),
   cards:(c, M)=> [
     {k:'p50', t:'Half answered in', v:M.stuck ? NaN : M.p50, fmt:v=> isFinite(v) ? latMs(v) : 'no limit', tone:M.stuck ? 'bad' : ''},
-    {k:'p99', t:M.stuck ? 'A new request waits' : 'Slowest 1% over', v:M.stuck ? NaN : M.p99, fmt:v=> isFinite(v) ? latMs(v) : '…', tone:M.stuck ? 'bad' : M.p99 > 4*(c.rtt + c.S) ? 'warm' : ''},
+    {k:'p99', t:M.stuck ? 'A new request waits' : 'Slowest 1% over', v:M.stuck ? NaN : M.p99, fmt:v=> isFinite(v) ? latMs(v) : M.stuck ? 'no limit' : '…', tone:M.stuck ? 'bad' : M.p99 > 4*(c.rtt + c.S) ? 'warm' : ''},
     {k:'out', t:'Answered', v:M.out, fmt:v=> stN(v) + '/s', tone:M.stuck ? 'bad' : ''},
     {k:'busy', t:'Servers busy', v:M.busy, fmt:stPct, tone:M.busy >= .9 ? 'bad' : M.busy >= .7 ? 'warm' : 'good'}],
   operate:{

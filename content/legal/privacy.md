@@ -10,7 +10,6 @@ This page says what Learners Room collects, why, where it is kept and what you c
 | Email, name, profile picture and account number from Google | When you sign in with Google, to make your account and show who is signed in | Amazon Cognito, USA | Until you delete your account |
 | Saved progress: lessons finished, answers, code drafts, designs, study plan, interview scores | While you are signed in, so it is there on every device | Amazon DynamoDB, USA | Until you delete your account. Backups keep it for up to 35 more days |
 | Your Full Access record: account number, payment number and date | When you buy, to open the paid lessons and handle refunds | Amazon DynamoDB, USA | Kept after you delete your account, as the record of the sale. It holds no name or email |
-| Counts of the Java code you run on our server | When you run it, to keep the daily limit | Amazon DynamoDB, USA | A few days |
 | Technical logs: time, address asked for, errors | When the site or account service answers, for security and fixing faults | Amazon Web Services, USA | Up to 30 days. Logs of payment events, with numbers only: 1 year |
 
 We do not use advertising, tracking cookies or analytics, and we do not sell your data.
@@ -26,7 +25,7 @@ We set cookies only when they are needed: one keeps you signed in for up to 90 d
 Fonts, the Python runtime and the database engine come from our own site, so opening a lesson sends nothing to anyone else.
 
 ## Your code
-Python and SQL run in your own browser. Java code you run on our server is run there and then thrown away. Code you write is kept only as saved progress, when you are signed in.
+Python and SQL run in your own browser. Code you write is kept only as saved progress, when you are signed in.
 
 ## Your choices
 - **Get a copy:** "Download my account data" or "Save progress to a file" in the account menu.

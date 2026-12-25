@@ -55,43 +55,26 @@ note = "Same quality, different price; shares no machines with region A."
 
 # ---------- chapters ----------
 [[sim]]
-id = "hang"
-title = "The fleet gets slow, not dead"
-intro = "A bad deploy makes the main fleet stall. Requests are accepted and then nothing comes back."
-outro = "A 30-second timeout and 3 retries mean users stare at a spinner for 2 minutes, and the struggling fleet gets 4 times its normal load from retries. Slow failures need short timeouts and retry limits."
-stats = {"Waiting" = "0 s", "Load on main" = "1×"}
+id = "live"
+title = "When nobody answers, live"
+live = "ai-fallbacks"
+intro = "When a model server breaks, it seldom tells you. It takes your question, very politely, and then it says nothing. So the hard part is not what you do then. The hard part is to notice. And while you wait, somebody waits for you."
+outro = "Wait a short time, try not too often, ask somebody in another house, and remember who was silent. Now your GPUs have stopped talking."
 step = [
-  {from = "users", to = "gw", msg = "rewrite this paragraph", talk = "Make this paragraph clearer.", say = "A normal request."},
-  {from = "gw", to = "main", msg = "try 1 (timeout 30 s)", talk = "Main fleet, please.", say = "The fleet accepts it, then stalls. The gateway waits for **30 s**.", stats = {"Waiting" = "30 s"}},
-  {from = "gw", to = "main", msg = "try 2, 3, 4", talk = "Again. And again.", say = "Three retries, 30 s each: the user has waited **2 minutes**, and every user now sends **4 requests** to a fleet that is already failing.", stats = {"Waiting" = "2 min", "Load on main" = "4×"}, ask = {q = "What do the retries do to the struggling fleet?", options = ["Help it recover", "Multiply its load by 4 just when it can least cope", "Nothing"], answer = 1, why = "Retries are extra requests. On a sick fleet they make a slowdown into an outage."}},
-  {from = "gw", to = "users", msg = "error", talk = "Sorry, something went wrong.", say = "Two minutes of waiting, then an error."},
+  {from = "users", to = "gw", msg = "All is well", kind = "how it works", t = "Eighty a second, and nothing to think about", say = "Eighty questions come each second, and five of your own GPUs answer them. The first token is there **in the blink of an eye**, now and then after half a second. There is nobody else who could answer, but why should there be?", idea = "The best time to look for a helper is when you do not need one.", panel = "well"},
+  {from = "users", to = "gw", msg = "Silence", kind = "problem", t = "It takes the question and says nothing", say = "Somebody brought a new version, and now the GPUs are stuck. They do not say \"I am broken\". They **take each question and say nothing**. Your program waits for thirty seconds, as somebody once wrote down. People leave after six.", idea = "A no would have been a gift.", set = {sick = 1}, panel = "silent"},
+  {from = "users", to = "gw", msg = "Once more", kind = "problem", t = "And once more, and once more", say = "\"Then try again\", you think, and set it to **four tries**. Now everyone waits for two minutes and gets nothing all the same. And the poor GPUs are asked four times as often as before. If they had been about to recover, they will not now.", idea = "Shouting louder does not wake the one who has fainted.", set = {tries = 4}, panel = "tries"},
+  {from = "users", to = "gw", msg = "Wait less", kind = "solution", t = "Two seconds for the first token", say = "A healthy server begins after a tenth of a second. So if **after two seconds** not even the first token is there, something is wrong. You need not wait for the whole answer to know that. Two tries, four seconds, and you know.", idea = "Do not ask how long an answer takes. Ask when it begins.", set = {wait = 2, tries = 2}, panel = "wait"},
+  {from = "users", to = "gw", msg = "Somebody else", kind = "solution", t = "A second one to ask", say = "But knowing is not enough. You need **somebody else** who can answer: another provider, with a model as good as yours. After four seconds of silence the question goes there, and people get what they wanted. It costs a little, for as long as it lasts.", idea = "Have a second number to call.", set = {help = "other"}, panel = "help"},
+  {from = "users", to = "gw", msg = "Every time", kind = "problem", t = "Everyone waits for four seconds", say = "It works, but **everyone waits for four seconds** first. The thousandth question goes to the silent GPUs as well, waits twice, and only then goes on. As if nobody had told it. The nine hundred before it all knew.", idea = "You do not ring at the same empty house each morning.", panel = "sw"},
+  {from = "users", to = "gw", msg = "A switch", kind = "solution", t = "It remembers who was silent", say = "Now the router **remembers**. After five silent ones it switches over, and all go straight to the helper. The first token comes in half a second. Only one in fifty still tries the old way. When one of those gets an answer, it switches back.", idea = "Learn it once, for all.", set = {sw = 1}, panel = "sw"},
+  {from = "users", to = "gw", msg = "The same house", kind = "problem", t = "The helper is silent too", say = "Then the power goes out, and the helper **says nothing either**. It stood in the same house, behind the same door. You had two of them, and they broke together. On paper it looked very safe.", idea = "Two ropes on one hook are one rope.", set = {near = 1}, panel = "near"},
+  {from = "users", to = "gw", msg = "Another house", kind = "solution", t = "Not the same power, not the same version", say = "The helper has to be **somewhere else**: another house, other people who bring new versions, another bill. Then it is only bad luck if both are down at once, and that is seconds in a month. If they share something, it is hours.", idea = "Ask of each pair: what could break both?", set = {near = 0}, panel = "near"},
+  {from = "users", to = "gw", msg = "Who helps?", kind = "trade-off", t = "As good, or your own", say = "Another provider is **as good as you**, but it costs money, and it reads what your people write. A small model of your own is cheap and stays with you, but one in five of its answers is poor. For ten minutes, that may be quite all right.", idea = "Decide before it happens how good it has to be.", set = {help = "small"}, panel = "small"},
+  {from = "users", to = "gw", msg = "Well again", kind = "how it works", t = "It switches back by itself", say = "The GPUs are repaired. One of the few who still tried **gets an answer**, and the switch goes back. Nobody had to get up at night for that. You keep the two seconds. With less, you would cut off healthy ones that are only a little late.", idea = "Quick to notice, but not nervous.", set = {sick = 0}, panel = "wait"},
+  {from = "users", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "Two seconds for **the first token**, two tries at most, a switch that remembers, and a helper in another house. Here the GPUs are silent once more. Look how little you see of it.", idea = "It will break. Make it boring.", set = {sick = 1, help = "other"}, panel = "sum"},
 ]
 
-[[sim]]
-id = "fast"
-title = "Fail fast, fall back fast"
-intro = "The same stall, with a 2-second timeout on the first token, one retry, and a second provider."
-outro = "Users wait about 4 s, then get a good answer from the second provider. The main fleet sees at most 2 requests per user. With independent failures, 99.5% and 99.9% together are up about 99.9995% of the time."
-step = [
-  {from = "users", to = "gw", msg = "rewrite this paragraph", talk = "Make this paragraph clearer.", say = "The same request."},
-  {from = "gw", to = "main", msg = "first token within 2 s?", talk = "Main fleet, first token in 2 s please.", say = "A timeout on the **first token**, not the whole answer: a healthy fleet starts in well under a second.", ask = {q = "Why time the first token, not the whole answer?", options = ["It is easier", "A long answer legitimately streams for 20 s; a healthy server starts in under a second", "Users do not read whole answers"], answer = 1, why = "The first token tells you whether the server is working; the full length depends on the answer."}},
-  {from = "gw", to = "main", msg = "one retry", talk = "One more try.", say = "One retry: 4 s so far."},
-  {from = "gw", to = "other", msg = "fall back", talk = "Second provider, please.", say = "A backend that shares no machines, region or deploy with the first.", ask = {q = "Why not fall back to the smaller model in the same region?", options = ["It is slower", "A region-wide or shared-deploy failure takes both down at once", "Small models cannot fall back"], answer = 1, why = "A fallback only helps if it fails independently."}},
-  {from = "other", to = "gw", msg = "answer streams", talk = "Here is a clearer version...", say = "Tokens stream back through the gateway: about **4 s** of extra wait, then a full answer."},
-]
-
-[[sim]]
-id = "degrade"
-title = "Degrade on purpose"
-intro = "The whole region is struggling. The gateway's health checks have marked the main fleet unhealthy."
-outro = "While the main fleet is unhealthy, the gateway stops trying it at all (a circuit breaker) and sends requests straight to the fallback, testing the main fleet with a trickle until it recovers."
-step = [
-  {from = "gw", to = "main", msg = "health check: slow", talk = "Are you OK?", say = "First-token times are above the limit for 30 s: the **circuit opens**."},
-  {from = "users", to = "gw", msg = "new request", talk = "Summarise this email.", say = "No time is wasted on the main fleet."},
-  {from = "gw", to = "small", msg = "straight to the fallback", talk = "Smaller model, please.", say = "Users get a plainer answer at once, and the app can say \"quality reduced\".", ask = {q = "When does traffic go back to the main fleet?", options = ["Immediately", "When a trickle of test requests shows healthy first-token times again", "Never"], answer = 1, why = "A half-open breaker lets a few requests test recovery before the flood returns."}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "The main 70B fleet carries almost everything; a small share already goes to the second provider. Capacities come from this module's GPU model. Kill a server and watch what is left carry the load."
 rps = 30
@@ -137,17 +120,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Slow failure", text = ["Long timeouts and retries bury a sick fleet.", "Users wait minutes for an error."], sim = "hang"},
-  {title = "Fail fast", text = ["Short first-token timeout, one retry.", "An independent fallback."], sim = "fast"},
-  {title = "Degrade", text = ["Circuit breaker on a sick fleet.", "A smaller model, on purpose."], sim = "degrade"},
+  {title = "Slow failure", text = ["Long timeouts and retries bury a sick fleet.", "Users wait minutes for an error."], sim = "live"},
+  {title = "Fail fast", text = ["Short first-token timeout, one retry.", "An independent fallback."], sim = "live"},
+  {title = "Degrade", text = ["Circuit breaker on a sick fleet.", "A smaller model, on purpose."], sim = "live"},
 ]
 choose = [
   {q = "What timeout do you put on a streaming model call?", option = [
-    {name = "About 2 s to the first token, and a generous one for the whole stream", grade = "Strong", text = "Detects a stuck server fast without cutting off long answers.", sim = "fast"},
-    {name = "30 s for the whole answer", grade = "Weak", text = "Long answers get cut; stuck servers hold users for 30 s.", sim = "hang"},
+    {name = "About 2 s to the first token, and a generous one for the whole stream", grade = "Strong", text = "Detects a stuck server fast without cutting off long answers.", sim = "live"},
+    {name = "30 s for the whole answer", grade = "Weak", text = "Long answers get cut; stuck servers hold users for 30 s.", sim = "live"},
   ]},
   {q = "Where should the fallback live?", option = [
-    {name = "Another region or provider", grade = "Strong", text = "Fails independently of the main fleet.", sim = "fast"},
+    {name = "Another region or provider", grade = "Strong", text = "Fails independently of the main fleet.", sim = "live"},
     {name = "More copies in the same region and deploy", grade = "Weak", text = "A regional failure or a bad deploy takes both."},
   ]},
 ]

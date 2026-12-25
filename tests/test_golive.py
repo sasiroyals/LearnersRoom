@@ -31,7 +31,6 @@ if name == "npx":
     cfg = {"site": "https://" + host, "authDomain": "auth", "clientId": "c", "api": "https://api"}
     if flags.get("payments"): cfg["checkout"] = "paddle"
     if flags.get("premium") == "on": cfg["premium"] = "on"
-    if flags.get("javaRunner") == "on": cfg["java"] = "on"
     st["stacks"]["learnersroom-staging-accounts" if stg else "learnersroom-accounts"] = {"flags": flags, "SiteConfig": json.dumps(cfg, separators=(",", ":")),
         "ApiOriginDomain": "abc.execute-api.us-east-1.amazonaws.com", "PaddleWebhookURL": "https://api/v1/pay/webhook"}
     save(); sys.exit()
@@ -188,13 +187,10 @@ def test_a_later_deploy_keeps_every_switch_and_locks_can_be_taken_off(cloud):
     assert "premium" not in cloud.state["s3"]["s3://learnersroom-staging-bucket/config/accounts.json"]
 
 
-def test_java_waits_for_the_quota(cloud):
-    assert cloud.run("sign-in", "production", answers=GOOGLE) == 0, cloud.text
-    assert cloud.run("java", "production", "on") == 1 and "quota" in cloud.text
+def test_the_quota_is_asked_for_once(cloud):
     assert cloud.run("quota") == 0 and any("L-B99A9384" in c for c in cloud.state["log"])
     cloud.set(concurrency=1000)
-    assert cloud.run("java", "production", "on") == 0, cloud.text
-    assert cloud.state["stacks"]["learnersroom-accounts"]["flags"]["javaRunner"] == "on"
+    assert cloud.run("quota") == 0 and "Nothing to ask for" in cloud.text
 
 
 def test_the_price_check():

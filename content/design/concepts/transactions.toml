@@ -46,49 +46,22 @@ note = "One row per seat. Seat 12A: owner = NULL (free). The database is where r
 
 # ---------- chapters ----------
 [[sim]]
-id = "race"
-title = "The race: both buyers get the seat"
-intro = "The booking code reads the seat, checks it is free, then writes the owner. Alice and Bob run it at the same instant."
-outro = "Both read `free` before either wrote, so both wrote, and both were told yes. Bob's write replaced Alice's. This is a **race condition** (a lost update). Each request was correct alone; together they were wrong."
-data = {db = "12A: free"}
-stats = {"Told yes" = "0", "Seat owner" = "none"}
+id = "live"
+title = "Transactions and locks, live"
+live = "transactions"
+intro = "A theatre sells seats online. A purchase is two small changes in a database: take the money, mark the seat. You will see how it goes wrong when a server stops in the middle, and when two people want the same seat at the same moment."
+outro = "You tied two changes together, watched a seat being sold twice, locked it, made the lock hurt, and let one statement decide. Now sell some seats yourself."
 step = [
-  {from = "alice", to = "app", msg = "buy 12A", talk = "12A please!", say = "Alice's request.", ms = 20, took = "half a round trip"},
-  {from = "bob", to = "app", msg = "buy 12A", talk = "12A please!", say = "Bob's request, at the same time.", ms = 20, took = "half a round trip"},
-  {from = "app", to = "db", msg = "SELECT 12A (for Alice)", talk = "Is 12A free?", say = "Alice's copy reads: free.", ms = 1, took = "an indexed read", code = "SELECT owner FROM seats WHERE id = '12A';  -- NULL"},
-  {from = "app", to = "db", msg = "SELECT 12A (for Bob)", talk = "Is 12A free?", say = "Bob's copy reads too: still free, nobody has written yet.", ms = 1, took = "an indexed read", ask = {q = "Both saw `free`. What happens next?", options = ["The database stops the second write", "Both write their name, and the second overwrites the first"], answer = 1, why = "Nothing links the read to the write. The database just does what it is told."}},
-  {from = "app", to = "db", msg = "UPDATE owner = Alice", talk = "12A is Alice's.", say = "Alice's write.", ms = 2, took = "an indexed write", data = {db = "12A: Alice"}, code = "UPDATE seats SET owner = 'Alice' WHERE id = '12A';"},
-  {from = "app", to = "db", msg = "UPDATE owner = Bob", talk = "12A is Bob's.", say = "Bob's write replaces it.", ms = 2, took = "an indexed write", data = {db = "12A: Bob"}, stats = {"Told yes" = "2", "Seat owner" = "Bob"}},
-  {from = "app", to = "alice", msg = "you got 12A!", talk = "Booked!", say = "Alice has a confirmation for a seat she does not own.", ms = 20, took = "half a round trip", ask = {q = "Would a test with one user at a time have caught this?", options = ["Yes", "No: it only happens when requests overlap"], answer = 1, why = "Races need concurrency. Load tests and careful code review catch them; single-user tests do not."}},
-]
-
-[[sim]]
-id = "lock"
-title = "Fix 1: lock the row"
-intro = "The code now starts a transaction and reads the seat with `FOR UPDATE`, which locks the row until the transaction ends."
-outro = "Bob's read had to wait for Alice's lock. When it was released, Bob saw the seat was taken and was told no. Correct, but every buyer of a popular row now queues behind the lock, so keep locked work short."
-data = {db = "12A: free"}
-stats = {"Told yes" = "0", "Bob waited" = "-"}
-step = [
-  {from = "app", to = "db", msg = "BEGIN; SELECT … FOR UPDATE (Alice)", talk = "Lock 12A for me.", say = "Alice's copy locks the row and reads `free`.", ms = 1, took = "an indexed read and a lock", code = "BEGIN;\nSELECT owner FROM seats WHERE id = '12A' FOR UPDATE;", data = {db = "12A: free, locked"}},
-  {from = "app", to = "db", msg = "SELECT … FOR UPDATE (Bob)", talk = "Lock 12A for me.", say = "Bob's copy asks for the same lock and **waits**.", wait = "until Alice commits", ask = {q = "Why must Bob wait instead of reading `free`?", options = ["The lock means anyone wanting to change this row waits for the holder", "The database is slow"], answer = 0, why = "That wait is what closes the gap between read and write."}},
-  {from = "app", to = "db", msg = "UPDATE Alice; COMMIT", talk = "Alice it is. Done.", say = "Alice's write and commit release the lock.", ms = 3, took = "a write and commit", cat = "disk", data = {db = "12A: Alice"}, stats = {"Told yes" = "1"}},
-  {from = "db", to = "app", msg = "(Bob) owner = Alice", talk = "Now you can look: it's Alice's.", say = "Bob's read finally runs and sees the seat is taken.", ms = 1, took = "an indexed read", stats = {"Bob waited" = "about 4 ms"}},
-  {from = "app", to = "bob", msg = "sorry, sold", talk = "Sorry, it's gone.", say = "Correct: one seat, one owner.", ms = 20, took = "half a round trip"},
-]
-
-[[sim]]
-id = "atomic"
-title = "Fix 2: let one statement decide"
-intro = "Instead of read-then-write, the code sends one statement that only succeeds if the seat is still free."
-outro = "The database applies each statement atomically, so exactly one of them can match `owner IS NULL`. The other updates zero rows, and the code tells that buyer no. No lock is held across round trips, so it stays fast under a crowd. A version column (optimistic locking) does the same for more complex edits."
-data = {db = "12A: free"}
-stats = {"Told yes" = "0"}
-step = [
-  {from = "app", to = "db", msg = "UPDATE … WHERE owner IS NULL (Alice)", talk = "Make it Alice's, but only if nobody has it.", say = "A **conditional update**: the check and the write happen in one step.", ms = 2, took = "an indexed write", code = "UPDATE seats SET owner = 'Alice'\nWHERE id = '12A' AND owner IS NULL;  -- 1 row", data = {db = "12A: Alice"}, stats = {"Told yes" = "1"}},
-  {from = "app", to = "db", msg = "UPDATE … WHERE owner IS NULL (Bob)", talk = "Make it Bob's, but only if nobody has it.", say = "Bob's statement finds `owner` is no longer NULL.", ms = 2, took = "an indexed write", code = "UPDATE seats SET owner = 'Bob'\nWHERE id = '12A' AND owner IS NULL;  -- 0 rows", ask = {q = "How does the code know Bob lost?", options = ["The database returns `0 rows updated`", "It reads the seat again later"], answer = 0, why = "Checking the row count is the whole trick."}},
-  {from = "app", to = "bob", msg = "sorry, sold", talk = "Sorry, someone just got it.", say = "Bob is told no straight away.", ms = 20, took = "half a round trip"},
-  {from = "app", to = "alice", msg = "you got 12A!", talk = "It's yours!", say = "Alice is the only owner.", ms = 20, took = "half a round trip"},
+  {from = "alice", to = "app", msg = "Two changes", kind = "how it works", t = "Buying a seat", say = "The server reads whether the seat is free, takes the money from the card, and marks the seat as sold. Each change is correct by itself.", idea = "One purchase, more than one change.", panel = "both"},
+  {from = "alice", to = "app", msg = "A server stops", kind = "problem", t = "Paid, but no seat", say = "Now a server sometimes stops at the worst moment: after the money, before the seat. Two purchases in a hundred end like this. The customer paid for nothing.", idea = "What can happen between two changes will happen.", set = {crash = 1}, panel = "both"},
+  {from = "alice", to = "app", msg = "One transaction", kind = "solution", t = "Both, or neither", say = "The two changes are put into one **transaction**. If the server stops half-way, the database takes the first change back, as if nothing had happened.", idea = "All or nothing.", set = {tx = 1}, panel = "both"},
+  {from = "alice", to = "app", msg = "The front row", kind = "problem", t = "Two people, one seat", say = "A famous actor comes, and most people want one of six seats. Anna asks: is seat 5 free? Yes. Ben asks a moment later: yes. Both buy. Both changes were allowed, and one seat has two owners.", idea = "Between reading and writing, the world can change.", set = {crash = 0, hot = 1}, panel = "race"},
+  {from = "alice", to = "app", msg = "A lock", kind = "solution", t = "Hold the seat while you decide", say = "Now Anna's purchase **locks** the row when it reads it. Ben's purchase has to wait. When it is his turn, he reads that the seat is gone. No seat is sold twice any more.", idea = "A lock lets one through at a time.", set = {how = "lock"}, panel = "race"},
+  {from = "alice", to = "app", msg = "Slow decision", kind = "problem", t = "And if deciding takes longer?", say = "The server now asks the bank while it holds the lock, and that takes 400 ms. If the bank says no, the next in line starts the same wait. The slowest now need more than a second.", idea = "Never do slow things while holding a lock.", set = {think = 400}, panel = "hold"},
+  {from = "alice", to = "app", msg = "One statement", kind = "solution", t = "Let the database decide", say = "No reading first. The server says: “mark seat 5 as sold **if it is free**”. The database does this in one go, and answers how many rows changed. One: yours, and now there is time for the bank. None: too late.", idea = "No gap between looking and taking.", set = {how = "once"}, panel = "hold"},
+  {from = "alice", to = "app", msg = "Two seats", kind = "problem", t = "People come in pairs", say = "Some rules need real locks, so we lock again, now two seats for each buyer. Anna holds 5 and wants 6. Ben holds 6 and wants 5. They would wait for ever. This is a **deadlock**, and the database has to stop one of them.", idea = "Two locks in different order can close a circle.", set = {how = "lock", think = 20, two = 1}, panel = "circle"},
+  {from = "alice", to = "app", msg = "The same order", kind = "solution", t = "Always the lower seat first", say = "Everybody now locks the lower number first. Ben cannot hold 6 while he waits for 5, so the circle never closes. The waiting stays, the deadlocks are gone.", idea = "Same order for everybody, no circles.", set = {sort = 1}, panel = "circle"},
+  {from = "alice", to = "app", msg = "The whole design", kind = "complete design", t = "What to use, and when", say = "Changes that belong together go into one transaction. When one statement can decide, let it. When it cannot, lock for a short time, in the same order, and do nothing slow meanwhile.", idea = "Short transactions, no gaps, one order.", set = {how = "once", crash = 1}, panel = "sum"},
 ]
 
 [play]
@@ -138,20 +111,20 @@ numbers = [
 ]
 how_intro = "The three chapters, plus the rules of thumb."
 how = [
-  {title = "Read, then write, is a race", text = ["If code reads a value, decides, and then writes, another request can slip in between. It passes every test with one user and fails on launch day."], sim = "race"},
-  {title = "Row locks make others wait", text = ["`SELECT … FOR UPDATE` inside a transaction locks the row, so a second buyer waits and then sees the new value. Keep the locked section tiny: no network calls to other services while holding it."], sim = "lock"},
-  {title = "Atomic conditional writes", text = ["Put the check in the write: `UPDATE … WHERE owner IS NULL` or `WHERE version = 7`, then look at how many rows changed. A unique constraint on (seat, show) does the same for inserts."], sim = "atomic"},
+  {title = "Read, then write, is a race", text = ["If code reads a value, decides, and then writes, another request can slip in between. It passes every test with one user and fails on launch day."], sim = "live"},
+  {title = "Row locks make others wait", text = ["`SELECT … FOR UPDATE` inside a transaction locks the row, so a second buyer waits and then sees the new value. Keep the locked section tiny: no network calls to other services while holding it."], sim = "live"},
+  {title = "Atomic conditional writes", text = ["Put the check in the write: `UPDATE … WHERE owner IS NULL` or `WHERE version = 7`, then look at how many rows changed. A unique constraint on (seat, show) does the same for inserts."], sim = "live"},
   {title = "Beyond one database", text = ["Transactions across services or shards are much harder (two-phase commit, or sagas that undo steps). Design so the rule you care about is enforced inside one database whenever you can."]},
 ]
 choose = [
   {q = "Users can edit a wiki page. Two people sometimes save at the same time and one loses their changes. Fix?", option = [
     {name = "Lock the page while someone has it open", grade = "Weak", text = "People leave tabs open for hours; everyone else is locked out."},
-    {name = "Save only if the page version is unchanged; otherwise show a merge screen", grade = "Strong", text = "Optimistic locking: no waiting, and a conflict is detected instead of silently lost.", sim = "atomic"},
+    {name = "Save only if the page version is unchanged; otherwise show a merge screen", grade = "Strong", text = "Optimistic locking: no waiting, and a conflict is detected instead of silently lost.", sim = "live"},
     {name = "Last save wins", grade = "Weak", text = "That is exactly the lost update you are trying to stop."},
   ]},
   {q = "A transfer moves money between two accounts in the same database. How do you make it safe?", option = [
     {name = "Two separate UPDATE statements", grade = "Weak", text = "A crash between them loses or creates money."},
-    {name = "One transaction that locks both rows (in a fixed order) and updates both", grade = "Strong", text = "All or nothing, and locking in a fixed order (lower account ID first) avoids deadlocks.", sim = "lock"},
+    {name = "One transaction that locks both rows (in a fixed order) and updates both", grade = "Strong", text = "All or nothing, and locking in a fixed order (lower account ID first) avoids deadlocks.", sim = "live"},
   ]},
 ]
 tradeoffs = [

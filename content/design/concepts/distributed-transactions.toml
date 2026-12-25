@@ -63,54 +63,20 @@ y = 110
 note = "Want to read or change the same rows. While a participant is prepared, they wait for its locks."
 
 [[sim]]
-id = "happy"
-title = "Two phases: prepare, then commit"
-intro = "Move 100 dollars from Asha (database A) to Ben (database B). Either both balances change or neither."
-outro = "Both participants promised in phase one, the coordinator recorded the decision, and both committed in phase two. Four messages and two forced disk writes per participant, instead of one local commit, and locks were held across the network the whole time."
-data = {accA = "Asha: 500", accB = "Ben: 200"}
-stats = {"Phase" = "none"}
+id = "live"
+title = "Distributed transactions, live"
+live = "distributed-transactions"
+intro = "An order takes a lamp from the stock and money from a card. The two live in different databases. What if the order service dies right between them?"
+outro = "You saw half orders, a promise that blocked a shop, and the simplest way out. Now let the order service die yourself."
 step = [
-  {from = "client", to = "coord", msg = "transfer 100, A → B", talk = "Move 100 dollars from Asha to Ben.", say = "The coordinator starts a global transaction, T-77."},
-  {from = "coord", to = "accA", msg = "PREPARE: Asha −100", talk = "Database A, prepare: take 100 from Asha. Can you commit?", say = "**Phase 1.** Each participant does the work, writes it durably, locks the rows, but does not commit.", ms = 3, took = "a round trip and a forced disk write", stats = {"Phase" = "1: prepare"}},
-  {from = "accA", to = "coord", msg = "YES (prepared)", talk = "Prepared. I promise to commit if you say so.", say = "Database A votes yes. From now on it may **not** decide on its own: it waits for the coordinator.", data = {accA = "Asha: 400? (locked)"}},
-  {from = "coord", to = "accB", msg = "PREPARE: Ben +100", talk = "Database B, prepare: add 100 for Ben.", say = "The same for database B.", ms = 3, took = "a round trip and a forced disk write"},
-  {from = "accB", to = "coord", msg = "YES (prepared)", talk = "Prepared.", say = "Both voted yes.", data = {accB = "Ben: 300? (locked)"}, ask = {q = "What must the coordinator do before telling anyone to commit?", options = ["Nothing, just send commit", "Write the decision \"commit T-77\" to its own durable log", "Ask the client again"], answer = 1, why = "If it crashed after telling one participant but not the other, the log lets it finish the job on restart."}},
-  {from = "coord", to = "log", msg = "COMMIT T-77", talk = "Decision: commit T-77.", say = "The decision is written durably. This is the moment the transaction is committed.", stats = {"Phase" = "2: commit"}},
-  {from = "coord", to = "accA", msg = "COMMIT", talk = "Commit T-77.", say = "**Phase 2.** Participants commit and release their locks.", data = {accA = "Asha: 400"}},
-  {from = "coord", to = "accB", msg = "COMMIT", talk = "Commit T-77.", say = "Both changes become visible.", ms = 3, took = "a round trip and a disk write", data = {accB = "Ben: 300"}},
-  {from = "coord", to = "client", msg = "done", talk = "Transfer complete.", say = "About 6 ms of protocol, against about 2 ms for a local commit."},
-]
-
-[[sim]]
-id = "abort"
-title = "One participant says no: everyone rolls back"
-intro = "Same transfer, but database B cannot prepare: Ben's account is frozen."
-outro = "One no vote, so the coordinator decided abort and everyone rolled back. Before anyone is told to commit, aborting is always safe: atomicity held."
-data = {accA = "Asha: 500", accB = "Ben: 200 (frozen)"}
-step = [
-  {from = "coord", to = "accA", msg = "PREPARE: Asha −100", talk = "Prepare: take 100 from Asha.", say = "Database A prepares and locks Asha's row.", ms = 3, took = "a round trip and a forced disk write"},
-  {from = "accA", to = "coord", msg = "YES", talk = "Prepared.", say = "A votes yes.", data = {accA = "Asha: 400? (locked)"}},
-  {from = "coord", to = "accB", msg = "PREPARE: Ben +100", talk = "Prepare: add 100 for Ben.", say = "B is asked."},
-  {from = "accB", to = "coord", msg = "NO", talk = "Cannot: account frozen.", say = "B votes no.", ask = {q = "A has already prepared. What happens now?", options = ["A commits anyway", "The coordinator decides abort, and A rolls back its prepared change", "Ben's account is unfrozen"], answer = 1, why = "All participants must vote yes to commit. One no means everyone aborts."}},
-  {from = "coord", to = "log", msg = "ABORT T-78", talk = "Decision: abort.", say = "The coordinator records abort."},
-  {from = "coord", to = "accA", msg = "ROLLBACK", talk = "Roll back T-78.", say = "A undoes its prepared change and releases the lock.", data = {accA = "Asha: 500"}, ask = {q = "Database A had already prepared. Is rolling it back safe?", options = ["No, it promised to commit", "Yes: it promised to obey the decision, and the decision is abort"], answer = 1, why = "A prepared participant must follow the coordinator. Abort is a valid decision as long as no commit was recorded."}},
-  {from = "coord", to = "client", msg = "failed: B refused", talk = "Transfer failed; nothing changed.", say = "Nothing changed anywhere."},
-]
-
-[[sim]]
-id = "block"
-title = "The coordinator dies at the worst moment"
-intro = "Both participants have voted yes and are prepared. Then the coordinator crashes, before telling anyone the decision."
-outro = "Prepared participants had promised to obey the decision, so they could neither commit nor abort on their own. Their locks were held until the coordinator came back, and everything else touching those rows waited. This blocking is why 2PC is rarely used across services, and why systems that need it run the coordinator itself on a consensus group."
-data = {accA = "Asha: 400? (locked)", accB = "Ben: 300? (locked)"}
-stats = {"Locks held for" = "0 s", "Transactions waiting" = "0"}
-step = [
-  {from = "coord", to = "coord", msg = "crash", talk = "…", say = "The coordinator crashes after both YES votes arrived, before writing or sending a decision.", down = ["coord"]},
-  {from = "other", to = "accA", msg = "card payment on Asha", talk = "Charge 20 dollars to Asha's account.", say = "Another transaction wants Asha's row.", ask = {q = "Can database A just abort T-79 to free Asha's row?", options = ["Yes, it is its own database", "No: it voted yes and promised to commit if told; the coordinator might have decided commit"], answer = 1, why = "A prepared participant gave up its right to decide. It must wait for the decision, or ask the coordinator."}},
-  {from = "accA", to = "other", msg = "wait: row locked", talk = "Sorry, that row is locked by T-79.", say = "The card payment waits for the lock.", ms = 30000, took = "until the coordinator recovers", stats = {"Locks held for" = "30 s", "Transactions waiting" = "1,500"}},
-  {from = "coord", to = "log", msg = "recover: no decision found", talk = "I'm back. Did I decide T-79? No record.", say = "The coordinator restarts and reads its log. No decision was recorded, so it may safely decide abort.", up = ["coord"]},
-  {from = "coord", to = "accA", msg = "ROLLBACK", talk = "Roll back T-79.", say = "Participants are released.", data = {accA = "Asha: 500"}},
-  {from = "coord", to = "accB", msg = "ROLLBACK", talk = "Roll back T-79.", say = "Both locks are freed and the queue of waiting transactions drains.", data = {accB = "Ben: 200"}, stats = {"Transactions waiting" = "0"}},
+  {from = "client", to = "coord", msg = "One, then the other", kind = "how it works", t = "Two writes, one order", say = "The order service takes one lamp from the stock, then takes the money. Two databases, two steps. When both work, the order is right.", idea = "Two steps mean there is a moment in between.", panel = "order"},
+  {from = "client", to = "coord", msg = "It dies in between", kind = "problem", t = "A lamp is gone, nobody paid", say = "One time in two hundred the service dies between the two steps. The lamp is gone from the stock, but no money was taken. Nobody notices, because no database did anything wrong.", idea = "Half an order is worse than none.", set = {die = 1}, panel = "order"},
+  {from = "client", to = "coord", msg = "Ask first", kind = "solution", t = "Both must promise", say = "Now the service first asks both: can you do this? Each checks, locks what it needs, and says yes. Only when all have said yes does it tell them to do it. This is called **two-phase commit**.", idea = "First promise, then do.", set = {how = "2pc", die = 0}, panel = "ask"},
+  {from = "client", to = "coord", msg = "It dies after “yes”", kind = "impact", t = "The lamp stays locked", say = "The stock has promised and now waits for a word. The service is dead, and it takes 30 seconds until it is back. The stock may not undo its promise, so everybody who wants this lamp waits, and many give up.", idea = "Who has promised has to wait.", set = {die = 1}, panel = "dies"},
+  {from = "client", to = "coord", msg = "A second one", kind = "improvement", t = "Somebody else finishes it", say = "The service writes every decision down before it says it. If it dies, a second one reads the notes and finishes the order after half a second. The lamp is free again quickly.", idea = "The decision must outlive the one who made it.", set = {rec = 500}, panel = "dies"},
+  {from = "client", to = "coord", msg = "Far away", kind = "trade-off", t = "Locked while the word travels", say = "Now the money is kept on another continent. Every order holds its lamp locked while the messages travel. The most wanted lamp can be sold only a few times a second, and more people than that want it.", idea = "Locks and long ways do not go together.", set = {far = 1}, panel = "hot"},
+  {from = "client", to = "coord", msg = "One database", kind = "solution", t = "Back to the simple way", say = "If stock and money live in the same database, that database can do both in one step. Nothing to ask, nobody to wait for. That is an ordinary **transaction**.", idea = "The best distributed transaction is one you do not need.", set = {far = 0, how = "one"}, panel = "hot"},
+  {from = "client", to = "coord", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Keep together what must change together. If it has to be two databases that are near each other, ask both first and write the decision down. If they are far apart, or belong to somebody else, use a **saga**: do the steps, and undo them if one fails.", idea = "Fewer borders, fewer promises.", panel = "sum"},
 ]
 
 [play]
@@ -157,17 +123,17 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Prepare, then commit", text = ["In phase one each participant does the change, makes it durable, locks the rows and votes. In phase two the coordinator records its decision and tells everyone.", "The decision is durable before anyone hears it, so a coordinator restart can finish the job."], sim = "happy"},
-  {title = "A no vote aborts everyone", text = ["Until the decision is recorded, aborting is safe: participants just roll back their prepared change.", "This is the easy failure."], sim = "abort"},
-  {title = "Blocking", text = ["A participant that voted yes must wait for the decision. If the coordinator dies after the votes, locks stay held until it returns.", "Real systems make the coordinator itself fault tolerant (replicated with consensus), or avoid 2PC across services entirely."], sim = "block"},
+  {title = "Prepare, then commit", text = ["In phase one each participant does the change, makes it durable, locks the rows and votes. In phase two the coordinator records its decision and tells everyone.", "The decision is durable before anyone hears it, so a coordinator restart can finish the job."], sim = "live"},
+  {title = "A no vote aborts everyone", text = ["Until the decision is recorded, aborting is safe: participants just roll back their prepared change.", "This is the easy failure."], sim = "live"},
+  {title = "Blocking", text = ["A participant that voted yes must wait for the decision. If the coordinator dies after the votes, locks stay held until it returns.", "Real systems make the coordinator itself fault tolerant (replicated with consensus), or avoid 2PC across services entirely."], sim = "live"},
 ]
 choose = [
   {q = "An order service and a payment service each have their own database. Placing an order must reserve stock and charge the card. How do you keep them consistent?", option = [
-    {name = "2PC across both services' databases", grade = "Weak", text = "Couples the services tightly, holds locks across the network, and blocks if the coordinator fails. Many managed databases and brokers do not support it.", sim = "block"},
+    {name = "2PC across both services' databases", grade = "Weak", text = "Couples the services tightly, holds locks across the network, and blocks if the coordinator fails. Many managed databases and brokers do not support it.", sim = "live"},
     {name = "A saga: local transactions with compensations, events via an outbox", grade = "Strong", text = "Each service stays independent; failures are handled by explicit undo steps. The cost is intermediate states other requests can see."},
   ]},
   {q = "You need atomic updates across rows that live on different shards of one distributed SQL database. What do you rely on?", option = [
-    {name = "The database's own distributed transactions", grade = "Strong", text = "Systems like Spanner, CockroachDB or YugabyteDB run 2PC internally with a replicated coordinator, so it does not block on one machine.", sim = "happy"},
+    {name = "The database's own distributed transactions", grade = "Strong", text = "Systems like Spanner, CockroachDB or YugabyteDB run 2PC internally with a replicated coordinator, so it does not block on one machine.", sim = "live"},
     {name = "Application-level retries", grade = "Weak", text = "Retries without atomicity can leave half-applied changes."},
   ]},
 ]

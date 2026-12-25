@@ -55,55 +55,25 @@ note = "Writes one token per step: about **42 ms** a step in a full batch, so ab
 
 # ---------- chapters ----------
 [[sim]]
-id = "wait"
-title = "Waiting for the whole answer"
-intro = "First, the old way: the server collects the whole 250-token answer and sends it in one response."
-outro = "Nothing on screen for about 10 seconds, then the whole answer at once. Same GPU work, worse experience, and if the connection drops at second 9 everything is lost."
-stats = {"On screen" = "nothing"}
+id = "live"
+title = "Words as they come, live"
+live = "streaming-tokens"
+intro = "A model writes its answer word by word, for some seconds. You can wait for the end and send all of it, like a letter. Or you can let people watch. For that, every part on the way has to play along, and one that does not is enough to spoil it."
+outro = "Send at once, say \"still here\", and go on where it broke. Now try it with lines that break."
 step = [
-  {from = "app", to = "lb", msg = "POST /chat", talk = "What does this error message mean?", say = "One request, one response."},
-  {from = "lb", to = "gw", msg = "forward", talk = "Passing it on.", say = "Ordinary plumbing."},
-  {from = "gw", to = "router", msg = "forward", talk = "For the chat model.", say = "The router picks a server."},
-  {from = "router", to = "gpu", msg = "generate, return when done", talk = "Write the whole answer, then send it.", say = "The GPU starts generating."},
-  {from = "gpu", to = "gpu", msg = "250 tokens × 42 ms", talk = "Token 1… token 125… token 250.", say = "Prefill about 32 ms, then 250 steps of about 42 ms in a full batch: about **10 seconds**.", ms = 10400, took = "prefill and 250 steps", ask = {q = "What does the user see during those 10 seconds?", options = ["The answer appearing word by word", "A spinner and an empty box", "An error"], answer = 1, why = "Without streaming, nothing is sent until the last token exists."}},
-  {from = "gpu", to = "router", msg = "full answer", talk = "Here is the full answer.", say = "Only now does anything leave the GPU server."},
-  {from = "router", to = "gw", msg = "200 OK, 1 KB", talk = "All of it at once.", say = "The response travels back."},
-  {from = "lb", to = "app", msg = "answer", talk = "The answer appears all at once.", say = "The user stared at a spinner for 10 seconds.", stats = {"On screen" = "everything, after 10 s"}},
+  {from = "app", to = "lb", msg = "Like a letter", kind = "how it works", t = "Sent when it is done", say = "You ask. The GPU reads and writes, and when the last word is there, the answer is **sent as a whole**. For a second and a half you look at an empty page. That is not nice, but it works.", idea = "The first word is ready long before you see it.", panel = "end"},
+  {from = "app", to = "lb", msg = "It gets fuller", kind = "problem", t = "One in six has left", say = "Now more people ask, 23 a second. The GPU writes for all of them at once, and so more slowly for each. The empty page stays **more than two seconds**, and some people think it is broken and leave. The GPU writes on for them.", idea = "Nobody waits gladly in front of nothing.", set = {rps = 23}, panel = "leave"},
+  {from = "app", to = "lb", msg = "Watch it", kind = "solution", t = "Every word on its own", say = "Now each word is sent **as soon as it exists**, over one line that stays open. But the balancer in between means well: it collects sixteen kilobytes first, because that is less work. So you wait, and then get eighty words in one heap.", idea = "One part that waits makes all of you wait.", set = {stream = 1}, panel = "sse"},
+  {from = "app", to = "lb", msg = "Pass it on", kind = "solution", t = "Do not collect", say = "The balancer is told: **pass on what you get**, at once. Now the first word is there after a tenth of a second. It is the same GPU, the same speed and the same answer.", idea = "Check every part on the way. One is enough to stop it.", set = {heap = 0}, panel = "sse"},
+  {from = "app", to = "lb", msg = "How fast?", kind = "insight", t = "You read more slowly than it writes", say = "There are now two times that matter: how long until **the first word**, and how long from one to the next. People read about five tokens a second. As long as it writes more than that, nobody feels that the GPU is full.", idea = "Quick to begin, and never slower than the eye.", panel = "read"},
+  {from = "app", to = "lb", msg = "A silence", kind = "problem", t = "\"Let me look that up\"", say = "In the middle of the answer the model asks **a tool** that needs 75 seconds. Not a letter comes through the line. After sixty seconds the balancer thinks nobody is there any more, and hangs up. You have half a sentence.", idea = "Silence and death look the same from outside.", set = {tool = 1, rps = 5}, panel = "tool"},
+  {from = "app", to = "lb", msg = "Still here", kind = "solution", t = "A letter every fifteen seconds", say = "So every fifteen seconds an **empty message** goes through the line. It means \"still here\", and the page does not show it. The balancer hears something and stays. After 75 seconds the answer goes on.", idea = "If you need long, say so now and then.", set = {beat = 1}, panel = "tool"},
+  {from = "app", to = "lb", msg = "A tunnel", kind = "problem", t = "Gone at word 120", say = "Your train goes into **a tunnel**, and the line breaks. When you come out, the page asks once more. The GPU begins again, and writes something else, as it never says it twice in the same way. What you had read is gone.", idea = "The work was done. Only the line was not there.", set = {tool = 0, cut = 1, rps = 20}, panel = "cut"},
+  {from = "app", to = "lb", msg = "Go on", kind = "solution", t = "\"I have 120\"", say = "Each word gets **a number**, and the router keeps all it has sent for another minute. When you are back, the page says \"I have 120\", and gets 121 and all that came meanwhile. The GPU does not even hear of it.", idea = "Remember what you have said, for those who did not hear.", set = {keep = 1}, panel = "cut"},
+  {from = "app", to = "lb", msg = "Open lines", kind = "trade-off", t = "Many people on the phone", say = "A web page is done in a blink. A stream stays **open for seconds**, so far more lines are open at the same time, and each part has to hold them. And if you bring a new version, you have to let them all finish first.", idea = "You pay for watching with lines that stay open.", panel = "open"},
+  {from = "app", to = "lb", msg = "All together", kind = "complete design", t = "The complete design", say = "Words that go out at once, no one who collects them, a sign of life in a silence, and numbers for the tunnel. You see the first word in a tenth of a second, and never lose the last.", idea = "Let people watch you work.", set = {beat = 1}, panel = "sum"},
 ]
 
-[[sim]]
-id = "sse"
-title = "Streaming with server-sent events"
-intro = "Now the same answer, streamed. The response starts at once and stays open; each token is sent as a small event the moment it is generated."
-outro = "The first words appeared after about a tenth of a second and the answer filled in at about 24 tokens a second, about five times faster than people read. The total time did not change; the waiting did."
-stats = {"First words after" = "-", "On screen" = "nothing"}
-step = [
-  {from = "app", to = "lb", msg = "POST /chat (stream: true)", talk = "Same question, please stream it.", say = "The app asks for a stream. The response will be `text/event-stream`."},
-  {from = "gw", to = "router", msg = "forward, keep open", talk = "Keep this connection open.", say = "Every hop must pass bytes through as they come, not wait to collect the whole body.", ask = {q = "A proxy on the path buffers response bodies until they are complete. What happens?", options = ["Nothing changes", "The stream is collected and released at the end: the user waits 5 seconds again", "The GPU slows down"], answer = 1, why = "Buffering anywhere on the path undoes streaming. Proxies must be configured to flush each event."}},
-  {from = "router", to = "gpu", msg = "generate, stream", talk = "Send me each token as you make it.", say = "The router asks the inference server for a token stream."},
-  {from = "gpu", to = "router", msg = "data: \"The\"", talk = "\"The\"", say = "Prefill (32 ms) and one step (42 ms): the first token.", ms = 74, took = "prefill and one step"},
-  {from = "lb", to = "app", msg = "data: \"The\"", talk = "\"The\" appears.", say = "**Time to first token** (TTFT): network plus queueing plus prefill, about a tenth of a second here.", stats = {"First words after" = "about 0.1 s", "On screen" = "\"The\""}},
-  {from = "gpu", to = "router", msg = "data: … (one event per token)", talk = "\"…error means the file is locked…\"", say = "One event every step: the **time per output token** (TPOT) is about 42 ms.", ms = 10330, took = "249 more steps", stats = {"On screen" = "growing word by word"}, ask = {q = "People read about 5 tokens a second. The stream delivers about 24. Who is waiting for whom?", options = ["The reader waits for the model", "The model is ahead; the reader never waits", "They are about equal"], answer = 1, why = "At about 24 tokens a second the text arrives about five times faster than it can be read, so the reader never catches up."}},
-  {from = "gpu", to = "router", msg = "data: [DONE]", talk = "Finished.", say = "A final event closes the stream, often with the token counts."},
-  {from = "lb", to = "app", msg = "stream closed", talk = "Done.", say = "Same 10 seconds of work; the user started reading after 0.1 s.", stats = {"On screen" = "everything"}},
-]
-
-[[sim]]
-id = "drop"
-title = "The connection drops mid-answer"
-intro = "Ana is on a train. Her phone loses signal while the answer is at token 180 of 250. The GPU is still writing."
-outro = "Because the router remembered what had been sent, the app reconnected with the last event id and got tokens 181 to 250 without generating the answer again. Without that, the choice is a lost answer or paying for it twice."
-data = {router = "sent up to token 180"}
-step = [
-  {from = "lb", to = "app", msg = "data: token 180", talk = "\"…so you should restart the\"", say = "The stream is going well."},
-  {from = "app", to = "lb", msg = "connection lost", talk = "…", say = "The phone's connection drops. The load balancer sees the client go away.", ask = {q = "The GPU has already done most of the work. What is the cheapest way to finish?", options = ["Start a new request and generate everything again", "Keep the rest of the answer for a short time and let the app reconnect from token 181", "Give up"], answer = 1, why = "Regenerating costs the whole prefill and decode again. Buffering the answer for a minute costs a few kilobytes."}},
-  {from = "router", to = "router", msg = "buffer tokens 181…250 for 60 s", talk = "The client is gone. I will keep the rest for a minute.", say = "The router lets the GPU finish and keeps the remaining tokens, keyed by a stream id."},
-  {from = "app", to = "lb", msg = "GET /stream/9f2 (Last-Event-ID: 180)", talk = "I am back. I had up to 180.", say = "Server-sent events have a built-in `Last-Event-ID` header for exactly this."},
-  {from = "gw", to = "router", msg = "resume 9f2 from 181", talk = "Resume stream 9f2.", say = "The gateway routes the reconnect to the router that holds the stream."},
-  {from = "lb", to = "app", msg = "data: tokens 181…250", talk = "\"…app and try again.\"", say = "The answer completes with no extra GPU work.", data = {router = "stream 9f2 complete"}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Every request holds a stream open for its whole answer, through the load balancer, the gateway and the router, while the GPU writes it. Push traffic and see which part runs out first."
 rps = 100
@@ -148,19 +118,19 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Without streaming", text = ["The whole answer is collected, then sent. The user sees nothing for seconds.", "A dropped connection at the end throws all of the work away."], sim = "wait"},
-  {title = "With server-sent events", text = ["One response that stays open, one small event per token. The first words appear after TTFT.", "Every hop must flush each event: one buffering proxy turns the stream back into a long wait."], sim = "sse"},
-  {title = "Resuming a broken stream", text = ["Give each stream an id and number its events. Keep the tail of the answer for a minute after the client drops.", "On reconnect, the client sends Last-Event-ID and receives only what it missed, with no extra GPU work."], sim = "drop"},
+  {title = "Without streaming", text = ["The whole answer is collected, then sent. The user sees nothing for seconds.", "A dropped connection at the end throws all of the work away."], sim = "live"},
+  {title = "With server-sent events", text = ["One response that stays open, one small event per token. The first words appear after TTFT.", "Every hop must flush each event: one buffering proxy turns the stream back into a long wait."], sim = "live"},
+  {title = "Resuming a broken stream", text = ["Give each stream an id and number its events. Keep the tail of the answer for a minute after the client drops.", "On reconnect, the client sends Last-Event-ID and receives only what it missed, with no extra GPU work."], sim = "live"},
 ]
 choose = [
   {q = "Users say answers 'freeze for 10 seconds then appear all at once', but the API streams correctly in tests. What is most likely?", option = [
     {name = "The GPU is too slow", grade = "Weak", text = "A slow GPU would make the text fill in slowly, not arrive all at once."},
-    {name = "A proxy or load balancer on the path is buffering the response body", grade = "Strong", text = "Buffering collects the stream and releases it at the end. Turn it off for event-stream responses (for example `X-Accel-Buffering: no` on NGINX).", sim = "sse"},
+    {name = "A proxy or load balancer on the path is buffering the response body", grade = "Strong", text = "Buffering collects the stream and releases it at the end. Turn it off for event-stream responses (for example `X-Accel-Buffering: no` on NGINX).", sim = "live"},
     {name = "The browser cannot show streams", grade = "Weak", text = "Every modern browser can read a response body as it arrives."},
   ]},
   {q = "A stream breaks at token 180 of 250. What should happen?", option = [
     {name = "The app retries the whole request", grade = "Good", text = "It works, but pays for the prefill and all 250 tokens again, and the user sees the answer restart."},
-    {name = "The router keeps the rest of the answer briefly and the app resumes with Last-Event-ID", grade = "Strong", text = "The user sees the answer continue, and no GPU work is repeated.", sim = "drop"},
+    {name = "The router keeps the rest of the answer briefly and the app resumes with Last-Event-ID", grade = "Strong", text = "The user sees the answer continue, and no GPU work is repeated.", sim = "live"},
     {name = "Show an error", grade = "Weak", text = "The answer exists; throwing it away is the worst outcome."},
   ]},
 ]

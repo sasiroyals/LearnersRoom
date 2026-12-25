@@ -45,43 +45,25 @@ note = "Carries the partial results the GPUs exchange after every layer."
 
 # ---------- chapters ----------
 [[sim]]
-id = "tensor"
-title = "Split every layer: tensor parallelism"
-intro = "The 70B model's 141 GB of weights cannot fit on one H100. Split each layer's weight matrices four ways across the four GPUs of one server."
-outro = "Each GPU holds and reads a quarter of the weights, so a step reads four GPUs' worth of bandwidth at once. After each layer the GPUs combine their partial results over NVLink. This copy finishes about 11 answers a second at about $2.73 per million output tokens."
-data = {tp4 = "4 × 35 GB of weights"}
+id = "live"
+title = "Several GPUs for one model, live"
+live = "model-parallelism"
+intro = "Some models are too large for any GPU you can buy. Then several of them have to share one model, and that means they have to talk. How you cut it decides how much they talk, and that decides whether it works."
+outro = "First make it fit, then give it room, keep the talkers close, and copy what works. Now five a second come."
 step = [
-  {from = "router", to = "tp4", msg = "request: 1,000 in, 250 out", talk = "A request for the 70B model.", say = "The router sees one server; behind it are four GPUs working as one."},
-  {from = "tp4", to = "tp4", msg = "each GPU: ¼ of every layer", talk = "Each GPU multiplies its quarter of the layer.", say = "**Tensor parallelism**: every matrix is cut into slices, one per GPU, so each GPU stores and reads 35 GB."},
-  {from = "tp4", to = "nvlink", msg = "combine partial results", talk = "Share partial results after each layer.", say = "An **all-reduce** after every layer adds up the slices. This needs very fast links, so tensor parallelism stays inside one server.", ask = {q = "Why keep tensor parallelism inside one server?", options = ["Licences forbid more", "The GPUs exchange data after every layer, which needs NVLink speeds (hundreds of GB/s)", "Servers cannot share memory"], answer = 1, why = "Dozens of exchanges per token over a slower network between servers would make every step much slower."}},
-  {from = "tp4", to = "router", msg = "batch 256, 11 tokens/s per user", talk = "About 11 answers a second.", say = "With 4 × 80 GB, about 147 GB is free for cache: room for the full batch of 256."},
+  {from = "router", to = "tp4", msg = "Too large", kind = "problem", t = "It does not even start", say = "The model has **141 GB**, and one GPU can hold 72. There is nothing to be tuned here. It does not load, and all who ask get an error. If you want this model, it has to be on more than one GPU.", idea = "The largest box in the shop is too small.", panel = "fit"},
+  {from = "router", to = "tp4", msg = "Two halves", kind = "solution", t = "Each takes half of every layer", say = "So you **cut every layer in half**, and each GPU does its half. Now it fits. But only 2.8 GB are left over, enough for seven chats. Two of the dearest GPUs you can get answer one person a second.", idea = "It fits like a foot in a shoe two sizes too small.", set = {g = 2}, panel = "fit"},
+  {from = "router", to = "tp4", msg = "Four slices", kind = "solution", t = "Now there is room", say = "With **four GPUs** the model takes less than half of the memory. The rest is for people, and 256 of them can chat. Twice the money, and ten times as many answers. Each GPU now has a quarter of every layer.", idea = "Room is what you pay for, and room is what earns.", set = {g = 4}, panel = "fit"},
+  {from = "router", to = "tp4", msg = "They talk", kind = "how it works", t = "160 times for one token", say = "A quarter of a layer is no result. So after each layer the four **add up what they have**, and only then does the next one begin. That is 160 times for a single token. It works because they sit in one server, joined by a very fast wire.", idea = "Four who work on one sentence have to sit at one table.", set = {rps = 8}, panel = "cut"},
+  {from = "router", to = "tp4", msg = "Farther away", kind = "problem", t = "Eight do less than four", say = "More people come, so you take **eight**. They do not fit in one server, so half of them sit in another, and talk over the network. That is eighteen times slower than the wire. Now they talk longer than they work, and eight of them do less than four did.", idea = "A table that reaches into the next house is no table.", set = {g = 8, rps = 14}, panel = "wire"},
+  {from = "router", to = "tp4", msg = "Half the layers", kind = "solution", t = "You do the first forty, I do the rest", say = "You cut it **the other way**. The first server has layers 1 to 40, the second one 41 to 80. Between them, the work changes hands only once for each token. The network is quick enough for that. But look at what comes out.", idea = "It is hardly better. Something else is wrong now.", set = {way = "stage"}, panel = "stage"},
+  {from = "router", to = "tp4", msg = "One waits", kind = "problem", t = "While I work, you wait", say = "There is only **one group of chats**. While the first server works on it, the second has nothing to do. Then the group moves on, and the first one waits. Each of them stands around for half of the time, and both are paid for all of it.", idea = "A line of workers needs more than one piece of work.", panel = "stage"},
+  {from = "router", to = "tp4", msg = "Two groups", kind = "solution", t = "There is always one on the way", say = "So you make **two groups** out of the chats. While one is with the second server, the other one is with the first. Then they change places. Nobody waits any more, and eight GPUs do nearly twice as much as four.", idea = "Keep every station busy, and the line pays off.", set = {split = 2}, panel = "stage"},
+  {from = "router", to = "tp4", msg = "Or just twice", kind = "insight", t = "Two copies that know nothing of each other", say = "But do you need that? The model **fits into four GPUs**. So you can put a second copy next to the first, with a router in front. They do not talk at all, and if one breaks, the other goes on. For the same money, it even does a little more.", idea = "If it fits into one server, do not spread it over two.", set = {g = 4, way = "slice", split = 1, n = 2}, panel = "copy"},
+  {from = "router", to = "tp4", msg = "How many?", kind = "trade-off", t = "Two, four or eight for one copy", say = "With two, there is no room for chats, and an answer is dear. With eight over the network, they talk too much. **Four is where it is cheapest**: full of people, and all at one table. Only a model that is larger still needs the second server.", idea = "As few as leave room, and all of them close together.", panel = "many"},
+  {from = "router", to = "tp4", msg = "All together", kind = "complete design", t = "The complete design", say = "One copy is four GPUs in one server, each with a slice of every layer. When more people come, you **add copies**. And only for a model that does not fit into a server do you cut it into stages.", idea = "First fit, then room, then copies.", set = {n = 3, rps = 24}, panel = "sum"},
 ]
 
-[[sim]]
-id = "barely"
-title = "Just fitting is not enough"
-intro = "Could we save money with two GPUs per copy instead of four? The 141 GB of weights does fit in 2 × 80 GB."
-outro = "Two GPUs fit the weights but leave only about 2.8 GB for cache: room for 7 requests. The copy finishes about one answer a second, about $14.60 per million tokens, five times the cost of the four-GPU copy. Fewer GPUs per copy cost more per answer."
-data = {tp2 = "141 GB weights, 2.8 GB free"}
-step = [
-  {from = "router", to = "tp2", msg = "request", talk = "Same request, two-GPU copy.", say = "Usable memory is 2 × 72 GB = 144 GB; the weights take 141 GB."},
-  {from = "tp2", to = "tp2", msg = "2.8 GB ÷ 369 MB per request", talk = "Room for only 7 requests.", say = "The 70B shape needs 328 KB of cache per token, about **369 MB** per chat request.", ask = {q = "With a batch of only 7, what happens to the cost per answer?", options = ["It falls, because there are fewer GPUs", "It rises sharply: each step reads 141 GB of weights to make only 7 tokens", "It stays the same"], answer = 1, why = "The weight read is paid every step. Spread over 7 requests instead of 256, each token costs far more."}},
-  {from = "tp2", to = "router", msg = "1.04 answers/s, $14.60 per 1M", talk = "About one answer a second.", say = "Half the GPUs, about a tenth of the answers."},
-  {from = "router", to = "tp4", msg = "use 4-GPU copies", talk = "Back to four GPUs per copy.", say = "Pick GPUs per copy so the batch can grow: weights plus a healthy cache."},
-]
-
-[[sim]]
-id = "pipeline"
-title = "Split the layers, then add copies"
-intro = "Some models are too big for even one 8-GPU server. And once a copy works, traffic decides how many copies you need."
-outro = "Pipeline parallelism splits the layers across servers and keeps them busy with several small batches in flight. Data parallelism, more copies of the whole thing, is how capacity grows once one copy fits well."
-step = [
-  {from = "router", to = "tp4", msg = "layers 1–40 on server A", talk = "Server A runs the first half of the layers.", say = "**Pipeline parallelism**: each server holds a range of layers and passes activations on once per token, so slower links between servers are acceptable."},
-  {from = "tp4", to = "nvlink", msg = "activations → server B", talk = "Hand over to server B for layers 41–80.", say = "Only one hand-over per token per boundary, not one per layer.", ask = {q = "While server B works on batch 1, what should server A do?", options = ["Wait", "Start the next micro-batch, so both servers stay busy", "Shut down"], answer = 1, why = "Several micro-batches in flight fill the pipeline. Gaps where a server waits are called bubbles."}},
-  {from = "router", to = "tp4", msg = "add copy 2, copy 3…", talk = "Traffic doubled: add another whole copy.", say = "**Data parallelism**: identical copies behind the router. Capacity grows in whole copies: four GPUs at a time here.", ask = {q = "Traffic doubles. What is the simplest way to double capacity?", options = ["Split the model over twice as many GPUs per copy", "Add more identical copies behind the router", "Use a bigger model"], answer = 1, why = "Copies scale almost perfectly and isolate failures; more GPUs per copy mainly buys memory."}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "Your premium tier runs a 70B model. Each server here is one copy on four H100s (tensor parallel), sized from the memory and bandwidth maths: about 11 answers a second for about $20,000 a month. Grow the fleet in whole copies."
 rps = 100
@@ -126,18 +108,18 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Tensor parallelism", text = ["Each GPU holds a slice of every layer and reads only its slice, so the step uses all their bandwidth.", "The GPUs exchange results after every layer, so keep them in one server on NVLink."], sim = "tensor"},
-  {title = "Fitting is not serving", text = ["Weights that barely fit leave no room for cache, and a tiny batch makes every answer expensive.", "Choose GPUs per copy for a healthy batch, not just for the weights."], sim = "barely"},
-  {title = "Pipelines and copies", text = ["Pipeline parallelism spans servers by splitting layers; micro-batches keep stages busy.", "Data parallelism, more copies, grows capacity in steps of one copy."], sim = "pipeline"},
+  {title = "Tensor parallelism", text = ["Each GPU holds a slice of every layer and reads only its slice, so the step uses all their bandwidth.", "The GPUs exchange results after every layer, so keep them in one server on NVLink."], sim = "live"},
+  {title = "Fitting is not serving", text = ["Weights that barely fit leave no room for cache, and a tiny batch makes every answer expensive.", "Choose GPUs per copy for a healthy batch, not just for the weights."], sim = "live"},
+  {title = "Pipelines and copies", text = ["Pipeline parallelism spans servers by splitting layers; micro-batches keep stages busy.", "Data parallelism, more copies, grows capacity in steps of one copy."], sim = "live"},
 ]
 choose = [
   {q = "A 70B model fits on two H100s. Your manager asks why you are using four per copy.", option = [
-    {name = "Two GPUs leave almost no memory for KV cache, so the batch is tiny and each answer costs about six times more", grade = "Strong", text = "Four GPUs per copy make a full batch possible; cost per answer falls even though each copy costs twice as much.", sim = "barely"},
+    {name = "Two GPUs leave almost no memory for KV cache, so the batch is tiny and each answer costs about six times more", grade = "Strong", text = "Four GPUs per copy make a full batch possible; cost per answer falls even though each copy costs twice as much.", sim = "live"},
     {name = "Four is the standard", grade = "Weak", text = "That is not a reason; the memory sum is."},
   ]},
   {q = "A model needs 16 GPUs. How would you split it?", option = [
     {name = "Tensor parallel across all 16 GPUs in two servers", grade = "Weak", text = "Every layer would exchange data over the slower network between servers."},
-    {name = "Tensor parallel 8 within each server, pipeline parallel 2 across the two servers", grade = "Strong", text = "The chatty all-reduces stay on NVLink; only one hand-over per token crosses the network.", sim = "pipeline"},
+    {name = "Tensor parallel 8 within each server, pipeline parallel 2 across the two servers", grade = "Strong", text = "The chatty all-reduces stay on NVLink; only one hand-over per token crosses the network.", sim = "live"},
   ]},
 ]
 tradeoffs = [

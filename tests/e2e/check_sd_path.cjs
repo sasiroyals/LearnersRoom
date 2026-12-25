@@ -49,7 +49,7 @@ const ok = (c, what) => { n++; if (!c) { bad.push(what); console.log('  FAIL ' +
   // 3. watched to the end: remembered after a reload, and the way on is offered
   await page.click('.sd-now'); await page.waitForSelector('#sd-back');
   const sims = await page.evaluate(() => LR_SD.prob().sim.map(x => x.step.length));
-  for (let i = 0; i < sims.length; i++) { await page.click(`[data-scen="${i}"]`); await page.evaluate(k => LR_SD.go(k), sims[i]); if (i === 0) { await page.waitForTimeout(200); ok(await page.evaluate(id => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('lr.sd.p.' + id)))).c.length, first.now) === 1, 'the first chapter is saved'); } }
+  for (let i = 0; i < sims.length; i++) { if (sims.length > 1) await page.click(`[data-scen="${i}"]`); /* a lesson with one chapter shows no list of chapters */ await page.evaluate(k => LR_SD.go(k), sims[i]); if (i === 0) { await page.waitForTimeout(200); ok(await page.evaluate(id => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('lr.sd.p.' + id)))).c.length, first.now) === 1, 'the first chapter is saved'); } }
   await page.waitForSelector('#sd-nextup');
   ok(/yourself/.test(await page.textContent('#sd-nextup')) && /^Next concept: /.test(await page.textContent('#sd-nextc')), 'the last chapter offers doing it, then the next concept');
   await page.click('#sd-nextup'); await page.waitForTimeout(400);

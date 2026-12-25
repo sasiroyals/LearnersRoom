@@ -81,6 +81,27 @@ note = "About 30 s per decision."
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "May this be seen, live"
+live = "content-moderation"
+intro = "People write on your app, and most of it is lovely. Some of it is not: threats, cheats, worse. Somebody should look before others see it. But fifty million posts come in a day."
+outro = "A quick sorter for all, a model with the rules for the unclear, people for the rest, and \"only you see it\" when something is gone. Now it is evening on your app."
+step = [
+  {from = "users", to = "api", msg = "A small app", kind = "how it works", t = "Your people read each one", say = "At first there are **some 40,000 posts a day**. A person needs half a minute for one: may it stay or not? 45 people in shifts can do that. Each post waits a little until somebody has seen it.", idea = "A doorman who looks at each guest.", panel = "hand"},
+  {from = "users", to = "api", msg = "Fifty million", kind = "problem", t = "A town full of readers", say = "Now your app is a success, with **50 million posts a day**. To read them all by hand, you would need 52,000 people. That is a town that does nothing but read. And nobody would wait for hours until their photo is seen.", idea = "It does not work with more of the same.", set = {rps = 1450}, panel = "hand"},
+  {from = "users", to = "api", msg = "A quick look", kind = "solution", t = "Five milliseconds, one number", say = "A small model looks at each post and gives **a number from 0 to 1**: how bad is it? That takes five milliseconds. 98 of 100 are quite clear: a birthday, a cat, or plain filth. Two small GPUs do the whole app.", idea = "Most of it you can see at a glance.", set = {who = "cls"}, panel = "quick"},
+  {from = "users", to = "api", msg = "On Saturday", kind = "problem", t = "It does not know that it is football", say = "Somebody writes: **we'll kill them on Saturday.** It is about football. The sorter says 0.55, which is neither one nor the other. A million posts a day are as unclear as that, and with every third one it is wrong.", idea = "A glance is not always enough.", panel = "kill"},
+  {from = "users", to = "api", msg = "People again", kind = "improvement", t = "Only the unclear ones", say = "So the unclear ones go **to your people**. They know football. Now far fewer are judged wrongly. But it is still a million posts a day, and it takes more than a thousand people.", idea = "The right ones, and still too many of them.", set = {who = "two"}, panel = "men"},
+  {from = "users", to = "api", msg = "With the rules", kind = "solution", t = "A model that reads your rules", say = "Between them comes **a large model**. It gets the post and your written rules, and says what applies and why. Nine out of ten it can decide. Only the rest go to your people, with its reasons, and about a hundred of them are enough.", idea = "The people get the questions that need people.", set = {who = "three"}, panel = "men"},
+  {from = "users", to = "api", msg = "Why not all?", kind = "insight", t = "Fifty-five GPUs for happy birthdays", say = "If it is that good, **why not let it read everything?** Because it takes a hundred times as long as the sorter, and needs 55 GPUs instead of 2. For happy birthday you need no judge.", idea = "The dear one only where the cheap one is not sure.", panel = "all"},
+  {from = "users", to = "api", msg = "It is gone", kind = "problem", t = "Ten minutes without the sorter", say = "Then the sorter **breaks down** for ten minutes. If you show everything anyway, almost 9,000 harmful posts get out. If you take none, 870,000 people get an error. Both are bad.", idea = "Open or shut, and neither is right.", set = {dead = 1}, panel = "dead"},
+  {from = "users", to = "api", msg = "Only you", kind = "solution", t = "You see it, the others not yet", say = "There is a third way: the writer **sees their own post at once**, and the others see it when it has been checked. The posts wait in a queue, and when the sorter is back, it is through them quickly. Hardly anybody notices.", idea = "Not no. Only: in a moment.", set = {then = "me"}, panel = "dead"},
+  {from = "users", to = "api", msg = "How unclear?", kind = "trade-off", t = "Fewer mistakes, more people", say = "Where does unclear begin? If you call **more of them unclear**, there are fewer mistakes among the clear ones, but more work for your people. If you call fewer unclear, it is the other way round. No program can tell you what is right. You decide it.", idea = "A number behind which people stand.", set = {dead = 0, then = "open"}, panel = "band"},
+  {from = "users", to = "api", msg = "Look again", kind = "improvement", t = "A mistake helps the next one", say = "Somebody writes: **that was wrong, look again.** Then another person looks. If it was wrong, the post comes back. And it becomes an example: the next sorter learns from it, and is tested with it.", idea = "It may be wrong once. Not twice in the same way.", panel = "learn"},
+  {from = "users", to = "api", msg = "All together", kind = "complete design", t = "The complete design", say = "**A quick sorter** for all, a model with your rules for the unclear, people for the rest, and a way back for everyone. 1,450 posts a second, and most are there at once.", idea = "Everybody gets just as much attention as they need.", panel = "sum"},
+]
+
+[[sim]]
 id = "clear"
 title = "The clear cases"
 intro = "Ana posts \"Anyone up for 5-a-side on Saturday?\". Times come from this module's classifier model on an L4."

@@ -69,7 +69,7 @@ def check_problem(path, catalog, kinds):
         for box in s.get("data", {}):
             assert box in nodes, f"{s['id']}: data for unknown box {box}"
     assert d.get("analogy"), "every problem needs an everyday comparison"
-    assert all(st.get("talk") for s in d["sim"] for st in s["step"]), "every step needs a talk line"
+    assert all(st.get("talk") for s in d["sim"] if "live" not in s for st in s["step"]), "every step of a request needs a talk line"
     assert sum(1 for s in d["sim"] for st in s["step"] if "ask" in st) >= 2, "at least two guess questions"
     w = d["walk"]
     assert w["req"]["functional"] and (w["req"].get("nonfunctional") or w["req"].get("nfr"))

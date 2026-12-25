@@ -24,8 +24,6 @@ from aws_cdk import (
     aws_cloudwatch_actions as cw_actions,
     aws_cognito as cognito,
     aws_dynamodb as ddb,
-    aws_ec2 as ec2,
-    aws_ecr_assets as ecr_assets,
     aws_iam as iam,
     aws_lambda as lambda_,
     aws_logs as logs,
@@ -40,11 +38,6 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 class AccountsStack(cdk.Stack):
-    @property
-    def availability_zones(self):
-        # the Java runner's VPC uses two named zones, so synth needs no AWS lookup (and no credentials in CI)
-        return [f"{self.region}a", f"{self.region}b"]
-
     def __init__(self, scope: Construct, cid: str, **kw) -> None:
         super().__init__(scope, cid, **kw)
         ctx = self.node.try_get_context
@@ -232,53 +225,6 @@ class AccountsStack(cdk.Stack):
             cdk.CfnOutput(self, "MonitorEndpoint", value="/api/v1/rum",
                           description='config/monitor.json: {"endpoint": "/api/v1/rum", "sample": 0.1}, once the owner says go')
 
-        # ---------- Java answers for Important 150 (infra/java-runner) ----------
-        # Off until cdk.json says "javaRunner": "on": it costs money per run, so it needs the owner's yes.
-        # The student's code is untrusted, so the function has no network route out (an isolated VPC with no NAT and a
-        # security group with no rules), a role that can only write logs, and at most javaConcurrency copies at once.
-        java_fn = None
-        if ctx("javaRunner") == "on":
-            vpc = ec2.Vpc(
-                self, "JavaVpc", max_azs=2, nat_gateways=0,
-                subnet_configuration=[ec2.SubnetConfiguration(name="isolated", subnet_type=ec2.SubnetType.PRIVATE_ISOLATED, cidr_mask=24)],
-            )
-            closed = ec2.SecurityGroup(self, "JavaClosed", vpc=vpc, allow_all_outbound=False,
-                                       description="Java runner: nothing in, nothing out")
-            java_fn = lambda_.DockerImageFunction(
-                self, "JavaRunner",
-                code=lambda_.DockerImageCode.from_image_asset(
-                    str(REPO), file="infra/java-runner/Dockerfile", platform=ecr_assets.Platform.LINUX_AMD64,   # CloudShell builds it natively
-                    ignore_mode=cdk.IgnoreMode.DOCKER,
-                    exclude=["*", "!infra/java-runner/", "!tests/java/judge/", "!src/judge/harness.py"],
-                ),
-                architecture=lambda_.Architecture.X86_64,
-                memory_size=2048,                       # javac, the debugger and the program each start a JVM
-                timeout=cdk.Duration.seconds(30),
-                reserved_concurrent_executions=int(ctx("javaConcurrency") or 3),
-                vpc=vpc, vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PRIVATE_ISOLATED), security_groups=[closed],
-                log_group=logs.LogGroup(self, "JavaLogs", retention=logs.RetentionDays.TWO_WEEKS),
-                description="Learners Room Java runner: compile, judge and record Important 150 answers",
-            )
-            # Learners reach the runner only through a small function that counts their runs (a day's worth and a minute's
-            # worth each), because the runner itself, which executes their code, must not see the table.
-            gate_fn = lambda_.Function(
-                self, "JavaGate",
-                runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
-                handler="handler.handler",
-                code=lambda_.Code.from_asset(str(LAMBDA_DIR / "javagate")),
-                memory_size=256,
-                timeout=cdk.Duration.seconds(30),
-                environment={"TABLE": table.table_name, "RUNNER": java_fn.function_name,
-                             "JAVA_PER_DAY": str(ctx("javaPerDay") or 150), "JAVA_PER_MINUTE": str(ctx("javaPerMinute") or 10)},
-                log_group=logs.LogGroup(self, "JavaGateLogs", retention=logs.RetentionDays.ONE_MONTH),
-                description="Learners Room Java runs: counts each learner's runs, then calls the Java runner",
-            )
-            table.grant(gate_fn, "dynamodb:UpdateItem")
-            java_fn.grant_invoke(gate_fn)
-            to_java = integ.HttpLambdaIntegration("Java", gate_fn)
-            for path in ("/v1/java/judge", "/v1/java/trace"):
-                api.add_routes(path=path, methods=[apigw.HttpMethod.POST], integration=to_java, authorizer=jwt)
-
         # ---------- the premium pass (LR-SEC-004): the Full Access cookie for /p/* ----------
         # Off until cdk.json says "premium": "on". Then the owner has made the signing key pair, put the private half in
         # Secrets Manager (premiumSecretName, {"private_key_pem", "key_id"}) and the public half in the hosting stack
@@ -357,7 +303,7 @@ class AccountsStack(cdk.Stack):
         # (one bad request is not an incident), p95 latency over 3 s for 15 minutes, any throttled database request.
         five = cdk.Duration.minutes(5)
         fns = [("Api", api_fn, "progress saving and account data")] + ([("Premium", premium_fn, "opening premium lessons")] if premium_fn else []) + (
-            [("Pay", pay_fn, "checkout and payment webhooks")] if pay_fn else []) + ([("Java", java_fn, "running Java"), ("JavaGate", gate_fn, "starting Java runs")] if java_fn else [])
+            [("Pay", pay_fn, "checkout and payment webhooks")] if pay_fn else [])
         checks = [("Api5xx", api.metric_server_error(period=five), 5, 1, "The account API returned 5 or more server errors in 5 minutes: sign-in, progress saving or Full Access may be failing. Runbook: API errors."),
                   ("ApiLatency", api.metric_latency(period=five, statistic="p95"), 3000, 3, "Account API p95 latency over 3 s for 15 minutes. Runbook: API errors."),
                   ("TableThrottles", table.metric_throttled_requests_for_operations(period=five, operations=[ddb.Operation.GET_ITEM, ddb.Operation.PUT_ITEM, ddb.Operation.QUERY, ddb.Operation.DELETE_ITEM, ddb.Operation.UPDATE_ITEM, ddb.Operation.BATCH_WRITE_ITEM]), 1, 1, "DynamoDB throttled requests on the learners table. Runbook: database."),
@@ -383,7 +329,6 @@ class AccountsStack(cdk.Stack):
             "clientId": client.user_pool_client_id,
             "api": api.api_endpoint,
             "session": "/api/v1/session",
-            **({"java": "on"} if java_fn else {}),
             **({"premium": "on"} if premium_fn else {}),
             **({"checkout": "paddle"} if pay_fn else {}),
         })

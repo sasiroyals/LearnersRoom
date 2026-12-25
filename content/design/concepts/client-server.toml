@@ -55,48 +55,22 @@ note = "Stores the data on disk so it survives restarts, answers queries, and ma
 
 # ---------- chapters ----------
 [[sim]]
-id = "ask"
-title = "A client asks, a server answers"
-intro = "Asha opens a product page. Follow her one request through each kind of server and see what each one does with it."
-outro = "One page needed three different machines, each doing the job it is good at. The client only ever saw the web server's address."
-data = {web = "idle", app = "idle", db = "products: 2 M rows"}
-stats = {"Request" = "GET /products/42", "Servers touched" = "0"}
+id = "live"
+title = "Clients, servers and tiers, live"
+live = "client-server"
+intro = "Potluck is a small site for recipes. It begins on one machine, as many sites do. Watch that machine fill up, and see how its jobs move apart, one after another. Everything on the board is a running model."
+outro = "You found three jobs in one machine, gave each its own place, and added hands only where they were missing. Now build it yourself."
 step = [
-  {from = "client", to = "web", msg = "GET /products/42", talk = "Show me product 42, please.", say = "The **client** sends an HTTP request to the one public address it knows: the web server's.", stats = {"Servers touched" = "1"}},
-  {from = "web", to = "app", msg = "pass it on", talk = "Not a file I have. This needs code.", say = "The **web server** sees that `/products/42` is not a static file, so it forwards the request to an **application server**.", stats = {"Servers touched" = "2"}, ask = {q = "Why does the web server not answer this itself?", options = ["It is too slow", "The answer depends on data only the application can fetch and shape", "Web servers cannot talk to clients"], answer = 1, why = "A product page shows the current price and stock. Building it needs your code and your data, which live behind the web server."}},
-  {from = "app", to = "db", msg = "SELECT … WHERE id = 42", talk = "Database, I need product 42.", say = "The **application server** runs your code, which asks the **database server** for the row.", ms = 4, took = "an indexed read", stats = {"Servers touched" = "3"}},
-  {from = "db", to = "app", msg = "row 42", talk = "Here it is: lamp, 24 dollars, 7 in stock.", say = "The database finds the row by its key and sends it back."},
-  {from = "app", to = "web", msg = "HTML page", talk = "Page built.", say = "The application fills a template with the row and hands the page back.", ms = 6, took = "running the template"},
-  {from = "web", to = "client", msg = "200 OK + page", talk = "Here is your page.", say = "The web server sends the reply over Asha's connection. She never learns how many machines were involved."},
-]
-
-[[sim]]
-id = "static"
-title = "Files skip the kitchen"
-intro = "The page Asha got refers to an image, a stylesheet and a script. Those are the same for every visitor. Watch where they come from."
-outro = "Static files never touched the application or the database. That is why splitting web and application servers pays off: the cheap work stays cheap."
-data = {files = "logo.png, app.css, app.js"}
-stats = {"App server work" = "0 ms", "Database queries" = "0"}
-step = [
-  {from = "client", to = "web", msg = "GET /app.css", talk = "I also need the stylesheet.", say = "The browser reads the page and asks for each file it refers to."},
-  {from = "web", to = "files", msg = "read app.css", talk = "That one I have on disk.", say = "The web server recognises a static path and reads the file itself, usually from memory after the first time.", ms = 1, took = "a read the operating system has cached", ask = {q = "Which servers does this request touch?", options = ["Web, app and database", "Only the web server", "Only the database"], answer = 1, why = "A file that is the same for everyone needs no code and no data. The web server sends it directly."}},
-  {from = "files", to = "web", msg = "18 KB", talk = "Here are the bytes.", say = "The file comes back."},
-  {from = "web", to = "client", msg = "200 OK (cacheable)", talk = "Keep this for a day.", say = "The reply says the browser may keep the file, so the next page will not even ask.", stats = {"App server work" = "still 0 ms"}},
-]
-
-[[sim]]
-id = "crash"
-title = "Which tier broke?"
-intro = "Errors start appearing. The symptom is the same for the user, but the cause, and the fix, depends on which server failed."
-outro = "Because each tier has one job, you can tell them apart: a 502 says the web server could not reach the application; a slow page with an idle app server points at the database."
-data = {app = "crashed", web = "up", db = "up"}
-stats = {"Status the user sees" = "-"}
-step = [
-  {from = "client", to = "web", msg = "GET /products/42", talk = "Product 42 again, please.", say = "Asha refreshes the page."},
-  {from = "web", to = "app", msg = "pass it on", talk = "App server? Hello?", say = "The application process has crashed. Nothing is listening.", down = ["app"], ask = {q = "What can the web server still do?", options = ["Nothing, the site is fully down", "Answer with an error page, and keep serving static files", "Read the database itself"], answer = 1, why = "The web server is a separate program. It is still running, so it can return a clear error and still send files."}},
-  {from = "web", to = "client", msg = "502 Bad Gateway", talk = "The server behind me did not answer.", say = "**502** means the web server is fine but the server behind it is not. That one code tells the engineer where to look.", stats = {"Status the user sees" = "502"}},
-  {from = "web", to = "app", msg = "health check", talk = "Are you back?", say = "The application is restarted by its supervisor (systemd, Kubernetes) in a few seconds.", up = ["app"]},
-  {from = "app", to = "web", msg = "200 OK", talk = "Back and ready.", say = "Requests flow again. With two or more application servers, the web server would have sent Asha to a healthy one and she would never have seen the error.", stats = {"Status the user sees" = "200"}, ask = {q = "How would you stop one crashed app server from reaching users?", options = ["Run at least two app servers behind the web server or a load balancer", "Restart it faster", "Move the code into the database"], answer = 0, why = "Two copies plus health checks means one can fail while the other answers. Load balancing covers this in depth."}},
+  {from = "client", to = "web", msg = "Ask and answer", kind = "how it works", t = "One side asks, the other answers", say = "A cook opens a recipe. The browser is the **client**: it asks. The machine at Potluck is the **server**: it answers. First comes the page, then the five files it needs, such as pictures and styles.", idea = "A client starts the talk. A server waits to be asked.", set = {rps = 20}},
+  {from = "client", to = "web", msg = "Three jobs", kind = "insight", t = "One machine, three jobs", say = "Behind one page there are three kinds of work. **Files** are handed out as they are. The **program** builds the page. The **data** is looked up. Together they take about 28 ms.", idea = "Files, program, data: nearly every site has these three.", panel = "jobs"},
+  {from = "client", to = "web", msg = "A busy Sunday", kind = "problem", t = "Everything fills up together", say = "150 cooks a second. The machine can do about 145. All three jobs stand in the same line, so even a tiny picture waits behind a long calculation.", idea = "When jobs share a machine, the slowest one makes all of them wait.", set = {rps = 150}, panel = "grow"},
+  {from = "client", to = "web", msg = "The data moves", kind = "solution", t = "The data gets its own machine", say = "The database moves out. The two machines talk over a short cable, which costs about 1 ms. The first machine has less to do, and there is room again.", idea = "Splitting a machine buys room for a little extra travel.", set = {split = 1}, panel = "tiers"},
+  {from = "client", to = "web", msg = "Busier", kind = "problem", t = "The first machine is full again", say = "Now 200 a second. The database is relaxed, but the first machine still builds pages **and** hands out files. More memory for the data would not help here.", idea = "Look which part is full before you change anything.", set = {rps = 200}, panel = "tiers"},
+  {from = "client", to = "web", msg = "Three tiers", kind = "solution", t = "Each job in its own place", say = "A web server takes the files and passes on only the questions that need thinking. The app server only thinks. The database only remembers. These layers are called **tiers**.", idea = "Give each kind of work a machine that does only that.", set = {split = 2}, panel = "tiers"},
+  {from = "client", to = "web", msg = "More of one", kind = "solution", t = "Add only what is missing", say = "At 450 a second the app server alone would be far too small. So there are now three, and nothing else changed. They are all alike and keep nothing for themselves.", idea = "Tiers let you grow one part without touching the others.", set = {rps = 450, app = 3}, panel = "tiers"},
+  {from = "client", to = "web", msg = "One breaks", kind = "problem", t = "An app server dies", say = "One of the three stops. The other two take its cooks, but it gets tight: they are now 84% busy. Nobody saw an error.", idea = "Two of the same are safer than one that is twice as big.", set = {down = 1}, panel = "broke"},
+  {from = "client", to = "web", msg = "The data breaks", kind = "problem", t = "And if the database dies?", say = "The web server still hands out files and the app servers still run. But every page needs data, and there is one database. So every page fails.", idea = "Ask of each tier: what happens when it is gone?", set = {down = 0, dbdown = 1}, panel = "broke"},
+  {from = "client", to = "web", msg = "The whole design", kind = "complete design", t = "The design you will meet everywhere", say = "Clients ask. A web server hands out files. Four equal app servers think. One database remembers, and it is the part to protect next.", idea = "Client, web, app, data. Most designs in this course begin here.", set = {dbdown = 0, app = 4}, panel = "sum"},
 ]
 
 [play]
@@ -150,9 +124,9 @@ numbers = [
 ]
 how_intro = "The three chapters on the left, in words. Press Watch it to replay one."
 how = [
-  {title = "One request, three servers", text = ["The client only knows one address. The web server takes the request and decides: a file it can send, or something that needs code. Dynamic requests go to the application server, which asks the database and builds the reply.", "Each hop inside the data centre is under a millisecond; the database read and your code are where the time goes."], sim = "ask"},
-  {title = "Static files skip the expensive tiers", text = ["Images, stylesheets and scripts are identical for every visitor, so the web server sends them without involving your code. Most requests for a page are files like these.", "Later this job often moves further out, to a CDN near the user, and the files to object storage."], sim = "static"},
-  {title = "Separate tiers fail separately", text = ["When the application crashes, the web server is still up: it can return a clear 502, keep serving files and wait for the application to come back. A 502 points at the tier behind the web server; a 504 means it answered too slowly.", "Running two or more application servers behind the web server (or a load balancer) means one crash goes unnoticed by users."], sim = "crash"},
+  {title = "One request, three servers", text = ["The client only knows one address. The web server takes the request and decides: a file it can send, or something that needs code. Dynamic requests go to the application server, which asks the database and builds the reply.", "Each hop inside the data centre is under a millisecond; the database read and your code are where the time goes."], sim = "live"},
+  {title = "Static files skip the expensive tiers", text = ["Images, stylesheets and scripts are identical for every visitor, so the web server sends them without involving your code. Most requests for a page are files like these.", "Later this job often moves further out, to a CDN near the user, and the files to object storage."], sim = "live"},
+  {title = "Separate tiers fail separately", text = ["When the application crashes, the web server is still up: it can return a clear 502, keep serving files and wait for the application to come back. A 502 points at the tier behind the web server; a 504 means it answered too slowly.", "Running two or more application servers behind the web server (or a load balancer) means one crash goes unnoticed by users."], sim = "live"},
 ]
 choose = [
   {q = "A small new product has 200 users. How would you deploy it?", option = [

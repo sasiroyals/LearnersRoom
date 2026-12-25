@@ -5,9 +5,8 @@
    Python answers are judged for real, in the browser: Pyodide (CPython compiled to WebAssembly) runs in a Web Worker
    of the sandboxed runner frame (04r-runframe.js; never in this page) with the same harness (src/judge/harness.py, as I150_HARNESS) that checks the reference solutions. Each test gets a
    time limit; an answer that runs past it, or that the learner stops, ends the worker, and the result says so. The
-   tests check answers, not speed, and they ship with the page, so they are not hidden. Java answers run on our Java
-   runner (infra/java-runner) for logged-in learners, once the accounts stack switches it on ("java": "on" in
-   config/accounts.json); until then the page says Java is not run.
+   tests check answers, not speed, and they ship with the page, so they are not hidden. Java is not run: a learner
+   can write it, copy it and compare it with our Java solution, and the page says so.
 
    A problem page has four modes (see "one problem" below). Progress lives in localStorage (lr.i150.<id>, drafts in
    lr.i150.code.<id>.<lang>). */
@@ -16,10 +15,10 @@ import { lrHas, lrWith } from './00c-loader.js';
 import { PAGES, mode, setMode } from './00d-modes.js';
 import { dsHl } from './00e-ui.js';
 import { tnAskAbout } from './00f-late.js';
+import { pyJudgeSend, pyJudgeStart, pyJudgeStop } from './04r-runframe.js';
 import { dsDone, ivP, ivSolved } from './07d-meta.js';
 import { Auth, openAuth } from './10-auth.js';
 import { routeSync } from './16-router.js';
-import { pyJudgeSend, pyJudgeStart, pyJudgeStop } from './04r-runframe.js';
 import { DS_ICON, dsNarrow } from './20k-kit.js';
 import { DS_EXT, DS_LES, ds, dsGo, dsModOf, dsOpen, renderDsa } from './27-dsa.js';
 import { iw, iwCost, iwPanel } from './29a-i150-watch.js';
@@ -154,7 +153,7 @@ export function ivWire(box){
 }
 /* ---------- one problem: four modes ----------
    Problem   the statement, examples, rules, ideas and the lessons to watch first. Nothing about the answer.
-   Solve     the editor (Python 3 judged in the browser; Java on the server runner when it is switched on), your own
+   Solve     the editor (Python 3 judged in the browser; Java can be written and copied, not run), your own
              input, Run, Submit, results, and debugging help when a test fails.
    Visualize My Code   the learner's own code, run for real and traced line by line (29a-i150-watch.js). Never ours.
    Understand Optimal  our solution: the idea first, then the steps, one large live run, the code and the cost.
@@ -342,12 +341,10 @@ export function ivEditor(p){
 export function ivFoot(p){
   const foot = $('#ix-foot'); if(!foot) return;
   const busy = iv.busy;
-  if(iv.lang==='java' && !ivJavaOn()){
-    foot.innerHTML = `<p class="ix-java">${esc(ivJavaWhy())}</p>${ivJavaReady() ? '<button type="button" class="btn-ink sm" id="ix-login">Log in to run Java</button>' : ''}<button type="button" class="btn sm" id="ix-copy">Copy code</button>`;
-    const c = foot.querySelector('#ix-copy'), ta = $('#ix-code'), li = foot.querySelector('#ix-login');
+  if(iv.lang==='java'){
+    foot.innerHTML = `<p class="ix-java">${esc(IV_JAVA)}</p><button type="button" class="btn sm" id="ix-copy">Copy code</button>`;
+    const c = foot.querySelector('#ix-copy'), ta = $('#ix-code');
     c.onclick = ()=>{ const done = ()=>{ c.textContent = 'Copied'; setTimeout(()=>{ c.textContent = 'Copy code'; }, 1500); }; if(navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, ()=> ta.select()); else ta.select(); };
-    if(li) li.onclick = ()=> openAuth('login');
-    if(Auth.ready && !ivJavaSeen){ ivJavaSeen = true; Auth.ready.then(()=>{ if(iv.lang==='java' && $('#ix-foot')) ivFoot(p); }); }
     return;
   }
   foot.innerHTML = `${busy ? `<button type="button" class="btn" id="ix-stop" title="Stop the code that is running">${DS_ICON.close}Stop</button>` : `<button type="button" class="btn" id="ix-run" title="Run the examples (Ctrl+Enter)">Run examples</button><button type="button" class="btn-ink" id="ix-sub" title="Run every test (Ctrl+Shift+Enter)">Submit</button>`}
@@ -356,48 +353,14 @@ export function ivFoot(p){
   on('#ix-run', ()=> ivRun(p, false)); on('#ix-sub', ()=> ivRun(p, true)); on('#ix-stop', ()=> ivStop());
   on('#ix-owntog', ()=>{ iv.ownOpen = !iv.ownOpen; const f = $('#ix-own'); f.hidden = !iv.ownOpen; foot.querySelector('#ix-owntog').setAttribute('aria-expanded', iv.ownOpen); if(iv.ownOpen) f.querySelector('input').focus(); });
 }
-/* Java runs on our Java runner (infra/java-runner), behind the accounts API, for signed-in learners, once the
-   accounts stack switches it on ("java": "on" in config/accounts.json). Until then the page says so. */
-export let ivJavaSeen = false;
-export const ivJavaReady = ()=> typeof Auth!=='undefined' && Auth.java;
-export const ivJavaOn = ()=> ivJavaReady() && !!Auth.user;
-export const ivJavaWhy = ()=> !ivJavaReady() ? 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type. Switch to Python 3 to run your answer now; our Java solution is in Understand the solution.'
-  : 'Java answers are compiled and run on our Java runner, which needs you to be logged in. Your Java code is saved as you type; Python 3 runs in your browser without logging in.';
-export async function ivJudgeLang(p, lg, code, tests, onOne){
-  if(lg==='py') return ivJudge(p, code, tests, onOne);
-  if(!ivJavaOn()) return {fail: ivJavaWhy(), results:[]};
-  return ivJavaJudge(p, code, tests, onOne);
-}
-/* one request to the runner; Stop (ivStop) resolves {cancelled:true} at once and the answer is ignored */
-export function ivJavaCall(op, body){
-  return new Promise(ok=>{
-    let done = false;
-    const end = v=>{ if(done) return; done = true; if(ivJ.cancel===cancel) ivJ.cancel = null; ok(v); };
-    const cancel = ()=> end({cancelled:true});
-    ivJ.cancel = cancel;
-    Auth.javaRun(op, body).then(end, e=> end({fail: e.limit==='day' ? `You have used today’s ${e.cap} Java runs. They start again at ${new Date(Date.now() + e.wait*1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}. Python 3 answers run in your browser with no limit.`
-      : e.limit==='minute' ? `That is ${e.cap} Java runs in one minute. Try again in ${e.wait} seconds.`
-      : e.status===429 || e.status===503 ? 'The Java runner is busy right now. Try again in a moment.' : e.friendly || e.message || 'The Java runner could not be reached.'}));
-  });
-}
-export async function ivJavaJudge(p, code, tests, onOne){
-  const T = tests.map(t=> typeof t==='string' ? (([args, expect])=> ({args, expect}))(ivSplit(t)) : t);
-  const out = await ivJavaCall('judge', {code, spec: p.spec, tests: T});
-  if(out.cancelled || out.fail) return Object.assign({results:[]}, out);
-  (out.results || []).forEach(r=>{ if(onOne) onOne(r); });
-  return out;
-}
-export async function ivJavaTrace(p, code, args, expect){
-  const R = await ivJavaCall('trace', {code, spec: p.spec, args, expect: expect===undefined ? null : expect});
-  return R;
-}
+const IV_JAVA = 'Learners Room does not run Java. Write your answer here, copy it and run it on your own computer. Your code is saved as you type. Switch to Python 3 to run and check an answer here; our Java solution is in Understand Optimal.';
 export async function ivRun(p, all){
   if(iv.busy) return;
   const lg = iv.lang, code = $('#ix-code').value, tests = all ? p.tests : p.tests.slice(0, IV_EXAMPLES);
   iv.busy = true; iv.res[p.id] = {all, lg, tests: tests.length, results:[], loading: lg==='py' && !ivJ.w, running:true};
   ivShowRes(p); ivFoot(p);
   let out;
-  try{ out = await ivJudgeLang(p, lg, code, tests, r=>{ const R = iv.res[p.id]; if(R){ R.loading = false; R.results.push(r); ivShowRes(p); } }); }
+  try{ out = await ivJudge(p, code, tests, r=>{ const R = iv.res[p.id]; if(R){ R.loading = false; R.results.push(r); ivShowRes(p); } }); }
   catch(e){ out = {fail: e.message, results:[]}; }
   iv.busy = false; ivFoot(p);
   const R = iv.res[p.id] = {all, lg, code, tests: tests.length, results: out.results || [], load: out.load, line: out.line, limit: out.limit, fail: out.fail, cancelled: out.cancelled};
@@ -408,8 +371,7 @@ export async function ivRun(p, all){
   }
   R.solved = all && ok;
   ivShowRes(p);
-  if(R.solved && lg==='py' && !ivInTest(p)) ivWaste(p, code);
-  else if(R.solved && lg==='java' && !ivInTest(p)){ const el = $('#ix-waste'); if(el) el.innerHTML = '<p class="ds-note">Counting the work on every test is done for Python answers, in your browser. Java answers are checked for the right answer only.</p>'; }
+  if(R.solved && !ivInTest(p)) ivWaste(p, code);
 }
 /* run the learner's code (and our solution, for the expected answer) on their own input */
 export async function ivRunOwn(p, args){
@@ -424,7 +386,7 @@ export async function ivRunOwn(p, args){
     const r0 = ref.results && ref.results[0];
     if(ref.cancelled){ out = {cancelled:true, results:[]}; }
     else if(!r0 || r0.err){ out = {fail: 'This input breaks the problem\'s rules' + (r0 && r0.err ? ` (our solution stops with ${r0.err.replace(/ \(line \d+\)$/, '')})` : '') + '. Check the rules in the problem panel.', results:[]}; }
-    else { want = JSON.parse(r0.got); out = await ivJudgeLang(p, lg, code, [{args, expect: want}]); }
+    else { want = JSON.parse(r0.got); out = await ivJudge(p, code, [{args, expect: want}]); }
   }catch(e){ out = {fail: e.message, results:[]}; }
   iv.busy = false; ivFoot(p);
   iv.res[p.id] = {own:true, args, lg, code, tests:1, results: out.results || [], load: out.load, line: out.line, limit: out.limit, fail: out.fail, cancelled: out.cancelled};
@@ -433,7 +395,7 @@ export async function ivRunOwn(p, args){
 export function ivShowRes(p){
   const el = $('#ix-res'); if(!el) return;
   const R = iv.res[p.id];
-  if(!R){ el.innerHTML = `<p class="ix-idle">${iv.lang==='py' || ivJavaOn() ? `Results appear here. <b>Run examples</b> checks the first ${Math.min(IV_EXAMPLES, p.tests.length)} tests; <b>Submit</b> checks all ${p.tests.length}.` : 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type; switch to Python 3 to run your answer now.'}${iv.lang==='java' && ivJavaOn() ? ' Java runs on our server, so each run takes a second or two.' : ''}</p>`; return; }
+  if(!R){ el.innerHTML = `<p class="ix-idle">${iv.lang==='py' ? `Results appear here. <b>Run examples</b> checks the first ${Math.min(IV_EXAMPLES, p.tests.length)} tests; <b>Submit</b> checks all ${p.tests.length}.` : 'Results are for Python answers. Java is not run here.'}</p>`; return; }
   const passed = R.results.filter(x=> x.ok).length, what = R.own ? 'your input' : R.all ? 'tests' : 'examples';
   let head;
   if(R.running) head = R.loading ? `<span class="ix-spin" aria-hidden="true"></span>Starting Python in your browser. The first run downloads about 12 MB, then it stays ready.` : `<span class="ix-spin" aria-hidden="true"></span>${R.own ? 'Running on your input…' : `Running test ${R.results.length + 1} of ${R.tests}…`}`;
@@ -447,7 +409,7 @@ export function ivShowRes(p){
   const rows = R.results.map(r=>{ const a = R.own ? R.args : ivSplit(p.tests[r.i])[0], isFirst = r===first;
     return `<details class="ix-t ${r.ok ? 'ok' : 'no'}" ${isFirst ? 'open' : ''}><summary><span class="ix-mark" aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${R.own ? 'Your input' : 'Test ' + (r.i + 1)}<span class="sr-only">${r.ok ? ' passed' : ' failed'}</span><span class="spacer"></span><span class="tnum">${r.ms} ms</span></summary>
       <div class="ix-io">${ivInputs(p, a)}<div class="ix-io-r"><span>expected</span><code>${esc(r.expect)}</code></div>${r.err ? `<div class="ix-io-r bad"><span>error</span><code>${esc(r.err)}</code></div>` : `<div class="ix-io-r ${r.ok ? '' : 'bad'}"><span>yours</span><code>${esc(r.got)}</code></div>`}${!r.ok && !r.err ? ivFirstDiff(r) : ''}${r.out ? `<div class="ix-io-r"><span>printed</span><pre>${esc(r.out)}</pre></div>` : ''}</div>
-      ${R.lg==='py' || ivJavaOn() ? `<button type="button" class="link-btn inline ix-wt" data-wt="${R.own ? 'own' : r.i}">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}</details>`; }).join('');
+      ${R.lg==='py' ? `<button type="button" class="link-btn inline ix-wt" data-wt="${R.own ? 'own' : r.i}">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}</details>`; }).join('');
   const fail = !R.running && !R.solved && !R.cancelled && !(R.own && passed) && (first || R.load || R.limit!=null);
   el.innerHTML = `<div class="ix-rh${R.solved ? ' win' : ''}"><p>${head}</p></div>${rows}${R.load && R.line ? `<p class="ds-note">The error is on line ${R.line} of your code.</p>` : ''}
     ${fail && !ivInTest(p) ? ivDebugBox(p, R, first) : ''}<div id="ix-waste"></div>`;
@@ -505,7 +467,7 @@ export function ivDebugBox(p, R, r){
   return `<section class="ds-card ix-dbg" aria-label="Debugging help"><span class="ds-kick">Find the bug</span>
     ${n ? `<ol class="ix-ladder">${steps.slice(0, n).map((s, i)=> `<li class="on"><span class="ds-kick">${i + 1}. ${s.k}</span><p>${s.h}</p></li>`).join('')}</ol>` : '<p>Read the failing test above first. Then take one debugging hint at a time.</p>'}
     <div class="ds-links">${n < steps.length ? `<button type="button" class="btn sm" id="ix-dbg-more">${n ? 'Another debugging hint' : 'Give me a debugging hint'}</button>` : ''}
-      ${(R.lg==='py' || ivJavaOn()) && (r || R.limit!=null) ? `<button type="button" class="btn sm" id="ix-dbg-watch">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}
+      ${R.lg==='py' && (r || R.limit!=null) ? `<button type="button" class="btn sm" id="ix-dbg-watch">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}
       ${ask ? `<button type="button" class="btn sm" id="ix-dbg-ask">${esc(ask)}</button>` : ''}</div></section>`;
 }
 export function ivWireDebug(p, R, r){
@@ -563,10 +525,9 @@ export function ivMMine(p, el){
     ihCompare(p, el.querySelector('#ih-host'), ivMine(p, 'py'));
     return;
   }
-  if(iv.lang==='java' && !ivJavaOn()){
-    el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Visualize My Code · Java</span><p>${ivJavaReady() ? 'Java code is traced on our Java runner, which needs you to be logged in.' : 'Java code is traced on our Java runner, which is not switched on for this site yet, so there is no Java trace to show. Nothing is made up in its place.'}</p><p class="ds-note">Python 3 code is traced right here in your browser.</p><div class="ds-links">${ivJavaReady() ? '<button type="button" class="btn-ink sm" id="ix-login">Log in to run Java</button>' : ''}<button type="button" class="btn sm" id="ix-topy">Switch to Python 3</button></div></section>`;
+  if(iv.lang==='java'){
+    el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Visualize My Code · Java</span><p>Learners Room does not run Java, so there is no trace of your Java code to show.</p><p class="ds-note">Python 3 code is traced right here in your browser.</p><div class="ds-links"><button type="button" class="btn sm" id="ix-topy">Switch to Python 3</button></div></section>`;
     el.querySelector('#ix-topy').onclick = ()=>{ iv.lang = 'py'; store.set('lr.i150.lang', 'py'); ivMMine(p, el); };
-    const li = el.querySelector('#ix-login'); if(li) li.onclick = ()=> openAuth('login');
     return;
   }
   if(ivUntouched(p, iv.lang)){

@@ -6,9 +6,9 @@
    Which keys are a learner's, and how switching learner keeps them apart, is in 00b-learner.js. */
 import { $, esc, store } from './00-core.js';
 import { LR_BOX, LR_KEYS, LR_SESSION, LR_SYNC, lrClearMine, lrDrop, lrMine, lrMineKeys, lrPark, lrRaw, lrRestore, lrSetSession, lrSwitch } from './00b-learner.js';
+import { lrSetPremiumRenew } from './00c-loader.js';
 import { mode, setMode } from './00d-modes.js';
 import { toast } from './00e-ui.js';
-import { lrSetPremiumRenew } from './00c-loader.js';
 import { lrPrice, lrSetAccess } from './07b-access.js';
 import { goHome } from './11-boot.js';
 import { routeNow } from './16-router.js';
@@ -87,7 +87,7 @@ export const Auth = (()=>{
       if(tok) tok.exp = 0;   /* refresh once and try again */
     }
     const j = await r.json().catch(()=>({}));
-    if(!r.ok){ const x = localErr(`The ${/^\/v1\/java\//.test(path) ? 'Java runner' : 'progress service'} answered ${r.status}${j.error ? ': ' + j.error : ''}`); x.status = r.status; x.limit = j.limit; x.cap = j.cap; x.wait = j.retry_after; throw x; }
+    if(!r.ok){ const x = localErr(`The progress service answered ${r.status}${j.error ? ': ' + j.error : ''}`); x.status = r.status; throw x; }
     return j;
   }
 
@@ -311,10 +311,7 @@ export const Auth = (()=>{
     get elsewhere(){ return elsewhere; },
     get sync(){ return sync; },
     get access(){ return cfg && user ? access : null; },
-    /* the Java runner (infra/java-runner) sits behind the same API when the accounts stack switched it on */
-    get java(){ return !!(cfg && cfg.java==='on'); },
     get ready(){ return ready; },
-    async javaRun(op, body){ await ready; if(!cfg || cfg.java!=='on') throw localErr('The Java runner is not switched on.'); return api('POST', '/v1/java/' + op, body); },
     /* profiles kept on this browser; with Google sign-in on, these are the ones that can still be moved to it */
     get profiles(){ return profileList(); },
     get oldAccounts(){ return profileList(); },

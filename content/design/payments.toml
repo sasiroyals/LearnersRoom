@@ -71,6 +71,27 @@ note = "Every day, compares our ledger with the processor's settlement files and
 
 # ---------- simulations ----------
 [[sim]]
+id = "live"
+title = "Payments, live"
+live = "payments"
+intro = "A shop sells a lamp for $40 and wants the money from the buyer's card. The bank moves it, and that takes a moment. In that moment a line can break or a server can die, and then somebody has paid twice, or nobody knows if they have paid at all."
+outro = "A number for each payment, written down before and after, a book with two sides, and a check at night. Now operate it."
+step = [
+  {from = "shop", to = "api", msg = "A lamp", kind = "how it works", t = "Ask the bank, write it down, say yes", say = "The shop asks for $40 from a card. You ask **the bank**, which takes about 300 ms. You write \"paid\" into your book and tell the shop. It packs the lamp.", idea = "Three parties must believe the same thing in the end.", panel = "one"},
+  {from = "shop", to = "api", msg = "No answer", kind = "problem", t = "The money moved, the answer did not arrive", say = "The bank has moved the money, your book says \"paid\", and then **the line breaks**. The shop hears nothing. Should it send the lamp? One in a hundred ends like this, and the shop has to guess.", idea = "No answer does not mean no.", panel = "open"},
+  {from = "shop", to = "api", msg = "Ask again", kind = "impact", t = "It asks again, and the buyer pays twice", say = "So the shop simply **asks again**. If the first time had not worked, that is right. But if only the answer was lost, the bank moves $40 a second time. About eleven in a thousand buyers pay twice.", idea = "Trying again is only harmless if doing it twice is harmless.", set = {again = 1}, panel = "twice"},
+  {from = "shop", to = "api", msg = "A number", kind = "solution", t = "A number makes it one payment", say = "The shop gives each payment **a number** and sends the same one when it asks again. You remember each number with its answer. A number you know gets the old answer, and the bank is not asked.", idea = "Ask as often as you like. It happens once.", set = {key = 1}, panel = "twice"},
+  {from = "shop", to = "api", msg = "In between", kind = "problem", t = "We die after the bank has paid", say = "Your server dies in the worst moment: the bank has paid, and **your book is empty**. When it is back, it knows nothing. One in a thousand is little, but it is other people's money.", idea = "There is always a moment between doing and noting it down.", panel = "first"},
+  {from = "shop", to = "api", msg = "Before", kind = "solution", t = "Write down what you are about to do", say = "Write **\"about to ask for 7781\"** into the book, then ask the bank, then write the result. After a crash you find what is still open and ask the bank what became of it. Nothing is ever without a trace.", idea = "Leave a note before you step into the dark.", set = {first = 1}, panel = "first"},
+  {from = "shop", to = "api", msg = "Two sides", kind = "insight", t = "Every sum is written twice", say = "Money never appears or vanishes. It **goes from somewhere to somewhere**. So each payment is written on both sides, and together they are always zero. Lines are never changed. A refund is a new one.", idea = "If it does not add up to zero, you know it the same second.", set = {both = 1}, panel = "both"},
+  {from = "shop", to = "api", msg = "A slow bank", kind = "problem", t = "One slow bank stops everything", say = "One bank answers after **eight seconds**. With 2,000 payments a second, 16,000 of them wait at the same time, and there are 9,000 places. Now cards of other banks do not work either.", idea = "Waiting politely can bring down the house.", set = {rps = 2000, n = 6, slow = 1}, panel = "slow"},
+  {from = "shop", to = "api", msg = "Leave it alone", kind = "solution", t = "Say \"try later\" at once", say = "If a bank fails to answer again and again, you **stop asking** it for half a minute. Its customers hear \"try later\" at once. All others pay as usual. After the pause you try with one, and if it works, you open again.", idea = "A quick no protects every other yes.", set = {cut = 1}, panel = "slow"},
+  {from = "shop", to = "api", msg = "Tell the shop", kind = "solution", t = "Tell the shop until it says yes", say = "A phone switches off, a page is closed. So you **call the shop's server** and say \"7781 is paid\", and again until it says yes. That message is written together with the payment, so neither exists without the other.", idea = "Do not rely on somebody listening at the right moment.", set = {slow = 0, cut = 0, tell = 1}, panel = "tell"},
+  {from = "shop", to = "api", msg = "At night", kind = "trade-off", t = "Hold both books side by side", say = "Every night the bank sends **its list**. Yours is laid beside it, line by line. Out of 170 million a few thousand do not match, and people look at them. It costs hours, and it finds the mistakes that no program had thought of.", idea = "Trust your system, and check it all the same.", set = {check = 1}, panel = "check"},
+  {from = "shop", to = "api", msg = "All together", kind = "complete design", t = "The complete design", say = "A number makes many questions one payment. A note before and after survives a crash. The book has two sides, a slow bank is left alone, shops are told until they know, and at night all of it is checked.", idea = "With money, \"nearly always right\" is another word for wrong.", panel = "sum"},
+]
+
+[[sim]]
 id = "charge"
 title = "Charge a card"
 intro = "A bookshop charges Eva $40 for an order."

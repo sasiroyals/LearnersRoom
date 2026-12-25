@@ -37,45 +37,22 @@ note = "Our own server. Inside the data centre the link is short and clean, so H
 
 # ---------- chapters ----------
 [[sim]]
-id = "h1"
-title = "HTTP/1.1: six lanes, one at a time"
-intro = "The page needs 60 small files. HTTP/1.1 sends a request and must wait for its reply before the next one on the same connection."
-outro = "60 files over 6 connections took 10 rounds of request and reply. On a 100 ms phone link, that is a full second of waiting in line, even though each file is tiny."
-data = {browser = "needs 60 files"}
-stats = {"Connections" = "0", "Rounds" = "0"}
+id = "live"
+title = "HTTP versions, live"
+live = "http-versions"
+intro = "A shop for posters has one page with a style file and many small pictures. The files, the server and the cable never change in this chapter. Only the rules for asking change. Every page on the board is worked out packet by packet."
+outro = "You sent 24 files through six lines, then through one, saw one lost packet stop them all, and gave each file its own numbers. Now load some pages yourself."
 step = [
-  {from = "browser", to = "cdn", msg = "open 6 connections", talk = "I'll open six lines to this site.", say = "Browsers open up to **six** connections per site for HTTP/1.1. Each costs a TCP and TLS handshake.", ms = 200, took = "2 round trips of handshakes", stats = {"Connections" = "6"}},
-  {from = "browser", to = "cdn", msg = "6 requests", talk = "Six files, one on each line.", say = "One request per connection. The other 54 wait in the browser.", stats = {"Rounds" = "1"}, ask = {q = "How many rounds of request and reply for 60 files?", options = ["1", "10", "60"], answer = 1, why = "60 files ÷ 6 connections, one at a time on each = 10 rounds."}},
-  {from = "cdn", to = "browser", msg = "6 replies", talk = "Here are those six.", say = "Each reply frees its connection for the next request.", ms = 100, took = "one round trip"},
-  {from = "browser", to = "cdn", msg = "next 6 … (×9)", talk = "Next six, please. And again.", say = "Nine more rounds like that. Old tricks to dodge this: bundling files, image sprites, spreading files over several domains.", ms = 900, took = "nine more round trips", stats = {"Rounds" = "10"}},
-]
-
-[[sim]]
-id = "h2"
-title = "HTTP/2: everything at once on one line"
-intro = "HTTP/2 sends every request on one connection as interleaved **streams**. Then a packet gets lost."
-outro = "All 60 requests left together and most replies arrived in one round trip. But one lost TCP packet paused all 60 streams for a round trip, because TCP only knows about one stream of bytes."
-stats = {"Connections" = "0", "Streams waiting" = "0"}
-step = [
-  {from = "browser", to = "cdn", msg = "1 connection", talk = "One line is enough now.", say = "One TCP + TLS connection. The browser and edge agree on HTTP/2 inside the TLS handshake.", ms = 200, took = "2 round trips", stats = {"Connections" = "1"}},
-  {from = "browser", to = "cdn", msg = "60 requests, 60 streams", talk = "All sixty, right now.", say = "Each request is a **stream** with its own number; frames from different streams interleave. Headers are compressed (HPACK), so repeated cookies cost little."},
-  {from = "cdn", to = "browser", msg = "frames of 60 replies", talk = "Here they all come, interleaved.", say = "Replies stream back together. On a clean link, the whole page arrives in about one round trip plus download time.", ms = 100, took = "one round trip"},
-  {from = "cdn", to = "browser", msg = "one TCP packet lost", talk = "Oops, a packet carrying bits of three files.", say = "A packet is lost. TCP holds back every byte after it until it is resent.", stats = {"Streams waiting" = "60"}, ask = {q = "How many of the 60 files are delayed by that one loss?", options = ["Only the one in the lost packet", "All of them: TCP holds every byte after the gap"], answer = 1, why = "HTTP/2 streams are separate to HTTP but share one TCP byte stream underneath. That is TCP head-of-line blocking."}},
-  {from = "cdn", to = "browser", msg = "resend", talk = "Here's that packet again.", say = "One round trip later everything flows again. On lossy mobile links this can make HTTP/2 slower than HTTP/1.1's six connections.", ms = 100, took = "one round trip of stall", stats = {"Streams waiting" = "0"}},
-]
-
-[[sim]]
-id = "h3"
-title = "HTTP/3: streams that do not wait for each other"
-intro = "HTTP/3 keeps HTTP/2's many streams but runs them over **QUIC**, which knows about streams. Same lost packet."
-outro = "Only the file in the lost packet waited. The other 59 kept arriving. Setup was one round trip instead of two, and a phone moving to another network keeps the connection."
-stats = {"Setup round trips" = "0", "Streams waiting" = "0"}
-step = [
-  {from = "browser", to = "cdn", msg = "QUIC + TLS 1.3", talk = "Connection and encryption in one go.", say = "QUIC sets up transport and encryption together: **one** round trip.", ms = 100, took = "one round trip", stats = {"Setup round trips" = "1"}},
-  {from = "browser", to = "cdn", msg = "60 streams", talk = "All sixty again.", say = "Requests go out as independent QUIC streams. Headers use QPACK compression."},
-  {from = "cdn", to = "browser", msg = "packet for logo.png lost", talk = "Lost a piece of the logo.", say = "A packet carrying part of the logo is lost.", stats = {"Streams waiting" = "1"}, ask = {q = "What happens to the other 59 files?", options = ["They wait, as with HTTP/2", "They keep being delivered; only the logo's stream waits"], answer = 1, why = "QUIC tracks loss per stream, so one gap only blocks its own stream."}},
-  {from = "cdn", to = "browser", msg = "logo resent", talk = "Logo piece again.", say = "The logo finishes a round trip later. Everyone else was already done.", ms = 100, took = "one round trip, for one file only", stats = {"Streams waiting" = "0"}},
-  {from = "cdn", to = "origin", msg = "HTTP/1.1 keep-alive", talk = "Origin, a cache miss for app.js.", say = "Behind the edge, the short, clean data-centre link to the origin can stay on HTTP/1.1 or HTTP/2. The version is per hop.", ask = {q = "The phone used HTTP/3 to the edge. Must the edge use HTTP/3 to the origin too?", options = ["Yes, every hop must match", "No: each hop negotiates its own version"], answer = 1, why = "The edge ends the client's connection and opens its own to the origin. On a clean, close link, long-lived HTTP/1.1 or HTTP/2 connections work well."}},
+  {from = "browser", to = "cdn", msg = "Six files", kind = "how it works", t = "Six lines, six files", say = "The browser opens six lines to the shop. On each it asks for one file and gets it. With HTTP/1.1 a line carries **one file at a time**. For six files that is just right.", idea = "One line, one question, one answer.", panel = "plan"},
+  {from = "browser", to = "cdn", msg = "Many files", kind = "problem", t = "The page grows to 24 files", say = "Six files travel, and eighteen wait. Only when a line is free may the next question leave, and each question is a trip of 80 ms. The picture shows a staircase of four rounds.", idea = "The files are small. The waiting for a turn is long.", set = {files = 24}, panel = "plan"},
+  {from = "browser", to = "cdn", msg = "More lines?", kind = "trade-off", t = "Why not open more lines?", say = "Because each one costs a greeting, and memory on the server. Six lines for 20,000 visitors are already 120,000 open lines. Browsers stop at six for this reason.", idea = "More lines move the problem to the server.", panel = "lines"},
+  {from = "browser", to = "cdn", msg = "HTTP/2", kind = "solution", t = "Everything at once, on one line", say = "HTTP/2 cuts files into small pieces with a label and mixes them on **one** line. All 24 questions leave together, and the staircase is gone.", idea = "Do not wait for an answer before you ask the next question.", set = {v = 2}, panel = "plan"},
+  {from = "browser", to = "cdn", msg = "What first?", kind = "problem", t = "But everybody is served equally", say = "All files take turns, a piece of each. So the style file, without which nothing can be shown, is finished as late as the last picture. The visitor looks at a white page.", idea = "Sharing fairly is not always what helps.", panel = "style"},
+  {from = "browser", to = "cdn", msg = "The important one", kind = "solution", t = "Say what matters most", say = "The browser marks the style file as urgent, and the server sends it before the pictures. The page takes just as long, but it can be shown much earlier.", idea = "The order decides when a page feels ready.", set = {first = 1}, panel = "style"},
+  {from = "browser", to = "cdn", msg = "On the train", kind = "problem", t = "One lost packet stops them all", say = "On the train three packets in a hundred get lost. One line is **one row of numbers**, so everything behind a hole waits until it is filled, whichever file it belongs to. HTTP/2 mixed the files, and TCP does not know that.", idea = "One line for everything also means one hole for everything.", set = {loss = 0.03}, panel = "loss"},
+  {from = "browser", to = "cdn", msg = "HTTP/3", kind = "solution", t = "A row of numbers for each file", say = "HTTP/3 runs over QUIC, where each file has its own row. A lost packet holds up its own file, and the others arrive as planned.", idea = "Mixed on the cable, separate in the counting.", set = {v = 3}, panel = "loss"},
+  {from = "browser", to = "cdn", msg = "Not always better", kind = "trade-off", t = "On a good line you see nothing", say = "At home, without loss, versions 2 and 3 are equally fast. HTTP/3 helps on bad lines, and some company networks do not let it through. Then the browser falls back to HTTP/2.", idea = "A better rule helps where the problem is.", set = {loss = 0}, panel = "three"},
+  {from = "browser", to = "cdn", msg = "The whole design", kind = "complete design", t = "What a page needs today", say = "The shop offers all three, and the browser takes the best that gets through. One line, all questions at once, the style first, and one loss for one file.", idea = "Ask at once, order by importance, and keep losses apart.", set = {loss = 0.01}, panel = "sum"},
 ]
 
 [play]
@@ -124,19 +101,19 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "HTTP/1.1: waiting in line", text = ["One request at a time per connection means 60 files take about 10 round trips over 6 connections. On high-latency links that dominates load time.", "Bundling and spriting were workarounds; with HTTP/2 and 3 they matter much less."], sim = "h1"},
-  {title = "HTTP/2: one connection, many streams", text = ["Every request goes at once, so a page costs about one round trip plus download time. Header compression saves bandwidth on repeated cookies.", "The catch is TCP: one lost packet stalls every stream until it is resent."], sim = "h2"},
-  {title = "HTTP/3: independent streams on QUIC", text = ["QUIC knows which stream each packet belongs to, so a loss only delays that stream. Setup is one round trip including encryption.", "Turn it on at the CDN or edge load balancer; the origin does not need to change."], sim = "h3"},
+  {title = "HTTP/1.1: waiting in line", text = ["One request at a time per connection means 60 files take about 10 round trips over 6 connections. On high-latency links that dominates load time.", "Bundling and spriting were workarounds; with HTTP/2 and 3 they matter much less."], sim = "live"},
+  {title = "HTTP/2: one connection, many streams", text = ["Every request goes at once, so a page costs about one round trip plus download time. Header compression saves bandwidth on repeated cookies.", "The catch is TCP: one lost packet stalls every stream until it is resent."], sim = "live"},
+  {title = "HTTP/3: independent streams on QUIC", text = ["QUIC knows which stream each packet belongs to, so a loss only delays that stream. Setup is one round trip including encryption.", "Turn it on at the CDN or edge load balancer; the origin does not need to change."], sim = "live"},
 ]
 choose = [
   {q = "Mobile users in places with weak signal report slow pages. You already use HTTP/2. What do you try?", option = [
-    {name = "Enable HTTP/3 at the CDN", grade = "Strong", text = "Lossy links are exactly where QUIC's per-stream recovery and faster setup help.", sim = "h3"},
+    {name = "Enable HTTP/3 at the CDN", grade = "Strong", text = "Lossy links are exactly where QUIC's per-stream recovery and faster setup help.", sim = "live"},
     {name = "Go back to HTTP/1.1", grade = "Good", text = "On very lossy links it can beat HTTP/2, but HTTP/3 beats both."},
     {name = "Add more origin servers", grade = "Weak", text = "The time is lost on the last mile, not at the origin."},
   ]},
   {q = "A team still bundles 200 small icons into one sprite image for HTTP/1.1. After moving to HTTP/2, should they keep it?", option = [
     {name = "Yes, always bundle everything", grade = "Good", text = "Fewer requests still helps a little, but a change to one icon invalidates the whole bundle in every cache."},
-    {name = "Mostly drop it: small separate files cache and update independently, and HTTP/2 makes extra requests cheap", grade = "Strong", text = "Keep modest bundling where it helps compression; stop the hacks that only existed for six connections.", sim = "h2"},
+    {name = "Mostly drop it: small separate files cache and update independently, and HTTP/2 makes extra requests cheap", grade = "Strong", text = "Keep modest bundling where it helps compression; stop the hacks that only existed for six connections.", sim = "live"},
   ]},
 ]
 tradeoffs = [

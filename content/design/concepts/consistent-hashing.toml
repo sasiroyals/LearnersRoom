@@ -64,46 +64,22 @@ note = "Added on a busy evening. With consistent hashing it only takes over part
 
 # ---------- chapters ----------
 [[sim]]
-id = "modulo"
-title = "mod N: one new server moves almost everything"
-intro = "Three cache servers, keys placed with `hash(key) mod 3`. Traffic is up, so we add a fourth."
-outro = "Changing N from 3 to 4 changed the answer for about 3 in 4 keys. All those keys are now looked up on a server that does not have them: a storm of misses hits the database at the worst moment."
-data = {a = "hit rate 95%", b = "hit rate 95%", c = "hit rate 95%"}
-stats = {"Keys that moved" = "0%", "Database reads" = "10,000 / s"}
+id = "live"
+title = "Consistent hashing, live"
+live = "consistent-hashing"
+intro = "A game keeps the profiles of its players in several cache servers. For each profile every app server must know which cache has it, without asking anybody. The board places 20,000 real keys, and counts how many have to move when a cache is added or dies."
+outro = "You found keys by their remainder, moved nearly all of them by mistake, put them on a ring, and lost a cache without anybody noticing. Now change the caches yourself."
 step = [
-  {from = "client", to = "ring", msg = "GET user:77", talk = "Where is user:77?", say = "hash(user:77) = 1,234,567. 1,234,567 mod 3 = 1.", ms = 0, took = "a quick calculation"},
-  {from = "ring", to = "b", msg = "→ server 1 (B)", talk = "B has it.", say = "A hit on B.", ms = 1, took = "an in-memory read"},
-  {from = "d", to = "d", msg = "add server D", talk = "Hello, I'm new.", say = "Now there are 4 servers, so the rule becomes `mod 4`.", ms = 0, took = "instant", up = ["d"], data = {d = "empty"}, ask = {q = "1,234,567 mod 4 = 3. Where does user:77 go now?", options = ["Still B", "Server 3 (D), which does not have it"], answer = 1, why = "Changing N changes the remainder for most keys."}},
-  {from = "ring", to = "d", msg = "→ server 3 (D)", talk = "D, user:77?", say = "A miss: D is empty.", ms = 1, took = "an in-memory miss", data = {d = "miss, miss, miss"}},
-  {from = "ring", to = "a", msg = "most keys remapped", talk = "Most keys now point at a different server.", say = "About **75%** of all keys moved. Their cached values are on the wrong server.", ms = 1, took = "an in-memory miss", data = {a = "hit rate 25%", b = "hit rate 25%", c = "hit rate 25%"}, stats = {"Keys that moved" = "75%", "Database reads" = "150,000 / s"}},
-]
-
-[[sim]]
-id = "ring"
-title = "The ring: only the neighbour's keys move"
-intro = "Same three servers, now placed on a ring by hashing their names. Each key goes to the first server clockwise from its own position."
-outro = "D took over only the part of the ring between C and itself, about a quarter of the keys, all from one neighbour. A, B and most of C were untouched. Removing a server works the same way: its keys move to the next one along."
-data = {a = "hit rate 95%", b = "hit rate 95%", c = "hit rate 95%"}
-stats = {"Keys that moved" = "0%", "Database reads" = "10,000 / s"}
-step = [
-  {from = "client", to = "ring", msg = "GET user:77", talk = "Where is user:77?", say = "The key hashes to a point on the ring. Walk clockwise to the first server.", ms = 0, took = "a binary search over the ring"},
-  {from = "ring", to = "b", msg = "next clockwise: B", talk = "B is next.", say = "A hit on B.", ms = 1, took = "an in-memory read"},
-  {from = "d", to = "d", msg = "add D on the ring", talk = "I land between C and A.", say = "D hashes to a point on the ring. It takes the keys between the server before it and itself.", ms = 0, took = "instant", up = ["d"], data = {d = "warming up"}, ask = {q = "Which keys move to D?", options = ["All keys", "Only those between the previous server and D", "None"], answer = 1, why = "Everything else still finds the same next server clockwise."}},
-  {from = "ring", to = "b", msg = "user:77 → still B", talk = "Still B.", say = "Most keys do not move at all.", ms = 1, took = "an in-memory read"},
-  {from = "ring", to = "d", msg = "some keys → D", talk = "These few are yours now, D.", say = "About a quarter of keys moved, all from one server. The database sees a small, short bump.", ms = 1, took = "an in-memory miss", data = {d = "filling up"}, stats = {"Keys that moved" = "about 25%", "Database reads" = "25,000 / s, briefly"}},
-]
-
-[[sim]]
-id = "vnodes"
-title = "Virtual nodes even out the load"
-intro = "With one point per server, the arcs are random lengths. One server can own 45% of the ring and another 12%."
-outro = "Giving each server 100 or more points (virtual nodes) cuts the ring into many small arcs, so each server's share is close to 1/N, and a removed server's keys spread over all the others instead of landing on one."
-data = {a = "owns 45%", b = "owns 12%", c = "owns 43%"}
-stats = {"Busiest server" = "1.35 × average"}
-step = [
-  {from = "ring", to = "a", msg = "uneven arcs", talk = "I own a huge arc of the ring.", say = "With few points, randomness makes arcs uneven.", ms = 1, took = "an in-memory read", ask = {q = "How can we make the arcs more even?", options = ["Give each server many points on the ring", "Use a bigger ring"], answer = 0, why = "Many small random arcs average out. That is the idea of virtual nodes."}},
-  {from = "ring", to = "ring", msg = "150 points per server", talk = "Each server gets 150 points: A#1, A#2, …", say = "**Virtual nodes**: each physical server appears many times around the ring.", ms = 0, took = "instant", data = {a = "owns 34%", b = "owns 33%", c = "owns 33%"}, stats = {"Busiest server" = "1.03 × average"}},
-  {from = "ring", to = "c", msg = "C fails", talk = "C is gone. Its little arcs go to many neighbours.", say = "C's keys spread over A and B evenly, instead of all landing on one server.", ms = 1, took = "an in-memory miss", ask = {q = "Without virtual nodes, who would take all of C's keys?", options = ["The next server clockwise from C", "Every server equally"], answer = 0, why = "With one point each, a removed server's whole arc goes to its single neighbour, which can double that neighbour's load."}, down = ["c"], data = {a = "owns 50%", b = "owns 50%"}},
+  {from = "client", to = "ring", msg = "Four caches", kind = "how it works", t = "Work out where it is", say = "The app scrambles the key into a number, divides by four, and looks at what is left over: 0, 1, 2 or 3. That is the cache. Every app server gets the same answer, and the keys are spread evenly.", idea = "No list to look things up in. Just a sum.", panel = "where"},
+  {from = "client", to = "ring", msg = "A fifth cache", kind = "problem", t = "Add one, and nearly everything moves", say = "The game grows and gets a fifth cache. Now the app divides by five, and what is left over is different for four keys in five. The caches are full, but of the wrong keys. All those requests reach the database at once.", idea = "Dividing by the number of servers ties every key to that number.", set = {n = 5}, panel = "moved"},
+  {from = "client", to = "ring", msg = "A ring", kind = "solution", t = "Put the caches on a circle", say = "Think of all possible numbers as a circle. Each cache gets a point on it, and a key belongs to the **next cache clockwise**. A new cache takes over one arc, from one neighbour. All other keys stay where they are.", idea = "Only what the new one takes over has to move.", set = {how = "ring"}, panel = "ring"},
+  {from = "client", to = "ring", msg = "Fewer move", kind = "impact", t = "Compare", say = "The same fifth cache, two ways. By remainder four keys in five move. On the ring it is only the arc in front of the new point, and the database stays calm. This is **consistent hashing**.", idea = "Change a little, move a little.", panel = "moved"},
+  {from = "client", to = "ring", msg = "Not even", kind = "problem", t = "But the arcs are not equal", say = "Each cache has one point, and chance decides where. One got a long arc and holds far more keys than another. The busiest works hard while the least busy rests.", idea = "Few points, big luck.", panel = "ring"},
+  {from = "client", to = "ring", msg = "Many points", kind = "solution", t = "A hundred points for each cache", say = "Each cache is now on the ring a hundred times. Many short arcs even each other out. These extra points are called **virtual nodes**. A stronger machine can simply get more of them.", idea = "Many small pieces are spread better than a few big ones.", set = {v = 100}, panel = "even"},
+  {from = "client", to = "ring", msg = "One dies", kind = "problem", t = "A cache is gone", say = "Cache 2 dies. Its keys go to the next point on the ring, and those points belong to all the others. So each takes a few, and none takes them all. With one point each, a single neighbour would have got everything.", idea = "The load of the lost one is shared.", set = {was = 5, gone = 1}, panel = "dead"},
+  {from = "client", to = "ring", msg = "One hot key", kind = "trade-off", t = "What the ring cannot do", say = "A new season starts, and one profile is 40% of all requests. The ring spreads **keys**. But this is one key, and it lives on one cache, which is now overloaded.", idea = "Spreading keys does not help with one hot key.", set = {gone = 0, hot = 1}, panel = "hot"},
+  {from = "client", to = "ring", msg = "Three copies", kind = "solution", t = "Keep the hot one in three places", say = "The hot key now also lives on the next two caches along the ring, and each request picks one of the three. The same trick keeps data safe: many databases store each key on the next three nodes.", idea = "Next along the ring is also the place for copies.", set = {copies = 3}, panel = "hot"},
+  {from = "client", to = "ring", msg = "The whole design", kind = "complete design", t = "A ring with many points", say = "Five caches, a hundred points each, copies on the next ones along. Add a cache, and about a fifth of the keys move, its fair share. Databases, caches and CDNs all use this.", idea = "Servers come and go. Most keys stay.", panel = "sum"},
 ]
 
 [play]
@@ -156,19 +132,19 @@ numbers = [
 ]
 how_intro = "The three chapters, plus where you meet this."
 how = [
-  {title = "Why mod N breaks", text = ["The remainder depends on N, so changing N changes most remainders. For a cache cluster that means a sudden flood of misses onto the database."], sim = "modulo"},
-  {title = "The ring", text = ["Keys and servers share one circle; each key belongs to the next server clockwise. A new server only takes the arc just before it."], sim = "ring"},
-  {title = "Virtual nodes", text = ["Each server gets many points around the ring. Load evens out, and a failed server's keys spread over everyone instead of doubling one neighbour's load."], sim = "vnodes"},
+  {title = "Why mod N breaks", text = ["The remainder depends on N, so changing N changes most remainders. For a cache cluster that means a sudden flood of misses onto the database."], sim = "live"},
+  {title = "The ring", text = ["Keys and servers share one circle; each key belongs to the next server clockwise. A new server only takes the arc just before it."], sim = "live"},
+  {title = "Virtual nodes", text = ["Each server gets many points around the ring. Load evens out, and a failed server's keys spread over everyone instead of doubling one neighbour's load."], sim = "live"},
   {title = "Where it is used", text = ["Distributed caches (Memcached, Redis clients), wide-column and key-value databases (Cassandra, DynamoDB), sticky load balancing, and sharded systems that must grow without moving everything."]},
 ]
 choose = [
   {q = "Your Memcached cluster has 10 nodes and uses `hash mod 10`. You need to add 2 nodes during peak traffic. What happens, and what should you use?", option = [
     {name = "It is fine: only 20% of keys move", grade = "Weak", text = "With mod N, going from 10 to 12 nodes moves most keys. The database takes a flood of misses."},
-    {name = "Switch to consistent hashing with virtual nodes", grade = "Strong", text = "Adding 2 nodes moves only about 2/12 of keys, spread evenly. The database barely notices.", sim = "ring"},
+    {name = "Switch to consistent hashing with virtual nodes", grade = "Strong", text = "Adding 2 nodes moves only about 2/12 of keys, spread evenly. The database barely notices.", sim = "live"},
     {name = "Add nodes only at night", grade = "Good", text = "Lowers the pain, but every change still empties most of the cache."},
   ]},
   {q = "Your servers have different sizes: some have twice the memory. How do you give them twice the keys?", option = [
-    {name = "Give bigger servers twice as many virtual nodes", grade = "Strong", text = "Load is proportional to the number of points, so weights are easy.", sim = "vnodes"},
+    {name = "Give bigger servers twice as many virtual nodes", grade = "Strong", text = "Load is proportional to the number of points, so weights are easy.", sim = "live"},
     {name = "Nothing: consistent hashing cannot do weights", grade = "Weak", text = "Virtual nodes make weighting simple."},
   ]},
 ]

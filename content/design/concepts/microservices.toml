@@ -81,59 +81,24 @@ note = "Outside our control. Usually **200 to 400 ms**, sometimes much slower."
 
 # ---------- chapters ----------
 [[sim]]
-id = "route"
-title = "One door, many services"
-intro = "A shopper opens a product page. The app sends one request to one address. Follow how the gateway decides where it goes."
-outro = "The shopper waited about 14 ms. The gateway did the shared chores once (login check, rate limit, routing), so the catalog service only had to think about products."
-data = {gw = "routes: /products, /orders"}
-stats = {"Total time" = "-", "Services touched" = "-"}
+id = "live"
+title = "Microservices, live"
+live = "microservices"
+intro = "A shop is one program. Then a tiny part of it breaks, and everything stops. You will take it apart, and see what that costs."
+outro = "Parts that fail alone, one front door, and few questions between them. Now the mail part is broken again. Save the shop."
 step = [
-  {from = "client", to = "gw", msg = "GET /products/42 + token", talk = "Product 42, here is my login.", say = "Every request enters through the **API gateway**.", ms = 3, took = "half a round trip in the data centre region"},
-  {from = "gw", to = "gw", msg = "check token, rate limit", talk = "Token is valid, under the limit.", say = "Cross-cutting work is done **once** at the door, not in every service.", ms = 1, took = "a signature check in memory", cat = "mem", ask = {q = "Why check the login at the gateway instead of in each service?", options = ["Services cannot read tokens", "It is written once, in one place, and bad requests never reach the services", "It makes the token smaller"], answer = 1, why = "Auth, rate limits, logging and TLS are the same for every service. Doing them at the door means one implementation and less load behind it."}},
-  {from = "gw", to = "catalog", msg = "route /products → catalog", talk = "This one is yours, catalog.", say = "The gateway maps the path to a service and picks a healthy copy.", ms = 1, took = "a hop inside the data centre"},
-  {from = "catalog", to = "catdb", msg = "SELECT product 42", talk = "Product 42, please.", say = "Catalog reads **its own** database.", ms = 4, took = "an indexed read"},
-  {from = "catdb", to = "catalog", msg = "row", talk = "Here it is.", say = "One row back.", ms = 1, took = "a hop back"},
-  {from = "catalog", to = "gw", msg = "200 · product JSON", talk = "Done.", say = "The service answers the gateway.", ms = 1, took = "a hop inside the data centre"},
-  {from = "gw", to = "client", msg = "200 OK", talk = "Your product.", say = "About **14 ms** in all.", ms = 3, took = "half a round trip to the shopper", stats = {"Total time" = "14 ms", "Services touched" = "1"}},
+  {from = "client", to = "gw", msg = "One program", kind = "how it works", t = "Everything in one place", say = "Products, orders, payments and mails are parts of one program. Nine in ten requests only look at a product. When one part needs another, it just calls it, and that takes no time at all.", idea = "This is a good way to begin.", panel = "one"},
+  {from = "client", to = "gw", msg = "One part breaks", kind = "problem", t = "The mails take the shop with them", say = "A mistake in the mail part eats all the memory, and the program crashes. Nobody can even look at a product now, though mails have nothing to do with that.", idea = "Together they stand, together they fall.", set = {bug = 1}, panel = "crash"},
+  {from = "client", to = "gw", msg = "Take it apart", kind = "solution", t = "Four small programs", say = "Each part becomes a service of its own, with its own servers. The mail service still crashes, but the catalog does not notice. Nine in ten requests work again.", idea = "What is apart does not fall together.", set = {split = 1}, panel = "crash"},
+  {from = "client", to = "gw", msg = "Later is fine", kind = "improvement", t = "Do not wait for the mail", say = "Orders still fail, because each one waits for its mail. Now it only puts a note in a line and is done. When the mail service is back, it works through the notes.", idea = "Wait only for what you really need.", set = {later = 1}, panel = "crash"},
+  {from = "client", to = "gw", msg = "The way", kind = "trade-off", t = "Now every question travels", say = "The mistake is repaired. But a call to another service crosses the network, and an order asks for its 20 products one after the other. Twenty short trips make one long wait.", idea = "Inside a program a call is free. Between services it is not.", set = {bug = 0, chat = 1}, panel = "way"},
+  {from = "client", to = "gw", msg = "Ask once", kind = "solution", t = "All 20 in one question", say = "The order now sends one list and gets one answer. Most of the extra time is gone. And because nobody waits for the mail any more, an order is even quicker than in the one program.", idea = "Few big questions beat many small ones.", set = {chat = 0}, panel = "way"},
+  {from = "client", to = "gw", msg = "The chain", kind = "trade-off", t = "Small failures add up", say = "Each service fails one time in a thousand. An order needs three of them, and fails if any one does. With twenty in a row, two orders in a hundred would fail.", idea = "Every link you add can break.", panel = "chain"},
+  {from = "client", to = "gw", msg = "One front door", kind = "improvement", t = "A gateway", say = "The phone app had to know every service, and each service checked who you are. Now there is one door in front. It checks who you are, stops who asks too often, and sends the request on. This is an **API gateway**.", idea = "Do it once, at the door.", set = {gw = 1}, panel = "door"},
+  {from = "client", to = "gw", msg = "Only what is needed", kind = "insight", t = "Five times as many lookers", say = "On a busy evening only the catalog needs more servers. One program has to be copied as a whole, with everything in it. Services grow one by one.", idea = "Copy the busy part, not the whole.", panel = "grow"},
+  {from = "client", to = "gw", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Give each service one job and its own data. Put one door in front, ask rarely, and let wait what can wait. And if you are a small team, one tidy program is often the better choice.", idea = "Take it apart when it hurts, not before.", panel = "sum"},
 ]
 
-[[sim]]
-id = "chain"
-title = "Placing an order crosses services"
-intro = "Now the shopper buys. Placing an order needs the price from catalog and a card charge from payments. Each hop is a network call."
-outro = "One click became four network calls and about 330 ms, most of it waiting on the card provider. In one big app, the price lookup would have been a function call. That is the main cost of microservices: calls can be slow, and any of them can fail."
-data = {odb = "orders: 0"}
-stats = {"Total time" = "-", "Network calls" = "-"}
-step = [
-  {from = "client", to = "gw", msg = "POST /orders {item 42}", talk = "I'll buy product 42.", say = "Through the front door again.", ms = 3, took = "half a round trip"},
-  {from = "gw", to = "orders", msg = "route /orders → orders", talk = "Orders, this is yours.", say = "Routed to the orders service.", ms = 1, took = "a hop inside the data centre"},
-  {from = "orders", to = "catalog", msg = "GET price of 42", talk = "Catalog, what does 42 cost?", say = "Orders does **not** read the catalog database. It asks the catalog service, the owner of that data.", ms = 6, took = "a call to another service and its DB read", ask = {q = "Why not let orders read the catalog database directly? It would be faster.", options = ["Databases cannot be shared", "Then catalog could never change its tables without breaking orders", "It would be slower"], answer = 1, why = "Each service owns its data and hides it behind an API. That is what lets teams change and deploy on their own."}},
-  {from = "orders", to = "pay", msg = "charge $30", talk = "Payments, charge the card.", say = "Another service call.", ms = 2, took = "a hop inside the data centre"},
-  {from = "pay", to = "ext", msg = "charge card", talk = "Card provider, charge $30.", say = "Outside our network, and slow.", ms = 150, took = "half a round trip to the provider, plus its checks"},
-  {from = "ext", to = "pay", msg = "approved", talk = "Approved.", say = "About **300 ms** spent here.", ms = 150, took = "the provider's answer", ask = {q = "What is now most of this request's time?", options = ["The gateway", "Waiting on the outside card provider", "The orders database"], answer = 1, why = "Calls inside the data centre cost a millisecond or two. The outside provider costs hundreds."}},
-  {from = "orders", to = "odb", msg = "INSERT order", talk = "Save the order.", say = "Orders writes to its own database.", ms = 5, took = "a write with a commit", data = {odb = "orders: 1"}},
-  {from = "gw", to = "client", msg = "201 Created", talk = "Order placed.", say = "About **330 ms** and four network calls for one click.", ms = 3, took = "half a round trip", stats = {"Total time" = "330 ms", "Network calls" = "4"}},
-]
-
-[[sim]]
-id = "fail"
-title = "When one service is sick"
-intro = "The payments service is overloaded and stops answering. What happens to the rest of the shop?"
-outro = "Browsing kept working because catalog has its own servers and database. Orders protected itself with a **timeout**, so it failed fast instead of piling up waiting threads. In one big app, a stuck payment path can use up every thread and take the whole site down."
-data = {pay = "overloaded"}
-stats = {"Browsing" = "-", "Checkout" = "-"}
-step = [
-  {from = "pay", to = "pay", msg = "100% busy, not answering", talk = "I'm drowning.", say = "Payments is sick.", wait = "the payments service stops answering", down = ["pay"], ask = {q = "Can shoppers still browse products?", options = ["No, the whole site is down", "Yes, catalog does not depend on payments"], answer = 1, why = "Services fail separately. Only the paths that go through payments are hurt."}},
-  {from = "client", to = "gw", msg = "GET /products/7", talk = "Show me product 7.", say = "A browsing request.", ms = 3, took = "half a round trip"},
-  {from = "gw", to = "catalog", msg = "route → catalog", talk = "Catalog, yours.", say = "Catalog is healthy.", ms = 1, took = "a hop"},
-  {from = "catalog", to = "gw", msg = "200 product", talk = "Here.", say = "Browsing is fine.", ms = 5, took = "a DB read and a hop", stats = {"Browsing" = "working"}},
-  {from = "client", to = "gw", msg = "POST /orders", talk = "Buy it.", say = "A checkout request.", ms = 3, took = "half a round trip"},
-  {from = "gw", to = "orders", msg = "route → orders", talk = "Orders, yours.", say = "Orders needs payments.", ms = 1, took = "a hop"},
-  {from = "orders", to = "pay", msg = "charge… (no answer)", talk = "Payments? Hello?", say = "Without a timeout, this thread would wait forever, and soon every orders thread would be stuck too.", ms = 500, took = "a 500 ms timeout", cut = [["orders", "pay"]], ask = {q = "What should orders do when payments does not answer?", options = ["Wait as long as it takes", "Give up after a short timeout and tell the shopper to try again", "Retry 10 times at once"], answer = 1, why = "A timeout frees the thread. Fast retries in a loop only pile more load on a sick service."}},
-  {from = "gw", to = "client", msg = "503 · try again soon", talk = "Checkout is busy, try in a minute.", say = "A clear error, quickly. The rest of the shop stays up.", ms = 3, took = "half a round trip", stats = {"Checkout" = "failing fast"}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "A shop split into three services behind one gateway. 70% of traffic is browsing (catalog), 20% is orders, 10% is payments. Each service scales on its own: add servers only where they are needed."
 rps = 3000
@@ -190,25 +155,25 @@ numbers = [
 ]
 how_intro = "The three chapters, plus when to split at all."
 how = [
-  {title = "The gateway is the front door", text = ["Clients call one address. The gateway checks the token, applies rate limits and routes by path to a healthy copy of the right service. Common chores live in one place."], sim = "route"},
-  {title = "Crossing services costs time", text = ["A feature that touches several services becomes a chain of network calls. Ask the owning service for its data, never read its database. Watch the slowest hop, often an outside provider."], sim = "chain"},
-  {title = "Failures stay contained, if you let them", text = ["Separate services fail separately, but only if callers use **timeouts**, limited retries and circuit breakers. Without them, one slow service ties up the threads of everyone who calls it."], sim = "fail"},
+  {title = "The gateway is the front door", text = ["Clients call one address. The gateway checks the token, applies rate limits and routes by path to a healthy copy of the right service. Common chores live in one place."], sim = "live"},
+  {title = "Crossing services costs time", text = ["A feature that touches several services becomes a chain of network calls. Ask the owning service for its data, never read its database. Watch the slowest hop, often an outside provider."], sim = "live"},
+  {title = "Failures stay contained, if you let them", text = ["Separate services fail separately, but only if callers use **timeouts**, limited retries and circuit breakers. Without them, one slow service ties up the threads of everyone who calls it."], sim = "live"},
   {title = "When to split", text = ["Split when several teams trip over each other in one codebase, or when one part needs very different scale or tools. Split along business lines (catalog, orders, payments), not technical layers. Until then, a modular monolith is faster to build and easier to run."]},
 ]
 choose = [
   {q = "A startup of 6 engineers is building a new shop. Should they start with microservices?", option = [
     {name = "Yes, 15 services from day one", grade = "Weak", text = "They will spend their time on networking, deploys and tracing instead of features, and the boundaries will probably be wrong."},
-    {name = "A modular monolith with clear internal parts", grade = "Strong", text = "One deploy, one database, simple transactions, and clean seams to split along later when the team or load grows.", sim = "route"},
+    {name = "A modular monolith with clear internal parts", grade = "Strong", text = "One deploy, one database, simple transactions, and clean seams to split along later when the team or load grows.", sim = "live"},
     {name = "Two services: frontend and backend", grade = "Good", text = "Reasonable, but it adds a network hop without much gain at this size."},
   ]},
   {q = "Mobile clients need product, stock and reviews on one screen, which means three service calls over a slow phone network. What helps?", option = [
     {name = "Let the app call all three services directly", grade = "Weak", text = "Three trips over a slow mobile link, and the app now knows the internal layout."},
-    {name = "A gateway endpoint (BFF) that calls the three inside the data centre and returns one reply", grade = "Strong", text = "One phone round trip; the fan-out happens over the fast internal network.", sim = "chain"},
+    {name = "A gateway endpoint (BFF) that calls the three inside the data centre and returns one reply", grade = "Strong", text = "One phone round trip; the fan-out happens over the fast internal network.", sim = "live"},
     {name = "Merge the three services into one", grade = "Weak", text = "Undoes the split for a client-side problem."},
   ]},
   {q = "The payments service sometimes hangs for 30 seconds, and then the orders service runs out of threads. Fix?", option = [
     {name = "Add more orders servers", grade = "Weak", text = "They all get stuck the same way, just later."},
-    {name = "Timeouts on every call to payments, plus a circuit breaker", grade = "Strong", text = "Orders gives up fast, keeps its threads, and stops calling while payments recovers.", sim = "fail"},
+    {name = "Timeouts on every call to payments, plus a circuit breaker", grade = "Strong", text = "Orders gives up fast, keeps its threads, and stops calling while payments recovers.", sim = "live"},
   ]},
 ]
 tradeoffs = [

@@ -65,6 +65,27 @@ note = "Object storage such as Amazon S3. Holds the chunks, named by their hash.
 # data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
 
 [[sim]]
+id = "live"
+title = "File sync, live"
+live = "file-sync"
+intro = "You save a film on your laptop, and it shows up on the PC in your office. Files are large, home lines are slow and break, and most of the time nothing has changed at all."
+outro = "Small pieces with fingerprints, a small list, and bytes that go straight to storage. Now operate it."
+step = [
+  {from = "laptop", to = "gw", msg = "Up and down", kind = "how it works", t = "A file goes up and comes down again", say = "You put a film of **one gigabyte** into the folder. At 2.5 MB a second it takes almost seven minutes to go up. Then the office PC fetches it.", idea = "What you save here appears there. That is the whole promise.", panel = "one"},
+  {from = "laptop", to = "gw", msg = "It breaks", kind = "problem", t = "The line breaks at 90%", say = "After six minutes the Wi-Fi goes away for a moment. The file was **one thing**, so it starts again from zero: 900 MB for nothing. With a larger file on a bad line, it would never arrive.", idea = "All or nothing is mostly nothing.", set = {brk = 1}, panel = "brk"},
+  {from = "laptop", to = "gw", msg = "In pieces", kind = "solution", t = "Cut it into pieces of 4 MB", say = "Cut the file into **250 pieces** and tick off each one that has arrived. When the line breaks, only the piece on its way is sent again. The upload goes on where it stopped, even tomorrow.", idea = "Never lose more than one step.", set = {cut = 4}, panel = "brk"},
+  {from = "laptop", to = "gw", msg = "One sentence", kind = "problem", t = "You change one sentence", say = "Now a large document: you correct **one sentence** and save. The whole gigabyte goes up again, and comes down again in the office, although almost everything is the same as before.", idea = "Most of what you send is already there.", set = {brk = 0, edit = 1}, panel = "edit"},
+  {from = "laptop", to = "gw", msg = "Fingerprints", kind = "solution", t = "Send only the piece that is new", say = "Each piece has a **fingerprint** made from its content. Your laptop sends the list of fingerprints first, and storage answers which ones it does not know. It is one piece. Two seconds instead of seven minutes.", idea = "Ask what is missing before you send.", set = {know = 1}, panel = "edit"},
+  {from = "laptop", to = "gw", msg = "Two million", kind = "problem", t = "Every byte goes through your servers", say = "Two million devices are online and save **2,400 files** a second. All those bytes go through your servers, in and out again. That is more than their line can carry, and they do nothing with them.", idea = "You have become a very expensive cable.", set = {rps = 2000000, srv = 60}, panel = "way"},
+  {from = "laptop", to = "gw", msg = "Go around", kind = "solution", t = "Straight into storage", say = "Your servers now only keep the **list**: which file is made of which pieces. For the bytes they hand out a pass, good for ten minutes, and the laptop talks to storage itself.", idea = "Carry the list, not the load.", set = {way = "store"}, panel = "way"},
+  {from = "laptop", to = "gw", msg = "Anything new?", kind = "problem", t = "A million questions a second", say = "Ten million devices ask every ten seconds: **anything new?** That is a million questions a second, nearly all answered with no. Sixty servers can answer 300,000.", idea = "Nothing new is the most common news.", set = {rps = 10000000}, panel = "ask"},
+  {from = "laptop", to = "gw", msg = "Hold the line", kind = "solution", t = "Answer when there is something", say = "The server **does not answer** until something happens, or three minutes are over. Each device also says how far it has read: \"I know everything up to 812\". So it gets exactly what it missed.", idea = "Silence is a good answer, if you both know what it means.", set = {ask = "open", srv = 24}, panel = "ask"},
+  {from = "laptop", to = "gw", msg = "Two people", kind = "insight", t = "Mia changed it too", say = "You were both offline, and both changed the same file. Mia saves first. Your version says it was made from **version 7**, but the list is already at 8. Nobody can decide for you, so both are kept, side by side.", idea = "If in doubt, keep both. A copy too many can be deleted.", set = {both = 1}, panel = "both"},
+  {from = "laptop", to = "gw", msg = "How large?", kind = "trade-off", t = "Large or small pieces?", say = "Small pieces mean little to send for a small change, but a **long list**: 2,000 entries for this one file. Large ones make a short list, and 64 MB to send for a comma. Four megabytes lie in between.", idea = "Small pieces save the line and cost the list.", set = {both = 0}, panel = "size"},
+  {from = "laptop", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "Files are cut, pieces have fingerprints, only new ones travel, and they go straight to storage. Your servers keep the list and tell devices when it changes. Ten million of them are a small job.", idea = "Most of a sync system is about not sending.", panel = "sum"},
+]
+
+[[sim]]
 id = "upload"
 title = "Upload a file"
 intro = "You save `report.pdf` (12 MB) into your synced folder on the laptop."

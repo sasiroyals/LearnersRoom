@@ -127,7 +127,7 @@ Checked against AWS pricing in December 2026. CloudFront's always-free allowance
 **Expected bill: $0 a month at today's traffic**, and a few cents at most. The budget alert emails you if the month
 is forecast to pass **$5** (change `MonthlyBudgetUSD` to adjust).
 
-## Going live: accounts, payments, locks and Java
+## Going live: accounts, payments and locks
 
 One script does the AWS side, one step at a time: [`golive.sh`](golive.sh). It says what is already set up and which
 command comes next, and every step can be run again. Each part stays off until you run its step. Staging comes
@@ -146,25 +146,23 @@ After a newer version is merged, upload a new ZIP the same way before running a 
 
 | Step | Command | What you need at hand |
 |---|---|---|
-| 1. Room for Java | `bash infra/aws/golive.sh quota` | nothing; free, AWS answers in a day or two |
+| 1. Room for many learners at once | `bash infra/aws/golive.sh quota` | nothing; free, AWS answers in a day or two |
 | 2. The staging site | `bash infra/aws/golive.sh staging-site` | GitHub open, for the three clicks it prints |
 | 3. Sign-in on staging | `bash infra/aws/golive.sh sign-in staging` | the Google client from "The Google sign-in" below |
 | 4. Test payments | `bash infra/aws/golive.sh payments staging` | a Paddle **sandbox** account |
 | 5. Locks on staging | `bash infra/aws/golive.sh premium staging` | nothing |
 | 6. Sign-in for everyone | `bash infra/aws/golive.sh sign-in production` | the same Google client |
-| 7. Java (when AWS has said yes) | `bash infra/aws/golive.sh java production on` | nothing |
-| 8. **Real payments** | `bash infra/aws/golive.sh payments production` | Paddle's approval, the published pages, live keys |
-| 9. **Lock the paid lessons** | `bash infra/aws/golive.sh premium production` | nothing |
+| 7. **Real payments** | `bash infra/aws/golive.sh payments production` | Paddle's approval, the published pages, live keys |
+| 8. **Lock the paid lessons** | `bash infra/aws/golive.sh premium production` | nothing |
 
 Between 5 and 6, try the whole path on staging: buy with card `4242 4242 4242 4242`, open a paid lesson, refund it in
-Paddle's sandbox, and see the lesson lock again. Steps 8 and 9 ask you to type `GO LIVE` and `LOCK`.
+Paddle's sandbox, and see the lesson lock again. Steps 7 and 8 ask you to type `GO LIVE` and `LOCK`.
 
-**Undo:** `golive.sh premium <site> off` opens every lesson again, and `golive.sh java <site> off` stops the Java
-runner. To stop selling, archive the price in Paddle. To remove staging: delete the stacks `learnersroom-staging-accounts`
-and then `learnersroom-staging` (empty its bucket first).
+**Undo:** `golive.sh premium <site> off` opens every lesson again. To stop selling, archive the price in Paddle. To
+remove staging: delete the stacks `learnersroom-staging-accounts` and then `learnersroom-staging` (empty its bucket first).
 
 **What it costs a month:** accounts and payments about $1 at 1,000 active learners and up to about $7 at 10,000 (Cognito
-is free for the first 10,000), $0.40 for each secret (up to 3 a site), staging about $1. Java: below.
+is free for the first 10,000), $0.40 for each secret (up to 3 a site), staging about $1.
 
 ### The Google sign-in (Google Cloud, free, about 10 minutes, once)
 
@@ -197,16 +195,7 @@ CloudFront sends only to a browser holding a cookie that the accounts API signs 
 deploy checks that `p/` answers 403 without it.
 
 While the repository or its GitHub Pages copy is public, anyone can read the paid lessons there. **Make it private
-before step 8.**
-
-### Java answers for Important 150
-
-Python runs in the learner's browser. Java needs a server: a Lambda function (`infra/java-runner`) that only signed-in
-learners reach, up to **150 runs a day and 10 a minute each**.
-
-* About **$1 to $1.50 per 10,000 runs**; Lambda's free tier covers roughly the first 50,000 to 80,000 a month.
-* **Worst case about $260 a month**, because at most 3 runs happen at once (`javaConcurrency` in `infra/cdk/cdk.json`; 1 gives about
-  $90). An alarm emails you when runs are turned away because all 3 are busy.
+before step 7.**
 
 ### If something goes wrong
 

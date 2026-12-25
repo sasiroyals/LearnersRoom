@@ -72,50 +72,22 @@ y = 430
 note = "Records each run: scheduled time, status, attempts. A unique key on (job, scheduled time) stops a run being recorded twice."
 
 [[sim]]
-id = "naive"
-title = "Cron everywhere: billing runs three times"
-intro = "The billing job is in the crontab of every app server, \"for redundancy\". At 10:00, three servers each start it."
-outro = "Each machine's cron knows nothing about the others, so the job ran three times and customers were charged three times. The opposite mistake, cron on one machine, silently skips runs whenever that machine is down. Both come from the same gap: nothing decides, once per run, who runs it."
-data = {db = "10:00 billing: none"}
-stats = {"Billing runs at 10:00" = "0"}
+id = "live"
+title = "Job scheduling, live"
+live = "job-scheduling"
+intro = "Every customer gets a report, made at a set time. Making one takes 20 seconds, some take over a minute. It has to happen once: not never, and not twice. On this board each report is followed, and machines die in the middle of them."
+outro = "You missed reports, made them three times, handed them out with a lease and learned to tell a dead machine from a slow one. Now run the night shift yourself."
 step = [
-  {from = "sched", to = "db", msg = "10:00 run billing", talk = "It's 10:00. Billing!", say = "Server A's cron starts billing.", stats = {"Billing runs at 10:00" = "1"}},
-  {from = "sched2", to = "db", msg = "10:00 run billing", talk = "10:00. Billing!", say = "Server B's cron does the same.", stats = {"Billing runs at 10:00" = "2"}, ask = {q = "What prevents duplicate charges here?", options = ["Cron detects the other runs", "Nothing: each cron runs independently", "The database refuses the second run"], answer = 1, why = "Cron is a single-machine tool. Without a shared decision, every machine runs every job."}},
-  {from = "w1", to = "db", msg = "10:00 run billing", talk = "Billing, third copy.", say = "A third server (drawn here as Worker 1) has the same crontab line, and runs it too.", stats = {"Billing runs at 10:00" = "3"}, data = {db = "10:00 billing: 3 runs"}},
-  {from = "sched", to = "db", msg = "(server A is patched at 11:00)", talk = "…", say = "Now imagine moving cron to server A only. When it is down for patching at 11:00, nobody runs billing at all.", down = ["sched"], data = {db = "11:00 billing: missed"}},
-]
-
-[[sim]]
-id = "lease"
-title = "One leader enqueues each run once"
-intro = "Now two scheduler instances share a lease. Only the holder enqueues runs. Workers pull runs from a queue. Each run has a unique key: the job and its scheduled time."
-outro = "One decision per run, made by whoever held the lease, and recorded under a unique key, so even a confused second scheduler could not create a duplicate. When the leader died, the standby took the lease and nothing was missed. Workers retried a failed run, safely, because the job is idempotent."
-data = {lease = "holder: A (10 s)"}
-stats = {"Billing runs at 11:00" = "0"}
-step = [
-  {from = "sched", to = "lease", msg = "renew lease", talk = "Still me, renew for 10 seconds.", say = "Scheduler A renews its lease every few seconds."},
-  {from = "sched", to = "db", msg = "INSERT run (billing, 11:00)", talk = "Record run billing@11:00.", say = "At 11:00 it records the run. A **unique key** on (job, scheduled time) means the same run can never be inserted twice."},
-  {from = "sched", to = "queue", msg = "billing@11:00", talk = "Queue: billing for 11:00.", say = "And enqueues it once.", stats = {"Billing runs at 11:00" = "1"}},
-  {from = "queue", to = "w2", msg = "billing@11:00", talk = "Worker 2, this one is yours.", say = "One worker pulls it."},
-  {from = "w2", to = "db", msg = "crash mid-run", talk = "Charging… (crash)", say = "Worker 2 crashes halfway. The message was not acknowledged, so it returns to the queue.", down = ["w2"], ask = {q = "Worker 1 now runs billing@11:00 again. How are customers not charged twice?", options = ["They are", "The job is idempotent: each charge uses the key (customer, 11:00), so already-charged customers are skipped", "The queue deletes duplicates"], answer = 1, why = "Retries make every job at-least-once. Idempotent steps make the retry safe."}},
-  {from = "queue", to = "w1", msg = "billing@11:00 (retry)", talk = "Retrying billing@11:00.", say = "Worker 1 finishes the run, skipping customers already charged."},
-  {from = "sched", to = "lease", msg = "(Scheduler A dies)", talk = "…", say = "Later, Scheduler A crashes and stops renewing.", down = ["sched"]},
-  {from = "sched2", to = "lease", msg = "acquire lease", talk = "Lease expired. I'll take it.", say = "After at most 10 seconds the lease expires and Scheduler B takes over. The 12:00 run is enqueued on time.", data = {lease = "holder: B (10 s)"}, ask = {q = "Scheduler A was only paused for 15 seconds (a long garbage collection), not dead. It wakes up thinking it still leads. What stops it enqueuing runs too?", options = ["Nothing", "It checks the lease before acting, and the lease store's fencing token marks its token as old", "Scheduler B shuts it down"], answer = 1, why = "A paused leader can wake after its lease has expired. Checking the lease and fencing tokens stop it acting on stale authority."}},
-]
-
-[[sim]]
-id = "herd"
-title = "Everything at midnight: add jitter"
-intro = "10,000 users each have a nightly report \"at midnight\". Workers can start 200 reports a second."
-outro = "Scheduling everything at exactly the same moment created a self-inflicted spike on the database every night. Spreading start times (jitter, or a per-user offset) turned it into a gentle stream, with no change in total work."
-data = {db = "load: normal"}
-stats = {"Reports started at 00:00:00" = "0"}
-step = [
-  {from = "sched", to = "queue", msg = "10,000 reports @ 00:00", talk = "All 10,000, now!", say = "At midnight the scheduler enqueues every user's report at once.", stats = {"Reports started at 00:00:00" = "10,000"}},
-  {from = "queue", to = "w1", msg = "200/s for 50 s", talk = "Go, go, go.", say = "Workers take 200 a second, flat out, for 50 seconds.", ms = 50000, took = "draining the burst"},
-  {from = "w1", to = "db", msg = "10,000 heavy queries", talk = "Everyone's report, all at once!", say = "The database gets every report query in the same minute, slowing the live site too.", data = {db = "load: spike"}, ask = {q = "Does it matter to a user whether their report is built at 00:00 or 00:37?", options = ["Yes, it must be exactly midnight", "Usually not: it only has to be ready by morning"], answer = 1, why = "Most scheduled work has a deadline, not a precise start time. Spreading starts costs nothing and removes the spike."}},
-  {from = "sched", to = "queue", msg = "user's offset: 0-59 min", talk = "Asha's report at 00:07, Ben's at 00:42…", say = "Each user gets a stable offset in the hour (from a hash of the user ID).", stats = {"Reports started at 00:00:00" = "about 3"}},
-  {from = "w2", to = "db", msg = "about 3 a second", talk = "A steady trickle.", say = "The database sees about 3 report queries a second all hour.", data = {db = "load: normal"}},
+  {from = "sched", to = "lease", msg = "One clock", kind = "how it works", t = "A machine with a timer", say = "One machine has a list of times, a **cron** table. When it is time, it makes the report. For a small shop this is all you need.", idea = "A clock, a list, a machine.", panel = "fate"},
+  {from = "sched", to = "lease", msg = "It is down", kind = "problem", t = "Nothing happens, and nobody sees it", say = "The machine is down. Reports are due, and none is made. There is no error either, because the one who would write it is gone. The first to notice is a customer.", idea = "What does not start does not complain.", set = {die = 1}, panel = "fate"},
+  {from = "sched", to = "lease", msg = "Three clocks", kind = "impact", t = "Everybody makes it", say = "So put the same clock on three machines. Now one may die. But as long as all three live, each report is made three times, and Ada gets three mails.", idea = "More clocks, more reports.", set = {who = "each", n = 3, die = 0}, panel = "fate"},
+  {from = "sched", to = "lease", msg = "Take it", kind = "solution", t = "One row for each job", say = "The jobs now stand in a table. When one is due, a machine writes its name into the row. The database lets **only one** do that. The others take the next row.", idea = "Do not agree with each other. Let the table decide.", set = {who = "claim"}, panel = "claim"},
+  {from = "sched", to = "lease", msg = "Taken, then dead", kind = "problem", t = "The row says somebody has it", say = "Machines die in one of twenty jobs. The row still says “machine 2”, and so nobody else touches it. These reports are never made.", idea = "Taken by somebody who is gone.", set = {die = 1}, panel = "fate"},
+  {from = "sched", to = "lease", msg = "Only for a while", kind = "solution", t = "A lease", say = "A machine now gets a job for 30 seconds only. This is a **lease**. If it is not done by then, the job is free again and another machine takes it. No job is lost.", idea = "Lend it, do not give it away.", set = {lease = 30000}, panel = "fate"},
+  {from = "sched", to = "lease", msg = "Slow, not dead", kind = "problem", t = "Made twice again", say = "Some reports take longer than 30 seconds. The machine is still working when its lease ends, and a second one starts the same report. With a longer lease there are fewer doubles, but dead jobs wait longer.", idea = "From outside, slow and dead look the same.", panel = "lease"},
+  {from = "sched", to = "lease", msg = "Still here", kind = "improvement", t = "A sign of life", say = "A working machine now says every five seconds “still here”, and its lease starts again. A dead one says nothing, and after 30 seconds somebody else takes the job.", idea = "The living say so. The silent lose the job.", set = {beat = 1}, panel = "beat"},
+  {from = "sched", to = "lease", msg = "Midnight", kind = "trade-off", t = "Everybody wants it at the same time", say = "1,200 customers all chose midnight. Three machines can make twelve at once, so the last report is ready after half an hour. During the day they are idle.", idea = "A round time is a popular time.", set = {peak = 1}, panel = "night"},
+  {from = "sched", to = "lease", msg = "The whole design", kind = "complete design", t = "Spread, take, renew", say = "If “during the night” is good enough, spread the start times, and three machines are plenty. Jobs are rows, taken with a lease, renewed with a sign of life. And because twice can still happen in a rare case, let a report know its number.", idea = "Take it, renew it, and make twice harmless.", set = {peak = 2}, panel = "night"},
 ]
 
 [play]
@@ -161,19 +133,19 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Why cron is not enough", text = ["Cron on every machine duplicates every run; cron on one machine misses runs while it is down.", "The missing piece is a shared decision per run."], sim = "naive"},
-  {title = "Leases, unique runs and retries", text = ["Only the lease holder enqueues runs; a standby takes over when the lease expires. A unique key on job and time makes double-enqueueing impossible.", "Workers retry failed runs, so jobs are written to be idempotent."], sim = "lease"},
-  {title = "Thundering herds", text = ["Jobs scheduled for the same instant all hit the database together.", "Add jitter or a stable per-entity offset: the same work, spread out."], sim = "herd"},
+  {title = "Why cron is not enough", text = ["Cron on every machine duplicates every run; cron on one machine misses runs while it is down.", "The missing piece is a shared decision per run."], sim = "live"},
+  {title = "Leases, unique runs and retries", text = ["Only the lease holder enqueues runs; a standby takes over when the lease expires. A unique key on job and time makes double-enqueueing impossible.", "Workers retry failed runs, so jobs are written to be idempotent."], sim = "live"},
+  {title = "Thundering herds", text = ["Jobs scheduled for the same instant all hit the database together.", "Add jitter or a stable per-entity offset: the same work, spread out."], sim = "live"},
 ]
 choose = [
   {q = "A daily invoicing job must run once a day even if machines fail. What do you build?", option = [
-    {name = "Cron on one dedicated machine", grade = "Weak", text = "Simple, but invoicing silently skips days when that machine is down.", sim = "naive"},
-    {name = "Cron on every machine", grade = "Weak", text = "Every machine invoices: customers billed several times.", sim = "naive"},
-    {name = "A leader-elected scheduler or per-run lock, enqueueing to workers, with idempotent jobs", grade = "Strong", text = "Runs once, survives failures, retries safely.", sim = "lease"},
+    {name = "Cron on one dedicated machine", grade = "Weak", text = "Simple, but invoicing silently skips days when that machine is down.", sim = "live"},
+    {name = "Cron on every machine", grade = "Weak", text = "Every machine invoices: customers billed several times.", sim = "live"},
+    {name = "A leader-elected scheduler or per-run lock, enqueueing to workers, with idempotent jobs", grade = "Strong", text = "Runs once, survives failures, retries safely.", sim = "live"},
   ]},
   {q = "Each of 2 million users gets a daily digest email. When do you schedule them?", option = [
-    {name = "All at 08:00 sharp", grade = "Weak", text = "A two-million-job spike every morning on the database and the email provider.", sim = "herd"},
-    {name = "Spread across a window, with a stable per-user offset", grade = "Strong", text = "The same emails, a smooth load, and each user still gets theirs at a consistent time.", sim = "herd"},
+    {name = "All at 08:00 sharp", grade = "Weak", text = "A two-million-job spike every morning on the database and the email provider.", sim = "live"},
+    {name = "Spread across a window, with a stable per-user offset", grade = "Strong", text = "The same emails, a smooth load, and each user still gets theirs at a consistent time.", sim = "live"},
   ]},
 ]
 tradeoffs = [

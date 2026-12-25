@@ -73,49 +73,22 @@ optional = true
 note = "A full stack in Asia."
 
 [[sim]]
-id = "passive"
-title = "Active-passive: a standby region"
-intro = "All traffic goes to us-east. eu-west holds an asynchronous replica of the database and a scaled-down copy of the servers. us-east fails."
-outro = "The standby turned a region-wide outage into about ten minutes of downtime and a few seconds of lost writes (asynchronous replication). But on a normal day it did nothing for users: Europeans and Asians still crossed oceans for every request. Active-passive is disaster recovery, not performance."
-data = {reu = "standby (5 s behind)"}
-stats = {"Asian user's round trip" = "170 ms"}
+id = "live"
+title = "Multi-region systems, live"
+live = "multi-region"
+intro = "Half of your people live in Europe, and your servers are in America. Light itself needs time to cross the sea. You will bring the data closer and run into two people changing one thing at once."
+outro = "Read nearby, give each thing one home, and be ready to lose a region. Now Europe is waiting. Bring them closer."
 step = [
-  {from = "as", to = "geo", msg = "GET /home", talk = "Home page, please.", say = "An Asian user's request…"},
-  {from = "geo", to = "rna", msg = "→ us-east", talk = "There's only one active region.", say = "…crosses the Pacific to us-east: about 170 ms round trip before any work is done."},
-  {from = "rna", to = "reu", msg = "replicate (async)", talk = "Changes, a few seconds late.", say = "us-east ships its changes to the standby in eu-west continuously."},
-  {from = "rna", to = "rna", msg = "(region outage)", talk = "…", say = "us-east suffers a region-wide outage.", down = ["rna"]},
-  {from = "reu", to = "reu", msg = "promote + scale up", talk = "I'm the primary now.", say = "The runbook promotes eu-west's database and scales its servers. Writes from the last few seconds are lost.", data = {reu = "active"}, ask = {q = "Why lose a few seconds of writes?", options = ["Bad luck", "Replication across regions is asynchronous", "DNS caching"], answer = 1, why = "Waiting for another continent on every write would be too slow, so the replica lags slightly."}},
-  {from = "geo", to = "reu", msg = "fail over", talk = "Everyone to eu-west.", say = "DNS sends everyone to eu-west. Downtime: about ten minutes.", ask = {q = "On a normal day, how fast is the site for Asian users with this design?", options = ["Fast: there are two regions", "Unchanged: all traffic still goes to us-east"], answer = 1, why = "Active-passive is about surviving a region loss, not latency."}},
-]
-
-[[sim]]
-id = "home"
-title = "Active-active with home regions"
-intro = "Now three regions serve users. Each user's account has a home region, chosen at sign-up; only that region writes their data."
-outro = "Reads and writes were local for almost every request, and because only one region ever writes a given user's data there were no conflicts to merge. Data that truly spans regions (a message from a European to an Asian user) is written in the sender's home and delivered to the other region asynchronously. Losing a region moved its users elsewhere, at the cost of reading their replicated data a few seconds stale until it returned."
-data = {ras = "home of Mei's data"}
-stats = {"Mei's round trip" = "20 ms"}
-step = [
-  {from = "as", to = "geo", msg = "Mei: update profile", talk = "New photo!", say = "Mei, in Singapore, updates her profile."},
-  {from = "geo", to = "ras", msg = "→ ap-southeast", talk = "Nearest region.", say = "Geo DNS sends her to ap-southeast, which is also her home region: the write is local, about 20 ms."},
-  {from = "ras", to = "rna", msg = "replicate Mei's profile", talk = "FYI, Mei changed her photo.", say = "Her change is copied to other regions asynchronously, for anyone there reading her profile."},
-  {from = "eu", to = "geo", msg = "Lena views Mei's profile", talk = "Who's Mei?", say = "Lena in Europe views Mei's profile…"},
-  {from = "geo", to = "reu", msg = "read local copy", talk = "Here's Mei, from my copy.", say = "…from eu-west's copy, possibly a second or two behind.", ask = {q = "Lena wants to edit a shared document Mei owns. Which region writes it?", options = ["eu-west, Lena's nearest", "ap-southeast, the document's home", "Both, and merge later"], answer = 1, why = "One writer region per record avoids conflicts; Lena's edit is forwarded to the record's home."}},
-]
-
-[[sim]]
-id = "conflict"
-title = "Write anywhere: conflicts"
-intro = "To make every write local, the team lets any region write any record and replicates asynchronously. A shared to-do item is edited in two regions at the same moment."
-outro = "Both regions accepted their write and replicated it; when the copies met, they disagreed. Last-writer-wins by timestamp kept one and silently dropped the other. For some data that's acceptable (a profile photo), for some a merge works (CRDTs for counters, sets and collaborative text), and for some, such as money or stock, it's unacceptable: those need a single home region or a globally consistent database such as Spanner or CockroachDB, paying cross-region latency on those writes."
-data = {rna = "item: \"Buy milk\"", reu = "item: \"Buy milk\""}
-stats = {"Edits lost" = "0"}
-step = [
-  {from = "na", to = "geo", msg = "rename → \"Buy oat milk\"", talk = "Oat milk!", say = "In New York, Sam renames the item."},
-  {from = "geo", to = "rna", msg = "write locally", talk = "Saved.", say = "us-east accepts it.", data = {rna = "\"Buy oat milk\""}},
-  {from = "geo", to = "reu", msg = "rename → \"Buy bread\"", talk = "Bread instead!", say = "At the same moment, in London, Ana renames it differently. eu-west accepts too.", data = {reu = "\"Buy bread\""}},
-  {from = "rna", to = "reu", msg = "replicate both ways", talk = "My version… your version…", say = "Replication brings the two versions together.", ask = {q = "With last-writer-wins, what happens?", options = ["Both edits are kept", "The later timestamp wins and the other edit is silently lost", "The system refuses both"], answer = 1, why = "LWW resolves conflicts by discarding one. Acceptable for some data, not for anything that must add up."}},
-  {from = "reu", to = "rna", msg = "LWW: \"Buy bread\" wins", talk = "Mine was 4 ms later.", say = "Ana's edit was 4 ms later, so Sam's disappears.", data = {rna = "\"Buy bread\""}, stats = {"Edits lost" = "1"}},
+  {from = "na", to = "geo", msg = "One region", kind = "how it works", t = "All data in America", say = "Americans get their answer quickly. A European request has to cross the sea, say hello, come back, and go again with the question. No faster server can change that.", idea = "Distance is time.", panel = "far"},
+  {from = "na", to = "geo", msg = "A second region", kind = "solution", t = "A copy in Europe", say = "Europe gets servers and a copy of the data. Eight in ten requests only read, and those are answered next door now. The copy is a moment behind, which hardly anybody notices.", idea = "Bring the data to the people.", set = {two = 1}, panel = "lag"},
+  {from = "na", to = "geo", msg = "Writing", kind = "problem", t = "It still crosses the sea", say = "A change must go to America, because the real data is there. Whoever writes in Europe still waits about three times as long as an American, and one in five requests is a change.", idea = "A copy helps you read. It does not help you write.", panel = "far"},
+  {from = "na", to = "geo", msg = "Write anywhere", kind = "improvement", t = "Both sides may change it", say = "Now each region takes changes and tells the other one a moment later. Writing is quick everywhere. That is called **active-active**.", idea = "Quick for all. But is it right?", set = {wr = "any"}, panel = "far"},
+  {from = "na", to = "geo", msg = "Two at once", kind = "problem", t = "The bread wins, the milk is gone", say = "Ada in Boston and Ben in Berlin share a shopping list. Both add something within the same moment. The two regions do not know of each other yet, and the later change wipes out the other one.", idea = "Two truths cannot both win.", panel = "both"},
+  {from = "na", to = "geo", msg = "A home for each", kind = "solution", t = "One place for each thing", say = "Everybody’s own data has its home where they live, and is changed only there. A shared list has one home as well. Now most changes stay near, and nothing is lost.", idea = "Many regions, but one home for each thing.", set = {wr = "home"}, panel = "home"},
+  {from = "na", to = "geo", msg = "America is gone", kind = "impact", t = "Europe carries on", say = "One day the whole region is gone. Americans are sent to Europe. They wait longer, but it works. Only what was written in the last moment had not been copied yet.", idea = "This is the other reason for a second region.", set = {dead = 1}, panel = "dead"},
+  {from = "na", to = "geo", msg = "The last ticket", kind = "trade-off", t = "Here you have to wait", say = "There is one ticket left, and both sides want to sell it. If each decides alone, it is sold twice. For such things one place decides, and people far away wait a little.", idea = "What exists only once is decided in one place.", set = {dead = 0}, panel = "tick"},
+  {from = "na", to = "geo", msg = "The price", kind = "trade-off", t = "More than twice", say = "You pay for everything twice and for the copying as well. And every new part has to work in both regions. If your people live in one country, zones are enough.", idea = "Do it for the distance, or for the worst day.", panel = "cost"},
+  {from = "na", to = "geo", msg = "The whole design", kind = "complete design", t = "What to remember", say = "Let people read nearby. Give each piece of data one home, close to its owner. Let one place decide about money and tickets, and practise losing a region.", idea = "The sea stays wide. Cross it as rarely as you can.", panel = "sum"},
 ]
 
 [play]
@@ -160,18 +133,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Active-passive", text = ["A standby region takes over after a failover.", "Protects availability, not distant users' latency."], sim = "passive"},
-  {title = "Active-active with home regions", text = ["Users are served nearby; each record has one writer region.", "No conflicts; cross-region data is copied asynchronously."], sim = "home"},
-  {title = "Conflicts when anyone can write", text = ["Two regions can change the same record at once.", "Last-writer-wins loses data; use CRDTs, home regions or global consensus."], sim = "conflict"},
+  {title = "Active-passive", text = ["A standby region takes over after a failover.", "Protects availability, not distant users' latency."], sim = "live"},
+  {title = "Active-active with home regions", text = ["Users are served nearby; each record has one writer region.", "No conflicts; cross-region data is copied asynchronously."], sim = "live"},
+  {title = "Conflicts when anyone can write", text = ["Two regions can change the same record at once.", "Last-writer-wins loses data; use CRDTs, home regions or global consensus."], sim = "live"},
 ]
 choose = [
   {q = "A B2B app has customers in the US and Europe, and European customers need their data in the EU. Design?", option = [
-    {name = "One US region for everyone", grade = "Weak", text = "Slow for Europeans and breaks the residency requirement.", sim = "passive"},
-    {name = "Active-active with each tenant homed in its region", grade = "Strong", text = "Local latency, residency by design, no write conflicts.", sim = "home"},
+    {name = "One US region for everyone", grade = "Weak", text = "Slow for Europeans and breaks the residency requirement.", sim = "live"},
+    {name = "Active-active with each tenant homed in its region", grade = "Strong", text = "Local latency, residency by design, no write conflicts.", sim = "live"},
   ]},
   {q = "A global e-commerce site wants writes anywhere to cut latency. Which data can use last-writer-wins?", option = [
-    {name = "Stock levels and payments", grade = "Weak", text = "Lost updates mean overselling or wrong balances.", sim = "conflict"},
-    {name = "Profile settings and preferences; keep stock and payments on a home region or a consensus database", grade = "Strong", text = "Accept merges where harmless, avoid them where money is involved.", sim = "conflict"},
+    {name = "Stock levels and payments", grade = "Weak", text = "Lost updates mean overselling or wrong balances.", sim = "live"},
+    {name = "Profile settings and preferences; keep stock and payments on a home region or a consensus database", grade = "Strong", text = "Accept merges where harmless, avoid them where money is involved.", sim = "live"},
   ]},
 ]
 tradeoffs = [

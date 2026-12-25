@@ -73,49 +73,22 @@ note = "A second copy. The reverse proxy spreads requests and skips a copy that 
 
 # ---------- chapters ----------
 [[sim]]
-id = "forward"
-title = "A forward proxy acts for clients"
-intro = "An employee's laptop opens a website. The company routes all outgoing web traffic through a forward proxy."
-outro = "The website saw the company's proxy, not the employee. The proxy enforced company rules on the way out. That is a forward proxy: on the clients' side."
-data = {fwd = "blocklist: 2 sites"}
-stats = {"Requests checked" = "0", "Blocked" = "0"}
+id = "live"
+title = "Proxies, live"
+live = "proxies"
+intro = "A museum has one web server with 16 places, and each visitor needs one of them until the page has been sent. Visitors use phones, and phones are slow. The server never gets faster in this chapter. A door in front takes work away from it, piece by piece."
+outro = "You put a door in front of one server and gave it the encryption, the waiting, the files and the choice of the way. Then you broke the door. Now run the museum yourself."
 step = [
-  {from = "staff", to = "fwd", msg = "GET docs.example", talk = "I need these docs, please.", say = "The laptop does not connect to the site directly; it sends the request to the **forward proxy**.", stats = {"Requests checked" = "1"}},
-  {from = "fwd", to = "site", msg = "GET docs.example (as proxy)", talk = "Allowed. I'll fetch it under the company's address.", say = "The proxy checks its rules, then makes the request itself. The site sees the proxy's address.", ask = {q = "Who does a forward proxy act for?", options = ["The website", "The clients inside the company", "The database"], answer = 1, why = "It sits on the clients' side and represents them to the outside world."}},
-  {from = "site", to = "fwd", msg = "200 OK", talk = "Here are the docs.", say = "The reply comes back to the proxy, which can scan it for malware and cache it."},
-  {from = "fwd", to = "staff", msg = "the docs", talk = "Here you go.", say = "The employee gets the page. The company has a log of who went where, which it may need for security or compliance."},
-  {from = "staff", to = "fwd", msg = "GET blocked.example", talk = "And this site?", say = "A request to a blocked site.", stats = {"Blocked" = "1"}, ask = {q = "What will the forward proxy do with this request?", options = ["Fetch it and add a warning", "Refuse it without contacting the site", "Hand it to the site's reverse proxy"], answer = 1, why = "Policy is applied before any outside connection is made, so blocked sites never see the request."}},
-  {from = "fwd", to = "staff", msg = "403 blocked by policy", talk = "That one is not allowed here.", say = "The proxy refuses without ever contacting the site."},
-]
-
-[[sim]]
-id = "reverse"
-title = "A reverse proxy acts for servers"
-intro = "A user on a slow phone loads a page. Watch what the reverse proxy takes off the app servers' hands."
-outro = "The app worker was busy for 20 ms, not the 2 seconds the phone needed to download the reply. The proxy held the slow connection, and decrypted HTTPS, so the expensive workers stayed free."
-data = {app1 = "50 workers", rev = "cache: 0 items"}
-stats = {"App worker busy for" = "0 ms"}
-step = [
-  {from = "user", to = "rev", msg = "HTTPS GET /menu", talk = "The menu please. My signal is weak.", say = "The phone connects to the **reverse proxy**, which terminates HTTPS. The app servers never see the encryption."},
-  {from = "rev", to = "app1", msg = "GET /menu (plain)", talk = "Server A, this one's for you.", say = "The proxy picks a healthy app server and forwards the request over the fast internal network."},
-  {from = "app1", to = "rev", msg = "120 KB reply", talk = "Done: here is the whole page.", say = "The app server builds the reply and hands it all to the proxy at data-centre speed. Its worker is free again.", ms = 20, took = "the app's real work", stats = {"App worker busy for" = "20 ms"}, ask = {q = "Without the proxy buffering, how long would that worker be busy?", options = ["20 ms", "Until the slow phone had downloaded all 120 KB: about 2 seconds"], answer = 1, why = "The worker would trickle the reply out at the phone's speed. A proxy with an event loop holds slow connections almost for free."}},
-  {from = "rev", to = "user", msg = "120 KB, slowly", talk = "Sending it as fast as your signal allows.", say = "The proxy feeds the phone over 2 seconds, compressing the reply on the way (gzip or Brotli).", ms = 2000, took = "the phone's slow download, held by the proxy", data = {rev = "cache: /menu (60 s)"}},
-  {from = "user", to = "rev", msg = "GET /menu (another user)", talk = "Menu for me too.", say = "Another user asks for the same page, which may be cached for 60 seconds."},
-  {from = "rev", to = "user", msg = "from cache", talk = "I have that one already.", say = "The proxy answers from its cache. No app server involved at all."},
-]
-
-[[sim]]
-id = "route"
-title = "One address, many services"
-intro = "The reverse proxy also routes by path and stops sending to a server that has died."
-outro = "Users saw one address throughout. Behind it, the proxy routed by path and quietly stopped using the dead server. Load balancers and API gateways are reverse proxies specialised for exactly this."
-stats = {"Healthy app servers" = "2 of 2"}
-step = [
-  {from = "user", to = "rev", msg = "GET /api/orders", talk = "My orders.", say = "Requests to `/api/*` go to the app servers; `/static/*` could go to object storage."},
-  {from = "rev", to = "app2", msg = "→ B", talk = "Server B, please.", say = "The proxy balances across both app servers."},
-  {from = "rev", to = "app1", msg = "health check", talk = "Server A, are you alive?", say = "Server A has crashed.", down = ["app1"], stats = {"Healthy app servers" = "1 of 2"}},
-  {from = "user", to = "rev", msg = "GET /api/cart", talk = "My cart.", say = "The next request arrives.", ask = {q = "Where does it go?", options = ["Server A, it's A's turn", "Server B: A failed its checks and is skipped"], answer = 1, why = "A reverse proxy keeps a list of healthy backends and routes only to them."}},
-  {from = "rev", to = "app2", msg = "→ B", talk = "B again, A is out.", say = "B serves it. The user never sees the failure."},
+  {from = "staff", to = "fwd", msg = "One server", kind = "how it works", t = "The server does everything itself", say = "It opens the encrypted letter, builds the page, sends it, and hands out four pictures. While it sends, the place stays taken. Building takes 10 ms. Sending to a phone takes 120.", idea = "Most of the time it is only waiting for the phone.", panel = "time"},
+  {from = "staff", to = "fwd", msg = "More visitors", kind = "problem", t = "All places are taken", say = "Now 65 visitors a second. The processor is nearly idle, but all 16 places are held by phones that slowly take their data. New visitors wait in a line that grows.", idea = "A server can be full without doing much.", set = {rps = 65}, panel = "room"},
+  {from = "staff", to = "fwd", msg = "A door", kind = "solution", t = "Put a door in front", say = "A **reverse proxy** now stands between the visitors and the server. They know only its address. It takes over the encryption. That alone helps little: the server still waits for each phone.", idea = "Visitors talk to the door, not to the server.", set = {door = 1}, panel = "jobs"},
+  {from = "staff", to = "fwd", msg = "Waiting", kind = "solution", t = "Let the door do the waiting", say = "The server hands over the whole answer in 1 ms and is free again. The door keeps it and feeds the slow phone. It is built to hold thousands of open lines at once.", idea = "Move the waiting to somebody who is good at it.", set = {buf = 1}, panel = "time"},
+  {from = "staff", to = "fwd", msg = "Files", kind = "improvement", t = "The door can hand out files too", say = "Pictures are the same for everybody, so the server need not see those requests at all. The door has them. Now 500 visitors a second are easy.", idea = "What never changes does not need the server.", set = {files = 1, rps = 500}, panel = "jobs"},
+  {from = "staff", to = "fwd", msg = "Two services", kind = "solution", t = "One address, two servers", say = "Tickets move to a server of their own. Visitors notice nothing: same address, same lock in the browser. The door looks at the path, and /tickets goes to the other one.", idea = "Behind a door you can rebuild the house.", set = {two = 1}, panel = "path"},
+  {from = "staff", to = "fwd", msg = "Two kinds", kind = "insight", t = "Who is behind it?", say = "A **forward** proxy is the mirror image. It stands in front of people, for example in an office, and asks the internet for them. And one trap: the server now sees only the door's address. The real one is in a header.", idea = "In front of servers: reverse. In front of people: forward.", panel = "who"},
+  {from = "staff", to = "fwd", msg = "The door breaks", kind = "problem", t = "Everybody comes through here", say = "The door stops. Both servers are healthy and have nothing to do, because nobody can reach them. One part in front of everything is one part that can stop everything.", idea = "Who stands in front of all must not stand alone.", set = {down = 1}, panel = "broke"},
+  {from = "staff", to = "fwd", msg = "Two doors", kind = "solution", t = "A second one next to it", say = "There are two doors now. One is still broken, and the other takes everybody. A door keeps nothing important, so it is easy to have more of them.", idea = "Two doors, no single point that stops it all.", set = {doors = 2}, panel = "broke"},
+  {from = "staff", to = "fwd", msg = "The whole design", kind = "complete design", t = "What a front door is for", say = "Two doors take encryption, slow phones, files and the choice of the way. The two servers behind them only do what is their own work.", idea = "A load balancer, a CDN and an API gateway are all such doors.", set = {down = 0}, panel = "sum"},
 ]
 
 [play]
@@ -166,19 +139,19 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Forward proxies serve clients", text = ["Clients send everything through the forward proxy, which applies the organisation's rules, logs and caches, and fetches from the internet with its own address.", "Websites see the proxy, not the user, which is also why VPNs and privacy proxies hide a user's address."], sim = "forward"},
-  {title = "Reverse proxies protect servers", text = ["Terminating HTTPS, buffering slow clients and caching all move cheap, slow work off expensive app workers. With 50 workers and 2-second clients, an unbuffered app can serve about 25 requests a second; buffered, about 2,300.", "This is why NGINX in front of a Python or Ruby app server is the classic setup."], sim = "reverse"},
-  {title = "Routing and health checks", text = ["One public address can front many services, chosen by path or host name, and the proxy skips backends that fail health checks.", "Load balancers and API gateways are reverse proxies focused on exactly this; they are covered in their own lessons."], sim = "route"},
+  {title = "Forward proxies serve clients", text = ["Clients send everything through the forward proxy, which applies the organisation's rules, logs and caches, and fetches from the internet with its own address.", "Websites see the proxy, not the user, which is also why VPNs and privacy proxies hide a user's address."], sim = "live"},
+  {title = "Reverse proxies protect servers", text = ["Terminating HTTPS, buffering slow clients and caching all move cheap, slow work off expensive app workers. With 50 workers and 2-second clients, an unbuffered app can serve about 25 requests a second; buffered, about 2,300.", "This is why NGINX in front of a Python or Ruby app server is the classic setup."], sim = "live"},
+  {title = "Routing and health checks", text = ["One public address can front many services, chosen by path or host name, and the proxy skips backends that fail health checks.", "Load balancers and API gateways are reverse proxies focused on exactly this; they are covered in their own lessons."], sim = "live"},
 ]
 choose = [
   {q = "A Python app with 32 workers serves mobile users and times out under modest load, while CPU is low. Most fixable cause?", option = [
-    {name = "Workers are held by slow clients; put a buffering reverse proxy in front", grade = "Strong", text = "The workers are waiting on downloads, not working. Buffering frees them in milliseconds.", sim = "reverse"},
+    {name = "Workers are held by slow clients; put a buffering reverse proxy in front", grade = "Strong", text = "The workers are waiting on downloads, not working. Buffering frees them in milliseconds.", sim = "live"},
     {name = "Rewrite the app in a faster language", grade = "Weak", text = "CPU is low; the problem is waiting, not computing."},
     {name = "Add a forward proxy", grade = "Weak", text = "A forward proxy sits on the clients' side and does nothing for your servers."},
   ]},
   {q = "A company must make sure staff laptops cannot upload files to unapproved storage sites. What do you use?", option = [
     {name = "A reverse proxy in front of the company website", grade = "Weak", text = "That protects the company's servers, not the outbound traffic of its staff."},
-    {name = "A forward proxy (secure web gateway) that all outbound web traffic must pass", grade = "Strong", text = "It sees and controls every outbound request, with a log.", sim = "forward"},
+    {name = "A forward proxy (secure web gateway) that all outbound web traffic must pass", grade = "Strong", text = "It sees and controls every outbound request, with a log.", sim = "live"},
   ]},
 ]
 tradeoffs = [
