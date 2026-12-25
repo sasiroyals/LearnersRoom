@@ -45,7 +45,9 @@ const layout = async (page, key, sel) => { const L = await wide(page, sel); if (
     const tabs = await page.$$eval('#sd .sd-mode [role="tab"]', bs => bs.map(b => [b.dataset.mode, b.getAttribute('aria-selected')]));
     const order = tabs.map(t => t[0]).join(',');
     if (tabs[0] && tabs[0][1] !== 'true' || !tabs.length || tabs[0][0] !== 'watch') fail(key + '|default', `opens on ${JSON.stringify(tabs)}`);
-    if (!['watch,op,play', 'watch,play'].includes(order)) fail(key + '|order', `tabs ${order}`);
+    // a live chapter (13s-story.js, check_sd_live.cjs) has two modes: Run it yourself is part of Operate It (owner, 25 Dec 2026)
+    const live = await page.evaluate(() => window.LR_SD.prob().sim.some(s => s.live));
+    if (!(live ? ['watch,op'] : ['watch,op,play', 'watch,play']).includes(order)) fail(key + '|order', `tabs ${order}`);
     if (!order.includes('op')) fail(key + '|no-operate', 'no Operate it mode');
 
     // 2. Watch: Next changes the step
@@ -60,6 +62,7 @@ const layout = async (page, key, sel) => { const L = await wide(page, sel); if (
     // 3. Operate it
     if (order.includes('op')) {
       await page.click('#sd [data-mode="op"]');
+      if (live) await page.click('#sd [data-guide="1"]');
       await page.waitForSelector('#op-beat .op-h', { timeout: 20000 }).catch(() => fail(key + '|operate-open', 'Operate it did not open'));
       const via = await page.evaluate(id => { const m = lrMaybe('sdlabs'); const sc = m.OPLAB && m.OPLAB[id]; return sc ? sc.via || null : 'hand'; }, id);
       const allText = [];
@@ -105,7 +108,7 @@ const layout = async (page, key, sel) => { const L = await wide(page, sel); if (
     }
 
     // 4. Run it yourself
-    await page.click('#sd [data-mode="play"]');
+    await page.click(live ? '#sd [data-guide="0"]' : '#sd [data-mode="play"]');
     await page.waitForTimeout(400);
     if (!await page.$('#sd-playground:not([hidden]) > *')) fail(key + '|run', 'Run it yourself shows nothing');
     await layout(page, key + '|run', ['#sd-playground']);
@@ -113,6 +116,6 @@ const layout = async (page, key, sel) => { const L = await wide(page, sel); if (
   }
   await browser.close();
   console.log(`CASES-CHECKED ${checked}`);
-  console.log(fails.length ? `\n${fails.length} learning-mode problem(s) in ${checked} chapters` : `\nall ${checked} chapters: three modes in order, Watch first, Operate goals reachable`);
+  console.log(fails.length ? `\n${fails.length} learning-mode problem(s) in ${checked} chapters` : `\nall ${checked} chapters: modes in order, Watch first, Operate goals reachable`);
   process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

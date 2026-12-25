@@ -8,6 +8,7 @@
  "check_build_edit.cjs": 8,
  "check_build_parts.cjs": 5,
  "check_build_parts2.cjs": 4,
+ "check_build_servers.cjs": 30,
  "check_build_tools.cjs": 6,
  "check_bundles.cjs": 70,
  "check_catalog.cjs": 4,
@@ -56,8 +57,9 @@
  "check_sandbox.cjs": 150,
  "check_sd_board.cjs": 202,
  "check_sd_focus.cjs": 119,
- "check_sd_path.cjs": 40,
+ "check_sd_live.cjs": 35,
  "check_sd_modes.cjs": 720,
+ "check_sd_path.cjs": 40,
  "check_sd_workspace.cjs": 67,
  "check_session_engines.cjs": 60,
  "check_sql.cjs": 31,
@@ -75,6 +77,5 @@
  "check_two_learners.cjs": 30,
  "check_under.cjs": 45,
  "check_workspace.cjs": 33,
- "check_xss.cjs": 20,
- "check_build_servers.cjs": 30
+ "check_xss.cjs": 20
 }

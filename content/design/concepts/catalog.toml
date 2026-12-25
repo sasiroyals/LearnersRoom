@@ -144,9 +144,9 @@ needs = ["http-apis"]
 # ---------- Capacity and performance ----------
 [[concept]]
 id = "latency"
-title = "Latency and estimates"
+title = "Latency and throughput"
 stage = "capacity"
-focus = "Numbers every engineer should know, and quick maths"
+focus = "Queues, slow tails, distance and quick maths"
 needs = ["request-lifecycle"]
 deeper = ["sql/query-performance"]
 

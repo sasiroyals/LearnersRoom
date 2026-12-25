@@ -156,6 +156,7 @@
    "sdFmt(P.summary)": 1,
    "sdFmt(S.intro || 'Press Start to send the first request.')": 1,
    "sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')": 1,
+   "sdFmt(S.outro)": 1,
    "sdFmt(d)": 1,
    "sdFmt(n.note||'')": 1,
    "sdFmt(o)": 1,
@@ -172,6 +173,7 @@
    "sdUI.focus": 1,
    "sdUI.panel": 1,
    "sdWaterfall(S)": 1,
+   "stWords(S, sd.k)": 1,
    "ways": 1
   },
   "12a-arch.js": {
@@ -234,6 +236,27 @@
    "sdFmt(g.text)": 1,
    "sdFmt(x.t)": 1,
    "x.cls": 1
+  },
+  "13s-story.js": {
+   "S.n": 1,
+   "ST_PLATE": 2,
+   "ST_SLOW": 1,
+   "c.k": 1,
+   "done.size": 1,
+   "h": 1,
+   "i": 1,
+   "lg(S.rps)": 1,
+   "s3Grid(ST_F, 'st-fl')": 1,
+   "s3Image(ST_F, s3Light(tint), 's3-light')": 1,
+   "s3Image(ST_F, s3Picture(n.kind, tint, {n:n.n, down:n.down, bad:n.state==='over', yaw:ST_YAW}), 's3-pic')": 1,
+   "sdFmt(O.goals[hit].win)": 1,
+   "sdFmt(O.goals[next].text)": 1,
+   "sdFmt(O.why(st.c, st.M))": 1,
+   "sdFmt(g.text)": 1,
+   "sdFmt(g.win)": 1,
+   "seg('panel', 'Picture on the board', O.panels)": 1,
+   "seg(g.k, g.t, g.o)": 1,
+   "w": 1
   },
   "15-labs.js": {
    "L.controls(S)": 1,

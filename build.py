@@ -1058,7 +1058,7 @@ BUNDLES: list[tuple[str, str, tuple[str, ...]]] = [
 ] + [(f"{deck}-{n}", rf"\.{var}{'\\+' if added else ''}\.heavy\.{n}$", (HEAVY_FAMILY[deck],)) for (var, added), deck in HEAVY_BUNDLE.items() for n in range(HEAVY_SLOTS)] + [
     ("dsa", r"^(21-|26|27-|28)", ("kit",)),
     ("i150", r"^29", ("dsa", "pyrun")),
-    ("sd", r"^(12|13-|20-|70-)", ("kit",)),
+    ("sd", r"^(12|13[-st]|20-|70-)", ("kit",)),
     ("sdlabs", r"^15", ("sd", "kit")),
     ("build", r"^24", ("sd",)),
     ("drills", r"^22", ("course",)),

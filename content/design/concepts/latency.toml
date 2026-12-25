@@ -1,10 +1,10 @@
 id = "latency"
-title = "Latency and estimates"
+title = "Latency and throughput"
 stage = "capacity"
-focus = "Numbers every engineer should know, and quick maths"
+focus = "Queues, slow tails, distance and quick maths"
 lab = "estimate"
 icon = "service"
-summary = "Good designers carry a small table of numbers in their heads: how long memory, a database, a disk and the internet take, and how to turn `100 million users` into requests a second and terabytes a year. With those, you can tell in seconds whether a design will be fast enough and how big it must be."
+summary = "**Latency** is how long one request takes. **Throughput** is how many a system answers each second. See what pushes them apart: queues, distance, slow parts and slow disks. Then turn users into requests a second and tell whether a design will hold."
 analogy = "Planning a trip across town. You know a walk to the corner shop takes 2 minutes, a bus ride 20, and a flight to another country a whole day. You do not need exact times to know that a plan with three flights in it will not get you home for dinner."
 edge = [["client", "svc"], ["svc", "cache"], ["svc", "db"], ["svc", "store"], ["svc", "far"]]
 
@@ -61,6 +61,29 @@ tools = "Any server on another continent"
 x = 610
 y = 460
 note = "A round trip from London to Sydney is about **250 to 300 ms**, set by the speed of light in fibre."
+
+# ---------- the live chapter (src/js/13s-story.js; every number comes from the model in 13t-latency.js) ----------
+[[sim]]
+id = "live"
+title = "Latency and throughput, live"
+live = "latency"
+intro = "Stagelight sells concert tickets from one server. Follow it from a quiet morning to the minute a big tour goes on sale. Everything on the board is a running model: press Next step and watch what the traffic does."
+outro = "You watched a queue form, removed it with servers, met a delay no server can remove, and traded a few milliseconds for a lot of throughput. Now operate the same system yourself."
+step = [
+  {from = "client", to = "svc", msg = "One request", kind = "how it works", t = "How long does one request take?", say = "A fan opens a ticket page. The request crosses the network, gets about **20 ms** of work, and the answer travels back. That whole wait is **latency**.", idea = "Latency is measured by the person who waits, from click to answer.", set = {rps = 20}},
+  {from = "client", to = "svc", msg = "Many requests", kind = "how it works", t = "How many can it handle?", say = "Four times as many fans arrive. The server has **four workers**, so it answers several requests at once. The number answered each second is **throughput**. Latency hardly moved.", idea = "Latency is about one request. Throughput is about all of them.", set = {rps = 80}},
+  {from = "client", to = "svc", msg = "A busy evening", kind = "problem", t = "Sometimes everyone comes at once", say = "The four workers can do 200 requests a second and only 150 arrive. But they arrive at random. When five come together, one waits, shown in amber.", idea = "A queue can form long before a server is full.", set = {rps = 150}, panel = "curve"},
+  {from = "client", to = "svc", msg = "Almost full", kind = "problem", t = "The last few percent hurt the most", say = "Traffic grew by a quarter. The slowest requests got far slower, because a worker is almost never free when a burst arrives. Watch the dot climb the curve.", idea = "Plan to run at 60 to 70% busy, not 95%.", set = {rps = 190}, panel = "curve"},
+  {from = "client", to = "svc", msg = "Tickets on sale", kind = "problem", t = "Past the limit, the line never ends", say = "Now 240 a second arrive and only 200 can leave. The other 40 join the line, every second. The server works as hard as it can and every new fan waits longer than the last.", idea = "An overloaded server is not slow. It is getting slower.", set = {rps = 240}, panel = "grow"},
+  {from = "client", to = "svc", msg = "The rush eases", kind = "impact", t = "The average hides the unlucky fans", say = "The rush drops to 170 a second and the line clears. The average looks fine again, but look at the right end: one fan in a hundred still waits several times longer.", idea = "Watch p99, the time 99 in 100 requests beat. Averages hide the pain.", set = {rps = 170}, panel = "tail"},
+  {from = "client", to = "svc", msg = "Three servers", kind = "solution", t = "Add servers, remove the waiting", say = "The sale is back at 240 a second. A **load balancer** arrives with two more servers and hands each request to a free worker. The work still takes 20 ms. Only the waiting is gone.", idea = "More servers add throughput. They cut latency only while there is a queue.", set = {rps = 240, n = 3}, panel = "cost"},
+  {from = "client", to = "svc", msg = "Fans in Sydney", kind = "limit", t = "Distance is latency too", say = "The tour adds Australia. The servers in London are just as free as before, yet every answer is far slower: light needs time to cross the world and come back.", idea = "No faster server fixes distance. Only moving closer does.", set = {place = "Sydney"}, panel = "road"},
+  {from = "client", to = "svc", msg = "Count them", kind = "insight", t = "How many are in flight?", say = "Count the dots on the board. The same 240 a second now fill the road, because each one stays on it longer. Traffic times time gives the number, and the count agrees.", idea = "In flight = arrivals a second × seconds each. Use it to size pools, workers and memory.", panel = "little"},
+  {from = "client", to = "svc", msg = "Ask six parts", kind = "problem", t = "One page, six answers to wait for", say = "Back in London, the search page asks **six** search parts and waits for all of them. Each part is slow only one time in a hundred, but a page is slow if **any** of the six is.", idea = "The more parts a page waits for, the more often it meets a slow one.", set = {place = "London", fan = 6}, panel = "fan"},
+  {from = "client", to = "svc", msg = "Save each order", kind = "problem", t = "The line moved to the database", say = "Now every request is an order that must be saved. The disk saves one order at a time and cannot keep up with 240 a second. The app servers are fine. The queue is in a new place.", idea = "Fix one limit and the next one appears. Always ask where the line is now.", set = {fan = 0, save = "one"}, panel = "disk"},
+  {from = "client", to = "svc", msg = "Save together", kind = "solution", t = "Wait a little, save a lot more", say = "The database now collects the orders that arrive close together and saves them in **one** commit. Each order waits a few milliseconds for company, and the same disk saves many times more.", idea = "Batching trades a little latency for a lot of throughput.", set = {save = "batch"}, panel = "batch"},
+  {from = "client", to = "svc", msg = "The whole design", kind = "complete design", t = "The design that sold the tour", say = "Follow one request: load balancer, a free worker, six search parts at once, a shared commit, and back. Fans in Sydney get servers near them. Every part is here because you saw what happens without it.", idea = "Servers buy throughput and cost money. Batches buy throughput and cost milliseconds. Closeness buys latency and costs a second site.", set = {place = "Sydney", near = 1, fan = 6, rps = 400}, panel = "sum"},
+]
 
 # ---------- chapters ----------
 [[sim]]

@@ -16,6 +16,7 @@ import { evOpen, evStop } from './12d-evolution.js';
 import { chCtaBind, chLessonCta, chTopBtn } from './12y-sd-build-cta.js';
 import { sdNextDeck } from './12z-sd-start.js';
 import { plStart, plStop } from './13-play.js';
+import { stOperate, stShow, stStop, stWords } from './13s-story.js';
 import { RIG_GLYPH, RIG_KINDS } from './17-rig.js';
 import { s3Fit, s3Grid, s3Image, s3Light, s3Picture, s3Plate, s3Road } from './17b-scene.js';
 import { OPS, OP_LABS, opStart, opStop } from './20-ops.js';
@@ -187,7 +188,7 @@ window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = set
 /* `code` and **bold** inside content strings */
 export function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 export function sdProb(){ return sdStore()[sd.id]; }
-export function sdStop(){ if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof lrMaybe('sdlabs').labStop==='function') lrMod('sdlabs').labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
+export function sdStop(){ stStop(); if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof lrMaybe('sdlabs').labStop==='function') lrMod('sdlabs').labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
 
 /* an open concept or problem needs its lesson content (build.py HEAVY): fetch that bundle first */
 export function sdNeeds(){ const r = sd.view==='prob' && sd.id && (SD_CONCEPTS[sd.id] || SD_PROBLEMS[sd.id]); return r && r._b && !lrHas(r._b) ? r._b : null; }
@@ -264,14 +265,14 @@ export function sdOpenNow(id, sim=0, cat){
   sd.deck = sdDeckOf(id);
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
   sd.view = 'prob'; sd.id = id; sd.sim = sim; arReset(); sdTopics(false);
-  sd.mode = 'watch'; sd.k = 0;   /* every lesson opens on Watch it step by step: understand it, then Operate it, then Run it yourself (owner, 10 Dec) */ sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
+  sd.mode = 'watch'; sd.k = 0; sd.guide = false;   /* every lesson opens on Watch it step by step: understand it, then Operate it, then Run it yourself (owner, 10 Dec) */ sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
   store.set('lr.sd.last', id); lrMark('sd', id);
   if(mode!=='design'){ sdNextDeck(sd.deck); setMode('design'); } else renderDesign();   /* opening one from anywhere shows the page */
   const s = $('#sd'); if(s) s.scrollTop = 0;
 }
 
 export function sdRenderProb(){
-  const P = sdProb(), root = $('#sd'), hasOp = typeof OPS!=='undefined' && (!!OPS[sd.id] || OP_LABS.has(sd.id));
+  const P = sdProb(), root = $('#sd'), live = (P.sim.find(s=> s.live) || {}).live, hasOp = !!live || typeof OPS!=='undefined' && (!!OPS[sd.id] || OP_LABS.has(sd.id));
   if(sd.mode==='op' && !hasOp) sd.mode = 'watch';
   root.className = 'sd view-prob' + (sd.mode==='op' ? ' sd-opmode' : '');
   const isC = sdIsC(), ready = sdCatalog().filter(c=>sdStore()[c.id]);
@@ -297,7 +298,8 @@ export function sdRenderProb(){
   ${sdDrawerHtml(ri, ready, isC)}
   <section class="sd-sim" aria-label="Simulation">
     <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><p class="sd-meta">${facts}</p><p class="sd-sum">${sdFmt(P.summary)}</p></div>
-    ${P.play || P.lab || hasOp ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode==='watch'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button>${hasOp ? `<button role="tab" data-mode="op" aria-selected="${sd.mode==='op'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Operate it</button>` : ''}<button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
+    ${P.play || P.lab || hasOp ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode==='watch'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>${live ? 'Watch It' : 'Watch it step by step'}</button>${hasOp ? `<button role="tab" data-mode="op" aria-selected="${sd.mode==='op'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>${live ? 'Operate It' : 'Operate it'}</button>` : ''}${live ? '' : `<button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button>`}</div>` : ''}
+    ${live && (OPS[sd.id] || OP_LABS.has(sd.id)) ? `<div class="seg-tabs sd-run" role="tablist" aria-label="Operate It" ${sd.mode==='op' ? '' : 'hidden'}><button role="tab" data-guide="0" aria-selected="${!sd.guide}">The live system</button><button role="tab" data-guide="1" aria-selected="${!!sd.guide}">Estimate its size</button></div>` : ''}
     ${P.play && P.lab ? `<div class="seg-tabs sd-run" role="tablist" aria-label="Run it yourself" ${sd.mode==='play' ? '' : 'hidden'}><button role="tab" data-run="live" aria-selected="${sd.run!=='lab'}"><span class="sd-live-dot" aria-hidden="true"></span>Live traffic</button><button role="tab" data-run="lab" aria-selected="${sd.run==='lab'}">Experiment</button></div>` : ''}
     <div id="sd-playground" class="sd-playground" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? '' : 'hidden'}></div>
     <div class="sd-watch-wrap" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? 'hidden' : ''}>
@@ -335,8 +337,10 @@ export function sdRenderProb(){
   });
   root.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=>{ sd.mode = b.dataset.mode; sdStop(); sdRenderProb(); });
   sdGo(sd.k, false);
-  if(sd.mode==='op'){ if(OPS[sd.id]) opStart(sd.id); else opLabStart(sd.id); }
+  if(sd.mode==='op' && live && !sd.guide) stOperate(live);
+  else if(sd.mode==='op'){ if(OPS[sd.id]) opStart(sd.id); else opLabStart(sd.id); }
   else if(sd.mode==='play'){ if(P.lab && (!P.play || sd.run==='lab')) labStart(P.lab); else if(P.play) plStart(); }
+  root.querySelectorAll('[data-guide]').forEach(b=> b.onclick = ()=>{ sd.guide = b.dataset.guide==='1'; sdStop(); sdRenderProb(); });
   root.querySelectorAll('[data-run]').forEach(b=> b.onclick = ()=>{ sd.run = b.dataset.run; sdStop(); sdRenderProb(); });
   sdRenderWalk();
   if(ar.on) arShow();
@@ -353,7 +357,7 @@ export function sdPlay(){
   const S = sdProb().sim[sd.sim];
   if(sd.k >= S.step.length) sdGo(0, false);
   sdGo(sd.k+1, true);
-  sd.play = setInterval(()=>{ if(sd.k >= S.step.length || sd.pending) return sdPause(); sdGo(sd.k+1, true); }, RM ? 3200 : 3600);
+  sd.play = setInterval(()=>{ if(sd.k >= S.step.length || sd.pending) return sdPause(); sdGo(sd.k+1, true); }, S.live ? 9000 : RM ? 3200 : 3600);
   sdSyncPlay();
 }
 export function sdPause(){ if(sd.play){ clearInterval(sd.play); sd.play = null; } sdSyncPlay(); }
@@ -396,6 +400,13 @@ export function sdMsFmt(ms){ return ms >= 1000 ? (Math.round(ms/100)/10)+' s' : 
 export function sdTotal(S, k){ let t = 0; for(let i=0;i<k;i++){ const x = sdTime(S.step[i]); if(!x.wait) t += x.ms; } return t; }
 export function sdToolsFor(id){ const n = sdProb().node.find(n=>n.id===id); return n && n.tools ? n.tools : ''; }
 
+/* a live chapter's words stand beside the board, on top of the lesson panel, so the board and what it means are seen
+   together; every other chapter keeps them under the board */
+export function sdLiveLayout(on){
+  const cap = $('#sd-cap'), walk = $('#sd-walkpanel'), body = $('#sd-watchbody'), side = on && innerWidth > 980 && !sdUI.focus && sdUI.panel; if(!cap || !walk || !body) return;
+  $('#sd').classList.toggle('sd-live', on);
+  if(side && cap.parentElement!==walk) walk.prepend(cap); else if(!side && cap.parentElement!==body) $('#sd-steps').before(cap);
+}
 export const sdAkey = (k)=> sd.id+'|'+sd.sim+'|'+k;
 export function sdGo(k, animate){
   const P = sdProb(), S = P.sim[sd.sim], n = S.step.length;
@@ -405,12 +416,13 @@ export function sdGo(k, animate){
   const nx = S.step[k-1];
   if(k === sd.k+1 && nx && nx.ask && !(sdAkey(k) in sd.answers)){ sd.pending = k; sdPause(); return sdAsk(S, nx); }
   sd.pending = 0;
-  sdFitBoard(S);
+  if(!S.live) sdFitBoard(S);
   sd.k = k;
   const st = sd.k ? S.step[sd.k-1] : null;
-  sdDraw(S, st, animate && !RM);
+  if(S.live) stShow(S, sd.k, animate && !RM); else sdDraw(S, st, animate && !RM);
   const cap = $('#sd-cap');
-  if(st){
+  if(S.live){ sdLiveLayout(true); cap.innerHTML = stWords(S, sd.k); cap.scrollTop = 0; }
+  else if(st){
     const words = sdWords(S, sd.k);
     cap.innerHTML = `<div class="sd-count">Step <b>${sd.k}</b> of ${n}${st.to && st.from!==st.to ? ` · <span class="sd-hop">${esc(sdLabel(st.from))} → ${esc(sdLabel(st.to))}</span>` : ` · <span class="sd-hop">${esc(sdLabel(st.from))}</span>`}</div>`
       /* the part's words are already in its speech bubble on the board: said once, kept for screen readers */
@@ -433,11 +445,13 @@ export function sdGo(k, animate){
     const asks = S.step.map((s,i)=>s.ask ? sd.answers[sdAkey(i+1)] : undefined).filter(v=>v!==undefined);
     const right = S.step.filter((s,i)=>s.ask && sd.answers[sdAkey(i+1)]===s.ask.answer).length;
     sdWatched(sd.id, sd.sim, P.sim.length); const chip = document.querySelector(`#sd .sd-chapters [data-scen="${sd.sim}"]`); if(chip) chip.classList.add('done');
-    cap.innerHTML += (sdIsC() ? `<p class="sd-whole-note">The diagram now shows <b>every part of this concept</b>: the lit links are the path you just followed, the faint ones are used by the other chapters.</p>` : `<p class="sd-whole-note">The diagram now shows the <b>whole architecture</b>: the lit links are the path you just followed, the faint ones are used by the other scenarios.</p>`) + `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>` + sdNextUp() + sdBudget(S);
+    if(S.live) cap.innerHTML += `<div class="sd-done"><p>${sdFmt(S.outro)}</p></div><button type="button" class="btn primary sd-nextup" id="sd-nextup" data-mode-go="op">Now operate it yourself</button>`;
+    else cap.innerHTML += (sdIsC() ? `<p class="sd-whole-note">The diagram now shows <b>every part of this concept</b>: the lit links are the path you just followed, the faint ones are used by the other chapters.</p>` : `<p class="sd-whole-note">The diagram now shows the <b>whole architecture</b>: the lit links are the path you just followed, the faint ones are used by the other scenarios.</p>`) + `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>` + sdNextUp() + sdBudget(S);
     const nc = $('#sd-nextc'); if(nc) nc.onclick = ()=> sdOpen(nc.dataset.go);
     chCtaBind(cap);
     const nx = $('#sd-nextup'); if(nx) nx.onclick = ()=>{ const t = nx.dataset; if(t.modeGo) document.querySelector(`#sd .sd-mode [data-mode="${t.modeGo}"]`).click(); else if(t.arch) arOpen(); else if(t.ch) sdScenario(+t.ch); else if(t.go) sdOpen(t.go); else { sd.sec = 0; sdRenderWalk(); if(innerWidth<=980) $('.sd-walk').scrollIntoView({behavior:RM?'auto':'smooth'}); } };
   }
+  if(!S.live) sdLiveLayout(false);
   sdBar();
   $('#sd-steps').innerHTML = S.step.map((s,i)=>`<li class="${i<sd.k-1?'done':i===sd.k-1?'on':''}"><button type="button" data-k="${i+1}"><span class="sd-n">${i+1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span>${s.ask?'<span class="sd-q" title="A question to guess">?</span>':''}</button></li>`).join('');
   $('#sd-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ sdPause(); sdGo(+b.dataset.k, +b.dataset.k===sd.k+1); });
@@ -704,7 +718,7 @@ export function sdZoom(c, end){
   const said = sdUnion([...svg.querySelectorAll('.sd-data, .sd-work')].map(sdBB));
   /* room round the parts for what they say; then whatever is written must be inside too */
   const T = sdUnion([{x:parts.x - 6, y:parts.y - 4, w:parts.w + 12, h:parts.h + 8}, said && {x:said.x - 6, y:said.y - 6, w:said.w + 12, h:said.h + 12}]), U = sdUnion([T, {x:parts.x - 95, y:parts.y - 55, w:parts.w + 190, h:parts.h + 80}]);
-  const w = Math.min(SD_W, Math.max(SD_W/SD_NEAR, U.w, U.h*r)), h = w/r;
+  const w = Math.max(Math.min(SD_W, Math.max(SD_W/SD_NEAR, U.w, U.h*r)), T.w, T.h*r), h = w/r;
   /* what is there stays in the middle (the floor goes on past the edge of the parts' own area), and nothing of it is cut */
   const mid = (at, size, lo, len)=> Math.max(lo + len - size, Math.min(lo, at - size/2));
   svg.setAttribute('viewBox', [mid(U.x + U.w/2, w, T.x, T.w), mid(U.y + U.h/2, h, T.y, T.h), w, h].map(v=> v.toFixed(1)).join(' '));
