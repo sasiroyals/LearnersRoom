@@ -16,9 +16,12 @@ const GO = 0, WAIT = 1, WORK = 2;
 /* even: requests come at a steady beat instead of at random, for a story about one request */
 export function kPlay({n, rate, seed, make, setup, keep, look = 0, even}){
   const R = kRand(seed || 7), gap = m=> even ? m*(.8 + .4*R()) : -Math.log(1 - R())*m, H = [], out = []; let seq = 0, left = n;
-  const less = (a, b)=> a.t < b.t || a.t===b.t && a.i < b.i;
-  const push = (t, f)=>{ const e = {t, i:seq++, f}; let k = H.length; H.push(e); while(k){ const p = k - 1 >> 1; if(!less(e, H[p])) break; H[k] = H[p]; k = p; } H[k] = e; };
-  const pop = ()=>{ const top = H[0], e = H.pop(); if(H.length){ let k = 0; for(;;){ let c = 2*k + 1; if(c >= H.length) break; if(c + 1 < H.length && less(H[c + 1], H[c])) c++; if(!less(H[c], e)) break; H[k] = H[c]; k = c; } H[k] = e; } return top; };
+  /* the queue of what happens next: a heap in three plain lists (time, order, action), so a long run makes no garbage */
+  const Q = [], O = []; let size = 0;
+  const push = (t, f)=>{ const i = seq++; let k = size++; while(k){ const p = k - 1 >> 1, q = Q[p]; if(q <= t) break; Q[k] = q; O[k] = O[p]; H[k] = H[p]; k = p; } Q[k] = t; O[k] = i; H[k] = f; };   /* of two at the same time, the older one goes first */
+  const pop = ()=>{ const f = H[0]; s.t = Q[0]; const n = --size, t = Q[n], i = O[n], e = H[n]; H[n] = null; let k = 0;
+    for(;;){ let c = 2*k + 1; if(c >= n) break; const d = c + 1; if(d < n && (Q[d] < Q[c] || Q[d]===Q[c] && O[d] < O[c])) c = d; const q = Q[c]; if(q > t || q===t && O[c] > i) break; Q[k] = q; O[k] = O[c]; H[k] = H[c]; k = c; }
+    if(n){ Q[k] = t; O[k] = i; H[k] = e; } return f; };
   const s = {t:0, R, exp:m=> -Math.log(1 - R())*m, on:()=> left > 0, at:(t, f)=> push(t, f),
     st:(id, c, o)=> Object.assign({id, c, busy:0, q:[], done:0, work:0, used:0, idle:[]}, o),
     /* a place in S is given back: the first in line gets it */
@@ -46,7 +49,7 @@ export function kPlay({n, rate, seed, make, setup, keep, look = 0, even}){
   const arrive = ()=>{ const r = {t0:s.t, t3:Infinity, leg:[], i:n - left}; out.push(r); left--; step(r, make(r, s), null); if(left > 0) push(s.t + gap(1000/(typeof rate==='function' ? rate(s.t) : rate)), arrive); };
   if(setup) setup(s);
   push(gap(1000/(typeof rate==='function' ? rate(0) : rate)), arrive);
-  while(H.length){ const e = pop(); s.t = e.t; e.f(); }
+  while(size) pop()();
   if(keep) out.sort((a, b)=> a.t0 - b.t0);
   if(keep) out.forEach(r=>{ r.show = Math.max(r.t3, ...r.leg.map(l=> l[4])); });
   out.sim = s; return out;

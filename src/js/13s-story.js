@@ -60,10 +60,25 @@ export function stSet(c, o = {}){
   [...st.wires].forEach(([k, w])=>{ if(!keys.has(k)){ st.wires.delete(k); w.el.remove(); } });
   st.sc.edges.forEach(([a, b])=>{ const k = a + '|' + b; if(st.wires.has(k)) return; const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('class', 'st-wire' + (go ? ' grow' : '')); el.setAttribute('pathLength', 1); if(go) el.style.setProperty('--at', (late*130 + 260) + 'ms'); st.gW.append(el); st.wires.set(k, {a, b, el}); });
   /* new traffic for the new setting. A full system starts in its everyday state; one that cannot keep up starts empty, so the line is seen growing */
-  st.q = L.run(c, 4000, 1 + ++st.runs); st.t = stFrom(); st.hold = go && late ? now + 650 : 0;
+  const no = 1 + ++st.runs, play = ()=>{ if(st.runs + 1!==no || st.L!==L) return; st.q = L.run(c, 4000, no); if(RM) stLive(); };
+  st.q = null; stSoon(play);   /* the step is shown first, its traffic is played right after */
+  st.t = stFrom(); st.hold = go && late ? now + 650 : 0;
   stCards(go && was); stPanel(); stFrame(go);
   if(!st.raf) st.raf = requestAnimationFrame(stTick);
-  if(RM){ stPlace(now); stLive(); }
+  if(RM) stPlace(now);
+}
+/* after the next picture is on the screen */
+const stSoon = f=> requestAnimationFrame(()=> setTimeout(f, 0));
+/* While a step is being read, the steps after it are worked out in small pieces (the model keeps its answers), so Next
+   answers at once. The first screen has no traffic, so that is when most of it happens. On a slow computer the first
+   piece shows it, and the rest waits until the reader does something on the page. */
+function stAhead(S, k){
+  clearTimeout(st.ahead); const L = st.L, host = st.host, jobs = [], small = innerWidth <= 640, on = ()=> st.L===L && st.host===host && host.isConnected;
+  for(let i = k + 1; i <= S.step.length; i++){ const c = stCfg(S, i), p = L.panels[S.step[i - 1].panel]; jobs.push(()=> L.solve(c), ()=>{ L.scene(c, small); if(p) p(c, L.solve(c)); }); }
+  const next = ()=>{ if(!on() || !jobs.length) return; const t = performance.now(); jobs.shift()(); const d = performance.now() - t;
+    if(d > 80 && !st.used){ const go = ()=>{ if(st.used) return; st.used = true; if(on()) st.ahead = setTimeout(next, 60); }; ['pointermove', 'pointerdown', 'keydown'].forEach(e=> addEventListener(e, go, {once:true, passive:true})); return; }
+    st.ahead = setTimeout(next, Math.max(20, d)); };
+  st.ahead = setTimeout(next, k ? 900 : 300);   /* after a step the parts first come to rest */
 }
 function stNode(g, n, go, at){
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'g'), tint = RIG_KINDS[SD_RIG[n.kind] || n.kind].tint;
@@ -190,6 +205,7 @@ export function stShow(S, k, animate){
   if(st.host!==host || !$('#st-stage')){ stMount(host, L, S.title); }
   st.replay = ()=>{ if(k){ stSet(stCfg(S, k - 1), {panel:k > 1 ? S.step[k - 2].panel : null}); setTimeout(()=>{ if(st.host===host && $('#st-stage')) stSet(stCfg(S, k), {animate:true, panel:s.panel}); }, 500); } else stSet(stCfg(S, 0)); };
   stSet(stCfg(S, k), {animate, panel:s && s.panel});
+  stAhead(S, k);
 }
 /* the words of a step: a title, two or three sentences, the idea to keep, and what the step changed (from the model) */
 export function stWords(S, k){
