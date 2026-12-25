@@ -78,7 +78,8 @@ function stAhead(S, k){
   const next = ()=>{ if(!on() || !jobs.length) return; const t = performance.now(); jobs.shift()(); const d = performance.now() - t;
     if(d > 80 && !st.used){ const go = ()=>{ if(st.used) return; st.used = true; if(on()) st.ahead = setTimeout(next, 60); }; ['pointermove', 'pointerdown', 'keydown'].forEach(e=> addEventListener(e, go, {once:true, passive:true})); return; }
     st.ahead = setTimeout(next, Math.max(20, d)); };
-  st.ahead = setTimeout(next, k ? 900 : 300);   /* after a step the parts first come to rest */
+  /* after a step the parts first come to rest; for a reader who steps on quickly, or without motion, there is nothing to wait for */
+  const now = performance.now(), quick = now - (st.step || -1e9) < 1500; st.step = now; st.ahead = setTimeout(next, !k ? 300 : RM || quick ? 60 : 900);
 }
 function stNode(g, n, go, at){
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'g'), tint = RIG_KINDS[SD_RIG[n.kind] || n.kind].tint;
@@ -148,7 +149,8 @@ function stCam(now){
 /* where parts stand now, and the wires between them */
 function stPlace(now){
   st.nodes.forEach(g=>{ const k = stEase(stPart(now, g.t0, 750)); g.x = g.from[0] + (g.to[0] - g.from[0])*k; g.y = g.from[1] + (g.to[1] - g.from[1])*k; const p = g.p = ST_F.at(g.x, g.y), s = `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`; if(g.s!==s){ g.s = s; g.el.setAttribute('transform', s); } });
-  const o = [...st.nodes.values()].sort((a, b)=> a.p.y - b.p.y).map(g=> g.n.id).join(); if(o!==st.order){ st.order = o; [...st.nodes.values()].sort((a, b)=> a.p.y - b.p.y).forEach(g=> st.gN.append(g.el)); }
+  /* nearer parts are drawn over the ones behind them: by their place in the scene, which the size of the words never changes */
+  const all = [...st.nodes.values()], far = g=> Math.round(ST_F.at(g.n.x0 ?? g.n.x, g.n.y0 ?? g.n.y).y), o = all.map(g=> [far(g), g]).sort((a, b)=> a[0] - b[0] || (a[1].n.id < b[1].n.id ? -1 : 1)).map(v=> v[1]), ids = o.map(g=> g.n.id).join(); if(ids!==st.order){ st.order = ids; o.forEach(g=> st.gN.append(g.el)); }
   st.wires.forEach(w=>{ const A = st.nodes.get(w.a), B = st.nodes.get(w.b); if(!A || !B) return; const key = A.s + B.s; if(w.key===key) return; w.key = key;
     const P = w.P = s3Road(ST_F, A.p, B.p); w.el.setAttribute('d', `M${P[0]}C${P[1]} ${P[2]} ${P[3]}`);
     w.at = t=>{ const u = 1 - t, a = u*u*u, b = 3*u*u*t, c = 3*u*t*t, d = t*t*t; return [a*P[0][0] + b*P[1][0] + c*P[2][0] + d*P[3][0], a*P[0][1] + b*P[1][1] + c*P[2][1] + d*P[3][1]]; };

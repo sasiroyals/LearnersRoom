@@ -29,20 +29,19 @@ export function kPlay({n, rate, seed, make, setup, keep, look = 0, even}){
     /* something that is not a user's request (a health check, a copy to a replica): drawn, never counted */
     side(g, o){ const r = Object.assign({t0:s.t, t3:Infinity, leg:[], bg:1}, o); out.push(r); step(r, g(r), null); return r; }};
   const next = S=>{ while(S.busy < S.c && S.q.length){ const w = S.lifo ? S.q.pop() : S.q.shift(); if(w.gone) continue; S.busy++; w.go(); } };
-  const leg = (r, l)=>{ if(keep) r.leg.push(l); return l; };
   function step(r, g, end){
     const x = g.next(); if(x.done){ if(end) end(); else r.t3 = s.t; return; }
     const v = x.value; const on = ()=> step(r, g, end);
     if(typeof v==='number') return push(s.t + v, on);
     const [k, a, b, ms, cls, seen] = v;
-    if(k==='go' || k==='back'){ leg(r, [GO, a, b, s.t, s.t + Math.max(seen || look, ms), cls || (r.bg ? 'ask' : k==='go' ? 'req' : 'res'), k==='back']); return push(s.t + ms, on); }
+    if(k==='go' || k==='back'){ if(keep) r.leg.push([GO, a, b, s.t, s.t + Math.max(seen || look, ms), cls || (r.bg ? 'ask' : k==='go' ? 'req' : 'res'), k==='back']); return push(s.t + ms, on); }
     if(k==='all'){ let open = a.length; if(!open) return on(); a.forEach(c=> step(r, c, ()=>{ if(!--open) on(); })); return; }
     if(k==='in' || k==='take'){
       const from = k==='in' ? ms : b, t = s.t, S = a, look = k==='in' ? cls : ms;
-      const go = ()=>{ if(s.t > t) leg(r, [WAIT, S.id, from, t, s.t]); r.wait = (r.wait || 0) + s.t - t;
+      const go = ()=>{ if(keep && s.t > t) r.leg.push([WAIT, S.id, from, t, s.t]); r.wait = (r.wait || 0) + s.t - t;
         if(k==='take') return on();
         const w = S.idle.length ? S.idle.shift() : S.used++; r.w = w;   /* which worker */
-        leg(r, [WORK, S.id, from, s.t, s.t + b, look, w]); S.work += b; push(s.t + b, ()=>{ S.idle.push(w); S.done++; S.busy--; next(S); on(); }); };
+        if(keep) r.leg.push([WORK, S.id, from, s.t, s.t + b, look, w]); S.work += b; push(s.t + b, ()=>{ S.idle.push(w); S.done++; S.busy--; next(S); on(); }); };
       if(S.busy < S.c && !S.q.length){ S.busy++; go(); } else S.q.push({go, r});
     }
   }
