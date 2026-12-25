@@ -43,12 +43,12 @@ function scene(c, tight){
   const gone = {tag:'Down', state:'dead', n:1, down:1};
   if(c.how==='call'){ N.push(kPart('pm', 'ext', 'Mail provider', ...kAt(7, 0), c.down ? gone : {tag:''})); E.push(['api', 'pm']); return {nodes:N, edges:E}; }
   /* rows from top to bottom: campaigns, mail, phone messages; from left to right: a line, its senders, the other company */
-  const long = M.line > 1000, w = c.how==='one', rank = c.how==='rank', X = tight ? [5.6, 8.2, 10.4] : [6.4, 9.6, 12.8], my = w ? 0 : rank ? -.3 : -1.1;
+  const long = M.line > 1000, w = c.how==='one', rank = c.how==='rank', X = tight ? [5.6, 8.2, 10.4] : [6.4, 9.6, 12.8], my = w ? 0 : rank ? -.3 : -.4;
   if(c.burst){ N.push(kPart('camp', 'client', tight ? 'Campaign' : 'A campaign', ...kAt(.1, rank ? -2.8 : 2.6), {low:1, small:1, tag:'', state:'warm'})); E.push(['camp', 'api']); }
   N.push(kPart('qm', 'queue', w ? 'One line' : rank ? 'Codes' : 'Mail line', ...kAt(X[0], my), Object.assign({small:1}, long && !(rank && !c.down) ? {tag:kN(M.line) + ' wait', state:'over'} : {tag:''})), kPart('mail', 'worker', w ? 'Senders' : 'Mail senders', ...kAt(X[1], my), Object.assign({n:Math.min(6, w ? c.mail + c.push : c.mail)}, long ? {tag:c.down ? 'Wait' : 'All busy', state:c.down ? 'warm' : 'hot'} : kLoad(M.flow))));
   E.push(['api', 'qm'], ['qm', 'mail']);
   if(rank && c.burst){ N.push(kPart('qlow', 'queue', 'Campaigns', ...kAt(X[0], -2.9), Object.assign({small:1}, long && !c.down ? {tag:kN(M.line) + ' wait', state:'warm'} : {tag:''}))); E.push(['api', 'qlow'], ['qlow', 'mail']); }
-  if(!tight || w){ N.push(kPart('pm', 'ext', 'Mail provider', ...kAt(X[2], w ? -1.3 : my), c.down ? gone : {tag:''}), kPart('pp', 'ext', 'Phone makers', ...kAt(X[2], w ? 1.5 : 2.4), {low:1, tag:''})); E.push(['mail', 'pm']); if(w) E.push(['mail', 'pp']); }
+  if(!tight){ N.push(kPart('pm', 'ext', 'Mail provider', ...kAt(X[2], w ? -1.3 : my), c.down ? gone : {tag:''}), kPart('pp', 'ext', 'Phone makers', ...kAt(X[2], w ? 1.5 : 2.4), {low:1, tag:''})); E.push(['mail', 'pm']); if(w) E.push(['mail', 'pp']); }
   if(!w){ N.push(kPart('qp', 'queue', 'Push line', ...kAt(X[0], 2.4), {low:1, small:1, tag:''}), kPart('push', 'worker', 'Push senders', ...kAt(X[1], 2.4), {low:1, n:Math.min(6, c.push), tag:''})); E.push(['api', 'qp'], ['qp', 'push']); if(!tight) E.push(['push', 'pp']); }
   if(c.pref){ N.push(kPart('pref', 'sql', tight ? 'Wishes' : 'What they want', ...kAt(3.2, 2.6), {low:1, small:1, tag:''})); E.push(['api', 'pref']); }
   return {nodes:N, edges:E};

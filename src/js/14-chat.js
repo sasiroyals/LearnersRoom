@@ -39,9 +39,9 @@ const solve = kKeep(c=>{ const L = load(c), T = trust({save:c.save, again:c.agai
 const big = v=> v >= 1e6 ? (v/1e6).toFixed(v >= 1e7 ? 0 : 1) + ' million' : kN(v), pct = v=> v < 5e-5 ? 'none' : kPct(v);
 function scene(c, tight){
   const N = [kPart('a', 'client', 'Alice', ...kAt(0, -1.3))], E = []; if(c.off) return {nodes:N, edges:E}; const M = solve(c), two = c.srv > 1, push = c.line==='open';
-  N.push(kPart('b', 'client', c.group > 2 ? `The group, ${kN(c.group)}` : 'Bob', ...kAt(0, two ? 2 : 1.4), {low:1, tag:c.away ? 'Offline' : '', state:c.away ? 'warm' : ''}));
-  N.push(kPart('s1', 'ws', two ? c.crash ? 'His new server' : 'Her server' : 'Chat server', ...kAt(3.6, two ? -1.3 : 0), kLoad(Math.max(M.srv, c.crash ? M.storm : 0)))); E.push(['a', 's1']);
-  if(two){ const split = c.via==='self'; N.push(kPart('s2', 'ws', c.crash ? 'Dead server' : 'His server', ...kAt(3.6, 2), Object.assign({low:1}, c.crash ? {n:1, down:1, state:'dead', tag:'Down'} : split ? {tag:'Hears nothing', state:'warm'} : kLoad(M.srv)))); E.push(c.crash ? ['b', 's1'] : ['b', 's2']);
+  N.push(kPart('b', 'client', c.group > 2 ? tight ? 'Group' : `The group, ${kN(c.group)}` : 'Bob', ...kAt(0, two ? 2 : 1.4), {low:1, tag:c.away ? 'Offline' : '', state:c.away ? 'warm' : ''}));
+  N.push(kPart('s1', 'ws', two ? c.crash ? 'His new server' : tight ? 'Hers' : 'Her server' : 'Chat server', ...kAt(3.6, two ? -1.3 : 0), kLoad(Math.max(M.srv, c.crash ? M.storm : 0)))); E.push(['a', 's1']);
+  if(two){ const split = c.via==='self'; N.push(kPart('s2', 'ws', c.crash ? 'Dead server' : tight ? 'His' : 'His server', ...kAt(3.6, 2), Object.assign({low:1}, c.crash ? {n:1, down:1, state:'dead', tag:'Down'} : split ? {tag:'Hears nothing', state:'warm'} : kLoad(M.srv)))); E.push(c.crash ? ['b', 's1'] : ['b', 's2']);
     if(!split){ N.push(kPart('bus', 'stream', c.via==='all' ? 'Tells all' : 'Channels', ...kAt(7, .35), kLoad(M.bus))); E.push(['s1', 'bus'], ['bus', 's2']); if(c.via==='all'){ N.push(kPart('s3', 'ws', `${c.srv - 2} others`, ...kAt(7, 3), Object.assign({n:3, low:1, small:1}, kLoad(M.srv)))); E.push(['bus', 's3']); } } }
   else E.push(['b', 's1']);
   if(c.save){ N.push(kPart('db', 'nosql', 'Messages', ...(two ? kAt(6.9, -2.1) : kAt(7, 0)), {tag:''})); E.push(['s1', 'db']); }
