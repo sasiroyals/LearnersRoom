@@ -55,42 +55,24 @@ note = "In a cascade: decides whether the small answer is good enough."
 
 # ---------- chapters ----------
 [[sim]]
-id = "route"
-title = "A router picks the model"
-intro = "Two questions arrive. One is easy, one needs careful reasoning. Times and prices come from this module's GPU model (1,000-token prompts, 250-token answers)."
-outro = "The router spent about 6 ms per question and sent each to the cheapest model that answers it well. With 20% hard questions and a 95% accurate router, 99% of answers are good for about a third of the all-big bill."
-stats = {"Cost per 1,000" = "-"}
+id = "live"
+title = "Small or large, live"
+live = "model-routing"
+intro = "You have a large, clever model and a small, quick one. The large one costs nine times as much for each answer. Most of what people ask is so easy that both get it right. If you only knew which ones."
+outro = "Sort them first, take the large one when in doubt, and keep looking. Now all of them go to the dearest model. Do something about it."
 step = [
-  {from = "users", to = "router", msg = "What are your opening hours?", talk = "What are your opening hours?", say = "The **router** is a small classifier: it reads the question, not the answer."},
-  {from = "router", to = "small", msg = "easy: small model", talk = "This one is simple.", say = "About 6 ms to decide. The 8B model answers well for **$0.08 per 1,000**.", ms = 6, took = "route", stats = {"Cost per 1,000" = "$0.08"}, ask = {q = "Why must the router itself be small?", options = ["Small models are more accurate", "It runs on every request, so its own cost and delay are paid every time", "Big models cannot classify"], answer = 1, why = "A router that costs as much as the big model saves nothing."}},
-  {from = "users", to = "router", msg = "compare these 3 contract clauses", talk = "Which of these three clauses conflict?", say = "A question that needs careful reasoning over a long text."},
-  {from = "router", to = "big", msg = "hard: big model", talk = "This one needs the big model.", say = "The 70B model on 4 H100s: **$0.68 per 1,000**, about 9 times the small one.", stats = {"Cost per 1,000" = "$0.68"}, ask = {q = "The router is 95% accurate. What does a mistake cost?", options = ["Nothing; both models answer everything", "An easy question sent big wastes money; a hard question sent small comes back wrong", "Only latency"], answer = 1, why = "Both directions cost something; the second one costs trust."}},
+  {from = "users", to = "router", msg = "All to large", kind = "how it works", t = "To be on the safe side", say = "Forty questions come each second, and all go to **the large model**. One copy of it needs four GPUs. The answers are good, and the bill is a hundred thousand dollars a month. Nobody has ever looked at what people really ask.", idea = "You drive to the letter box in a truck.", panel = "big"},
+  {from = "users", to = "router", msg = "What do they ask?", kind = "insight", t = "\"When do you open?\"", say = "So you read a few hundred of them. **Eight in ten are easy**: when do you open, say this more kindly, what is the word for that. The small model does those just as well, for a ninth of the price. Two in ten are really hard.", idea = "Look at the questions before you look at the models.", panel = "who"},
+  {from = "users", to = "router", msg = "All to small", kind = "problem", t = "One in five is wrong", say = "Then all to **the small one**! The bill is only ten thousand. But the hard questions are still there, and it gets them wrong. It does not even notice. One in five people gets nonsense, said in a very friendly way.", idea = "Cheap answers can be dear.", set = {way = "small"}, panel = "ways"},
+  {from = "users", to = "router", msg = "Sort first", kind = "solution", t = "A look at the question", say = "Now somebody **sorts** in front. A tiny model reads the question and says \"easy\" or \"hard\", in six milliseconds. The easy ones go to the small model, the hard ones to the large. The bill is less than half, and nearly everything is right.", idea = "Do not ask who is best. Ask who is good enough.", set = {way = "route"}, panel = "sort"},
+  {from = "users", to = "router", msg = "Two mistakes", kind = "insight", t = "Too dear, or wrong", say = "It is wrong in one of twenty, and there are **two ways to be wrong**. An easy question goes to the large model: that costs a little money. A hard one goes to the small model: that is a bad answer. The second one hurts more.", idea = "Not all mistakes weigh the same.", panel = "sort"},
+  {from = "users", to = "router", msg = "Small first", kind = "solution", t = "Let it try, and look at the answer", say = "There is another way. The small model **tries all of them**, and a check looks at the answer: is it complete, does the code run, is it sure? If not, the large one does it again. You need nobody who sorts before.", idea = "It is easier to see a bad answer than a hard question.", set = {way = "both"}, panel = "check"},
+  {from = "users", to = "router", msg = "Twice", kind = "problem", t = "The hard ones wait", say = "But the hard ones now **wait for two models**. The large one begins only when the small one is done, and that is two seconds with nothing on the screen. You also pay for both. And one in ten bad answers gets through, as they sound so sure.", idea = "Trying first is cheap for most, and slow for some.", panel = "wait"},
+  {from = "users", to = "router", msg = "In doubt", kind = "trade-off", t = "When you do not know", say = "Back to sorting. When it is **not sure**, what then? Take the small one, and you save money. Take the large one, and hardly anything is wrong. For a letter to a friend the first is fine. For a contract it is not.", idea = "What does a mistake cost? That decides it.", set = {way = "route", lean = "safe"}, panel = "lean"},
+  {from = "users", to = "router", msg = "They change", kind = "problem", t = "Suddenly twice as many are hard", say = "In spring the exams come, and **four in ten** questions are hard. Nobody told the router. The large model needs more GPUs, and more is wrong. You see it only because one in a hundred questions always goes to both, and somebody compares.", idea = "What was right last month may be wrong today.", set = {hard = 0.4}, panel = "drift"},
+  {from = "users", to = "router", msg = "All together", kind = "complete design", t = "The complete design", say = "A quick look at each question, the small model for most, **the large one for the hard ones and when in doubt**, and one in a hundred to both, to see if it is still right. It costs about half, and nobody misses anything.", idea = "Use the large one where it makes a difference.", set = {hard = 0.2}, panel = "sum"},
 ]
 
-[[sim]]
-id = "cascade"
-title = "A cascade: small first, then escalate"
-intro = "No router: every question goes to the small model first, and a check decides whether its answer is good enough."
-outro = "Most questions stop at the small model. The ones that escalate pay for both models and wait about 11 s: the whole small answer, the check, then the big model's first token. Cascades suit work where a few slow answers are fine."
-step = [
-  {from = "users", to = "router", msg = "hard question", talk = "Which of these three clauses conflict?", say = "Every question takes the same first step."},
-  {from = "router", to = "small", msg = "try the small model", talk = "Try the cheap one first.", say = "The 8B model writes all 250 tokens: about **5 s** at full load."},
-  {from = "small", to = "check", msg = "is this good enough?", talk = "Check this answer.", say = "Rules (does it cite the clauses?) and a small grader score it. Assumed: 90% of bad answers are caught.", ask = {q = "Where does a cascade lose to a router?", options = ["Cost", "Latency for escalated questions: they wait for a whole small answer first", "Accuracy on easy questions"], answer = 1, why = "The escalated path is small model + check + big model, one after another."}},
-  {from = "check", to = "big", msg = "escalate", talk = "Not good enough: ask the big model.", say = "The big model answers. This question paid for both models and waited about 11 s for the first word of the good answer.", ms = 10700, took = "escalate"},
-]
-
-[[sim]]
-id = "measure"
-title = "Measure before routing"
-intro = "A router is only as good as its labels. Before switching it on, the team replays real traffic."
-outro = "Route only what you have measured: a labelled set of real questions, the small model's score on each kind, and a share of live traffic checked every day. Raise the bar for the small model when the stakes are high."
-step = [
-  {from = "users", to = "router", msg = "replay 2,000 real questions", talk = "Here is last week's traffic, labelled.", say = "People mark which answers were good enough, from both models."},
-  {from = "router", to = "small", msg = "small model on all 2,000", talk = "How do you do on each kind?", say = "The small model matches the big one on most kinds and fails on a few: those kinds go big."},
-  {from = "router", to = "big", msg = "1% of traffic to both", talk = "Keep checking.", say = "A small share of live questions goes to both models; their answers are compared every day, so a drifting router is caught.", ask = {q = "A new product launches and questions change. What protects answer quality?", options = ["Nothing; the router was trained", "Daily checks on a sample of live traffic, sent to both models", "Restarting the router"], answer = 1, why = "Traffic changes; a fixed router slowly gets worse without anyone noticing."}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "A support assistant at its busiest. The router sends 80% of questions to the 8B model and 20% to the 70B model. Capacities and prices come from this module's GPU model: which pool needs more GPUs, and which costs more?"
 rps = 50
@@ -138,17 +120,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Router", text = ["Decide before answering, in milliseconds.", "Mistakes cost money one way and quality the other."], sim = "route"},
-  {title = "Cascade", text = ["Small model first, check, escalate.", "Cheap and simple; escalated requests are slow."], sim = "cascade"},
-  {title = "Measure", text = ["Route on labelled real traffic.", "Keep comparing a live sample."], sim = "measure"},
+  {title = "Router", text = ["Decide before answering, in milliseconds.", "Mistakes cost money one way and quality the other."], sim = "live"},
+  {title = "Cascade", text = ["Small model first, check, escalate.", "Cheap and simple; escalated requests are slow."], sim = "live"},
+  {title = "Measure", text = ["Route on labelled real traffic.", "Keep comparing a live sample."], sim = "live"},
 ]
 choose = [
   {q = "An interactive chat assistant needs answers to start within a second. Router or cascade?", option = [
-    {name = "A router that decides up front", grade = "Strong", text = "Adds about 6 ms; no request waits for two models.", sim = "route"},
+    {name = "A router that decides up front", grade = "Strong", text = "Adds about 6 ms; no request waits for two models.", sim = "live"},
     {name = "A cascade", grade = "Weak", text = "Escalated questions wait for a whole small answer first: about 11 s."},
   ]},
   {q = "How do you decide which requests the small model may answer?", option = [
-    {name = "Replay labelled real traffic and keep checking a live sample against both", grade = "Strong", text = "Decisions follow measured quality, and drift is caught.", sim = "measure"},
+    {name = "Replay labelled real traffic and keep checking a live sample against both", grade = "Strong", text = "Decisions follow measured quality, and drift is caught.", sim = "live"},
     {name = "Guess from prompt length", grade = "Weak", text = "Short questions can be hard; long ones can be easy."},
   ]},
 ]

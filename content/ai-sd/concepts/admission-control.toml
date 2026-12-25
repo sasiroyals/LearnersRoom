@@ -64,44 +64,25 @@ note = "Batch requests wait here for quiet hours."
 
 # ---------- chapters ----------
 [[sim]]
-id = "pileup"
-title = "One queue for everyone"
-intro = "Normal demand is 180 answers a second on a fleet that finishes about 197. Then a video goes viral and free users triple."
-outro = "With no control, the queue grows by 103 requests every second. After one minute everyone waits about 31 s, paying users too, and most of them have given up: the GPUs are busy on answers nobody is still waiting for."
-stats = {"Demand" = "180/s", "Wait" = "0 s"}
+id = "live"
+title = "At the door, live"
+live = "admission-control"
+intro = "Some evenings more people come than your GPUs can answer, and you cannot buy more of them in a minute. If you let everybody in, nobody gets an answer in time. So somebody has to stand at the door. What should they say, and to whom?"
+outro = "A quick no, those who pay first, a budget for the others, and jobs at night. Now three hundred come at once. Stand at the door."
 step = [
-  {from = "free", to = "gw", msg = "60 → 180 a second", talk = "Everyone is trying the new feature!", say = "Demand jumps to **300 a second** against a fleet that finishes about 197.", stats = {"Demand" = "300/s"}},
-  {from = "gw", to = "gpu", msg = "let everyone in", talk = "Join the queue.", say = "No limits: every request is queued for the GPUs.", ask = {q = "Can autoscaling fix this in the next minute?", options = ["Yes, GPUs start in seconds", "No: new GPU servers take minutes to start and load the model, if any are free at all", "Only for paying users"], answer = 1, why = "GPU capacity is slow and scarce; the door has to decide now."}},
-  {from = "paid", to = "gw", msg = "my question", talk = "Can you summarise this contract?", say = "A paying user joins the same queue, behind everyone else.", stats = {"Wait" = "31 s"}, ask = {q = "After a minute, how long does the paying user wait?", options = ["About 1 s", "About 31 s", "No wait: paid users are special"], answer = 1, why = "60 s × (300 − 197) ÷ 197 ≈ 31 s. One queue treats everyone the same."}},
-  {from = "gpu", to = "gw", msg = "answers to people who left", talk = "Here are answers...", say = "Many requests time out before their turn: the fleet does full work for nobody."},
+  {from = "paid", to = "gw", msg = "A usual day", kind = "how it works", t = "Three kinds of people", say = "Some of your users **pay**. More of them use it for free. And some programs send big jobs, such as \"sum up these ten thousand letters\". Today 120 a second come, eight GPUs can do 197, and everyone sees the first token in the blink of an eye.", idea = "As long as there is room, nobody has to choose.", panel = "day"},
+  {from = "paid", to = "gw", msg = "A rush", kind = "problem", t = "All in one line", say = "Then **three hundred** a second come. All of them get in, and stand in one line. It grows by a hundred each second. After a minute, everyone waits for half a minute, also those who pay. Most have left by then, and the GPUs write answers for nobody.", idea = "Being nice to all is being late for all.", set = {rps = 300}, panel = "line"},
+  {from = "paid", to = "gw", msg = "A door", kind = "solution", t = "\"In twenty seconds, please\"", say = "Now there is **a door**. When it is nearly full inside, the next ones hear at once: not now, try in twenty seconds. Those who are inside get their answer as fast as ever. The GPUs work only for people who are still there.", idea = "A quick no is kinder than a slow nothing.", set = {door = 1}, panel = "door"},
+  {from = "paid", to = "gw", msg = "The wrong ones", kind = "problem", t = "It does not look at who it is", say = "But the door **does not look at faces**. Four in ten are sent away, and so are four in ten of those who pay. At the same time, a job that nobody is waiting for gets a place. That is fair, in a way that helps nobody.", idea = "If you have to choose, choose with your eyes open.", panel = "door"},
+  {from = "paid", to = "gw", msg = "Who first?", kind = "solution", t = "Those who pay go first", say = "So there is **an order**. First all who pay, then the free ones, and then the jobs, if anything is left. Now no paying customer is sent away. The free ones get what remains, and the jobs get nothing at all.", idea = "A place in the line is a promise you have made.", set = {first = 1}, panel = "door"},
+  {from = "paid", to = "gw", msg = "A budget", kind = "solution", t = "So many tokens for all the free ones", say = "The free ones together get **a budget**: 75,000 tokens a second. It counts tokens, not questions, because a long question costs as much as many short ones. What they do not get is left over for the jobs.", idea = "Give everyone a share, and count it in what it costs you.", set = {budget = 75000}, panel = "budget"},
+  {from = "paid", to = "gw", msg = "How long?", kind = "problem", t = "It has to guess", say = "But at the door nobody knows **how long the answer will be**. So it takes the most it could be, a thousand tokens. Most answers have a quarter of that. The budget is used up on paper, and fewer get in than could have.", idea = "You cannot count what has not happened yet.", panel = "back"},
+  {from = "paid", to = "gw", msg = "Change back", kind = "solution", t = "What you did not use, you get back", say = "When an answer is done, the door **gives back** what it did not need. It is like a deposit on a bottle. The budget now fits what really happens, and 60 a second get in instead of 38. It is the same budget.", idea = "Take enough at first, and give the rest back.", set = {back = 1}, panel = "back"},
+  {from = "paid", to = "gw", msg = "Tonight", kind = "solution", t = "Nobody is waiting for them", say = "And the big jobs? Nobody sits in front of a screen for them. So they are **written down and done at night**, when the GPUs have nothing else to do. None of them is turned away, and their places go to the free ones, who get a larger budget.", idea = "Ask not only who, but also when.", set = {later = 1, budget = 125000}, panel = "night"},
+  {from = "paid", to = "gw", msg = "Or buy more?", kind = "trade-off", t = "Eight GPUs, or sixteen", say = "You could simply have **twice as many GPUs**. Then you would need no door on an evening like this. But on all other evenings half of them would stand around. And when you need them, there may be none to be had.", idea = "A door costs nothing, and works at once.", panel = "more"},
+  {from = "paid", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "A door that says **no at once**, those who pay first, a budget in tokens for the rest, change back, and a list for the night. Three hundred came, and those you promised something got it.", idea = "When there is not enough, decide before the line does.", panel = "sum"},
 ]
 
-[[sim]]
-id = "tiers"
-title = "Budgets and tiers at the door"
-intro = "The same surge, with admission control: token budgets per tier, paying users first, batch work deferred."
-outro = "Paying users are answered at once. Free users above their budget get an immediate \"try again shortly\" instead of a 31-second wait, and batch work waits in a queue for quiet hours instead of being lost."
-step = [
-  {from = "paid", to = "gw", msg = "my question", talk = "Can you summarise this contract?", say = "The gateway checks the tier: **paying users go first**."},
-  {from = "gw", to = "gpu", msg = "admit", talk = "Straight in.", say = "80 a second of paid work always fits in a 197-a-second fleet."},
-  {from = "free", to = "gw", msg = "180 a second", talk = "We all want in!", say = "The free tier's budget is about 60 answers a second (in tokens: about 75,000 a second)."},
-  {from = "gw", to = "free", msg = "429: try again shortly", talk = "Busy right now, try again in a moment.", say = "The extra 120 a second hear **at once**. A fast no is kinder than a slow timeout, and costs the GPUs nothing.", ask = {q = "Why budget in tokens, not requests?", options = ["Tokens are easier to count", "A 10,000-token request costs the GPU ten times a 1,000-token one", "Requests cannot be counted"], answer = 1, why = "GPU work follows tokens."}},
-  {from = "batch", to = "gw", msg = "bulk job", talk = "Here are 40 a second of summaries.", say = "Batch work does not need an answer this minute."},
-  {from = "gw", to = "later", msg = "defer", talk = "Wait for quiet hours.", say = "Queued, and drained when interactive traffic falls. Nothing is lost.", ask = {q = "What should the gateway tell a batch customer?", options = ["Nothing", "That the job is accepted and when it is expected to finish", "To retry every second"], answer = 1, why = "Accepted work with an honest finish time; tight retry loops only add load."}},
-]
-
-[[sim]]
-id = "estimate"
-title = "Counting tokens before they exist"
-intro = "The output length is unknown until the model stops. The gateway still has to charge a budget at the door."
-outro = "Charge the prompt tokens plus the request's max_tokens when it arrives, and refund the unused part when the answer ends. A low max_tokens is also a cheap way to protect the fleet."
-step = [
-  {from = "paid", to = "gw", msg = "1,000 tokens in, max 800 out", talk = "Here is my prompt; answer in at most 800 tokens.", say = "The gateway reserves **1,800 tokens** from the tenant's budget for this second."},
-  {from = "gw", to = "gpu", msg = "admit", talk = "Go.", say = "The model writes 250 tokens and stops."},
-  {from = "gpu", to = "gw", msg = "used 1,250", talk = "Done: 250 tokens written.", say = "The gateway refunds the unused 550 tokens to the budget.", ask = {q = "A tenant sends prompts with max_tokens = 8,000 but uses 200. What happens?", options = ["Nothing", "They reserve far more budget than they use, and are turned away early", "The GPU writes 8,000 tokens"], answer = 1, why = "Reservations count against the budget until refunded."}},
-]
-
-# ---------- playground ----------
 [play]
 intro = "The three kinds of traffic on one fleet of 8B model copies. Capacities come from this module's GPU model. In this playground every request reaches the GPUs; the lab shows what the gateway changes when they are full."
 rps = 150
@@ -149,17 +130,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Pile-up", text = ["One queue grows every second.", "Paying users wait like everyone else."], sim = "pileup"},
-  {title = "Tiers", text = ["Paid first, fast 429s for the rest.", "Batch deferred, not lost."], sim = "tiers"},
-  {title = "Tokens", text = ["Reserve prompt + max_tokens.", "Refund when the answer ends."], sim = "estimate"},
+  {title = "Pile-up", text = ["One queue grows every second.", "Paying users wait like everyone else."], sim = "live"},
+  {title = "Tiers", text = ["Paid first, fast 429s for the rest.", "Batch deferred, not lost."], sim = "live"},
+  {title = "Tokens", text = ["Reserve prompt + max_tokens.", "Refund when the answer ends."], sim = "live"},
 ]
 choose = [
   {q = "Demand is 1.5 times the fleet for the next hour. What do you do?", option = [
-    {name = "Admit by tier and budget, 429 the overflow at once, defer batch", grade = "Strong", text = "The fleet serves whole answers to people still waiting.", sim = "tiers"},
-    {name = "Queue everything and scale up", grade = "Weak", text = "New GPUs take minutes; meanwhile everyone waits and many time out.", sim = "pileup"},
+    {name = "Admit by tier and budget, 429 the overflow at once, defer batch", grade = "Strong", text = "The fleet serves whole answers to people still waiting.", sim = "live"},
+    {name = "Queue everything and scale up", grade = "Weak", text = "New GPUs take minutes; meanwhile everyone waits and many time out.", sim = "live"},
   ]},
   {q = "How do you count a tenant's use?", option = [
-    {name = "Tokens: prompt plus reserved output", grade = "Strong", text = "Matches GPU work.", sim = "estimate"},
+    {name = "Tokens: prompt plus reserved output", grade = "Strong", text = "Matches GPU work.", sim = "live"},
     {name = "Requests per second", grade = "Weak", text = "A 10,000-token request counts the same as a 100-token one."},
   ]},
 ]

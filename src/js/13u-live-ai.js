@@ -13,14 +13,15 @@ export function kaiLoad(o){
 /* an answer on the board: path is the way of the question ('u' first), the last part writes. read and write are seconds, say is how many times words are
    drawn on their way back; stream 0: all of it at the end. no(s): refused at part 1. also(s): what else goes on. */
 export function kaiTalk({n, rate, seed, keep, path, seats, read, write, stream = 1, say = 6, hop = 40, look = 550, no, also, cls = 'req', even}){
-  let G, W; const last = path[path.length - 1], up = path.slice(0, -1).map((p, i)=> [p, path[i + 1]]), down = up.slice().reverse();
-  return kPlay({n, rate, seed, keep, look, even, setup(s){ G = s.st(last, seats || 1e6); W = s.st(last, 1e9); if(keep && also) also(s); },
+  const G = {}, of = (v, s, r)=> typeof v==='function' ? v(s, r) : v;   /* what is a function is asked anew for each question: its way, its times, its colour */
+  return kPlay({n, rate, seed, keep, look, even, setup(s){ if(keep && also) also(s); },
     *make(r, s){
+      const way = of(path, s, r), last = way[way.length - 1], g = G[last] || (G[last] = {seat:s.st(last, seats && seats[last] || (typeof seats==='number' ? seats : 1e6)), work:s.st(last, 1e9)}), up = way.slice(0, -1).map((p, i)=> [p, way[i + 1]]), down = up.slice().reverse(), dot = of(cls, s, r);
       const back = function*(c){ for(const [a, b] of down) yield ['back', a, b, hop/2, c]; };
-      for(const [i, [a, b]] of up.entries()){ yield ['go', a, b, hop/2, i ? 'up' : cls]; if(!i && no && no(s, r)){ r.bad = 1; yield ['back', a, b, hop/2, 'fail']; return; } }
-      yield ['take', G, up[up.length - 1][0], 'up']; const A = (typeof read==='function' ? read(s, r) : read)*1000, T = (typeof write==='function' ? write(s, r) : write)*1000, k = keep && stream ? say : 1;
+      for(const [i, [a, b]] of up.entries()){ yield ['go', a, b, hop/2, i ? 'up' : dot]; if(!i && no && no(s, r)){ r.bad = 1; yield ['back', a, b, hop/2, 'fail']; return; } }
+      yield ['take', g.seat, up[up.length - 1][0], 'up']; const A = of(read, s, r)*1000, T = of(write, s, r)*1000, k = keep && stream ? of(say, s, r) : 1;
       if(keep) for(let i = 1; i < k; i++) s.at(s.t + A + T*i/k, ()=> s.side(()=> back('res')));
-      yield ['in', W, A + T, null, 'up']; s.free(G); yield* back('res');
+      yield ['in', g.work, A + T, null, 'up']; s.free(g.seat); yield* back('res');
     }});
 }
 /* money for one answer, and for a month of n copies */
