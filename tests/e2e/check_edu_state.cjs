@@ -201,6 +201,8 @@ async function runSD(page, base, which) {
           await page.waitForTimeout(40);
         }
         await page.waitForTimeout(30);
+        // a live chapter plays the traffic of a step right after it shows the step: the record is of both
+        await page.waitForFunction(() => !document.querySelector('#sd-canvas #st-stage') || window.LR_LIVE.state().ready, null, { timeout: 20000 });
         rec.push({ j, ...(await page.evaluate(snap, { kind: 'sd', scope: '#sd' })) });
       }
     }

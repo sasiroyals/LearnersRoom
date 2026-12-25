@@ -61,7 +61,7 @@ export function stSet(c, o = {}){
   st.sc.edges.forEach(([a, b])=>{ const k = a + '|' + b; if(st.wires.has(k)) return; const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('class', 'st-wire' + (go ? ' grow' : '')); el.setAttribute('pathLength', 1); if(go) el.style.setProperty('--at', (late*130 + 260) + 'ms'); st.gW.append(el); st.wires.set(k, {a, b, el}); });
   /* new traffic for the new setting. A full system starts in its everyday state; one that cannot keep up starts empty, so the line is seen growing */
   const no = 1 + ++st.runs, play = ()=>{ if(st.runs + 1!==no || st.L!==L) return; st.q = L.run(c, 4000, no); if(RM) stLive(); };
-  st.q = null; stSoon(play);   /* the step is shown first, its traffic is played right after */
+  st.q = null; stDark(0); stSoon(play);   /* the step is shown first, its traffic is played right after */
   st.t = stFrom(); st.hold = go && late ? now + 650 : 0;
   stCards(go && was); stPanel(); stFrame(go);
   if(!st.raf) st.raf = requestAnimationFrame(stTick);
@@ -169,6 +169,8 @@ function stTick(now){
 }
 /* the moment of the run the board starts at (L.warm: how long the design takes to settle, simulated ms) */
 const stFrom = ()=> st.M.stuck ? (st.c.rtt || 40)/2 : st.L.warm ? st.L.warm(st.c) : 900 + (st.c.rtt || 40);
+/* the dots from number i on are put out */
+const stDark = i=>{ for(let j = i; j < st.dots.length; j++) if(st.dots[j]._c!=='off'){ st.dots[j]._c = 'off'; st.dots[j].setAttribute('class', 'st-dot off'); } };
 function stLive(){
   if(!st.cam) return;   /* the board is not on screen yet */
   const q = st.q, L = st.L; if(!q) return; if(RM) stPlace(performance.now());
@@ -182,7 +184,7 @@ function stLive(){
       const gap = 11/st.cam.s/w.len, room = Math.max(3, Math.floor(.92/gap)), k = quiet ? 0 : Math.min(n, room); for(let j = 0; j < k; j++){ const [x, y] = w.at(1 - .02 - j*gap); dot(x, y - 3/st.cam.s, 'wait', 5); }
       stBadge(g, n > 1 && !quiet ? n + ' waiting' : ''); },
     (id, v)=>{ if(v==='slow') slow.add(id); else pips[id] = v; });
-  for(let j = i; j < st.dots.length; j++) if(st.dots[j]._c!=='off'){ st.dots[j]._c = 'off'; st.dots[j].setAttribute('class', 'st-dot off'); }
+  stDark(i);
   st.nodes.forEach((g, id)=>{ if(g.badge && !asked.has(id)) stBadge(g, ''); if(g.n.pips){ const n = pips[id] || 0; if(g.lit!==n){ g.lit = n; g.el.querySelectorAll('.st-pips circle').forEach((c, j)=> c.classList.toggle('on', j < n)); } } const s = slow.has(id); if(g.slow!==s){ g.slow = s; g.el.classList.toggle('st-slow', s); } });
   st.seen = seen; const e = st.host.querySelector('[data-live=now]');
   if(RM || performance.now() - (st.said || 0) > 250){ st.said = performance.now(); if(e) e.textContent = seen.now; if(st.M.stuck && !RM){ const c = $('#st-cards [data-c="p99"] dd'); const wait = 1000*(seen.queue + seen.rows)/st.M.out; if(c) c.textContent = kMs(wait) + ' ↑'; } }
@@ -245,4 +247,4 @@ export function stOperate(id){
   st.replay = ()=> stSet(st.c, {panel}); ctl(); apply(false);
 }
 
-window.LR_LIVE = {state:()=> ({c:st.c, M:st.M, t:st.t, seen:st.seen, paused:st.paused, nodes:[...st.nodes.keys()], at:st.camTo}), chapters:()=> Object.keys(SD_LIVE), solve:(id, c)=> SD_LIVE[id].solve(c), cfg:stCfg, range:id=> SD_LIVE[id].operate.rps, run:(id, ...a)=> SD_LIVE[id].run(...a)};
+window.LR_LIVE = {state:()=> ({c:st.c, M:st.M, t:st.t, seen:st.seen, paused:st.paused, ready:!!st.q, nodes:[...st.nodes.keys()], at:st.camTo}), chapters:()=> Object.keys(SD_LIVE), solve:(id, c)=> SD_LIVE[id].solve(c), cfg:stCfg, range:id=> SD_LIVE[id].operate.rps, run:(id, ...a)=> SD_LIVE[id].run(...a)};
