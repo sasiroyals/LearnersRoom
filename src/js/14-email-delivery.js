@@ -60,7 +60,7 @@ SD_LIVE['email-delivery'] = {
   diff:(a, A, b, B)=> kDiff(a, A, b, B, [['rps', 'Newsletter', v=> big(v) + ' mails'], ['pace', 'You send', v=> v==='each' ? 'at the pace of each receiver' : 'as fast as you can'], ['day', 'Sending since', v=> v + (v > 1 ? ' days' : ' day')], ['list', 'Dead addresses', v=> v ? 'left out' : 'tried again'], ['own', 'Receipts', v=> v ? 'have their own line' : 'share the line'], ['wk', 'Senders'], ['die', 'Senders that died', v=> v || 'none'], ['safe', 'Off the line', v=> v ? 'when sent' : 'when picked up']], [['Newsletter is out after', M=> M.time, dur, true], ['A receipt waits', M=> M.late, dur, true], ['Sent back', M=> M.no, kPct, true], ['They trust you', M=> M.trust, kPct], ['Mails lost', M=> M.lost, kN, true]]),
   operate:{
     start:{rps:1e6, pace:'blind', day:3, list:0}, rps:[10000, 20000000], rate:'Newsletter', per:[1, 'mails'], panels:[['pace', 'Receivers'], ['day', 'Trust'], ['bad', 'Dead addresses'], ['own', 'Receipts']],
-    counts:[{k:'wk', t:'Senders', kind:'worker', min:1, max:60, all:1}],
+    counts:[{k:'wk', t:'Senders', kind:'worker', least:1, most:60}],
     segs:[{k:'pace', t:'You send', o:[['blind', 'As fast as you can'], ['each', 'At their pace']]}, {k:'list', t:'Dead addresses', o:[[0, 'Try again'], [1, 'Never again']]}, {k:'day', t:'You have been sending', o:[[1, '1 day'], [3, '3 days'], [7, '7 days'], [30, 'A month']]}, {k:'own', t:'Receipts', o:[[0, 'In the same line'], [1, 'Own line']]}],
     why(c, M){
       if(M.no > .01) return `You knock ${kN(M.can)} times a second, and the receivers take less from you. They send back **${kPct(M.no)}** and slow you down further. The newsletter takes **${dur(M.time)}**.`;

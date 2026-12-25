@@ -52,7 +52,7 @@ SD_LIVE['web-crawler'] = {
   diff:(a, A, b, B)=> kDiff(a, A, b, B, [['m', 'Fetchers'], ['rps', 'Open lines on each', v=> kN(v)], ['kind', 'Each site', v=> v ? 'has its own line, 1 a second' : 'is asked as fast as you can'], ['seen', 'Known addresses', v=> v ? 'are skipped' : 'are fetched again'], ['dns', 'Where a site lives', v=> v ? 'is remembered' : 'is asked each time'], ['trap', 'A calendar without end', v=> v ? 'is met' : 'is not met'], ['fence', 'Pages for one site', v=> v ? 'at most 1,000' : 'no limit'], ['same', 'Copies of a page', v=> v ? 'are noticed' : 'are kept'], ['die', 'Fetchers that died', v=> v || 'none']], [['Fetched', M=> M.got, rate], ['New and useful', M=> M.fresh, rate], ['The web is done in', M=> M.days, time, true], ['One site feels', M=> M.one, rate, true]]),
   operate:{
     start:{rps:1000, m:4, dns:0, trap:1}, rps:[1, 5000], rate:'Open lines on each', per:[1, 'lines'], panels:[['hurt', 'One site'], ['seen', 'Seen before'], ['trap', 'The trap'], ['one', 'The whole web']],
-    counts:[{k:'m', t:'Fetchers', kind:'worker', min:1, max:40, all:1}],
+    counts:[{k:'m', t:'Fetchers', kind:'worker', least:1, most:40}],
     segs:[{k:'kind', t:'Each site', o:[[0, 'As fast as you can'], [1, 'Once a second']]}, {k:'seen', t:'Known addresses', o:[[0, 'Fetched again'], [1, 'Skipped']]}, {k:'dns', t:'Where a site lives', o:[[0, 'Asked each time'], [1, 'Remembered']]}, {k:'fence', t:'Pages for one site', o:[[0, 'No limit'], [1, 'At most 1,000']]}, {k:'same', t:'Copies of a page', o:[[0, 'Kept'], [1, 'Noticed']]}],
     why(c, M){
       if(M.hurt) return `You ask one small shop **${rate(M.one)}**, and it can answer ${rate(SHOP)}. Its own buyers get nothing. It will shut you out, and it is right.`;
