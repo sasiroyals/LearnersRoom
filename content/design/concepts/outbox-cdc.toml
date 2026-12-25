@@ -72,50 +72,22 @@ y = 450
 note = "React to the events. Delivery is at least once, so they ignore events they have already handled."
 
 [[sim]]
-id = "poll"
-title = "A polling relay"
-intro = "Order 9001 is placed. The orders service writes the order and an outbox row in the same transaction. A relay polls the outbox every second."
-outro = "The event left exactly because the order committed, never otherwise. The relay's price is a query every interval, an update per event to mark it sent, and on average half an interval of delay."
-data = {db = "outbox: 0 unsent"}
-stats = {"Events published" = "0"}
+id = "live"
+title = "Outbox and change data capture, live"
+live = "outbox-cdc"
+intro = "An order must be saved in the database, and others must hear of it: the mails, the stock. That is two places to write to, and the service can die between them. Here every order is followed to see where it ends."
+outro = "You lost orders between two writes, invented some, put both in one box, and read them out of the database's own log. Now choose how the others hear of it."
 step = [
-  {from = "client", to = "api", msg = "POST /orders", talk = "Place my order.", say = "A shopper places order 9001."},
-  {from = "api", to = "db", msg = "BEGIN; INSERT order; INSERT outbox; COMMIT", talk = "Order 9001, plus outbox row: OrderPlaced 9001.", say = "One transaction holds both rows: either both are saved or neither is.", ms = 4, took = "one small transaction", data = {db = "outbox: 1 unsent"}},
-  {from = "api", to = "client", msg = "201 Created", talk = "Order placed.", say = "The shopper is answered after the commit. The broker could be down and it would not matter."},
-  {from = "relay", to = "db", msg = "SELECT unsent … SKIP LOCKED", talk = "Any unsent rows?", say = "The relay's next poll, up to a second later, finds the row.", ms = 500, took = "half a poll interval, on average", ask = {q = "Why does the relay use FOR UPDATE SKIP LOCKED?", options = ["For speed only", "So two relay instances never grab the same row at once", "It is required by Kafka"], answer = 1, why = "Several relays can run for availability; row locks stop them publishing the same row twice concurrently."}},
-  {from = "relay", to = "broker", msg = "OrderPlaced 9001", talk = "Kafka, OrderPlaced for 9001.", say = "The relay publishes the event.", stats = {"Events published" = "1"}},
-  {from = "relay", to = "db", msg = "UPDATE outbox SET sent", talk = "Row 9001: sent.", say = "Only after Kafka confirms does it mark the row sent. A crash in between means it is published again: at least once.", data = {db = "outbox: 0 unsent"}},
-  {from = "broker", to = "cons", msg = "OrderPlaced 9001", talk = "New order, 9001.", say = "Consumers take it from Kafka.", ask = {q = "The relay crashed after publishing but before marking the row sent, and published again. What must consumers do?", options = ["Nothing", "Recognise the event ID and skip the repeat", "Delete the event from Kafka"], answer = 1, why = "The outbox gives at-least-once delivery, so consumers must be idempotent."}},
-]
-
-[[sim]]
-id = "cdc"
-title = "Change data capture reads the log"
-intro = "Same order, but no relay polls the table. A CDC connector follows the database's commit log through a replication slot."
-outro = "CDC turned the commit itself into an event, about as fast as the database could write it, with no polling and no \"mark sent\" updates. Events came out in commit order. The cost is running the connector, and watching the replication slot."
-data = {db = "WAL at 0/3A0"}
-stats = {"Events published" = "0"}
-step = [
-  {from = "api", to = "db", msg = "INSERT order + outbox; COMMIT", talk = "Order 9002 and its outbox row.", say = "The same transaction as before. The commit is written to the **WAL**, the database's log.", ms = 4, took = "one small transaction", data = {db = "WAL at 0/3B8"}},
-  {from = "db", to = "cdc", msg = "logical change: outbox insert", talk = "Committed: a new outbox row.", say = "The connector receives decoded changes from a **replication slot** as they commit.", ms = 50, took = "typical CDC lag", ask = {q = "What does CDC never see?", options = ["Committed rows", "Changes from transactions that rolled back", "Updates"], answer = 1, why = "The log stream delivers committed transactions only, so an aborted order never produces an event."}},
-  {from = "cdc", to = "broker", msg = "OrderPlaced 9002 (key 9002)", talk = "OrderPlaced, keyed by order 9002.", say = "Debezium's outbox router turns the outbox row into a clean event, keyed by order ID.", stats = {"Events published" = "1"}},
-  {from = "cdc", to = "db", msg = "confirm up to 0/3B8", talk = "I've handled the log up to 0/3B8.", say = "The connector confirms its position, so the database can recycle the log before it."},
-  {from = "broker", to = "cons", msg = "OrderPlaced 9002", talk = "New order, 9002.", say = "Consumers get the event about 50 ms after the commit. No query ever touched the outbox table; old rows can simply be deleted."},
-]
-
-[[sim]]
-id = "outage"
-title = "The connector stops: the log piles up"
-intro = "The CDC connector crashes on a Friday night and nobody notices. The database keeps writing about 5 MB of log a second."
-outro = "Nothing was lost: when the connector came back, it resumed from its confirmed position and published everything in order. But the database had to keep every byte of log since then, and a slot left behind long enough fills the disk and stops the database. Alert on replication-slot lag."
-data = {db = "slot lag: 0"}
-stats = {"Log held back" = "0 GB"}
-step = [
-  {from = "cdc", to = "db", msg = "(connector down)", talk = "…", say = "The connector crashes. Its replication slot stays, remembering its last confirmed position.", down = ["cdc"]},
-  {from = "api", to = "db", msg = "orders keep coming", talk = "Order, order, order…", say = "Orders keep committing; shoppers notice nothing.", wait = "six hours of normal traffic", data = {db = "slot lag: 108 GB"}, stats = {"Log held back" = "108 GB"}, ask = {q = "Why does the database keep 108 GB of log it would normally recycle?", options = ["It is a bug", "The replication slot guarantees the connector can resume, so the log after its position cannot be removed", "Kafka asked it to"], answer = 1, why = "A slot holds the log for its consumer. 5 MB a second for six hours is about 108 GB."}},
-  {from = "cdc", to = "db", msg = "resume from 0/3B8", talk = "I'm back; give me everything after 0/3B8.", say = "The connector restarts and reads from its slot's position.", up = ["cdc"]},
-  {from = "cdc", to = "broker", msg = "21.6 million events", talk = "Catching up, in commit order.", say = "Every missed event is published, in order. Consumers see a burst, then normal flow.", data = {db = "slot lag: falling"}, stats = {"Log held back" = "falling"}},
-  {from = "broker", to = "cons", msg = "burst of events", talk = "Lots of catching up.", say = "Consumers work through the backlog at their own pace; Kafka holds it meanwhile."},
+  {from = "client", to = "api", msg = "Save, then tell", kind = "how it works", t = "Two writes, one after the other", say = "The order service saves the order, then it writes “order placed” into a topic. From there the mails and the stock read it. As long as nothing breaks, all is well.", idea = "Two places, two writes.", panel = "steps"},
+  {from = "client", to = "api", msg = "In between", kind = "problem", t = "Saved, and nobody knows", say = "On this board, one time in a hundred the service dies, or is restarted, right between the two. The order is in the database, the buyer has paid, and nobody will ever send the lamp.", idea = "There is always a moment between two writes.", set = {crash = 1}, panel = "day"},
+  {from = "client", to = "api", msg = "The other way round", kind = "impact", t = "Told, and never saved", say = "Then tell first, and save afterwards? Now the mail says “your lamp is on its way”, and there is no order. The gap is still there. It only does different damage.", idea = "Changing the order does not close the gap.", set = {how = "first"}, panel = "day"},
+  {from = "client", to = "api", msg = "The outbox", kind = "solution", t = "Order and event in one step", say = "The event now goes into a second table in the **same database**, the outbox. One transaction saves both, or none. A small sender reads the outbox and tells the topic.", idea = "One write that carries both.", set = {how = "box"}, panel = "box"},
+  {from = "client", to = "api", msg = "How often?", kind = "trade-off", t = "The sender has to look", say = "The sender looks into the outbox once a second, so the others hear half a second later on average. Looking more often is quicker, and more work for the database, all day long.", idea = "Asking again and again has a price.", panel = "every"},
+  {from = "client", to = "api", msg = "Told twice", kind = "problem", t = "It dies here too", say = "The sender tells the topic and dies before it crosses the event off. After the restart it tells it again. Lost is impossible now, but twice can happen.", idea = "At least once is what you get.", panel = "day"},
+  {from = "client", to = "api", msg = "Skip known ones", kind = "solution", t = "The readers look at the number", say = "Every event has the number of its order. Mails and stock remember which they have seen, and skip the second one.", idea = "Twice on the way, once in effect.", set = {ids = 1}, panel = "day"},
+  {from = "client", to = "api", msg = "Read the log", kind = "improvement", t = "The database already writes it down", say = "A database writes every change into its own **log** first. A reader follows this log like a replica does and tells each change. No looking, no second table to clean, and the others know within milliseconds. This is **change data capture**.", idea = "The list of changes is already there.", set = {how = "log"}, panel = "log"},
+  {from = "client", to = "api", msg = "If it stops", kind = "trade-off", t = "The log grows", say = "The database keeps its log until the reader has read it. If the reader is down over a long weekend, the disk fills, and then the database stops too. And others now see your table names.", idea = "Watch how far behind the reader is.", panel = "full"},
+  {from = "client", to = "api", msg = "The whole design", kind = "complete design", t = "One place to write", say = "The service writes to its database and to nothing else. The log carries it on, and the readers skip doubles. With small traffic the outbox table is fine too.", idea = "Never write to two places and hope.", panel = "sum"},
 ]
 
 [play]
@@ -163,18 +135,18 @@ numbers = [
 ]
 how_intro = "The three chapters on the left. Press Watch it to replay one."
 how = [
-  {title = "Polling relay", text = ["The relay polls for unsent rows, publishes them and marks them sent. Several relays can share the work with FOR UPDATE SKIP LOCKED, but then events of one order may leave out of order unless work is split by key.", "Good enough for moderate volumes, and needs nothing beyond the database."], sim = "poll"},
-  {title = "Change data capture", text = ["A connector reads committed changes from the log through a replication slot and publishes them in commit order. Rolled-back transactions never appear.", "No polling queries, no mark-sent updates; old outbox rows can be deleted straight away."], sim = "cdc"},
-  {title = "When the reader stops", text = ["Nothing is lost: the slot remembers the position. But the database must retain all log since then, which can fill its disk.", "Monitor slot lag and alert long before the disk is at risk."], sim = "outage"},
+  {title = "Polling relay", text = ["The relay polls for unsent rows, publishes them and marks them sent. Several relays can share the work with FOR UPDATE SKIP LOCKED, but then events of one order may leave out of order unless work is split by key.", "Good enough for moderate volumes, and needs nothing beyond the database."], sim = "live"},
+  {title = "Change data capture", text = ["A connector reads committed changes from the log through a replication slot and publishes them in commit order. Rolled-back transactions never appear.", "No polling queries, no mark-sent updates; old outbox rows can be deleted straight away."], sim = "live"},
+  {title = "When the reader stops", text = ["Nothing is lost: the slot remembers the position. But the database must retain all log since then, which can fill its disk.", "Monitor slot lag and alert long before the disk is at risk."], sim = "live"},
 ]
 choose = [
   {q = "A service must publish OrderPlaced reliably. The team proposes \"commit, then publish, with three retries\". Your answer?", option = [
     {name = "Fine, three retries is plenty", grade = "Weak", text = "The process can crash between the commit and the first attempt; then no retry ever happens."},
-    {name = "Outbox row in the same transaction, relayed by polling or CDC", grade = "Strong", text = "The event exists exactly when the order does. Consumers handle the occasional duplicate.", sim = "poll"},
+    {name = "Outbox row in the same transaction, relayed by polling or CDC", grade = "Strong", text = "The event exists exactly when the order does. Consumers handle the occasional duplicate.", sim = "live"},
   ]},
   {q = "Thousands of events a second, and consumers want them within 100 ms. Polling or CDC?", option = [
     {name = "Polling every 10 ms", grade = "Weak", text = "100 queries a second per relay and an update per event, all on the primary database."},
-    {name = "CDC from the database log", grade = "Strong", text = "Fast, ordered and adds no queries. Watch the replication slot.", sim = "cdc"},
+    {name = "CDC from the database log", grade = "Strong", text = "Fast, ordered and adds no queries. Watch the replication slot.", sim = "live"},
   ]},
 ]
 tradeoffs = [

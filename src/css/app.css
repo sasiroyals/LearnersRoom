@@ -5506,7 +5506,7 @@ body.lr-fetching{cursor:progress}
 @keyframes st-out{to{opacity:0;translate:0 -46px}}
 .st-wire{fill:none;stroke:color-mix(in srgb,var(--ink) 30%,transparent);stroke-width:2;vector-effect:non-scaling-stroke}
 .st-wire.grow{stroke-dasharray:1.01;animation:sd-grow .45s var(--at,0ms) ease-out backwards}
-.st-dot{fill:var(--sig);pointer-events:none}.st-dot.res{fill:var(--good)}.st-dot.wait{fill:var(--warn)}.st-dot.slow{fill:var(--bad)}.st-dot.row{fill:var(--ref)}.st-dot.up{fill:#8E7BFF}.st-dot.ask{fill:var(--muted)}.st-dot.fail{fill:var(--bad)}.st-dot.off{display:none}
+.st-dot{fill:var(--sig);pointer-events:none}.st-dot.res{fill:var(--good)}.st-dot.wait{fill:var(--warn)}.st-dot.slow{fill:var(--bad)}.st-dot.row{fill:var(--ref)}.st-dot.up{fill:#8E7BFF}.st-dot.cdc{fill:#4FC3F7}.st-dot.ask{fill:var(--muted)}.st-dot.fail{fill:var(--bad)}.st-dot.off{display:none}
 .st-cards{position:absolute;left:12px;top:12px;display:flex;gap:6px;margin:0;max-width:calc(100% - 190px);flex-wrap:wrap}
 .st-cards>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 11px 8px;min-width:88px}
 .st-cards dt{font:500 11.5px var(--f-body);color:var(--ink-2);white-space:nowrap}
@@ -5520,7 +5520,7 @@ body.lr-fetching{cursor:progress}
 .st-tools .ico{width:15px;height:15px}
 .st-legend{position:absolute;left:14px;bottom:10px;margin:0;display:flex;gap:13px;font-size:12px;color:var(--ink-2);align-items:center;pointer-events:none}
 .st-legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sig);margin-right:6px}
-.st-legend .res::before{background:var(--good)}.st-legend .wait::before{background:var(--warn)}.st-legend .up::before{background:#8E7BFF}.st-legend .ask::before{background:var(--muted)}.st-legend .fail::before{background:var(--bad)}
+.st-legend .res::before{background:var(--good)}.st-legend .wait::before{background:var(--warn)}.st-legend .up::before{background:#8E7BFF}.st-legend .ask::before{background:var(--muted)}.st-legend .fail::before{background:var(--bad)}.st-legend .cdc::before{background:#4FC3F7}
 .st-legend i{font-style:normal;color:var(--muted)}
 .st-legend{flex-wrap:wrap;row-gap:4px;max-width:calc(100% - 290px)}.st-legend i{flex-basis:100%}
 .st-panel{position:absolute;right:12px;bottom:12px;width:250px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px 12px}

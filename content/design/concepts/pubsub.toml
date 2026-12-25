@@ -55,62 +55,22 @@ note = "Consumer group `analytics`: slow, about 300 events a second per consumer
 
 # ---------- chapters ----------
 [[sim]]
-id = "fanout"
-title = "One event, every listener"
-intro = "Order 9 is placed. Three services need to react. The order service publishes one event."
-outro = "One publish reached three services, each through its own consumer group. Adding a fourth (fraud checks, say) means subscribing a new group; the order service does not change at all."
-data = {topic = "offset 41,200"}
-stats = {"Publishes" = "0", "Deliveries" = "0"}
+id = "live"
+title = "Publish and subscribe, live"
+live = "pubsub"
+intro = "Somebody buys something, and others want to know: the mails, the stock, the statistics, and next month somebody new. The shop can call each of them. Or it can say it once, where everybody can read it."
+outro = "You called reader after reader, lost orders to a broken one, and then wrote each order once for everybody. Now run the readers yourself."
 step = [
-  {from = "orders", to = "topic", msg = "OrderPlaced #9", talk = "Order 9 was placed. Whoever cares, here it is.", say = "**Publish**: the event is appended to the log at the next offset.", ms = 5, took = "a replicated append to the log", cat = "disk", data = {topic = "offset 41,201"}, stats = {"Publishes" = "1"}, ask = {q = "How many times must the order service publish for three listeners?", options = ["Once", "Three times, once per listener"], answer = 0, why = "The stream fans out to every subscribed group. The publisher stays simple."}},
-  {from = "topic", to = "email", msg = "OrderPlaced #9", talk = "Email group, here's 41,201.", say = "Each **consumer group** reads every event.", ms = 3, took = "a read from the log"},
-  {from = "topic", to = "stock", msg = "OrderPlaced #9", talk = "Stock group, same event.", say = "Independently of the email group.", ms = 3, took = "a read from the log"},
-  {from = "topic", to = "analytics", msg = "OrderPlaced #9", talk = "Analytics group, same event.", say = "Three deliveries from one publish.", ms = 3, took = "a read from the log", stats = {"Deliveries" = "3"}},
-  {from = "email", to = "topic", msg = "commit offset 41,201", talk = "Email group has read up to 41,201.", say = "Each group stores its own **offset**: how far it has read. The event is not deleted.", ms = 2, took = "a small write"},
-]
-
-[[sim]]
-id = "lag"
-title = "A slow reader falls behind, alone"
-intro = "Black Friday: 3,000 orders a second. Analytics can only process 1,200 a second."
-outro = "Email and stock kept up; analytics fell behind by over a million events, but nobody else noticed, and nothing was lost because the log keeps events for 7 days. Adding analytics consumers helps only up to the number of partitions."
-data = {topic = "12 partitions"}
-stats = {"Analytics lag" = "0"}
-step = [
-  {from = "orders", to = "topic", msg = "3,000 events / s", talk = "So many orders!", say = "Events pour in.", ms = 5, took = "a replicated append to the log", cat = "disk"},
-  {from = "topic", to = "email", msg = "3,000 / s", talk = "Keeping up.", say = "Email's consumers keep up.", ms = 3, took = "a read from the log"},
-  {from = "topic", to = "analytics", msg = "1,200 / s", talk = "I can only read 1,200 a second.", say = "Analytics reads slower than events arrive.", ms = 3, took = "a read from the log", data = {analytics = "lag growing"}, stats = {"Analytics lag" = "1.8 million after 20 min"}, ask = {q = "Does analytics being slow slow down the order service?", options = ["Yes, the log fills up and blocks", "No: each group reads at its own pace; the log just keeps the events"], answer = 1, why = "The log is the buffer. Only analytics' own lag grows."}},
-  {from = "analytics", to = "analytics", msg = "4 → 12 consumers", talk = "Add consumers, one per partition.", say = "Within a group, each **partition** is read by one consumer. 12 partitions allow up to 12 consumers.", wait = "a few seconds to rebalance", data = {analytics = "12 consumers"}, ask = {q = "What if we start 20 consumers?", options = ["20 times faster", "8 of them sit idle: there are only 12 partitions"], answer = 1, why = "Partitions are the unit of parallelism. Choose enough partitions up front."}},
-  {from = "topic", to = "analytics", msg = "3,600 / s", talk = "Now I'm catching up.", say = "12 consumers × 300 = 3,600 a second, more than arrive. The lag shrinks.", ms = 3, took = "a read from the log", stats = {"Analytics lag" = "shrinking"}},
-]
-
-[[sim]]
-id = "replay"
-title = "Rewind: replay the log"
-intro = "Analytics shipped a bug yesterday and computed wrong revenue numbers for 6 hours. The events are still in the log."
-outro = "Because the stream keeps events after they are read, analytics simply moved its offset back and reprocessed them with the fixed code. A classic queue deletes messages once handled, so this would be impossible there."
-data = {analytics = "offset 9,800,000"}
-stats = {"Revenue report" = "wrong for 6 hours"}
-step = [
-  {from = "analytics", to = "topic", msg = "seek to yesterday 09:00", talk = "Take me back to 9 a.m. yesterday.", say = "Reset the group's **offset** to a time in the past.", ms = 2, took = "a small write", data = {analytics = "offset 9,200,000"}},
-  {from = "topic", to = "analytics", msg = "replay 600,000 events", talk = "Here they are again, in order.", say = "The same events, same order, same partitions.", wait = "a few minutes", ask = {q = "Will the email service send confirmation emails again?", options = ["Yes, everyone gets a second email", "No: only the analytics group's offset moved"], answer = 1, why = "Offsets are per group. Replaying one group does not touch the others."}},
-  {from = "analytics", to = "analytics", msg = "recompute revenue", talk = "Fixed numbers.", say = "The report is correct again.", wait = "a few minutes", stats = {"Revenue report" = "fixed"}},
-]
-
-[[sim]]
-id = "rebalance"
-title = "Inside a consumer group: partitions, a crash and a rebalance"
-intro = "The orders topic has 6 partitions, keyed by order ID. The stock service runs 3 instances in one consumer group, so each instance reads 2 partitions."
-outro = "Each partition was read by exactly one instance, so events for one order stayed in order. When an instance died, the group paused briefly and handed its partitions to the survivors, who resumed from the last committed offsets: a few events were processed twice, which is why consumers are idempotent. A seventh instance would sit idle, because a group can use at most one consumer per partition."
-data = {topic = "6 partitions", stock = "3 instances × 2"}
-stats = {"Instances working" = "3"}
-step = [
-  {from = "orders", to = "topic", msg = "Order 88: Placed", talk = "Key 88 → partition 4.", say = "Events are keyed by order ID, so every event for order 88 goes to the same partition, in order."},
-  {from = "topic", to = "stock", msg = "partition 4 → instance B", talk = "Instance B reads partitions 3 and 4.", say = "Within the stock group, instance B owns partitions 3 and 4. Nobody else in the group reads them."},
-  {from = "stock", to = "stock", msg = "instance B crashes", talk = "B stops sending heartbeats.", say = "Instance B crashes after processing a few events but before committing its offset.", stats = {"Instances working" = "2"}},
-  {from = "stock", to = "topic", msg = "rebalance", talk = "B is gone: reassign 3 and 4.", say = "After the session timeout, the group **rebalances**: partitions 3 and 4 are reassigned, so A and C now own 3 each. Consumption pauses briefly while this happens.", data = {stock = "2 instances × 3"}, ask = {q = "Instance A takes partition 4 from B's last committed offset. What happens to the events B processed but hadn't committed?", options = ["They are lost", "They are processed again by A", "Kafka skips them"], answer = 1, why = "Offsets are committed after processing, so work since the last commit is redone. At-least-once: make the handler idempotent."}},
-  {from = "topic", to = "stock", msg = "partition 4 from offset 1,200", talk = "Resuming at 1,200.", say = "Instance A resumes partition 4. Order 88's events still arrive in order, because one partition still has one reader."},
-  {from = "stock", to = "stock", msg = "scale to 7 instances?", talk = "More instances, more speed?", say = "Only up to the partition count: with 6 partitions, a 7th instance gets nothing to read. Choose enough partitions up front for the parallelism you will need.", ask = {q = "The group is behind and has 6 instances on 6 partitions. What adds parallelism?", options = ["A 7th instance", "More partitions (planned, since keys will move), or faster processing per event", "A second topic"], answer = 1, why = "Partitions cap a group's parallelism. Adding partitions changes which partition a key maps to, so plan it."}},
+  {from = "orders", to = "topic", msg = "Call them", kind = "how it works", t = "The shop tells everybody itself", say = "A buyer orders. The order service saves it, calls Mails, then Stock, and then answers. With two of them that is quick and easy to follow.", idea = "One after the other, and then the answer.", panel = "call"},
+  {from = "orders", to = "topic", msg = "One more", kind = "problem", t = "Every order gets slower", say = "Now Statistics wants to know too. The order service gets one more call, and every buyer waits 30 ms longer. Next month it is the fraud check. The shop has to know them all.", idea = "Whoever wants to know makes the buyer wait.", set = {n = 3}, panel = "call"},
+  {from = "orders", to = "topic", msg = "One is down", kind = "impact", t = "No statistics, no orders", say = "Statistics breaks. The order service calls it, gets an error, and the order fails. The mail is already out. Nobody needs statistics to buy a lamp, and still nobody can.", idea = "The weakest reader decides for the shop.", set = {down = 1}, panel = "down"},
+  {from = "orders", to = "topic", msg = "A topic", kind = "solution", t = "Say it once", say = "The order service now writes “order 512 was placed” into a **topic** and answers. It does not know who reads. Whoever wants to know **subscribes** and reads. Statistics is still down, and orders go through.", idea = "Say what happened, not who has to do what.", set = {how = "topic"}, panel = "down"},
+  {from = "orders", to = "topic", msg = "Its own place", kind = "how it works", t = "Everybody reads everything", say = "Statistics is back and reads on from where it stopped. Each reader has its own place in the topic. Reading an event does not take it away, so all of them see every order.", idea = "A topic is a notebook, not a letterbox.", set = {down = 0}, panel = "place"},
+  {from = "orders", to = "topic", msg = "A slow one", kind = "problem", t = "One falls behind", say = "A new report makes Statistics slow, 80 ms for each order. It cannot keep up and falls behind, more every second. But only Statistics does. Buyers and the others notice nothing.", idea = "Falling behind is a problem for one, not for all.", set = {slow = 1}, panel = "place"},
+  {from = "orders", to = "topic", msg = "Helpers", kind = "solution", t = "Three copies share the work", say = "The topic is split into three **parts**. Three copies of Statistics form a group, and each reads one part. Orders of the same customer always go to the same part, so they stay in order.", idea = "Split the topic, then share the parts.", set = {hands = 3}, panel = "hands"},
+  {from = "orders", to = "topic", msg = "Too many hands", kind = "trade-off", t = "The parts are the limit", say = "Six copies are no faster than three. A part is read by one copy at a time, or the order would be lost. Three copies stand around. More parts would help, but they are hard to change later.", idea = "As many helpers as parts, not more.", set = {hands = 6}, panel = "hands"},
+  {from = "orders", to = "topic", msg = "A new reader", kind = "improvement", t = "From the very beginning", say = "The fraud check is new. It starts at the oldest event and learns from a whole week of orders. The shop does not change a line for it.", idea = "New readers cost the shop nothing.", set = {hands = 3, n = 4}, panel = "fresh"},
+  {from = "orders", to = "topic", msg = "The whole design", kind = "complete design", t = "Say it once, read it often", say = "The shop writes each order once, and four readers use it at their own pace. The price: the mail goes out a moment **later**, and somebody has to watch who falls behind.", idea = "Good when others only need to know. Call them if you need their answer.", panel = "sum"},
 ]
 
 [play]
@@ -164,20 +124,20 @@ numbers = [
 ]
 how_intro = "The three chapters, plus how ordering works."
 how = [
-  {title = "Fan-out to independent services", text = ["One publish, many consumer groups. Each group gets every event and processes it in its own way. Services are decoupled: they do not call each other."], sim = "fanout"},
-  {title = "Lag and partitions", text = ["Each group reads at its own pace; lag measures how far behind it is. Within a group one consumer reads each partition, so more partitions allow more parallel consumers."], sim = "lag"},
-  {title = "Replay", text = ["Events stay in the log after they are read. A group can move its offset back to reprocess after a bug, or a new service can read history from the start."], sim = "replay"},
+  {title = "Fan-out to independent services", text = ["One publish, many consumer groups. Each group gets every event and processes it in its own way. Services are decoupled: they do not call each other."], sim = "live"},
+  {title = "Lag and partitions", text = ["Each group reads at its own pace; lag measures how far behind it is. Within a group one consumer reads each partition, so more partitions allow more parallel consumers."], sim = "live"},
+  {title = "Replay", text = ["Events stay in the log after they are read. A group can move its offset back to reprocess after a bug, or a new service can read history from the start."], sim = "live"},
   {title = "Ordering", text = ["Order is guaranteed only within a partition. Key events by the thing whose order matters (order ID, user ID), so all events for it land in one partition in order."]},
-  {title = "Consumer groups and rebalancing", text = ["Within a group each partition has one reader, so partitions cap parallelism.", "When a consumer dies the group rebalances and survivors resume from committed offsets, so some events are processed twice."], sim = "rebalance"},
+  {title = "Consumer groups and rebalancing", text = ["Within a group each partition has one reader, so partitions cap parallelism.", "When a consumer dies the group rebalances and survivors resume from committed offsets, so some events are processed twice."], sim = "live"},
 ]
 choose = [
   {q = "When an order is placed, email, stock, analytics and loyalty points must all react. How should the order service tell them?", option = [
     {name = "Call each service's API in turn", grade = "Weak", text = "The order request is now as slow and fragile as the slowest service, and every new listener means changing the order service."},
-    {name = "Publish one `OrderPlaced` event to a topic; each service subscribes", grade = "Strong", text = "One fast publish. Services are independent, a slow one only builds its own lag, and new ones just subscribe.", sim = "fanout"},
+    {name = "Publish one `OrderPlaced` event to a topic; each service subscribes", grade = "Strong", text = "One fast publish. Services are independent, a slow one only builds its own lag, and new ones just subscribe.", sim = "live"},
     {name = "Put one job on a work queue", grade = "Weak", text = "A work queue hands each message to one worker, so only one service would see it."},
   ]},
   {q = "Events for the same order (placed, paid, shipped) must be processed in order. What do you do?", option = [
-    {name = "Use the order ID as the event key", grade = "Strong", text = "All events for one order go to the same partition, which is read in order.", sim = "lag"},
+    {name = "Use the order ID as the event key", grade = "Strong", text = "All events for one order go to the same partition, which is read in order.", sim = "live"},
     {name = "Use one partition for the whole topic", grade = "Good", text = "Ordered, but now only one consumer per group can read: no parallelism."},
     {name = "Random keys", grade = "Weak", text = "Events for one order spread across partitions and can be processed out of order."},
   ]},

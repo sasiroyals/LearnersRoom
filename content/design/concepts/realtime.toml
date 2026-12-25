@@ -64,51 +64,23 @@ note = "Where messages are stored, so clients that were offline can fetch what t
 
 # ---------- chapters ----------
 [[sim]]
-id = "poll"
-title = "Polling: ask again and again"
-intro = "The browser asks `anything new?` every 5 seconds. A message arrives 1 second after the last check."
-outro = "The user waited about 4 seconds for a message that was ready almost at once, and most checks came back empty. Polling is simple and fine for slow-changing data; at scale it wastes requests and adds delay."
-data = {ws = "no open connections"}
-stats = {"Checks" = "0", "Empty replies" = "0", "Delay" = "-"}
+id = "live"
+title = "Realtime, live"
+live = "realtime"
+intro = "20,000 fans follow a football match on their phones. Something happens about every thirty seconds, and everybody wants to know at once. But a web server only answers when it is asked. One dot on this board stands for many fans."
+outro = "The fans asked and asked, then waited, then kept a line open, and all called back when a server fell. Now follow the match yourself."
 step = [
-  {from = "client", to = "lb", msg = "GET /messages?after=81", talk = "Anything new?", say = "A normal request.", ms = 20, took = "half a round trip"},
-  {from = "lb", to = "ws", msg = "GET /messages", talk = "Checking for the user.", say = "The server looks for new messages.", ms = 3, took = "a quick lookup"},
-  {from = "lb", to = "client", msg = "[] (nothing)", talk = "Nope.", say = "An empty reply. It still cost a full HTTP request.", ms = 20, took = "half a round trip", stats = {"Checks" = "1", "Empty replies" = "1"}},
-  {from = "chat", to = "bus", msg = "new message in chat 42", talk = "A message just arrived for this user.", say = "1 second later, a friend sends a message. The browser does not know yet.", ms = 2, took = "a publish"},
-  {from = "client", to = "lb", msg = "GET /messages?after=81", talk = "Anything new?", say = "4 seconds later, the next scheduled check.", wait = "until the next 5-second check", ask = {q = "With a check every 5 seconds, how long does a message wait on average?", options = ["About 2.5 seconds", "About 50 ms"], answer = 0, why = "On average a message arrives half-way between two checks."}},
-  {from = "lb", to = "client", msg = "[message 82]", talk = "Yes, one new message.", say = "Finally delivered, about 4 seconds late.", ms = 20, took = "half a round trip", stats = {"Checks" = "2", "Delay" = "about 4 s"}},
-]
-
-[[sim]]
-id = "push"
-title = "WebSocket: the server pushes"
-intro = "The browser opens one WebSocket connection and keeps it. Now the server can send at any moment."
-outro = "The message reached the user about 30 ms after it was sent, with no empty checks. The price: servers hold one open connection per online user, and need a way (the pub/sub bus) to find which server holds whom."
-data = {ws = "0 connections"}
-stats = {"Open connections" = "0", "Delay" = "-"}
-step = [
-  {from = "client", to = "lb", msg = "GET /ws (Upgrade: websocket)", talk = "Let's keep a line open.", say = "An HTTP request that **upgrades** to a WebSocket.", ms = 20, took = "half a round trip"},
-  {from = "lb", to = "ws", msg = "101 Switching Protocols", talk = "Connection held for user 7.", say = "The connection server keeps it open and notes `user 7 is here`.", ms = 3, took = "accepting the connection", data = {ws = "user 7 connected"}, stats = {"Open connections" = "1"}, ask = {q = "What does the server need to keep for each online user?", options = ["Nothing", "An open connection and a little memory"], answer = 1, why = "That is the cost of push: about 10 to 50 KB of memory per connection, millions of connections across the fleet."}},
-  {from = "ws", to = "bus", msg = "SUBSCRIBE user:7", talk = "Tell me about anything for user 7.", say = "The connection server subscribes to that user's channel.", ms = 2, took = "a subscribe"},
-  {from = "chat", to = "db", msg = "save message 82", talk = "Store it first.", say = "Messages are saved so offline users can catch up.", ms = 4, took = "an insert", cat = "disk"},
-  {from = "chat", to = "bus", msg = "PUBLISH user:7 msg 82", talk = "News for user 7.", say = "The chat service does not need to know which server holds user 7.", ms = 2, took = "a publish", ask = {q = "Why not have the chat service push to user 7 directly?", options = ["It does not know which of hundreds of connection servers holds user 7", "Chat services cannot send data"], answer = 0, why = "The bus routes by channel, so publishers never need to track where users are connected."}},
-  {from = "bus", to = "ws", msg = "msg 82 for user 7", talk = "This one's for you.", say = "Only the server holding user 7 is subscribed.", ms = 1, took = "a hop in the data centre"},
-  {from = "lb", to = "client", msg = "push: message 82", talk = "New message!", say = "Pushed down the open connection.", ms = 20, took = "half a round trip", stats = {"Delay" = "about 30 ms"}},
-]
-
-[[sim]]
-id = "reconnect"
-title = "Connections drop: reconnect and catch up"
-intro = "A user walks into a tunnel. Their connection drops for 20 seconds, and two messages arrive meanwhile."
-outro = "On reconnect, the client told the server the last message it had and fetched what it missed from the database. Push is the fast path; the database is the source of truth. Reconnects use backoff with jitter so a server restart does not cause a thundering herd."
-data = {ws = "user 7 connected"}
-stats = {"Missed messages" = "0"}
-step = [
-  {from = "client", to = "lb", msg = "connection lost", talk = "…", say = "Mobile networks drop connections all the time.", ms = 0, took = "instant", cut = [["client", "lb"]], data = {ws = "user 7 gone"}},
-  {from = "chat", to = "bus", msg = "msgs 83, 84 for user 7", talk = "Two new messages for user 7.", say = "Nobody is subscribed for user 7 right now, so the push goes nowhere.", ms = 2, took = "a publish", stats = {"Missed messages" = "2"}, ask = {q = "Are messages 83 and 84 lost?", options = ["Yes", "No: they were saved in the database first"], answer = 1, why = "Push is a hint that something is new; storage is what makes it reliable."}},
-  {from = "client", to = "lb", msg = "reconnect (last seen 82)", talk = "I'm back. The last one I had was 82.", say = "The client reconnects with backoff and says what it has.", ms = 20, took = "half a round trip", heal = [["client", "lb"]]},
-  {from = "chat", to = "db", msg = "messages after 82", talk = "What did user 7 miss?", say = "Fetch the gap from storage.", ms = 4, took = "an indexed range read"},
-  {from = "lb", to = "client", msg = "83, 84", talk = "Here's what you missed.", say = "Caught up, then live pushes continue.", ms = 20, took = "half a round trip", stats = {"Missed messages" = "0"}},
+  {from = "client", to = "lb", msg = "Ask again", kind = "how it works", t = "“Anything new?”", say = "Every phone asks every ten seconds. The server answers, most of the time with “nothing new”. News is five seconds old on average when a fan sees it. This is **polling**.", idea = "Simple, and always a bit late.", panel = "ask"},
+  {from = "client", to = "lb", msg = "Ask faster", kind = "problem", t = "And if they ask every two seconds?", say = "Now news is only a second old. But the questions grow five times. With 60,000 fans they overload both servers, and nine in ten answers still say “nothing new”.", idea = "Quicker news, and mostly empty answers.", set = {every = 2, fans = 60000}, panel = "ask"},
+  {from = "client", to = "lb", msg = "Wait with the answer", kind = "improvement", t = "The server holds the question", say = "The phone asks once, and the server does not answer until there is news. Then the phone asks again. Now there is one question for each piece of news. This is **long polling**.", idea = "Do not say “nothing new”. Say nothing.", set = {how = "wait"}, panel = "ways"},
+  {from = "client", to = "lb", msg = "A line that stays open", kind = "solution", t = "News comes by itself", say = "Even better: the line stays open, and the server sends whenever it has something. **Server-sent events** go one way, a **WebSocket** both ways, for a chat. No more questions at all.", idea = "Do not ask. Be told.", set = {how = "line"}, panel = "ways"},
+  {from = "client", to = "lb", msg = "Lines need memory", kind = "trade-off", t = "Little work, many lines", say = "An open line costs almost no work, but some memory, even when nothing happens. With 200,000 fans two servers run out of lines long before they run out of work.", idea = "Count the lines, not the requests.", set = {fans = 200000}, panel = "lines"},
+  {from = "client", to = "lb", msg = "More servers", kind = "solution", t = "Five servers share the lines", say = "Five servers hold 40,000 lines each. The balancer gives a new line to the server with the fewest, because a line stays for a whole match.", idea = "Lines stay where they are.", set = {n = 5}, panel = "lines"},
+  {from = "client", to = "lb", msg = "Who hears it?", kind = "problem", t = "Only one server knows", say = "A goal! The news reaches server 1, and it tells its own fans. The fans on the other four servers have an open line and hear nothing.", idea = "A fan hangs on one server. News must reach all of them.", set = {bus = 0}, panel = "bus"},
+  {from = "client", to = "lb", msg = "Tell all servers", kind = "solution", t = "Between the servers", say = "The news now goes into a **topic**, and every server reads it and tells its own fans. For a private message the server looks up where Ada's line is.", idea = "First to all servers, then to their fans.", set = {bus = 1}, panel = "bus"},
+  {from = "client", to = "lb", msg = "One falls", kind = "problem", t = "Everybody calls back", say = "A server dies, and 40,000 lines are gone. All these phones notice at once and call again within five seconds. Opening a line is real work, and the others are overloaded. They may fall next.", idea = "Those who come back together knock down the door.", set = {down = 1}, panel = "back"},
+  {from = "client", to = "lb", msg = "Not all at once", kind = "improvement", t = "Come back a little later", say = "Each phone now waits a random time, up to thirty seconds, before it calls. The same phones, the same work, spread out. The others hardly notice.", idea = "A little chance keeps the crowd apart.", set = {calm = 1}, panel = "back"},
+  {from = "client", to = "lb", msg = "The whole design", kind = "complete design", t = "And nothing is missed", say = "Every piece of news has a number. A phone that was away says “I saw 41” and first gets 42 and 43. Open lines, a topic behind them, a slow return, and a number for each piece of news.", idea = "Told at once, and nothing missed.", set = {gap = 1, n = 6}, panel = "gap"},
 ]
 
 [play]
@@ -159,20 +131,20 @@ numbers = [
 ]
 how_intro = "The three chapters, plus scaling connections."
 how = [
-  {title = "Polling", text = ["Easy, stateless and cache-friendly. Delay is half the interval on average; cost is users ÷ interval requests a second whether or not anything changed."], sim = "poll"},
-  {title = "Push over an open connection", text = ["The server sends as soon as it knows. Use a pub/sub bus so any service can reach the connection server holding a user."], sim = "push"},
-  {title = "Reconnect and catch up", text = ["Assume connections drop. Store first, push second. On reconnect, the client sends its last-seen ID and fetches the gap. Add jitter to reconnect timers."], sim = "reconnect"},
+  {title = "Polling", text = ["Easy, stateless and cache-friendly. Delay is half the interval on average; cost is users ÷ interval requests a second whether or not anything changed."], sim = "live"},
+  {title = "Push over an open connection", text = ["The server sends as soon as it knows. Use a pub/sub bus so any service can reach the connection server holding a user."], sim = "live"},
+  {title = "Reconnect and catch up", text = ["Assume connections drop. Store first, push second. On reconnect, the client sends its last-seen ID and fetches the gap. Add jitter to reconnect timers."], sim = "live"},
   {title = "Scaling connections", text = ["Connection servers are stateful: load balancers must support long-lived connections, deploys must drain connections gently, and a presence store tracks who is on which server."]},
 ]
 choose = [
   {q = "A sports site shows live scores to 2 million viewers; updates come every few seconds, only from server to browser. What do you use?", option = [
     {name = "Poll every second", grade = "Weak", text = "2 million requests a second, most of them returning the same score."},
-    {name = "Server-sent events", grade = "Strong", text = "One-way push over plain HTTP with built-in reconnect. Scores reach viewers in milliseconds.", sim = "push"},
+    {name = "Server-sent events", grade = "Strong", text = "One-way push over plain HTTP with built-in reconnect. Scores reach viewers in milliseconds.", sim = "live"},
     {name = "WebSockets", grade = "Good", text = "Works, but two-way connections are more than you need, and need more special handling."},
   ]},
   {q = "A dashboard of daily sales totals updates once an hour. How should it refresh?", option = [
     {name = "WebSockets with a pub/sub bus", grade = "Weak", text = "A lot of moving parts for data that changes hourly."},
-    {name = "Poll every few minutes", grade = "Strong", text = "Simple, cheap and cache-friendly; a few minutes of delay does not matter here.", sim = "poll"},
+    {name = "Poll every few minutes", grade = "Strong", text = "Simple, cheap and cache-friendly; a few minutes of delay does not matter here.", sim = "live"},
   ]},
 ]
 tradeoffs = [

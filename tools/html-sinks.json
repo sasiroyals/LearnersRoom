@@ -249,6 +249,7 @@
    "h": 1,
    "i": 1,
    "lg(S.rps)": 1,
+   "pace(S.rps)": 1,
    "s3Grid(ST_F, 'st-fl')": 1,
    "s3Image(ST_F, s3Light(tint), 's3-light')": 1,
    "s3Image(ST_F, s3Picture(n.kind, tint, {n:n.n, down:n.down, bad:n.state==='over', yaw:ST_YAW}), 's3-pic')": 1,
