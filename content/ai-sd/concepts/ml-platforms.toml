@@ -82,45 +82,24 @@ note = "Produces v2, with its feature definitions pinned."
 
 # ---------- chapters ----------
 [[sim]]
-id = "features"
-title = "Features in milliseconds"
-intro = "To score a payment, the model needs 30 features, 10 of them recent spending: how much this card spent in the last hour, day and month. Numbers are the lab's stated assumptions."
-outro = "Computing the aggregates per payment from the database took about 40 ms and 20,000 queries a second, four times what the database handles. Computing them once as events stream in, and reading them from a key-value store, makes the score about 7 ms."
-stats = {"Payments a second" = "2,000"}
+id = "live"
+title = "Fraud or not, in a blink, live"
+live = "ml-platforms"
+intro = "Somebody holds a card to a reader. In a tenth of a second your bank has to say yes or no. A small model decides that, and it is quick. What is slow is everything it wants to know about the card first."
+outro = "Sums that are kept up to date, one recipe for teaching and deciding, and a new model that watches first. Now it is your bank."
 step = [
-  {from = "card", to = "auth", msg = "authorise £64", talk = "Card 4417, £64, online electronics.", say = "The payments service gives the fraud score **100 ms**."},
-  {from = "auth", to = "scorer", msg = "score this payment", talk = "How risky?", say = "The model needs the card's recent spending."},
-  {from = "scorer", to = "fstore", msg = "features for card 4417", talk = "Latest features?", say = "One read, about **3 ms**. The 10 aggregates are already computed.", ms = 3, took = "feature read", ask = {q = "Why not compute the 10 aggregates from the payments database on each payment?", options = ["It would be wrong", "10 queries × 2,000 payments a second is 20,000 queries a second: 4 times what the database handles", "Databases cannot sum"], answer = 1, why = "And each takes about 40 ms at p99."}},
-  {from = "auth", to = "events", msg = "payment event", talk = "Card 4417 paid £64.", say = "Every payment is also an event."},
-  {from = "events", to = "agg", msg = "update card 4417", talk = "Add £64 to the last hour.", say = "The stream processor keeps running totals per card, computed **once** per payment instead of on every read."},
-  {from = "agg", to = "fstore", msg = "1h: £412, 1d: £530", talk = "New totals for card 4417.", say = "Fresh within seconds. A nightly table would be up to a day old: a stolen card used 40 times in the last hour would look quiet."},
+  {from = "card", to = "auth", msg = "One payment", kind = "how it works", t = "Two milliseconds to decide, forty to find out", say = "A payment comes in, and the model wants to know: **how much did this card spend in the last hour**, the last day, the last month? The database adds that up from all payments. That takes 40 milliseconds. The model then needs two.", idea = "It thinks quickly and asks slowly.", panel = "sums"},
+  {from = "card", to = "auth", msg = "Two thousand", kind = "problem", t = "The database cannot add so much", say = "Now it is Saturday, and **2,000 payments** come each second. Ten sums for each make 20,000 a second, and the database can do 5,000. The answers come too late. So the payments go through, and nobody has looked at them.", idea = "The doorman is still looking through his files.", set = {rps = 2000}, panel = "load"},
+  {from = "card", to = "auth", msg = "At night", kind = "improvement", t = "Quick, but from yesterday", say = "So all sums are made **once a night** and laid out ready. Now a look takes three milliseconds. But this card was stolen at two in the afternoon and has been used forty times since. The sum from last night says: a quiet card.", idea = "Quick and sure, about yesterday.", set = {src = "nightly"}, panel = "night"},
+  {from = "card", to = "auth", msg = "As it happens", kind = "solution", t = "Each payment is added at once", say = "Now **each payment is an event**, too. A small program reads them and adds each to the sums of its card, at once. A look still takes three milliseconds, but what you see is only seconds old. Forty payments in one hour stand out now.", idea = "Write it down when it happens, not when somebody asks.", set = {src = "stream"}, panel = "live"},
+  {from = "card", to = "auth", msg = "Model 2", kind = "problem", t = "Everybody seems to be rich", say = "Your team has taught a better model, and all tests were fine. So it takes over. But it was **taught in pounds**, and now it gets pence. To it, every card has just spent 41,200. It thinks that is quite normal, and lets almost everything through.", idea = "The same number, and not the same thing.", set = {v2 = "all", skew = 1}, panel = "skew"},
+  {from = "card", to = "auth", msg = "Thirty days", kind = "impact", t = "The proof comes in a month", say = "There is no error. When do you notice? When people see **a strange payment on their bill**, and call. That takes about 30 days. By then the wrong model has decided five billion payments.", idea = "You drive, and the windscreen shows last month.", panel = "late"},
+  {from = "card", to = "auth", msg = "In the shadow", kind = "solution", t = "It says something, and nobody acts on it", say = "So take it back, and let model 2 **only watch**. It gets every payment, too, and what it says is written down. Model 1 goes on deciding. After an hour you lay both side by side, and see at once that something is wrong. Nobody has lost a penny.", idea = "A learner driver, with the engine off.", set = {v2 = "shadow"}, panel = "shadow"},
+  {from = "card", to = "auth", msg = "One recipe", kind = "improvement", t = "The same sum for teaching and deciding", say = "The mistake was that **two people had written the same sum**, one for teaching and one for deciding. Now it is written once, and both use it. Model 2 looks fine in the shadow, so it may decide five payments in a hundred, and then more.", idea = "What is written twice will differ one day.", set = {skew = 0, v2 = "some"}, panel = "one"},
+  {from = "card", to = "auth", msg = "All of it?", kind = "trade-off", t = "Not for one small model", say = "All that is **a lot of machinery**, and people have to look after it. If your model decides once a day whom to write to, a table is enough. It pays when things must be fresh, or when many teams need the same sums. The shadow always pays.", idea = "Buy the kitchen when you cook every day.", panel = "need"},
+  {from = "card", to = "auth", msg = "All together", kind = "complete design", t = "The complete design", say = "Sums that are **kept up to date**, one recipe for teaching and deciding, and a new model that watches before it decides. Each payment is checked in 7 milliseconds.", idea = "The model is two of them. The rest is good housekeeping.", set = {v2 = "all"}, panel = "sum"},
 ]
 
-[[sim]]
-id = "skew"
-title = "Same features for training and serving"
-intro = "v2 is trained from the offline store. Its training pipeline converts amounts to pounds; the online feature code sends them in pence."
-outro = "Every amount looks a hundred times bigger to v2 in production than in training: a training-serving skew. One feature definition, used to build both the offline tables and the online store, removes the second copy of the logic where the bug lived."
-step = [
-  {from = "events", to = "offline", msg = "payments with chargebacks", talk = "History, with labels joined later.", say = "Chargebacks arrive weeks after the payment, so labels are about **30 days** behind."},
-  {from = "offline", to = "train", msg = "amount_1h in pounds", talk = "Train v2.", say = "v2 learns that £400 in an hour is a lot for this kind of card."},
-  {from = "train", to = "scorer", msg = "deploy v2", talk = "v2 is ready.", say = "Offline tests pass: they use the offline features too.", ask = {q = "Fraud labels come from chargebacks. When does a training example get its label?", options = ["At once", "About 30 days after the payment", "Never"], answer = 1, why = "Which is why a new model cannot be judged on labels in its first month."}},
-  {from = "scorer", to = "fstore", msg = "amount_1h = 41,200", talk = "Latest features?", say = "The online feature is in **pence**. To v2, every card just spent £41,200.", ask = {q = "Why did the offline tests miss this?", options = ["The tests were too small", "They used the offline features, which were correct", "Trees cannot handle money"], answer = 1, why = "The bug is in the difference between two pipelines, which offline tests never see."}},
-]
-
-[[sim]]
-id = "shadow"
-title = "Shadow first, because labels are late"
-intro = "Fraud labels arrive about 30 days after a payment. A broken model rolled out to everyone would decide 30 days of payments before the labels showed it."
-outro = "In shadow, v2 scored every payment and decided none. Its scores were compared with v1's on the same payments, and the gap was obvious within an hour. No customer was affected; rolled out to everyone and caught by labels, it would have decided about 5 billion payments."
-step = [
-  {from = "auth", to = "scorer", msg = "score this payment", talk = "How risky?", say = "v1 decides. v2 also scores the same payment, and its score is only logged.", data = {scorer = "v1 live, v2 shadow"}},
-  {from = "scorer", to = "fstore", msg = "features", talk = "Latest features?", say = "Both versions read the same features, so they can be compared payment by payment."},
-  {from = "scorer", to = "auth", msg = "v1's decision", talk = "Approve.", say = "Only v1's answer is used. v2 adds a few CPU milliseconds and no risk.", ask = {q = "How do you notice a broken v2 without waiting for labels?", options = ["You cannot", "Compare its score distribution with v1's on the same payments", "Ask customers"], answer = 1, why = "In the lab, an hour of shadow scores shows it; labels take about 30 days."}},
-  {from = "scorer", to = "train", msg = "v2 scores look wrong: block", talk = "On the same payments, v2's scores are far higher than v1's.", say = "Blocked in the registry. After a fix, v2 goes to a canary, then everyone."},
-]
-
-# ---------- playground ----------
 [play]
 intro = "The scoring path at 2,000 card payments a second. Each scorer CPU instance handles about 2,000 scores a second (an assumption, like the lab's); feature reads hit the online store. Grow the traffic toward a holiday peak: what runs out first?"
 rps = 2000
@@ -166,17 +145,17 @@ numbers = [
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
-  {title = "Feature store", text = ["Compute once, as events arrive.", "Read in milliseconds."], sim = "features"},
-  {title = "Skew", text = ["One feature definition.", "Both stores built from it."], sim = "skew"},
-  {title = "Shadow", text = ["Score, decide nothing.", "Compare distributions before labels arrive."], sim = "shadow"},
+  {title = "Feature store", text = ["Compute once, as events arrive.", "Read in milliseconds."], sim = "live"},
+  {title = "Skew", text = ["One feature definition.", "Both stores built from it."], sim = "live"},
+  {title = "Shadow", text = ["Score, decide nothing.", "Compare distributions before labels arrive."], sim = "live"},
 ]
 choose = [
   {q = "The fraud model needs last-hour spending per card. Where does it come from?", option = [
-    {name = "A stream processor updates it per payment into an online feature store", grade = "Strong", text = "Fresh within seconds, one read at score time.", sim = "features"},
+    {name = "A stream processor updates it per payment into an online feature store", grade = "Strong", text = "Fresh within seconds, one read at score time.", sim = "live"},
     {name = "Query the payments database on every score", grade = "Weak", text = "Four times what the database handles in the lab."},
   ]},
   {q = "v2 passed offline tests. How does it go live?", option = [
-    {name = "Shadow, compare score distributions with v1, then a canary", grade = "Strong", text = "Problems show within an hour, before anyone is affected.", sim = "shadow"},
+    {name = "Shadow, compare score distributions with v1, then a canary", grade = "Strong", text = "Problems show within an hour, before anyone is affected.", sim = "live"},
     {name = "To everyone, then watch fraud labels", grade = "Weak", text = "Labels arrive in about 30 days."},
   ]},
 ]

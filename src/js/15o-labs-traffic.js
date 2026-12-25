@@ -4,16 +4,15 @@
    (70-aisd-2-traffic.js). Every other assumption is written in the lab's `note`. The semantic cache lab runs real
    cosine similarity over small hand-made vectors; no model runs anywhere. */
 
-/* the request shape every lab here uses unless it says otherwise: a 1,000-token prompt and a 250-token answer */
 import { esc } from './00-core.js';
 import { AI_DAY, aiCos, aiSemCache } from './13u-live-find.js';
+import { AI_SHAPE } from './13u-live-safe.js';
 import { LABS, labSeg } from './15-labs.js';
 import { labBars, labBig, labSheet } from './15a-labs-web.js';
 import { labNote, labPct } from './15f-labs-found.js';
 import { aiSetup, aiUsd } from './15m-labs-ai.js';
 import { AI_GPUS, aiFmt, aiServe } from './70-aisd-0-model.js';
 import { AI_LORA_SLOW, aiGuard, aiLora } from './70-aisd-2-traffic.js';
-export const AI_SHAPE = {prompt:1000, output:250};
 export const aiPer = S=> S.usdHour/3600/S.rps;                               /* GPU cost of one answer at full use */
 
 

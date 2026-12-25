@@ -25,7 +25,8 @@ export function kaiTalk({n, rate, seed, keep, path, seats, read, write, stream =
     }});
 }
 /* a question that has to be looked up: the last part of front asks the others, one after another. stops: [part, seconds, words] in their order, or a list of
-   them that are asked together; words: how often some of the answer is already on its way back. Hops inside a data centre take half a millisecond; on the
+   them that are asked together; words: how often some of the answer is already on its way back.
+   'say' in the list: some of the answer goes back now. Hops inside a data centre take half a millisecond; on the
    board they are drawn for as long as look, so that the order can be seen. */
 export function kaiStops({n, rate, seed, keep, front, stops, seats = {}, look = 300, cls = 'req', no, even}){
   const G = {}, H = keep ? look : .5, of = (v, s, r)=> typeof v==='function' ? v(s, r) : v, me = front[front.length - 1], up = front.slice(0, -1).map((p, i)=> [p, front[i + 1]]), down = up.slice().reverse();
@@ -38,7 +39,7 @@ export function kaiStops({n, rate, seed, keep, front, stops, seats = {}, look = 
     };
     for(const [a, b] of up) yield ['go', a, b, H, dot];
     if(no && no(s, r)){ r.bad = 1; yield* back('fail'); return; }
-    for(const x of of(stops, s, r)) if(Array.isArray(x[0])) yield ['all', x.map(ask)]; else yield* ask(x);
+    for(const x of of(stops, s, r)){ if(x==='say') s.side(()=> back('res')); else if(Array.isArray(x[0])) yield ['all', x.map(ask)]; else yield* ask(x); }
     yield* back(r.end || 'res');
   }});
 }
