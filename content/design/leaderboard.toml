@@ -81,6 +81,26 @@ note = "Every score ever posted, by player and time. Slow to rank, perfect to ke
 # ---------- simulations ----------
 
 [[sim]]
+id = "live"
+title = "Leaderboard, live"
+live = "leaderboard"
+intro = "After every match a player wants to know one thing: what is my rank now? It sounds like a small question. Watch what it costs with 20,000 players, and then with ten million."
+outro = "A board that is always in order, copies that answer, a log that forgets nothing, and score ranges for the largest nights. Now operate it."
+step = [
+  {from = "player", to = "gw", msg = "Count them", kind = "how it works", t = "Count everybody above me", say = "Mira finishes a match. Her score is saved in a table. To find her rank, the database counts all players with a higher score. With 20,000 players that takes a millisecond.", idea = "A rank is not stored anywhere. It depends on everybody else.", set = {n = 20000}, panel = "count"},
+  {from = "player", to = "gw", msg = "Ten million", kind = "problem", t = "Ten million players to count", say = "The game is a hit. Now the database must count about **five million** rows for a single rank, and that takes half a second. 600 times a second it is asked to do that. It cannot.", idea = "A question about everybody gets slower with everybody who joins.", set = {n = 10000000}, panel = "grow"},
+  {from = "player", to = "gw", msg = "Every 5 minutes", kind = "trade-off", t = "Work out all ranks in advance", say = "A job sorts everybody every five minutes and stores the ranks. Asking is quick again, even 40,000 times a second. But Mira wins, looks, and sees her **old rank**. That is not fun.", idea = "Answers made in advance are fast and old. Sometimes that is fine. Not here.", set = {how = "job", w = 6000, rps = 40000}, panel = "old"},
+  {from = "player", to = "gw", msg = "Always in order", kind = "solution", t = "Keep them in order all the time", say = "A **sorted set** in memory never needs sorting: each new score is put in the right place at once. To find a rank it jumps along fast lanes and counts what it skips. About twenty steps instead of five million rows.", idea = "Do a little work with every change, and there is almost none left when someone asks.", set = {how = "set"}, panel = "jump"},
+  {from = "player", to = "gw", msg = "It is gone", kind = "problem", t = "The machine with the board dies", say = "Everything was in memory, in one machine. It loses power, and the board is **gone**. Sorting ten million players again takes minutes, and all that time nobody has a rank.", idea = "Fast because it is in memory. Fragile because it is only in memory.", set = {dead = 1}, panel = "lost"},
+  {from = "player", to = "gw", msg = "A copy and a log", kind = "solution", t = "A copy to answer, a log to remember", say = "Every score also goes to a **log** on disk, and a second machine keeps a **copy** of the board. The copy takes over in seconds, and the log fills in what it missed.", idea = "Two different fears need two different answers: being away, and forgetting.", set = {rep = 1, log = 1}, panel = "lost"},
+  {from = "player", to = "gw", msg = "The final", kind = "problem", t = "Everybody looks at once", say = "It is the night of the final, and **250,000** players a second look at their rank. All of them ask the copy, and one machine can answer 100,000.", idea = "Success comes in one evening. Know which part it will hit.", set = {dead = 0, rps = 250000}, panel = "load"},
+  {from = "player", to = "gw", msg = "More copies", kind = "solution", t = "Four copies share the questions", say = "Any copy can answer any question, so add three more. Each gets a quarter of the questions. They follow the main board by about a millisecond, which nobody can see.", idea = "Copies are the simplest way to answer more questions.", set = {rep = 4}, panel = "load"},
+  {from = "player", to = "gw", msg = "Scores rush in", kind = "problem", t = "Now the scores are too many", say = "A quick mode sends **120,000** scores a second. The main board must store each one, and so must **every** copy. More copies would not help at all.", idea = "Copies share the reading. Nobody shares the writing.", set = {w = 120000}, panel = "load"},
+  {from = "player", to = "gw", msg = "Score ranges", kind = "solution", t = "One board for each range of scores", say = "Split the players by score into four boards. Your rank is everybody in the higher boards, plus your place in your own. The top 100 are all in the highest one, so that list stays a single question.", idea = "Split so that the most common question still has one place to go.", set = {split = 4}, panel = "split"},
+  {from = "player", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "Scores go to the board of their range and into the log. Copies answer the questions, and one of them takes over when a main board dies. A rank is twenty steps and a millisecond old.", idea = "Know the question that will be asked most, and keep the data in its shape.", panel = "sum"},
+]
+
+[[sim]]
 id = "post"
 title = "Post a score"
 intro = "Mia finishes a match with 8,420 points. Her best so far was 7,900. Follow the result into the board and see why her rank is ready the moment it is written."

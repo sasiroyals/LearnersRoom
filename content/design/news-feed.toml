@@ -92,6 +92,26 @@ note = "One list per user in Redis: the IDs of the latest few hundred posts for 
 # data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
 
 [[sim]]
+id = "live"
+title = "News feed, live"
+live = "news-feed"
+intro = "You open an app and see the newest posts of the 200 people you follow. Somebody has to put them together. The question of this design is when: when you open the app, or when your friends post?"
+outro = "Feeds that are ready before they are opened, except for the posts of stars, and no work for those who never come. Now operate it."
+step = [
+  {from = "client", to = "gw", msg = "Collect", kind = "how it works", t = "Collect it when it is opened", say = "You open your feed. The service looks up the newest posts of each of the **200 people** you follow, sorts them and sends the first twenty. With 500 feeds a second that is fine.", idea = "The simplest feed is built at the moment somebody wants it.", set = {rps = 500}, panel = "pull"},
+  {from = "client", to = "gw", msg = "Many readers", kind = "problem", t = "Every reader costs 200 look-ups", say = "Now 60,000 feeds are opened each second. Each needs 200 look-ups, so the table is asked **12 million** times a second. It can do two million.", idea = "A small question multiplied by every reader is not small.", set = {rps = 60000, post = 6000}, panel = "grow"},
+  {from = "client", to = "gw", msg = "When posted", kind = "solution", t = "Do the work when somebody posts", say = "People open feeds ten times as often as they post. So when a friend posts, **workers** put that post into the feeds of all followers. Opening a feed is now a single look-up in memory.", idea = "Do the work on the side that happens less often.", set = {how = "push", wk = 40}, panel = "both"},
+  {from = "client", to = "gw", msg = "A star posts", kind = "problem", t = "One post for 30 million feeds", say = "A star with **30 million** followers posts a photo. The workers must put it into 30 million feeds, and everybody else's posts wait behind it. Your friend's post shows up half a minute late.", idea = "An average hides the one who is a hundred thousand times larger.", set = {star = 1}, panel = "star"},
+  {from = "client", to = "gw", msg = "Both ways", kind = "solution", t = "Collect stars when the feed is opened", say = "Posts of friends are put into feeds as before. Posts of stars are not. When you open your feed, the service adds the newest posts of the **three stars** you follow. That is three look-ups more, and the line is gone.", idea = "Two ways can be right at once, each for its own case.", set = {how = "mix"}, panel = "star"},
+  {from = "client", to = "gw", msg = "Where is the line?", kind = "insight", t = "Who counts as a star?", say = "With 100,000 followers a post is spread in a tenth of a second. With a million it takes nearly one. Somewhere there you draw the line. It does not have to be exact, and it can move.", idea = "Let the numbers draw the line, not the word famous.", panel = "line"},
+  {from = "client", to = "gw", msg = "Leave it out", kind = "solution", t = "Half of the feeds are never opened", say = "Half of the people have not come for months, and still every post is put into their feeds. Keep feeds only for those who came **this month**. That is half the work and half the memory. Whoever comes back gets a feed collected once.", idea = "The cheapest work is the work nobody needed.", set = {star = 0, skip = 1, wk = 25}, panel = "sleep"},
+  {from = "client", to = "gw", msg = "Everybody reads it", kind = "problem", t = "One post, read by half the world", say = "Something happens, and at **200,000** feeds a second every second one shows the same post. It lies on one cache server, and that one cannot give it out so often. The other servers have time.", idea = "Spreading many things does not help with one thing.", set = {rps = 200000, hot = 1, k = 80}, panel = "hot"},
+  {from = "client", to = "gw", msg = "Ten copies", kind = "solution", t = "Copy what is hot", say = "The service sees that a post is read very often and puts **ten copies** on ten servers. Readers take any of them. When it is quiet again, the copies are forgotten.", idea = "Copy the few hot things, not everything.", set = {spread = 1}, panel = "hot"},
+  {from = "client", to = "gw", msg = "A server is gone", kind = "problem", t = "One cache server falls over", say = "One in eighty feeds was on it. When those people open the app, their feeds are collected the old way, from all posts. The table notices, but it can carry it, and a minute later they are ready again.", idea = "If something can be made again, losing it is only a little extra work.", set = {dead = 1}, panel = "lost"},
+  {from = "client", to = "gw", msg = "All together", kind = "complete design", t = "The complete design", say = "Posts go into a line, workers put them into the feeds of those who come, stars are added at the last moment, and hot posts have copies. Opening a feed is one look into memory.", idea = "Work where it is rare, answer where it is often.", set = {dead = 0, hot = 0, spread = 0}, panel = "sum"},
+]
+
+[[sim]]
 id = "write"
 title = "Publish a post"
 intro = "User 7 posts a photo. They have 300 followers. We precompute each follower's feed when the post is written (fan-out on write)."

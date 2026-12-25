@@ -589,4 +589,49 @@ module.exports = {
     },
     goals: [[['seg', 'reg', 1]], [['seg', 'clock', 1], ['more', 'n'], ['seg', 'guard', 1]], [['seg', 'z', 2], ['seg', 'dead', 1], ['more', 'n'], ['more', 'n']]],
   },
+  'leaderboard': {
+    deck: 'system-design',
+    claims: [
+      ['counting takes a millisecond, then half a second', (_, S) => S(1).rank === 1 && S(2).rank === 500 && S(2).stuck], ['every five minutes is fast and old', (_, S) => !S(3).stuck && S(3).old === 150], ['about fifty steps instead of five million rows', (_, S) => S(4).steps > 35 && S(4).steps < 60 && S(4).old === 0],
+      ['without a copy nobody has a rank for minutes', (_, S) => S(5).bad === 1 && S(5).back > 120 && S(6).bad === 0], ['four copies carry the final, one does not', (_, S) => S(7).stuck && !S(8).stuck], ['scores are too many for every copy, four ranges carry them', (_, S) => S(9).stuck && S(9).main > 1 && !S(10).stuck]],
+    async exact(solve, want, near) {
+      /* the time to count half of n rows at ten million a second, and the work that makes for eight workers */
+      const M = await solve({ n: 1e6, rps: 100 }); want(near(M.rank, 50, .001) && near(M.db, 100 * .05 / 8, .001), `a rank takes ${M.rank} ms, busy ${M.db}`);
+    },
+    goals: [[['seg', 'how', 'set']], [['more', 'rep'], ['seg', 'log', 1], ['seg', 'dead', 1]], [['seg', 'dead', 0], ['seg', 'w', 120000], ['more', 'split'], ['more', 'split']]],
+  },
+  'top-k': {
+    deck: 'system-design',
+    claims: [
+      ['the table counts a small site only', (_, S) => !S(1).stuck && S(2).stuck], ['twenty have 40,000 each, one far more', (_, S) => Math.round(S(3).sent / 20) === 40000 && S(3).big > 50000], ['counting first helps the busiest most', (_, S) => S(5).busy < .6 && S(5).big / S(4).big < S(5).sent / S(4).sent],
+      ['the ten best take most of a minute, then no time', (_, S) => S(6).find > 40000 && S(7).find < 1], ['the sketch is a little too high and the ten best are right', (_, S) => S(9).err > 0 && S(9).err < .1 && S(9).right === 10], ['views are lost, then none', (_, S) => S(10).lost > 1000 && S(11).lost === 0]],
+    async exact(solve, want, near) {
+      /* with one counter: the messages are the number of different videos each of 100 servers sees in a second, 1 - e^(-rate/100) for each */
+      const M = await solve({ rps: 100000, how: 'mem', n: 1, pre: 1 }); let h = 0, s = 0; for (let i = 1; i <= 100000; i++) h += 1 / Math.pow(i, .9); for (let i = 1; i <= 100000; i++) s += 100 * (1 - Math.exp(-100000 / Math.pow(i, .9) / h / 100));
+      want(near(M.sent, s, .001), `messages ${M.sent}, exact ${s}`);
+    },
+    goals: [[['seg', 'pre', 1], ...Array(12).fill(['more', 'n'])], [['seg', 'heap', 1]], [['seg', 'dead', 1], ['seg', 'log', 1]]],
+  },
+  'news-feed': {
+    deck: 'system-design',
+    claims: [
+      ['collecting for every reader is too much', (_, S) => !S(1).stuck && S(2).stuck && S(2).looks === 12e6], ['working when posted is a tenth', (_, S) => S(3).puts === S(2).looks / 10 && !S(3).stuck], ['a star makes the others wait nearly half a minute, then not', (_, S) => S(4).late > 20 && S(4).late < 32 && S(5).late < 1],
+      ['leaving sleepers out halves work and memory', (_, S) => S(7).puts === S(6).puts / 2 && S(7).mem === S(6).mem / 2], ['one post is too much for one server, ten copies carry it', (_, S) => S(8).stuck && S(8).at === 'mem' && !S(9).stuck], ['a lost server is only extra work', (_, S) => !S(10).stuck && S(10).db > .1 && S(10).bad === 0]],
+    async exact(solve, want, near) {
+      /* the star's post passes at the speed the workers have left */
+      const M = await solve({ rps: 1000, post: 3000, how: 'push', wk: 25, star: 1 }); want(near(M.late, 30e6 / (25 * 60000 - 3000 * 200), .001), `late by ${M.late}`);
+    },
+    goals: [[['seg', 'how', 'push']], [['seg', 'star', 1], ['seg', 'how', 'mix']], [['seg', 'skip', 1], ['seg', 'wk', 25]]],
+  },
+  'photo-sharing': {
+    deck: 'system-design',
+    claims: [
+      ['four servers can carry a third of it', (_, S) => S(2).stuck && Math.round(S(2).busy) === 3], ['straight to storage frees them', (_, S) => S(3).mine === 0 && !S(3).stuck], ['the right size cuts the wait to a quarter', (_, S) => S(4).p50 > 1400 && S(5).p50 < 400],
+      ['copies close by answer most', (_, S) => S(7).hit > .5 && S(7).p50 < 130 && S(8).hit > .7], ['nobody can post, then everybody', (_, S) => S(9).fail === 1 && S(10).fail === 0], ['old photos apart cost a quarter', (_, S) => S(11).store < .3 * S(10).store]],
+    async exact(solve, want, near) {
+      /* the bytes on the line and the way there and back, plus the server's own time: nothing else */
+      const M = await solve({ rps: 200, where: 'blob', own: 0, size: 'screen' }); want(near(M.p50, 2 * 140 + 15 + 200e3 * 8 / 20e6 * 1000, .001), `half see it after ${M.p50}`);
+    },
+    goals: [[['seg', 'own', 0]], [['seg', 'size', 'screen'], ['seg', 'cdn', 1]], [['seg', 'dbdown', 1], ['seg', 'wait', 1]]],
+  },
 };
