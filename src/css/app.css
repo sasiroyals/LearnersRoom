@@ -2016,6 +2016,10 @@ details.sd-words>dl{margin:6px 0 0;display:grid;gap:4px}
 .co-ln.is-err{background:var(--bad-soft);border-left-color:var(--bad)}
 .co-ln.is-next{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ref) 55%,transparent);border-left-color:var(--ref)}
 .co-tag{font:500 11px var(--f-body);color:var(--val-stroke);margin-left:8px;white-space:nowrap}
+/* the label has a column of its own, the same on every line, so a long line wraps beside it and never runs under it */
+.co-pre:not(.both) .co-ln{grid-template-columns:40px minmax(0,1fr) 58px}
+.co-pre:not(.both) .co-ln .t{white-space:pre-wrap;overflow-wrap:anywhere}
+.co-pre:not(.both) .co-tag{margin-left:0;text-align:right}
 .co-ln.is-call .co-tag{color:var(--ref)}
 .co-ln.is-err .co-tag{color:var(--bad)}
 .co-tag.nx{color:var(--ref)}
