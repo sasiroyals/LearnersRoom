@@ -64,12 +64,12 @@ ask() {   # variable, question, pattern, what it looks like [, hidden]
   done
 }
 confirm() { local v; read -rp "$1 Type $2 to go on: " v || true; [ "$v" = "$2" ] || stop "nothing was changed"; }
-put_secret() {   # name; the JSON is read from standard input
+put_secret() {   # name; the JSON is read from standard input. Leaves the new version id in $TMP/version
   cat > "$TMP/s.json"
   if aws secretsmanager describe-secret --secret-id "$1" >/dev/null 2>&1; then
-    aws secretsmanager put-secret-value --secret-id "$1" --secret-string "file://$TMP/s.json" >/dev/null
+    aws secretsmanager put-secret-value --secret-id "$1" --secret-string "file://$TMP/s.json" --query VersionId --output text > "$TMP/version"
   else
-    aws secretsmanager create-secret --name "$1" --secret-string "file://$TMP/s.json" >/dev/null
+    aws secretsmanager create-secret --name "$1" --secret-string "file://$TMP/s.json" --query VersionId --output text > "$TMP/version"
   fi
   rm -f "$TMP/s.json"
   say "  Saved in Secrets Manager as $1."
@@ -145,7 +145,10 @@ do_sign_in() {
   local id secret
   ask id "Google Client ID" '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$' "1234567890-abc.apps.googleusercontent.com"
   ask secret "Google Client secret (hidden)" '^[A-Za-z0-9_-]{20,}$' "GOCSPX-…" hidden
+  LR_A=$id LR_B=$secret python3 "$ROOT/tools/check_google_client.py" "https://$AUTH/oauth2/idpresponse" || stop "copy the Client ID and secret again from Google Cloud > Clients (a new secret: Add secret), then run this step again. Nothing was changed"
   LR_A=$id LR_B=$secret python3 -c 'import json,os; print(json.dumps({"client_id": os.environ["LR_A"], "client_secret": os.environ["LR_B"]}))' | put_secret "$PREFIX/google-oauth"
+  # Cognito is given a named version of the secret: with only its name, CloudFormation would not notice a new one
+  set_switch googleSecretVersion "$(cat "$TMP/version")"
   accounts
   hosting "AccountsApiDomain=$(output "$ACCOUNTS" ApiOriginDomain)"
   publish_settings

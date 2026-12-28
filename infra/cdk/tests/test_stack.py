@@ -37,6 +37,14 @@ def test_google_secret_comes_from_secrets_manager():
     })
 
 
+def test_a_new_google_secret_reaches_cognito():
+    template(googleSecretVersion="0f1e-2").has_resource_properties("AWS::Cognito::UserPoolIdentityProvider", {
+        "ProviderDetails": Match.object_like({
+            "client_id": "{{resolve:secretsmanager:learnersroom/google-oauth:SecretString:client_id::0f1e-2}}",
+            "client_secret": "{{resolve:secretsmanager:learnersroom/google-oauth:SecretString:client_secret::0f1e-2}}"}),
+    })
+
+
 SESSION = {"POST /api/v1/session/start", "POST /api/v1/session/refresh", "POST /api/v1/session/end"}
 
 

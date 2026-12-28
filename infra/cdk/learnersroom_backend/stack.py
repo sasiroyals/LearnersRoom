@@ -47,8 +47,10 @@ class AccountsStack(cdk.Stack):
         prefix = ctx("namePrefix") or "learnersroom"
 
         zone = r53.HostedZone.from_lookup(self, "Zone", domain_name=domain)
-        google = cdk.SecretValue.secrets_manager(ctx("googleSecretName"), json_field="client_secret")
-        google_id = cdk.SecretValue.secrets_manager(ctx("googleSecretName"), json_field="client_id").unsafe_unwrap()
+        # the version (golive.sh passes it) makes a changed secret a changed template, so Cognito really gets the new one
+        version = ctx("googleSecretVersion") or None
+        google = cdk.SecretValue.secrets_manager(ctx("googleSecretName"), json_field="client_secret", version_id=version)
+        google_id = cdk.SecretValue.secrets_manager(ctx("googleSecretName"), json_field="client_id", version_id=version).unsafe_unwrap()
 
         # ---------- who the learners are ----------
         presignup = lambda_.Function(
