@@ -173,6 +173,8 @@ is free for the first 10,000), $0.40 for each secret (up to 3 a site), staging a
 3. **Branding** → **Authorized domains** → `learners-room.com`; home page `https://learners-room.com` → **Save**. Once the
    privacy policy is published, add `https://learners-room.com/#/legal/privacy` too.
 4. **Audience** → **Publish app** → **Confirm**. Learners Room asks only for name, email and picture, so Google has nothing to review.
+   If the button is grey, Google wants the **Branding** page finished first (the privacy policy link). Leave the app in Testing, add
+   your own address under **Test users**, and publish it once the legal pages are on the site: always before step 6 below.
 5. **Clients** → **Create client** → **Web application** → `Learners Room`, with both sites in it:
    * **Authorized JavaScript origins:** `https://auth.learners-room.com` and `https://auth-staging.learners-room.com`
    * **Authorized redirect URIs:** `https://auth.learners-room.com/oauth2/idpresponse` and `https://auth-staging.learners-room.com/oauth2/idpresponse`

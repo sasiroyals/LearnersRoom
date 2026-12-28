@@ -16,6 +16,7 @@
 set -euo pipefail
 export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
 umask 077
+export JSII_RUNTIME_PACKAGE_CACHE=disabled   # CloudShell's home folder is open to its group, and CDK refuses to keep a cache there
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DOMAIN=learners-room.com
 STEP=${1:-status} SITE=${2:-} ARG=${3:-}
