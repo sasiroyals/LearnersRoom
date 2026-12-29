@@ -110,7 +110,9 @@ export async function spSchema(){
 export async function spTables(){
   const box = $('#sp-tables'); if(!box || !sp.db) return;
   try{
-    sp.schema = await spSchema();
+    const now = await spSchema();
+    if(!box.isConnected) return;   /* the page was drawn again meanwhile (another dataset): these are the last one's tables */
+    sp.schema = now;
     spGenDraw();
     box.innerHTML = sp.schema.length ? sp.schema.map(t=> `<details class="sq-tbl"><summary><button type="button" class="link-btn" data-sptbl="${esc(t.name)}" title="SELECT * FROM ${esc(t.name)}">${esc(t.name)}</button><span class="tnum">${t.rows.toLocaleString('en-US')} rows</span></summary>
       <ul>${t.cols.map(c=>{ const pk = t.pk.includes(c.name), fk = t.fk.find(f=> f.cols.includes(c.name));
