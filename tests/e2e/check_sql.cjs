@@ -157,6 +157,17 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   await page.waitForSelector('#sp-out .sq-stmt');
   const gen = await page.$$eval('#sp-out .sq-stmt', s => s.map(x => x.textContent));
   ok(gen.length === 2 && /25 rows inserted/.test(gen[0]) && !/PostgreSQL said/.test(gen.join('')), 'generated rows insert without breaking a rule: ' + gen[0].replace(/\s+/g, ' ').slice(0, 80));
+  // Generate rows opened before another dataset is ready: it waits for that dataset's tables and never writes for the last one's
+  await page.click('[data-spds]:not([aria-selected="true"])');
+  await page.click('#sp-gen');
+  await page.waitForSelector('#sp-genbox [data-gt]');
+  const offered = await page.$$eval('#sp-genbox [data-gt]', b => b.map(x => x.dataset.gt));
+  await page.waitForSelector('#sp-tables [data-sptbl]');
+  const real = await page.$$eval('#sp-tables [data-sptbl]', b => b.map(x => x.dataset.sptbl));
+  await page.click('#sp-gw');
+  ok(offered.join() === real.join() && new RegExp('INSERT INTO ' + real[0]).test(await page.inputValue('#sp-ed')), 'Generate rows offers the tables of the dataset just chosen: ' + offered.join(', '));
+  await page.click('[data-spds="shop"]');
+  await page.waitForSelector('#sp-tables [data-sptbl="reviews"]');
   await page.click('#sp-reset');
   await page.waitForFunction(() => /built again/.test(document.querySelector('#sp-out').textContent), null, { timeout: 30000 });
   await page.fill('#sp-ed', 'SELECT count(*) FROM reviews;');

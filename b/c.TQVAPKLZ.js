@@ -1158,6 +1158,7 @@ LIMIT 10;`;
 function sqlPlayground(host) {
   const d = SQL_DATASETS.find((x) => x.id === sq.ds) || SQL_DATASETS[0];
   sq.ds = d.id;
+  sp.schema = null;
   host.innerHTML = `<div class="sq-pg${sp.cmp ? " cmp" : ""}">
     <aside class="sq-side" aria-label="Datasets and tables">
       <p class="sq-side-h">Practice databases</p>
@@ -1292,6 +1293,7 @@ async function spTables() {
   if (!box || !sp.db) return;
   try {
     sp.schema = await spSchema();
+    spGenDraw();
     box.innerHTML = sp.schema.length ? sp.schema.map((t) => `<details class="sq-tbl"><summary><button type="button" class="link-btn" data-sptbl="${esc5(t.name)}" title="SELECT * FROM ${esc5(t.name)}">${esc5(t.name)}</button><span class="tnum">${t.rows.toLocaleString("en-US")} rows</span></summary>
       <ul>${t.cols.map((c) => {
       const pk = t.pk.includes(c.name), fk = t.fk.find((f) => f.cols.includes(c.name));
@@ -1496,10 +1498,20 @@ function spGenOpen() {
     box.hidden = true;
     return;
   }
+  box.hidden = false;
+  spGenDraw();
+}
+function spGenDraw() {
+  const box = $4("#sp-genbox");
+  if (!box || box.hidden) return;
   if (!sp.schema) {
+    box.innerHTML = '<p class="sq-muted">Reading the tables…</p>';
     return;
   }
-  box.hidden = false;
+  if (!sp.schema.length) {
+    box.innerHTML = '<p class="sq-muted">There are no tables to fill. Create one, or press Reset.</p>';
+    return;
+  }
   box.innerHTML = `<p class="sq-gen-h">Generate rows for a table</p><div class="sq-gen-t" role="radiogroup" aria-label="Table">${sp.schema.map((t, i) => `<button type="button" role="radio" data-gt="${esc5(t.name)}" aria-checked="${i === 0}">${esc5(t.name)}</button>`).join("")}</div>
     <label class="sq-gen-n">How many rows <input type="number" id="sp-gn" min="1" max="200000" value="1000"></label><button type="button" class="btn-ink sm" id="sp-gw">Write the INSERT</button>
     <p class="sq-muted">The statement goes into the editor so you can read it first. Values follow a fixed pattern from each row's number, and foreign keys point at rows that exist.</p>`;

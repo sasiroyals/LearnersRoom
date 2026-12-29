@@ -57,7 +57,7 @@ elif cmd == "ssm put-parameter": st["ssm"][opt("--name")] = opt("--value"); save
 elif cmd == "secretsmanager describe-secret": opt("--secret-id") in st["secrets"] or fail()
 elif cmd in ("secretsmanager create-secret", "secretsmanager put-secret-value"):
     f = opt("--secret-string"); assert f.startswith("file://")
-    st["secrets"][opt("--name") or opt("--secret-id")] = json.load(open(f[7:])); save()
+    st["secrets"][opt("--name") or opt("--secret-id")] = json.load(open(f[7:])); st["versions"] = st.get("versions", 0) + 1; save(); out("v%%d" %% st["versions"])
 elif cmd == "s3 cp": st["s3"][a[3]] = json.load(open(a[2])); save()
 elif cmd == "route53 list-hosted-zones-by-name": out("/hostedzone/Z0ABC")
 elif cmd in ("service-quotas request-service-quota-increase", "cloudfront create-invalidation"): pass
@@ -88,6 +88,8 @@ def cloud(tmp_path):
         shutil.copy(ROOT / f, repo / f)
     (repo / "tools/check_paddle_price.py").write_text(
         "import os,sys\nassert os.environ['LR_KEY'].startswith('pdl_')\nsys.exit(1 if sys.argv[2] == 'pri_wrong' else 0)\n")
+    (repo / "tools/check_google_client.py").write_text(
+        "import os,sys\nassert sys.argv[1].startswith('https://auth')\nsys.exit(1 if 'wrong' in os.environ['LR_B'] else 0)\n")
     state.write_text(json.dumps({"stacks": {"learnersroom-hosting": {"SiteBucketName": "prod-bucket", "DistributionId": "E9"}},
                                  "ssm": {}, "secrets": {}, "s3": {}, "log": [], "concurrency": 10}))
 
@@ -139,7 +141,7 @@ def test_from_nothing_to_staging_with_test_payments_then_production_with_real_on
     assert "PRIVATE KEY" in s["secrets"]["learnersroom-staging/premium-signing"]["private_key_pem"]
     pem = s["stacks"]["learnersroom-staging"]["param:PremiumPublicKeyPem"]
     assert pem.startswith("-----BEGIN PUBLIC KEY-----\\n") and "\n" not in pem and "PRIVATE" not in pem
-    assert s["stacks"]["learnersroom-staging-accounts"]["flags"] == {"payments": "sandbox", "premium": "on"}
+    assert s["stacks"]["learnersroom-staging-accounts"]["flags"] == {"googleSecretVersion": "v1", "payments": "sandbox", "premium": "on"}
     # production was not touched by any of it
     assert set(s["stacks"]["learnersroom-hosting"]) == {"SiteBucketName", "DistributionId"} and "learnersroom-accounts" not in s["stacks"]
 
@@ -147,11 +149,11 @@ def test_from_nothing_to_staging_with_test_payments_then_production_with_real_on
     assert cloud.run("payments", "production", answers=["GO LIVE", *LIVE_KEYS]) == 1 and "content/legal/owner.toml" in cloud.text   # no selling without terms
     (cloud.repo / "content/legal/owner.toml").write_text("published = true\n")
     assert cloud.run("payments", "production", answers=["yes"]) == 1                      # the exact words, or nothing
-    assert "learnersroom/paddle" not in cloud.state["secrets"] and "/learnersroom/production/switches" not in cloud.state["ssm"]
+    assert "learnersroom/paddle" not in cloud.state["secrets"] and "payments" not in cloud.state["ssm"]["/learnersroom/production/switches"]
     assert cloud.run("payments", "production", answers=["GO LIVE", *LIVE_KEYS]) == 0, cloud.text
     s = cloud.state
     assert s["secrets"]["learnersroom/paddle"]["environment"] == "production"
-    assert s["stacks"]["learnersroom-accounts"]["flags"] == {"payments": "sandbox", "paymentsLive": "on"}
+    assert s["stacks"]["learnersroom-accounts"]["flags"] == {"googleSecretVersion": "v4", "payments": "sandbox", "paymentsLive": "on"}
     assert cloud.run("premium", "production", answers=["LOCK"]) == 0, cloud.text
     assert cloud.state["s3"]["s3://learnersroom-hosting-bucket/config/accounts.json"]["premium"] == "on"
     assert cloud.run() == 0 and "Everything is on." in cloud.text and "REAL money" in cloud.text
@@ -165,6 +167,21 @@ def test_no_secret_is_ever_printed_or_passed_on_a_command_line(cloud):
     text += cloud.text + json.dumps(cloud.state["log"])
     for secret in (GOOGLE[1], TEST_KEYS[0] + '"', TEST_KEYS[1] + '"'):
         assert secret not in text
+
+
+def test_a_wrong_google_secret_saves_nothing_and_a_new_one_reaches_the_sign_in(cloud):
+    cloud.run("staging-site")
+    assert cloud.run("sign-in", "staging", answers=[GOOGLE[0], "GOCSPX-wrong-wrong-wrong"]) == 1 and "Add secret" in cloud.text
+    assert cloud.state["secrets"] == {} and "learnersroom-staging-accounts" not in cloud.state["stacks"]
+    assert cloud.run("sign-in", "staging", answers=GOOGLE) == 0, cloud.text
+    assert cloud.run("sign-in", "staging", answers=[GOOGLE[0], GOOGLE[1] + "new"]) == 0, cloud.text
+    assert cloud.state["stacks"]["learnersroom-staging-accounts"]["flags"]["googleSecretVersion"] == "v2"
+
+
+def test_google_check_only_minds_a_refused_client():
+    from check_google_client import verdict
+    assert "secret is invalid" in verdict({"error": "invalid_client", "error_description": "The provided client secret is invalid."})
+    assert verdict({"error": "invalid_grant", "error_description": "Malformed auth code."}) is None and verdict({}) is None
 
 
 def test_live_keys_are_refused_on_staging_and_a_wrong_price_saves_nothing(cloud):
@@ -181,7 +198,7 @@ def test_a_later_deploy_keeps_every_switch_and_locks_can_be_taken_off(cloud):
     assert cloud.run("premium", "staging") == 0                                          # again: the key is not replaced
     assert cloud.state["secrets"]["learnersroom-staging/premium-signing"] == key
     assert cloud.run("deploy", "staging") == 0, cloud.text
-    assert cloud.state["stacks"]["learnersroom-staging-accounts"]["flags"] == {"payments": "sandbox", "premium": "on"}
+    assert cloud.state["stacks"]["learnersroom-staging-accounts"]["flags"] == {"googleSecretVersion": "v1", "payments": "sandbox", "premium": "on"}
     assert cloud.run("premium", "staging", "off") == 0, cloud.text
     assert cloud.state["stacks"]["learnersroom-staging"]["PremiumProtected"] == "no"
     assert "premium" not in cloud.state["s3"]["s3://learnersroom-staging-bucket/config/accounts.json"]

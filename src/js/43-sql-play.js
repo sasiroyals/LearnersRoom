@@ -26,7 +26,7 @@ export function spHist(){ if(!sp.hist){ try{ sp.hist = JSON.parse(store.get('lr.
 export function spEdKey(k){ return 'lr.sql.ed.' + sq.ds + (k ? '.' + k : ''); }
 export function spStarter(){ const d = SQL_DATASETS.find(x=> x.id===sq.ds); return `-- ${d.name}: ${d.blurb}\n-- Press Run (Ctrl+Enter). Click a table on the left to look inside it.\nSELECT *\nFROM ${d.tables[0]}\nLIMIT 10;`; }
 export function sqlPlayground(host){
-  const d = SQL_DATASETS.find(x=> x.id===sq.ds) || SQL_DATASETS[0]; sq.ds = d.id;
+  const d = SQL_DATASETS.find(x=> x.id===sq.ds) || SQL_DATASETS[0]; sq.ds = d.id; sp.schema = null;
   host.innerHTML = `<div class="sq-pg${sp.cmp ? ' cmp' : ''}">
     <aside class="sq-side" aria-label="Datasets and tables">
       <p class="sq-side-h">Practice databases</p>
@@ -111,6 +111,7 @@ export async function spTables(){
   const box = $('#sp-tables'); if(!box || !sp.db) return;
   try{
     sp.schema = await spSchema();
+    spGenDraw();
     box.innerHTML = sp.schema.length ? sp.schema.map(t=> `<details class="sq-tbl"><summary><button type="button" class="link-btn" data-sptbl="${esc(t.name)}" title="SELECT * FROM ${esc(t.name)}">${esc(t.name)}</button><span class="tnum">${t.rows.toLocaleString('en-US')} rows</span></summary>
       <ul>${t.cols.map(c=>{ const pk = t.pk.includes(c.name), fk = t.fk.find(f=> f.cols.includes(c.name));
         return `<li><span class="sq-cn">${pk ? '<i class="sq-k pk" title="Primary key">PK</i>' : ''}${fk ? `<i class="sq-k fk" title="References ${esc(fk.ref)}">FK</i>` : ''}${esc(c.name)}</span><span class="sq-ct">${esc(c.type)}${c.nn && !pk ? '' : ''}</span></li>`; }).join('')}</ul>
@@ -247,8 +248,13 @@ export async function spReset(){
 export function spGenOpen(){
   const box = $('#sp-genbox'); if(!box) return;
   if(!box.hidden){ box.hidden = true; return; }
-  if(!sp.schema){ return; }
-  box.hidden = false;
+  box.hidden = false; spGenDraw();
+}
+/* drawn again whenever the tables are read again (spTables), so the box never offers a table of the last dataset */
+function spGenDraw(){
+  const box = $('#sp-genbox'); if(!box || box.hidden) return;
+  if(!sp.schema){ box.innerHTML = '<p class="sq-muted">Reading the tables…</p>'; return; }
+  if(!sp.schema.length){ box.innerHTML = '<p class="sq-muted">There are no tables to fill. Create one, or press Reset.</p>'; return; }
   box.innerHTML = `<p class="sq-gen-h">Generate rows for a table</p><div class="sq-gen-t" role="radiogroup" aria-label="Table">${sp.schema.map((t, i)=> `<button type="button" role="radio" data-gt="${esc(t.name)}" aria-checked="${i===0}">${esc(t.name)}</button>`).join('')}</div>
     <label class="sq-gen-n">How many rows <input type="number" id="sp-gn" min="1" max="200000" value="1000"></label><button type="button" class="btn-ink sm" id="sp-gw">Write the INSERT</button>
     <p class="sq-muted">The statement goes into the editor so you can read it first. Values follow a fixed pattern from each row's number, and foreign keys point at rows that exist.</p>`;
