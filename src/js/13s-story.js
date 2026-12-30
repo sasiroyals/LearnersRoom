@@ -39,7 +39,16 @@ export function stMount(host, L, label){
   if(innerWidth <= 640){ const old = document.querySelector('.st-under'); if(old) old.remove(); const p = $('#st-panel'), cap = $('#sd-cap'); (cap && host.id==='sd-canvas' ? cap : $('#st-stage')).after(p); p.classList.add('st-under'); }
   $('#st-pause').onclick = ()=>{ st.paused = !st.paused; const b = $('#st-pause'); b.textContent = st.paused ? 'Resume' : 'Pause'; b.setAttribute('aria-pressed', st.paused); };
   $('#st-replay').onclick = ()=>{ if(st.paused) $('#st-pause').click(); if(st.replay) st.replay(); };
-  let W = 0; if(window.ResizeObserver) new ResizeObserver(()=>{ const box = $('#st-stage'); if(st.host!==host || !box) return; const w = box.clientWidth; if(w!==W){ W = w; if(st.c) stFrame(false); } }).observe($('#st-stage'));
+  stRoom();
+  let W = 0; if(window.ResizeObserver) new ResizeObserver(()=>{ const box = $('#st-stage'); if(st.host!==host || !box) return; const w = box.clientWidth; if(w!==W){ W = w; stRoom(); if(st.c) stFrame(false); } }).observe($('#st-stage'));
+}
+
+/* Watch It: a second row of scenario buttons pushes the board down, so the board gives up that much height and Next
+   stays on the screen. (The stylesheet's 372 px is the room round the board with one row; a phone has its own height.) */
+function stRoom(){
+  const box = $('#st-stage'); if(!box || st.host.id!=='sd-canvas' || innerWidth <= 640) return;
+  let top = box.getBoundingClientRect().top + scrollY; for(let e = box.parentElement; e && e!==document.body; e = e.parentElement) top += e.scrollTop;
+  box.style.setProperty('--st-rest', Math.max(372, Math.ceil(top) + 72) + 'px');
 }
 
 /* ---------- a setting on the board ---------- */
