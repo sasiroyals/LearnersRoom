@@ -252,15 +252,18 @@ export function spGenOpen(){
   if(!box.hidden){ box.hidden = true; return; }
   box.hidden = false; spGenDraw();
 }
-/* drawn again whenever the tables are read again (spTables), so the box never offers a table of the last dataset */
+/* drawn again when the tables change (spTables), so the box never offers a table that is gone; the table and the number
+   already chosen stay */
 function spGenDraw(){
   const box = $('#sp-genbox'); if(!box || box.hidden) return;
   if(!sp.schema){ box.innerHTML = '<p class="sq-muted">Reading the tables…</p>'; return; }
   if(!sp.schema.length){ box.innerHTML = '<p class="sq-muted">There are no tables to fill. Create one, or press Reset.</p>'; return; }
-  box.innerHTML = `<p class="sq-gen-h">Generate rows for a table</p><div class="sq-gen-t" role="radiogroup" aria-label="Table">${sp.schema.map((t, i)=> `<button type="button" role="radio" data-gt="${esc(t.name)}" aria-checked="${i===0}">${esc(t.name)}</button>`).join('')}</div>
-    <label class="sq-gen-n">How many rows <input type="number" id="sp-gn" min="1" max="200000" value="1000"></label><button type="button" class="btn-ink sm" id="sp-gw">Write the INSERT</button>
+  const names = sp.schema.map(t=> t.name), had = [...box.querySelectorAll('[data-gt]')], on = had.find(b=> b.getAttribute('aria-checked')==='true');
+  if(had.length && had.map(b=> b.dataset.gt).join()===names.join()) return;   /* the same tables: leave the box as the learner set it */
+  let pick = on && names.includes(on.dataset.gt) ? on.dataset.gt : names[0]; const rows = had.length ? $('#sp-gn').value : 1000;
+  box.innerHTML = `<p class="sq-gen-h">Generate rows for a table</p><div class="sq-gen-t" role="radiogroup" aria-label="Table">${names.map(t=> `<button type="button" role="radio" data-gt="${esc(t)}" aria-checked="${t===pick}">${esc(t)}</button>`).join('')}</div>
+    <label class="sq-gen-n">How many rows <input type="number" id="sp-gn" min="1" max="200000" value="${esc(String(rows))}"></label><button type="button" class="btn-ink sm" id="sp-gw">Write the INSERT</button>
     <p class="sq-muted">The statement goes into the editor so you can read it first. Values follow a fixed pattern from each row's number, and foreign keys point at rows that exist.</p>`;
-  let pick = sp.schema[0].name;
   box.querySelectorAll('[data-gt]').forEach(b=> b.onclick = ()=>{ pick = b.dataset.gt; box.querySelectorAll('[data-gt]').forEach(x=> x.setAttribute('aria-checked', x===b)); });
   $('#sp-gw').onclick = ()=>{ const n = Math.max(1, Math.min(200000, Math.round(+$('#sp-gn').value || 1000))); const t = $('#sp-ed'); t.value = spGenSql(sp.schema.find(x=> x.name===pick), n); store.set(spEdKey(), t.value); box.hidden = true; t.focus(); };
 }

@@ -150,6 +150,8 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   await page.click('#sp-gen');
   await page.click('[data-gt="reviews"]');
   await page.fill('#sp-gn', '25');
+  await page.evaluate(() => spTables());   // the tables read again meanwhile (after a statement that changes data): the choices stay
+  ok(await page.inputValue('#sp-gn') === '25' && await page.getAttribute('[data-gt="reviews"]', 'aria-checked') === 'true', 'Generate rows keeps the chosen table and number when the tables are read again');
   await page.click('#sp-gw');
   ok(/INSERT INTO reviews/.test(await page.inputValue('#sp-ed')), 'Generate rows writes an INSERT into the editor for the learner to read');
   await page.evaluate(() => { document.querySelector('#sp-out').innerHTML = ''; });
@@ -158,7 +160,8 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   const gen = await page.$$eval('#sp-out .sq-stmt', s => s.map(x => x.textContent));
   ok(gen.length === 2 && /25 rows inserted/.test(gen[0]) && !/PostgreSQL said/.test(gen.join('')), 'generated rows insert without breaking a rule: ' + gen[0].replace(/\s+/g, ' ').slice(0, 80));
   // Generate rows opened before another dataset is ready: it waits for that dataset's tables and never writes for the last one's
-  await page.click('[data-spds]:not([aria-selected="true"])');
+  // (the last dataset's tables are still being read when the other one is chosen)
+  await page.evaluate(() => { spTables(); document.querySelector('[data-spds]:not([aria-selected="true"])').click(); });
   await page.click('#sp-gen');
   await page.waitForSelector('#sp-genbox [data-gt]');
   const offered = await page.$$eval('#sp-genbox [data-gt]', b => b.map(x => x.dataset.gt));

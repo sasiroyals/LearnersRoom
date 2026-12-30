@@ -1514,10 +1514,13 @@ function spGenDraw() {
     box.innerHTML = '<p class="sq-muted">There are no tables to fill. Create one, or press Reset.</p>';
     return;
   }
-  box.innerHTML = `<p class="sq-gen-h">Generate rows for a table</p><div class="sq-gen-t" role="radiogroup" aria-label="Table">${sp.schema.map((t, i) => `<button type="button" role="radio" data-gt="${esc5(t.name)}" aria-checked="${i === 0}">${esc5(t.name)}</button>`).join("")}</div>
-    <label class="sq-gen-n">How many rows <input type="number" id="sp-gn" min="1" max="200000" value="1000"></label><button type="button" class="btn-ink sm" id="sp-gw">Write the INSERT</button>
+  const names = sp.schema.map((t) => t.name), had = [...box.querySelectorAll("[data-gt]")], on = had.find((b) => b.getAttribute("aria-checked") === "true");
+  if (had.length && had.map((b) => b.dataset.gt).join() === names.join()) return;
+  let pick = on && names.includes(on.dataset.gt) ? on.dataset.gt : names[0];
+  const rows = had.length ? $4("#sp-gn").value : 1e3;
+  box.innerHTML = `<p class="sq-gen-h">Generate rows for a table</p><div class="sq-gen-t" role="radiogroup" aria-label="Table">${names.map((t) => `<button type="button" role="radio" data-gt="${esc5(t)}" aria-checked="${t === pick}">${esc5(t)}</button>`).join("")}</div>
+    <label class="sq-gen-n">How many rows <input type="number" id="sp-gn" min="1" max="200000" value="${esc5(String(rows))}"></label><button type="button" class="btn-ink sm" id="sp-gw">Write the INSERT</button>
     <p class="sq-muted">The statement goes into the editor so you can read it first. Values follow a fixed pattern from each row's number, and foreign keys point at rows that exist.</p>`;
-  let pick = sp.schema[0].name;
   box.querySelectorAll("[data-gt]").forEach((b) => b.onclick = () => {
     pick = b.dataset.gt;
     box.querySelectorAll("[data-gt]").forEach((x) => x.setAttribute("aria-checked", x === b));
